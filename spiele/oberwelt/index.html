@@ -782,7 +782,7 @@ function stat(geo, mat, x, y, z, sx = 1, sy = 1, sz = 1, rx = 0, ry = 0, rz = 0,
   _m4.compose(_p.set(x, y, z), _q.setFromEuler(_eu.set(rx, ry, rz)), _s.set(sx, sy, sz));
   const g = geo.index ? geo.toNonIndexed() : geo.clone();
   g.applyMatrix4(_m4);
-  const key = mat.uuid + '|' + Math.floor((x + HALB) / 60) + ',' + Math.floor((z + HALB) / 60) + '|' + schatten;
+  const key = mat.uuid + '|' + Math.floor((x + 460) / 115) + "," + Math.floor((z + 460) / 115) + '|' + schatten;
   let e = eimer.get(key); if (!e) { e = { mat, geos: [], schatten }; eimer.set(key, e); }
   e.geos.push(g);
 }
@@ -2418,7 +2418,7 @@ function roboterUpdate(dt) {
     if (e.sterbend) { sterbeUpdate(e, dt); continue; }
     const distP = Math.hypot(P.pos.x - e.pos.x, P.pos.z - e.pos.z);
     e.distP = distP;
-    e.g.visible = distP < 190;
+    e.g.visible = distP < 165;
     if (distP > 150 && !e.wach) continue;
     e.sichtT -= dt; e.anim += dt;
     if (e.sichtT <= 0) {
