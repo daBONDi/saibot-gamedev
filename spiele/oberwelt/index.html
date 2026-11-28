@@ -272,7 +272,7 @@ const scene = new THREE.Scene();
 const NEBEL = 0xcca885;
 scene.fog = new THREE.Fog(NEBEL, 45, 250);
 scene.background = new THREE.Color(NEBEL);
-const camera = new THREE.PerspectiveCamera(70, innerWidth / innerHeight, 0.1, 800);
+const camera = new THREE.PerspectiveCamera(70, innerWidth / innerHeight, 0.1, 320);
 addEventListener('resize', () => {
   camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
   renderer.setSize(innerWidth, innerHeight);
@@ -280,7 +280,7 @@ addEventListener('resize', () => {
 
 // Himmel mit Sonne
 const SONNE = new V3(0.45, 0.55, -0.6).normalize();
-const himmel = new THREE.Mesh(new THREE.SphereGeometry(650, 32, 16), new THREE.ShaderMaterial({
+const himmel = new THREE.Mesh(new THREE.SphereGeometry(290, 32, 16), new THREE.ShaderMaterial({
   side: THREE.BackSide, depthWrite: false, fog: false,
   uniforms: { sd: { value: SONNE } },
   vertexShader: 'varying vec3 vP; void main(){ vP = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
@@ -298,7 +298,13 @@ const himmel = new THREE.Mesh(new THREE.SphereGeometry(650, 32, 16), new THREE.S
 himmel.renderOrder = -1;
 scene.add(himmel);
 
-scene.add(new THREE.HemisphereLight(0xd8e0ff, 0x6a5a45, 1.1));
+scene.add(new THREE.HemisphereLight(0xd8e0ff, 0x6a5a45, 0.6));
+// Umgebungslicht aus dem eigenen Himmel (damit Metall nicht schwarz aussieht)
+{
+  const pmrem = new THREE.PMREMGenerator(renderer), envSzene = new THREE.Scene();
+  envSzene.add(new THREE.Mesh(new THREE.SphereGeometry(100, 32, 16), himmel.material));
+  scene.environment = pmrem.fromScene(envSzene, 0, 0.1, 500).texture;
+}
 const sonne = new THREE.DirectionalLight(0xffe4bd, 2.2);
 sonne.castShadow = true;
 sonne.shadow.mapSize.set(2048, 2048);
@@ -586,11 +592,6 @@ for (const L of STRASSEN) {
   const m2 = new THREE.Mesh(new THREE.PlaneGeometry(10, 360), MAT.strasse.clone()); m2.material.map = t2;
   m2.rotation.x = -Math.PI / 2; m2.rotation.z = Math.PI / 2; m2.position.set(0, 0.03, L); m2.receiveShadow = true; scene.add(m2);
 }
-for (let k = 0; k < 40; k++) {
-  const a = k / 40 * Math.PI * 2 + rr(-0.05, 0.05), r = rr(240, 300), h = rr(30, 90);
-  const m = deko(new THREE.ConeGeometry(rr(30, 60), h, 6), MAT.berg, Math.cos(a) * r, h / 2 - 2, Math.sin(a) * r, 1, 1, 1, false);
-  m.rotation.y = rnd() * 6;
-}
 // Ein Ring aus Schutt am Kartenrand
 for (let k = 0; k < 120; k++) {
   const a = k / 120 * Math.PI * 2, r = 186 + rr(0, 6);
@@ -722,11 +723,13 @@ for (const L of STRASSEN) for (let s = -172; s < 172; s += 20) {
 }
 // Staub in der Luft
 const staub = new THREE.Points(
-  new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(Array.from({ length: 900 }, () => R(-30, 30)), 3)),
+  new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(Array.from({ length: 900 }, (_, k) => k % 3 === 1 ? R(0, 15) : R(-30, 30)), 3)),
   new THREE.PointsMaterial({ color: 0xffeedd, size: 0.06, transparent: true, opacity: 0.6 }));
 scene.add(staub);
 
 // ---------- Minikarte vorbereiten ----------
+// Feste Dinge bewegen sich nie -> Matrizen einmal ausrechnen (spart Zeit)
+for (const c of scene.children) if (c.isMesh && c !== himmel && c.material !== markerMat) { c.updateMatrix(); c.matrixAutoUpdate = false; }
 const karteBg = document.createElement('canvas'); karteBg.width = karteBg.height = 720;
 {
   const g = karteBg.getContext('2d'), k = 2, X = x => (x + 180) * k;
@@ -754,7 +757,6 @@ const kopf = deko(new THREE.SphereGeometry(0.2, 14, 10), hautMat, 0, 1.78, 0); s
 const helm = deko(new THREE.SphereGeometry(0.23, 14, 10, 0, Math.PI * 2, 0, Math.PI / 2), helmMat, 0, 1.82, 0); spielerG.add(helm);
 const brille = deko(boxGeo, std(0x222222, { roughness: 0.2, metalness: 0.8 }), 0, 1.8, -0.18, 0.32, 0.08, 0.06); spielerG.add(brille);
 const rucksackM = deko(boxGeo, std(0x6a5a3a), 0, 1.25, 0.32, 0.5, 0.6, 0.28); spielerG.add(rucksackM);
-deko(boxGeo, std(0xffd166), 0, 1.6, 0.42, 0.3, 0.12, 0.1).removeFromParent();
 const beine = [-1, 1].map(s => {
   const p = new THREE.Group(); p.position.set(s * 0.15, 0.85, 0); spielerG.add(p);
   const b = deko(new THREE.CapsuleGeometry(0.11, 0.6, 3, 8), hoseMat, 0, -0.4, 0); p.add(b);
@@ -1339,7 +1341,7 @@ function kameraUpdate(dt) {
   // Sonne und Himmel wandern mit
   himmel.position.copy(camera.position);
   sonne.position.copy(P.pos).addScaledVector(SONNE, 120); sonne.target.position.copy(P.pos);
-  staub.position.set(Math.floor(P.pos.x / 60) * 60, 0, Math.floor(P.pos.z / 60) * 60);
+  staub.position.set(P.pos.x, 0, P.pos.z);
 }
 
 // =====================================================================
@@ -1471,6 +1473,7 @@ function raidStart() {
   for (let k = 0; k < 3; k++) { const p = platz(2.5, (x, z) => (x > 0 && z > 0) || (x < 0 && z < 0)); if (p) baueRoboter('waechter', p[0], p[1]); }
 
   zustand = 'raid'; pausiert = false;
+  setTimeout(() => { if (zustand === 'raid' && !gesperrt) { pausiert = true; $('pause').classList.remove('weg'); } }, 600);
   $('bunker').classList.add('weg'); $('ende').classList.add('weg'); $('hud').classList.remove('weg');
   karte.classList.remove('gross');
   grossText('🌆 Willkommen an der Oberwelt! Sammle Beute und flieh zu einem 🛗 Aufzug (grüner Lichtstrahl).', 6);
