@@ -64,7 +64,7 @@
   button.aus { background: #ffffff22; color: #fff; }
 
   #bunker { position: fixed; inset: 0; z-index: 10; overflow-y: auto; background:
-      radial-gradient(ellipse at top, #3d4a2e 0%, #1a1f15 60%, #0d100a 100%); padding: 20px; }
+      radial-gradient(ellipse at top, #3d4a2ecc 0%, #1a1f15dd 60%, #0d100af0 100%); padding: 20px; }
   #bunker .innen { max-width: 1100px; margin: 0 auto; }
   #bunker header { text-align: center; }
   #bunker header h1 { font: 900 64px 'Arial Black', Impact, sans-serif; letter-spacing: 8px; margin: 0;
@@ -85,6 +85,16 @@
   .robo .ico { font-size: 28px; }
   .robo small { color: #b9c2a0; display: block; }
   .robo .tipp { color: #ffd166; font-size: 13px; }
+  #startschirm { position: fixed; inset: 0; z-index: 15; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 30px; cursor: pointer; background: radial-gradient(ellipse, #0000 30%, #000c 100%); }
+  .titel, #introTitel { font: 900 min(14vw, 130px) 'Arial Black', Impact, sans-serif; letter-spacing: 10px; text-align: center; background: linear-gradient(180deg, #ffe7a0, #ff9a3c); -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 4px 6px #000); }
+  .titel small, #introTitel small { display: block; font: bold 20px system-ui; letter-spacing: 6px; color: #e8dcc0; -webkit-text-fill-color: #e8dcc0; }
+  .klick { font: bold 26px system-ui; animation: blink 0.8s infinite alternate; text-shadow: 0 2px 6px #000; }
+  #intro { position: fixed; inset: 0; z-index: 15; pointer-events: none; }
+  #intro .balken { position: absolute; left: 0; right: 0; height: 11vh; background: #000; }
+  #intro .oben { top: 0; } #intro .unten { bottom: 0; }
+  #introText { position: absolute; left: 50%; bottom: 14vh; transform: translateX(-50%); width: min(900px, 90vw); text-align: center; font: italic bold 28px Georgia, serif; text-shadow: 0 2px 8px #000; transition: opacity 0.8s; }
+  #introTitel { position: absolute; left: 50%; top: 40%; transform: translate(-50%, -50%); opacity: 0; transition: opacity 1.5s; width: 100%; }
+  #introSkip { position: absolute; right: 24px; bottom: calc(11vh + 14px); pointer-events: auto; background: #0008; color: #fff; }
   #laden { position: fixed; inset: 0; z-index: 20; display: flex; flex-direction: column; align-items: center; justify-content: center; background: #0d100a; font: 900 30px system-ui; gap: 14px; }
   #laden small { font: 16px system-ui; color: #b9c2a0; }
 </style>
@@ -92,6 +102,8 @@
 <body>
 <div id="spiel"></div>
 
+<div id="startschirm" class="weg"><div class="titel">OBERWELT<small>NEW YORK</small></div><div class="klick">▶ Klicken zum Starten</div></div>
+<div id="intro" class="weg"><div class="balken oben"></div><div class="balken unten"></div><div id="introText"></div><div id="introTitel">OBERWELT<small>NEW YORK · 50 JAHRE NACH DEM AUFSTAND DER ROBOTER</small></div><button id="introSkip">Überspringen ⏭</button></div>
 <div id="laden">🌍 Die Oberwelt wird gebaut…<small>Rost wird verteilt, Moos wächst…</small></div>
 
 <!-- ===== HUD im Raid ===== -->
@@ -157,11 +169,13 @@
           3. Flieh zu einem 🛗 Aufzug (grüner Lichtstrahl) – drück dort E und halte 12 Sekunden durch!<br>
           4. Wenn du stirbst oder die Zeit abläuft, ist alles im Rucksack weg!<br>
           5. Bau mit der Beute bessere Waffen und Ausrüstung.<br>
-          6. Tipp: Der Wächter kündigt seine Salve mit einem roten Laser an – dann schnell in Deckung!
+          6. Tipp: Der Wächter kündigt seine Salve mit einem roten Laser an – dann schnell in Deckung!<br>
+          7. Andere Raider: 🤝 grün = freundlich (E drücken – sie schenken dir was und kommen mit!), ☠ rot = Banditen, die dich angreifen.<br>
+          8. Viele Häuser kann man betreten – mit Treppen bis aufs Dach! Und Vorsicht am Fluss: Das Wasser ist eiskalt.
         </div>
       </div>
     </div>
-    <div class="start"><button id="losKnopf" class="gross">🛗 Hoch zur Oberwelt!</button></div>
+    <div class="start"><button id="losKnopf" class="gross">🛗 Hoch zur Oberwelt!</button><br><button id="introNochmal" class="aus">🎬 Intro nochmal ansehen</button></div>
   </div>
 </div>
 
@@ -2888,6 +2902,11 @@ function sterbeUpdate(e, dt) {
     if (t > 1.9) roboterExplodiert(e);
   }
 }
+const dampfMat = new THREE.MeshStandardMaterial({ color: 0xd8d8d0, roughness: 1, transparent: true, opacity: 0.35, depthWrite: false });
+function dampfWolke(d) {
+  const m = new THREE.Mesh(kugelGeo, dampfMat); m.position.set(d.x + R(-0.3, 0.3), 0.2, d.z + R(-0.3, 0.3)); m.scale.setScalar(0.4); scene.add(m);
+  partikel.push({ m, v: new V3(R(-0.2, 0.2), R(1.2, 2), R(-0.2, 0.2)), t: 3, max: 3, g: -0.2, s: 0.5, waechst: true });
+}
 function explosionKlein(p) { funken(p, 0xffb040, 8, 6, 0.1, 0.35, 8, 4); rauch(p, 2, 0.4, 2); SND.boom(p.distanceTo(P.pos) + 30); }
 
 function geschosseUpdate(dt) {
@@ -2929,7 +2948,7 @@ function roboterFaellt(e, still = false, quelle = null) {
   roboterMeshes = roboterMeshes.filter(m => m.userData.robo !== e);
   if (still) return;
   if (quelle && quelle.F) {
-    if (quelle.freund && Math.hypot(e.pos.x - P.pos.x, e.pos.z - P.pos.z) < 50) nachricht(`🤝 ${quelle.name} hat einen ${e.T.n} zerstört!`, '#9aff9a');
+    if (quelle.freund && Math.hypot(e.pos.x - P.pos.x, e.pos.z - P.pos.z) < 50) nachricht(`🤝 ${quelle.name} hat ${e.typ === 'muecke' ? 'eine' : 'einen'} ${e.T.n} zerstört!`, '#9aff9a');
     SND.boom(e.pos.distanceTo(P.pos) + 20); return;
   }
   save.stats.robos++; raid.robos++;
@@ -3476,7 +3495,7 @@ function baueRaider(freund, x, z, partner = null) {
   const waffe = freund ? ['tacker', 'bolzer', 'bolzer', 'donner'][Math.floor(Math.random() * 4)] : ['bolzer', 'tacker', 'donner', 'bolzer'][Math.floor(Math.random() * 4)];
   baueWaffe(waffe, F);
   const namen = freund ? FREUND_NAMEN : BANDIT_NAMEN;
-  const r = { F, freund, name: namen[Math.floor(Math.random() * namen.length)], pos: new V3(x, 0, z), yaw: Math.random() * 6.28, hp: 80, max: 80, waffe,
+  const r = { F, freund, name: namen[Math.floor(Math.random() * namen.length)], pos: new V3(x, 0, z), yaw: Math.random() * 6.28, hp: 110, max: 110, waffe,
     cd: R(0.5, 1.5), salve: 0, salveT: 0, ziel: null, zielT: Math.random() * 0.4, siehtZiel: false, verloren: 0, wander: null, warte: R(0, 3), suche: 0, sucheB: null,
     inv: {}, begleiter: false, geschenkt: false, treffer: 0, tot: 0, sprechT: 0, gesagt: {}, seitT: 0, seite: 1, partner, haengt: 0, gruss: 0, eT: 0, pitch: 0, lootGemacht: false };
   F.root.position.copy(r.pos); scene.add(F.root);
@@ -3535,6 +3554,7 @@ function raiderSchuss(r, Z, d) {
 }
 function raiderTreffer(r, dmg, quelle) {
   if (r.tot) return;
+  if (quelle && quelle.T) dmg *= 0.55;   // Raider halten Roboter-Treffer besser aus
   r.hp -= dmg; r.F.ruck = 0.3;
   _c.set(r.pos.x, r.pos.y + 1.2, r.pos.z); funken(_c, 0xffa060, 5, 3, 0.05, 0.25);
   if (quelle === P) {
@@ -3680,7 +3700,9 @@ function raiderNahbei() {
 //  RAID STARTEN / BEENDEN
 // =====================================================================
 function raidStart() {
-  audio(); windStart();
+  audio(); windStart(); musikStop(2);
+  finish.uniforms.uSchwarz.value = 1;
+  camera.fov = 70; camera.updateProjectionMatrix();
   for (const e of roboter) { scene.remove(e.g); if (e.laser) scene.remove(e.laser); if (e.strahl) scene.remove(e.strahl); }
   roboter.length = 0; roboterMeshes = [];
   for (const g of geschosse) scene.remove(g.m); geschosse.length = 0;
@@ -3788,7 +3810,7 @@ function raidEnde(erfolg, text) {
   speichern();
   $('ende').classList.remove('weg');
 }
-$('zurueckKnopf').onclick = () => { zustand = 'bunker'; $('ende').classList.add('weg'); bunkerZeigen(); };
+$('zurueckKnopf').onclick = () => { zustand = 'bunker'; $('ende').classList.add('weg'); camera.fov = 60; camera.updateProjectionMatrix(); musikStart(0.045); bunkerZeigen(); };
 $('losKnopf').onclick = () => { if (zustand === 'bunker') raidStart(); };
 
 // =====================================================================
@@ -3884,22 +3906,131 @@ function schleife(jetzt) {
       if (nah) { b.marker.rotation.y = t * 2; b.marker.position.y = b.y + Math.sin(t * 3 + b.x) * 0.1; }
     }
     if (turmBlink[0]) turmBlink[0].visible = Math.sin(t * 4) > 0;
-    for (const l of lampenAn) if (l.flacker) l.m.visible = Math.sin(t * 13 + l.phase) + Math.sin(t * 31 + l.phase * 2) > -0.6;
+    for (const l of lampenAn) if (l.flacker) l.m.visible = Math.sin(t * 13 + l.phase) + Math.sin(t * 31 + l.phase * 2) > -0.6; else if (l.blink) l.m.visible = Math.sin(t * 4 + l.phase) > 0;
+    for (const b of bildschirme) { const f = Math.sin(t * 7 + b.phase) + Math.sin(t * 23 + b.phase * 3); b.m.material.color.setScalar(f > 1.6 ? 0.2 : f > -1.5 ? 1.6 : 0.6); }
+    for (const d of dampf) if (Math.random() < dt * 3 && Math.abs(d.x - P.pos.x) < 60 && Math.abs(d.z - P.pos.z) < 60) dampfWolke(d);
   }
   if (zustand === 'raid') {
     kameraUpdate(dt);
     hudUpdate(dt);
     composer.render(dt);
+  } else if (zustand === 'intro') {
+    uZeit.value += dt; introUpdate(dt); composer.render(dt);
+  } else if (zustand === 'bunker' || zustand === 'start') {
+    uZeit.value += dt;
+    if (zustand === 'bunker') menuKamera(dt); else welteffekte(dt, _il.set(-158, 24, 285));
+    composer.render(dt);
   }
 }
+
+// =====================================================================
+//  MUSIK, INTRO & MENÜ-KAMERA
+// =====================================================================
+let musik = null;
+const midi = n => 440 * Math.pow(2, (n - 69) / 12);
+function musikStart(laut = 0.07) {
+  const ac = audio();
+  if (musik) { musik.master.gain.setTargetAtTime(laut, ac.currentTime, 0.8); return; }
+  const master = ac.createGain(); master.gain.value = 0; master.gain.setTargetAtTime(laut, ac.currentTime, 1.0);
+  const filter = ac.createBiquadFilter(); filter.type = 'lowpass'; filter.frequency.value = 800;
+  filter.connect(master); master.connect(ac.destination);
+  const akkorde = [[57, 60, 64], [53, 57, 60], [48, 52, 55], [55, 59, 62]];
+  const oscs = [];
+  for (let i = 0; i < 3; i++) for (const det of [-7, 7]) { const o = ac.createOscillator(); o.type = 'sawtooth'; o.detune.value = det; const g = ac.createGain(); g.gain.value = 0.1; o.connect(g); g.connect(filter); o.start(); oscs.push({ o, i }); }
+  const bass = ac.createOscillator(); bass.type = 'sine'; const bg = ac.createGain(); bg.gain.value = 0.3; bass.connect(bg); bg.connect(filter); bass.start();
+  let k = 0;
+  const wechsel = () => {
+    const ch = akkorde[k % 4], t = ac.currentTime;
+    for (const { o, i } of oscs) o.frequency.setTargetAtTime(midi(ch[i]), t, 0.4);
+    bass.frequency.setTargetAtTime(midi(ch[0] - 24), t, 0.3);
+    if (musik) { const g = ac.createGain(); g.gain.setValueAtTime(0.05, t); g.gain.exponentialRampToValueAtTime(0.001, t + 2.5); const o = ac.createOscillator(); o.type = 'sine'; o.frequency.value = midi(ch[(k * 2) % 3] + 24); o.connect(g); g.connect(master); o.start(t); o.stop(t + 2.5); }
+    k++;
+  };
+  musik = { master, oscs, bass, id: 0 };
+  wechsel(); musik.id = setInterval(wechsel, 4000);
+}
+function musikStop(dauer = 1.5) {
+  if (!musik) return;
+  const ac = audio(), m = musik; musik = null;
+  m.master.gain.setTargetAtTime(0, ac.currentTime, dauer / 3); clearInterval(m.id);
+  setTimeout(() => { for (const x of m.oscs) x.o.stop(); m.bass.stop(); }, dauer * 1000 + 200);
+}
+const INTRO_SHOTS = [
+  { von: [-118, 4, 318], nach: [-136, 16, 304], blick: [-158, 24, 285], blick2: [-158, 31, 285], text: 'Vor langer Zeit bauten die Menschen Roboter, die für sie arbeiten sollten …' },
+  { von: [-60, 22, 300], nach: [-25, 62, 232], blick: [-102, 55, 216], blick2: [-70, 45, 150], text: '… doch eines Tages hörten die Roboter auf, uns zu gehorchen.' },
+  { von: [10, 7, 200], nach: [10, 9, 75], blick: [10, 6, 140], blick2: [10, 9, -10], text: 'Sie übernahmen die Städte. New York wurde still, alt und kaputt.' },
+  { von: [-150, 45, -175], nach: [-70, 58, 15], blick: [-35, 8, -110], blick2: [32, 95, 120], text: 'Die Menschen flohen unter die Erde – in Bunker wie Tief-7.' },
+  { von: [240, 70, 340], nach: [190, 105, 305], blick: [0, 40, 70], blick2: [0, 48, 40], text: 'Heute wagen sich mutige Raider wieder nach oben. An die …', titel: true },
+];
+const SHOT = 5.6;
+const intro = { t: 0, shot: -1 };
+const _iv = new V3(), _il = new V3();
+function introStart() {
+  audio(); musikStart(0.08);
+  for (const e of roboter) { scene.remove(e.g); if (e.laser) scene.remove(e.laser); if (e.strahl) scene.remove(e.strahl); }
+  roboter.length = 0; roboterMeshes = [];
+  const robos = [['waechter', 10, 132], ['drohne', 13, 115], ['drohne', 6, 95], ['krabbler', 8, 160], ['krabbler', 12, 108], ['stelzer', -40, -120], ['drohne', -20, -90], ['brummer', -130, 230], ['pfeifer', -100, 250]];
+  for (const [t, x, z] of robos) { const e = baueRoboter(t, x, z); e.heim.set(x, 0, z); }
+  P.hp = 0; intro.t = 0; intro.shot = -1;
+  zustand = 'intro';
+  $('startschirm').classList.add('weg'); $('bunker').classList.add('weg'); $('intro').classList.remove('weg');
+  $('introTitel').style.opacity = 0; $('introText').style.opacity = 0;
+  camera.fov = 55; camera.updateProjectionMatrix();
+}
+function introEnde() {
+  if (zustand !== 'intro') return;
+  zustand = 'bunker'; P.hp = 100;
+  $('intro').classList.add('weg');
+  finish.uniforms.uSchwarz.value = 0;
+  camera.fov = 60; camera.updateProjectionMatrix();
+  musikStart(0.045);
+  bunkerZeigen();
+}
+function introUpdate(dt) {
+  intro.t += dt;
+  const i = Math.floor(intro.t / SHOT);
+  if (i >= INTRO_SHOTS.length) { introEnde(); return; }
+  const s = INTRO_SHOTS[i], q = (intro.t - i * SHOT) / SHOT, e = q * q * (3 - 2 * q);
+  if (intro.shot !== i) {
+    intro.shot = i; $('introText').textContent = s.text; $('introText').style.opacity = 1;
+    if (s.titel) setTimeout(() => { if (zustand === 'intro') $('introTitel').style.opacity = 1; }, 1800);
+  }
+  if (q > 0.85 && !s.titel) $('introText').style.opacity = 0;
+  _iv.set(s.von[0] + (s.nach[0] - s.von[0]) * e, s.von[1] + (s.nach[1] - s.von[1]) * e, s.von[2] + (s.nach[2] - s.von[2]) * e);
+  _il.set(s.blick[0] + (s.blick2[0] - s.blick[0]) * e, s.blick[1] + (s.blick2[1] - s.blick[1]) * e, s.blick[2] + (s.blick2[2] - s.blick[2]) * e);
+  camera.position.copy(_iv); camera.lookAt(_il);
+  const ein = Math.max(0, 1 - q / 0.08), aus = s.titel ? Math.max(0, (q - 0.94) / 0.06) : Math.max(0, (q - 0.93) / 0.07);
+  finish.uniforms.uSchwarz.value = Math.min(1, Math.max(ein, aus));
+  P.pos.copy(_iv); P.pos.y = 0;
+  roboterUpdate(dt); effekteUpdate(dt);
+  welteffekte(dt, _il);
+}
+function menuKamera(dt) {
+  const t = uZeit.value * 0.04;
+  camera.position.set(32.5 + Math.cos(t) * 170, 75 + Math.sin(t * 0.7) * 10, 120 + Math.sin(t) * 170);
+  _il.set(0, 35, 60); camera.lookAt(_il);
+  welteffekte(dt, _il);
+}
+function welteffekte(dt, mitte) {
+  himmel.position.copy(camera.position);
+  sonne.position.copy(mitte).addScaledVector(SONNE, 150); sonne.target.position.copy(mitte);
+  if (turmBlink[0]) turmBlink[0].visible = Math.sin(uZeit.value * 4) > 0;
+  for (const l of lampenAn) if (l.flacker) l.m.visible = Math.sin(uZeit.value * 13 + l.phase) + Math.sin(uZeit.value * 31 + l.phase * 2) > -0.6;
+  for (const b of bildschirme) { const f = Math.sin(uZeit.value * 7 + b.phase) + Math.sin(uZeit.value * 23 + b.phase * 3); b.m.material.color.setScalar(f > 1.6 ? 0.2 : f > -1.5 ? 1.6 : 0.6); }
+}
+$('startschirm').onclick = () => introStart();
+$('introSkip').onclick = () => { finish.uniforms.uSchwarz.value = 0; introEnde(); };
+$('introNochmal').onclick = () => { if (zustand === 'bunker') introStart(); };
+addEventListener('keydown', e => { if (zustand === 'intro' && (e.code === 'Escape' || e.code === 'Enter' || e.code === 'Space')) introEnde(); });
 
 // Erst den Ladebildschirm zeigen, dann die (große) Welt bauen
 setTimeout(() => {
   weltBauen();
   grafikAnwenden();
   $('laden').classList.add('weg');
-  zustand = 'bunker';
-  bunkerZeigen();
+  zustand = 'start';
+  $('startschirm').classList.remove('weg'); $('bunker').classList.add('weg');
+  camera.position.set(...INTRO_SHOTS[0].von); camera.lookAt(...INTRO_SHOTS[0].blick);
   requestAnimationFrame(schleife);
 }, 30);
 </script>
