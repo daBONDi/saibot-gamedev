@@ -81,6 +81,10 @@
   .waffe.an { background: #ffd16633; outline: 2px solid #ffd166; }
   .start { text-align: center; margin: 22px 0 10px; }
   .steuerung { color: #b9c2a0; font-size: 14px; line-height: 1.7; }
+  .robo { display: flex; gap: 10px; padding: 7px 0; border-bottom: 1px solid #ffffff15; }
+  .robo .ico { font-size: 28px; }
+  .robo small { color: #b9c2a0; display: block; }
+  .robo .tipp { color: #ffd166; font-size: 13px; }
   #laden { position: fixed; inset: 0; z-index: 20; display: flex; flex-direction: column; align-items: center; justify-content: center; background: #0d100a; font: 900 30px system-ui; gap: 14px; }
   #laden small { font: 16px system-ui; color: #b9c2a0; }
 </style>
@@ -141,6 +145,7 @@
       <div class="feld"><h2>📦 Lager</h2><div id="lagerListe"></div></div>
       <div class="feld"><h2>🎯 Ausrüstung</h2><div id="waffenWahl"></div><p class="steuerung" id="mitnahme"></p></div>
       <div class="feld"><h2>🔧 Werkbank</h2><div id="werkbank"></div></div>
+      <div class="feld"><h2>🤖 Roboter-Lexikon</h2><div id="lexikon"></div></div>
       <div class="feld"><h2>📊 Statistik</h2><div id="statistik"></div>
         <h2 style="margin-top:14px">🖥️ Grafik</h2>
         <div id="grafikWahl"></div>
@@ -274,6 +279,10 @@ const SND = {
   huelse() { ton('triangle', 3200 + Math.random() * 900, 2600, 0.05, 0.02); },
   laser(d) { const v = leise(d) * 0.08; if (v > 0.005) ton('sine', 400, 1800, 0.8, v); },
   sprung(d) { const v = leise(d) * 0.15; if (v > 0.005) ton('sawtooth', 300, 900, 0.2, v); },
+  piep(d) { const v = leise(d) * 0.1; if (v > 0.005) ton('square', 1800, 1800, 0.05, v); },
+  sirene(d) { const v = leise(d * 0.6) * 0.12; if (v > 0.005) { ton('sawtooth', 600, 1300, 0.5, v); ton('sawtooth', 1300, 600, 0.5, v, 0.5); ton('sawtooth', 600, 1300, 0.5, v, 1.0); } },
+  moerser(d) { const v = leise(d) * 0.4; if (v > 0.01) { ton('sine', 120, 40, 0.3, v); rauschen(0.25, 'lowpass', 600, v * 0.7, 100); } },
+  pfiff(d) { const v = Math.max(0, 1 - d / 40) * 0.1; if (v > 0.005) ton('sine', 1600, 500, 0.6, v); },
   aufzug() { ton('sawtooth', 60, 40, 2.5, 0.12); rauschen(2.5, 'lowpass', 400, 0.15, 100); },
 };
 function windStart() {
@@ -1498,23 +1507,33 @@ let roboterMeshes = [];
 const geschosse = [];
 const AUGE_RUHIG = 0xffcc33, AUGE_WACH = 0xff2a2a;
 const TYPEN = {
-  drohne:  { n: 'Summer',   hp: 45,  r: 0.9, h: 1.0, sicht: 38, beute: 'wrack_drohne' },
-  krabbler:{ n: 'Krabbler', hp: 70,  r: 0.9, h: 1.3, sicht: 26, beute: 'wrack_krabbler' },
-  waechter:{ n: 'Wächter',  hp: 450, r: 1.6, h: 4.6, sicht: 45, beute: 'wrack_waechter' },
+  drohne:  { n: 'Summer',     hp: 45,  r: 0.9, h: 1.0, sicht: 38, beute: 'wrack_drohne', fliegt: true, gross: 1, farbe: 0xa8b0b8 },
+  krabbler:{ n: 'Krabbler',   hp: 70,  r: 0.9, h: 1.3, sicht: 26, beute: 'wrack_krabbler', gross: 1, farbe: 0xa05a28 },
+  waechter:{ n: 'Wächter',    hp: 450, r: 1.6, h: 4.6, sicht: 45, beute: 'wrack_waechter', boss: true, gross: 2, farbe: 0x5e664a },
+  kugel:   { n: 'Kugelblitz', hp: 40,  r: 0.8, h: 1.4, sicht: 30, beute: 'wrack_kugel', gross: 1.2, farbe: 0x8a8f96 },
+  pfeifer: { n: 'Pfeifer',    hp: 25,  r: 0.6, h: 0.6, sicht: 48, beute: 'wrack_pfeifer', fliegt: true, gross: 0.7, farbe: 0xd0c8b0 },
+  brummer: { n: 'Brummer',    hp: 280, r: 2.1, h: 2.6, sicht: 60, beute: 'wrack_brummer', boss: true, gross: 2, farbe: 0x6a5a3a },
 };
+const LEXIKON = [
+  ['drohne', '🛸', 'Fliegt mit Suchscheinwerfer herum und schießt rote Blitze.', 'Schwachstelle: das Auge vorne.'],
+  ['krabbler', '🦀', 'Sechs Beine, sehr schnell – springt dich aus kurzer Entfernung an.', 'Mit dem Donnerrohr ganz nah wegpusten. Auge = Schwachstelle.'],
+  ['waechter', '🤖', 'Riesiger Läufer mit zwei Kanonen. Zielt zuerst mit einem roten Laser.', 'Sobald der Laser kommt: hinter eine Wand! Auge = 2,5× Schaden.'],
+  ['kugel', '💣', 'Rollt auf dich zu, blinkt und explodiert.', 'Früh abschießen – seine Explosion trifft auch andere Roboter!'],
+  ['pfeifer', '📢', 'Kleiner Späher. Schießt nicht, aber seine Sirene ruft alle Roboter herbei.', 'Sofort abschießen, bevor er pfeift!'],
+  ['brummer', '🛡️', 'Mörser-Panzer. Seine Granaten fliegen im Bogen – roter Kreis = Einschlag!', 'Vorne gepanzert. Schieß auf den grünen Reaktor hinten!'],
+];
 const roboDunkel = verwittern(std(0x2a2c2e, { roughness: 0.45, metalness: 0.7 }), { rost: 0.4, dreck: 0.3 });
 const roboWarn = MAT.warn;
 const laserMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(0xff2020).multiplyScalar(4), transparent: true, opacity: 0.7, blending: THREE.AdditiveBlending, depthWrite: false });
 
 function baueRoboter(typ, x, z) {
   const T = TYPEN[typ];
-  const e = { typ, T, hp: T.hp, pos: new V3(x, typ === 'drohne' ? 8 : 0, z), heim: new V3(x, 0, z), yaw: Math.random() * 6.28,
+  const e = { typ, T, hp: T.hp, pos: new V3(x, T.fliegt ? (typ === 'pfeifer' ? 12 : 8) : 0, z), heim: new V3(x, 0, z), yaw: Math.random() * 6.28,
     wach: false, sieht: false, sichtT: Math.random() * 0.4, verloren: 0, zuletzt: new V3(), ziel: null, warte: 0,
     cd: R(0.8, 2), salve: 0, salveT: 0, laden: 0, anim: Math.random() * 10, phase: Math.random() * 6, blitz: 0, haengt: 0, umweg: 0, umwegDir: 1, tempo: 0,
     meshes: [], beine: [], sterbend: 0, vy: 0, sprung: null, wackel: 0, dreh: 1 };
   const g = new THREE.Group(), k = new THREE.Group(); g.add(k); e.g = g; e.k = k;
-  const farbe = typ === 'krabbler' ? 0xa05a28 : typ === 'waechter' ? 0x5e664a : 0xa8b0b8;
-  const km = verwittern(std(farbe, { roughness: 0.45, metalness: 0.55 }), { rost: typ === 'krabbler' ? 0.75 : 0.45, moos: typ === 'waechter' ? 0.35 : 0.1, dreck: 0.5 });
+  const km = verwittern(std(T.farbe, { roughness: 0.45, metalness: 0.55 }), { rost: typ === 'krabbler' || typ === 'brummer' ? 0.75 : 0.45, moos: T.boss ? 0.35 : 0.1, dreck: 0.5 });
   const auge = new THREE.MeshStandardMaterial({ color: 0x111111, emissive: AUGE_RUHIG, emissiveIntensity: 4 });
   e.koerperMat = km; e.augeMat = auge;
   const reg = (m, schwach = false) => { m.userData.robo = e; m.userData.schwach = schwach; m.castShadow = true; e.meshes.push(m); return m; };
@@ -1604,13 +1623,77 @@ function baueRoboter(typ, x, z) {
     }
     e.laser = new THREE.Mesh(spurGeo, laserMat); e.laser.visible = false; scene.add(e.laser);
   }
+  if (typ === 'kugel') {
+    e.roll = new THREE.Group(); e.roll.position.y = 0.72; k.add(e.roll);
+    kug(e.roll, 0.7, 0.7, 0.7, km, 0, 0, 0);
+    for (const [rx, rz] of [[0, 0], [Math.PI / 2, 0], [0, Math.PI / 2]]) { const r = reg(new THREE.Mesh(new THREE.TorusGeometry(0.71, 0.045, 6, 32), roboDunkel)); r.rotation.set(rx, 0, rz); e.roll.add(r); }
+    e.glutMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(0xff5020).multiplyScalar(2) });
+    const hoch = new V3(0, 1, 0), vorn = new V3(0, 0, 1);
+    for (const d of [v(1, 0, 0), v(-1, 0, 0), v(0, 1, 0), v(0, -1, 0), v(0, 0, 1), v(0, 0, -1)]) {
+      const st = reg(new THREE.Mesh(new THREE.ConeGeometry(0.1, 0.28, 6), roboDunkel)); st.position.copy(d).multiplyScalar(0.78); st.quaternion.setFromUnitVectors(hoch, d); e.roll.add(st);
+    }
+    for (const sx of [-1, 1]) for (const sy of [-1, 1]) for (const sz of [-1, 1]) {
+      const d = v(sx, sy, sz).normalize();
+      const gm = reg(new THREE.Mesh(boxGeo, e.glutMat)); gm.scale.set(0.16, 0.16, 0.03); gm.position.copy(d).multiplyScalar(0.7); gm.quaternion.setFromUnitVectors(vorn, d); e.roll.add(gm);
+    }
+    const buegel = reg(new THREE.Mesh(new THREE.TorusGeometry(0.84, 0.05, 6, 24, Math.PI), km)); buegel.position.y = 0.72; k.add(buegel);
+    for (const sx of [-1, 1]) zyl(k, 0.1, 0.1, 0.14, roboDunkel, sx * 0.84, 0.72, 0, 0, Math.PI / 2);
+    kug(k, 0.17, 0.13, 0.17, roboDunkel, 0, 1.6, 0);
+    kug(k, 0.09, 0.09, 0.09, auge, 0, 1.6, -0.14, true);
+    e.zuender = 0; e.piep = 0;
+  }
+  if (typ === 'pfeifer') {
+    kug(k, 0.28, 0.22, 0.5, km, 0, 0, 0);
+    kug(k, 0.11, 0.11, 0.11, auge, 0, -0.02, -0.46, true);
+    e.fluegel = [-1, 1].map(s => { const p = new THREE.Group(); p.position.set(s * 0.22, 0.05, 0); k.add(p); box(p, 0.7, 0.03, 0.35, km, s * 0.35, 0, 0.05); box(p, 0.1, 0.05, 0.37, roboDunkel, s * 0.7, 0, 0.05); p.userData.s = s; return p; });
+    box(k, 0.04, 0.28, 0.3, km, 0, 0.12, 0.48);
+    box(k, 0.34, 0.03, 0.18, km, 0, 0, 0.5);
+    zyl(k, 0.08, 0.1, 0.08, roboDunkel, 0, 0.21, 0);
+    e.sireneMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(0x3060ff).multiplyScalar(1) });
+    e.sirene = new THREE.Group(); e.sirene.position.set(0, 0.3, 0); k.add(e.sirene);
+    const sk = reg(new THREE.Mesh(kugelGeoFein, e.sireneMat)); sk.scale.set(0.09, 0.07, 0.09); e.sirene.add(sk);
+    box(e.sirene, 0.3, 0.035, 0.035, e.sireneMat, 0, 0, 0);
+    const sch = reg(new THREE.Mesh(new THREE.SphereGeometry(0.16, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2), roboDunkel)); sch.position.set(0, -0.18, 0.15); sch.rotation.x = Math.PI; k.add(sch);
+    gl(k, v(0, -0.18, 0.15), v(0, -0.32, 0.15), 0.015, roboDunkel);
+  }
+  if (typ === 'brummer') {
+    e.raeder = [];
+    for (const s of [-1, 1]) {
+      box(k, 0.62, 0.95, 4.1, roboDunkel, s * 1.25, 0.5, 0);
+      for (let n = 0; n < 5; n++) {
+        const r = zyl(k, 0.36, 0.36, 0.7, km, s * 1.25, 0.45, -1.6 + n * 0.8, 0, Math.PI / 2);
+        box(r, 0.1, 0.72, 0.1, roboDunkel, 0, 0, 0);
+        e.raeder.push(r);
+      }
+      box(k, 0.7, 0.12, 4.2, km, s * 1.25, 1.02, 0);
+    }
+    box(k, 2.0, 0.9, 3.6, km, 0, 1.15, 0);
+    box(k, 1.9, 0.55, 0.35, roboWarn, 0, 1.05, -1.9);
+    box(k, 2.1, 0.12, 3.7, roboDunkel, 0, 1.62, 0);
+    const scheinw = new THREE.MeshBasicMaterial({ color: new THREE.Color(0xfff0c0).multiplyScalar(3) });
+    for (const sx of [-0.7, 0.7]) box(k, 0.22, 0.12, 0.05, scheinw, sx, 1.42, -1.82);
+    e.turm = new THREE.Group(); e.turm.position.set(0, 1.68, 0.2); k.add(e.turm);
+    box(e.turm, 1.4, 0.6, 1.5, km, 0, 0.3, 0);
+    box(e.turm, 1.0, 0.15, 1.1, roboDunkel, 0, 0.66, 0.1);
+    kug(e.turm, 0.12, 0.12, 0.12, auge, 0.45, 0.4, -0.76);
+    e.rohrG = new THREE.Group(); e.rohrG.position.set(0, 0.45, -0.4); e.rohrG.rotation.x = 0.8; e.turm.add(e.rohrG);
+    zyl(e.rohrG, 0.22, 0.27, 1.8, roboDunkel, 0, 0, -0.8, Math.PI / 2);
+    zyl(e.rohrG, 0.29, 0.29, 0.22, km, 0, 0, -1.65, Math.PI / 2);
+    e.rohrSpitze = new THREE.Object3D(); e.rohrSpitze.position.set(0, 0, -1.85); e.rohrG.add(e.rohrSpitze);
+    e.reaktorMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(0x40ff90).multiplyScalar(3) });
+    const re = reg(new THREE.Mesh(zylGeo(0.34, 0.34, 0.7, 14), e.reaktorMat), true); re.position.set(0, 1.35, 1.8); re.rotation.x = Math.PI / 2; k.add(re);
+    for (const [bx, by] of [[-0.4, 1.35], [0.4, 1.35], [0, 1.75], [0, 0.95]]) box(k, bx ? 0.06 : 0.86, by === 1.35 ? 0.86 : 0.06, 0.75, roboDunkel, bx, by, 1.8);
+    for (const sx of [-0.75, 0.75]) zyl(k, 0.1, 0.12, 0.7, roboDunkel, sx, 1.95, 1.3);
+    e.auspuff = [v(-0.75, 2.35, 1.3), v(0.75, 2.35, 1.3)];
+    e.rohrRueck = 0;
+  }
   g.position.copy(e.pos); scene.add(g);
   roboter.push(e); roboterMeshes.push(...e.meshes);
   return e;
 }
 function augePos(e, out = new V3()) {
   out.copy(e.pos);
-  out.y += e.typ === 'drohne' ? 0 : e.typ === 'krabbler' ? 1.0 : 4.0;
+  out.y += e.T.fliegt ? 0 : ({ krabbler: 1.0, waechter: 4.0, kugel: 1.6, brummer: 2.2 })[e.typ];
   return out;
 }
 function wecken(e, laut = true) {
@@ -1648,7 +1731,7 @@ function laufen(e, tx, tz, sp, dt) {
 function neuesZiel(e, weite) {
   for (let k = 0; k < 8; k++) {
     const x = e.heim.x + R(-weite, weite), z = e.heim.z + R(-weite, weite);
-    if (e.typ === 'drohne' || istFrei(x, z, e.T.r)) { e.ziel = new V3(x, 0, z); return; }
+    if (e.T.fliegt || istFrei(x, z, e.T.r)) { e.ziel = new V3(x, 0, z); return; }
   }
   e.ziel = e.heim.clone();
 }
@@ -1694,21 +1777,25 @@ function roboterUpdate(dt) {
     e.wackel = Math.max(0, e.wackel - dt * 4);
     if (e.typ === 'drohne') drohneUpdate(e, dt, dist, dx, dz, lebt);
     if (e.typ === 'krabbler') krabblerUpdate(e, dt, dist, lebt);
-    if (e.typ === 'waechter') { waechterUpdate(e, dt, dist, dx, dz, lebt); if (e.wach && dist < bossD) { boss = e; bossD = dist; } }
+    if (e.typ === 'waechter') waechterUpdate(e, dt, dist, dx, dz, lebt);
+    if (e.typ === 'kugel') kugelUpdate(e, dt, dist, lebt);
+    if (e.typ === 'pfeifer') pfeiferUpdate(e, dt, dist, dx, dz, lebt);
+    if (e.typ === 'brummer') brummerUpdate(e, dt, dist, dx, dz, lebt);
+    if (e.T.boss && e.wach && dist < bossD) { boss = e; bossD = dist; }
     e.g.position.x = e.pos.x; e.g.position.z = e.pos.z;
-    if (e.typ === 'drohne') e.g.position.y = e.pos.y;
+    if (e.T.fliegt) e.g.position.y = e.pos.y;
     e.g.rotation.y = e.yaw;
     if (e.wackel > 0) e.k.rotation.z += Math.sin(e.anim * 50) * e.wackel * 0.15;
-    if (e.auspuff && Math.random() < dt * (e.wach ? 6 : 2)) rauch(e.k.localToWorld(_c.copy(e.auspuff[Math.floor(Math.random() * 2)])), 1, e.typ === 'waechter' ? 0.35 : 0.18, 2);
+    if (e.auspuff && Math.random() < dt * (e.wach ? 6 : 2)) rauch(e.k.localToWorld(_c.copy(e.auspuff[Math.floor(Math.random() * 2)])), 1, e.T.boss ? 0.35 : 0.18, 2);
   }
   for (let i = 0; i < roboter.length; i++) for (let j = i + 1; j < roboter.length; j++) {
-    const a = roboter[i], b = roboter[j]; if (a.sterbend || b.sterbend || (a.typ === 'drohne') !== (b.typ === 'drohne')) continue;
+    const a = roboter[i], b = roboter[j]; if (a.sterbend || b.sterbend || !a.T.fliegt !== !b.T.fliegt) continue;
     const dx = b.pos.x - a.pos.x, dz = b.pos.z - a.pos.z;
     if (Math.abs(dx) > 4 || Math.abs(dz) > 4) continue;
     const d = Math.hypot(dx, dz), min = a.T.r + b.T.r;
     if (d < min && d > 0.01) { const f = (min - d) / 2 / d; a.pos.x -= dx * f; a.pos.z -= dz * f; b.pos.x += dx * f; b.pos.z += dz * f; }
   }
-  if (boss) { $('boss').classList.remove('weg'); $('bossName').textContent = '⚠️ WÄCHTER'; $('bossFuell').style.width = (boss.hp / boss.T.hp * 100) + '%'; }
+  if (boss) { $('boss').classList.remove('weg'); $('bossName').textContent = '⚠️ ' + boss.T.n.toUpperCase(); $('bossFuell').style.width = (boss.hp / boss.T.hp * 100) + '%'; }
   else $('boss').classList.add('weg');
 }
 
@@ -1831,15 +1918,153 @@ function waechterUpdate(e, dt, dist, dx, dz, lebt) {
   e.torso.rotation.z = Math.sin(e.phase) * 0.05 * s;
   e.torso.rotation.y = Math.sin(e.phase) * 0.06 * s;
 }
+function kugelUpdate(e, dt, dist, lebt) {
+  if (e.zuender > 0) {
+    e.zuender -= dt; e.tempo = 0; e.piep -= dt;
+    const an = Math.sin(e.zuender * 45) > 0;
+    e.glutMat.color.setHex(an ? 0xffffff : 0xff2010).multiplyScalar(an ? 5 : 3);
+    if (e.piep <= 0) { e.piep = 0.09; SND.piep(dist); }
+    e.k.scale.setScalar(1 + (0.65 - e.zuender) * 0.3);
+    if (e.zuender <= 0) { e.hp = 0; roboterFaellt(e, true); }
+    return;
+  }
+  if (e.wach) {
+    const d = laufen(e, e.zuletzt.x, e.zuletzt.z, 8.2, dt);
+    if (d < 1.5 && !e.sieht) e.verloren += dt * 3;
+    if (lebt && dist < 2.4 && P.pos.y < 2.6) { e.zuender = 0.65; }
+    e.glutMat.color.setHex(0xff5020).multiplyScalar(2.2 + Math.sin(e.anim * 12) * 0.8);
+  } else {
+    e.glutMat.color.setHex(0xff5020).multiplyScalar(0.8);
+    if (e.warte > 0) { e.warte -= dt; e.tempo = 0; }
+    else {
+      if (!e.ziel) neuesZiel(e, 20);
+      if (laufen(e, e.ziel.x, e.ziel.z, 1.4, dt) < 1) { e.ziel = null; e.warte = R(2, 6); }
+    }
+  }
+  e.roll.rotation.x -= e.tempo * dt / 0.7;
+  if (e.tempo > 6 && Math.random() < dt * 8) staubWolke(e.pos, 1, 0.2);
+}
+function pfeiferUpdate(e, dt, dist, dx, dz, lebt) {
+  for (const f of e.fluegel) f.rotation.z = f.userData.s * Math.sin(e.anim * 32) * 0.45;
+  let tx, tz, sp;
+  if (e.wach) {
+    const a = Math.atan2(e.pos.z - P.pos.z, e.pos.x - P.pos.x) + 0.5;
+    tx = P.pos.x + Math.cos(a) * 22; tz = P.pos.z + Math.sin(a) * 22; sp = dist < 12 ? 12 : 6.5;
+    e.yaw = drehZu(e.yaw, Math.atan2(-dx, -dz), 4 * dt);
+    e.sirene.rotation.y += dt * 14;
+    e.sireneMat.color.setHex(Math.sin(e.anim * 10) > 0 ? 0x3060ff : 0xff2020).multiplyScalar(4);
+    e.cd -= dt;
+    if (e.sieht && lebt && e.cd <= 0) { e.cd = 2.4; alarmRufen(e, dist); }
+  } else {
+    e.sireneMat.color.setHex(0x3060ff).multiplyScalar(0.8);
+    if (!e.ziel || Math.hypot(e.ziel.x - e.pos.x, e.ziel.z - e.pos.z) < 2) neuesZiel(e, 45);
+    tx = e.ziel.x; tz = e.ziel.z; sp = 4.5;
+    e.yaw = drehZu(e.yaw, Math.atan2(-(tx - e.pos.x), -(tz - e.pos.z)), 2.5 * dt);
+  }
+  const vx = tx - e.pos.x, vz = tz - e.pos.z, d = Math.hypot(vx, vz);
+  if (d > 0.3) { e.pos.x += vx / d * Math.min(sp * dt, d); e.pos.z += vz / d * Math.min(sp * dt, d); }
+  const zielY = Math.max(11, hoechstesDach(e.pos.x, e.pos.z, 4) + 4) + Math.sin(e.anim * 3) * 0.6;
+  e.pos.y += (zielY - e.pos.y) * Math.min(1, dt * 2);
+  aufloesen(e.pos, e.T.r, e.pos.y - 0.3, 0.6);
+  e.k.rotation.z = Math.sin(e.anim * 1.3) * 0.15;
+}
+function alarmRufen(e, dist) {
+  SND.sirene(dist);
+  for (const r of roboter) if (r !== e && !r.sterbend && r.pos.distanceTo(e.pos) < 90) wecken(r, false);
+  if (!e.gemeldet) { e.gemeldet = true; nachricht('📢 Ein Pfeifer schlägt Alarm! Schieß ihn ab!', '#ff9a5a'); }
+  const w = new THREE.Mesh(new THREE.TorusGeometry(1, 0.05, 6, 32), new THREE.MeshBasicMaterial({ color: new THREE.Color(0x4080ff).multiplyScalar(3), transparent: true, opacity: 0.8, blending: THREE.AdditiveBlending, depthWrite: false }));
+  w.position.copy(e.pos); w.rotation.x = Math.PI / 2; scene.add(w);
+  feuerbaelle.push({ m: w, t: 0, max: 1.0, s: 14 });
+}
+function brummerUpdate(e, dt, dist, dx, dz, lebt) {
+  const zuSpieler = Math.atan2(-dx, -dz);
+  if (e.wach) {
+    if (!e.sieht || dist > 45) laufen(e, e.zuletzt.x, e.zuletzt.z, 1.8, dt);
+    else if (dist < 16) laufen(e, e.pos.x - dx / dist * 10, e.pos.z - dz / dist * 10, 1.6, dt);
+    else { e.tempo = 0; e.yaw = drehZu(e.yaw, zuSpieler, 0.5 * dt); }
+    const rel = winkelDiff(zuSpieler, e.yaw);
+    e.turm.rotation.y = drehZu(e.turm.rotation.y, rel, 2 * dt);
+    e.cd -= dt;
+    if (lebt && e.cd <= 0 && (e.sieht || e.verloren < 6) && dist > 8 && dist < 75 && Math.abs(winkelDiff(rel, e.turm.rotation.y)) < 0.3) { e.cd = R(4, 5.5); moerserFeuer(e, dist); }
+  } else {
+    if (e.warte > 0) { e.warte -= dt; e.tempo = 0; }
+    else {
+      if (!e.ziel) neuesZiel(e, 18);
+      if (laufen(e, e.ziel.x, e.ziel.z, 1.0, dt) < 1.5) { e.ziel = null; e.warte = R(3, 7); }
+    }
+    e.turm.rotation.y = Math.sin(e.anim * 0.4) * 0.8;
+  }
+  e.rohrRueck = Math.max(0, e.rohrRueck - dt * 3);
+  e.rohrG.position.z = -0.4 + e.rohrRueck * 0.35;
+  for (const r of e.raeder) r.rotation.x -= e.tempo * dt / 0.36;
+  e.k.position.y = Math.sin(e.anim * 40) * 0.012;
+  e.reaktorMat.color.setHex(0x40ff90).multiplyScalar(2.5 + Math.sin(e.anim * 4) * 0.8);
+}
+const moerser = [];
+const granatenMat = std(0x2a2c2e, { metalness: 0.6, roughness: 0.4 });
+function moerserFeuer(e, dist) {
+  e.rohrSpitze.getWorldPosition(_a);
+  const start = _a.clone();
+  const ziel = new V3(P.pos.x + R(-2.5, 2.5), 0, P.pos.z + R(-2.5, 2.5));
+  ziel.y = bodenHoehe(ziel.x, ziel.z, P.pos.y + 0.5, 0.3);
+  const T = 1.5 + dist * 0.012, g = 15;
+  const vel = ziel.clone().sub(start).divideScalar(T); vel.y += 0.5 * g * T;
+  const m = new THREE.Mesh(kugelGeo, granatenMat); m.scale.set(0.2, 0.2, 0.32); m.position.copy(start); m.castShadow = true; scene.add(m);
+  const ring = new THREE.Mesh(new THREE.RingGeometry(1.7, 2.2, 36), new THREE.MeshBasicMaterial({ color: new THREE.Color(0xff2020).multiplyScalar(3), transparent: true, opacity: 0.7, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
+  ring.rotation.x = -Math.PI / 2; ring.position.set(ziel.x, ziel.y + 0.08, ziel.z); scene.add(ring);
+  moerser.push({ m, ring, pos: start, v: vel, t: 0, T, ziel, pfiff: false });
+  e.rohrRueck = 1; rauch(start, 3, 0.4, 1); funken(start, 0xffa040, 6, 4, 0.08, 0.2);
+  SND.moerser(dist);
+}
+function moerserUpdate(dt) {
+  for (let k = moerser.length - 1; k >= 0; k--) {
+    const g = moerser[k]; g.t += dt;
+    g.v.y -= 15 * dt; g.pos.addScaledVector(g.v, dt); g.m.position.copy(g.pos);
+    g.m.lookAt(_a.copy(g.pos).add(g.v));
+    if (Math.random() < dt * 25) rauch(g.pos, 1, 0.18, 0);
+    const q = g.t / g.T;
+    g.ring.material.opacity = 0.35 + 0.45 * Math.abs(Math.sin(g.t * (6 + q * 14)));
+    g.ring.scale.setScalar(1.25 - q * 0.25);
+    if (!g.pfiff && g.T - g.t < 0.6) { g.pfiff = true; SND.pfiff(Math.hypot(g.ziel.x - P.pos.x, g.ziel.z - P.pos.z)); }
+    if (g.t >= g.T) {
+      const p = g.ziel.clone(); p.y += 0.4;
+      explosion(p, 1.1); wumms(p, 4.5, 26, null);
+      scene.remove(g.m); scene.remove(g.ring); g.ring.material.dispose(); g.ring.geometry.dispose();
+      moerser.splice(k, 1);
+    }
+  }
+}
+// Druckwelle: trifft Spieler UND Roboter in der Nähe
+function wumms(p, radius, schaden, quelle) {
+  const dP = Math.hypot(P.pos.x - p.x, P.pos.y + 0.9 - p.y, P.pos.z - p.z);
+  if (dP < radius) verletzt(Math.round(schaden * (1 - dP / radius * 0.6)), p);
+  for (const r of roboter) {
+    if (r === quelle || r.sterbend) continue;
+    const d = Math.hypot(r.pos.x - p.x, r.pos.z - p.z), wr = radius + r.T.r;
+    if (d < wr && Math.abs(r.pos.y - p.y) < 4) roboterTreffer(r, schaden * 1.5 * (1 - d / wr * 0.5), false, r.pos.clone().setY(r.pos.y + 0.8), true);
+  }
+}
 function sterbeUpdate(e, dt) {
   e.sterbend += dt; const t = e.sterbend;
   if (Math.random() < dt * 20) funken(augePos(e, _a), 0xffd080, 2, 4, 0.05, 0.3);
-  if (e.typ === 'drohne') {
+  if (e.T.fliegt) {
     e.vy -= 14 * dt; e.pos.y += e.vy * dt; e.yaw += dt * 7; e.k.rotation.z += dt * 2; e.k.rotation.x += dt * 1.3;
     e.g.position.copy(e.pos); e.g.rotation.y = e.yaw;
     if (Math.random() < dt * 30) rauch(e.pos, 1, 0.3, 2);
-    for (const r of e.rotoren) r.rotation.y += dt * 15;
+    if (e.rotoren) for (const r of e.rotoren) r.rotation.y += dt * 15;
+    if (e.fluegel) for (const f of e.fluegel) f.rotation.z = f.userData.s * (0.6 + Math.sin(t * 40) * 0.3);
     if (e.pos.y <= 0.6 || t > 5) roboterExplodiert(e);
+  } else if (e.typ === 'kugel') {
+    if (!e.gesprengt) { e.gesprengt = true; wumms(e.pos.clone().setY(0.8), 5, 40, e); kamWackeln = Math.max(kamWackeln, 0.3); }
+    roboterExplodiert(e);
+  } else if (e.typ === 'brummer') {
+    const q = Math.min(1, t / 1.6);
+    e.k.position.set(R(-1, 1) * 0.05, R(-1, 1) * 0.05, 0);
+    e.turm.rotation.y += dt * 3 * (1 - q); e.rohrG.rotation.x = 0.8 - q * 0.9;
+    e.reaktorMat.color.setHex(Math.random() < 0.5 ? 0x40ff90 : 0x000000).multiplyScalar(4);
+    if (Math.random() < dt * 25) rauch(e.k.localToWorld(_c.set(R(-1, 1), 1.8, R(-1.5, 1.5))), 1, 0.5, 2);
+    if (Math.random() < dt * 6) explosionKlein(e.k.localToWorld(_c.set(R(-1, 1), R(1, 2), R(-1.6, 1.6))));
+    if (t > 1.7) roboterExplodiert(e);
   } else if (e.typ === 'krabbler') {
     const q = Math.min(1, t / 0.4);
     e.k.rotation.z = q * Math.PI * e.dreh; e.k.position.y = Math.sin(q * Math.PI) * 0.9 + q * 1.6;
@@ -1868,35 +2093,37 @@ function geschosseUpdate(dt) {
   }
 }
 
-function roboterTreffer(e, schaden, schwach, punkt) {
+function roboterTreffer(e, schaden, schwach, punkt, still = false) {
   if (e.hp <= 0 || e.sterbend) return;
-  const mult = schwach ? (e.typ === 'waechter' ? 2.5 : 2) : 1;
+  const mult = schwach ? (e.typ === 'waechter' ? 2.5 : e.typ === 'brummer' ? 3 : 2) : (e.typ === 'brummer' && !still ? 0.5 : 1);
   e.hp -= schaden * mult;
   e.blitz = 0.08; e.koerperMat.emissive.setHex(0x777777);
-  e.wackel = e.typ === 'waechter' ? 0.15 : 0.5;
+  e.wackel = e.T.boss ? 0.15 : 0.5;
   wecken(e, false);
   funken(punkt, schwach ? 0xff4040 : 0xffe0a0, schwach ? 8 : 5, 5, 0.06, 0.3);
-  zeigeTreffer(schwach, e.hp <= 0);
+  if (!still) zeigeTreffer(schwach, e.hp <= 0, !schwach && e.typ === 'brummer');
   if (e.hp <= 0) roboterFaellt(e);
 }
-function roboterFaellt(e) {
+function roboterFaellt(e, still = false) {
   e.sterbend = 0.001; e.vy = 0; e.dreh = Math.random() < 0.5 ? 1 : -1;
   e.augeMat.emissiveIntensity = 1;
   e.koerperMat.emissive.setHex(0);
   if (e.licht) e.licht.visible = false;
   if (e.laser) e.laser.visible = false;
   roboterMeshes = roboterMeshes.filter(m => m.userData.robo !== e);
+  if (still) return;
   save.stats.robos++; raid.robos++;
+  const typen = save.stats.typen || (save.stats.typen = {}); typen[e.typ] = (typen[e.typ] || 0) + 1;
   nachricht(`💥 ${e.T.n} zerstört!`, '#ffb060');
   SND.boom(e.pos.distanceTo(P.pos) + 20);
 }
 function roboterExplodiert(e) {
-  const gross = e.typ === 'waechter' ? 2 : 1;
-  const p = e.pos.clone(); p.y = e.typ === 'drohne' ? Math.max(0.5, e.pos.y) : 1.2 * gross;
+  const gross = e.T.gross;
+  const p = e.pos.clone(); p.y = e.T.fliegt ? Math.max(0.5, e.pos.y) : 1.2 * gross;
   explosion(p, gross);
   scene.remove(e.g); if (e.laser) scene.remove(e.laser);
   roboter.splice(roboter.indexOf(e), 1);
-  raid.truemmer.push(...truemmerWerfen(p, e.typ === 'waechter' ? 14 : 7, [e.koerperMat, roboDunkel, roboDunkel], gross));
+  raid.truemmer.push(...truemmerWerfen(p, gross >= 2 ? 14 : 7, [e.koerperMat, roboDunkel, roboDunkel], gross));
   const b = beutePlatz(e.pos.x, e.pos.z, 1.2 * gross, e.T.beute);
   b.wrack = true; raid.wracks.push(b);
 }
@@ -1913,6 +2140,9 @@ const TABELLEN = {
   wrack_drohne:   { n: [1, 2], tab: [['schrott', 40], ['chip', 35], ['batterie', 25]], dauer: 0.8, name: 'Summer-Wrack' },
   wrack_krabbler: { n: [2, 3], tab: [['schrott', 50], ['kabel', 30], ['batterie', 20]], dauer: 0.8, name: 'Krabbler-Wrack' },
   wrack_waechter: { fest: [['kern', 1], ['chip', 2], ['schrott', 3], ['batterie', 1]], dauer: 1.5, name: 'Wächter-Wrack' },
+  wrack_kugel:    { n: [1, 2], tab: [['schrott', 40], ['batterie', 40], ['kabel', 20]], dauer: 0.8, name: 'Kugelblitz-Wrack' },
+  wrack_pfeifer:  { n: [1, 2], tab: [['chip', 60], ['kabel', 40]], dauer: 0.6, name: 'Pfeifer-Wrack' },
+  wrack_brummer:  { fest: [['kern', 1], ['batterie', 3], ['schrott', 4], ['chip', 1]], dauer: 1.8, name: 'Brummer-Wrack' },
 };
 function wuerfeln(typ) {
   const T = TABELLEN[typ];
@@ -2211,7 +2441,7 @@ function ausgangRufen(a) {
     for (let t = 0; t < 10; t++) {
       const ang = Math.random() * 6.28, r = R(28, 40);
       const x = a.x + Math.cos(ang) * r, z = a.z + Math.sin(ang) * r;
-      if (istFrei(x, z, 1.2)) { const e = baueRoboter(k === 2 ? 'drohne' : 'krabbler', x, z); wecken(e, false); break; }
+      if (istFrei(x, z, 1.2)) { const e = baueRoboter(['krabbler', 'kugel', 'drohne'][k], x, z); wecken(e, false); break; }
     }
   }
   for (const e of roboter) if (e.pos.distanceTo(P.pos) < 60) wecken(e, false);
@@ -2267,8 +2497,8 @@ function nachricht(text, farbe = '#fff') {
 let grossTimer = 0;
 function grossText(t, dauer = 4) { $('grosstext').textContent = t; $('grosstext').style.opacity = 1; grossTimer = dauer; }
 let trefferT = 0;
-function zeigeTreffer(krit, tot) {
-  const t = $('treffer'); t.style.opacity = 1; t.style.color = tot ? '#ff4040' : krit ? '#ffd166' : '#fff';
+function zeigeTreffer(krit, tot, panzer = false) {
+  const t = $('treffer'); t.style.opacity = 1; t.style.color = tot ? '#ff4040' : krit ? '#ffd166' : panzer ? '#8a9aaa' : '#fff';
   t.style.fontSize = tot ? '46px' : '34px'; trefferT = 0.15; SND.treffer(krit);
 }
 const karte = $('karte'), kctx = karte.getContext('2d');
@@ -2339,6 +2569,7 @@ function raidStart() {
   for (const e of roboter) { scene.remove(e.g); if (e.laser) scene.remove(e.laser); }
   roboter.length = 0; roboterMeshes = [];
   for (const g of geschosse) scene.remove(g.m); geschosse.length = 0;
+  for (const g of moerser) { scene.remove(g.m); scene.remove(g.ring); } moerser.length = 0;
   for (const b of raid.wracks) { scene.remove(b.marker); beutePlaetze.splice(beutePlaetze.indexOf(b), 1); }
   for (const t of raid.truemmer) { scene.remove(t.m); const i = truemmer.indexOf(t); if (i >= 0) truemmer.splice(i, 1); }
   raid.wracks = []; raid.truemmer = [];
@@ -2370,8 +2601,14 @@ function raidStart() {
     }
     return null;
   };
-  for (let k = 0; k < 28; k++) { const p = platz(1); if (p) baueRoboter('drohne', p[0], p[1]); }
-  for (let k = 0; k < 42; k++) { const p = platz(1.2); if (p) baueRoboter('krabbler', p[0], p[1]); }
+  for (let k = 0; k < 24; k++) { const p = platz(1); if (p) baueRoboter('drohne', p[0], p[1]); }
+  for (let k = 0; k < 34; k++) { const p = platz(1.2); if (p) baueRoboter('krabbler', p[0], p[1]); }
+  for (let k = 0; k < 16; k++) { const p = platz(1.2); if (p) baueRoboter('kugel', p[0], p[1]); }
+  for (let k = 0; k < 10; k++) { const p = platz(1); if (p) baueRoboter('pfeifer', p[0], p[1]); }
+  for (let k = 0; k < 6; k++) {
+    const p = platz(3, (x, z) => ['fabrik', 'schrott', 'siedlung', 'altstadt'].includes(zoneBei(x, z)));
+    if (p) baueRoboter('brummer', p[0], p[1]);
+  }
   baueRoboter('waechter', 14, -12); baueRoboter('waechter', -14, 14);
   for (let k = 0; k < 8; k++) {
     const p = platz(2.5, (x, z) => ['fabrik', 'altstadt', 'sumpf', 'park'].includes(zoneBei(x, z)));
@@ -2466,6 +2703,8 @@ function bunkerZeigen() {
     <div class="zeile"><span>✅ Lebend zurück</span><b>${st.erfolg}</b></div>
     <div class="zeile"><span>💥 Roboter zerstört</span><b>${st.robos}</b></div>
     <div class="zeile"><span>🎒 Meiste Beute auf einmal</span><b>${st.beste}</b></div>`;
+  const typen = st.typen || {};
+  $('lexikon').innerHTML = LEXIKON.map(([id, ico, txt, tipp]) => `<div class="robo"><span class="ico">${ico}</span><div><b>${TYPEN[id].n}</b> <small style="display:inline">· ${TYPEN[id].hp} Leben · ${typen[id] || 0}× zerstört</small><small>${txt}</small><span class="tipp">💡 ${tipp}</span></div></div>`).join('');
   $('grafikWahl').innerHTML = '';
   for (const [id, txt] of [['hoch', '✨ Hoch'], ['mittel', '🙂 Mittel'], ['schnell', '⚡ Schnell']]) {
     const b = document.createElement('button'); b.textContent = txt; b.className = save.grafik === id ? '' : 'aus';
@@ -2489,6 +2728,7 @@ function schleife(jetzt) {
     spielerUpdate(dt);
     roboterUpdate(dt);
     geschosseUpdate(dt);
+    moerserUpdate(dt);
     ausgangUpdate(dt);
     effekteUpdate(dt);
     if (P.tot && zustand === 'raid') {
