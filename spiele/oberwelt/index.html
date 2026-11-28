@@ -1671,6 +1671,7 @@ function roboterUpdate(dt) {
     const e = roboter[n];
     if (e.sterbend) { sterbeUpdate(e, dt); continue; }
     const dx = P.pos.x - e.pos.x, dz = P.pos.z - e.pos.z, dist = Math.hypot(dx, dz);
+    e.g.visible = dist < 190;   // weit weg im Nebel: nicht zeichnen
     if (dist > 150 && !e.wach) continue;
     e.sichtT -= dt; e.anim += dt;
     if (e.sichtT <= 0) {
@@ -2497,7 +2498,11 @@ function schleife(jetzt) {
     }
     for (const b of raid.wracks) if (!b.leer && Math.random() < dt * 2 && Math.abs(b.x - P.pos.x) < 70 && Math.abs(b.z - P.pos.z) < 70) rauch(new V3(b.x, 0.5, b.z), 1, 0.35);
     const t = uZeit.value;
-    for (const b of beutePlaetze) if (!b.leer && Math.abs(b.x - P.pos.x) < 80 && Math.abs(b.z - P.pos.z) < 80) { b.marker.rotation.y = t * 2; b.marker.position.y = b.y + Math.sin(t * 3 + b.x) * 0.1; }
+    for (const b of beutePlaetze) {
+      const nah = !b.leer && Math.abs(b.x - P.pos.x) < 90 && Math.abs(b.z - P.pos.z) < 90;
+      b.marker.visible = nah;
+      if (nah) { b.marker.rotation.y = t * 2; b.marker.position.y = b.y + Math.sin(t * 3 + b.x) * 0.1; }
+    }
     if (turmBlink[0]) turmBlink[0].visible = Math.sin(t * 4) > 0;
     for (const l of lampenAn) if (l.flacker) l.m.visible = Math.sin(t * 13 + l.phase) + Math.sin(t * 31 + l.phase * 2) > -0.6;
   }
