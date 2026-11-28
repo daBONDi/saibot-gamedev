@@ -1893,16 +1893,18 @@ function teil(geo, mat, eltern, x, y, z, sx = 1, sy = 1, sz = 1) {
   const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.scale.set(sx, sy, sz); m.castShadow = true; eltern.add(m); return m;
 }
 const v = (x, y, z) => new V3(x, y, z);
-const anzugMat = std(0x3c6e7a, { roughness: 0.85 }), westeMat = std(0x6a6040, { roughness: 0.8 }), hoseMat = std(0x4a4436), hautMat = std(0xe0b090, { roughness: 0.6 });
-const helmMat = std(0xd88a2a, { roughness: 0.45, metalness: 0.2 }), schwarzMat = std(0x222222, { roughness: 0.6 }), lederMat = std(0x5a3a22, { roughness: 0.7 });
-const visierMat = new THREE.MeshStandardMaterial({ color: 0x111111, emissive: 0x40e0ff, emissiveIntensity: 2.2 });
-const A = { phase: 0, amp: 0, beineDreh: 0, landen: 0, ruck: 0, rueck: 0, waffeZ: 0 };
-const spielerG = new THREE.Group();
-{
-  A.huefte = new THREE.Group(); A.huefte.position.y = 0.95; spielerG.add(A.huefte);
-  A.beineG = new THREE.Group(); A.huefte.add(A.beineG);
-  A.beine = [-1, 1].map(s => {
-    const ober = new THREE.Group(); ober.position.set(s * 0.12, 0, 0); A.beineG.add(ober);
+const hoseMat = std(0x4a4436), schwarzMat = std(0x222222, { roughness: 0.6 }), lederMat = std(0x5a3a22, { roughness: 0.7 });
+function baueFigur(f) {
+  const F = { phase: 0, amp: 0, beineDreh: 0, landen: 0, ruck: 0, rueck: 0, waffeZ: 0, root: new THREE.Group(), muendung: new THREE.Object3D() };
+  const anzugMat = std(f.anzug, { roughness: 0.85 }), westeMat = std(f.weste, { roughness: 0.8 }), hautMat = std(f.haut ?? 0xe0b090, { roughness: 0.6 });
+  const helmMat = std(f.helm, { roughness: 0.45, metalness: 0.2 });
+  const visierMat = new THREE.MeshStandardMaterial({ color: 0x111111, emissive: f.visier, emissiveIntensity: 2.2 });
+  const bandMat = f.band ? new THREE.MeshStandardMaterial({ color: f.band, emissive: f.band, emissiveIntensity: 0.5 }) : westeMat;
+  F.anzugMat = anzugMat;
+  F.huefte = new THREE.Group(); F.huefte.position.y = 0.95; F.root.add(F.huefte);
+  F.beineG = new THREE.Group(); F.huefte.add(F.beineG);
+  F.beine = [-1, 1].map(s => {
+    const ober = new THREE.Group(); ober.position.set(s * 0.12, 0, 0); F.beineG.add(ober);
     glied(v(0, 0, 0), v(0, -0.43, 0), 0.085, hoseMat, ober);
     teil(boxGeo, westeMat, ober, s * 0.07, -0.2, 0, 0.06, 0.16, 0.14);
     const knie = new THREE.Group(); knie.position.set(0, -0.43, 0); ober.add(knie);
@@ -1911,30 +1913,34 @@ const spielerG = new THREE.Group();
     teil(boxGeo, lederMat, knie, 0, -0.45, -0.05, 0.14, 0.13, 0.3);
     return { ober, knie };
   });
-  A.ober = new THREE.Group(); A.ober.position.y = 0.04; A.huefte.add(A.ober);
-  A.brust = teil(new THREE.CapsuleGeometry(0.19, 0.3, 4, 12), anzugMat, A.ober, 0, 0.3, 0, 1.22, 1, 0.78);
-  teil(boxGeo, westeMat, A.ober, 0, 0.34, -0.03, 0.44, 0.38, 0.32);
-  for (const x of [-0.12, 0, 0.12]) teil(boxGeo, westeMat, A.ober, x, 0.22, -0.2, 0.1, 0.12, 0.06);
-  teil(boxGeo, lederMat, A.ober, 0, 0.04, 0, 0.42, 0.07, 0.3);
-  teil(boxGeo, std(0x6a5a3a), A.ober, 0, 0.38, 0.25, 0.42, 0.5, 0.22);
-  teil(zylGeo(0.09, 0.09, 0.44, 10), std(0x4a6a3a), A.ober, 0, 0.68, 0.25).rotation.z = Math.PI / 2;
-  teil(zylGeo(0.008, 0.008, 0.5, 4), schwarzMat, A.ober, 0.16, 0.85, 0.3);
-  teil(kugelGeo, new THREE.MeshBasicMaterial({ color: new THREE.Color(0xff3020).multiplyScalar(4) }), A.ober, 0.16, 1.1, 0.3, 0.025, 0.025, 0.025);
-  A.kopf = new THREE.Group(); A.kopf.position.set(0, 0.62, 0); A.ober.add(A.kopf);
-  teil(zylGeo(0.06, 0.07, 0.1, 8), hautMat, A.kopf, 0, 0.02, 0);
-  teil(kugelGeoFein, hautMat, A.kopf, 0, 0.17, 0, 0.14, 0.16, 0.15);
-  teil(new THREE.SphereGeometry(0.17, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2), helmMat, A.kopf, 0, 0.2, 0.01);
-  teil(boxGeo, helmMat, A.kopf, 0, 0.2, -0.16, 0.3, 0.03, 0.08);
-  teil(boxGeo, visierMat, A.kopf, 0, 0.17, -0.14, 0.22, 0.06, 0.04);
-  teil(boxGeo, schwarzMat, A.kopf, 0, 0.08, -0.13, 0.13, 0.08, 0.06);
-  A.arme = new THREE.Group(); A.arme.position.set(0, 0.52, 0); A.ober.add(A.arme);
-  A.waffe = new THREE.Group(); A.arme.add(A.waffe);
-  A.linkerArm = new THREE.Group(); A.linkerArm.position.set(-0.24, 0, 0); A.arme.add(A.linkerArm);
-  A.rechterArm = new THREE.Group(); A.rechterArm.position.set(0.24, 0, 0); A.arme.add(A.rechterArm);
-  teil(boxGeo, westeMat, A.arme, 0.26, 0.04, 0, 0.14, 0.08, 0.16);
-  teil(boxGeo, westeMat, A.arme, -0.26, 0.04, 0, 0.14, 0.08, 0.16);
+  F.ober = new THREE.Group(); F.ober.position.y = 0.04; F.huefte.add(F.ober);
+  F.brust = teil(new THREE.CapsuleGeometry(0.19, 0.3, 4, 12), anzugMat, F.ober, 0, 0.3, 0, 1.22, 1, 0.78);
+  teil(boxGeo, westeMat, F.ober, 0, 0.34, -0.03, 0.44, 0.38, 0.32);
+  for (const x of [-0.12, 0, 0.12]) teil(boxGeo, westeMat, F.ober, x, 0.22, -0.2, 0.1, 0.12, 0.06);
+  teil(boxGeo, lederMat, F.ober, 0, 0.04, 0, 0.42, 0.07, 0.3);
+  teil(boxGeo, std(f.rucksack ?? 0x6a5a3a), F.ober, 0, 0.38, 0.25, 0.42, 0.5, 0.22);
+  teil(zylGeo(0.09, 0.09, 0.44, 10), std(0x4a6a3a), F.ober, 0, 0.68, 0.25).rotation.z = Math.PI / 2;
+  teil(zylGeo(0.008, 0.008, 0.5, 4), schwarzMat, F.ober, 0.16, 0.85, 0.3);
+  teil(kugelGeo, new THREE.MeshBasicMaterial({ color: new THREE.Color(f.band ?? 0xff3020).multiplyScalar(4) }), F.ober, 0.16, 1.1, 0.3, 0.025, 0.025, 0.025);
+  F.kopf = new THREE.Group(); F.kopf.position.set(0, 0.62, 0); F.ober.add(F.kopf);
+  teil(zylGeo(0.06, 0.07, 0.1, 8), hautMat, F.kopf, 0, 0.02, 0);
+  teil(kugelGeoFein, hautMat, F.kopf, 0, 0.17, 0, 0.14, 0.16, 0.15);
+  teil(new THREE.SphereGeometry(0.17, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2), helmMat, F.kopf, 0, 0.2, 0.01);
+  teil(boxGeo, helmMat, F.kopf, 0, 0.2, -0.16, 0.3, 0.03, 0.08);
+  teil(boxGeo, visierMat, F.kopf, 0, 0.17, -0.14, 0.22, 0.06, 0.04);
+  if (f.maske) { teil(boxGeo, std(0xd8d0c0, { roughness: 0.5 }), F.kopf, 0, 0.09, -0.14, 0.2, 0.13, 0.05); for (const s of [-1, 1]) teil(boxGeo, schwarzMat, F.kopf, s * 0.05, 0.07, -0.17, 0.03, 0.06, 0.01); }
+  else teil(boxGeo, schwarzMat, F.kopf, 0, 0.08, -0.13, 0.13, 0.08, 0.06);
+  F.arme = new THREE.Group(); F.arme.position.set(0, 0.52, 0); F.ober.add(F.arme);
+  F.waffe = new THREE.Group(); F.arme.add(F.waffe);
+  F.linkerArm = new THREE.Group(); F.linkerArm.position.set(-0.24, 0, 0); F.arme.add(F.linkerArm);
+  F.rechterArm = new THREE.Group(); F.rechterArm.position.set(0.24, 0, 0); F.arme.add(F.rechterArm);
+  teil(boxGeo, bandMat, F.arme, 0.26, 0.04, 0, 0.14, 0.08, 0.16);
+  teil(boxGeo, bandMat, F.arme, -0.26, 0.04, 0, 0.14, 0.08, 0.16);
+  return F;
 }
-const muendung = new THREE.Object3D();
+const A = baueFigur({ anzug: 0x3c6e7a, weste: 0x6a6040, helm: 0xd88a2a, visier: 0x40e0ff });
+const spielerG = A.root;
+const muendung = A.muendung;
 const blitzG = new THREE.Group();
 {
   const bm = new THREE.MeshBasicMaterial({ color: new THREE.Color(0xffc060).multiplyScalar(5), transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
@@ -1942,36 +1948,35 @@ const blitzG = new THREE.Group();
   const q = new THREE.Mesh(new THREE.PlaneGeometry(0.12, 0.45), bm); q.rotation.y = Math.PI / 2; q.position.z = -0.15; blitzG.add(q);
   blitzG.visible = false; blitzG.userData.mat = bm;
 }
-function baueWaffe(id) {
-  for (const g of [A.waffe, A.linkerArm, A.rechterArm]) while (g.children.length) g.remove(g.children[0]);
+function baueWaffe(id, F = A) {
+  for (const g of [F.waffe, F.linkerArm, F.rechterArm]) while (g.children.length) g.remove(g.children[0]);
   const W = WAFFEN[id], metall = std(0x2c2f33, { metalness: 0.7, roughness: 0.35 });
   const akzent = std(id === 'funken' ? 0x2a8aa8 : id === 'donner' ? 0x7a4a2a : 0x5a5a4a, { metalness: 0.4, roughness: 0.5 });
   const lang = W.len > 0.6;
-  A.waffe.position.set(0.07, -0.1, -0.4);
-  teil(boxGeo, metall, A.waffe, 0, 0, -W.len / 2, 0.07, 0.11, W.len);
-  teil(boxGeo, akzent, A.waffe, 0, -0.1, 0.02, 0.06, 0.17, 0.08).rotation.x = 0.25;
+  F.waffe.position.set(0.07, -0.1, -0.4);
+  teil(boxGeo, metall, F.waffe, 0, 0, -W.len / 2, 0.07, 0.11, W.len);
+  teil(boxGeo, akzent, F.waffe, 0, -0.1, 0.02, 0.06, 0.17, 0.08).rotation.x = 0.25;
   if (lang) {
-    teil(boxGeo, akzent, A.waffe, 0, -0.02, 0.2, 0.07, 0.12, 0.32);
-    teil(boxGeo, metall, A.waffe, 0, -0.13, -0.18, 0.05, 0.18, 0.09).rotation.x = -0.2;
-    teil(boxGeo, metall, A.waffe, 0, 0.08, -0.2, 0.04, 0.05, 0.2);
-    teil(zylGeo(0.022, 0.022, 0.3, 8), metall, A.waffe, 0, 0.01, -W.len - 0.12).rotation.x = Math.PI / 2;
+    teil(boxGeo, akzent, F.waffe, 0, -0.02, 0.2, 0.07, 0.12, 0.32);
+    teil(boxGeo, metall, F.waffe, 0, -0.13, -0.18, 0.05, 0.18, 0.09).rotation.x = -0.2;
+    teil(boxGeo, metall, F.waffe, 0, 0.08, -0.2, 0.04, 0.05, 0.2);
+    teil(zylGeo(0.022, 0.022, 0.3, 8), metall, F.waffe, 0, 0.01, -W.len - 0.12).rotation.x = Math.PI / 2;
   }
-  if (id === 'donner') teil(zylGeo(0.04, 0.04, 0.72, 10), metall, A.waffe, 0, -0.06, -W.len * 0.5).rotation.x = Math.PI / 2;
+  if (id === 'donner') teil(zylGeo(0.04, 0.04, 0.72, 10), metall, F.waffe, 0, -0.06, -W.len * 0.5).rotation.x = Math.PI / 2;
   if (id === 'funken') {
     const leucht = new THREE.MeshBasicMaterial({ color: new THREE.Color(0x6fe3ff).multiplyScalar(3) });
-    for (const z of [-0.3, -0.5, -0.7]) teil(new THREE.TorusGeometry(0.07, 0.015, 6, 14), leucht, A.waffe, 0, 0, z);
-    teil(zylGeo(0.03, 0.03, 0.35, 8), leucht, A.waffe, 0, 0.08, -0.4).rotation.x = Math.PI / 2;
+    for (const z of [-0.3, -0.5, -0.7]) teil(new THREE.TorusGeometry(0.07, 0.015, 6, 14), leucht, F.waffe, 0, 0, z);
+    teil(zylGeo(0.03, 0.03, 0.35, 8), leucht, F.waffe, 0, 0.08, -0.4).rotation.x = Math.PI / 2;
   }
-  muendung.position.set(0, 0.01, -W.len - (lang ? 0.27 : 0.02)); A.waffe.add(muendung);
-  blitzG.position.copy(muendung.position); A.waffe.add(blitzG);
-  // Arme greifen die Waffe (Schulter -> Ellbogen -> Hand), in Koordinaten des jeweiligen Schultergelenks
+  F.muendung.position.set(0, 0.01, -W.len - (lang ? 0.27 : 0.02)); F.waffe.add(F.muendung);
+  if (F === A) { blitzG.position.copy(F.muendung.position); F.waffe.add(blitzG); }
   const griffR = v(0.07 - 0.24, -0.16, -0.4), griffL = lang ? v(0.07 + 0.24, -0.12, -0.4 - W.len * 0.55) : v(0.07 + 0.2, -0.16, -0.42);
   const ellR = v(0.05, -0.24, -0.12), ellL = v(lang ? 0.02 : 0.06, -0.24, -0.2);
-  glied(v(0, 0, 0), ellR, 0.065, anzugMat, A.rechterArm); glied(ellR, griffR, 0.055, anzugMat, A.rechterArm);
-  teil(kugelGeo, schwarzMat, A.rechterArm, griffR.x, griffR.y, griffR.z, 0.055, 0.055, 0.055);
-  glied(v(0, 0, 0), ellL, 0.065, anzugMat, A.linkerArm); glied(ellL, griffL, 0.055, anzugMat, A.linkerArm);
-  teil(kugelGeo, schwarzMat, A.linkerArm, griffL.x, griffL.y, griffL.z, 0.055, 0.055, 0.055);
-  A.waffeZ = A.waffe.position.z;
+  glied(v(0, 0, 0), ellR, 0.065, F.anzugMat, F.rechterArm); glied(ellR, griffR, 0.055, F.anzugMat, F.rechterArm);
+  teil(kugelGeo, schwarzMat, F.rechterArm, griffR.x, griffR.y, griffR.z, 0.055, 0.055, 0.055);
+  glied(v(0, 0, 0), ellL, 0.065, F.anzugMat, F.linkerArm); glied(ellL, griffL, 0.055, F.anzugMat, F.linkerArm);
+  teil(kugelGeo, schwarzMat, F.linkerArm, griffL.x, griffL.y, griffL.z, 0.055, 0.055, 0.055);
+  F.waffeZ = F.waffe.position.z;
 }
 spielerG.visible = false;
 scene.add(spielerG);
@@ -2962,7 +2967,7 @@ function nachrichtSammeln(id) { sammelPuffer[id] = (sammelPuffer[id] || 0) + 1; 
 //  SPIELER & STEUERUNG
 // =====================================================================
 const P = { pos: new V3(), vy: 0, amBoden: true, yaw: 0, pitch: -0.1, hp: 100, maxHp: 100, munition: 12, laden: 0, cd: 0,
-  zielen: false, inv: {}, platz: 16, waffe: 'tacker', suche: null, heilCd: 0, rueckstoss: 0, tot: 0, todText: '', rotBlitz: 0, rennt: false };
+  zielen: false, inv: {}, platz: 16, sicher: new V3(), waffe: 'tacker', suche: null, heilCd: 0, rueckstoss: 0, tot: 0, todText: '', rotBlitz: 0, rennt: false };
 const tasten = {};
 let maus = false, klick = false, gesperrt = false;
 let zustand = 'laden', pausiert = false;
@@ -3079,6 +3084,13 @@ function spielerUpdate(dt) {
       if (warLuft && fallTempo < -4) { A.landen = Math.min(0.25, -fallTempo * 0.02); SND.schritt(0.15, nass); kamWackeln = Math.max(kamWackeln, 0.05); }
       P.amBoden = true;
     } else if (P.pos.y - g > 0.05) P.amBoden = false;
+    if (P.amBoden && P.pos.y > -0.1 && !istWasser(P.pos.x, P.pos.z)) P.sicher.copy(P.pos);
+    if (P.pos.y < -1.2) {   // in den Fluss gefallen!
+      const sp = P.pos.clone(); sp.y = -1.3; funken(sp, 0xa0c8d8, 25, 6, 0.1, 0.8, 10, 1); SND.schritt(0.3, true);
+      P.pos.copy(P.sicher); P.vy = 0;
+      nachricht('💦 Platsch! Der Fluss ist eiskalt – zurück ans Ufer!', '#8fd0ff');
+      verletzt(10, null);
+    }
   }
   if (P.rennt && l > 0) for (const e of roboter) if (!e.wach && e.pos.distanceTo(P.pos) < 9) wecken(e);
   spielerAnim(dt, vx, vz, tempo, nass);
@@ -3365,7 +3377,7 @@ function raidStart() {
   raid.ausgang = null; raid.zeit = RAID_ZEIT; raid.robos = 0; raid.warnung = false; raid.flucht = 0; raid.ankunft = 0;
 
   const s = STARTS[Math.floor(Math.random() * STARTS.length)];
-  P.pos.set(s.x, -2.6, s.z); P.vy = 0; P.yaw = s.yaw; P.pitch = -0.1; P.tot = 0; P.rotBlitz = 0; P.amBoden = true;
+  P.pos.set(s.x, -2.6, s.z); P.sicher.set(s.x, 0, s.z); P.vy = 0; P.yaw = s.yaw; P.pitch = -0.1; P.tot = 0; P.rotBlitz = 0; P.amBoden = true;
   P.maxHp = save.weste ? 140 : 100; P.hp = P.maxHp;
   P.platz = RUCKSACK_PLATZ[save.rucksack];
   P.waffe = save.waffe; P.munition = WAFFEN[P.waffe].mag; P.laden = 0; P.cd = 0; P.suche = null;
