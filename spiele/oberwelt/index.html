@@ -310,7 +310,7 @@ const camera = new THREE.PerspectiveCamera(70, innerWidth / innerHeight, 0.1, 40
 const uZeit = { value: 0 };
 const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(innerWidth, innerHeight, { type: THREE.HalfFloatType, samples: 4 }));
 composer.addPass(new RenderPass(scene, camera));
-const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.55, 0.55, 0.92);
+const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.6, 0.55, 1.0);
 composer.addPass(bloom);
 const finish = new ShaderPass({
   uniforms: { tDiffuse: { value: null }, uRot: { value: 0 }, uZeit: { value: 0 }, uSchwarz: { value: 0 } },
@@ -450,7 +450,7 @@ scene.add(himmel);
 
 const hemi = new THREE.HemisphereLight(0xd0d8ff, 0x5a4a35, 0.45);
 scene.add(hemi);
-const sonne = new THREE.DirectionalLight(0xffdcae, 3.0);
+const sonne = new THREE.DirectionalLight(0xffdcae, 3.4);
 sonne.castShadow = true;
 sonne.shadow.mapSize.set(2048, 2048);
 Object.assign(sonne.shadow.camera, { left: -80, right: 80, top: 80, bottom: -80, near: 1, far: 400 });
@@ -853,7 +853,7 @@ function auto(x, z, langX, beute = rnd() < 0.35, kopfueber = false) {
   for (const sz of [-1, 1]) { p = P(2.21, 0.85, sz * 0.7); stat(boxGeo, MAT.glas, p[0], p[1], p[2], 0.06, 0.18, 0.35, 0, ry, rz, false); }
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
     p = P(sx * 1.4, 0.38, sz * 0.95);
-    if (rnd() < 0.8) stat(zylGeo(0.38, 0.38, 0.3, 12), MAT.reifen, p[0], p[1], p[2], 1, 1, 1, Math.PI / 2, ry, 0, false);
+    if (rnd() < 0.8) stat(zylGeo(0.38, 0.38, 0.3, 12), MAT.reifen, p[0], p[1], p[2], 1, 1, 1, langX ? Math.PI / 2 : 0, 0, langX ? 0 : Math.PI / 2, false);
   }
   fest(x, z, w, d, 1.8);
   if (beute) beutePlatz(x + (langX ? 1.6 : 0), z + (langX ? 0 : 1.6), 2.2, 'auto');
@@ -1007,8 +1007,11 @@ function siedlungsHaus(x, z, langX) {
   const kaputt = rnd() < 0.25;
   if (!kaputt) {
     // Satteldach aus einem dreieckigen Prisma (Zylinder mit 3 Ecken)
-    const rl = (langX ? w : d) + 0.6, rb = (langX ? d : w) / 2 + 0.4;
-    stat(zylGeo(1, 1, 1, 3), MAT.dach, x, h + rb * 0.32, z, rb * 0.64, rl, rb * 1.15, langX ? 0 : Math.PI / 2, 0, langX ? Math.PI / 2 : 0);
+    const rl = (langX ? w : d) + 0.6, rb = (langX ? d : w) / 2 + 0.4, sx = rb / 0.87, sz = rb * 0.47;
+    // Prisma-Achse (lokal y) -> Hauslänge, Dachspitze (lokal z) -> nach oben
+    const basis = langX ? new THREE.Matrix4().makeBasis(v(0, 0, 1), v(1, 0, 0), v(0, 1, 0)) : new THREE.Matrix4().makeBasis(v(-1, 0, 0), v(0, 0, 1), v(0, 1, 0));
+    const eu = new THREE.Euler().setFromRotationMatrix(basis);
+    stat(zylGeo(1, 1, 1, 3), MAT.dach, x, h + 0.5 * sz, z, sx, rl, sz, eu.x, eu.y, eu.z);
     stat(boxGeo, MAT.ruine, x + rr(-w / 4, w / 4), h + 2.2, z + rr(-d / 4, d / 4), 0.7, 2, 0.7);
   } else {
     geroell(x, z, 6, MAT.dach);
