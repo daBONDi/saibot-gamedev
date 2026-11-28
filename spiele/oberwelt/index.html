@@ -510,7 +510,7 @@ const detailTex = canvasTex(256, (g, s) => {
   dreck(g, s, 1200, 'rgba(255,255,255,A)', 0.14);
   for (let k = 0; k < 300; k++) { g.fillStyle = `rgba(${Math.random() < 0.5 ? '0,0,0' : '255,255,255'},0.15)`; g.fillRect(Math.random() * s, Math.random() * s, 1, 3 + Math.random() * 4); }
 }, false);
-detailTex.repeat.set(220, 220);
+
 const strasseTex = canvasTex(256, (g, s) => {
   g.fillStyle = '#4a4744'; g.fillRect(0, 0, s, s);
   dreck(g, s, 800, 'rgba(0,0,0,A)', 0.15);
@@ -586,8 +586,8 @@ function bodenMaterial() {
         vec3 erde = mix(vec3(0.28, 0.22, 0.15), vec3(0.42, 0.34, 0.22), b2);
         vec3 c = mix(gras, erde, smoothstep(0.42, 0.58, b1));
         c = mix(c, vec3(0.1, 0.2, 0.04), smoothstep(0.5, 0.62, b3) * 0.8);
-        float sumpf = smoothstep(110.0, 150.0, vWPos.x) * (1.0 - smoothstep(-150.0, -110.0, vWPos.z));
-        c = mix(c, vec3(0.12, 0.16, 0.07) * (0.7 + 0.6 * b2), sumpf * 0.85);
+        float sumpf = smoothstep(-80.0, -70.0, vWPos.x) * (1.0 - smoothstep(0.0, 10.0, vWPos.x)) * smoothstep(-185.0, -175.0, vWPos.z) * (1.0 - smoothstep(-33.0, -23.0, vWPos.z));
+        c = mix(c, vec3(0.1, 0.2, 0.05) * (0.7 + 0.6 * b2), sumpf * 0.7);
         diffuseColor.rgb = c * (0.5 + diffuseColor.r);`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
         float hB = b2 * 0.6 + diffuseColor.g * 0.05;
@@ -696,7 +696,7 @@ function aufloesen(p, r, fussY, h) {
   p.x = Math.max(-GRENZE, Math.min(GRENZE, p.x)); p.z = Math.max(-GRENZE, Math.min(GRENZE, p.z));
 }
 function bodenHoehe(x, z, y, r) {
-  let g = 0; const e = r * 0.6;
+  let g = istWasser(x, z) ? -60 : 0; const e = r * 0.6;
   const L = sammle(x - e, z - e, x + e, z + e);
   for (const b of L) if (b.top > g && b.top <= y + 0.36 && x > b.minX - e && x < b.maxX + e && z > b.minZ - e && z < b.maxZ + e) g = b.top;
   return g;
@@ -709,6 +709,7 @@ function hoechstesDach(x, z, r) {
 }
 function istFrei(x, z, r) {
   if (Math.abs(x) > GRENZE - 2 || Math.abs(z) > GRENZE - 2) return false;
+  if (istWasser(x, z) || istWasser(x - r, z) || istWasser(x + r, z) || istWasser(x, z - r) || istWasser(x, z + r)) return false;
   const L = sammle(x - r, z - r, x + r, z + r);
   for (const b of L) if (b.top > 0.3 && x > b.minX - r && x < b.maxX + r && z > b.minZ - r && z < b.maxZ + r) return false;
   return true;
@@ -798,16 +799,44 @@ function beutePlatz(x, z, y, typ) {
 }
 function block(x, z, w, d, h, mat, bot = 0, schatten = true) { stat(boxGeo, mat, x, bot + h / 2, z, w, h, d, 0, 0, 0, schatten); fest(x, z, w, d, bot + h, bot); }
 
-const STRASSEN = [-240, -180, -120, -60, 0, 60, 120, 180, 240];
-const AUSGAENGE = [{ x: 0, z: -292, n: 'Nord-Aufzug' }, { x: -292, z: -180, n: 'West-Aufzug' }, { x: -292, z: 180, n: 'Südwest-Aufzug' },
-  { x: 120, z: 292, n: 'Süd-Aufzug' }, { x: 292, z: 60, n: 'Ost-Aufzug' }, { x: 240, z: -292, n: 'Sumpf-Aufzug' }];
-const STARTS = [{ x: -180, z: 292, yaw: 0 }, { x: 292, z: -180, yaw: Math.PI / 2 }, { x: -240, z: -292, yaw: Math.PI }, { x: 292, z: 240, yaw: Math.PI / 2 },
-  { x: -292, z: 60, yaw: -Math.PI / 2 }, { x: -60, z: 292, yaw: 0 }];
-const nahBesonders = (x, z, r) => [...AUSGAENGE, ...STARTS].some(p => Math.hypot(p.x - x, p.z - z) < r) || Math.hypot(x, z) < 14;
+// ---------- NEW YORK: Wasser, Straßen, besondere Orte ----------
+const HUDSON = [-235, -185], EAST = [125, 175], BUCHT_Z = 262;
+const INSEL = { x0: -172, x1: -128, z0: 274, z1: 296 };
+function istWasser(x, z) {
+  if (x > INSEL.x0 && x < INSEL.x1 && z > INSEL.z0 && z < INSEL.z1) return false;
+  if (x > HUDSON[0] && x < HUDSON[1]) return true;
+  if (x > EAST[0] && x < EAST[1]) return true;
+  if (z > BUCHT_Z && x > HUDSON[0] && x < EAST[1]) return true;
+  return false;
+}
+const AV_M = [-170, -125, -80, -35, 10, 55, 100];
+const ST_M = Array.from({ length: 17 }, (_, k) => -280 + 32 * k);
+const AV_B = [190, 235, 280];
+const ST_B = Array.from({ length: 16 }, (_, k) => -268 + 36 * k);
+const PARK = { x0: -75, x1: 5, z0: -180, z1: -28 };
+const BROADWAY = { ax: 30, az: 240, bx: -82, bz: -36 };
+const TIMES = { x: -35, z: 80 };
+const strassen = [];
+const AUSGAENGE = [{ x: -270, z: 175, n: 'Hafen-Aufzug' }, { x: -100, z: -291, n: 'Harlem-Aufzug' }, { x: 288, z: -200, n: 'Queens-Aufzug' },
+  { x: 288, z: 150, n: 'Brooklyn-Aufzug' }, { x: -140, z: 289, n: 'Freiheits-Aufzug' }, { x: 77, z: 250, n: 'Battery-Aufzug' }];
+const STARTS = [{ x: -270, z: -100, yaw: -Math.PI / 2 }, { x: 60, z: -291, yaw: Math.PI }, { x: 288, z: -40, yaw: Math.PI / 2 },
+  { x: 288, z: 262, yaw: Math.PI / 2 }, { x: -150, z: 250, yaw: 0 }, { x: 110, z: -150, yaw: 0 }];
+const nahBesonders = (x, z, r) => [...AUSGAENGE, ...STARTS].some(p => Math.hypot(p.x - x, p.z - z) < r);
+function broadwayAbstand(x, z) {
+  const B = BROADWAY, vx = B.bx - B.ax, vz = B.bz - B.az;
+  const t = Math.max(0, Math.min(1, ((x - B.ax) * vx + (z - B.az) * vz) / (vx * vx + vz * vz)));
+  return Math.hypot(x - (B.ax + vx * t), z - (B.az + vz * t));
+}
+function aufStrasse(x, z, rand = 0) {
+  for (const s of strassen) if (x > s.x0 - rand && x < s.x1 + rand && z > s.z0 - rand && z < s.z1 + rand) return true;
+  return broadwayAbstand(x, z) < 6 + rand;
+}
+const ORTSNAMEN = { hafen: 'HAFEN · NEW JERSEY', harlem: 'HARLEM', upper: 'UPPER MANHATTAN', park: 'CENTRAL PARK', midtown: 'MIDTOWN', downtown: 'DOWNTOWN', brooklyn: 'BROOKLYN', queens: 'QUEENS', insel: 'LIBERTY ISLAND', wasser: 'AM FLUSS' };
 const teiche = [];
 const lampenAn = [];
+const dampf = [];
+const bildschirme = [];
 let gras = null, grasMax = 0;
-const ZONEN = [];
 const ausgangObjekte = [];
 const turmBlink = [];
 const karteBg = document.createElement('canvas'); karteBg.width = karteBg.height = 900;
@@ -851,9 +880,9 @@ function spind(x, z) {
   beutePlatz(x, z, 2.5, 'schrank');
 }
 function fass(x, z) { stat(zylGeo(0.38, 0.38, 1.1, 12), rnd() < 0.6 ? MAT.fass : MAT.fassGelb, x, 0.55, z, 1, 1, 1, 0, 0, rnd() < 0.15 ? 0.1 : 0); fest(x, z, 0.76, 0.76, 1.1); }
-function auto(x, z, langX, beute = rnd() < 0.35, kopfueber = false) {
+function auto(x, z, langX, beute = rnd() < 0.35, kopfueber = false, matOverride = null) {
   const L = 4.4, W = 2.0, w = langX ? L : W, d = langX ? W : L;
-  const mat = pick(autoMats), ry = langX ? 0 : Math.PI / 2;
+  const mat = matOverride || pick(autoMats), ry = langX ? 0 : Math.PI / 2;
   const rz = kopfueber ? Math.PI : 0;
   const yo = kopfueber ? 1.9 : 0, sg = kopfueber ? -1 : 1;
   const P = (lx, ly, lz) => { const c = Math.cos(ry), s = Math.sin(ry); return [x + lx * c + lz * s, yo + ly * sg, z - lx * s + lz * c]; };
@@ -1059,48 +1088,565 @@ function brunnen(x, z) {
 }
 
 // ---------- Die ganze Welt ----------
-function zoneFuer(i, j) {
-  if ((i === 4 || i === 5) && (j === 4 || j === 5)) return 'platz';
-  if (j <= 2) return i <= 3 ? 'altstadt' : i <= 6 ? 'park' : 'sumpf';
-  if (j <= 6) return i <= 2 ? 'schrott' : i >= 7 ? 'fabrik' : 'altstadt';
-  return i <= 4 ? 'siedlung' : i <= 6 ? 'schrott' : 'fabrik';
+// ---------- Zonen von New York ----------
+function zoneBei(x, z) {
+  if (istWasser(x, z)) return 'wasser';
+  if (x > INSEL.x0 && x < INSEL.x1 && z > INSEL.z0 && z < INSEL.z1) return 'insel';
+  if (x < -235) return 'hafen';
+  if (x > 175) return z < -100 ? 'queens' : 'brooklyn';
+  if (x > PARK.x0 && x < PARK.x1 && z > PARK.z0 && z < PARK.z1) return 'park';
+  if (z < -184) return 'harlem';
+  if (z < -24) return 'upper';
+  if (z < 136) return 'midtown';
+  return 'downtown';
 }
-const zoneBei = (x, z) => zoneFuer(Math.max(0, Math.min(9, Math.floor((x + HALB) / 60))), Math.max(0, Math.min(9, Math.floor((z + HALB) / 60))));
+
+// ---------- Neue Texturen & Materialien für New York ----------
+const ziegelFenster = (grund, fuge) => canvasTex(128, (g, s) => {
+  g.fillStyle = grund; g.fillRect(0, 0, s, s);
+  for (let y = 0; y < s; y += 6) { g.fillStyle = fuge; g.fillRect(0, y + 5, s, 1); for (let x = (y / 6) % 2 * 6; x < s; x += 12) g.fillRect(x, y, 1, 6); }
+  dreck(g, s, 250, 'rgba(0,0,0,A)', 0.15);
+  for (const wx of [16, 80]) for (const wy of [22, 86]) {
+    const kaputt = Math.random() < 0.4;
+    g.fillStyle = '#d8d0c0'; g.fillRect(wx - 3, wy - 4, 38, 4); g.fillRect(wx - 3, wy + 34, 38, 4);
+    g.fillStyle = kaputt ? '#0c0d0e' : '#26303a'; g.fillRect(wx, wy, 32, 34);
+    g.fillStyle = 'rgba(255,255,255,0.15)'; g.fillRect(wx + 15, wy, 2, 34); g.fillRect(wx, wy + 16, 32, 2);
+    if (kaputt) { g.strokeStyle = '#777'; g.beginPath(); g.moveTo(wx + 4, wy); g.lineTo(wx + 18, wy + 20); g.lineTo(wx + 8, wy + 34); g.stroke(); }
+    g.fillStyle = 'rgba(20,15,10,0.35)'; g.fillRect(wx + 2, wy + 38, 28, 22);
+  }
+});
+const ziegelTexPlain = canvasTex(128, (g, s) => {
+  g.fillStyle = '#9a5a40'; g.fillRect(0, 0, s, s);
+  for (let y = 0; y < s; y += 6) { g.fillStyle = 'rgba(60,40,30,0.6)'; g.fillRect(0, y + 5, s, 1); for (let x = (y / 6) % 2 * 6; x < s; x += 12) g.fillRect(x, y, 1, 6); }
+  for (let k = 0; k < 120; k++) { g.fillStyle = `rgba(${Math.random() < 0.5 ? '40,20,10' : '180,120,90'},0.25)`; g.fillRect(Math.floor(Math.random() * 11) * 12, Math.floor(Math.random() * 21) * 6, 11, 5); }
+  dreck(g, s, 200, 'rgba(0,0,0,A)', 0.15);
+});
+const glasTex = canvasTex(128, (g, s) => {
+  g.fillStyle = '#5a6a78'; g.fillRect(0, 0, s, s);
+  for (let y = 0; y < s; y += 16) for (let x = 0; x < s; x += 16) {
+    const r = Math.random();
+    g.fillStyle = r < 0.18 ? '#08090a' : r < 0.3 ? '#3a4652' : '#22303e'; g.fillRect(x + 1, y + 1, 14, 13);
+    if (r < 0.18) { g.fillStyle = 'rgba(140,160,170,0.5)'; g.fillRect(x + 1, y + 1, 5 + Math.random() * 8, 3); }
+  }
+  g.fillStyle = 'rgba(200,210,220,0.5)'; for (let y = 0; y < s; y += 16) g.fillRect(0, y + 14, s, 2);
+  dreck(g, s, 80, 'rgba(60,40,20,A)', 0.3);
+});
+const glasRau = canvasTex(128, (g, s) => { g.fillStyle = '#1a1a1a'; g.fillRect(0, 0, s, s); g.fillStyle = '#bbb'; for (let y = 0; y < s; y += 16) g.fillRect(0, y + 14, s, 2); for (let k = 0; k < 18; k++) g.fillRect(Math.floor(Math.random() * 8) * 16, Math.floor(Math.random() * 8) * 16, 16, 16); }, false);
+const artdecoTex = canvasTex(128, (g, s) => {
+  g.fillStyle = '#c8bca4'; g.fillRect(0, 0, s, s);
+  for (let x = 6; x < s; x += 21) { g.fillStyle = '#2a3036'; g.fillRect(x, 0, 9, s); g.fillStyle = 'rgba(200,200,210,0.25)'; for (let y = 0; y < s; y += 16) g.fillRect(x, y, 9, 3); }
+  for (let k = 0; k < 10; k++) { g.fillStyle = '#0a0a0a'; g.fillRect(6 + Math.floor(Math.random() * 6) * 21, Math.floor(Math.random() * 8) * 16, 9, 16); }
+  dreck(g, s, 250, 'rgba(40,30,20,A)', 0.2);
+});
+const dielenTex = canvasTex(64, (g, s) => {
+  g.fillStyle = '#7a5a38'; g.fillRect(0, 0, s, s);
+  for (let y = 0; y < s; y += 8) { g.fillStyle = `rgba(${Math.random() < 0.5 ? '0,0,0' : '255,220,180'},0.12)`; g.fillRect(0, y, s, 7); g.fillStyle = 'rgba(0,0,0,0.4)'; g.fillRect(0, y + 7, s, 1); g.fillRect(Math.random() * s, y, 1, 8); }
+  dreck(g, s, 60, 'rgba(0,0,0,A)', 0.25);
+});
+const tapeteTex = canvasTex(64, (g, s) => {
+  g.fillStyle = '#b8a888'; g.fillRect(0, 0, s, s);
+  for (let x = 0; x < s; x += 8) { g.fillStyle = 'rgba(120,80,60,0.25)'; g.fillRect(x, 0, 2, s); }
+  for (let k = 0; k < 6; k++) { g.fillStyle = 'rgba(60,50,40,0.3)'; g.fillRect(Math.random() * s, Math.random() * s, 10 + Math.random() * 20, 6 + Math.random() * 20); }
+});
+const zebraTex = canvasTex(64, (g, s) => { g.clearRect(0, 0, s, s); for (let x = 2; x < s; x += 12) { g.fillStyle = 'rgba(230,230,220,0.9)'; g.fillRect(x, 0, 7, s); } dreck(g, s, 40, 'rgba(0,0,0,A)', 0.6); });
+function schildTex(text, farbe = '#1e6a3a') {
+  return canvasTex(128, (g, s) => {
+    g.fillStyle = farbe; g.fillRect(0, 0, s, s); g.strokeStyle = '#fff'; g.lineWidth = 4; g.strokeRect(4, 34, s - 8, 60);
+    g.fillStyle = '#fff'; g.font = 'bold 30px Arial, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, s / 2, 64);
+    dreck(g, s, 60, 'rgba(80,50,20,A)', 0.4);
+  });
+}
+function werbungTex(zeilen, f1, f2) {
+  return canvasTex(256, (g, s) => {
+    const gr = g.createLinearGradient(0, 0, s, s); gr.addColorStop(0, f1); gr.addColorStop(1, f2); g.fillStyle = gr; g.fillRect(0, 0, s, s);
+    g.fillStyle = '#fff'; g.textAlign = 'center'; g.font = 'bold 46px Arial Black, sans-serif';
+    zeilen.forEach((z, i) => g.fillText(z, s / 2, 90 + i * 60));
+    for (let y = 0; y < s; y += 4) { g.fillStyle = 'rgba(0,0,0,0.12)'; g.fillRect(0, y, s, 1); }
+  });
+}
+const MATNY = {
+  putz: verwittern(std(0xffffff, { map: tapeteTex }), { moos: 0.35, ms: 0.42, dreck: 1 }),
+  dielen: verwittern(std(0xffffff, { map: dielenTex }), { moos: 0.4, ms: 0.45, dreck: 0.5 }),
+  eisen: verwittern(std(0x2a2a28, { metalness: 0.6, roughness: 0.5 }), { rost: 1.0 }),
+  kupfer: verwittern(std(0x6aa38a, { metalness: 0.35, roughness: 0.55 }), { moos: 0.25, dreck: 0.8, bump: 1.3 }),
+  gold: std(0xd8a838, { metalness: 0.9, roughness: 0.35 }),
+  taxi: verwittern(std(0xe8b820, { roughness: 0.45, metalness: 0.5 }), { rost: 0.8, moos: 0.3, ms: 0.45 }),
+  verbrannt: verwittern(std(0x1e1c1a, { roughness: 0.9 }), { rost: 0.8 }),
+  wasserturm: verwittern(std(0x6a5038), { moos: 0.7, ms: 0.35 }),
+  rot: verwittern(std(0xb02020, { roughness: 0.5, metalness: 0.3 }), { rost: 0.6 }),
+  weiss: verwittern(std(0xd8d8d0, { roughness: 0.5 }), { rost: 0.3, dreck: 0.6 }),
+  stoff: std(0x6a5a7a, { roughness: 1 }),
+  kran: verwittern(std(0xc0602a, { metalness: 0.5, roughness: 0.5 }), { rost: 1.0 }),
+  schiene: std(0x404040, { metalness: 0.8, roughness: 0.4 }),
+  zebra: new THREE.MeshStandardMaterial({ map: zebraTex, transparent: true, alphaTest: 0.3, roughness: 0.9, polygonOffset: true, polygonOffsetFactor: -3 }),
+  tkts: std(0xb01818, { roughness: 0.2, metalness: 0.2 }),
+  schwarz: std(0x0a0a0a, { roughness: 1 }),
+};
+MATNY.tiefwasser = wasserMaterial(); MATNY.tiefwasser.transparent = false; MATNY.tiefwasser.opacity = 1; MATNY.tiefwasser.color.setHex(0x1c2a30);
+const ziegelMats = [['#8a4a34', 'rgba(50,30,20,0.6)'], ['#6a4030', 'rgba(40,25,15,0.6)'], ['#a06a4a', 'rgba(70,50,35,0.6)'], ['#5a3a30', 'rgba(30,20,15,0.6)']]
+  .map(([a, b]) => verwittern(std(0xffffff, { map: ziegelFenster(a, b), metalness: 0.02 }), { moos: 0.7, ms: 0.38, dreck: 1 }));
+const ziegelWand = [0xb07a5a, 0x8a6048, 0xa08070].map(c => verwittern(std(c, { map: ziegelTexPlain }), { moos: 0.8, ms: 0.36, dreck: 1 }));
+const glasMats = [0x8aa0b0, 0x6a8090, 0xa0a8a0].map(c => verwittern(std(c, { map: glasTex, roughnessMap: glasRau, metalness: 0.55 }), { rost: 0.05, moos: 0.35, ms: 0.45, dreck: 1 }));
+const artdecoMat = verwittern(std(0xffffff, { map: artdecoTex }), { moos: 0.5, ms: 0.42, dreck: 1 });
+const schilder = ['BROADWAY', '5 AV', '42 ST', 'WALL ST', '34 ST', 'PARK AV', 'CANAL ST', 'BOWERY'].map(t => verwittern(std(0xffffff, { map: schildTex(t) }), { rost: 0.4 }));
+
+// ---------- Kleine Helfer ----------
+const _hoch = new V3(0, 1, 0);
+function seil(a, b, dicke, mat) {
+  const mid = a.clone().add(b).multiplyScalar(0.5), dir = b.clone().sub(a), len = dir.length();
+  _q.setFromUnitVectors(_hoch, dir.normalize()); const e = new THREE.Euler().setFromQuaternion(_q);
+  stat(zylGeo(dicke, dicke, 1, 4), mat, mid.x, mid.y, mid.z, 1, len, 1, e.x, e.y, e.z, false);
+}
+function strasse(x0, x1, z0, z1, quer) {
+  const w = x1 - x0, d = z1 - z0, lang = quer ? w : d, breit = quer ? d : w;
+  const geo = new THREE.PlaneGeometry(breit, lang); const uv = geo.attributes.uv;
+  for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i), uv.getY(i) * lang / 10);
+  stat(geo, MAT.strasse, (x0 + x1) / 2, quer ? 0.025 : 0.02, (z0 + z1) / 2, 1, 1, 1, -Math.PI / 2, 0, quer ? Math.PI / 2 : 0, false);
+  strassen.push({ x0, x1, z0, z1, quer });
+}
+function bodenStueck(x0, x1, z0, z1) {
+  const w = x1 - x0, d = z1 - z0, geo = new THREE.PlaneGeometry(w, d), uv = geo.attributes.uv;
+  for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * w / 2.7, uv.getY(i) * d / 2.7);
+  const m = new THREE.Mesh(geo, MAT.boden); m.rotation.x = -Math.PI / 2; m.position.set((x0 + x1) / 2, 0, (z0 + z1) / 2); m.receiveShadow = true; scene.add(m);
+}
+function gehwegRing(x0, x1, z0, z1, b = 2) {
+  const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, w = x1 - x0, d = z1 - z0;
+  stat(boxGeo, MAT.gehweg, cx, 0.08, z0 + b / 2, w, 0.16, b, 0, 0, 0, false);
+  stat(boxGeo, MAT.gehweg, cx, 0.08, z1 - b / 2, w, 0.16, b, 0, 0, 0, false);
+  stat(boxGeo, MAT.gehweg, x0 + b / 2, 0.08, cz, b, 0.16, d - 2 * b, 0, 0, 0, false);
+  stat(boxGeo, MAT.gehweg, x1 - b / 2, 0.08, cz, b, 0.16, d - 2 * b, 0, 0, 0, false);
+}
+// Ufer: Kaimauer + Geländer, mit Lücken für Brücken
+function ufer(festX, von, bis, wasserSeite, luecken, entlangX = false) {
+  const teile = []; let a = von;
+  for (const [l0, l1] of luecken.sort((p, q) => p[0] - q[0])) { if (l0 > a) teile.push([a, l0]); a = Math.max(a, l1); }
+  if (bis > a) teile.push([a, bis]);
+  const wand = (p, q) => {
+    const m = (p + q) / 2, len = q - p;
+    const wx = entlangX ? m : festX + wasserSeite * 0.5, wz = entlangX ? festX + wasserSeite * 0.5 : m;
+    stat(boxGeo, MAT.ruine, wx, -1.3, wz, entlangX ? len : 1, 2.6, entlangX ? 1 : len, 0, 0, 0, false);
+  };
+  wand(von, bis);
+  for (const [p, q] of teile) {
+    const m = (p + q) / 2, len = q - p;
+    const gx = entlangX ? m : festX - wasserSeite * 0.2, gz = entlangX ? festX - wasserSeite * 0.2 : m;
+    stat(boxGeo, MAT.beton, gx, 0.2, gz, entlangX ? len : 0.5, 0.4, entlangX ? 0.5 : len);
+    stat(boxGeo, MATNY.eisen, gx, 1.0, gz, entlangX ? len : 0.06, 0.06, entlangX ? 0.06 : len, 0, 0, 0, false);
+    stat(boxGeo, MATNY.eisen, gx, 0.65, gz, entlangX ? len : 0.04, 0.04, entlangX ? 0.04 : len, 0, 0, 0, false);
+    for (let t = p; t <= q; t += 2.5) stat(boxGeo, MATNY.eisen, entlangX ? t : gx, 0.6, entlangX ? gx : t, 0.07, 1.0, 0.07, 0, 0, 0, false);
+    fest(gx, gz, entlangX ? len : 0.5, entlangX ? 0.5 : len, 1.05);
+  }
+}
+function wasserturm(x, y, z) {
+  const kipp = rnd() < 0.2 ? rr(-0.15, 0.15) : 0;
+  for (const a of [-1, 1]) for (const b of [-1, 1]) stat(boxGeo, MATNY.eisen, x + a * 1.0, y + 1.25, z + b * 1.0, 0.15, 2.5, 0.15);
+  stat(boxGeo, MATNY.eisen, x, y + 2.5, z, 2.6, 0.15, 2.6);
+  stat(zylGeo(1.4, 1.45, 3.2, 14), MATNY.wasserturm, x, y + 4.1, z, 1, 1, 1, kipp, 0, 0);
+  for (const h of [3.1, 4.1, 5.1]) stat(zylGeo(1.47, 1.47, 0.08, 14), MATNY.eisen, x, y + h, z, 1, 1, 1, kipp, 0, 0, false);
+  stat(zylGeo(0.08, 1.6, 1.1, 14), MATNY.wasserturm, x, y + 6.25, z, 1, 1, 1, kipp, 0, 0);
+}
+function feuerleiter(x, zFassade, nach, breite, hoehe) {
+  for (let y = 3.6, k = 0; y < hoehe - 1; y += 3.5, k++) {
+    const pz = zFassade + nach * 0.6;
+    stat(boxGeo, MATNY.eisen, x, y, pz, breite, 0.07, 1.1, 0, 0, 0, false);
+    stat(boxGeo, MATNY.eisen, x, y + 0.9, zFassade + nach * 1.15, breite, 0.05, 0.05, 0, 0, 0, false);
+    for (const s of [-1, 1]) stat(boxGeo, MATNY.eisen, x + s * breite / 2, y + 0.45, zFassade + nach * 1.15, 0.05, 0.9, 0.05, 0, 0, 0, false);
+    if (y + 3.5 < hoehe - 1) stat(boxGeo, MATNY.eisen, x + (k % 2 ? 0.4 : -0.4) * breite * 0.5, y + 1.75, pz, 0.6, 0.06, 4.2, 0, 0, 0, false), stat(boxGeo, MATNY.eisen, x + (k % 2 ? 0.4 : -0.4) * breite * 0.5, y + 1.75, pz, breite * 0.55, 0.06, 0.7, 0, 0, (k % 2 ? 1 : -1) * 0.9, false);
+  }
+}
+function brandSpur(x, z, w, d, h) {
+  const n = Math.floor(rr(0, 3));
+  for (let k = 0; k < n; k++) stat(boxGeo, MATNY.verbrannt, x, rr(6, h - 3), z, w + 0.06, rr(2, 6), d + 0.06, 0, 0, 0, false);
+}
+function kaputteSpitze(x, z, w, d, h, mat) {
+  for (let k = 0; k < 6; k++) {
+    const bw = rr(1.5, w / 2), bd = rr(1.5, d / 2), bh = rr(1, 9);
+    stat(boxGeo, mat, x + rr(-w / 2 + bw / 2, w / 2 - bw / 2), h + bh / 2, z + rr(-d / 2 + bd / 2, d / 2 - bd / 2), bw, bh, bd);
+  }
+  for (let k = 0; k < 5; k++) stat(zylGeo(0.08, 0.08, rr(3, 7), 4), MATNY.eisen, x + rr(-w / 2, w / 2), h + 2, z + rr(-d / 2, d / 2), 1, 1, 1, rr(-0.5, 0.5), 0, rr(-0.5, 0.5));
+}
+function hochhaus(x, z, w, d, h, stil) {
+  if (stil === 'stein') haus(x, z, w, d, h);
+  else {
+    stat(boxUV(w, h, d, 4), pick(glasMats), x, h / 2, z); fest(x, z, w, d, h);
+    stat(boxGeo, MAT.beton, x, 3, z, w + 0.3, 6, d + 0.3);
+    stat(boxGeo, MAT.laden, x, 2.4, z, w + 0.36, 3.6, d + 0.36, 0, 0, 0, false);
+    for (let y = 12; y < h - 2; y += 24) stat(boxGeo, MAT.dunkel, x, y, z, w + 0.2, 0.6, d + 0.2, 0, 0, 0, false);
+    if (rnd() < 0.5) { stat(boxGeo, MAT.dunkel, x, h + 1.5, z, w * 0.5, 3, d * 0.5); stat(zylGeo(0.1, 0.1, 8, 4), MAT.dunkel, x, h + 7, z); }
+  }
+  brandSpur(x, z, w, d, h);
+  if (h > 25 && rnd() < 0.45) kaputteSpitze(x, z, w, d, h, stil === 'stein' ? MAT.ruine : MAT.beton);
+}
+function backstein(x, z, w, d, h, front) {
+  stat(boxUV(w, h, d, 4), pick(ziegelMats), x, h / 2, z); fest(x, z, w, d, h);
+  stat(boxGeo, MAT.beton, x, h - 0.3, z, w + 0.5, 0.6, d + 0.5);
+  stat(boxGeo, MAT.laden, x, 1.6, z + front * (d / 2 + 0.03), w * 0.8, 2.6, 0.06, 0, 0, 0, false);
+  if (rnd() < 0.6) feuerleiter(x + rr(-w / 5, w / 5), z + front * d / 2, front, Math.min(4, w * 0.4), h);
+  if (rnd() < 0.55) wasserturm(x + rr(-w / 4, w / 4), h, z + rr(-d / 4, d / 4));
+  if (rnd() < 0.5) for (let k = 0; k < 3; k++) { const len = rr(3, h * 0.8); stat(boxGeo, MAT.ranke, x + rr(-w / 2.3, w / 2.3), h - len / 2, z + front * (d / 2 + 0.07), rr(0.6, 2), len, 0.1, 0, 0, 0, false); }
+}
+// Haus zum Reingehen: Etagen, Treppen, Zimmer, Möbel, Dach
+function betretbar(x, z, w, d, etagen, front) {
+  const H = 3.5, t = 0.3, x0 = x - w / 2, x1 = x + w / 2, z0 = z - d / 2, z1 = z + d / 2;
+  const aussen = pick(ziegelWand);
+  const zF = front > 0 ? z1 - t / 2 : z0 + t / 2, zB = front > 0 ? z0 + t / 2 : z1 - t / 2;
+  const box = (bx0, bx1, by0, by1, bz0, bz1, mat, kollision = true) => {
+    const w_ = bx1 - bx0, h_ = by1 - by0, d_ = bz1 - bz0; if (w_ <= 0.01 || h_ <= 0.01 || d_ <= 0.01) return;
+    stat(boxUV(w_, h_, d_, 3), mat, (bx0 + bx1) / 2, (by0 + by1) / 2, (bz0 + bz1) / 2);
+    if (kollision) fest((bx0 + bx1) / 2, (bz0 + bz1) / 2, w_, d_, by1, by0);
+  };
+  // Wand entlang x mit Fenster-Öffnungen
+  const wandX = (zc, y0, oeffnungen) => {
+    const zA = zc - t / 2, zE = zc + t / 2;
+    box(x0, x1, y0 + 2.3, y0 + H, zA, zE, aussen);
+    let a = x0;
+    for (const [o0, o1, unten] of oeffnungen) {
+      box(a, o0, y0, y0 + 2.3, zA, zE, aussen);
+      if (unten > 0) box(o0, o1, y0, y0 + unten, zA, zE, aussen);
+      a = o1;
+    }
+    box(a, x1, y0, y0 + 2.3, zA, zE, aussen);
+  };
+  const wandZ = (xc, y0, fenster) => {
+    const xA = xc - t / 2, xE = xc + t / 2;
+    if (!fenster) { box(xA, xE, y0, y0 + H, z0, z1, aussen); return; }
+    const m = (z0 + z1) / 2;
+    box(xA, xE, y0 + 2.3, y0 + H, z0, z1, aussen); box(xA, xE, y0, y0 + 2.3, z0, m - 0.7, aussen); box(xA, xE, y0, y0 + 2.3, m + 0.7, z1, aussen); box(xA, xE, y0, y0 + 1.0, m - 0.7, m + 0.7, aussen);
+  };
+  const nF = Math.max(1, Math.floor((w - 1) / 3));
+  const fensterListe = (unten, tuer) => {
+    const l = [];
+    for (let i = 0; i < nF; i++) {
+      const c = x0 + (i + 0.5) * w / nF;
+      if (tuer && i === Math.floor(nF / 2)) l.push([c - 0.8, c + 0.8, 0]); else l.push([c - 0.7, c + 0.7, unten]);
+    }
+    return l;
+  };
+  const treppeZ0 = front > 0 ? z0 + t : z1 - t - 1.3, treppeZ1 = treppeZ0 + 1.3;
+  const tx = k => k % 2 === 0 ? x0 + 0.6 : x1 - 0.6 - 3.9;   // Treppen wechseln die Seite pro Etage
+  for (let k = 0; k < etagen; k++) {
+    const y0 = k * H;
+    wandX(zF, y0, fensterListe(k === 0 ? 0.6 : 1.0, k === 0));
+    wandX(zB, y0, fensterListe(1.0, false));
+    wandZ(x0 + t / 2, y0, k > 0); wandZ(x1 - t / 2, y0, k > 0);
+    // Boden der Etage (mit Treppenloch ab Etage 1)
+    if (k === 0) stat(boxGeo, MATNY.dielen, x, 0.12, z, w - 2 * t, 0.06, d - 2 * t, 0, 0, 0, false);
+    else {
+      box(x0 + t, x1 - t, y0 - 0.25, y0, front > 0 ? treppeZ1 : z0 + t, front > 0 ? z1 - t : treppeZ0, MATNY.dielen);
+      const lx = tx(k - 1);
+      box(lx + 3.9, x1 - t, y0 - 0.25, y0, treppeZ0, treppeZ1, MATNY.dielen);
+      box(x0 + t, lx, y0 - 0.25, y0, treppeZ0, treppeZ1, MATNY.dielen);
+    }
+    // Treppe nach oben
+    const sx = tx(k);
+    for (let i = 0; i < 12; i++) box(sx + i * 0.3, sx + (i + 1) * 0.3, y0, y0 + (i + 1) * (H / 12), treppeZ0, treppeZ1, MAT.holz);
+    // Zwischenwand mit Tür
+    const wx = x0 + w * 0.58, mz = (z0 + z1) / 2;
+    if (w > 8.5) { box(wx - 0.08, wx + 0.08, y0, y0 + H - 0.25, z0 + t, mz - 0.65, MATNY.putz); box(wx - 0.08, wx + 0.08, y0, y0 + H - 0.25, mz + 0.65, z1 - t, MATNY.putz); box(wx - 0.08, wx + 0.08, y0 + 2.2, y0 + H - 0.25, mz - 0.65, mz + 0.65, MATNY.putz); }
+    // Möbel
+    const zr = front > 0 ? z1 - t - 1.0 : z0 + t + 1.0;    // vorne, weg von der Treppe
+    const moebel = [];
+    if (k === 0) {
+      moebel.push(() => { const mx = x0 + w * 0.3; box(mx - 1.2, mx + 1.2, y0, y0 + 1.0, mz - 0.4, mz + 0.4, MAT.holz); });   // Theke
+      moebel.push(() => { const mx = x1 - 1.0; box(mx - 0.25, mx + 0.25, y0, y0 + 1.9, z0 + 1.5, z1 - 1.5, MAT.spind); if (rnd() < 0.6) beutePlatz(mx - 0.6, mz, y0 + 1.4, 'schrank'); });   // Regal
+    } else {
+      moebel.push(() => { const mx = x1 - 1.4, mzz = front > 0 ? z1 - 1.6 : z0 + 1.6; box(mx - 0.9, mx + 0.9, y0, y0 + 0.5, mzz - 0.75, mzz + 0.75, MATNY.stoff); box(mx - 0.9, mx + 0.9, y0 + 0.5, y0 + 0.62, mzz - 0.75, mzz + 0.75, MATNY.weiss, false); });  // Bett
+      moebel.push(() => { const mx = x0 + w * 0.32, mzz = mz + front * 1.2; box(mx - 0.6, mx + 0.6, y0 + 0.7, y0 + 0.78, mzz - 0.45, mzz + 0.45, MAT.holz); for (const a of [-0.5, 0.5]) for (const b of [-0.35, 0.35]) box(mx + a - 0.04, mx + a + 0.04, y0, y0 + 0.7, mzz + b - 0.04, mzz + b + 0.04, MAT.holz, false); if (rnd() < 0.5) beutePlatz(mx, mzz, y0 + 1.3, 'kiste'); });  // Tisch
+      moebel.push(() => { const mx = x1 - 0.5; box(mx - 0.35, mx + 0.35, y0, y0 + 1.8, mz - 0.35, mz + 0.35, MATNY.weiss); if (rnd() < 0.6) beutePlatz(mx - 0.5, mz, y0 + 1.6, 'schrank'); });   // Kühlschrank
+      if (rnd() < 0.5) moebel.push(() => { const mx = x0 + w * 0.3, mzz = zr + (front > 0 ? 0 : 0); box(mx - 1.0, mx + 1.0, y0, y0 + 0.75, mzz - 0.45, mzz + 0.45, MATNY.stoff); });  // Sofa
+    }
+    for (const f of moebel) f();
+  }
+  // Dach (mit Loch über der letzten Treppe), Brüstung, Wasserturm
+  const yD = etagen * H, dx = tx(etagen - 1);
+  box(x0, x1, yD - 0.25, yD + 0.1, front > 0 ? treppeZ1 : z0, front > 0 ? z1 : treppeZ0, MAT.beton);
+  box(dx + 3.9, x1, yD - 0.25, yD + 0.1, treppeZ0, treppeZ1, MAT.beton);
+  box(x0, dx, yD - 0.25, yD + 0.1, treppeZ0, treppeZ1, MAT.beton);
+  if (front > 0) box(x0, x1, yD - 0.25, yD + 0.1, z0, z0 + t, MAT.beton); else box(x0, x1, yD - 0.25, yD + 0.1, z1 - t, z1, MAT.beton);
+  box(x0, x1, yD, yD + 0.9, z0, z0 + 0.25, MAT.beton); box(x0, x1, yD, yD + 0.9, z1 - 0.25, z1, MAT.beton);
+  box(x0, x0 + 0.25, yD, yD + 0.9, z0, z1, MAT.beton); box(x1 - 0.25, x1, yD, yD + 0.9, z0, z1, MAT.beton);
+  stat(boxGeo, MAT.beton, x, yD + 1.0, z, w + 0.4, 0.2, d + 0.4, 0, 0, 0, false);
+  if (rnd() < 0.6 && w > 8 && d > 8) wasserturm(x, yD, z + front * d * 0.2);
+  if (rnd() < 0.7) { beutePlatz(x, z - front * 0.5, yD + 1.4, 'kiste'); block(x, z - front * 0.5, 0.9, 0.9, 0.8, MAT.holz, yD); }
+  // Schild über der Tür
+  stat(boxGeo, pick([MAT.plakat, MATNY.rot, MAT.warn]), x, 2.8, z + front * (d / 2 + 0.15), Math.min(w * 0.7, 6), 0.7, 0.12, 0, 0, rnd() < 0.3 ? 0.12 : 0, false);
+}
+function truemmerberg(x, z, w, d) {
+  const h = rr(3, 6);
+  fest(x, z, w * 0.85, d * 0.85, 1.2); fest(x, z, w * 0.6, d * 0.6, 2.4); fest(x, z, w * 0.35, d * 0.35, Math.min(h, 3.6));
+  for (let k = 0; k < 14; k++) stat(boxGeo, pick([MAT.beton, MAT.ruine, ziegelWand[0], MAT.dunkel]), x + rr(-w / 2.5, w / 2.5), rr(0.3, h * 0.8), z + rr(-d / 2.5, d / 2.5), rr(2, 6), rr(0.4, 1.3), rr(2, 6), rnd() * 0.8, rnd() * 6, rnd() * 0.8);
+  stat(zylGeo(0.5, Math.min(w, d) * 0.55, h, 7), MAT.ruine, x, h / 2 - 0.3, z, 1, 1, 1, 0, rnd(), 0);
+  for (let k = 0; k < 2; k++) { const sx = x + (k ? 1 : -1) * w * 0.4, hh = rr(6, 16); stat(boxGeo, pick(ziegelMats), sx, hh / 2, z - d * 0.4, rr(2, 4), hh, 0.5); fest(sx, z - d * 0.4, 3, 0.5, hh); }
+  for (let k = 0; k < 6; k++) stat(zylGeo(0.05, 0.05, rr(2, 5), 4), MATNY.eisen, x + rr(-w / 3, w / 3), rr(1, h), z + rr(-d / 3, d / 3), 1, 1, 1, rr(-0.8, 0.8), 0, rr(-0.8, 0.8));
+  if (rnd() < 0.6) beutePlatz(x, z, 4.3, 'kiste');
+  geroell(x, z, 8);
+}
+function brownstone(x, z, w, d, h, front) {
+  stat(boxUV(w, h, d, 4), pick(ziegelMats), x, h / 2, z); fest(x, z, w, d, h);
+  stat(boxGeo, MAT.dunkel, x, h - 0.35, z + front * 0.2, w + 0.1, 0.7, d + 0.6);
+  // Vortreppe (Stoop)
+  const sz = z + front * (d / 2 + 0.9);
+  for (let i = 0; i < 4; i++) block(x - w * 0.25, sz - front * i * 0.3, 1.6, 0.3, (i + 1) * 0.28, MAT.ruine);
+  stat(boxGeo, MAT.holz, x - w * 0.25, 2.2, z + front * (d / 2 + 0.03), 1.1, 2.0, 0.05, 0, 0, 0, false);
+}
+
+// ---------- Wahrzeichen ----------
+function freiheitsstatue() {
+  const cx = -158, cz = 285;
+  stat(zylGeo(9, 9.5, 3, 11), MAT.ruine, cx, 1.5, cz); fest(cx, cz, 13, 13, 3);
+  for (let i = 0; i < 6; i++) block(cx, cz + 7.2 + i * 0.5, 3, 0.5, 3 - i * 0.5, MAT.ruine);          // Treppe hoch zum Fort
+  stat(boxGeo, MAT.ruine, cx, 3 + 6.5, cz, 7, 13, 7); fest(cx, cz, 7, 7, 16);
+  stat(boxGeo, MAT.beton, cx, 16.3, cz, 7.8, 0.6, 7.8);
+  for (const a of [-1, 1]) for (const b of [-1, 1]) stat(zylGeo(0.35, 0.35, 9, 8), MAT.beton, cx + a * 3.6, 10, cz + b * 3.6);
+  const K = MATNY.kupfer, top = 16.6, kipp = 0.05;
+  stat(zylGeo(1.3, 3.0, 13, 14), K, cx, top + 6.5, cz, 1, 1, 1, 0, 0, kipp);                    // Gewand
+  stat(boxGeo, K, cx + 0.3, top + 13.5, cz, 3.4, 2.2, 2.2, 0, 0, kipp);                        // Schultern
+  stat(kugelGeoFein, K, cx + 0.7, top + 15.6, cz - 0.2, 1.3, 1.5, 1.4);                         // Kopf
+  for (let k = 0; k < 7; k++) {
+    const a = (k - 3) * 0.45, dir = new V3(Math.sin(a) * 0.8, 0.6, -Math.cos(a) * 0.8).normalize();
+    const pos = new V3(cx + 0.7, top + 16.4, cz - 0.2).addScaledVector(dir, 1.6);
+    _q.setFromUnitVectors(_hoch, dir); const e = new THREE.Euler().setFromQuaternion(_q);
+    stat(zylGeo(0.02, 0.28, 1.9, 4), K, pos.x, pos.y, pos.z, 1, 1, 1, e.x, e.y, e.z);
+  }
+  stat(boxGeo, K, cx - 1.4, top + 11.5, cz - 1.1, 0.6, 3.4, 2.2, 0.2, 0, 0.15);                // Tafel
+  stat(zylGeo(0.5, 0.6, 2.2, 8), K, cx + 2.0, top + 15.0, cz, 1, 1, 1, 0, 0, -0.4);            // abgebrochener Arm-Stumpf
+  for (let k = 0; k < 5; k++) stat(boxGeo, MATNY.eisen, cx + 2.4, top + 16, cz + rr(-0.3, 0.3), 0.05, rr(0.6, 1.4), 0.05, rr(-0.5, 0.5), 0, rr(-0.5, 0.5));
+  fest(cx, cz, 5, 5, top + 17);
+  // Der abgefallene Fackel-Arm liegt auf der Insel
+  const ax = -141, az = 279;
+  stat(zylGeo(0.55, 0.75, 9, 10), K, ax, 0.7, az, 1, 1, 1, Math.PI / 2, 0.3, 0); fest(ax, az, 3, 8, 1.4);
+  stat(zylGeo(1.1, 0.6, 1.4, 12), MATNY.gold, ax + 1.3, 1.1, az + 4.6, 1, 1, 1, 1.2, 0.3, 0);
+  stat(kugelGeoFein, MATNY.gold, ax + 1.6, 1.3, az + 5.5, 0.9, 1.2, 0.9, 0.9, 0.3, 0);
+  beutePlatz(ax - 1.8, az + 1, 1.6, 'riese');
+  block(cx + 5, cz - 4.5, 1.6, 1.4, 1.6, MAT.tresor, 3); beutePlatz(cx + 5, cz - 4.5, 5.2, 'tresor');
+  for (let k = 0; k < 5; k++) { const bx = rr(INSEL.x0 + 2, INSEL.x1 - 2), bz = rr(INSEL.z0 + 2, INSEL.z1 - 2); if (istFrei(bx, bz, 2.5) && !nahBesonders(bx, bz, 6)) baum(bx, bz); }
+}
+function empireState() {
+  const x = 32.5, z = 120;
+  const stufen = [[30, 22, 18], [24, 18, 70], [18, 14, 92], [12, 9, 104], [8, 7, 112]];
+  let y = 0;
+  for (const [w, d, h] of stufen) { stat(boxUV(w, h - y, d, 4), artdecoMat, x, (y + h) / 2, z); stat(boxGeo, MAT.beton, x, h, z, w + 0.4, 0.5, d + 0.4); y = h; }
+  fest(x, z, 30, 22, 18); fest(x, z, 24, 18, 112);
+  stat(zylGeo(2.2, 3.0, 8, 12), MAT.beton, x, 116, z); stat(zylGeo(1.5, 2.2, 6, 12), MAT.glas, x, 123, z);
+  stat(zylGeo(0.3, 0.6, 16, 6), MAT.dunkel, x, 134, z, 1, 1, 1, 0.06, 0, 0);
+  stat(boxGeo, MAT.laden, x, 4, z, 30.2, 5, 22.2, 0, 0, 0, false);
+  // Einschlag in der Seite
+  stat(boxGeo, MATNY.schwarz, x + 12.05, 52, z - 2, 0.2, 9, 7, 0, 0, 0, false); kaputteSpitze(x + 6, z + 4, 10, 8, 70, MAT.ruine);
+  const l = new THREE.Mesh(new THREE.SphereGeometry(0.6, 10, 8), new THREE.MeshBasicMaterial({ color: new THREE.Color(0xff2020).multiplyScalar(4), fog: false }));
+  l.position.set(x, 142.5, z); scene.add(l); turmBlink.push(l);
+  for (const [tx, tz] of [[x - 16, z + 8], [x + 16, z - 8]]) { block(tx, tz, 1.6, 1.4, 1.6, MAT.tresor); beutePlatz(tx, tz, 2.2, 'tresor'); }
+}
+function oneWTC() {
+  const x = -102.5, z = 216;
+  stat(zylGeo(8.5, 15.6, 112, 4), pick(glasMats), x, 56, z, 1, 1, 1, 0, Math.PI / 4, 0); fest(x, z, 22, 22, 112);
+  stat(boxGeo, MAT.beton, x, 4, z, 23, 8, 23);
+  stat(zylGeo(1.2, 1.8, 6, 8), MAT.dunkel, x, 115, z);
+  stat(zylGeo(0.15, 0.4, 22, 6), MATNY.weiss, x + 1.5, 126, z, 1, 1, 1, 0, 0, 0.25);
+  stat(boxGeo, MATNY.schwarz, x - 7, 80, z + 7.2, 6, 10, 0.2, 0, Math.PI / 4, 0, false);
+  block(x + 12.5, z + 10, 1.6, 1.4, 1.6, MAT.tresor); beutePlatz(x + 12.5, z + 10, 2.2, 'tresor');
+}
+function chrysler() {
+  const x = 77.5, z = 56;
+  stat(boxUV(18, 60, 18, 4), artdecoMat, x, 30, z); fest(x, z, 18, 18, 60);
+  const silber = std(0xc8c8c8, { metalness: 0.9, roughness: 0.3 });
+  let y = 60;
+  for (let k = 0; k < 6; k++) { const r = 8 - k * 1.2; stat(zylGeo(r * 0.8, r, 4, 8), silber, x, y + 2, z, 1, 1, 1, 0, Math.PI / 8, 0); y += 4; }
+  stat(zylGeo(0.05, 1.0, 20, 8), silber, x, y + 10, z, 1, 1, 1, 0, 0, 0.12);
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) stat(boxGeo, silber, x + sx * 9.2, 61, z + sz * 9.2, 1.2, 1.2, 1.2, 0, Math.PI / 4, 0);
+}
+function timesSquare() {
+  stat(zylGeo(22, 22, 0.14, 24), MAT.gehweg, TIMES.x, 0.07, TIMES.z, 1, 1, 1, 0, 0, 0, false);
+  for (let i = 0; i < 8; i++) block(TIMES.x, TIMES.z - 9 + i * 0.6, 7, 0.6, 0.4 + i * 0.4, MATNY.tkts);
+  const werbung = [
+    werbungTex(['ROBO', 'COLA'], '#d02020', '#601010'), werbungTex(['SUPER', 'ZAPP!'], '#2040d0', '#a020c0'), werbungTex(['NEWS', '24/7'], '#202020', '#c03030'),
+    werbungTex(['PIXEL', 'PIZZA'], '#e08020', '#c02060'), werbungTex(['FLUG', 'NACH', 'MARS'], '#103060', '#40a0e0'), werbungTex(['BLITZ', 'BRAUSE'], '#e0c020', '#d04010')];
+  const plaetze = [[-52, 70, 0.6], [-18, 70, -0.6], [-52, 92, 2.5], [-18, 92, -2.5], [-35, 62, 0], [-35, 98, Math.PI]];
+  plaetze.forEach(([px, pz, ry], i) => {
+    for (const s of [-3, 3]) stat(boxGeo, MATNY.eisen, px + Math.cos(ry) * s, 10, pz - Math.sin(ry) * s, 0.4, 20, 0.4);
+    fest(px, pz, 2, 2, 20);
+    const an = i % 2 === 0;
+    const mat = an ? new THREE.MeshBasicMaterial({ map: werbung[i] }) : verwittern(std(0xffffff, { map: werbung[i] }), { moos: 0.2, rost: 0.2 });
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(12, 8), mat);
+    m.position.set(px, 16, pz); m.rotation.y = ry; scene.add(m);
+    const rueck = new THREE.Mesh(boxGeo, MAT.dunkel); rueck.scale.set(12.4, 8.4, 0.3); rueck.position.set(px - Math.sin(ry) * 0.2, 16, pz - Math.cos(ry) * 0.2); rueck.rotation.y = ry; rueck.castShadow = true; scene.add(rueck);
+    if (an) { m.material.color.setScalar(1.6); bildschirme.push({ m, phase: rnd() * 10 }); }
+  });
+}
+function centralPark() {
+  const P0 = PARK;
+  for (const [a, b, c, d] of [[P0.x0, P0.x1, P0.z0, P0.z0 + 0.6], [P0.x0, P0.x1, P0.z1 - 0.6, P0.z1], [P0.x0, P0.x0 + 0.6, P0.z0, P0.z1], [P0.x1 - 0.6, P0.x1, P0.z0, P0.z1]]) {
+    const w = b - a, dd = d - c; const n = Math.max(1, Math.floor(Math.max(w, dd) / 20));
+    for (let k = 0; k < n; k++) {
+      const lang = w > dd, s0 = (lang ? a : c) + k * (lang ? w : dd) / n + 2, s1 = (lang ? a : c) + (k + 1) * (lang ? w : dd) / n - 2;
+      if (lang) block((s0 + s1) / 2, (c + d) / 2, s1 - s0, 0.6, 0.8, MAT.ruineMoos); else block((a + b) / 2, (s0 + s1) / 2, 0.6, s1 - s0, 0.8, MAT.ruineMoos);
+    }
+  }
+  teich(-35, -135, 22); teich(-50, -62, 10);
+  brunnen(-35, -95);
+  gefallenerRiese(-25, -160);
+  for (const [x0, z0, x1, z1] of [[-70, -175, 0, -35], [0, -175, -70, -35], [-35, -178, -35, -30]]) {
+    const len = Math.hypot(x1 - x0, z1 - z0), ry = Math.atan2(x1 - x0, z1 - z0);
+    stat(boxGeo, MAT.gehweg, (x0 + x1) / 2, 0.05, (z0 + z1) / 2, 3, 0.1, len, 0, ry, 0, false);
+  }
+  for (let k = 0; k < 260; k++) { const x = rr(P0.x0 + 2, P0.x1 - 2), z = rr(P0.z0 + 2, P0.z1 - 2); if (istFrei(x, z, 2.2) && !teiche.some(t => Math.hypot(t.x - x, t.z - z) < t.r + 3)) baum(x, z); }
+  for (let k = 0; k < 120; k++) { const x = rr(P0.x0 + 2, P0.x1 - 2), z = rr(P0.z0 + 2, P0.z1 - 2); if (istFrei(x, z, 1.2) && !teiche.some(t => Math.hypot(t.x - x, t.z - z) < t.r + 1)) busch(x, z); }
+  for (let k = 0; k < 30; k++) { const x = rr(P0.x0 + 3, P0.x1 - 3), z = rr(P0.z0 + 3, P0.z1 - 3); if (istFrei(x, z, 3)) fels(x, z, rr(1, 3)); }
+  for (let k = 0; k < 10; k++) { const x = rr(P0.x0 + 3, P0.x1 - 3), z = rr(P0.z0 + 3, P0.z1 - 3); if (istFrei(x, z, 1.5)) kiste(x, z); }
+  for (let k = 0; k < 14; k++) { const x = rr(P0.x0 + 3, P0.x1 - 3), z = rr(P0.z0 + 3, P0.z1 - 3); if (istFrei(x, z, 1.5)) { stat(boxGeo, MAT.holz, x, 0.45, z, 1.8, 0.1, 0.5); stat(boxGeo, MATNY.eisen, x, 0.22, z, 1.7, 0.44, 0.08); } }
+}
+function bruecke(x0, x1, zc, breite, art, loch) {
+  const L = x1 - x0;
+  const teile = loch ? [[x0, loch[0]], [loch[1], x1]] : [[x0, x1]];
+  for (const [a, b] of teile) block((a + b) / 2, zc, b - a, breite, 1.1, MAT.beton, -0.8);
+  if (loch) {
+    block((loch[0] + loch[1]) / 2, zc + breite / 4 + 0.3, loch[1] - loch[0], breite / 2 - 0.6, 1.1, MAT.beton, -0.8);
+    for (let k = 0; k < 8; k++) stat(zylGeo(0.04, 0.04, rr(0.8, 1.8), 4), MATNY.eisen, loch[k % 2] + (k % 2 ? 0.2 : -0.2), 0, zc - breite / 4 + rr(-1.5, 1.5), 1, 1, 1, rr(-0.6, 0.6), 0, (k % 2 ? 1 : -1) * rr(0.6, 1.2));
+  }
+  for (const s of [-1, 1]) {
+    const gz = zc + s * (breite / 2 - 0.2);
+    stat(boxGeo, MATNY.eisen, (x0 + x1) / 2, 1.2, gz, L, 0.08, 0.08, 0, 0, 0, false);
+    for (let t = x0; t <= x1; t += 2) stat(boxGeo, MATNY.eisen, t, 0.75, gz, 0.07, 0.9, 0.07, 0, 0, 0, false);
+    fest((x0 + x1) / 2, gz, L, 0.4, 1.3, 0.3);
+  }
+  const strich = new THREE.PlaneGeometry(0.25, L);
+  stat(strich, MAT.gehweg, (x0 + x1) / 2, 0.32, zc, 1, 1, 1, -Math.PI / 2, 0, Math.PI / 2, false);
+  for (let k = 0; k < 4; k++) { const ax = rr(x0 + 4, x1 - 4); if (!loch || ax < loch[0] - 3 || ax > loch[1] + 3) { const az = zc + (rnd() < 0.5 ? -1.5 : 1.5); if (istFrei(ax, az, 2.3)) auto(ax, az, true, rnd() < 0.4, false, rnd() < 0.4 ? MATNY.taxi : null); } }
+  if (art === 'stein') {
+    for (const tx of [x0 + 13, x1 - 13]) {
+      for (const [p0, p1] of [[zc - breite / 2 - 3.5, zc - breite / 2], [zc - 0.8, zc + 0.8], [zc + breite / 2, zc + breite / 2 + 3.5]]) { stat(boxGeo, MAT.ruine, tx, 11.5, (p0 + p1) / 2, 6, 29, p1 - p0); fest(tx, (p0 + p1) / 2, 6, p1 - p0, 26, -3); }
+      stat(boxGeo, MAT.ruine, tx, 20, zc, 6.2, 12, breite + 7); fest(tx, zc, 6, breite + 7, 26, 13);
+      for (const s of [-1, 1]) for (const lz of [zc - breite / 4, zc + breite / 4]) stat(boxGeo, MAT.ruine, tx, 12.4, lz + s * 1.2, 6.1, 0.8, 2.6, s * 0.7, 0, 0, false);
+    }
+    const kabelZ = [zc - breite / 2 - 1.5, zc - 1.6, zc + 1.6, zc + breite / 2 + 1.5];
+    for (const kz of kabelZ) {
+      const pts = []; const tA = x0 + 13, tB = x1 - 13;
+      for (let i = 0; i <= 16; i++) { const t = i / 16, px = tA + (tB - tA) * t; pts.push(new V3(px, 25 - Math.sin(t * Math.PI) * 18, kz)); }
+      for (let i = 0; i < 16; i++) seil(pts[i], pts[i + 1], 0.12, MATNY.eisen);
+      seil(new V3(x0 - 2, 1, kz), new V3(tA, 25, kz), 0.12, MATNY.eisen); seil(new V3(tB, 25, kz), new V3(x1 + 2, 1, kz), 0.12, MATNY.eisen);
+      for (let i = 1; i < 16; i++) seil(pts[i], new V3(pts[i].x, 1.1, kz), 0.025, MATNY.eisen);
+      for (let k = 1; k <= 6; k++) { seil(new V3(tA, 24, kz), new V3(tA + k * 3, 1.1, kz), 0.025, MATNY.eisen); seil(new V3(tB, 24, kz), new V3(tB - k * 3, 1.1, kz), 0.025, MATNY.eisen); }
+    }
+  } else if (art === 'stahl') {
+    for (const s of [-1, 1]) {
+      const gz = zc + s * (breite / 2 + 0.3);
+      stat(boxGeo, MATNY.eisen, (x0 + x1) / 2, 9, gz, L, 0.5, 0.5);
+      for (let t = x0; t < x1; t += 5) { stat(boxGeo, MATNY.eisen, t, 4.6, gz, 0.4, 9, 0.4); seil(new V3(t, 0.4, gz), new V3(t + 5, 9, gz), 0.12, MATNY.eisen); }
+    }
+    for (const tx of [x0 + 13, x1 - 13]) {
+      for (const s of [-1, 1]) { stat(boxGeo, MATNY.eisen, tx, 6, zc + s * (breite / 2 + 1.2), 3, 22, 1.4); fest(tx, zc + s * (breite / 2 + 1.2), 3, 1.4, 17, -3); stat(zylGeo(0.1, 1.2, 6, 4), MATNY.eisen, tx, 20, zc + s * (breite / 2 + 1.2), 1, 1, 1, 0, Math.PI / 4, 0); }
+      stat(boxGeo, MATNY.eisen, tx, 16, zc, 3, 1.5, breite + 4);
+    }
+    for (let t = x0; t < x1; t += 5) stat(boxGeo, MATNY.eisen, t + 2.5, 9, zc, 0.3, 0.3, breite + 1);
+  } else if (art === 'haenge') {
+    for (const tx of [x0 + 9, x1 - 9]) for (const s of [-1, 1]) {
+      const lz = zc + s * (breite / 2 + 1.2);
+      stat(boxGeo, MATNY.eisen, tx, 21, lz, 2, 48, 2); fest(tx, lz, 2, 2, 45, -3);
+      for (let y = 6; y < 44; y += 9) seil(new V3(tx, y, lz - s * 0.0), new V3(tx, y + 9, lz), 0.05, MATNY.eisen);
+    }
+    for (const tx of [x0 + 9, x1 - 9]) for (const y of [20, 44]) stat(boxGeo, MATNY.eisen, tx, y, zc, 1.6, 1.4, breite + 4.4);
+    for (const s of [-1, 1]) {
+      const kz = zc + s * (breite / 2 + 1.2), pts = [], tA = x0 + 9, tB = x1 - 9;
+      for (let i = 0; i <= 12; i++) { const t = i / 12; pts.push(new V3(tA + (tB - tA) * t, 44 - Math.sin(t * Math.PI) * 34, kz)); }
+      for (let i = 0; i < 12; i++) seil(pts[i], pts[i + 1], 0.25, MATNY.eisen);
+      for (let i = 1; i < 12; i++) seil(pts[i], new V3(pts[i].x, 1.1, kz), 0.03, MATNY.eisen);
+      seil(new V3(x0 - 6, 1, kz), new V3(tA, 44, kz), 0.25, MATNY.eisen); seil(new V3(tB, 44, kz), new V3(x1 + 6, 1, kz), 0.25, MATNY.eisen);
+    }
+  }
+  for (let t = x0 + 8; t < x1 - 4; t += 14) stat(boxGeo, MAT.beton, t, -2, zc, 3, 4, breite - 1);
+}
+function hafenKran(x, z) {
+  const M = MATNY.kran;
+  for (const a of [-1, 1]) for (const b of [-1, 1]) { stat(boxGeo, M, x + a * 4, 10, z + b * 6, 0.9, 20, 0.9); fest(x + a * 4, z + b * 6, 0.9, 0.9, 20); }
+  for (const b of [-1, 1]) stat(boxGeo, M, x, 20, z + b * 6, 10, 1.2, 1.2);
+  for (const a of [-1, 1]) stat(boxGeo, M, x + a * 4, 20, z, 1.2, 1.2, 13);
+  stat(boxGeo, M, x + 14, 22, z, 40, 1.4, 2.2, 0, 0, rnd() < 0.3 ? -0.08 : 0);
+  stat(boxGeo, MAT.dunkel, x + 1, 23.6, z, 4, 2.4, 3);
+  stat(boxGeo, MAT.glas, x + 2.9, 23.6, z, 0.2, 1.4, 2.4, 0, 0, 0, false);
+  seil(new V3(x + 22, 21, z), new V3(x + 22, 8, z), 0.06, MATNY.eisen);
+  stat(boxGeo, M, x + 22, 7.6, z, 6, 0.5, 2.5);
+  for (let k = -1; k <= 1; k += 2) seil(new V3(x + 14 + k * 4, 30, z), new V3(x + 34 * (k > 0 ? 1 : 0.3), 22.5, z), 0.08, M);
+  stat(boxGeo, M, x + 14, 30, z, 1, 16, 1);
+}
+function ampel(x, z, ry) {
+  stat(zylGeo(0.1, 0.13, 5.5, 6), MATNY.eisen, x, 2.75, z); fest(x, z, 0.3, 0.3, 5.5);
+  const ox = Math.cos(ry), oz = -Math.sin(ry);
+  stat(boxGeo, MATNY.eisen, x + ox * 1.8, 5.4, z + oz * 1.8, 3.6, 0.1, 0.1, 0, ry, 0, false);
+  stat(boxGeo, MAT.dunkel, x + ox * 3.4, 4.7, z + oz * 3.4, 0.4, 1.2, 0.4, 0, ry, 0, false);
+  if (rnd() < 0.15 && lampenAn.length < 70) {
+    const m = new THREE.Mesh(kugelGeo, new THREE.MeshBasicMaterial({ color: new THREE.Color(0xffa020).multiplyScalar(4) }));
+    m.position.set(x + ox * 3.4 - oz * 0.21, 4.7, z + oz * 3.4 + ox * 0.21); m.scale.setScalar(0.12); scene.add(m);
+    lampenAn.push({ m, phase: rnd() * 10, blink: true });
+  }
+}
+function hydrant(x, z) { stat(zylGeo(0.15, 0.18, 0.6, 8), MATNY.rot, x, 0.45, z); stat(kugelGeo, MATNY.rot, x, 0.78, z, 0.16, 0.12, 0.16); stat(zylGeo(0.06, 0.06, 0.45, 6), MATNY.rot, x, 0.55, z, 1, 1, 1, 0, 0, Math.PI / 2); fest(x, z, 0.35, 0.35, 0.8); }
+const globusMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(0x40e070).multiplyScalar(2.5) });
+function subway(x, z, langX) {
+  const w = langX ? 4 : 1.8, d = langX ? 1.8 : 4;
+  stat(boxGeo, MATNY.schwarz, x, 0.165, z, w - 0.2, 0.02, d - 0.2, 0, 0, 0, false);
+  geroell(x, z, 3, MAT.beton);
+  for (const s of [-1, 1]) {
+    stat(boxGeo, MATNY.eisen, x + (langX ? 0 : s * w / 2), 0.6, z + (langX ? s * d / 2 : 0), langX ? w : 0.06, 1.0, langX ? 0.06 : d, 0, 0, 0, false);
+    stat(zylGeo(0.05, 0.05, 2.4, 6), MATNY.eisen, x + (langX ? -w / 2 : s * w / 2), 1.2, z + (langX ? s * d / 2 : -d / 2));
+    const glob = new THREE.Mesh(kugelGeoFein, rnd() < 0.6 ? globusMat : MAT.glas); glob.scale.setScalar(0.22); glob.position.set(x + (langX ? -w / 2 : s * w / 2), 2.5, z + (langX ? s * d / 2 : -d / 2)); scene.add(glob);
+  }
+  stat(boxGeo, schilder[4], x + (langX ? w / 2 : 0), 1.3, z + (langX ? 0 : d / 2), langX ? 0.06 : w, 0.5, langX ? d : 0.06, 0, 0, 0, false);
+  fest(x, z, w, d, 1.0);
+}
+function strassenschild(x, z) { stat(zylGeo(0.05, 0.05, 3.2, 6), MATNY.eisen, x, 1.6, z); stat(boxGeo, pick(schilder), x, 3.1, z, 1.4, 0.32, 0.04, 0, rnd() < 0.5 ? 0 : Math.PI / 2, rnd() < 0.2 ? 0.3 : 0, false); }
+function gully(x, z) { stat(zylGeo(0.4, 0.4, 0.02, 10), MAT.dunkel, x, 0.06, z, 1, 1, 1, 0, 0, 0, false); if (dampf.length < 40) dampf.push({ x, z }); }
+function krater(x, z) {
+  const r = rr(2, 4);
+  stat(new THREE.CircleGeometry(1, 16), MATNY.verbrannt, x, 0.065, z, r, r, 1, -Math.PI / 2, 0, 0, false);
+  for (let k = 0; k < 10; k++) { const a = k / 10 * 6.28; stat(boxGeo, MAT.strasse, x + Math.cos(a) * r, 0.25, z + Math.sin(a) * r, rr(0.6, 1.4), 0.3, rr(0.6, 1.4), rr(-0.5, 0.5), a, rr(-0.5, 0.5)); }
+}
+function muell(x, z) { stat(zylGeo(0.3, 0.27, 0.9, 10), MAT.dunkel, x, 0.45, z); for (let k = 0; k < 3; k++) stat(kugelGeo, MATNY.schwarz, x + rr(-0.8, 0.8), 0.25, z + rr(-0.8, 0.8), 0.35, 0.28, 0.35); fest(x, z, 0.6, 0.6, 0.9); }
+
+// ---------- Die ganze Welt ----------
 function weltBauen() {
-  const boden = new THREE.Mesh(new THREE.PlaneGeometry(900, 900), MAT.boden);
-  boden.rotation.x = -Math.PI / 2; boden.receiveShadow = true; scene.add(boden);
-  for (const L of STRASSEN) {
-    for (const quer of [false, true]) {
-      const t = strasseTex.clone(); t.repeat.set(1, 60); t.needsUpdate = true;
-      const mat = MAT.strasse.clone(); mat.map = t; mat.onBeforeCompile = MAT.strasse.onBeforeCompile; mat.customProgramCacheKey = MAT.strasse.customProgramCacheKey;
-      const m = new THREE.Mesh(new THREE.PlaneGeometry(10, 600), mat);
-      m.rotation.x = -Math.PI / 2; if (quer) m.rotation.z = Math.PI / 2;
-      m.position.set(quer ? 0 : L, quer ? 0.03 : 0.02, quer ? L : 0); m.receiveShadow = true; scene.add(m);
-    }
+  // Land & Wasser
+  bodenStueck(-460, HUDSON[0], -460, 460); bodenStueck(HUDSON[1], EAST[0], -460, BUCHT_Z); bodenStueck(EAST[1], 460, -460, 460);
+  bodenStueck(INSEL.x0, INSEL.x1, INSEL.z0, INSEL.z1);
+  for (const [a, b, c, d] of [[HUDSON[0], HUDSON[1], -460, 460], [EAST[0], EAST[1], -460, 460], [HUDSON[1], EAST[0], BUCHT_Z, 460]]) {
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(b - a, d - c), MATNY.tiefwasser); m.rotation.x = -Math.PI / 2; m.position.set((a + b) / 2, -1.4, (c + d) / 2); m.receiveShadow = true; scene.add(m);
   }
-  // Funkturm in der Mitte (Gitterturm)
-  {
-    let y = 0;
-    for (let k = 0; k < 8; k++) {
-      const hw = 3.4 - k * 0.36, h = 8;
-      for (const a of [-1, 1]) for (const b of [-1, 1]) stat(boxGeo, MAT.turm, a * hw, y + h / 2, b * hw, 0.35, h, 0.35);
-      for (const a of [-1, 1]) { stat(boxGeo, MAT.turm, a * hw, y + h, 0, 0.25, 0.25, hw * 2); stat(boxGeo, MAT.turm, 0, y + h, a * hw, hw * 2, 0.25, 0.25); }
-      const diag = Math.atan2(h, hw * 2), dl = Math.hypot(h, hw * 2);
-      for (const a of [-1, 1]) {
-        stat(boxGeo, MAT.turm, a * hw, y + h / 2, 0, 0.15, dl, 0.15, a * (Math.PI / 2 - diag), 0, 0);
-        stat(boxGeo, MAT.turm, 0, y + h / 2, a * hw, 0.15, dl, 0.15, 0, 0, a * (Math.PI / 2 - diag));
-      }
-      y += h;
-    }
-    stat(boxGeo, MAT.dunkel, 0, y + 0.3, 0, 4, 0.5, 4);
-    stat(zylGeo(1, 1, 1.5, 12), MAT.dunkel, 1, y + 1.3, 0.5);
-    stat(zylGeo(0.15, 0.15, 14, 6), MAT.dunkel, 0, y + 7, 0);
-    const l = new THREE.Mesh(new THREE.SphereGeometry(0.6, 10, 8), new THREE.MeshBasicMaterial({ color: new THREE.Color(0xff2020).multiplyScalar(4), fog: false }));
-    l.position.set(0, y + 14.5, 0); scene.add(l); turmBlink.push(l);
-    fest(0, 0, 7.2, 7.2, y);
-    stat(boxGeo, MAT.beton, 0, 0.15, 0, 9, 0.3, 9);
-    for (const [tx, tz] of [[6.5, 6.5], [-6.5, -6.5]]) { block(tx, tz, 1.6, 1.4, 1.6, MAT.tresor); stat(zylGeo(0.3, 0.3, 0.1, 12), MAT.dunkel, tx, 1, tz - 0.72, 1, 1, 1, Math.PI / 2, 0, 0, false); beutePlatz(tx, tz, 2.2, 'tresor'); }
+  // Ufer mit Geländer (Lücken für Brücken)
+  const GWB = [-284.5, -275.5], QBR = [-93, -83], BBR = [194, 206], STEG = [-153, -147];
+  ufer(HUDSON[0], -300, 300, 1, [GWB]);
+  ufer(HUDSON[1], -300, BUCHT_Z, -1, [GWB]);
+  ufer(EAST[0], -300, BUCHT_Z, 1, [QBR, BBR]);
+  ufer(EAST[1], -300, 300, -1, [QBR, BBR]);
+  ufer(BUCHT_Z, HUDSON[1], EAST[0], 1, [STEG], true);
+  ufer(INSEL.z0, INSEL.x0, INSEL.x1, -1, [STEG], true); ufer(INSEL.z1, INSEL.x0, INSEL.x1, 1, [], true);
+  ufer(INSEL.x0, INSEL.z0, INSEL.z1, -1, []); ufer(INSEL.x1, INSEL.z0, INSEL.z1, 1, []);
+  // Brücken
+  bruecke(HUDSON[0] - 5, HUDSON[1] + 5, -280, 9, 'haenge');
+  bruecke(EAST[0] - 5, EAST[1] + 5, 200, 12, 'stein', [148, 152]);
+  bruecke(EAST[0] - 5, EAST[1] + 5, -88, 10, 'stahl');
+  block(-150, 268, 6, 14, 1.1, MAT.holz, -0.8);
+  for (const s of [-1, 1]) { fest(-150 + s * 3, 268, 0.3, 14, 1.3, 0.3); stat(boxGeo, MATNY.eisen, -150 + s * 3, 1.2, 268, 0.08, 0.08, 14, 0, 0, 0, false); }
+
+  // Straßen von Manhattan
+  for (const ax of AV_M) {
+    if (ax === -35) { strasse(ax - 5, ax + 5, -296, PARK.z0 - 4); strasse(ax - 5, ax + 5, PARK.z1 + 4, BUCHT_Z); }
+    else strasse(ax - 5, ax + 5, -296, BUCHT_Z);
   }
+  strasse(114.5, 121.5, -296, BUCHT_Z);
+  for (const sz of ST_M) {
+    if (sz > PARK.z0 && sz < PARK.z1) { strasse(HUDSON[1], PARK.x0 - 0.01, sz - 4, sz + 4, true); strasse(PARK.x1 + 0.01, EAST[0], sz - 4, sz + 4, true); }
+    else strasse(HUDSON[1], EAST[0], sz - 4, sz + 4, true);
+  }
+  { // Broadway (schräg)
+    const B = BROADWAY, len = Math.hypot(B.bx - B.ax, B.bz - B.az), ry = Math.atan2(B.bx - B.ax, B.bz - B.az);
+    const geo = new THREE.PlaneGeometry(11, len), uv = geo.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i), uv.getY(i) * len / 10);
+    stat(geo, MAT.strasse, (B.ax + B.bx) / 2, 0.03, (B.az + B.bz) / 2, 1, 1, 1, -Math.PI / 2, 0, ry, false);
+  }
+  // Straßen in Brooklyn/Queens und New Jersey
+  for (const ax of AV_B) strasse(ax - 5, ax + 5, -296, 296);
+  for (const sz of ST_B) strasse(EAST[1], 296, sz - 4, sz + 4, true);
+  strasse(-260, -250, -296, 296);
+  const ST_NJ = [-280, -150, -20, 110, 240];
+  for (const sz of ST_NJ) strasse(-296, HUDSON[0], sz - 4, sz + 4, true);
+
   // Aufzüge
   const kaefigMat = std(0x8a9098, { metalness: 0.7, roughness: 0.35 });
   for (const a of AUSGAENGE) {
@@ -1120,158 +1666,191 @@ function weltBauen() {
     ausgangObjekte.push({ ...a, ring, strahl, platte, kaefig, aktiv: false, zeit: 0 });
   }
   for (const s of STARTS) stat(zylGeo(1.4, 1.4, 0.2, 16), MAT.tresor, s.x, 0.1, s.z, 1, 1, 1, 0, 0, 0, false);
+  // Wahrzeichen
+  freiheitsstatue(); empireState(); oneWTC(); chrysler(); timesSquare(); centralPark();
+  const sonderBloecke = [[32.5, 120], [77.5, 56], [-102.5, 216]];
 
-  // Die 100 Stadtblöcke
-  let rieseGebaut = false;
-  for (let i = 0; i < 10; i++) for (let j = 0; j < 10; j++) {
-    const ex0 = -HALB + 60 * i, ex1 = ex0 + 60, ez0 = -HALB + 60 * j, ez1 = ez0 + 60;
-    const x0 = ex0 + (i === 0 ? 4 : 7.5), x1 = ex1 - (i === 9 ? 4 : 7.5), z0 = ez0 + (j === 0 ? 4 : 7.5), z1 = ez1 - (j === 9 ? 4 : 7.5);
-    const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, W = x1 - x0, D = z1 - z0;
-    const zone = zoneFuer(i, j);
-    ZONEN.push({ x: cx, z: cz, zone });
-    if (zone !== 'sumpf' && zone !== 'park') {
-      if (i > 0) stat(boxGeo, MAT.gehweg, ex0 + 6, 0.08, (ez0 + ez1) / 2, 2, 0.16, 60, 0, 0, 0, false);
-      if (i < 9) stat(boxGeo, MAT.gehweg, ex1 - 6, 0.08, (ez0 + ez1) / 2, 2, 0.16, 60, 0, 0, 0, false);
-      if (j > 0) stat(boxGeo, MAT.gehweg, (ex0 + ex1) / 2, 0.08, ez0 + 6, 60, 0.16, 2, 0, 0, 0, false);
-      if (j < 9) stat(boxGeo, MAT.gehweg, (ex0 + ex1) / 2, 0.08, ez1 - 6, 60, 0.16, 2, 0, 0, 0, false);
+  // ---- Manhattan-Blöcke ----
+  const colsM = [[-165, -130], [-120, -85], [-75, -40], [-30, 5], [15, 50], [60, 95], [105, 114.5]];
+  const rows = (strs, start, ende) => { const r = []; let a = start; for (const s of strs) { r.push([a, s - 4]); a = s + 4; } r.push([a, ende]); return r; };
+  const rowsM = rows(ST_M, -296, BUCHT_Z);
+  for (const [bx0, bx1] of colsM) for (const [bz0, bz1] of rowsM) {
+    const cx = (bx0 + bx1) / 2, cz = (bz0 + bz1) / 2, W = bx1 - bx0, D = bz1 - bz0;
+    if (cx > PARK.x0 && cx < PARK.x1 && cz > PARK.z0 && cz < PARK.z1) continue;
+    gehwegRing(bx0, bx1, bz0, bz1);
+    const ix0 = bx0 + 2.2, ix1 = bx1 - 2.2, iz0 = bz0 + 2.2, iz1 = bz1 - 2.2, IW = ix1 - ix0, ID = iz1 - iz0;
+    const zone = zoneBei(cx, cz);
+    const sonder = sonderBloecke.some(([sx, sz]) => Math.abs(sx - cx) < 10 && Math.abs(sz - cz) < 10);
+    const amTimes = Math.hypot(cx - TIMES.x, cz - TIMES.z) < 24;
+    const frei = (x, z, r) => istFrei(x, z, r) && !nahBesonders(x, z, 8) && broadwayAbstand(x, z) > 6.5;
+    // Straßenmöbel an den Ecken
+    if (rnd() < 0.5) hydrant(bx0 + 1, bz0 + rr(2, D - 2));
+    if (rnd() < 0.35) strassenschild(bx0 + 0.8, bz0 + 0.8);
+    if (rnd() < 0.3) muell(bx1 - 1, rr(bz0 + 2, bz1 - 2));
+    if (rnd() < 0.12 && !sonder) subway(cx + rr(-W / 3, W / 3), bz0 + 1, true);
+    if (sonder || amTimes) { if (!sonder && !amTimes) {} continue; }
+    if (W < 12) {   // schmaler Streifen am East River: kleiner Park
+      for (let k = 0; k < 3; k++) { const x = rr(ix0, ix1), z = rr(iz0, iz1); if (frei(x, z, 2)) baum(x, z); }
+      if (rnd() < 0.4) { const x = cx, z = cz; if (frei(x, z, 1.2)) kiste(x, z); }
+      continue;
     }
+    if (nahBesonders(cx, cz, 16) || zone === 'downtown' && cz > 236 && cx < -80) {   // Battery Park / Plätze
+      for (let k = 0; k < 5; k++) { const x = rr(ix0, ix1), z = rr(iz0, iz1); if (frei(x, z, 2.2)) baum(x, z); }
+      for (let k = 0; k < 2; k++) { const x = rr(ix0, ix1), z = rr(iz0, iz1); if (frei(x, z, 1.5)) kiste(x, z); }
+      continue;
+    }
+    // Block in 1-3 Häuser teilen
+    const n = zone === 'downtown' || zone === 'midtown' ? (rnd() < 0.5 ? 1 : 2) : (rnd() < 0.3 ? 2 : 3);
+    let a = ix0;
+    for (let i = 0; i < n; i++) {
+      const b = i === n - 1 ? ix1 : a + IW / n + rr(-2, 2);
+      const hx = (a + b) / 2, hw = b - a - 0.6, hz = (iz0 + iz1) / 2;
+      a = b;
+      if (hw < 5) continue;
+      const ecken = [[hx - hw / 2, iz0], [hx + hw / 2, iz0], [hx - hw / 2, iz1], [hx + hw / 2, iz1], [hx, hz]];
+      if (ecken.some(([ex, ez]) => broadwayAbstand(ex, ez) < 7) || nahBesonders(hx, hz, 14)) {
+        if (frei(hx, hz, 1.5)) kiste(hx, hz);
+        continue;
+      }
+      const front = rnd() < 0.5 ? 1 : -1, r = rnd();
+      if (r < (zone === 'downtown' ? 0.15 : 0.1)) { truemmerberg(hx, hz, hw, ID); continue; }
+      if (zone === 'harlem') {
+        if (r < 0.55 && hw >= 8.5) betretbar(hx, hz, hw, ID, rnd() < 0.5 ? 2 : 3, front);
+        else if (r < 0.62) { for (let k = 0; k < 3; k++) { const x = hx + rr(-hw / 3, hw / 3), z = hz + rr(-ID / 3, ID / 3); if (frei(x, z, 2)) baum(x, z); } }
+        else backstein(hx, hz, hw, ID, rr(11, 20), front);
+      } else if (zone === 'upper') {
+        if (r < 0.25 && hw >= 8.5) betretbar(hx, hz, hw, ID, 3, front);
+        else if (r < 0.6) hochhaus(hx, hz, hw, ID, rr(20, 45), 'stein');
+        else backstein(hx, hz, hw, ID, rr(16, 30), front);
+      } else if (zone === 'midtown') {
+        if (r < 0.16 && hw >= 8.5) betretbar(hx, hz, hw, ID, 2, front);
+        else hochhaus(hx, hz, hw, ID, rr(35, 95), rnd() < 0.55 ? 'glas' : 'stein');
+      } else {
+        if (r < 0.14 && hw >= 8.5) betretbar(hx, hz, hw, ID, 2, front);
+        else hochhaus(hx, hz, hw, ID, rr(40, 105), rnd() < 0.5 ? 'glas' : 'stein');
+      }
+    }
+    if (rnd() < 0.5) { const x = cx + rr(-W / 3, W / 3), z = bz0 + 1.1; if (frei(x, z, 0.8)) kiste(x, z); }
+  }
+  // ---- Brooklyn / Queens ----
+  const colsB = [[195, 230], [240, 275], [285, 296]];
+  const rowsB = rows(ST_B, -296, 296);
+  for (const [bx0, bx1] of colsB) for (const [bz0, bz1] of rowsB) {
+    const cx = (bx0 + bx1) / 2, cz = (bz0 + bz1) / 2, W = bx1 - bx0, D = bz1 - bz0;
+    gehwegRing(bx0, bx1, bz0, bz1);
+    const ix0 = bx0 + 2.2, ix1 = bx1 - 2.2, iz0 = bz0 + 2.2, iz1 = bz1 - 2.2;
     const frei = (x, z, r) => istFrei(x, z, r) && !nahBesonders(x, z, 8);
-    const zufall = (teil = 2.2) => [cx + rr(-W / teil, W / teil), cz + rr(-D / teil, D / teil)];
-
-    if (zone === 'altstadt') {
-      for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
-        const px = cx + sx * W / 4, pz = cz + sz * D / 4;
-        if (nahBesonders(px, pz, 16)) continue;
-        if (rnd() < 0.72) {
-          const w = rr(12, 18), d = rr(12, 18);
-          haus(px, pz, w, d, rr(9, 38));
-          if (rnd() < 0.6) spind(px + sx * (w / 2 + 0.5), pz);
-        } else ruine(px, pz, rr(11, 14));
-      }
-      kiste(cx + rr(-2, 2), cz + rr(-2, 2));
-      if (rnd() < 0.5) { const [x, z] = zufall(); if (frei(x, z, 3)) auto(x, z, rnd() < 0.5); }
-      for (let k = 0; k < 3; k++) { const [x, z] = zufall(); if (frei(x, z, 0.8)) fass(x, z); }
-      if (rnd() < 0.35) { const x = cx + rr(-3, 3), z = cz; if (frei(x, z, 3.5)) plakatwand(x, z, rnd() < 0.5); }
-      geroell(cx, cz, 8);
-    }
-    if (zone === 'park') {
-      if (!rieseGebaut && i === 5 && j === 1) { gefallenerRiese(cx, cz); rieseGebaut = true; }
-      else if (rnd() < 0.55) ruine(cx + rr(-6, 6), cz + rr(-6, 6), rr(11, 14));
-      else { haus(cx, cz, rr(9, 13), rr(9, 13), rr(5, 8)); kiste(cx + 8, cz); }
-      for (let k = 0; k < 24; k++) { const [x, z] = zufall(2); if (frei(x, z, 2)) baum(x, z); }
-      for (let k = 0; k < 14; k++) { const [x, z] = zufall(2); if (frei(x, z, 1.2)) busch(x, z); }
-      for (let k = 0; k < 6; k++) { const [x, z] = zufall(2); if (frei(x, z, 3)) fels(x, z, rr(1, 2.5)); }
-      for (let k = 0; k < 2; k++) { const [x, z] = zufall(2.5); if (frei(x, z, 1.5)) kiste(x, z); }
-      if (rnd() < 0.4) { const [x, z] = zufall(3); if (frei(x, z, 7)) teich(x, z, rr(4, 7)); }
-    }
-    if (zone === 'sumpf') {
-      for (let k = 0; k < 3; k++) { const [x, z] = zufall(3); if (frei(x, z, 12)) teich(x, z, rr(6, 11)); }
-      if (rnd() < 0.6) { const [x, z] = zufall(4); if (frei(x, z, 8)) ruine(x, z, rr(10, 13), MAT.ruineMoos); }
-      for (let k = 0; k < 14; k++) { const [x, z] = zufall(2); if (frei(x, z, 1.5)) toterBaum(x, z); }
-      for (let k = 0; k < 5; k++) { const [x, z] = zufall(2); if (frei(x, z, 2)) baum(x, z); }
-      for (let k = 0; k < 10; k++) { const [x, z] = zufall(2); if (frei(x, z, 1.2)) busch(x, z); }
-      for (let k = 0; k < 5; k++) { const [x, z] = zufall(2); if (frei(x, z, 2.5)) fels(x, z, rr(1, 2.2)); }
-      for (let k = 0; k < 2; k++) { const [x, z] = zufall(2.3); if (frei(x, z, 1.5)) kiste(x, z); }
-      if (rnd() < 0.5) { const [x, z] = zufall(2.5); if (frei(x, z, 3)) auto(x, z, rnd() < 0.5, true, true); }
-      if (rnd() < 0.6) { const [x, z] = zufall(3); const lx = rnd() < 0.5; for (let k = -3; k <= 3; k++) { const px = x + (lx ? k * 2.1 : 0), pz = z + (lx ? 0 : k * 2.1); if (istFrei(px, pz, 1)) block(px, pz, lx ? 2 : 1.6, lx ? 1.6 : 2, 0.3, MAT.holz, 0, false); } }
-    }
-    if (zone === 'schrott') {
-      for (let k = 0; k < 3; k++) { const [x, z] = zufall(3); if (frei(x, z, 4.5)) container(x, z, rnd() < 0.5, 1 + Math.floor(rnd() * 3)); }
-      if (rnd() < 0.5) { const [x, z] = zufall(3); if (frei(x, z, 6.5)) bus(x, z, rnd() < 0.5); }
-      for (let k = 0; k < 14; k++) { const [x, z] = zufall(); if (frei(x, z, 3)) auto(x, z, rnd() < 0.5, rnd() < 0.5, rnd() < 0.15); }
-      for (let k = 0; k < 4; k++) { const [x, z] = zufall(2.3); if (frei(x, z, 1.5)) kiste(x, z); }
-      for (let k = 0; k < 5; k++) { const [x, z] = zufall(); if (frei(x, z, 1)) reifenStapel(x, z); }
-      for (let k = 0; k < 4; k++) { const [x, z] = zufall(); if (frei(x, z, 0.8)) fass(x, z); }
-      for (let k = 0; k < 5; k++) geroell(cx + rr(-W / 2, W / 2), cz + rr(-D / 2, D / 2), 5, MAT.dunkel);
-      if (rnd() < 0.5) zaun(x0 + 1, z0 + 1, x1 - 1, z0 + 1);
-    }
-    if (zone === 'fabrik') {
-      if (rnd() < 0.55 && !nahBesonders(cx, cz, 25)) halle(cx, cz, 36, 28);
+    if (rnd() < 0.4) hydrant(bx0 + 1, bz0 + rr(2, D - 2));
+    if (rnd() < 0.3) strassenschild(bx0 + 0.8, bz0 + 0.8);
+    if (nahBesonders(cx, cz, 18)) { for (let k = 0; k < 3; k++) { const x = rr(ix0, ix1), z = rr(iz0, iz1); if (frei(x, z, 2)) baum(x, z); } continue; }
+    if (cz < -100) {   // Queens: Fabriken
+      if (W > 20 && rnd() < 0.45) halle(cx, cz, Math.min(W - 6, 30), Math.min(D - 6, 22));
       else {
-        haus(cx - 8, cz - 6, 24, 16, rr(8, 12));
-        schornstein(cx + 14, cz - 14);
-        container(cx + 10, cz + 12, true, 2); container(cx - 14, cz + 14, true, 1);
-        kiste(cx - 4, cz + 10); kiste(cx + 2, cz + 16); spind(cx + 5, cz + 3.4);
-        if (rnd() < 0.6 && frei(cx + 14, cz + 2, 4.5)) tank(cx + 14, cz + 2);
+        backstein(cx - W / 4, cz, W / 2 - 1, D - 5, rr(8, 14), 1);
+        if (rnd() < 0.5 && frei(cx + W / 4, cz, 4.5)) tank(cx + W / 4, cz); else if (frei(cx + W / 4, cz, 4)) container(cx + W / 4, cz, false, 2);
+        if (rnd() < 0.4 && frei(cx + W / 4, cz - D / 3, 2)) schornstein(cx + W / 4, cz - D / 3);
       }
-      if (rnd() < 0.6) rohrleitung(x0 + 2, z1 - 2, x1 - 2, z1 - 2);
-      for (let k = 0; k < 3; k++) { const [x, z] = zufall(); if (frei(x, z, 3)) auto(x, z, rnd() < 0.5); }
-      for (let k = 0; k < 4; k++) { const [x, z] = zufall(); if (frei(x, z, 0.8)) fass(x, z); }
+      for (let k = 0; k < 3; k++) { const x = rr(ix0, ix1), z = rr(iz0, iz1); if (frei(x, z, 0.8)) fass(x, z); }
+      continue;
     }
-    if (zone === 'siedlung') {
-      for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
-        const px = cx + sx * W / 4, pz = cz + sz * D / 4;
-        if (nahBesonders(px, pz, 14)) continue;
-        const lx = rnd() < 0.5;
-        siedlungsHaus(px, pz, lx);
-        const g = W / 4 - 1;
-        if (rnd() < 0.7) { zaun(px - g, pz + sz * g, px - 1.5, pz + sz * g); zaun(px + 1.5, pz + sz * g, px + g, pz + sz * g); }
-        if (rnd() < 0.7) zaun(px + sx * g, pz - g, px + sx * g, pz + g);
-        const hx = px - sx * (g - 2), hz = pz + sz * (g - 2.5);
-        if (frei(hx, hz, 1.8)) { block(hx, hz, 2.5, 2, 2.3, MAT.holz); stat(boxGeo, MAT.dach, hx, 2.45, hz, 2.8, 0.2, 2.3); beutePlatz(hx, hz, 3, 'schrank'); }
-        for (let k = 0; k < 3; k++) { const bx = px + rr(-g, g), bz = pz + rr(-g, g); if (frei(bx, bz, 1.2)) busch(bx, bz); }
-        if (rnd() < 0.5) { const bx = px + sx * rr(5, g - 1), bz = pz - sz * rr(5, g - 1); if (frei(bx, bz, 2)) baum(bx, bz); }
-        if (rnd() < 0.4) { const ax = px + sx * 7.5, az = pz; if (frei(ax, az, 2.5)) auto(ax, az, false); }
-        if (rnd() < 0.3) { const kx = px + rr(-4, 4), kz = pz + sz * (g - 1.2); if (frei(kx, kz, 1)) kiste(kx, kz); }
+    // Brooklyn: zwei Reihen Brownstones (eine schaut nach Norden, eine nach Süden)
+    const tief = Math.min(10, (iz1 - iz0) / 2 - 1.5);
+    for (const [zr, front] of [[iz0 + tief / 2, -1], [iz1 - tief / 2, 1]]) {
+      let a = ix0;
+      while (ix1 - a > 5) {
+        const bw = Math.min(ix1 - a, rr(6.5, 9.5));
+        const hx = a + bw / 2; a += bw;
+        if (nahBesonders(hx, zr, 12)) continue;
+        const r = rnd();
+        if (r < 0.08) truemmerberg(hx, zr, bw - 0.4, tief);
+        else if (r < 0.32 && bw >= 8.5) betretbar(hx, zr, bw - 0.3, tief, rnd() < 0.5 ? 2 : 3, front);
+        else if (r < 0.37) { const x = hx, z = zr; if (frei(x, z, 2)) baum(x, z); }
+        else brownstone(hx, zr, bw - 0.2, tief, rr(9, 14), front);
       }
     }
-    if (zone === 'platz') {
-      const sx = Math.sign(cx), sz = Math.sign(cz);
-      haus(cx + sx * 12, cz + sz * 12, rr(15, 19), rr(15, 19), rr(14, 28));
-      kiste(cx - sx * 10, cz - sz * 4); kiste(cx - sx * 4, cz - sz * 12);
-      if (rnd() < 0.7 && frei(cx - sx * 6, cz - sz * 6, 4)) brunnen(cx - sx * 6, cz - sz * 6);
-      for (let k = 0; k < 4; k++) { const x = cx + rr(-W / 2, W / 2), z = cz + rr(-D / 2, D / 2); if (frei(x, z, 2.5)) baum(x, z); }
-      for (let k = 0; k < 3; k++) { const x = cx - sx * rr(10, 20), z = cz - sz * rr(10, 20); if (frei(x, z, 2)) block(x, z, rr(2, 4), 0.6, 0.9, MAT.ruine); }
-      stat(boxGeo, MAT.gehweg, cx, 0.06, cz, W + 4, 0.12, D + 4, 0, 0, 0, false);
+    for (let k = 0; k < 2; k++) { const x = rr(ix0 + 1, ix1 - 1), z = cz + rr(-1, 1); if (frei(x, z, 1.2)) rnd() < 0.5 ? busch(x, z) : kiste(x, z); }
+  }
+  // Promenade in Brooklyn
+  for (let z = -290; z < 290; z += 9) { if (Math.abs(z - 200) < 10 || Math.abs(z + 88) < 10) continue; if (rnd() < 0.5 && istFrei(180, z, 1.5)) baum(180, z); }
+  // ---- New Jersey: Containerhafen ----
+  const rowsNJ = rows(ST_NJ, -296, 296);
+  for (const [bz0, bz1] of rowsNJ) {
+    const cz = (bz0 + bz1) / 2, D = bz1 - bz0;
+    if (D > 100 && rnd() < 0.5 && !nahBesonders(-278, cz, 20)) halle(-278, cz, 26, 22);
+    for (let z = bz0 + 6; z < bz1 - 6; z += 4) for (let x = -292; x < -266; x += 7) {
+      if (nahBesonders(x, z, 10) || rnd() < 0.25) continue;
+      if (istFrei(x, z, 3.2)) container(x, z, true, 1 + Math.floor(rnd() * 3));
+    }
+    for (let k = 0; k < 3; k++) { const x = rr(-294, -264), z = rr(bz0 + 4, bz1 - 4); if (istFrei(x, z, 1.5) && !nahBesonders(x, z, 8)) kiste(x, z); }
+    for (let z = bz0 + 10; z < bz1 - 8; z += 40) if (!nahBesonders(-244, z, 12)) hafenKran(-244, z);
+  }
+  // ---- Autos, Taxis, Laternen, Ampeln, Zebrastreifen, Gullys, Krater ----
+  for (const s of strassen) {
+    const lang = s.quer ? s.x1 - s.x0 : s.z1 - s.z0;
+    const mitte = s.quer ? (s.z0 + s.z1) / 2 : (s.x0 + s.x1) / 2;
+    for (let t = 6; t < lang - 6; t += 13) {
+      const along = (s.quer ? s.x0 : s.z0) + t + rr(-3, 3);
+      const kreuzung = s.quer ? [...AV_M, ...AV_B, 118, -255].some(q => Math.abs(q - along) < 8) : [...ST_M, ...ST_B, ...ST_NJ].some(q => Math.abs(q - along) < 7);
+      if (kreuzung) continue;
+      const lat = mitte + (rnd() < 0.5 ? -2.4 : 2.4);
+      const px = s.quer ? along : lat, pz = s.quer ? lat : along;
+      if (istWasser(px, pz) || nahBesonders(px, pz, 12)) continue;
+      const r = rnd();
+      if (r < 0.34) { if (istFrei(px, pz, 2.5)) { const rr2 = rnd(); auto(px, pz, s.quer, rnd() < 0.3, rnd() < 0.04, rr2 < 0.45 ? MATNY.taxi : rr2 < 0.6 ? MATNY.verbrannt : null); } }
+      else if (r < 0.37) { if (istFrei(px, pz, 6)) bus(px, pz, s.quer); }
+      else if (r < 0.42) gully(px + rr(-1, 1), pz + rr(-1, 1));
+      else if (r < 0.45) krater(px, pz);
+      else if (r < 0.55) stat(new THREE.CircleGeometry(1, 16), MAT.wasser, px, 0.06, pz, rr(0.8, 2.2), rr(0.6, 1.5), 1, -Math.PI / 2, 0, rnd() * 6, false);
+    }
+    for (let t = 10; t < lang - 6; t += 30) {
+      const along = (s.quer ? s.x0 : s.z0) + t;
+      const off = s.quer ? (s.z1 - s.z0) / 2 + 1.0 : (s.x1 - s.x0) / 2 + 1.0;
+      const px = s.quer ? along : mitte - off, pz = s.quer ? mitte + off : along;
+      if (istWasser(px, pz) || nahBesonders(px, pz, 6) || !istFrei(px, pz, 0.5)) continue;
+      laterne(px, pz, s.quer ? Math.PI / 2 : 0);
     }
   }
-  // Straßen: Autos, Pfützen, Laternen, Strommasten
-  for (const L of STRASSEN) for (let s = -290; s < 290; s += 20) {
-    const along = s + rr(-4, 4);
-    if (STRASSEN.some(q => Math.abs(q - along) < 8)) continue;
-    if (rnd() < 0.42) {
-      const lat = L + (rnd() < 0.5 ? -2.6 : 2.6);
-      if (rnd() < 0.5) { if (!nahBesonders(lat, along, 12) && istFrei(lat, along, 2.5)) auto(lat, along, false, undefined, rnd() < 0.06); }
-      else { if (!nahBesonders(along, lat, 12) && istFrei(along, lat, 2.5)) auto(along, lat, true, undefined, rnd() < 0.06); }
-    }
-    if (rnd() < 0.25) {
-      const lat = L + rr(-3, 3), quer = rnd() < 0.5, px = quer ? along : lat, pz = quer ? lat : along;
-      stat(new THREE.CircleGeometry(1, 16), MAT.wasser, px, 0.06, pz, rr(0.8, 2.2), rr(0.6, 1.5), 1, -Math.PI / 2, 0, rnd() * 6, false);
-    }
+  for (const ax of AV_M) for (const sz of ST_M) {
+    if (ax > PARK.x0 && ax < PARK.x1 && sz > PARK.z0 && sz < PARK.z1) continue;
+    const zg = new THREE.PlaneGeometry(10, 2.5);
+    stat(zg, MATNY.zebra, ax, 0.04, sz - 5.5, 1, 1, 1, -Math.PI / 2, 0, 0, false);
+    stat(zg, MATNY.zebra, ax, 0.04, sz + 5.5, 1, 1, 1, -Math.PI / 2, 0, 0, false);
+    stat(new THREE.PlaneGeometry(8, 2.5), MATNY.zebra, ax - 6.5, 0.04, sz, 1, 1, 1, -Math.PI / 2, 0, Math.PI / 2, false);
+    if (rnd() < 0.3 && istFrei(ax - 6, sz - 5, 0.4)) ampel(ax - 6, sz - 5, 0);
   }
-  for (const L of STRASSEN) for (let s = -285; s < 285; s += 32) {
-    if (STRASSEN.some(q => Math.abs(q - s) < 9)) continue;
-    for (const [x, z, ry] of [[L - 6.2, s, 0], [s, L + 6.2, Math.PI / 2]]) {
-      if (Math.abs(x) > GRENZE - 2 || Math.abs(z) > GRENZE - 2) continue;
-      if (zoneBei(x, z) === 'sumpf' || nahBesonders(x, z, 6) || !istFrei(x, z, 0.5)) continue;
-      laterne(x, z, ry);
-    }
+  // Ferne Skyline hinter dem Kartenrand
+  for (let k = 0; k < 90; k++) {
+    const seite = k % 3, h = rr(10, 70);
+    const x = seite === 0 ? rr(-470, -320) : seite === 1 ? rr(320, 470) : rr(-300, 300), z = seite === 2 ? rr(-470, -320) : rr(-400, 400);
+    if (istWasser(x, z)) continue;
+    stat(boxGeo, rnd() < 0.5 ? pick(hausMats) : pick(glasMats), x, h / 2, z, rr(10, 25), h, rr(10, 25), 0, 0, 0, false);
   }
-  strommasten(-120, false); strommasten(180, true);
-  for (let k = -310; k <= 310; k += 9) for (const [x, z] of [[k, -308], [k, 308], [-308, k], [308, k]]) stat(felsGeo, MAT.stein, x + rr(-2, 2), 0, z + rr(-2, 2), rr(4, 9), rr(3, 9), rr(4, 9), rnd(), rnd() * 6, rnd(), false);
 
   allesZusammenbauen();
 
-  // Gras (InstancedMesh) und Schilf an den Teichen
+  // Gras (InstancedMesh) und Schilf
   {
-    grasMax = 22000;
+    grasMax = 24000;
     const geo = new THREE.ConeGeometry(0.1, 0.7, 3).translate(0, 0.35, 0);
     gras = new THREE.InstancedMesh(geo, wind(std(0x9aaa50), 0.35, 'gras'), grasMax);
     const mtx = new THREE.Matrix4(), col = new THREE.Color(), sk = new V3();
     let k = 0;
-    for (let t = 0; t < grasMax * 4 && k < grasMax; t++) {
+    for (let t = 0; t < grasMax * 6 && k < grasMax; t++) {
       const x = rr(-295, 295), z = rr(-295, 295);
-      if (STRASSEN.some(L => Math.abs(L - x) < 7.5 || Math.abs(L - z) < 7.5)) continue;
+      const zn = zoneBei(x, z);
+      if (zn === 'wasser') continue;
+      if (zn !== 'park' && zn !== 'insel' && rnd() < 0.6) continue;
+      if (aufStrasse(x, z, 0.5) && rnd() < 0.85) continue;
       if (!istFrei(x, z, 0.2) || teiche.some(p => Math.hypot(p.x - x, p.z - z) < p.r)) continue;
-      const s = rr(0.6, 1.7);
-      mtx.makeRotationY(rnd() * 6).scale(sk.set(s, s * rr(0.7, 1.3), s)).setPosition(x, 0, z);
+      const s = rr(0.6, 1.8);
+      mtx.makeRotationY(rnd() * 6).scale(sk.set(s, s * rr(0.7, 1.4), s)).setPosition(x, 0, z);
       gras.setMatrixAt(k, mtx); gras.setColorAt(k, col.setHSL(0.15 + rnd() * 0.1, 0.45, 0.28 + rnd() * 0.15)); k++;
     }
     grasMax = k; gras.count = k; scene.add(gras);
     const sch = new THREE.InstancedMesh(new THREE.ConeGeometry(0.05, 1.8, 3).translate(0, 0.9, 0), wind(std(0x8a7a4a), 0.25, 'gras'), 3000);
     k = 0;
-    for (const p of teiche) for (let n = 0; n < 90 && k < 3000; n++) {
-      const a = rnd() * 6.28, r = p.r * rr(0.75, 1.3);
+    for (const p of teiche) for (let n = 0; n < 120 && k < 3000; n++) {
+      const a = rnd() * 6.28, r = p.r * rr(0.8, 1.3);
       mtx.makeRotationY(rnd() * 6).scale(sk.set(1, rr(0.6, 1.3), 1)).setPosition(p.x + Math.cos(a) * r, 0, p.z + Math.sin(a) * r);
       sch.setMatrixAt(k, mtx); sch.setColorAt(k, col.setHSL(0.12 + rnd() * 0.06, 0.4, 0.3 + rnd() * 0.15)); k++;
     }
@@ -1280,24 +1859,23 @@ function weltBauen() {
   // Minikarte malen
   {
     const g = karteBg.getContext('2d'), k = 1.5, X = x => (x + HALB) * k;
-    const zFarbe = { altstadt: '#56583e', park: '#4a6136', schrott: '#5e5440', fabrik: '#4e5558', platz: '#5c5a48', sumpf: '#3a4a30', siedlung: '#5a6040' };
-    for (const z of ZONEN) { g.fillStyle = zFarbe[z.zone]; g.fillRect(X(z.x - 30), X(z.z - 30), 92, 92); }
-    g.fillStyle = '#2f3a3a';
-    for (const t of teiche) { g.beginPath(); g.arc(X(t.x), X(t.z), t.r * k * 1.1, 0, 7); g.fill(); }
+    const zFarbe = { hafen: '#5e5440', harlem: '#5a5040', upper: '#5a5a48', park: '#3e5a30', midtown: '#55585a', downtown: '#505458', brooklyn: '#5a5240', queens: '#4e5558', insel: '#4a6a40', wasser: '#24404e' };
+    for (let x = -300; x < 300; x += 4) for (let z = -300; z < 300; z += 4) { g.fillStyle = zFarbe[zoneBei(x + 2, z + 2)]; g.fillRect(X(x), X(z), 6.5, 6.5); }
     g.fillStyle = '#2d2c2a';
-    for (const L of STRASSEN) { g.fillRect(X(L - 5), 0, 15, 900); g.fillRect(0, X(L - 5), 900, 15); }
+    for (const s of strassen) g.fillRect(X(s.x0), X(s.z0), (s.x1 - s.x0) * k, (s.z1 - s.z0) * k);
+    g.strokeStyle = '#2d2c2a'; g.lineWidth = 11 * k; g.beginPath(); g.moveTo(X(BROADWAY.ax), X(BROADWAY.az)); g.lineTo(X(BROADWAY.bx), X(BROADWAY.bz)); g.stroke();
+    g.fillStyle = '#2f4a50'; for (const t of teiche) { g.beginPath(); g.arc(X(t.x), X(t.z), t.r * k * 1.05, 0, 7); g.fill(); }
     for (const b of boxes) {
-      g.fillStyle = b.top > 8 ? '#9a978d' : b.top > 2.5 ? '#7a7466' : '#5a564c';
+      if (b.top < 0.5) continue;
+      g.fillStyle = b.top > 30 ? '#b0aca0' : b.top > 8 ? '#94907f' : b.top > 2.5 ? '#77705f' : '#5f5a4c';
       g.fillRect(X(b.minX), X(b.minZ), Math.max(1, (b.maxX - b.minX) * k), Math.max(1, (b.maxZ - b.minZ) * k));
     }
-    g.font = 'bold 22px system-ui'; g.fillStyle = '#ffffffbb'; g.textAlign = 'center'; g.shadowColor = '#000'; g.shadowBlur = 4;
-    const namen = { altstadt: 'ALTSTADT', park: 'ROSTPARK', schrott: 'SCHROTTPLATZ', fabrik: 'FABRIK', sumpf: 'SUMPF', siedlung: 'SIEDLUNG' };
-    for (const [zn, txt] of Object.entries(namen)) {
-      const zs = ZONEN.filter(z => z.zone === zn);
-      const mx = zs.reduce((s, z) => s + z.x, 0) / zs.length, mz = zs.reduce((s, z) => s + z.z, 0) / zs.length;
-      g.fillText(txt, X(mx), X(mz));
-    }
-    g.fillText('📡 FUNKTURM', X(0), X(-16));
+    g.textAlign = 'center'; g.shadowColor = '#000'; g.shadowBlur = 5;
+    const schrift = (txt, x, z, gr = 20) => { g.font = `bold ${gr}px system-ui`; g.fillStyle = '#ffffffcc'; g.fillText(txt, X(x), X(z)); };
+    schrift('NEW JERSEY', -268, 30, 16); schrift('HUDSON', -210, -150, 16); schrift('EAST RIVER', 150, -150, 15);
+    schrift('HARLEM', -30, -240); schrift('🌳 CENTRAL PARK', -35, -105, 17); schrift('MIDTOWN', 75, 20); schrift('DOWNTOWN', -40, 190);
+    schrift('BROOKLYN', 240, 60); schrift('QUEENS', 240, -200); schrift('🗽', -158, 284, 26); schrift('TIMES SQ', TIMES.x, TIMES.z + 4, 13);
+    schrift('🏢 EMPIRE STATE', 32, 135, 13); schrift('🌉', 150, 200, 22); schrift('🌉', 150, -88, 22); schrift('🌉', -210, -280, 22);
   }
 }
 
@@ -2728,7 +3306,7 @@ function kompassMalen() {
     kmp.fillStyle = farbe; kmp.font = '13px system-ui'; kmp.fillText(txt, x, 13);
   };
   for (const a of ausgangObjekte) marke(a.x, a.z, `🛗${Math.round(Math.hypot(a.x - P.pos.x, a.z - P.pos.z))}m`, a.aktiv ? '#ffa030' : '#7aff9a');
-  marke(0, 0, '📡', '#fff');
+  marke(32.5, 120, '🏢', '#fff'); marke(-158, 285, '🗽', '#fff');
   kmp.fillStyle = '#ffd166'; kmp.fillRect(W / 2 - 1, 0, 2, 6);
 }
 function hudUpdate(dt) {
@@ -2812,7 +3390,7 @@ function raidStart() {
   for (let k = 0; k < 16; k++) { const p = platz(1.2); if (p) baueRoboter('kugel', p[0], p[1]); }
   for (let k = 0; k < 10; k++) { const p = platz(1); if (p) baueRoboter('pfeifer', p[0], p[1]); }
   for (let k = 0; k < 6; k++) {
-    const p = platz(3, (x, z) => ['fabrik', 'schrott', 'siedlung', 'altstadt'].includes(zoneBei(x, z)));
+    const p = platz(3, (x, z) => ['hafen', 'queens', 'downtown', 'midtown', 'brooklyn'].includes(zoneBei(x, z)));
     if (p) baueRoboter('brummer', p[0], p[1]);
   }
   for (let k = 0; k < 6; k++) {
@@ -2822,13 +3400,13 @@ function raidStart() {
     for (const m of schwarm) m.schwarm = schwarm;
   }
   for (let k = 0; k < 5; k++) {
-    const p = platz(2.5, (x, z) => ['park', 'sumpf', 'schrott', 'platz', 'siedlung'].includes(zoneBei(x, z)));
+    const p = platz(2.5, (x, z) => ['park', 'hafen', 'brooklyn', 'queens', 'harlem'].includes(zoneBei(x, z)));
     if (p) baueRoboter('stelzer', p[0], p[1]);
   }
   for (let k = 0; k < 7; k++) { const p = platz(1.5); if (p) baueRoboter('schlucker', p[0], p[1]); }
-  baueRoboter('waechter', 14, -12); baueRoboter('waechter', -14, 14);
+  baueRoboter('waechter', 10, 150); baueRoboter('waechter', -35, -100);
   for (let k = 0; k < 8; k++) {
-    const p = platz(2.5, (x, z) => ['fabrik', 'altstadt', 'sumpf', 'park'].includes(zoneBei(x, z)));
+    const p = platz(2.5, (x, z) => ['midtown', 'downtown', 'park', 'queens', 'hafen'].includes(zoneBei(x, z)));
     if (p) baueRoboter('waechter', p[0], p[1]);
   }
 
