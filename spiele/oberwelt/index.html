@@ -81,8 +81,19 @@
   button.gross { font-size: 24px; padding: 16px 34px; }
   button.aus { background: #ffffff22; color: #fff; }
 
-  #bunker { position: fixed; inset: 0; z-index: 10; overflow-y: auto; background:
-      radial-gradient(ellipse at top, #3d4a2ecc 0%, #1a1f15dd 60%, #0d100af0 100%); padding: 20px; }
+  #bunker { position: fixed; inset: 0; z-index: 10; pointer-events: none; }
+  #bunker .bkTitel { position: absolute; left: 24px; top: 12px; text-align: left; }
+  #bunker .bkTitel h1 { font-size: 52px !important; }
+  #bunker .bkTitel p { text-shadow: 0 1px 4px #000; }
+  #bunker .bkStart { pointer-events: auto; position: absolute; left: 24px; bottom: 20px; }
+  #bkPanel { pointer-events: auto; position: absolute; right: 0; top: 0; bottom: 0; width: min(540px, 48vw); overflow-y: auto; box-sizing: border-box;
+      background: linear-gradient(90deg, #0d100ac0, #0d100af0 40px); border-left: 2px solid #ffd16633; padding: 0 18px 30px; }
+  #bkPanel .feld { background: transparent; border: none; padding: 4px 2px; }
+  .reiter { display: flex; flex-wrap: wrap; gap: 6px; position: sticky; top: 0; background: #0d100af8; padding: 12px 0 10px; z-index: 2; border-bottom: 1px solid #ffffff18; margin-bottom: 8px; }
+  .reiter button { margin: 0; padding: 7px 10px; font-size: 15px; position: relative; }
+  .punkt { position: absolute; top: -6px; right: -6px; background: #ff5a3c; color: #fff; border-radius: 50%; width: 20px; height: 20px; font-size: 13px; line-height: 20px; text-align: center; }
+  #bkHover { position: fixed; pointer-events: none; background: #000c; padding: 5px 11px; border-radius: 8px; font-weight: bold; transform: translate(16px, 12px); z-index: 11; }
+  h3.gruppe { margin: 12px 0 4px; font-size: 15px; color: #b9c2a0; }
   #bunker .innen { max-width: 1100px; margin: 0 auto; }
   #bunker header { text-align: center; }
   #bunker header h1 { font: 900 64px 'Arial Black', Impact, sans-serif; letter-spacing: 8px; margin: 0;
@@ -103,10 +114,9 @@
   .haendlerTabs { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
   .haendlerTabs button { margin: 0; position: relative; }
   .haendlerTabs button .punkt { position: absolute; top: -6px; right: -6px; background: #ff5a3c; color: #fff; border-radius: 50%; width: 20px; height: 20px; font-size: 13px; line-height: 20px; }
-  .haendler { display: grid; grid-template-columns: 210px 1fr 1fr; gap: 16px; }
-  @media (max-width: 900px) { .haendler { grid-template-columns: 1fr; } }
-  .portrait { text-align: center; background: #ffffff0c; border-radius: 12px; padding: 12px; }
-  .portrait .gesicht { font-size: 70px; line-height: 1.1; }
+  .haendler { display: grid; grid-template-columns: 1fr; gap: 14px; }
+  .portrait { text-align: left; background: #ffffff0c; border-radius: 12px; padding: 10px 12px; }
+  .portrait .gesicht { font-size: 40px; line-height: 1.1; float: left; margin-right: 10px; }
   .portrait b { display: block; font-size: 19px; color: #ffd166; }
   .portrait small { color: #b9c2a0; }
   .sprechblase { background: #fff; color: #222; border-radius: 12px; padding: 8px 10px; margin-top: 10px; font-size: 14px; position: relative; }
@@ -195,36 +205,36 @@
 
 <!-- ===== Bunker (Hauptmenü) ===== -->
 <div id="bunker">
-  <div class="innen">
-    <header>
-      <h1>OBERWELT</h1>
-      <p>🏚️ Bunker Tief-7 · Die Roboter haben die Stadt übernommen. Hol dir, was du brauchst – und komm lebend zurück!</p>
-    </header>
-    <div class="raster">
-      <div class="feld"><h2>📦 Lager</h2><div id="lagerListe"></div></div>
-      <div class="feld"><h2>🎯 Ausrüstung</h2><div id="waffenWahl"></div><p class="steuerung" id="mitnahme"></p></div>
-      <div class="feld"><h2>🔧 Werkbank</h2><div id="werkbank"></div></div>
-      <div class="feld breit"><h2>🏪 Händler im Bunker · <span class="marken" id="markenAnz"></span></h2><div id="haendlerBereich"></div></div>
-      <div class="feld"><h2>🤖 Roboter-Lexikon</h2><div id="lexikon"></div></div>
-      <div class="feld"><h2>📊 Statistik</h2><div id="statistik"></div>
-        <h2 style="margin-top:14px">🖥️ Grafik</h2>
-        <div id="grafikWahl"></div>
-        <p class="steuerung">Wenn es ruckelt: „Mittel“ oder „Schnell“ nehmen.</p>
-        <h2 style="margin-top:14px">🎮 So geht's</h2>
-        <div class="steuerung">
-          1. Fahr mit dem Aufzug hoch an die Oberwelt.<br>
-          2. Durchsuch Kisten, Spinde, Autos und Roboter-Wracks (gelbe ◆).<br>
-          3. Flieh zu einem 🛗 Aufzug (grüner Lichtstrahl) – drück dort E und halte 12 Sekunden durch!<br>
-          4. Wenn du stirbst oder die Zeit abläuft, ist alles im Rucksack weg!<br>
-          5. Bau mit der Beute bessere Waffen und Ausrüstung.<br>
-          6. Tipp: Der Wächter kündigt seine Salve mit einem roten Laser an – dann schnell in Deckung!<br>
-          7. Andere Raider: 🤝 grün = freundlich (E drücken – sie schenken dir was und kommen mit!), ☠ rot = Banditen, die dich angreifen.<br>
-          8. Viele Häuser kann man betreten – mit Treppen bis aufs Dach! Und Vorsicht am Fluss: Das Wasser ist eiskalt.<br>
-          9. 🏪 Die Händler geben dir Aufträge und Bunker-Marken 🪙. Verkauf überflüssige Beute bei Ole!
-        </div>
+  <header class="bkTitel">
+    <h1>OBERWELT</h1>
+    <p>🏚️ Bunker Tief-7 · Klick auf die Leute und Sachen im Bunker!</p>
+  </header>
+  <div class="bkStart"><button id="losKnopf" class="gross">🛗 Hoch zur Oberwelt!</button><button id="introNochmal" class="aus">🎬 Intro</button></div>
+  <div id="bkHover" class="weg"></div>
+  <div id="bkPanel">
+    <div id="reiter" class="reiter"></div>
+    <div class="feld" data-tab="ausruestung"><h2>🎯 Ausrüstung</h2><div id="waffenWahl"></div><p class="steuerung" id="mitnahme"></p></div>
+    <div class="feld" data-tab="haendler"><h2>🏪 <span id="haendlerTitel"></span> · <span class="marken" id="markenAnz"></span></h2><div id="haendlerBereich"></div></div>
+    <div class="feld" data-tab="werkbank"><h2>🔧 Werkbank</h2><div id="werkbank"></div></div>
+    <div class="feld" data-tab="lager"><h2>📦 Lager</h2><div id="lagerListe"></div></div>
+    <div class="feld" data-tab="lexikon"><h2>🤖 Roboter-Lexikon</h2><div id="lexikon"></div></div>
+    <div class="feld" data-tab="mehr"><h2>📊 Statistik</h2><div id="statistik"></div>
+      <h2 style="margin-top:14px">🖥️ Grafik</h2>
+      <div id="grafikWahl"></div>
+      <p class="steuerung">Wenn es ruckelt: „Mittel“ oder „Schnell“ nehmen.</p>
+      <h2 style="margin-top:14px">🎮 So geht's</h2>
+      <div class="steuerung">
+        1. Fahr mit dem Aufzug hoch an die Oberwelt.<br>
+        2. Durchsuch Kisten, Spinde, Autos und Roboter-Wracks (gelbe ◆). Im Beute-Fenster klickst du, was du mitnehmen willst.<br>
+        3. Flieh zu einem 🛗 Aufzug (grüner Lichtstrahl) – drück dort E und halte 12 Sekunden durch!<br>
+        4. Wenn du stirbst oder die Zeit abläuft, ist alles im Rucksack weg!<br>
+        5. Jede Waffe braucht ihre eigene Munition (🟡🟠🔴🟣🔵🟤). Nimm zwei Waffen mit und wechsle mit 1/2/Q.<br>
+        6. Tipp: Der Wächter kündigt seine Salve mit einem roten Laser an – dann schnell in Deckung!<br>
+        7. Andere Raider: 🤝 grün = freundlich (E drücken – sie schenken dir was und kommen mit!), ☠ rot = Banditen.<br>
+        8. Viele Häuser kann man betreten – mit Treppen bis aufs Dach! Und Vorsicht am Fluss: Das Wasser ist eiskalt.<br>
+        9. 🏪 Die Händler geben dir Aufträge und Bunker-Marken 🪙. Verkauf Wertsachen 💰 bei Ole!
       </div>
     </div>
-    <div class="start"><button id="losKnopf" class="gross">🛗 Hoch zur Oberwelt!</button><br><button id="introNochmal" class="aus">🎬 Intro nochmal ansehen</button></div>
   </div>
 </div>
 
@@ -541,7 +551,8 @@ const camera = new THREE.PerspectiveCamera(70, innerWidth / innerHeight, 0.1, 40
 
 const uZeit = { value: 0 };
 const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(innerWidth, innerHeight, { type: THREE.HalfFloatType, samples: 4 }));
-composer.addPass(new RenderPass(scene, camera));
+const renderPass = new RenderPass(scene, camera);
+composer.addPass(renderPass);
 const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.6, 0.55, 1.0);
 composer.addPass(bloom);
 const finish = new ShaderPass({
@@ -4325,7 +4336,7 @@ function raidStart() {
 
   zustand = 'raid'; pausiert = false;
   setTimeout(() => { if (zustand === 'raid' && !gesperrt) { pausiert = true; $('pause').classList.remove('weg'); } }, 600);
-  $('bunker').classList.add('weg'); $('ende').classList.add('weg'); $('hud').classList.remove('weg');
+  $('bunker').classList.add('weg'); $('ende').classList.add('weg'); $('hud').classList.remove('weg'); $('bkHover').classList.add('weg'); renderer.domElement.style.cursor = '';
   karte.classList.remove('gross');
   finish.uniforms.uSchwarz.value = 1;
   SND.aufzug();
@@ -4391,14 +4402,8 @@ function knopf(text, an, klick, klasse = '') {
 function haendlerZeigen() {
   $('markenAnz').textContent = `🪙 ${save.marken} Marken`;
   const bereich = $('haendlerBereich'); bereich.innerHTML = '';
-  const tabs = document.createElement('div'); tabs.className = 'haendlerTabs';
-  for (const h in HAENDLER) {
-    const b = knopf(`${HAENDLER[h].i} ${HAENDLER[h].n}`, true, () => { haendlerWahl = h; }, haendlerWahl === h ? '' : 'aus');
-    if (auftragBereit(h)) b.innerHTML += '<span class="punkt">!</span>';
-    tabs.appendChild(b);
-  }
-  bereich.appendChild(tabs);
   const h = haendlerWahl, H = HAENDLER[h], q = aktuellerAuftrag(h);
+  $('haendlerTitel').textContent = `${H.n} · ${H.job}`;
   if (haendlerSatz[h] === undefined) haendlerSatz[h] = Math.floor(Math.random() * H.hallo.length);
   const box = document.createElement('div'); box.className = 'haendler'; bereich.appendChild(box);
   // Porträt
@@ -4429,10 +4434,10 @@ function haendlerZeigen() {
     const d = document.createElement('div'); d.className = 'rezept';
     if (w.handel) {
       const [an, ver] = PREISE[w.id], hab = save.lager[w.id] || 0;
-      d.innerHTML = `<div><b>${ITEMS[w.id].i} ${ITEMS[w.id].n}</b><small>Du hast ${hab} · Verkaufen 🪙${an} · Kaufen 🪙${ver}</small></div>`;
+      d.innerHTML = `<div><b>${ITEMS[w.id].i} ${ITEMS[w.id].n}</b><small>Du hast ${hab} · Verkaufen 🪙${an}${ver > 0 ? ` · Kaufen 🪙${ver}` : ' · 💰 Wertsache'}</small></div>`;
       const k = document.createElement('div'); k.style.whiteSpace = 'nowrap';
       k.appendChild(knopf('Verkaufen', hab > 0, () => { save.lager[w.id]--; save.marken += an; SND.beute(); }, 'aus'));
-      k.appendChild(knopf('Kaufen', save.marken >= ver, () => { save.lager[w.id] = hab + 1; save.marken -= ver; SND.beute(); }));
+      if (ver > 0) k.appendChild(knopf('Kaufen', save.marken >= ver, () => { save.lager[w.id] = hab + 1; save.marken -= ver; SND.beute(); }));
       d.appendChild(k);
     } else {
       const hat = w.hat && w.hat(), geht = !w.geht || w.geht();
@@ -4444,21 +4449,69 @@ function haendlerZeigen() {
   const geheim = LADEN[h].filter(w => w.zeigen && !w.zeigen()).length;
   if (geheim) { const p = document.createElement('p'); p.className = 'steuerung'; p.textContent = `🔒 ${geheim} Sache${geheim > 1 ? 'n' : ''} noch geheim – erledige Aufträge!`; laden.appendChild(p); }
 }
+let bunkerTab = 'ausruestung';
+const REITER = [['ausruestung', '🎯 Ausrüstung'], ['ole', '🧔‍♂️ Ole'], ['mila', '👩‍⚕️ Mila'], ['jaro', '🧑‍🚀 Jaro'], ['werkbank', '🔧 Werkbank'], ['lager', '📦 Lager'], ['lexikon', '🤖 Lexikon'], ['mehr', '⚙️ Mehr']];
+function tabWaehlen(t) {
+  if (HAENDLER[t]) { haendlerWahl = t; BK.winkT[t] = 2.4; }
+  bunkerTab = t; audio(); SND.klack(); bunkerZeigen();
+  $('bkPanel').scrollTop = 0;
+}
+const werteText = W => W.werfer ? 'Explodiert beim Aufprall' : `Schaden ${W.dmg}${W.pellets > 1 ? '×' + W.pellets : ''} · ${Math.round(10 / W.rate) / 10} Schuss/s · Magazin ${W.mag}`;
+function slotSetzen(id, n) {
+  const sl = waffenSlots();
+  if (n === 1) { if (sl[1] === id) save.waffe2 = sl[0]; save.waffe = id; }
+  else if (sl[1] === id) save.waffe2 = null;
+  else if (sl[0] === id) { if (sl[1]) { save.waffe = sl[1]; save.waffe2 = id; } }
+  else save.waffe2 = id;
+  if (save.waffe === save.waffe2) save.waffe2 = null;
+  speichern(); audio(); SND.laden(); bunkerZeigen();
+}
 function bunkerZeigen() {
   $('bunker').classList.remove('weg');
-  $('lagerListe').innerHTML = Object.keys(ITEMS).map(id => `<div class="zeile"><span>${ITEMS[id].i} ${ITEMS[id].n}</span><b>${save.lager[id] || 0}</b></div>`).join('')
-    + `<div class="zeile marken" style="margin-top:8px"><span>🪙 Bunker-Marken</span><b>${save.marken}</b></div>`
-    + `<div class="zeile" style="color:#b9c2a0"><span>🎒 Rucksack-Platz</span><b>${RUCKSACK_PLATZ[save.rucksack]}</b></div>`
-    + `<div class="zeile" style="color:#b9c2a0"><span>❤️ Leben</span><b>${LEBEN[save.weste]}</b></div>`;
-  $('waffenWahl').innerHTML = '';
-  for (const id of save.waffen) {
+  const reiter = $('reiter'); reiter.innerHTML = '';
+  for (const [id, txt] of REITER) {
+    const b = document.createElement('button'); b.textContent = txt; b.className = bunkerTab === id ? '' : 'aus';
+    if (HAENDLER[id] && auftragBereit(id)) b.innerHTML += '<span class="punkt">!</span>';
+    b.onclick = () => tabWaehlen(id); reiter.appendChild(b);
+  }
+  const feldTab = HAENDLER[bunkerTab] ? 'haendler' : bunkerTab;
+  for (const f of document.querySelectorAll('#bkPanel .feld')) f.classList.toggle('weg', f.dataset.tab !== feldTab);
+  // Lager
+  let lh = `<div class="zeile marken"><span>🪙 Bunker-Marken</span><b>${save.marken}</b></div>`;
+  for (const [g, titel] of GRUPPEN) {
+    const ids = Object.keys(ITEMS).filter(id => ITEMS[id].g === g && (g !== 'wert' || save.lager[id] > 0));
+    if (!ids.length) continue;
+    lh += `<h3 class="gruppe">${titel}</h3>` + ids.map(id => `<div class="zeile"><span>${ITEMS[id].i} ${ITEMS[id].n}</span><b>${save.lager[id] || 0}</b></div>`).join('');
+  }
+  lh += `<h3 class="gruppe">🧍 Du</h3><div class="zeile"><span>🎒 Rucksack-Platz</span><b>${RUCKSACK_PLATZ[save.rucksack]}</b></div><div class="zeile"><span>❤️ Leben</span><b>${LEBEN[save.weste]}</b></div>`;
+  $('lagerListe').innerHTML = lh;
+  // Waffen + Slots
+  const sl = waffenSlots();
+  $('waffenWahl').innerHTML = '<p class="steuerung">Du nimmst <b>zwei Waffen</b> mit. Klick auf <b>1</b> oder <b>2</b>. Im Raid wechselst du mit 1, 2, Q oder dem Mausrad.</p>';
+  for (const id of WAFFEN_REIHE) {
+    if (!save.waffen.includes(id)) continue;
     const W = WAFFEN[id], d = document.createElement('div');
-    d.className = 'waffe' + (save.waffe === id ? ' an' : '');
-    d.innerHTML = `<span style="font-size:26px">${W.i}</span><div><b>${W.n}</b><br><small>${W.info}</small></div>`;
-    d.onclick = () => { save.waffe = id; speichern(); bunkerZeigen(); };
+    d.className = 'waffe' + (sl.includes(id) ? ' an' : '');
+    d.innerHTML = `<span style="font-size:26px">${W.i}</span><div style="flex:1"><b>${W.n}</b><small style="display:block;color:#b9c2a0">${W.info}<br>${werteText(W)}<br>${ITEMS[W.mun].i} ${save.lager[W.mun] || 0} ${ITEMS[W.mun].n} im Lager</small></div>`;
+    for (const n of [1, 2]) {
+      const b = document.createElement('button'); b.textContent = n; b.className = sl[n - 1] === id ? '' : 'aus'; b.style.padding = '6px 12px';
+      b.onclick = ev => { ev.stopPropagation(); slotSetzen(id, n); };
+      d.appendChild(b);
+    }
+    d.onclick = () => slotSetzen(id, 1);
     $('waffenWahl').appendChild(d);
   }
-  $('mitnahme').textContent = `Du nimmst ${Math.min(save.kauf.tasche ? 5 : 3, save.lager.medkit)} 🩹 Verbandskasten mit (max. ${save.kauf.tasche ? 5 : 3}).`;
+  const fehlt = WAFFEN_REIHE.filter(id => !save.waffen.includes(id));
+  if (fehlt.length) { const pz = document.createElement('p'); pz.className = 'steuerung'; pz.textContent = `🔒 Noch ${fehlt.length} Waffen zu entdecken: ${fehlt.map(id => WAFFEN[id].i).join(' ')} – bau sie an der 🔧 Werkbank oder kauf sie bei 🧑‍🚀 Jaro!`; $('waffenWahl').appendChild(pz); }
+  const mit = [`🩹 ${Math.min(save.kauf.tasche ? 5 : 3, save.lager.medkit)}`, `💉 ${Math.min(3, save.lager.spritze || 0)}`, `💣 ${Math.min(3, save.lager.handgranate || 0)}`];
+  const warn = [];
+  for (const w of sl) {
+    const mun = WAFFEN[w].mun, n = Math.min(save.lager[mun] || 0, munMitnahme(mun));
+    if (!mit.some(t => t.startsWith(ITEMS[mun].i))) mit.push(`${ITEMS[mun].i} ${n}`);
+    if (!n && w !== 'tacker') warn.push(`⚠️ Keine Munition für ${WAFFEN[w].n}! Stell welche an der Werkbank her oder kauf sie bei Jaro.`);
+  }
+  $('mitnahme').innerHTML = `Du nimmst mit: ${mit.join(' · ')}<br><small>(max. 3 🩹/💉/💣, Munition max. 2 Stapel pro Sorte)</small>` + (warn.length ? '<br><b style="color:#ff7a7a">' + warn.join('<br>') + '</b>' : '');
+  // Werkbank
   $('werkbank').innerHTML = '';
   for (const r of REZEPTE) {
     if (!r.offen()) continue;
@@ -4479,6 +4532,7 @@ function bunkerZeigen() {
   $('statistik').innerHTML = `<div class="zeile"><span>🛗 Raids gestartet</span><b>${st.raids}</b></div>
     <div class="zeile"><span>✅ Lebend zurück</span><b>${st.erfolg}</b></div>
     <div class="zeile"><span>💥 Roboter zerstört</span><b>${st.robos}</b></div>
+    <div class="zeile"><span>☠ Banditen besiegt</span><b>${st.banditen || 0}</b></div>
     <div class="zeile"><span>🎒 Meiste Beute auf einmal</span><b>${st.beste}</b></div>`;
   const typen = st.typen || {};
   $('lexikon').innerHTML = LEXIKON.map(([id, ico, txt, tipp]) => `<div class="robo"><span class="ico">${ico}</span><div><b>${TYPEN[id].n}</b> <small style="display:inline">· ${TYPEN[id].hp} Leben · ${typen[id] || 0}× zerstört</small><small>${txt}</small><span class="tipp">💡 ${tipp}</span></div></div>`).join('');
@@ -4488,7 +4542,223 @@ function bunkerZeigen() {
     b.onclick = () => { save.grafik = id; speichern(); grafikAnwenden(); bunkerZeigen(); };
     $('grafikWahl').appendChild(b);
   }
+  bunker3dAktualisieren();
 }
+
+// =====================================================================
+//  BUNKER TIEF-7 IN 3D (eigene kleine Szene für das Menü)
+// =====================================================================
+const bunkerSzene = new THREE.Scene();
+bunkerSzene.background = new THREE.Color(0x0b0d09);
+bunkerSzene.fog = new THREE.Fog(0x0b0d09, 16, 34);
+const BK = { figuren: {}, klickbar: [], winkT: {}, kamPos: new V3(0, 2.6, 10), kamZiel: new V3(0, 1.3, 0), lampen: [], blink: [], ausruf: {}, spieler: null, waffe: null, gebaut: false, hover: null };
+// Kamera-Position und Blickpunkt für jeden Reiter
+const BUNKER_ORTE = {
+  ausruestung: [[0.9, 1.75, 5.0], [0, 1.15, 1.5]],
+  ole:      [[-3.4, 1.9, 2.0], [-7.6, 1.35, -1.0]],
+  mila:     [[-1.2, 1.9, -0.8], [-5.4, 1.3, -5.0]],
+  jaro:     [[3.4, 1.9, 2.0], [7.6, 1.35, -1.0]],
+  werkbank: [[2.3, 2.2, -1.5], [5.2, 1.0, -5.7]],
+  lager:    [[-3.8, 2.2, 3.4], [-9.0, 1.3, 4.2]],
+  lexikon:  [[-0.4, 2.0, -2.8], [-2.6, 2.0, -6.9]],
+  mehr:     [[0, 3.4, 9.5], [0, 1.2, -2.5]],
+};
+const BK_NAMEN = { ole: '🧔‍♂️ Ole Ratsche – Schrott & Wertsachen', mila: '👩‍⚕️ Dr. Mila Funk – Heilung', jaro: '🧑‍🚀 Funker Jaro – Waffen & Munition', werkbank: '🔧 Werkbank', lager: '📦 Lager', lexikon: '🤖 Roboter-Lexikon', ausruestung: '🎯 Deine Ausrüstung', start: '🛗 Aufzug: Hoch zur Oberwelt!' };
+function wandSchild(text, farbe, breite = 1024) {
+  const c = document.createElement('canvas'); c.width = breite; c.height = 192; const g = c.getContext('2d');
+  g.fillStyle = farbe; g.fillRect(0, 0, breite, 192); g.strokeStyle = '#fff'; g.lineWidth = 8; g.strokeRect(14, 14, breite - 28, 164);
+  g.fillStyle = '#fff'; g.font = 'bold 92px Arial Black, Arial, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, breite / 2, 100);
+  dreck(g, Math.max(breite, 192), 80, 'rgba(60,40,20,A)', 0.35);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+function bunkerBauen() {
+  const S = bunkerSzene;
+  const beton = verwittern(std(0x7a7870), { moos: 0.35, dreck: 1, rost: 0.08, ms: 0.5 });
+  const boden = verwittern(std(0x55554d, { map: plattenTex }), { dreck: 1, moos: 0.12 });
+  const metall = verwittern(std(0x4a4e50, { metalness: 0.6, roughness: 0.5 }), { rost: 0.8, dreck: 0.5 });
+  const holz = std(0x8a6a44, { map: holzTex });
+  const weiss = std(0xe0ddd5, { roughness: 0.6 }), rot = std(0xc02a2a), gruen = std(0x4a5a3a);
+  const leucht = c => new THREE.MeshBasicMaterial({ color: new THREE.Color(c).multiplyScalar(3) });
+  const kiste = (w, h, d, mat, x, y, z, ry = 0, eltern = S) => { const m = new THREE.Mesh(boxGeo, mat); m.scale.set(w, h, d); m.position.set(x, y, z); m.rotation.y = ry; m.castShadow = m.receiveShadow = true; eltern.add(m); return m; };
+  const rohr = (r, l, mat, x, y, z, rx, rz, eltern = S) => { const m = new THREE.Mesh(zylGeo(r, r, l, 10), mat); m.position.set(x, y, z); m.rotation.set(rx, 0, rz); m.castShadow = true; eltern.add(m); return m; };
+  const klickbar = (obj, tab) => { obj.traverse(m => { if (m.isMesh) { m.userData.bkTab = tab; BK.klickbar.push(m); } }); };
+  // Raum
+  kiste(21, 0.2, 16, boden, 0, -0.1, 0).castShadow = false;
+  kiste(21, 5.2, 0.4, beton, 0, 2.6, -7.2); kiste(0.4, 5.2, 16, beton, -10.4, 2.6, 0); kiste(0.4, 5.2, 16, beton, 10.4, 2.6, 0);
+  kiste(21, 0.3, 16, beton, 0, 5.3, 0);
+  for (const x of [-10.05, 10.05]) for (const z of [-4.5, 0.5, 5]) kiste(0.4, 5.2, 0.7, beton, x, 2.6, z);
+  for (const x of [-6, -2, 2, 6]) kiste(0.5, 0.45, 16, beton, x, 4.95, 0);
+  for (const [z, r] of [[-6.6, 0.18], [-6.2, 0.1]]) rohr(r, 20.6, metall, 0, 4.5 - r, z, 0, Math.PI / 2);
+  for (const x of [-9.7, 9.7]) rohr(0.12, 15.5, metall, x, 4.4, 0, Math.PI / 2, 0);
+  kiste(20.6, 0.35, 0.1, MAT.warn, 0, 0.18, -6.98);
+  // Lampen
+  for (const [x, z] of [[-4.5, -2.5], [4.5, -2.5], [-4.5, 3], [4.5, 3], [0, 0.5]]) {
+    kiste(1.4, 0.08, 0.3, leucht(0xffd8a0), x, 4.7, z);
+    const l = new THREE.PointLight(0xffc890, 14, 15, 1.6); l.position.set(x, 4.3, z); S.add(l); BK.lampen.push(l);
+  }
+  S.add(new THREE.HemisphereLight(0x8a96a8, 0x2a2418, 0.55));
+  const spot = new THREE.SpotLight(0xffe0b0, 70, 22, 0.75, 0.5, 1.5); spot.position.set(0.5, 4.6, 4); spot.target.position.set(0, 0, 1.2);
+  spot.castShadow = true; spot.shadow.mapSize.set(1024, 1024); spot.shadow.bias = -0.0005; S.add(spot); S.add(spot.target);
+  // Aufzug (hinten in der Mitte)
+  const auf = new THREE.Group(); auf.position.set(0, 0, -5.9); S.add(auf);
+  kiste(3.4, 0.06, 2.4, MAT.warn, 0, 0.03, 0, 0, auf);
+  kiste(3.0, 4.4, 0.2, std(0x1a1c1a), 0, 2.2, -1.05, 0, auf);
+  for (const x of [-1.6, 1.6]) for (const z of [-1.1, 1.1]) rohr(0.07, 4.4, metall, x, 2.2, z, 0, 0, auf);
+  for (const y of [0.15, 2.2, 4.3]) { kiste(3.3, 0.08, 0.08, metall, 0, y, 1.1, 0, auf); for (const x of [-1.6, 1.6]) kiste(0.08, 0.08, 2.3, metall, x, y, 0, 0, auf); }
+  for (let k = 0; k < 9; k++) for (const x of [-1.6, 1.6]) rohr(0.025, 4.2, metall, x, 2.2, -0.95 + k * 0.24, 0, 0, auf);
+  kiste(3.2, 0.1, 0.1, leucht(0x3dff8a), 0, 4.45, 1.1, 0, auf);
+  const gl = new THREE.PointLight(0x3dff8a, 6, 7, 1.6); gl.position.set(0, 3.5, 0.5); auf.add(gl);
+  const auSchild = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 0.6), new THREE.MeshBasicMaterial({ map: wandSchild('▲ OBERWELT ▲', '#1e5a2e') })); auSchild.position.set(0, 4.75, -1.0); auf.add(auSchild);
+  klickbar(auf, 'start');
+  // Ole – Schrotthändler (links)
+  const ole = new THREE.Group(); S.add(ole);
+  kiste(0.9, 1.0, 3.0, metall, -6.5, 0.5, -1.0, 0, ole); kiste(1.1, 0.08, 3.2, holz, -6.5, 1.04, -1.0, 0, ole);
+  for (let k = 0; k < 14; k++) { const m = kiste(R(0.3, 0.9), R(0.2, 0.7), R(0.3, 0.9), pick(autoMats), -9.2 + R(-0.6, 0.6), 0.2 + (k % 3) * 0.35, -2.6 + R(0, 3.6), R(0, 3), ole); m.rotation.z = R(-0.4, 0.4); }
+  for (let k = 0; k < 4; k++) rohr(0.38, 0.3, MAT.reifen, -9.3, 0.15 + k * 0.3, 1.6, 0, 0, ole);
+  for (let k = 0; k < 5; k++) { const z = new THREE.Mesh(new THREE.TorusGeometry(0.09, 0.035, 6, 10), metall); z.position.set(-6.45 + R(-0.2, 0.2), 1.1, -2.2 + k * 0.5); z.rotation.x = Math.PI / 2; ole.add(z); }
+  const oleSchild = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 0.64), new THREE.MeshBasicMaterial({ map: wandSchild('OLES SCHROTT', '#8a4a1a') })); oleSchild.position.set(-10.15, 3.3, -1.0); oleSchild.rotation.y = Math.PI / 2; ole.add(oleSchild);
+  klickbar(ole, 'ole');
+  // Mila – Sanitäterin (hinten links)
+  const mila = new THREE.Group(); S.add(mila);
+  kiste(1.8, 0.08, 0.9, weiss, -4.5, 0.9, -4.1, Math.PI / 4, mila); for (const [dx, dz] of [[-0.5, 0.5], [0.5, -0.5], [-0.1, -0.6], [0.6, 0.1]]) rohr(0.04, 0.9, metall, -4.5 + dx * 0.9, 0.45, -4.1 + dz * 0.9, 0, 0, mila);
+  kiste(0.35, 0.25, 0.3, weiss, -4.6, 1.07, -4.0, 0.5, mila); kiste(0.22, 0.06, 0.06, rot, -4.6, 1.21, -4.0, 0.5, mila); kiste(0.06, 0.06, 0.22, rot, -4.6, 1.21, -4.0, 0.5, mila);
+  kiste(2.0, 0.15, 0.9, weiss, -8.6, 0.55, -5.7, 0, mila); kiste(2.0, 0.45, 0.1, metall, -8.6, 0.25, -5.7, 0, mila); kiste(0.5, 0.12, 0.6, weiss, -9.35, 0.68, -5.7, 0, mila);
+  kiste(1.2, 2.0, 0.5, weiss, -6.8, 1.0, -6.7, 0, mila); kiste(0.5, 0.12, 0.02, rot, -6.8, 1.5, -6.44, 0, mila); kiste(0.12, 0.5, 0.02, rot, -6.8, 1.5, -6.44, 0, mila);
+  kiste(1.0, 0.25, 0.04, rot, -5.2, 3.1, -6.98, 0, mila); kiste(0.25, 1.0, 0.04, rot, -5.2, 3.1, -6.98, 0, mila);
+  const ml = new THREE.PointLight(0xff8a9a, 3, 6, 1.6); ml.position.set(-5.2, 2.6, -6.2); mila.add(ml);
+  klickbar(mila, 'mila');
+  // Jaro – Funker & Waffen (rechts)
+  const jaro = new THREE.Group(); S.add(jaro);
+  kiste(0.9, 1.0, 3.0, metall, 6.5, 0.5, -1.0, 0, jaro); kiste(1.1, 0.08, 3.2, holz, 6.5, 1.04, -1.0, 0, jaro);
+  kiste(0.1, 2.0, 3.6, holz, 10.15, 2.2, -1.0, 0, jaro);
+  for (let k = 0; k < 5; k++) { kiste(0.12, 0.14, R(0.9, 1.3), std(0x2c2f33, { metalness: 0.7, roughness: 0.4 }), 10.0, 1.5 + k * 0.33, -1.0 + R(-0.4, 0.4), 0, jaro); }
+  kiste(0.9, 0.8, 1.2, gruen, 8.9, 0.9, -3.4, 0, jaro); kiste(0.9, 0.5, 1.2, metall, 8.9, 0.25, -3.4, 0, jaro);
+  for (let k = 0; k < 3; k++) kiste(0.04, 0.12, 0.12, leucht([0xff3030, 0x30ff60, 0xffd030][k]), 8.43, 1.0, -3.8 + k * 0.3, 0, jaro);
+  rohr(0.03, 3.2, metall, 9.2, 2.9, -3.7, 0, 0, jaro);
+  const blink = new THREE.Mesh(kugelGeo, leucht(0xff2020)); blink.scale.setScalar(0.07); blink.position.set(9.2, 4.55, -3.7); jaro.add(blink); BK.blink.push(blink);
+  const kt = new THREE.CanvasTexture(karteBg); kt.colorSpace = THREE.SRGBColorSpace;
+  const kartenBild = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 2.2), new THREE.MeshBasicMaterial({ map: kt, color: 0xcccccc })); kartenBild.position.set(10.15, 2.4, 2.6); kartenBild.rotation.y = -Math.PI / 2; jaro.add(kartenBild);
+  kiste(0.05, 2.35, 2.35, holz, 10.2, 2.4, 2.6, 0, jaro);
+  const jaroSchild = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 0.64), new THREE.MeshBasicMaterial({ map: wandSchild('FUNK & WAFFEN', '#1e3a6a') })); jaroSchild.position.set(10.15, 3.95, -1.0); jaroSchild.rotation.y = -Math.PI / 2; jaro.add(jaroSchild);
+  klickbar(jaro, 'jaro');
+  // Werkbank (hinten rechts)
+  const wb = new THREE.Group(); S.add(wb);
+  kiste(3.0, 0.12, 1.1, holz, 5.2, 0.95, -5.9, 0, wb);
+  for (const x of [3.85, 6.55]) for (const z of [-6.35, -5.45]) kiste(0.1, 0.9, 0.1, metall, x, 0.45, z, 0, wb);
+  kiste(2.9, 0.06, 1.0, metall, 5.2, 0.3, -5.9, 0, wb);
+  kiste(3.2, 1.6, 0.05, holz, 5.2, 2.0, -6.95, 0, wb);
+  for (let k = 0; k < 7; k++) kiste(0.06, R(0.3, 0.6), 0.04, metall, 4.0 + k * 0.38, 2.0 + R(-0.3, 0.3), -6.9, 0, wb);
+  kiste(0.3, 0.25, 0.3, metall, 4.1, 1.13, -5.6, 0, wb); kiste(0.5, 0.15, 0.4, std(0xa05a20), 5.6, 1.08, -5.8, 0.4, wb);
+  for (let k = 0; k < 3; k++) rohr(0.08, 0.3, std(0x3a6a3a), 6.2 + k * 0.2, 1.16, -6.1, 0, 0, wb);
+  const wl = new THREE.PointLight(0xfff0d0, 5, 5, 1.6); wl.position.set(5.2, 2.3, -5.6); wb.add(wl);
+  kiste(0.6, 0.06, 0.25, leucht(0xfff0d0), 5.2, 2.5, -5.7, 0, wb);
+  klickbar(wb, 'werkbank');
+  // Lager-Regale (vorne links)
+  const lg = new THREE.Group(); S.add(lg);
+  for (const z of [2.6, 5.0]) {
+    for (const dz of [-1, 1]) for (const dx of [-0.4, 0.4]) kiste(0.06, 3.2, 0.06, metall, -9.5 + dx, 1.6, z + dz, 0, lg);
+    for (let k = 0; k < 4; k++) {
+      kiste(0.9, 0.05, 2.1, metall, -9.5, 0.1 + k * 0.95, z, 0, lg);
+      for (let n = 0; n < 3; n++) if (Math.random() < 0.8) kiste(R(0.5, 0.75), R(0.35, 0.6), R(0.4, 0.6), pick([MAT.holz || holz, gruen, std(0x6a5a3a)]), -9.5, 0.12 + k * 0.95 + 0.25, z - 0.65 + n * 0.65, R(-0.2, 0.2), lg);
+    }
+  }
+  for (let k = 0; k < 3; k++) rohr(0.38, 1.1, MAT.fass, -8.2, 0.55, 6.2 - k * 0.8, 0, 0, lg);
+  klickbar(lg, 'lager');
+  // Lexikon-Bildschirm (hinten links)
+  const lc = document.createElement('canvas'); lc.width = 512; lc.height = 300; const lx = lc.getContext('2d');
+  lx.fillStyle = '#041a0a'; lx.fillRect(0, 0, 512, 300); lx.fillStyle = '#5aff8a'; lx.font = 'bold 34px monospace'; lx.fillText('ROBOTER-LEXIKON', 30, 50);
+  lx.font = '22px monospace'; LEXIKON.forEach(([id], n) => lx.fillText(`> ${TYPEN[id].n.toUpperCase()}`, 30 + (n % 2) * 240, 95 + Math.floor(n / 2) * 32));
+  for (let y = 0; y < 300; y += 4) { lx.fillStyle = 'rgba(0,0,0,0.25)'; lx.fillRect(0, y, 512, 2); }
+  const lt = new THREE.CanvasTexture(lc); lt.colorSpace = THREE.SRGBColorSpace;
+  const lex = new THREE.Group(); S.add(lex);
+  const bild = new THREE.Mesh(new THREE.PlaneGeometry(2.0, 1.17), new THREE.MeshBasicMaterial({ map: lt, color: new THREE.Color(1.6, 1.6, 1.6) })); bild.position.set(-2.6, 2.1, -6.95); lex.add(bild);
+  kiste(2.2, 1.35, 0.12, metall, -2.6, 2.1, -7.03, 0, lex);
+  const lexL = new THREE.PointLight(0x5aff8a, 2.5, 5, 1.6); lexL.position.set(-2.6, 2.1, -6.3); lex.add(lexL);
+  klickbar(lex, 'lexikon');
+  // Figuren: du + die drei Händler
+  const armeHaengen = F => {
+    for (const [g, s] of [[F.linkerArm, -1], [F.rechterArm, 1]]) {
+      glied(v(0, 0, 0), v(s * 0.05, -0.29, 0.02), 0.065, F.anzugMat, g); glied(v(s * 0.05, -0.29, 0.02), v(s * 0.04, -0.54, -0.05), 0.055, F.anzugMat, g);
+      teil(kugelGeo, schwarzMat, g, s * 0.04, -0.57, -0.06, 0.06, 0.06, 0.06);
+    }
+    F.haengt = true;
+  };
+  const figur = (h, farben, x, z, ry, extra) => {
+    const F = baueFigur(farben); F.root.position.set(x, 0, z); F.root.rotation.y = ry; S.add(F.root);
+    F.ph = Math.random() * 6; extra(F);
+    if (h !== 'spieler') {
+      const sp = textSprite(`${HAENDLER[h].i} ${HAENDLER[h].n}`, HAENDLER[h].farbe); sp.position.set(x, 2.45, z); S.add(sp);
+      const au = textSprite('❗ Belohnung abholen!', '#ffd166'); au.position.set(x, 2.95, z); au.visible = false; S.add(au); BK.ausruf[h] = au;
+      klickbar(F.root, h);
+    } else klickbar(F.root, 'ausruestung');
+    BK.figuren[h] = F; return F;
+  };
+  figur('ole', { anzug: 0x6a4a2a, weste: 0xc06a20, helm: 0x7a7a72, visier: 0xffb040, rucksack: 0x4a3a2a, haut: 0xd8a070 }, -7.6, -1.0, -Math.PI / 2, F => {
+    armeHaengen(F);
+    teil(kugelGeoFein, std(0x6a4020, { roughness: 1 }), F.kopf, 0, 0.06, -0.08, 0.13, 0.1, 0.09);
+  });
+  figur('mila', { anzug: 0xe4e2dc, weste: 0xc03030, helm: 0xf0f0f0, visier: 0xff8aa0, rucksack: 0xe0e0e0, band: 0xff4040, haut: 0xc08860 }, -5.4, -5.0, -3 * Math.PI / 4, F => {
+    armeHaengen(F);
+    teil(boxGeo, rot, F.kopf, 0, 0.36, 0.0, 0.14, 0.04, 0.04); teil(boxGeo, rot, F.kopf, 0, 0.36, 0.0, 0.04, 0.04, 0.14);
+  });
+  figur('jaro', { anzug: 0x3a4a3a, weste: 0x8a8a5a, helm: 0x5a6a3a, visier: 0x60c0ff, rucksack: 0x3a4a3a, band: 0x4080ff, haut: 0x8a5a3a }, 7.6, -1.0, Math.PI / 2, F => {
+    baueWaffe('langarm', F); F.arme.rotation.x = -0.7;
+    teil(zylGeo(0.012, 0.012, 0.9, 4), schwarzMat, F.ober, -0.16, 1.0, 0.3);
+  });
+  BK.spieler = figur('spieler', { anzug: 0x3c6e7a, weste: 0x6a6040, helm: 0xd88a2a, visier: 0x40e0ff }, 0, 1.5, Math.PI, F => {});
+  BK.gebaut = true;
+}
+function bunker3dAktualisieren() {
+  if (!BK.gebaut) return;
+  const w = waffenSlots()[0];
+  if (BK.waffe !== w) { BK.waffe = w; baueWaffe(w, BK.spieler); BK.spieler.arme.rotation.x = -0.45; BK.winkT.spieler = 0.8; }
+  for (const h in HAENDLER) BK.ausruf[h].visible = auftragBereit(h);
+}
+function bunkerUpdate(dt) {
+  const t = uZeit.value;
+  const ort = BUNKER_ORTE[bunkerTab] || BUNKER_ORTE.ausruestung;
+  _a.set(ort[0][0] + Math.sin(t * 0.3) * 0.15, ort[0][1] + Math.sin(t * 0.4) * 0.05, ort[0][2]); _b.set(...ort[1]);
+  BK.kamPos.lerp(_a, Math.min(1, dt * 2.5)); BK.kamZiel.lerp(_b, Math.min(1, dt * 3));
+  camera.position.copy(BK.kamPos); camera.lookAt(BK.kamZiel);
+  const pw = $('bkPanel').offsetWidth;
+  camera.setViewOffset(innerWidth, innerHeight, pw / 2, 0, innerWidth, innerHeight);
+  for (const [h, F] of Object.entries(BK.figuren)) {
+    F.ober.position.y = 0.04 + Math.sin(t * 1.8 + F.ph) * 0.012;
+    F.ober.rotation.x = Math.sin(t * 0.9 + F.ph) * 0.02;
+    const dx = camera.position.x - F.root.position.x, dz = camera.position.z - F.root.position.z;
+    const rel = winkelDiff(Math.atan2(-dx, -dz), F.root.rotation.y);
+    F.kopf.rotation.y = lerp(F.kopf.rotation.y, Math.max(-0.9, Math.min(0.9, rel)), dt * 3);
+    const wink = BK.winkT[h] > 0; if (wink) BK.winkT[h] -= dt;
+    if (F.haengt) {
+      F.rechterArm.rotation.z = lerp(F.rechterArm.rotation.z, wink ? 2.5 + Math.sin(t * 10) * 0.35 : 0, dt * 8);
+      F.linkerArm.rotation.z = Math.sin(t * 1.2 + F.ph) * 0.04;
+    } else F.arme.rotation.x = lerp(F.arme.rotation.x, wink ? 0.05 : (h === 'jaro' ? -0.7 : -0.45), dt * 6);
+    if (BK.ausruf[h]) BK.ausruf[h].position.y = 2.95 + Math.sin(t * 4) * 0.06;
+  }
+  BK.lampen[1].intensity = Math.sin(t * 13) + Math.sin(t * 31) > -1.2 ? 14 : 2;
+  for (const b of BK.blink) b.visible = Math.sin(t * 5) > 0;
+}
+const bkRay = new THREE.Raycaster(), bkMaus = new THREE.Vector2();
+function bunkerTreffer(e) {
+  bkMaus.set(e.clientX / innerWidth * 2 - 1, -(e.clientY / innerHeight) * 2 + 1);
+  bkRay.setFromCamera(bkMaus, camera);
+  const h = bkRay.intersectObjects(BK.klickbar, false)[0];
+  return h ? h.object.userData.bkTab : null;
+}
+renderer.domElement.addEventListener('pointermove', e => {
+  if (zustand !== 'bunker') return;
+  const tab = bunkerTreffer(e);
+  renderer.domElement.style.cursor = tab ? 'pointer' : '';
+  $('bkHover').classList.toggle('weg', !tab);
+  if (tab) { $('bkHover').textContent = BK_NAMEN[tab]; $('bkHover').style.left = e.clientX + 'px'; $('bkHover').style.top = e.clientY + 'px'; }
+});
+renderer.domElement.addEventListener('click', e => {
+  if (zustand !== 'bunker') return;
+  const tab = bunkerTreffer(e); if (!tab) return;
+  $('bkHover').classList.add('weg'); renderer.domElement.style.cursor = '';
+  if (tab === 'start') { raidStart(); return; }
+  tabWaehlen(tab);
+});
 
 // =====================================================================
 //  HAUPTSCHLEIFE
@@ -4527,6 +4797,7 @@ function schleife(jetzt) {
     for (const b of bildschirme) { const f = Math.sin(t * 7 + b.phase) + Math.sin(t * 23 + b.phase * 3); b.m.material.color.setScalar(f > 1.6 ? 0.2 : f > -1.5 ? 1.6 : 0.6); }
     for (const d of dampf) if (Math.random() < dt * 3 && Math.abs(d.x - P.pos.x) < 60 && Math.abs(d.z - P.pos.z) < 60) dampfWolke(d);
   }
+  if (zustand !== 'bunker' && camera.view && camera.view.enabled) camera.clearViewOffset();
   if (zustand === 'raid') {
     kameraUpdate(dt);
     hudUpdate(dt);
@@ -4535,8 +4806,8 @@ function schleife(jetzt) {
     uZeit.value += dt; introUpdate(dt); composer.render(dt);
   } else if (zustand === 'bunker' || zustand === 'start') {
     uZeit.value += dt;
-    if (zustand === 'bunker') menuKamera(dt); else welteffekte(dt, _il.set(-158, 24, 285));
-    composer.render(dt);
+    if (zustand === 'bunker') { bunkerUpdate(dt); renderPass.scene = bunkerSzene; composer.render(dt); renderPass.scene = scene; }
+    else { welteffekte(dt, _il.set(-158, 24, 285)); composer.render(dt); }
   }
 }
 
@@ -4643,6 +4914,7 @@ addEventListener('keydown', e => { if (zustand === 'intro' && (e.code === 'Escap
 // Erst den Ladebildschirm zeigen, dann die (große) Welt bauen
 setTimeout(() => {
   weltBauen();
+  bunkerBauen();
   grafikAnwenden();
   $('laden').classList.add('weg');
   zustand = 'start';
