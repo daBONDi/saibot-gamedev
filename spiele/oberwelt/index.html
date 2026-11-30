@@ -2410,8 +2410,9 @@ function navPfad(x0, z0, x1, z1) {
     for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) {
       if (!a && !b) continue;
       const i = ci + a, j = cj + b; if (i < 0 || j < 0 || i >= NW || j >= NW) continue;
-      const nc = i * NW + j; if (!navFrei[nc]) continue;
-      if (a && b && (!navFrei[ci * NW + j] || !navFrei[i * NW + cj])) continue;
+      const nc = i * NW + j, amStart = Math.abs(i - si) <= 1 && Math.abs(j - sj) <= 1;   // direkt am Start darf er sich von der Wand lösen
+      if (!navFrei[nc] && !amStart) continue;
+      if (a && b && !amStart && (!navFrei[ci * NW + j] || !navFrei[i * NW + cj])) continue;
       const g = _navG[c] + (a && b ? 1.41 : 1);
       if (_navStamp[nc] === _navS && _navG[nc] <= g) continue;
       _navStamp[nc] = _navS; _navG[nc] = g; _navVon[nc] = c; push(nc, g + h(nc));
@@ -2846,10 +2847,12 @@ function laufen(e, tx, tz, sp, dt) {
   e.tempo = bewegt / Math.max(dt, 1e-4);
   return e.pfad ? dZiel : d;
 }
+let pfadStat = { versucht: 0, gefunden: 0 };
 function pfadSuchen(e, x, z) {
   if (e.T.fliegt) return false;
-  e.pfadCd = 1.5;
+  e.pfadCd = 1.5; pfadStat.versucht++;
   const p = navPfad(e.pos.x, e.pos.z, x, z);
+  if (p) pfadStat.gefunden++;
   if (!p || p.length < 2) return false;
   e.pfad = p; e.pfadI = 1; e.pfadZiel = { x, z }; e.pfadT = 15; e.umweg = 0;
   return true;
