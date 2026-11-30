@@ -163,7 +163,7 @@
   <canvas id="kompass" width="520" height="34"></canvas>
   <div id="timer">15:00</div>
   <div id="rucksackAnz">🎒 0/16</div>
-  <div id="hilfe">WASD laufen · Shift rennen · Leertaste springen<br>Maus zielen · Linksklick schießen · Rechtsklick zoomen<br>R nachladen · 1/2/Q Waffe wechseln · E durchsuchen<br>H heilen · F Spritze · G Granate · Tab Rucksack · M Karte</div>
+  <div id="hilfe">WASD laufen · Shift rennen · Leertaste springen<br>Maus zielen · Linksklick schießen · Rechtsklick zoomen<br>R nachladen · 1/2/Q Waffe wechseln · E durchsuchen<br>C schleichen · H heilen · F Spritze · G Granate · Tab Rucksack · M Karte</div>
   <div id="auftraege"></div>
   <canvas id="karte" width="400" height="400"></canvas>
   <div id="boss" class="weg"><span id="bossName">WÄCHTER</span><div id="bossBalken"><div id="bossFuell"></div></div></div>
@@ -287,15 +287,15 @@ const GRUPPEN = [['mat', '🔩 Material'], ['hilf', '🩹 Hilfsmittel'], ['mun',
 
 // mun = welche Munition · kick = Rückstoß · zoom = Sichtfeld beim Zielen
 const WAFFEN = {
-  tacker:  { n: 'Tacker',       i: '🔫', info: 'Pistole · zuverlässig',              mun: 'm_leicht',  dmg: 18, pellets: 1,  rate: 0.2,   mag: 12, reload: 1.1, spread: 0.008,  auto: false, farbe: 0xffe08a, len: 0.35, kick: 0.008 },
-  surrer:  { n: 'Surrer',       i: '🐝', info: 'Maschinenpistole · sehr schnell',    mun: 'm_leicht',  dmg: 10, pellets: 1,  rate: 0.065, mag: 32, reload: 1.5, spread: 0.024,  auto: true,  farbe: 0xfff0a0, len: 0.5,  kick: 0.005 },
-  bolzer:  { n: 'Bolzer',       i: '🔫', info: 'Sturmgewehr · Dauerfeuer',           mun: 'm_mittel',  dmg: 17, pellets: 1,  rate: 0.1,   mag: 30, reload: 1.8, spread: 0.014,  auto: true,  farbe: 0xffd27a, len: 0.85, kick: 0.008 },
-  hammer:  { n: 'Hammer',       i: '🤠', info: 'Revolver · 6 starke Schüsse',        mun: 'm_schwer',  dmg: 48, pellets: 1,  rate: 0.45,  mag: 6,  reload: 2.0, spread: 0.004,  auto: false, farbe: 0xffc070, len: 0.42, kick: 0.03 },
-  donner:  { n: 'Donnerrohr',   i: '💥', info: 'Schrotflinte · stark aus der Nähe', mun: 'm_schrot',  dmg: 11, pellets: 9,  rate: 0.8,   mag: 6,  reload: 2.2, spread: 0.06,   auto: false, farbe: 0xffb060, len: 0.8,  kick: 0.035 },
-  doppel:  { n: 'Zwilling',     i: '✌️', info: 'Doppelflinte · 2 Riesen-Schüsse',    mun: 'm_schrot',  dmg: 12, pellets: 10, rate: 0.22,  mag: 2,  reload: 1.8, spread: 0.075,  auto: false, farbe: 0xff9a50, len: 0.75, kick: 0.05 },
-  langarm: { n: 'Langarm',      i: '🔭', info: 'Scharfschützengewehr · großer Zoom', mun: 'm_schwer',  dmg: 115, pellets: 1, rate: 1.2,   mag: 5,  reload: 2.4, spread: 0.0006, auto: false, farbe: 0xffe0c0, len: 1.15, kick: 0.05, zoom: 20 },
-  funken:  { n: 'Funkenwerfer', i: '⚡', info: 'Energiegewehr · schießt durch 3 Roboter und Schilde', mun: 'm_energie', dmg: 60, pellets: 1, rate: 0.5, mag: 10, reload: 2.0, spread: 0.002, auto: false, farbe: 0x6fe3ff, len: 0.95, kick: 0.025, durch: 3 },
-  kracher: { n: 'Kracher',      i: '🧨', info: 'Granatwerfer · Explosion im Bogen',  mun: 'm_granate', dmg: 0,  pellets: 1,  rate: 0.9,   mag: 4,  reload: 2.6, spread: 0,      auto: false, farbe: 0xffa040, len: 0.7,  kick: 0.03, werfer: true },
+  tacker:  { n: 'Tacker',       i: '🔫', info: 'Pistole · zuverlässig',              mun: 'm_leicht',  dmg: 18, pellets: 1,  rate: 0.2,   mag: 12, reload: 1.1, spread: 0.008,  auto: false, farbe: 0xffe08a, len: 0.35, kick: 0.008 , laut: 40 },
+  surrer:  { n: 'Surrer',       i: '🐝', info: 'Maschinenpistole · sehr schnell',    mun: 'm_leicht',  dmg: 10, pellets: 1,  rate: 0.065, mag: 32, reload: 1.5, spread: 0.024,  auto: true,  farbe: 0xfff0a0, len: 0.5,  kick: 0.005 , laut: 45 },
+  bolzer:  { n: 'Bolzer',       i: '🔫', info: 'Sturmgewehr · Dauerfeuer',           mun: 'm_mittel',  dmg: 17, pellets: 1,  rate: 0.1,   mag: 30, reload: 1.8, spread: 0.014,  auto: true,  farbe: 0xffd27a, len: 0.85, kick: 0.008 , laut: 55 },
+  hammer:  { n: 'Hammer',       i: '🤠', info: 'Revolver · 6 starke Schüsse',        mun: 'm_schwer',  dmg: 48, pellets: 1,  rate: 0.45,  mag: 6,  reload: 2.0, spread: 0.004,  auto: false, farbe: 0xffc070, len: 0.42, kick: 0.03 , laut: 60 },
+  donner:  { n: 'Donnerrohr',   i: '💥', info: 'Schrotflinte · stark aus der Nähe', mun: 'm_schrot',  dmg: 11, pellets: 9,  rate: 0.8,   mag: 6,  reload: 2.2, spread: 0.06,   auto: false, farbe: 0xffb060, len: 0.8,  kick: 0.035 , laut: 60 },
+  doppel:  { n: 'Zwilling',     i: '✌️', info: 'Doppelflinte · 2 Riesen-Schüsse',    mun: 'm_schrot',  dmg: 12, pellets: 10, rate: 0.22,  mag: 2,  reload: 1.8, spread: 0.075,  auto: false, farbe: 0xff9a50, len: 0.75, kick: 0.05 , laut: 65 },
+  langarm: { n: 'Langarm',      i: '🔭', info: 'Scharfschützengewehr · großer Zoom', mun: 'm_schwer',  dmg: 115, pellets: 1, rate: 1.2,   mag: 5,  reload: 2.4, spread: 0.0006, auto: false, farbe: 0xffe0c0, len: 1.15, kick: 0.05, zoom: 20 , laut: 85 },
+  funken:  { n: 'Funkenwerfer', i: '⚡', info: 'Energiegewehr · schießt durch 3 Roboter und Schilde', mun: 'm_energie', dmg: 60, pellets: 1, rate: 0.5, mag: 10, reload: 2.0, spread: 0.002, auto: false, farbe: 0x6fe3ff, len: 0.95, kick: 0.025, durch: 3 , laut: 35 },
+  kracher: { n: 'Kracher',      i: '🧨', info: 'Granatwerfer · Explosion im Bogen',  mun: 'm_granate', dmg: 0,  pellets: 1,  rate: 0.9,   mag: 4,  reload: 2.6, spread: 0,      auto: false, farbe: 0xffa040, len: 0.7,  kick: 0.03, werfer: true , laut: 50 },
 };
 const WAFFEN_REIHE = ['tacker', 'surrer', 'bolzer', 'hammer', 'donner', 'doppel', 'langarm', 'funken', 'kracher'];
 
@@ -486,6 +486,8 @@ const SND = {
     if (w === 'langarm') ton('sawtooth', 2400, 300, 0.12, 0.07);
   },
   klack() { ton('square', 300, 200, 0.05, 0.06); },
+  fragen(d) { const v = leise(d) * 0.08; if (v > 0.005) { ton('square', 500, 700, 0.12, v); ton('square', 700, 900, 0.12, v, 0.15); } },
+  funk(d) { const v = leise(d) * 0.07; if (v > 0.005) for (let k = 0; k < 3; k++) ton('sine', 1300, 1250, 0.06, v, k * 0.09); },
   wurf() { rauschen(0.15, 'bandpass', 900, 0.15, 400); },
   rassel(d) { const v = leise(d) * 0.2; if (v > 0.01) for (let k = 0; k < 6; k++) ton('square', 1400 + k * 90, 1300, 0.03, v, k * 0.1); },
   buddeln(d) { const v = leise(d) * 0.3; if (v > 0.01) rauschen(0.5, 'lowpass', 300, v, 80); },
@@ -2360,6 +2362,120 @@ const roboDunkel = verwittern(std(0x2a2c2e, { roughness: 0.45, metalness: 0.7 })
 const roboWarn = MAT.warn;
 const laserMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(0xff2020).multiplyScalar(4), transparent: true, opacity: 0.7, blending: THREE.AdditiveBlending, depthWrite: false });
 
+// =====================================================================
+//  ROBOTER-KI: Werte aus dem Mini-Training (werkzeuge/oberwelt-training)
+// =====================================================================
+const KI = {
+  krabbler: { flank: 0.7, anlauf: 6.5, zickzack: 1.5 },
+  stachler: { flank: 0.6, abstand: 11, seit: 1.5 },
+  drohne:   { kreis: 13, kreisTempo: 0.6, weite: 42 },
+};
+
+// ---------- Wegfindung (A*) auf einem 2-m-Raster ----------
+const NAV = 2, NW = Math.ceil(HALB * 2 / NAV);
+const navFrei = new Uint8Array(NW * NW);
+let navBudget = 0;
+const navZ = v => Math.max(0, Math.min(NW - 1, Math.floor((v + HALB) / NAV)));
+function navBauen() {
+  navFrei.fill(1);
+  for (let i = 0; i < NW; i++) for (let j = 0; j < NW; j++) if (istWasser(i * NAV - HALB + 1, j * NAV - HALB + 1)) navFrei[i * NW + j] = 0;
+  for (const b of boxes) {
+    if (b.bot > 1.6 || b.top < 0.6) continue;
+    for (let i = navZ(b.minX - 0.5); i <= navZ(b.maxX + 0.5); i++) for (let j = navZ(b.minZ - 0.5); j <= navZ(b.maxZ + 0.5); j++) navFrei[i * NW + j] = 0;
+  }
+}
+const _navG = new Float32Array(NW * NW), _navVon = new Int32Array(NW * NW), _navStamp = new Uint32Array(NW * NW); let _navS = 0;
+function navPfad(x0, z0, x1, z1) {
+  if (navBudget <= 0) return null; navBudget--;
+  const si = navZ(x0), sj = navZ(z0); let zi = navZ(x1), zj = navZ(z1);
+  if (!navFrei[zi * NW + zj]) {   // Ziel blockiert: nächste freie Zelle suchen
+    let ok = false;
+    for (let r = 1; r < 4 && !ok; r++) for (let a = -r; a <= r && !ok; a++) for (let b = -r; b <= r && !ok; b++) { const i = zi + a, j = zj + b; if (i >= 0 && j >= 0 && i < NW && j < NW && navFrei[i * NW + j]) { zi = i; zj = j; ok = true; } }
+    if (!ok) return null;
+  }
+  _navS++;
+  const heap = [], start = si * NW + sj, ziel = zi * NW + zj;
+  const h = c => { const di = Math.abs(((c / NW) | 0) - zi), dj = Math.abs((c % NW) - zj); return Math.max(di, dj) + 0.41 * Math.min(di, dj); };
+  const push = (c, f) => { heap.push([f, c]); let k = heap.length - 1; while (k > 0) { const pk = (k - 1) >> 1; if (heap[pk][0] <= heap[k][0]) break; [heap[pk], heap[k]] = [heap[k], heap[pk]]; k = pk; } };
+  const pop = () => { const top = heap[0], last = heap.pop(); if (heap.length) { heap[0] = last; let k = 0; for (;;) { const l = 2 * k + 1, r = l + 1; let m = k; if (l < heap.length && heap[l][0] < heap[m][0]) m = l; if (r < heap.length && heap[r][0] < heap[m][0]) m = r; if (m === k) break; [heap[m], heap[k]] = [heap[k], heap[m]]; k = m; } } return top; };
+  _navStamp[start] = _navS; _navG[start] = 0; _navVon[start] = -1; push(start, h(start));
+  let n = 0, gefunden = false;
+  while (heap.length && n++ < 5000) {
+    const [, c] = pop();
+    if (c === ziel) { gefunden = true; break; }
+    const ci = (c / NW) | 0, cj = c % NW;
+    if (Math.abs(ci - si) > 45 || Math.abs(cj - sj) > 45) continue;
+    for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) {
+      if (!a && !b) continue;
+      const i = ci + a, j = cj + b; if (i < 0 || j < 0 || i >= NW || j >= NW) continue;
+      const nc = i * NW + j; if (!navFrei[nc]) continue;
+      if (a && b && (!navFrei[ci * NW + j] || !navFrei[i * NW + cj])) continue;
+      const g = _navG[c] + (a && b ? 1.41 : 1);
+      if (_navStamp[nc] === _navS && _navG[nc] <= g) continue;
+      _navStamp[nc] = _navS; _navG[nc] = g; _navVon[nc] = c; push(nc, g + h(nc));
+    }
+  }
+  if (!gefunden) return null;
+  const pfad = [];
+  for (let c = ziel, k = 0; c !== -1; c = _navVon[c], k++) if (k % 3 === 0 || c === ziel) pfad.push({ x: ((c / NW) | 0) * NAV - HALB + NAV / 2, z: (c % NW) * NAV - HALB + NAV / 2 });
+  pfad.reverse(); pfad[pfad.length - 1] = { x: x1, z: z1 };
+  return pfad;
+}
+
+// ---------- Hören, Suchen, Zeichen über dem Kopf ----------
+const zeichenMats = {};
+function zeichenMat(t) {
+  if (zeichenMats[t]) return zeichenMats[t];
+  const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d');
+  g.font = 'bold 96px system-ui'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(t, 64, 70);
+  const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
+  return zeichenMats[t] = new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false, fog: false });
+}
+function zeichen(e, t, dauer = 0) {
+  if (!t) { if (e.zeichenSp) e.zeichenSp.visible = false; return; }
+  if (!e.zeichenSp) { e.zeichenSp = new THREE.Sprite(zeichenMat(t)); e.zeichenSp.scale.set(1.1, 1.1, 1); e.g.add(e.zeichenSp); }
+  e.zeichenSp.material = zeichenMat(t); e.zeichenSp.visible = true; e.zeichenT = dauer;
+  e.zeichenSp.position.y = (e.T.fliegt ? 1.2 : e.T.h + 0.9);
+}
+// Ein Geräusch: Roboter in der Nähe werden misstrauisch und kommen nachschauen
+function laerm(x, z, radius) {
+  for (const e of roboter) {
+    if (e.sterbend || e.wach) continue;
+    const dx = e.pos.x - x, dz = e.pos.z - z;
+    if (Math.abs(dx) > radius || Math.abs(dz) > radius) continue;
+    const d = Math.hypot(dx, dz); if (d > radius) continue;
+    const ung = d / radius * 6;   // je weiter weg, desto ungenauer gehört
+    misstrauisch(e, x + R(-ung, ung), z + R(-ung, ung));
+  }
+}
+function misstrauisch(e, x, z, dauer = 14) {
+  if (e.typ === 'schlucker') return;
+  if (!(e.suche > 0)) { e.heimAlt = e.heim.clone(); if (e.distP < 60) SND.fragen(e.distP); }
+  e.suche = dauer; e.heim.set(x, 0, z); e.ziel = new V3(x, 0, z); e.warte = 0;
+  zeichen(e, '❓');
+}
+function sucheEnde(e) {
+  if (e.heimAlt) e.heim.copy(e.heimAlt);
+  e.suche = 0; e.ziel = null; zeichen(e, null);
+}
+// Ein Roboter funkt seine Freunde in der Nähe an
+function rufen(e, radius = 25) {
+  let n = 0;
+  for (const o of roboter) {
+    if (o === e || o.sterbend || o.wach || o.typ === 'schlucker') continue;
+    if (Math.abs(o.pos.x - e.pos.x) > radius || Math.abs(o.pos.z - e.pos.z) > radius || Math.hypot(o.pos.x - e.pos.x, o.pos.z - e.pos.z) > radius) continue;
+    wecken(o, false, e.zielObj || P); o.zuletzt.copy(e.zuletzt); zeichen(o, '❗', 1.5); n++;
+  }
+  if (n && e.distP < 70) SND.funk(e.distP);
+}
+// Punkt neben dem Ziel, damit Roboter von der Seite kommen und dich einkreisen
+function angriffsPunkt(e, abstand, flank, out) {
+  const Z = e.zuletzt;
+  const a = Math.atan2(e.pos.z - Z.z, e.pos.x - Z.x) + (e.flankSeite || 1) * flank;
+  return out.set(Z.x + Math.cos(a) * abstand, 0, Z.z + Math.sin(a) * abstand);
+}
+const _ap = new V3(), _ld = new V3(), _lo = new V3();
+
 const stachelGeo = new THREE.ConeGeometry(0.07, 0.55, 6).translate(0, 0.25, 0);
 const bohrerGeo = new THREE.ConeGeometry(0.36, 0.9, 8);
 const erdeMat = std(0x5a4a35, { roughness: 1 });
@@ -2636,6 +2752,9 @@ function wecken(e, laut = true, obj = P) {
   if (e.sterbend) return;
   e.zielObj = obj;
   if (!e.wach) {
+    if (e.suche > 0) sucheEnde(e);
+    if (laut) { zeichen(e, '❗', 1.6); e.rufT = 0.7; }
+    e.flankSeite = Math.random() < 0.5 ? 1 : -1;
     e.wach = true; e.augeMat.emissive.setHex(AUGE_WACH);
     if (e.lichtMat) e.lichtMat.color.setHex(0xff4040);
     if (laut) SND.entdeckt(e.pos.distanceTo(P.pos));
@@ -2650,8 +2769,24 @@ function drehZu(a, b, max) {
 }
 const winkelDiff = (a, b) => { let d = a - b; while (d > Math.PI) d -= Math.PI * 2; while (d < -Math.PI) d += Math.PI * 2; return d; };
 function laufen(e, tx, tz, sp, dt) {
+  const zx = tx, zz = tz, dZiel = Math.hypot(zx - e.pos.x, zz - e.pos.z);
+  if (e.suche > 0 && !e.wach) sp *= 1.8;
+  e.pfadCd = (e.pfadCd || 0) - dt;
+  if (e.pfad) {
+    e.pfadT -= dt;
+    if (e.pfadT <= 0 || Math.hypot(e.pfadZiel.x - zx, e.pfadZiel.z - zz) > 6) e.pfad = null;
+    else {
+      let w = e.pfad[e.pfadI];
+      if (Math.hypot(w.x - e.pos.x, w.z - e.pos.z) < 1.3) { e.pfadI++; w = e.pfad[e.pfadI]; }
+      if (!w) e.pfad = null; else { tx = w.x; tz = w.z; }
+    }
+  } else if (e.wach && e.pfadCd <= 0 && dZiel > 6) {   // Ist der Weg versperrt? Dann einen Weg ums Haus suchen
+    e.pfadCd = 2;
+    _ld.set(zx - e.pos.x, 0, zz - e.pos.z).normalize(); _lo.set(e.pos.x, 0.9, e.pos.z);
+    if (strahlWelt(_lo, _ld, dZiel, false) < dZiel - 1) pfadSuchen(e, zx, zz);
+  }
   let vx = tx - e.pos.x, vz = tz - e.pos.z; const d = Math.hypot(vx, vz);
-  if (d < 0.4) { e.tempo = 0; return d; }
+  if (d < 0.4) { e.tempo = 0; return dZiel; }
   vx /= d; vz /= d;
   if (e.umweg > 0) {
     e.umweg -= dt; const nx = -vz * e.umwegDir, nz = vx * e.umwegDir;
@@ -2661,11 +2796,19 @@ function laufen(e, tx, tz, sp, dt) {
   e.pos.x += vx * sp * dt; e.pos.z += vz * sp * dt;
   aufloesen(e.pos, e.T.r, 0, e.T.h);
   const bewegt = Math.hypot(e.pos.x - ox, e.pos.z - oz);
-  if (bewegt < sp * dt * 0.3) { e.haengt += dt; if (e.haengt > 0.4) { e.umweg = R(1, 2); e.umwegDir = Math.random() < 0.5 ? 1 : -1; e.haengt = 0; } }
+  if (bewegt < sp * dt * 0.3) { e.haengt += dt; if (e.haengt > 0.4) { e.haengt = 0; e.pfad = null; if (!(dZiel > 3 && e.pfadCd <= 0 && pfadSuchen(e, zx, zz))) { e.umweg = R(1, 2); e.umwegDir = Math.random() < 0.5 ? 1 : -1; } } }
   else e.haengt = Math.max(0, e.haengt - dt);
   e.yaw = drehZu(e.yaw, Math.atan2(-vx, -vz), 6 * dt);
   e.tempo = bewegt / Math.max(dt, 1e-4);
-  return d;
+  return e.pfad ? dZiel : d;
+}
+function pfadSuchen(e, x, z) {
+  if (e.T.fliegt) return false;
+  e.pfadCd = 1.5;
+  const p = navPfad(e.pos.x, e.pos.z, x, z);
+  if (!p || p.length < 2) return false;
+  e.pfad = p; e.pfadI = 1; e.pfadZiel = { x, z }; e.pfadT = 15; e.umweg = 0;
+  return true;
 }
 function neuesZiel(e, weite) {
   for (let k = 0; k < 8; k++) {
@@ -2687,6 +2830,7 @@ function feuer(von, ziel, tempo, schaden, farbe, groesse, streu) {
 
 function roboterUpdate(dt) {
   let boss = null, bossD = 50;
+  navBudget = 3;
   const lebtP = P.hp > 0 && !raid.flucht && raid.ankunft >= 4.2;
   for (let n = roboter.length - 1; n >= 0; n--) {
     const e = roboter[n];
@@ -2704,7 +2848,8 @@ function roboterUpdate(dt) {
       const kandidat = (obj, pos) => {
         const dx = pos.x - e.pos.x, dz = pos.z - e.pos.z, d = Math.hypot(dx, dz);
         if (d >= bd) return;
-        if (!e.wach && d > 9) { const fx = -Math.sin(e.yaw), fz = -Math.cos(e.yaw); if ((fx * dx + fz * dz) / d < -0.1) return; }
+        if (obj === P && P.schleicht && !e.wach && d > weite * 0.55) return;
+        if (!e.wach && d > (e.suche > 0 ? 5 : 9)) { const fx = -Math.sin(e.yaw), fz = -Math.cos(e.yaw); if ((fx * dx + fz * dz) / d < (e.suche > 0 ? -0.5 : -0.1)) return; }
         _c.set(pos.x, pos.y + 1.3, pos.z);
         if (blockiert(_a, _c)) return;
         best = obj; bd = d;
@@ -2722,12 +2867,16 @@ function roboterUpdate(dt) {
     feuerQuelle = e;
     if (e.wach && !e.sieht) {
       e.verloren += dt;
-      if (e.verloren > 12 || !lebt) {
+      if (e.verloren > 8 || !lebt) {
         e.wach = false; e.augeMat.emissive.setHex(AUGE_RUHIG); e.ziel = null;
         if (e.lichtMat) e.lichtMat.color.setHex(0xffdd88);
+        if (lebt) misstrauisch(e, e.zuletzt.x, e.zuletzt.z, 16);   // nicht aufgeben: dort suchen, wo du zuletzt warst
       }
     }
     if (e.blitz > 0) { e.blitz -= dt; if (e.blitz <= 0) e.koerperMat.emissive.setHex(0); }
+    if (e.suche > 0 && !e.wach) { e.suche -= dt; if (e.suche <= 0) sucheEnde(e); }
+    if (e.zeichenT > 0) { e.zeichenT -= dt; if (e.zeichenT <= 0) zeichen(e, e.suche > 0 ? '❓' : null); }
+    if (e.rufT > 0) { e.rufT -= dt; if (e.rufT <= 0 && e.wach) rufen(e); }
     e.wackel = Math.max(0, e.wackel - dt * 4);
     if (e.typ === 'drohne') drohneUpdate(e, dt, dist, dx, dz, lebt);
     if (e.typ === 'krabbler') krabblerUpdate(e, dt, dist, lebt);
@@ -2762,15 +2911,28 @@ function roboterUpdate(dt) {
 function drohneUpdate(e, dt, dist, dx, dz, lebt) {
   let tx, tz, sp;
   if (e.wach) {
-    const ox = e.pos.x - e.zuletzt.x, oz = e.pos.z - e.zuletzt.z, a = Math.atan2(oz, ox) + 0.6;
-    tx = e.zuletzt.x + Math.cos(a) * 13; tz = e.zuletzt.z + Math.sin(a) * 13; sp = 7.5;
+    const K = KI.drohne;
+    const ox = e.pos.x - e.zuletzt.x, oz = e.pos.z - e.zuletzt.z, a = Math.atan2(oz, ox) + K.kreisTempo * (e.flankSeite || 1);
+    tx = e.zuletzt.x + Math.cos(a) * K.kreis; tz = e.zuletzt.z + Math.sin(a) * K.kreis; sp = 7.5 * (e.trudelt ? 0.6 : 1);
     e.yaw = drehZu(e.yaw, Math.atan2(-dx, -dz), 5 * dt);
     e.cd -= dt;
-    if (e.sieht && lebt && e.cd <= 0 && dist < 42) { e.cd = R(1.3, 2.0); feuer(augePos(e, _a).clone(), _brust, 26, 8, 0xff3030, 0.14, 0.035); }
+    if (e.sieht && lebt && e.cd <= 0 && dist < K.weite) { e.cd = R(1.3, 2.0); feuer(augePos(e, _a).clone(), _brust, 26, 8, 0xff3030, 0.14, e.trudelt ? 0.09 : 0.035); }
+    // Markieren: Die Drohne verrät deine Position an alle Roboter in der Nähe
+    e.markT = (e.markT || 0) - dt;
+    if (e.sieht && lebt && e.zielObj === P && e.markT <= 0) {
+      e.markT = 1.2;
+      spur(augePos(e, _a).clone(), _brust.clone(), 0xff2020, 0.025);
+      for (const o of roboter) {
+        if (o === e || o.sterbend || o.T.fliegt || Math.abs(o.pos.x - e.pos.x) > 60 || Math.abs(o.pos.z - e.pos.z) > 60) continue;
+        if (o.wach) { o.zuletzt.copy(P.pos); o.verloren = 0; }
+        else if (Math.hypot(o.pos.x - e.pos.x, o.pos.z - e.pos.z) < 35 && o.typ !== 'schlucker') { wecken(o, false, P); zeichen(o, '❗', 1.5); }
+      }
+      if (!(raid.markiertT > 0)) { raid.markiertT = 20; nachricht('🛸 Eine Drohne hat dich markiert! Schieß sie ab oder versteck dich!', '#ff8080'); }
+    }
     e.licht.rotation.y = 0;
   } else {
-    if (!e.ziel || Math.hypot(e.ziel.x - e.pos.x, e.ziel.z - e.pos.z) < 2) neuesZiel(e, 28);
-    tx = e.ziel.x; tz = e.ziel.z; sp = 3;
+    if (!e.ziel || Math.hypot(e.ziel.x - e.pos.x, e.ziel.z - e.pos.z) < 2) neuesZiel(e, e.suche > 0 ? 10 : 28);
+    tx = e.ziel.x; tz = e.ziel.z; sp = e.suche > 0 ? 6 : 3;
     e.yaw = drehZu(e.yaw, Math.atan2(-(tx - e.pos.x), -(tz - e.pos.z)), 2 * dt);
     e.licht.rotation.y = Math.sin(e.anim * 0.8) * 0.6;
   }
@@ -2800,9 +2962,15 @@ function krabblerUpdate(e, dt, dist, lebt) {
       if (Math.hypot(ZP.x - e.pos.x, ZP.z - e.pos.z) < 2.3 && ZP.y < 2.5 && lebt) { SND.biss(); zielSchaden(e, 16, e.pos); }
     }
   } else if (e.wach) {
-    const d = laufen(e, e.zuletzt.x, e.zuletzt.z, 6.3, dt);
+    const K = KI.krabbler, tf = e.humpelt ? 0.5 : 1;
+    let d;
+    if (e.sieht && dist > K.anlauf + 1) {
+      angriffsPunkt(e, K.anlauf * 0.8, K.flank, _ap);
+      const px = -(_ap.z - e.pos.z), pz = _ap.x - e.pos.x, pl = Math.hypot(px, pz) || 1, zz = Math.sin(e.anim * 3) * K.zickzack;
+      laufen(e, _ap.x + px / pl * zz, _ap.z + pz / pl * zz, 6.3 * tf, dt); d = dist;
+    } else d = laufen(e, e.zuletzt.x, e.zuletzt.z, 6.3 * tf, dt);
     if (d < 1.5 && !e.sieht) e.verloren += dt * 3;
-    if (lebt && e.sieht && dist > 2.5 && dist < 6.5 && e.cd <= 0) {
+    if (lebt && e.sieht && !e.humpelt && dist > 2.5 && dist < KI.krabbler.anlauf && e.cd <= 0) {
       e.sprung = { t: 0, dauer: 0.45, vx: e.pos.x, vz: e.pos.z, zx: ZP.x, zz: ZP.z }; e.cd = 1.8; SND.sprung(e.distP);
       e.yaw = Math.atan2(-(ZP.x - e.pos.x), -(ZP.z - e.pos.z));
     } else if (lebt && dist < 2.0 && ZP.y < 2.3 && e.cd <= 0) { e.cd = 1.0; SND.biss(); zielSchaden(e, 12, e.pos); e.k.rotation.x = 0.25; }
@@ -2810,7 +2978,7 @@ function krabblerUpdate(e, dt, dist, lebt) {
     if (e.warte > 0) { e.warte -= dt; e.tempo = 0; }
     else {
       if (!e.ziel) neuesZiel(e, 18);
-      if (laufen(e, e.ziel.x, e.ziel.z, 1.8, dt) < 1) { e.ziel = null; e.warte = R(1, 4); }
+      if (laufen(e, e.ziel.x, e.ziel.z, 1.8, dt) < 1) { e.ziel = null; e.warte = R(1, e.suche > 0 ? 2 : 4); }
     }
   }
   const s = e.sprung ? 0.3 : Math.min(1, e.tempo / 3);
@@ -2996,6 +3164,7 @@ function moerserUpdate(dt) {
 }
 // Druckwelle: trifft Spieler UND Roboter in der Nähe
 function wumms(p, radius, schaden, quelle) {
+  laerm(p.x, p.z, 60);
   const dP = Math.hypot(P.pos.x - p.x, P.pos.y + 0.9 - p.y, P.pos.z - p.z);
   if (dP < radius) verletzt(Math.round(schaden * (1 - dP / radius * 0.6) * (quelle === P ? 0.5 : 1)), p);
   for (const r of roboter) {
@@ -3156,7 +3325,12 @@ function stachlerUpdate(e, dt, dist, dx, dz, lebt) {
         e.k.position.x = 0; e.cd = R(2.2, 3.2);
       }
     } else {
-      if (dist > 13 || !e.sieht) laufen(e, e.zuletzt.x, e.zuletzt.z, 3.2, dt); else { e.tempo = 0; e.yaw = drehZu(e.yaw, zu, 3 * dt); }
+      const K = KI.stachler;
+      if (!e.sieht) laufen(e, e.zuletzt.x, e.zuletzt.z, 3.2, dt);
+      else if (dist > K.abstand + 2) { angriffsPunkt(e, K.abstand, K.flank, _ap); laufen(e, _ap.x, _ap.z, 3.2, dt); }
+      else if (dist < K.abstand - 4) laufen(e, e.pos.x - dx / dist * 6, e.pos.z - dz / dist * 6, 2.6, dt);
+      else { const sx = -dz / dist * (e.flankSeite || 1), sz = dx / dist * (e.flankSeite || 1); if (K.seit > 0.1) laufen(e, e.pos.x + sx * 3, e.pos.z + sz * 3, K.seit, dt); else e.tempo = 0; if (Math.random() < dt * 0.3) e.flankSeite = -(e.flankSeite || 1); }
+      e.yaw = drehZu(e.yaw, zu, 3 * dt);
       if (lebt && e.sieht && dist < 32 && e.cd <= 0) { e.laden = 0.8; SND.rassel(e.distP); }
     }
   } else herumlaufen(e, dt, 15, 1.4);
@@ -3408,6 +3582,7 @@ addEventListener('keydown', e => {
   tasten[e.code] = true;
   if (e.code === 'KeyH') heilen();
   if (e.code === 'KeyF') spritzeNehmen();
+  if (e.code === 'KeyC' || e.code === 'ControlLeft') { P.schleicht = !P.schleicht; nachricht(P.schleicht ? '🤫 Schleichen: leise und schwerer zu sehen' : '🚶 Normal laufen', '#cce'); }
   if (e.code === 'KeyG') granateWerfen();
   if (e.code === 'Digit1') waffeWechseln(P.slots[0]);
   if (e.code === 'Digit2') waffeWechseln(P.slots[1]);
@@ -3507,7 +3682,8 @@ function schiessen() {
   kamWackeln = Math.max(kamWackeln, W.kick > 0.03 ? 0.08 : W.kick > 0.02 ? 0.05 : 0.02);
   if (P.waffe !== 'funken') huelse(start.clone().addScaledVector(blick, 0.3 - W.len));
   SND.schuss(P.waffe);
-  for (const e of roboter) if (e.pos.distanceTo(P.pos) < 45) wecken(e, false);
+  for (const e of roboter) if (!e.wach && e.pos.distanceTo(P.pos) < 18) wecken(e, false);
+  laerm(P.pos.x, P.pos.z, W.laut);
   for (const r of raider) if (!r.freund && !r.tot && Math.hypot(r.pos.x - P.pos.x, r.pos.z - P.pos.z) < 30) r.zielT = 0;
 }
 // Geworfene Granaten (Handgranate springt, Kracher-Granate explodiert beim Aufprall)
@@ -3583,7 +3759,7 @@ function waffenSlotsHud() {
 
 // ---------- Loot-Fenster: links dein Rucksack, rechts die Beute ----------
 function lootOeffnen(b) {
-  if (!b.items) { b.items = wuerfeln(b.typ); auftragMelden('pluendern', b.typ); }
+  if (!b.items) { b.items = wuerfeln(b.typ); auftragMelden('pluendern', b.typ); laerm(b.x, b.z, 9); }
   P.loot = b; P.suche = null;
   for (const k in tasten) tasten[k] = false; maus = false; P.zielen = false;
   $('lootFenster').classList.remove('weg'); $('tasche').classList.add('weg');
@@ -3657,7 +3833,8 @@ function spielerUpdate(dt) {
   const mx = gesperrtInput ? 0 : (tasten.KeyD ? 1 : 0) - (tasten.KeyA ? 1 : 0), mz = gesperrtInput ? 0 : (tasten.KeyW ? 1 : 0) - (tasten.KeyS ? 1 : 0);
   const nass = imWasser();
   P.rennt = (tasten.ShiftLeft || tasten.ShiftRight) && mz > 0 && !P.zielen && !P.suche && !gesperrtInput;
-  const tempo = (P.suche ? 0 : P.zielen ? 3 : P.rennt ? 8 : 5) * (nass ? 0.6 : 1) * (save.kauf.stiefel ? 1.15 : 1) * (P.adrenalin > 0 ? 1.3 : 1);
+  if (P.rennt) P.schleicht = false;
+  const tempo = (P.suche ? 0 : P.zielen || P.schleicht ? 2.8 : P.rennt ? 8 : 5) * (nass ? 0.6 : 1) * (save.kauf.stiefel ? 1.15 : 1) * (P.adrenalin > 0 ? 1.3 : 1);
   let vx = vorne.x * mz + rechts.x * mx, vz = vorne.z * mz + rechts.z * mx; const l = Math.hypot(vx, vz);
   if (l > 0) { vx = vx / l * tempo; vz = vz / l * tempo; } else { vx = 0; vz = 0; }
   if (!raid.flucht && raid.ankunft >= 4.2) {
@@ -3680,10 +3857,11 @@ function spielerUpdate(dt) {
       verletzt(10, null);
     }
   }
-  if (P.rennt && l > 0) for (const e of roboter) if (!e.wach && e.pos.distanceTo(P.pos) < 9) wecken(e);
+  if (P.rennt && l > 0) for (const e of roboter) if (!e.wach && e.pos.distanceTo(P.pos) < 6) wecken(e);
   spielerAnim(dt, vx, vz, tempo, nass);
 
   P.cd -= dt; P.heilCd -= dt; P.wurfCd -= dt; P.munWarnT -= dt; P.rueckstoss = Math.max(0, P.rueckstoss - dt * 2);
+  raid.markiertT -= dt;
   if (P.adrenalin > 0) { P.adrenalin -= dt; if (P.adrenalin <= 0) nachricht('💉 Adrenalin ist vorbei.', '#bbb'); }
   if (P.laden > 0) { P.laden -= dt; if (P.laden <= 0) { const n = Math.min(W.mag - P.munition, P.inv[W.mun] || 0); P.munition += n; P.inv[W.mun] -= n; } }
   const will = !gesperrtInput && !P.rennt && (W.auto ? maus : klick);
@@ -3751,7 +3929,8 @@ function spielerAnim(dt, vx, vz, tempo, nass) {
   const alt = A.phase;
   if (bewegt) A.phase += dt * tempo * (P.rennt ? 2.1 : 2.5) * rueck;
   if (Math.floor(alt / Math.PI) !== Math.floor(A.phase / Math.PI)) {
-    SND.schritt(P.rennt ? 0.12 : 0.06, nass);
+    SND.schritt(P.rennt ? 0.12 : P.schleicht ? 0.02 : 0.06, nass);
+    if (!P.schleicht && zustand === 'raid') laerm(P.pos.x, P.pos.z, P.rennt ? 15 : 6);
     if (nass) funken(P.pos.clone().setY(0.1), 0x8aa0a0, 4, 2, 0.05, 0.4, 10, 1);
     if (P.rennt && !nass && Math.random() < 0.5) staubWolke(P.pos, 1, 0.15);
   }
@@ -3760,13 +3939,13 @@ function spielerAnim(dt, vx, vz, tempo, nass) {
     const ph = A.phase + i * Math.PI;
     let o = Math.sin(ph) * A.amp, kn = -(Math.max(0, Math.cos(ph)) * 1.1 * A.amp + 0.05);
     if (!P.amBoden) { o = 0.5 - i * 0.6; kn = -0.9; }
-    if (P.suche) { o = 0.9; kn = -1.7; }
+    if (P.suche) { o = 0.9; kn = -1.7; } else if (P.schleicht) { o = 0.5; kn = -0.9; }
     if (P.tot) { o = 0.2 * i; kn = -0.3; }
     b.ober.rotation.x = lerp(b.ober.rotation.x, o, dt * 18);
     b.knie.rotation.x = lerp(b.knie.rotation.x, kn, dt * 18);
   });
   A.landen = Math.max(0, A.landen - dt * 0.8);
-  const hy = 0.95 - Math.abs(Math.sin(A.phase)) * 0.06 * A.amp - (P.suche ? 0.3 : 0) - A.landen;
+  const hy = 0.95 - Math.abs(Math.sin(A.phase)) * 0.06 * A.amp - (P.suche ? 0.3 : P.schleicht ? 0.22 : 0) - A.landen;
   A.huefte.position.y = lerp(A.huefte.position.y, hy, dt * 15);
   const lean = P.rennt ? 0.28 : P.suche ? 0.45 : lv * 0.015;
   A.ruck = Math.max(0, A.ruck - dt * 2.5);
@@ -4261,7 +4440,7 @@ function raidStart() {
   P.pos.set(s.x, -2.6, s.z); P.sicher.set(s.x, 0, s.z); P.vy = 0; P.yaw = s.yaw; P.pitch = -0.1; P.tot = 0; P.rotBlitz = 0; P.amBoden = true;
   P.maxHp = LEBEN[save.weste]; P.hp = P.maxHp;
   P.platz = RUCKSACK_PLATZ[save.rucksack];
-  P.laden = 0; P.cd = 0; P.suche = null; P.loot = null; P.adrenalin = 0; P.wurfCd = 0; P.munWarnT = 0;
+  P.laden = 0; P.cd = 0; P.suche = null; P.loot = null; P.schleicht = false; raid.markiertT = 0; P.adrenalin = 0; P.wurfCd = 0; P.munWarnT = 0;
   $('lootFenster').classList.add('weg');
   for (const w of wuerfe) scene.remove(w.m); wuerfe.length = 0;
   P.inv = {};
@@ -4914,6 +5093,7 @@ addEventListener('keydown', e => { if (zustand === 'intro' && (e.code === 'Escap
 // Erst den Ladebildschirm zeigen, dann die (große) Welt bauen
 setTimeout(() => {
   weltBauen();
+  navBauen();
   bunkerBauen();
   grafikAnwenden();
   $('laden').classList.add('weg');
