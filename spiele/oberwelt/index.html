@@ -243,7 +243,9 @@
         8. Viele Häuser kann man betreten – mit Treppen bis aufs Dach! Und Vorsicht am Fluss: Das Wasser ist eiskalt.<br>
         9. 🏪 Die Händler geben dir Aufträge und Bunker-Marken 🪙. Verkauf Wertsachen 💰 bei Ole!<br>
         10. 👂 Roboter hören dich! Rennen, Schießen und Kisten machen Lärm (❓ = sie suchen dich, ❗ = entdeckt). Mit C schleichst du leise.<br>
-        11. 🦿 Schieß Beine, Rotoren, Kanonen und Schilde ab!
+        11. 🦿 Schieß Beine, Rotoren, Kanonen und Schilde ab!<br>
+        12. 🎯 Mit V (oder mittlerer Maustaste) markierst du Roboter – dein Begleiter greift sie an.<br>
+        13. 😈 Trau niemandem! Manche 🤝-Raider sind getarnte Banditen. Andere Raider kommen während der Runde mit dem Aufzug an – und manche lauern an den Aufzügen.
       </div>
     </div>
   </div>
@@ -2562,12 +2564,18 @@ function alpenBauen() {
     if (istFrei(x - 14, z + 10, 2.5)) auto(x - 14, z + 10, true, true);
   }
   // Seilbahn-Gegend und verstreute Tannen
-  for (let t = 0; t < 400; t++) {
+  // verlassenes Militärlager an der Hauptstraße
+  for (let k = 0; k < 8; k++) { const x = 40 + rr(-22, 22), z = -10 + rr(-18, 18); if (istFrei(x, z, 3.5) && !aufStrasse(x, z, 1)) container(x, z, rnd() < 0.5, 1 + Math.floor(rnd() * 2)); }
+  for (let k = 0; k < 10; k++) { const x = 40 + rr(-25, 25), z = -10 + rr(-20, 20); if (istFrei(x, z, 1.2) && !aufStrasse(x, z, 1)) rnd() < 0.5 ? kiste(x, z) : spind(x, z); }
+  for (const [x, z, w, d] of [[40, -32, 26, 1.2], [18, -10, 1.2, 22], [62, -10, 1.2, 22]]) block(x, z, w, d, 1.2, std(0x7a7056, { roughness: 1 }));
+  for (let t = 0; t < 700; t++) {
     const x = rr(-140, 292), z = rr(-228, 292);
     if (alpenZone(x, z) === 'see' && x > S.x0 && x < S.x1 && z > S.z0 && z < S.z1) continue;
     if (nahBesonders(x, z, 10) || aufStrasse(x, z, 2) || !istFrei(x, z, 2.5) || Math.hypot(x + 40, z - 75) < 30) continue;
     const r = rnd();
-    if (r < 0.3) tanne(x, z); else if (r < 0.37) fels(x, z, rr(1, 2.5)); else if (r < 0.4) kiste(x, z);
+    if (r < 0.3) tanne(x, z); else if (r < 0.37) fels(x, z, rr(1, 2.5)); else if (r < 0.43) kiste(x, z);
+    else if (r < 0.55) { stat(kugelGeoFein, M.schnee, x, 0, z, rr(2.5, 4), rr(1.2, 1.8), rr(2.5, 4), 0, rnd() * 6, 0); fest(x, z, 3.5, 3.5, 1.3); }
+    else if (r < 0.57 && istFrei(x, z, 6)) chalet(x, z, rnd() < 0.5);
   }
   strassenLeben(MATNY.rot, 40);
 }
@@ -4879,6 +4887,8 @@ const SPRUECHE = {
   kampf: ['Roboter! In Deckung!', 'Ich hab ihn im Visier!', 'Nimm das, Blechkopf!'],
   markiert: ['Verstanden, ich nehm ihn!', 'Ziel erfasst!', 'Den hol ich mir!'],
   sterben: ['Argh…', 'Ich… schaff’s nicht…'],
+  reinfall: ['Haha! Reingefallen!', 'Danke für die Beute, Kumpel!', 'Nichts Persönliches…', 'Dein Rucksack gehört jetzt mir!', 'Du hast mir echt vertraut? 😈'],
+  flucht: ['Ich hab genug. Ab zum Aufzug!', 'Mein Rucksack ist voll – ich hau ab!', 'Bis dann, ich fahr runter!'],
 };
 const R_FARBEN_F = [[0x3a7a4a, 0x5a6a40, 0x40a070], [0x6a5a8a, 0x5a5040, 0xc0a040], [0x7a6a40, 0x4a5a3a, 0x40a0c0], [0x2a6a8a, 0x6a6a5a, 0xe08040], [0x8a7a5a, 0x4a4a3a, 0x60c060]];
 function textSprite(text, farbe) {
@@ -4921,7 +4931,8 @@ function baueRaider(freund, x, z, partner = null) {
   const namen = freund ? FREUND_NAMEN : BANDIT_NAMEN;
   const r = { F, freund, name: namen[Math.floor(Math.random() * namen.length)], pos: new V3(x, 0, z), yaw: Math.random() * 6.28, hp: 110, max: 110, waffe,
     cd: R(0.5, 1.5), salve: 0, salveT: 0, ziel: null, zielT: Math.random() * 0.4, siehtZiel: false, verloren: 0, wander: null, warte: R(0, 3), suche: 0, sucheB: null,
-    inv: {}, begleiter: false, geschenkt: false, treffer: 0, tot: 0, sprechT: 0, gesagt: {}, seitT: 0, seite: 1, partner, haengt: 0, gruss: 0, eT: 0, pitch: 0, lootGemacht: false };
+    inv: {}, raidZeit: R(150, 480), beuteZiel: 5 + Math.floor(Math.random() * 6), falsch: freund && Math.random() < 0.3, pfad: null, fluchtA: null, fluchtT: 0, lauer: null, begleitT: 0,
+    begleiter: false, geschenkt: false, treffer: 0, tot: 0, sprechT: 0, gesagt: {}, seitT: 0, seite: 1, partner, haengt: 0, gruss: 0, eT: 0, pitch: 0, lootGemacht: false };
   F.root.position.copy(r.pos); scene.add(F.root);
   r.meshes = []; F.root.traverse(o => { if (o.isMesh) { o.userData.raider = r; r.meshes.push(o); } });
   raiderMeshes.push(...r.meshes);
@@ -5011,7 +5022,7 @@ function reden(r) {
   }
   if (!r.begleiter) {
     if (raider.some(x => x.begleiter && !x.tot)) { sagen(r, 'voll', true); return; }
-    r.begleiter = true; r.wander = null; sagen(r, 'mitkommen', true); schildAktualisieren(r);
+    r.begleiter = true; r.wander = null; r.fluchtA = null; r.begleitT = 0; r.verratT = R(30, 110); sagen(r, 'mitkommen', true); schildAktualisieren(r);
     nachricht(`⭐ ${r.name} kommt mit dir! (Nochmal E = warten lassen)`, '#ffe070');
   } else { r.begleiter = false; sagen(r, 'warten', true); schildAktualisieren(r); }
 }
@@ -5042,7 +5053,8 @@ function figurAnim(F, dt, o) {
   F.root.rotation.x = o.tot ? lerp(F.root.rotation.x, 1.45, dt * 3.5) : 0;
 }
 function raiderUpdate(dt) {
-  for (const r of raider) {
+  for (const r of [...raider]) {
+    if (!raider.includes(r)) continue;
     const dP = Math.hypot(r.pos.x - P.pos.x, r.pos.z - P.pos.z);
     r.F.root.visible = dP < 170;
     if (r.sprechT > 0) { r.sprechT -= dt; if (r.sprechT <= 0) r.blase.visible = false; }
@@ -5057,7 +5069,8 @@ function raiderUpdate(dt) {
       }
       continue;
     }
-    if (dP > 160 && !r.begleiter) continue;
+    raiderPlan(r, dt, dP);
+    if (dP > 160 && !r.begleiter && !r.fluchtA) continue;
     r.eT -= dt; r.gruss = Math.max(0, r.gruss - dt);
     r.schild.visible = dP < 40;
     r.zielT -= dt;
@@ -5084,6 +5097,14 @@ function raiderUpdate(dt) {
     } else if (r.freund && dP < 8 && !P.tot && raid.ankunft >= 4.2) {
       r.yaw = drehZu(r.yaw, Math.atan2(-(P.pos.x - r.pos.x), -(P.pos.z - r.pos.z)), 4 * dt);
       if (!r.gesagt.hallo) { r.gesagt.hallo = true; sagen(r, 'hallo', true); r.gruss = 2; }
+    } else if (r.fluchtA) {   // ab zum Aufzug
+      const a = r.fluchtA, d = Math.hypot(a.x - r.pos.x, a.z - r.pos.z);
+      if (d > 3.5) { const w = raiderWeg(r, a.x, a.z), wx = w.x - r.pos.x, wz = w.z - r.pos.z, wl = Math.hypot(wx, wz) || 1; vx = wx / wl; vz = wz / wl; tempo = 4.2; r.yaw = drehZu(r.yaw, Math.atan2(-wx, -wz), 5 * dt); }
+      else { r.fluchtT += dt; r.yaw += dt * 0.8; if (r.fluchtT > 12) { raiderEntkommt(r); continue; } }
+    } else if (r.lauer && !r.suche) {   // Banditen lauern am Aufzug
+      const d = Math.hypot(r.lauer.x - r.pos.x, r.lauer.z - r.pos.z);
+      if (d > 4) { const dx = r.lauer.x - r.pos.x, dz = r.lauer.z - r.pos.z; vx = dx / d; vz = dz / d; tempo = 3; r.yaw = drehZu(r.yaw, Math.atan2(-dx, -dz), 4 * dt); }
+      else { r.hockt = true; r.yaw += Math.sin(uZeit.value * 0.5 + r.pos.x) * dt * 0.5; }
     } else if (r.suche > 0) {
       r.suche -= dt;
       if (r.suche <= 0 && r.sucheB && !r.sucheB.leer) {
@@ -5094,7 +5115,7 @@ function raiderUpdate(dt) {
     } else if (r.warte > 0) r.warte -= dt;
     else {
       if (!r.wander) {
-        let best = 40, bb = null;
+        let best = 90, bb = null;
         for (const b of beutePlaetze) { if (b.leer || b.y > 3 || b.typ === 'tresor' || b.typ === 'riese') continue; const d = Math.abs(b.x - r.pos.x) + Math.abs(b.z - r.pos.z); if (d < best) { best = d; bb = b; } }
         if (bb && Math.random() < 0.6) { r.wander = new V3(bb.x, 0, bb.z); r.sucheB = bb; }
         else if (r.partner && !r.partner.tot && Math.random() < 0.6) { r.wander = r.partner.pos.clone().add(new V3(R(-3, 3), 0, R(-3, 3))); r.sucheB = null; }
@@ -5102,9 +5123,9 @@ function raiderUpdate(dt) {
         if (!r.wander) r.warte = 1;
       }
       if (r.wander) {
-        const dx = r.wander.x - r.pos.x, dz = r.wander.z - r.pos.z, d = Math.hypot(dx, dz);
-        if (d < (r.sucheB ? 2.1 : 1.0)) { r.wander = null; if (r.sucheB) r.suche = 2; else r.warte = R(1, 4); }
-        else { vx = dx / d; vz = dz / d; tempo = 2.6; r.yaw = drehZu(r.yaw, Math.atan2(-dx, -dz), 4 * dt); }
+        const d = Math.hypot(r.wander.x - r.pos.x, r.wander.z - r.pos.z);
+        if (d < (r.sucheB ? 2.1 : 1.0)) { r.wander = null; r.pfad = null; if (r.sucheB) r.suche = 2; else r.warte = R(1, 4); }
+        else { const w = raiderWeg(r, r.wander.x, r.wander.z), dx = w.x - r.pos.x, dz = w.z - r.pos.z, l = Math.hypot(dx, dz) || 1; vx = dx / l; vz = dz / l; tempo = 2.8; r.yaw = drehZu(r.yaw, Math.atan2(-dx, -dz), 4 * dt); }
       }
     }
     const ox = r.pos.x, oz = r.pos.z, oy = r.pos.y;
@@ -5115,10 +5136,82 @@ function raiderUpdate(dt) {
     if (r.pos.y < -0.8) { r.pos.set(ox, oy, oz); r.wander = null; }
     const gesch = Math.hypot(r.pos.x - ox, r.pos.z - oz) / Math.max(dt, 1e-4);
     if (tempo > 0 && gesch < tempo * 0.25) { r.haengt += dt; if (r.haengt > 1.2) { r.wander = null; r.haengt = 0; r.seite *= -1; r.warte = 0.5; } } else r.haengt = 0;
-    figurAnim(r.F, dt, { vx: (r.pos.x - ox) / Math.max(dt, 1e-4), vz: (r.pos.z - oz) / Math.max(dt, 1e-4), yaw: r.yaw, hockt: r.suche > 0, kampf, pitch: r.pitch, gruss: r.gruss });
+    figurAnim(r.F, dt, { vx: (r.pos.x - ox) / Math.max(dt, 1e-4), vz: (r.pos.z - oz) / Math.max(dt, 1e-4), yaw: r.yaw, hockt: r.suche > 0 || (r.hockt && !kampf), kampf, pitch: r.pitch, gruss: r.gruss });
+    r.hockt = false;
     r.F.root.position.copy(r.pos); r.F.root.rotation.y = r.yaw;
   }
 }
+
+// ---------- Raider wie echte Spieler: Ankunft, Flucht, Verrat ----------
+function richtungsName(x, z) {
+  const a = Math.atan2(x - P.pos.x, -(z - P.pos.z));
+  return ['Norden', 'Nordosten', 'Osten', 'Südosten', 'Süden', 'Südwesten', 'Westen', 'Nordwesten'][((Math.round(a / (Math.PI / 4)) % 8) + 8) % 8];
+}
+function trupp(x, z, art) {
+  const neu = [];
+  if (art === 'banditen') { const n = 2 + (Math.random() < 0.4 ? 1 : 0); let a = null; for (let k = 0; k < n; k++) { const r = baueRaider(false, x + R(-2, 2), z + R(-2, 2), a); if (!a) a = r; else if (!a.partner) a.partner = r; neu.push(r); } }
+  else { const n = art === 'duo' ? 2 : 1; for (let k = 0; k < n; k++) neu.push(baueRaider(true, x + R(-2, 2), z + R(-2, 2))); }
+  return neu;
+}
+function truppAnkunft() {
+  const orte = [...STARTS, ...AUSGAENGE].filter(o => Math.hypot(o.x - P.pos.x, o.z - P.pos.z) > 70);
+  if (!orte.length || raider.filter(r => !r.tot).length > 30) return;
+  const o = orte[Math.floor(Math.random() * orte.length)];
+  const art = Math.random() < 0.45 ? 'banditen' : Math.random() < 0.5 ? 'duo' : 'solo';
+  const neu = trupp(o.x, o.z, art);
+  staubWolke(new V3(o.x, 0.3, o.z), 8, 0.5); funken(new V3(o.x, 1, o.z), 0x3dff8a, 18, 6, 0.08, 0.5);
+  const d = Math.hypot(o.x - P.pos.x, o.z - P.pos.z);
+  SND.aufzug && d < 120 && SND.aufzug();
+  if (d < 180) nachricht(`🛗 Ein ${neu.length > 1 ? 'Raider-Trupp' : 'Raider'} ist im ${richtungsName(o.x, o.z)} angekommen (${Math.round(d)} m)!`, '#ffd166');
+}
+// Weg zu einem fernen Ziel: mit Wegfindung um Häuser herum
+function raiderWeg(r, tx, tz) {
+  if (r.pfad && Math.hypot(r.pfadZ.x - tx, r.pfadZ.z - tz) > 6) r.pfad = null;
+  if (!r.pfad && Math.hypot(tx - r.pos.x, tz - r.pos.z) > 12 && navBudget > 0) { const p = navPfad(r.pos.x, r.pos.z, tx, tz); if (p) { r.pfad = p; r.pfadI = 1; r.pfadZ = { x: tx, z: tz }; } }
+  if (r.pfad) {
+    let w = r.pfad[r.pfadI];
+    if (w && Math.hypot(w.x - r.pos.x, w.z - r.pos.z) < 1.5) { r.pfadI++; w = r.pfad[r.pfadI]; }
+    if (w) return w; r.pfad = null;
+  }
+  return { x: tx, z: tz };
+}
+function raiderVerrat(r, grund) {
+  if (!r.freund || r.tot) return;
+  macheBandit(r); r.falsch = false; r.ziel = P; r.zielT = 0;
+  sagen(r, 'reinfall', true);
+  nachricht(`😈 ${r.name} hat dich verraten${grund ? ' – ' + grund : ''}!`, '#ff5050');
+  grossText(`😈 VERRAT! ${r.name} greift dich an!`, 2.5);
+  save.stats.verraten = (save.stats.verraten || 0) + 1;
+}
+// Läuft jeden Frame für jeden lebenden Raider: Zeit, Flucht, Verrat
+function raiderPlan(r, dt, dP) {
+  if (!r.begleiter) r.raidZeit -= dt;
+  if (r.falsch && r.freund && !r.ziel) {
+    if (r.begleiter) {
+      r.begleitT += dt;
+      const lockt = P.loot || P.hp < P.maxHp * 0.4 || platzBelegt() >= P.platz * 0.7;
+      if (dP < 14 && (r.begleitT > r.verratT || lockt && r.begleitT > 12 && Math.random() < dt * 0.25)) raiderVerrat(r, P.loot ? 'während du gewühlt hast' : 'er wollte deine Beute');
+    } else if (r.gesagt.hallo && dP < 6) {
+      const zuR = Math.atan2(-(r.pos.x - P.pos.x), -(r.pos.z - P.pos.z));
+      if (Math.abs(winkelDiff(zuR, P.yaw)) > 2.0 && Math.random() < dt * 0.3) raiderVerrat(r, 'hinterrücks');
+    }
+  }
+  if (r.begleiter || r.fluchtA || r.lauer) return;
+  const n = Object.values(r.inv).reduce((a, b) => a + b, 0);
+  if (r.raidZeit <= 0 || n >= r.beuteZiel || r.hp < r.max * 0.35) {
+    let best = null, bd = 1e9;
+    for (const a of ausgangObjekte) { const d = Math.hypot(a.x - r.pos.x, a.z - r.pos.z); if (d < bd) { bd = d; best = a; } }
+    if (best) { r.fluchtA = best; r.fluchtT = 0; r.wander = null; r.sucheB = null; r.suche = 0; if (dP < 40) sagen(r, 'flucht', true); }
+  }
+}
+function raiderEntkommt(r) {
+  const d = Math.hypot(r.pos.x - P.pos.x, r.pos.z - P.pos.z);
+  if (d < 120) nachricht(`🛗 ${r.freund ? '🤝' : '☠'} ${r.name} ist mit seiner Beute entkommen.`, '#bbb');
+  funken(r.pos.clone().setY(1), 0x3dff8a, 14, 5, 0.08, 0.5);
+  scene.remove(r.F.root); raiderMeshes = raiderMeshes.filter(m => m.userData.raider !== r);
+  raider.splice(raider.indexOf(r), 1);
+}
+
 function raiderNahbei() {
   let best = null, bd = 2.4;
   for (const r of raider) { if (r.tot || !r.freund) continue; const d = Math.hypot(r.pos.x - P.pos.x, r.pos.z - P.pos.z); if (d < bd && Math.abs(r.pos.y - P.pos.y) < 1.5) { bd = d; best = r; } }
@@ -5220,8 +5313,19 @@ function raidStart() {
     if (p) baueRoboter('wuehler', p[0], p[1]);
   }
   // Andere Raider
-  for (let k = 0; k < 10; k++) { const p = platz(1); if (p) baueRaider(true, p[0], p[1]); }
-  for (let k = 0; k < 6; k++) {
+  for (let k = 0; k < 6; k++) { const p = platz(1); if (p) baueRaider(true, p[0], p[1]); }
+  for (let k = 0; k < 2; k++) {   // Banditen, die an einem Aufzug auf dich lauern
+    const a = AUSGAENGE[Math.floor(Math.random() * AUSGAENGE.length)];
+    for (let t = 0; t < 20; t++) {
+      const w = Math.random() * 6.28, x = a.x + Math.cos(w) * R(14, 24), z = a.z + Math.sin(w) * R(14, 24);
+      if (!istFrei(x, z, 1) || Math.hypot(x - s.x, z - s.z) < 70) continue;
+      for (const r of trupp(x, z, 'banditen')) { r.lauer = new V3(x + R(-3, 3), 0, z + R(-3, 3)); r.raidZeit = 9999; }
+      break;
+    }
+  }
+  raid.truppT = [R(40, 70), R(140, 200), R(280, 360), R(440, 520), R(620, 700), R(800, 900)];
+  raid.verstrichen = 0;
+  for (let k = 0; k < 4; k++) {
     const p = platz(1); if (!p) continue;
     const a = baueRaider(false, p[0], p[1]), b = baueRaider(false, p[0] + 2, p[1] + 1, a); a.partner = b;
   }
@@ -5438,6 +5542,7 @@ function bunkerZeigen() {
     <div class="zeile"><span>✅ Lebend zurück</span><b>${st.erfolg}</b></div>
     <div class="zeile"><span>💥 Roboter zerstört</span><b>${st.robos}</b></div>
     <div class="zeile"><span>☠ Banditen besiegt</span><b>${st.banditen || 0}</b></div>
+    <div class="zeile"><span>😈 Verraten worden</span><b>${st.verraten || 0}</b></div>
     <div class="zeile"><span>🎒 Meiste Beute auf einmal</span><b>${st.beste}</b></div>`;
   const typen = st.typen || {};
   $('lexikon').innerHTML = LEXIKON.map(([id, ico, txt, tipp]) => `<div class="robo"><span class="ico">${ico}</span><div><b>${TYPEN[id].n}</b> <small style="display:inline">· ${TYPEN[id].hp} Leben · ${typen[id] || 0}× zerstört</small><small>${txt}</small><span class="tipp">💡 ${tipp}</span></div></div>`).join('');
@@ -5727,6 +5832,8 @@ function schleife(jetzt) {
   if (zustand === 'raid' && !pausiert) {
     uZeit.value += dt; finish.uniforms.uZeit.value = uZeit.value % 100;
     if (!P.tot && !raid.flucht) raid.zeit -= dt;
+    raid.verstrichen += dt;
+    if (raid.truppT && raid.truppT.length && raid.verstrichen > raid.truppT[0] && raid.ankunft >= 4.2) { raid.truppT.shift(); truppAnkunft(); }
     if (raid.zeit < 120 && !raid.warnung) { raid.warnung = true; SND.alarm(); grossText('⚠️ Nur noch 2 Minuten! Schnell zu einem Aufzug!'); }
     if (raid.zeit <= 0 && !P.tot && !raid.flucht) { P.tot = 0.001; P.todText = 'Die Zeit ist abgelaufen! Die Oberwelt hat dich verschluckt.'; }
     spielerUpdate(dt);
