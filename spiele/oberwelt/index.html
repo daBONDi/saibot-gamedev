@@ -96,6 +96,20 @@
   .punkt { position: absolute; top: -6px; right: -6px; background: #ff5a3c; color: #fff; border-radius: 50%; width: 20px; height: 20px; font-size: 13px; line-height: 20px; text-align: center; }
   #bkHover { position: fixed; pointer-events: none; background: #000c; padding: 5px 11px; border-radius: 8px; font-weight: bold; transform: translate(16px, 12px); z-index: 11; }
   h3.gruppe { margin: 12px 0 4px; font-size: 15px; color: #b9c2a0; }
+  .skBaum { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .skAst h3 { margin: 0 0 6px; font-size: 15px; text-align: center; }
+  .skill { position: relative; background: #ffffff0e; border: 2px solid #ffffff22; border-radius: 10px; padding: 6px 6px 8px; margin-bottom: 16px; text-align: center; font-size: 12px; }
+  .skill:not(:last-child)::after { content: ''; position: absolute; left: 50%; bottom: -18px; width: 3px; height: 16px; background: #ffffff33; }
+  .skill.an:not(:last-child)::after { background: var(--f); }
+  .skill .ico { font-size: 24px; }
+  .skill b { display: block; font-size: 13px; }
+  .skill small { display: block; color: #b9c2a0; min-height: 28px; }
+  .skill .pkt { letter-spacing: 2px; color: var(--f); }
+  .skill.zu { opacity: 0.4; }
+  .skill.an { border-color: var(--f); background: #ffffff16; }
+  .skill button { margin: 4px 0 0; padding: 3px 12px; font-size: 14px; }
+  .epBalken { height: 12px; background: #0008; border-radius: 6px; overflow: hidden; margin: 6px 0 10px; }
+  .epBalken div { height: 100%; background: linear-gradient(90deg, #7a5aff, #c08aff); }
   .wk { position: relative; border-radius: 10px; overflow: hidden; border: 2px solid #ffffff22; }
   .wk svg { display: block; width: 100%; height: auto; }
   .pin { position: absolute; transform: translate(-50%, -92%); text-align: center; }
@@ -226,6 +240,7 @@
     <div id="reiter" class="reiter"></div>
     <div class="feld" data-tab="online"><h2>🌐 Online mit Freunden</h2><div id="onlineBereich"></div></div>
     <div class="feld" data-tab="karte"><h2>🗺️ Landkarte – wohin geht's?</h2><div id="weltkarte"></div></div>
+    <div class="feld" data-tab="skills"><h2>🌳 Fertigkeiten</h2><div id="skillBaum"></div></div>
     <div class="feld" data-tab="ausruestung"><h2>🎯 Ausrüstung</h2><div id="waffenWahl"></div><p class="steuerung" id="mitnahme"></p></div>
     <div class="feld" data-tab="haendler"><h2>🏪 <span id="haendlerTitel"></span> · <span class="marken" id="markenAnz"></span></h2><div id="haendlerBereich"></div></div>
     <div class="feld" data-tab="werkbank"><h2>🔧 Werkbank</h2><div id="werkbank"></div></div>
@@ -342,6 +357,37 @@ const REZEPTE = [
 ];
 const RUCKSACK_PLATZ = [16, 26, 36];
 const LEBEN = [100, 140, 180];
+// ---------- FERTIGKEITENBAUM ----------
+const AESTE = [['ausdauer', '💪 Ausdauer', '#ff8a7a'], ['tempo', '🏃 Beweglichkeit', '#7ad0ff'], ['pluendern', '🎒 Plündern', '#ffd166']];
+const SKILLS = [
+  { ast: 'ausdauer', id: 'zaeh', i: '❤️', n: 'Zäh', max: 3, info: n => `+${10 * n} Leben` },
+  { ast: 'ausdauer', id: 'sani', i: '🩹', n: 'Sanitäter', max: 2, info: n => `Verbandskasten heilt ${25 * n} % mehr`, vor: 'zaeh' },
+  { ast: 'ausdauer', id: 'fell', i: '🛡️', n: 'Dickes Fell', max: 3, info: n => `${8 * n} % weniger Schaden`, vor: 'sani' },
+  { ast: 'ausdauer', id: 'adrenalin', i: '💉', n: 'Adrenalin-Junkie', max: 2, info: n => `Spritze wirkt ${3 * n} s länger`, vor: 'fell' },
+  { ast: 'ausdauer', id: 'atem', i: '😤', n: 'Letzter Atem', max: 1, info: () => 'Einmal pro Raid: statt zu sterben bleibst du mit 1 Leben stehen (3 s unverwundbar)', vor: 'adrenalin' },
+  { ast: 'tempo', id: 'flink', i: '👟', n: 'Flinke Füße', max: 3, info: n => `${5 * n} % schneller laufen`, },
+  { ast: 'tempo', id: 'feder', i: '🦘', n: 'Sprungfeder', max: 2, info: n => `${12 * n} % höher springen`, vor: 'flink' },
+  { ast: 'tempo', id: 'leise', i: '🤫', n: 'Leisetreter', max: 2, info: n => `Deine Schritte sind ${30 * n} % leiser`, vor: 'feder' },
+  { ast: 'tempo', id: 'haende', i: '✋', n: 'Schnelle Hände', max: 3, info: n => `${12 * n} % schneller nachladen`, vor: 'leise' },
+  { ast: 'tempo', id: 'schatten', i: '🥷', n: 'Schatten', max: 1, info: () => 'Beim Schleichen bist du schneller und noch schwerer zu sehen', vor: 'haende' },
+  { ast: 'pluendern', id: 'nase', i: '👃', n: 'Schnüffelnase', max: 3, info: n => `${20 * n} % schneller durchsuchen` },
+  { ast: 'pluendern', id: 'taschen', i: '🎒', n: 'Mehr Taschen', max: 3, info: n => `+${2 * n} Rucksack-Plätze`, vor: 'nase' },
+  { ast: 'pluendern', id: 'glueck', i: '🍀', n: 'Glückspilz', max: 3, info: n => `${15 * n} % Chance auf ein Extra-Ding in jeder Kiste`, vor: 'taschen' },
+  { ast: 'pluendern', id: 'feilschen', i: '🪙', n: 'Feilscher', max: 2, info: n => `Händler zahlen ${10 * n} % mehr und verkaufen ${10 * n} % billiger`, vor: 'glueck' },
+  { ast: 'pluendern', id: 'wrack', i: '🔧', n: 'Wrack-Experte', max: 1, info: () => 'In Roboter-Wracks ist immer 1 Ding mehr', vor: 'feilschen' },
+];
+const sk = id => (save.skills && save.skills[id]) || 0;
+const epNoetig = st => Math.round(150 * Math.pow(st, 1.35));
+function epGeben(n, still = false) {
+  if (!(n > 0)) return;
+  save.ep = (save.ep || 0) + Math.round(n);
+  while (save.ep >= epNoetig(save.stufe)) {
+    save.ep -= epNoetig(save.stufe); save.stufe++; save.punkte++;
+    if (!still) { grossText(`⭐ STUFE ${save.stufe}!\n+1 Fertigkeitspunkt (im Bunker: 🌳 Fertigkeiten)`, 3); SND.beute(); }
+  }
+}
+const preisKauf = p => Math.max(1, Math.round(p * (1 - 0.1 * sk('feilschen'))));
+const preisVerkauf = p => Math.round(p * (1 + 0.1 * sk('feilschen')));
 // Welche Waffen nimmst du mit? (Slot 1 + Slot 2)
 function waffenSlots() {
   const l = [save.waffe, save.waffe2].filter((w, i, a) => w && WAFFEN[w] && save.waffen.includes(w) && a.indexOf(w) === i);
@@ -448,7 +494,7 @@ function auftraegeHud() {
 const RAID_ZEIT = 20 * 60;
 
 const SAVE_KEY = 'oberwelt-v1';
-const START = { lager: { schrott: 4, kabel: 4, batterie: 0, chip: 0, kern: 0, medkit: 2, m_leicht: 80, m_mittel: 30, m_schrot: 12, m_energie: 10 }, waffen: ['tacker'], waffe: 'tacker', waffe2: null, rucksack: 0, weste: 0, grafik: 'hoch', marken: 0, karte: 'ny', nacht: false, name: '',
+const START = { lager: { schrott: 4, kabel: 4, batterie: 0, chip: 0, kern: 0, medkit: 2, m_leicht: 80, m_mittel: 30, m_schrot: 12, m_energie: 10 }, waffen: ['tacker'], waffe: 'tacker', waffe2: null, rucksack: 0, weste: 0, grafik: 'hoch', marken: 0, karte: 'ny', nacht: false, name: '', stufe: 1, ep: 0, punkte: 0, skills: {},
   quests: { ole: 0, mila: 0, jaro: 0 }, qfort: { ole: 0, mila: 0, jaro: 0 }, kauf: {},
   stats: { raids: 0, erfolg: 0, robos: 0, beste: 0 } };
 let save = laden();
@@ -461,6 +507,7 @@ function laden() {
   return structuredClone(START);
 }
 for (const id in ITEMS) if (save.lager[id] === undefined) save.lager[id] = 0;
+if (!save.epRetro) { save.epRetro = true; save.stufe = 1; save.ep = 0; save.punkte = 0; epGeben(save.stats.robos * 12 + save.stats.erfolg * 100 + (save.stats.banditen || 0) * 40, true); }
 function speichern() { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); }
 
 // =====================================================================
@@ -963,6 +1010,12 @@ function hoechstesDach(x, z, r) {
   for (const b of L) if (b.top > g && x > b.minX - r && x < b.maxX + r && z > b.minZ - r && z < b.maxZ + r) g = b.top;
   return g;
 }
+// wie istFrei, aber Dinge hoch über dem Kopf (Obergeschosse) zählen nicht
+function untenFrei(x, z, r) {
+  const L = sammle(x - r, z - r, x + r, z + r);
+  for (const b of L) if (b.top > 0.3 && b.bot < 2 && x > b.minX - r && x < b.maxX + r && z > b.minZ - r && z < b.maxZ + r) return false;
+  return true;
+}
 function istFrei(x, z, r) {
   if (Math.abs(x) > GRENZE - 2 || Math.abs(z) > GRENZE - 2) return false;
   if (istWasser(x, z) || istWasser(x - r, z) || istWasser(x + r, z) || istWasser(x, z - r) || istWasser(x, z + r)) return false;
@@ -1099,10 +1152,49 @@ const turmBlink = [];
 const karteBg = document.createElement('canvas'); karteBg.width = karteBg.height = 900;
 
 // ---------- Bausteine ----------
+
+// ---------- Erdgeschoss zum Reingehen (für fast alle Häuser) ----------
+const moebelMats = () => [MAT.holz, MATNY.stoff, MAT.dunkel, MATNY.weiss];
+function erdgeschoss(x, z, w, d, mat, H0 = 3.6, decke = false) {
+  const t = 0.3, tuer = 2.0, tuerH = 2.8;
+  const wand = (cx, cz, ww, dd, hoch = H0) => { if (ww < 0.1 || dd < 0.1) return; stat(boxGeo, mat, cx, hoch / 2, cz, ww, hoch, dd); fest(cx, cz, ww, dd, hoch); };
+  // Vorder- und Rückwand (z-Seiten) mit je einer Tür
+  for (const sgn of [-1, 1]) {
+    const zz = z + sgn * (d / 2 - t / 2), off = rr(-Math.max(0, w / 2 - tuer), Math.max(0, w / 2 - tuer)) * 0.7;
+    const a1 = x + off - tuer / 2, b0 = x + off + tuer / 2;
+    wand((x - w / 2 + a1) / 2, zz, a1 - (x - w / 2), t); wand((b0 + x + w / 2) / 2, zz, x + w / 2 - b0, t);
+    stat(boxGeo, mat, x + off, (tuerH + H0) / 2, zz, tuer, H0 - tuerH, t); fest(x + off, zz, tuer, t, H0, tuerH);
+  }
+  // Seitenwände, bei breiten Häusern mit Seitentür
+  for (const sgn of [-1, 1]) {
+    const xx = x + sgn * (w / 2 - t / 2), innen = d - 2 * t;
+    if (d > 10 && rnd() < 0.4) { const off = rr(-innen / 4, innen / 4); wand(xx, (z - innen / 2 + z + off - tuer / 2) / 2, t, off - tuer / 2 + innen / 2); wand(xx, (z + off + tuer / 2 + z + innen / 2) / 2, t, innen / 2 - off - tuer / 2); stat(boxGeo, mat, xx, (tuerH + H0) / 2, z + off, t, H0 - tuerH, tuer); fest(xx, z + off, t, tuer, H0, tuerH); }
+    else wand(xx, z, t, innen);
+  }
+  stat(new THREE.PlaneGeometry(w - 2 * t, d - 2 * t), MATNY.dielen, x, 0.035, z, 1, 1, 1, -Math.PI / 2, 0, 0, false);
+  if (decke) stat(boxGeo, MAT.beton, x, H0 + 0.1, z, w, 0.2, d);
+  // Zwischenwand mit Durchgang
+  if (w > 13) {
+    const wx = x + rr(-w / 8, w / 8), gz = z + rr(-d / 5, d / 5), innen = d - 2 * t;
+    wand(wx, (z - innen / 2 + gz - 0.9) / 2, 0.2, gz - 0.9 - (z - innen / 2)); wand(wx, (gz + 0.9 + z + innen / 2) / 2, 0.2, z + innen / 2 - gz - 0.9);
+  }
+  // Möbel an den Seitenwänden + Beute
+  const M = moebelMats();
+  for (const sgn of [-1, 1]) {
+    const mx = x + sgn * (w / 2 - 0.9), mz = z + rr(-d / 2 + 1.6, d / 2 - 1.6), r = rnd();
+    if (r < 0.3) { stat(boxGeo, M[0], mx, 0.4, mz, 1.0, 0.8, 1.8); fest(mx, mz, 1.0, 1.8, 0.8); }                 // Tisch/Theke
+    else if (r < 0.5) { stat(boxGeo, M[1], mx, 0.4, mz, 0.9, 0.8, 2.0); fest(mx, mz, 0.9, 2.0, 0.8); }             // Sofa
+    else if (r < 0.65) { stat(boxGeo, M[2], mx, 1.0, mz, 0.6, 2.0, 1.6); fest(mx, mz, 0.6, 1.6, 2.0); }            // Regal
+  }
+  const lx = x + (rnd() < 0.5 ? -1 : 1) * (w / 2 - 1.0), lz = z + rr(-d / 2 + 1.4, d / 2 - 1.4);
+  if (rnd() < 0.55 && untenFrei(lx, lz, 0.5)) rnd() < 0.5 ? kiste(lx, lz) : spind(lx, lz);
+  if (rnd() < 0.15) { const qx = x + rr(-w / 4, w / 4), qz = z + rr(-d / 4, d / 4); if (untenFrei(qx, qz, 0.6)) kiste(qx, qz); }
+}
+
 function haus(x, z, w, d, h) {
-  stat(boxUV(w, h, d), pick(hausMats), x, h / 2, z);
-  fest(x, z, w, d, h);
-  stat(boxGeo, MAT.laden, x, 1.5, z, w + 0.08, 2.5, d + 0.08, 0, 0, 0, false);
+  const mat = pick(hausMats), H0 = 3.6;
+  if (h > H0 + 0.5) { stat(boxUV(w, h - H0, d), mat, x, H0 + (h - H0) / 2, z); fest(x, z, w, d, h, H0); }
+  erdgeschoss(x, z, w, d, mat, H0, h <= H0 + 0.5);
   stat(boxGeo, MAT.beton, x, 3.0, z, w + 0.6, 0.3, d + 0.6);
   for (let y = 7; y < h - 1.5; y += rr(5, 8)) stat(boxGeo, MAT.beton, x, y, z, w + 0.24, 0.22, d + 0.24, 0, 0, 0, false);
   stat(boxGeo, MAT.beton, x, h + 0.35, z - d / 2 + 0.15, w, 0.7, 0.3); stat(boxGeo, MAT.beton, x, h + 0.35, z + d / 2 - 0.15, w, 0.7, 0.3);
@@ -1303,7 +1395,7 @@ function strommasten(L, alongX) {
 }
 function siedlungsHaus(x, z, langX) {
   const w = langX ? 10 : 8, d = langX ? 8 : 10, h = rr(4.5, 6);
-  stat(boxUV(w, h, d), pick(wandMats), x, h / 2, z); fest(x, z, w, d, h);
+  erdgeschoss(x, z, w, d, pick(wandMats), h, true);
   const kaputt = rnd() < 0.25;
   if (!kaputt) {
     // Satteldach aus einem dreieckigen Prisma (Zylinder mit 3 Ecken)
@@ -1317,7 +1409,6 @@ function siedlungsHaus(x, z, langX) {
     geroell(x, z, 6, MAT.dach);
     stat(boxGeo, MAT.dunkel, x, h - 0.1, z, w * 0.98, 0.2, d * 0.98);
   }
-  stat(boxGeo, MAT.holz, x + (langX ? 0 : w / 2 + 0.02), 1.1, z + (langX ? d / 2 + 0.02 : 0), langX ? 1.1 : 0.06, 2.2, langX ? 0.06 : 1.1, 0, 0, 0, false);
 }
 function gefallenerRiese(x, z) {
   const M = MAT.riese;
@@ -1565,9 +1656,9 @@ function kaputteSpitze(x, z, w, d, h, mat) {
 function hochhaus(x, z, w, d, h, stil) {
   if (stil === 'stein') haus(x, z, w, d, h);
   else {
-    stat(boxUV(w, h, d, 4), pick(glasMats), x, h / 2, z); fest(x, z, w, d, h);
-    stat(boxGeo, MAT.beton, x, 3, z, w + 0.3, 6, d + 0.3);
-    stat(boxGeo, MAT.laden, x, 2.4, z, w + 0.36, 3.6, d + 0.36, 0, 0, 0, false);
+    stat(boxUV(w, h - 5, d, 4), pick(glasMats), x, 5 + (h - 5) / 2, z); fest(x, z, w, d, h, 5);
+    erdgeschoss(x, z, w, d, MAT.beton, 5);
+    stat(boxGeo, MAT.beton, x, 5.2, z, w + 0.3, 0.4, d + 0.3);
     for (let y = 12; y < h - 2; y += 24) stat(boxGeo, MAT.dunkel, x, y, z, w + 0.2, 0.6, d + 0.2, 0, 0, 0, false);
     if (rnd() < 0.5) { stat(boxGeo, MAT.dunkel, x, h + 1.5, z, w * 0.5, 3, d * 0.5); stat(zylGeo(0.1, 0.1, 8, 4), MAT.dunkel, x, h + 7, z); }
   }
@@ -1575,9 +1666,10 @@ function hochhaus(x, z, w, d, h, stil) {
   if (h > 25 && rnd() < 0.45) kaputteSpitze(x, z, w, d, h, stil === 'stein' ? MAT.ruine : MAT.beton);
 }
 function backstein(x, z, w, d, h, front) {
-  stat(boxUV(w, h, d, 4), pick(ziegelMats), x, h / 2, z); fest(x, z, w, d, h);
+  const mat = pick(ziegelMats);
+  stat(boxUV(w, h - 3.6, d, 4), mat, x, 3.6 + (h - 3.6) / 2, z); fest(x, z, w, d, h, 3.6);
+  erdgeschoss(x, z, w, d, mat, 3.6);
   stat(boxGeo, MAT.beton, x, h - 0.3, z, w + 0.5, 0.6, d + 0.5);
-  stat(boxGeo, MAT.laden, x, 1.6, z + front * (d / 2 + 0.03), w * 0.8, 2.6, 0.06, 0, 0, 0, false);
   if (rnd() < 0.6) feuerleiter(x + rr(-w / 5, w / 5), z + front * d / 2, front, Math.min(4, w * 0.4), h);
   if (rnd() < 0.55) wasserturm(x + rr(-w / 4, w / 4), h, z + rr(-d / 4, d / 4));
   if (rnd() < 0.5) for (let k = 0; k < 3; k++) { const len = rr(3, h * 0.8); stat(boxGeo, MAT.ranke, x + rr(-w / 2.3, w / 2.3), h - len / 2, z + front * (d / 2 + 0.07), rr(0.6, 2), len, 0.1, 0, 0, 0, false); }
@@ -1679,12 +1771,13 @@ function truemmerberg(x, z, w, d) {
   geroell(x, z, 8);
 }
 function brownstone(x, z, w, d, h, front) {
-  stat(boxUV(w, h, d, 4), pick(ziegelMats), x, h / 2, z); fest(x, z, w, d, h);
+  const mat = pick(ziegelMats);
+  stat(boxUV(w, h - 3.6, d, 4), mat, x, 3.6 + (h - 3.6) / 2, z); fest(x, z, w, d, h, 3.6);
+  erdgeschoss(x, z, w, d, mat, 3.6);
   stat(boxGeo, MAT.dunkel, x, h - 0.35, z + front * 0.2, w + 0.1, 0.7, d + 0.6);
   // Vortreppe (Stoop)
   const sz = z + front * (d / 2 + 0.9);
-  for (let i = 0; i < 4; i++) block(x - w * 0.25, sz - front * i * 0.3, 1.6, 0.3, (i + 1) * 0.28, MAT.ruine);
-  stat(boxGeo, MAT.holz, x - w * 0.25, 2.2, z + front * (d / 2 + 0.03), 1.1, 2.0, 0.05, 0, 0, 0, false);
+  for (let i = 0; i < 4; i++) block(x + w * 0.3, sz - front * i * 0.3, 1.4, 0.3, (i + 1) * 0.28, MAT.ruine);
 }
 
 // ---------- Wahrzeichen ----------
@@ -2446,10 +2539,8 @@ function tanne(x, z, s = rr(0.9, 1.7)) {
 }
 function chalet(x, z, langX) {
   const M = alpenMats(), w = langX ? rr(10, 13) : rr(8, 10), d = langX ? rr(8, 10) : rr(10, 13), h1 = 3.2, h = rnd() < 0.5 ? 6.4 : 3.2;
-  stat(boxGeo, M.putz, x, h1 / 2, z, w, h1, d); fest(x, z, w, d, h);
-  if (h > 4) stat(boxGeo, M.chalet, x, h1 + (h - h1) / 2, z, w, h - h1, d);
-  stat(boxGeo, MAT.laden, x, 1.6, z, w + 0.06, 1.0, d * 0.5, 0, 0, 0, false);
-  stat(boxGeo, MAT.laden, x, 1.6, z, w * 0.5, 1.0, d + 0.06, 0, 0, 0, false);
+  erdgeschoss(x, z, w, d, M.putz, h1, h <= 4);
+  if (h > 4) { stat(boxGeo, M.chalet, x, h1 + (h - h1) / 2, z, w, h - h1, d); fest(x, z, w, d, h, h1); }
   satteldach(x, h, z, (langX ? w : d) + 1.4, (langX ? d : w) + 1.6, langX, M.schneeDach, 0.55);
   if (h > 4) { // Balkon
     const bz = langX ? z + d / 2 + 0.8 : z, bx = langX ? x : x + w / 2 + 0.8;
@@ -2461,7 +2552,8 @@ function chalet(x, z, langX) {
 }
 function kirche(x, z) {
   const M = alpenMats();
-  block(x, z, 14, 26, 11, M.putz); satteldach(x, 11, z, 27, 15.5, false, M.schneeDach, 0.6);
+  erdgeschoss(x, z, 14, 26, M.putz, 11, true); satteldach(x, 11, z, 27, 15.5, false, M.schneeDach, 0.6);
+  for (let k = 0; k < 6; k++) for (const sx of [-3, 3]) { stat(boxGeo, MAT.holz, x + sx, 0.45, z - 8 + k * 2.6, 4, 0.9, 0.6); fest(x + sx, z - 8 + k * 2.6, 4, 0.6, 0.9); }
   const tz = z - 15;
   block(x, tz, 6, 6, 30, M.putz);
   stat(boxGeo, MAT.laden, x, 24, tz, 6.1, 3, 2, 0, 0, 0, false); stat(boxGeo, MAT.laden, x, 24, tz, 2, 3, 6.1, 0, 0, 0, false);
@@ -3481,7 +3573,7 @@ function roboterUpdate(dt) {
       const kandidat = (obj, pos) => {
         const dx = pos.x - e.pos.x, dz = pos.z - e.pos.z, d = Math.hypot(dx, dz);
         if (d >= bd) return;
-        if (obj === P && P.schleicht && !e.wach && d > weite * 0.55) return;
+        if (obj === P && P.schleicht && !e.wach && d > weite * (sk('schatten') ? 0.42 : 0.55)) return;
         if (obj === P && raid.nacht && !P.lampe && !e.wach && d > weite * 0.5) return;
         if (!e.wach && d > (e.suche > 0 ? 5 : 9)) { const fx = -Math.sin(e.yaw), fz = -Math.cos(e.yaw); if ((fx * dx + fz * dz) / d < (e.suche > 0 ? -0.5 : -0.1)) return; }
         _c.set(pos.x, pos.y + 1.3, pos.z);
@@ -4162,7 +4254,8 @@ function roboterFaellt(e, still = false, quelle = null) {
   }
   save.stats.robos++; raid.robos++;
   const typen = save.stats.typen || (save.stats.typen = {}); typen[e.typ] = (typen[e.typ] || 0) + 1;
-  nachricht(`💥 ${e.T.n} zerstört!`, '#ffb060');
+  const ep = Math.round(5 + e.T.hp / 6); epGeben(ep);
+  nachricht(`💥 ${e.T.n} zerstört! +${ep} EP`, '#ffb060');
   auftragMelden('kill', e.typ);
   SND.boom(e.pos.distanceTo(P.pos) + 20);
 }
@@ -4206,7 +4299,7 @@ const TABELLEN = {
 function wuerfeln(typ) {
   const T = TABELLEN[typ];
   if (T.fest) return T.fest.map(([id, n]) => [id, n]);
-  const out = {}; const anz = T.n[0] + Math.floor(Math.random() * (T.n[1] - T.n[0] + 1)) + (raid.nacht ? 1 : 0);
+  const out = {}; const anz = T.n[0] + Math.floor(Math.random() * (T.n[1] - T.n[0] + 1)) + (raid.nacht ? 1 : 0) + (Math.random() < 0.15 * sk('glueck') ? 1 : 0) + (sk('wrack') && typ.startsWith('wrack_') ? 1 : 0);
   const summe = T.tab.reduce((s, [, w]) => s + w, 0);
   for (let k = 0; k < anz; k++) {
     let r = Math.random() * summe;
@@ -4302,13 +4395,15 @@ function heilen() {
   if (P.tot || raid.flucht) return;
   if (P.heilCd > 0 || !(P.inv.medkit > 0)) { if (!(P.inv.medkit > 0)) nachricht('Kein Verbandskasten dabei!', '#ff7a7a'); return; }
   if (P.hp >= P.maxHp) { nachricht('Du bist schon gesund!', '#bbb'); return; }
-  P.inv.medkit--; P.hp = Math.min(P.maxHp, P.hp + 50); P.heilCd = 1;
+  P.inv.medkit--; P.hp = Math.min(P.maxHp, P.hp + Math.round(50 * (1 + 0.25 * sk('sani')))); P.heilCd = 1;
   SND.heilen(); nachricht('🩹 +50 Leben', '#7aff9a');
 }
 let richtungT = 0;
 function verletzt(n, von) {
-  if (P.hp <= 0 || zustand !== 'raid' || raid.flucht) return;
+  if (P.hp <= 0 || zustand !== 'raid' || raid.flucht || P.unverwundbar > 0) return;
+  n *= 1 - 0.08 * sk('fell');
   P.hp -= n; SND.aua();
+  if (P.hp <= 0 && sk('atem') && !P.atemWeg) { P.hp = 1; P.atemWeg = true; P.unverwundbar = 3; grossText('😤 LETZTER ATEM!\nSchnell in Deckung!', 2.5); }
   P.rotBlitz = Math.min(1, 0.4 + n / 25);
   A.ruck = 0.25; kamWackeln = Math.max(kamWackeln, 0.12);
   if (von) {
@@ -4532,7 +4627,7 @@ function spritzeNehmen() {
   if (P.tot || raid.flucht || P.loot) return;
   if (!(P.inv.spritze > 0)) { nachricht('Keine 💉 Spritze dabei!', '#ff7a7a'); return; }
   if (P.adrenalin > 0) return;
-  P.inv.spritze--; P.hp = Math.min(P.maxHp, P.hp + 25); P.adrenalin = 8;
+  P.inv.spritze--; P.hp = Math.min(P.maxHp, P.hp + 25); P.adrenalin = 8 + 3 * sk('adrenalin');
   SND.heilen(); nachricht('💉 Adrenalin! +25 Leben und 8 s superschnell!', '#7affff');
 }
 function waffeWechseln(id) {
@@ -4547,7 +4642,7 @@ function waffenSlotsHud() {
 
 // ---------- Loot-Fenster: links dein Rucksack, rechts die Beute ----------
 function lootOeffnen(b) {
-  if (!b.items) { b.items = wuerfeln(b.typ); auftragMelden('pluendern', b.typ); laerm(b.x, b.z, 9); }
+  if (!b.items) { b.items = wuerfeln(b.typ); auftragMelden('pluendern', b.typ); laerm(b.x, b.z, 9); epGeben(4); }
   P.loot = b; P.suche = null;
   for (const k in tasten) tasten[k] = false; maus = false; P.zielen = false;
   $('lootFenster').classList.remove('weg'); $('tasche').classList.add('weg');
@@ -4623,14 +4718,14 @@ function spielerUpdate(dt) {
   P.rennt = (tasten.ShiftLeft || tasten.ShiftRight) && mz > 0 && !P.zielen && !P.suche && !gesperrtInput;
   if (P.netzT > 0) P.rennt = false;
   if (P.rennt) P.schleicht = false;
-  const tempo = (P.suche ? 0 : P.zielen || P.schleicht ? 2.8 : P.rennt ? 8 : 5) * (nass ? 0.6 : 1) * (save.kauf.stiefel ? 1.15 : 1) * (P.adrenalin > 0 ? 1.3 : 1) * (P.netzT > 0 ? 0.35 : 1);
+  const tempo = (P.suche ? 0 : P.zielen ? 2.8 : P.schleicht ? (sk('schatten') ? 3.8 : 2.8) : P.rennt ? 8 : 5) * (1 + 0.05 * sk('flink')) * (nass ? 0.6 : 1) * (save.kauf.stiefel ? 1.15 : 1) * (P.adrenalin > 0 ? 1.3 : 1) * (P.netzT > 0 ? 0.35 : 1);
   let vx = vorne.x * mz + rechts.x * mx, vz = vorne.z * mz + rechts.z * mx; const l = Math.hypot(vx, vz);
   if (l > 0) { vx = vx / l * tempo; vz = vz / l * tempo; } else { vx = 0; vz = 0; }
   if (!raid.flucht && raid.ankunft >= 4.2) {
     P.pos.x += vx * dt; P.pos.z += vz * dt;
     aufloesen(P.pos, 0.4, P.pos.y, 1.8);
     const g = bodenHoehe(P.pos.x, P.pos.z, P.pos.y, 0.4);
-    if (tasten.Space && P.amBoden && !gesperrtInput && !(P.netzT > 0)) { P.vy = 8.7; P.amBoden = false; }
+    if (tasten.Space && P.amBoden && !gesperrtInput && !(P.netzT > 0)) { P.vy = 8.7 * (1 + 0.12 * sk('feder')); P.amBoden = false; }
     const warLuft = !P.amBoden, fallTempo = P.vy;
     P.vy -= 22 * dt; P.pos.y += P.vy * dt;
     if (P.pos.y <= g) {
@@ -4649,7 +4744,7 @@ function spielerUpdate(dt) {
   if (P.rennt && l > 0) for (const e of roboter) if (!e.wach && e.pos.distanceTo(P.pos) < 6) wecken(e);
   spielerAnim(dt, vx, vz, tempo, nass);
 
-  P.cd -= dt; P.heilCd -= dt; P.wurfCd -= dt; P.munWarnT -= dt; P.rueckstoss = Math.max(0, P.rueckstoss - dt * 2);
+  P.cd -= dt; P.heilCd -= dt; P.wurfCd -= dt; P.unverwundbar = Math.max(0, (P.unverwundbar || 0) - dt); P.munWarnT -= dt; P.rueckstoss = Math.max(0, P.rueckstoss - dt * 2);
   raid.markiertT -= dt;
   if (P.netzT > 0) P.netzT -= dt;
   $('netzOverlay').style.opacity = P.netzT > 0 ? Math.min(1, P.netzT) : 0;
@@ -4691,7 +4786,7 @@ function spielerUpdate(dt) {
     }
   } else if (naechster) {
     hinweis = `<b>E</b> halten: ${TABELLEN[naechster.typ].name} durchsuchen`;
-    if (tasten.KeyE) P.suche = { b: naechster, t: 0, dauer: naechster.items ? 0.3 : TABELLEN[naechster.typ].dauer };
+    if (tasten.KeyE) P.suche = { b: naechster, t: 0, dauer: naechster.items ? 0.3 : TABELLEN[naechster.typ].dauer * (1 - 0.2 * sk('nase')) };
   } else if (ausgangNah && !raid.ausgang) {
     hinweis = `<b>E</b>: 🛗 ${ausgangNah.n} rufen`;
     if (tasten.KeyE) ausgangRufen(ausgangNah);
@@ -4703,7 +4798,7 @@ function nachladen() {
   const W = WAFFEN[P.waffe];
   if (P.laden > 0 || P.munition >= W.mag) return;
   if (!(P.inv[W.mun] > 0)) { if (!(P.munWarnT > 0)) { nachricht(`Keine ${ITEMS[W.mun].i} ${ITEMS[W.mun].n} mehr!` + (P.slots.length > 1 ? ' Drück Q für die andere Waffe.' : ''), '#ff7a7a'); P.munWarnT = 2; } return; }
-  P.laden = W.reload; SND.laden();
+  P.laden = W.reload * (1 - 0.12 * sk('haende')); SND.laden();
 }
 const lerp = (a, b, t) => a + (b - a) * Math.min(1, t);
 function spielerAnim(dt, vx, vz, tempo, nass) {
@@ -4721,7 +4816,7 @@ function spielerAnim(dt, vx, vz, tempo, nass) {
   if (bewegt) A.phase += dt * tempo * (P.rennt ? 2.1 : 2.5) * rueck;
   if (Math.floor(alt / Math.PI) !== Math.floor(A.phase / Math.PI)) {
     SND.schritt(P.rennt ? 0.12 : P.schleicht ? 0.02 : 0.06, nass);
-    if (!P.schleicht && zustand === 'raid') laerm(P.pos.x, P.pos.z, P.rennt ? 15 : 6);
+    if (!P.schleicht && zustand === 'raid') laerm(P.pos.x, P.pos.z, (P.rennt ? 15 : 6) * (1 - 0.3 * sk('leise')));
     if (nass) funken(P.pos.clone().setY(0.1), 0x8aa0a0, 4, 2, 0.05, 0.4, 10, 1);
     if (P.rennt && !nass && Math.random() < 0.5) staubWolke(P.pos, 1, 0.15);
   }
@@ -5099,7 +5194,7 @@ function raiderStirbt(r, quelle) {
   if (r.begleiter) nachricht(`😢 ${r.name} wurde ausgeschaltet!`, '#ff9a9a');
   else if (quelle === P) {
     nachricht(r.freund ? `😢 Du hast ${r.name} erwischt…` : `☠ Bandit ${r.name} besiegt!`, r.freund ? '#ff9a9a' : '#ffb060');
-    if (!r.freund) { save.stats.banditen = (save.stats.banditen || 0) + 1; auftragMelden('bandit'); }
+    if (!r.freund) { save.stats.banditen = (save.stats.banditen || 0) + 1; auftragMelden('bandit'); epGeben(40); }
   }
 }
 function reden(r) {
@@ -5471,7 +5566,8 @@ function killGutschreiben(typ) {
   if (!TYPEN[typ]) return;
   save.stats.robos++; raid.robos++;
   const typen = save.stats.typen || (save.stats.typen = {}); typen[typ] = (typen[typ] || 0) + 1;
-  nachricht(`💥 ${TYPEN[typ].n} zerstört!`, '#ffb060'); auftragMelden('kill', typ);
+  const ep = Math.round(5 + TYPEN[typ].hp / 6); epGeben(ep);
+  nachricht(`💥 ${TYPEN[typ].n} zerstört! +${ep} EP`, '#ffb060'); auftragMelden('kill', typ);
 }
 // ----- Nachrichten beim Gastgeber -----
 function hostEmpfang(g, d) {
@@ -5672,8 +5768,9 @@ function raidStart(netzDaten = null) {
   const s = netzDaten ? { x: netzDaten.sx, z: netzDaten.sz, yaw: netzDaten.syaw } : STARTS[Math.floor(Math.random() * STARTS.length)];
   raid.startX = s.x; raid.startZ = s.z; raid.introWinkel = Math.atan2(Math.cos(s.yaw), Math.sin(s.yaw)) - 1.7;
   P.pos.set(s.x, -2.6, s.z); P.sicher.set(s.x, 0, s.z); P.vy = 0; P.yaw = s.yaw; P.pitch = -0.1; P.tot = 0; P.rotBlitz = 0; P.amBoden = true;
-  P.maxHp = LEBEN[save.weste]; P.hp = P.maxHp;
-  P.platz = RUCKSACK_PLATZ[save.rucksack];
+  P.maxHp = LEBEN[save.weste] + 10 * sk('zaeh'); P.hp = P.maxHp;
+  P.platz = RUCKSACK_PLATZ[save.rucksack] + 2 * sk('taschen');
+  P.atemWeg = false; P.unverwundbar = 0;
   P.laden = 0; P.cd = 0; P.suche = null; P.loot = null; P.schleicht = false; P.netzT = 0; raid.markiertT = 0; P.adrenalin = 0; P.wurfCd = 0; P.munWarnT = 0;
   $('lootFenster').classList.add('weg');
   for (const w of wuerfe) scene.remove(w.m); wuerfe.length = 0;
@@ -5785,11 +5882,12 @@ function raidEnde(erfolg, text) {
     if (beg) { liste.push(['batterie', 2], ['chip', 1]); }
     for (const [id, n] of liste) save.lager[id] = (save.lager[id] || 0) + n;
     save.stats.erfolg++;
+    epGeben(100);
     auftragMelden('fliehen'); if (beg) auftragMelden('begleiter');
     const anz = liste.reduce((s, [id, n]) => s + (ITEMS[id].mun ? 0 : n), 0);
     save.stats.beste = Math.max(save.stats.beste, anz);
     $('endeTitel').textContent = '🛗 Geschafft! Du bist entkommen!';
-    $('endeText').textContent = `Du hast ${anz} Sachen mit nach Hause gebracht und ${raid.robos} Roboter zerstört.` + (beg ? ` ⭐ ${beg.name} ist mitgekommen und schenkt dir 2 🔋 und 1 💾 als Dank!` : '');
+    $('endeText').textContent = `Du hast ${anz} Sachen mit nach Hause gebracht und ${raid.robos} Roboter zerstört. +100 EP fürs Entkommen!` + (beg ? ` ⭐ ${beg.name} ist mitgekommen und schenkt dir 2 🔋 und 1 💾 als Dank!` : '');
     $('endeListe').innerHTML = liste.map(([id, n]) => `<div class="zeile"><span>${ITEMS[id].i} ${ITEMS[id].n}</span><b>+${n}</b></div>`).join('') || '<i>Rucksack war leer.</i>';
     SND.beute();
     if (Object.keys(HAENDLER).some(auftragBereit)) $('endeText').textContent += ' 📜 Ein Händler wartet mit deiner Belohnung!';
@@ -5860,7 +5958,7 @@ function haendlerZeigen() {
     karte.appendChild(knopf(q.art === 'abgeben' ? (ok ? `Abgeben (${q.ziel} ${ITEMS[q.was].i})` : 'Noch nicht genug im Lager') : (ok ? '🎁 Belohnung holen' : 'Noch nicht geschafft'), ok, () => {
       if (q.art === 'abgeben') save.lager[q.was] -= q.ziel;
       for (const [id, n] of Object.entries(q.lohn)) { if (id === 'marken') save.marken += n; else save.lager[id] = (save.lager[id] || 0) + n; }
-      save.quests[h]++; save.qfort[h] = 0; haendlerSatz[h] = undefined; SND.beute();
+      save.quests[h]++; save.qfort[h] = 0; haendlerSatz[h] = undefined; SND.beute(); epGeben(60);
     }));
   }
   // Laden
@@ -5870,7 +5968,7 @@ function haendlerZeigen() {
     if (w.zeigen && !w.zeigen()) continue;
     const d = document.createElement('div'); d.className = 'rezept';
     if (w.handel) {
-      const [an, ver] = PREISE[w.id], hab = save.lager[w.id] || 0;
+      const an = preisVerkauf(PREISE[w.id][0]), ver = PREISE[w.id][1] ? preisKauf(PREISE[w.id][1]) : 0, hab = save.lager[w.id] || 0;
       d.innerHTML = `<div><b>${ITEMS[w.id].i} ${ITEMS[w.id].n}</b><small>Du hast ${hab} · Verkaufen 🪙${an}${ver > 0 ? ` · Kaufen 🪙${ver}` : ' · 💰 Wertsache'}</small></div>`;
       const k = document.createElement('div'); k.style.whiteSpace = 'nowrap';
       k.appendChild(knopf('Verkaufen', hab > 0, () => { save.lager[w.id]--; save.marken += an; SND.beute(); }, 'aus'));
@@ -5878,8 +5976,9 @@ function haendlerZeigen() {
       d.appendChild(k);
     } else {
       const hat = w.hat && w.hat(), geht = !w.geht || w.geht();
-      d.innerHTML = `<div><b>${w.n}</b><small>${w.info}</small><span class="kosten ${save.marken < w.preis ? 'fehlt' : ''}">${hat ? '' : '🪙' + w.preis}</span></div>`;
-      d.appendChild(knopf(hat ? '✅ Hast du' : !geht ? '🔒' : 'Kaufen', !hat && geht && save.marken >= w.preis, () => { save.marken -= w.preis; w.kauf(); SND.beute(); }));
+      const pr = preisKauf(w.preis);
+      d.innerHTML = `<div><b>${w.n}</b><small>${w.info}</small><span class="kosten ${save.marken < pr ? 'fehlt' : ''}">${hat ? '' : '🪙' + pr}</span></div>`;
+      d.appendChild(knopf(hat ? '✅ Hast du' : !geht ? '🔒' : 'Kaufen', !hat && geht && save.marken >= pr, () => { save.marken -= pr; w.kauf(); SND.beute(); }));
     }
     laden.appendChild(d);
   }
@@ -5887,7 +5986,7 @@ function haendlerZeigen() {
   if (geheim) { const p = document.createElement('p'); p.className = 'steuerung'; p.textContent = `🔒 ${geheim} Sache${geheim > 1 ? 'n' : ''} noch geheim – erledige Aufträge!`; laden.appendChild(p); }
 }
 let bunkerTab = 'ausruestung';
-const REITER = [['karte', '🗺️ Karte'], ['online', '🌐 Online'], ['ausruestung', '🎯 Ausrüstung'], ['ole', '🧔‍♂️ Ole'], ['mila', '👩‍⚕️ Mila'], ['jaro', '🧑‍🚀 Jaro'], ['werkbank', '🔧 Werkbank'], ['lager', '📦 Lager'], ['lexikon', '🤖 Lexikon'], ['mehr', '⚙️ Mehr']];
+const REITER = [['karte', '🗺️ Karte'], ['online', '🌐 Online'], ['ausruestung', '🎯 Ausrüstung'], ['skills', '🌳 Fertigkeiten'], ['ole', '🧔‍♂️ Ole'], ['mila', '👩‍⚕️ Mila'], ['jaro', '🧑‍🚀 Jaro'], ['werkbank', '🔧 Werkbank'], ['lager', '📦 Lager'], ['lexikon', '🤖 Lexikon'], ['mehr', '⚙️ Mehr']];
 function tabWaehlen(t) {
   if (HAENDLER[t]) { haendlerWahl = t; BK.winkT[t] = 2.4; }
   bunkerTab = t; audio(); SND.klack(); bunkerZeigen();
@@ -5909,6 +6008,7 @@ function bunkerZeigen() {
   for (const [id, txt] of REITER) {
     const b = document.createElement('button'); b.textContent = txt; b.className = bunkerTab === id ? '' : 'aus';
     if (HAENDLER[id] && auftragBereit(id)) b.innerHTML += '<span class="punkt">!</span>';
+    if (id === 'skills' && save.punkte > 0) b.innerHTML += `<span class="punkt">${save.punkte}</span>`;
     b.onclick = () => tabWaehlen(id); reiter.appendChild(b);
   }
   const feldTab = HAENDLER[bunkerTab] ? 'haendler' : bunkerTab;
@@ -5920,7 +6020,7 @@ function bunkerZeigen() {
     if (!ids.length) continue;
     lh += `<h3 class="gruppe">${titel}</h3>` + ids.map(id => `<div class="zeile"><span>${ITEMS[id].i} ${ITEMS[id].n}</span><b>${save.lager[id] || 0}</b></div>`).join('');
   }
-  lh += `<h3 class="gruppe">🧍 Du</h3><div class="zeile"><span>🎒 Rucksack-Platz</span><b>${RUCKSACK_PLATZ[save.rucksack]}</b></div><div class="zeile"><span>❤️ Leben</span><b>${LEBEN[save.weste]}</b></div>`;
+  lh += `<h3 class="gruppe">🧍 Du · ⭐ Stufe ${save.stufe}</h3><div class="zeile"><span>🎒 Rucksack-Platz</span><b>${RUCKSACK_PLATZ[save.rucksack] + 2 * sk('taschen')}</b></div><div class="zeile"><span>❤️ Leben</span><b>${LEBEN[save.weste] + 10 * sk('zaeh')}</b></div>`;
   $('lagerListe').innerHTML = lh;
   // Waffen + Slots
   const sl = waffenSlots();
@@ -5980,10 +6080,36 @@ function bunkerZeigen() {
     b.onclick = () => { save.grafik = id; speichern(); grafikAnwenden(); bunkerZeigen(); };
     $('grafikWahl').appendChild(b);
   }
-  karteZeigen(); onlineZeigen();
+  karteZeigen(); onlineZeigen(); skillsZeigen();
   const Kz = KARTEN[save.karte || 'ny'];
   $('losKnopf').textContent = istGast() ? '⏳ Warte auf den Gastgeber…' : istHost() && NZ.hintergrund ? '⏳ Freunde sind noch im Raid…' : `🛗 Hoch nach ${Kz.spitz}${save.nacht ? ' 🌙' : ''}${istHost() ? ` (${NZ.gaeste.size + 1} Spieler)` : ''}!`;
   bunker3dAktualisieren();
+}
+// ---------- Fertigkeitenbaum ----------
+function skillsZeigen() {
+  const b = $('skillBaum'); if (!b) return;
+  const noetig = epNoetig(save.stufe);
+  let h = `<div class="zeile"><span>⭐ Stufe <b>${save.stufe}</b></span><span>${save.ep} / ${noetig} EP</span></div><div class="epBalken"><div style="width:${save.ep / noetig * 100}%"></div></div>
+    <p class="steuerung">EP bekommst du für Roboter (+5 bis +80), Kisten (+4), Banditen (+40), Aufträge (+60) und fürs Entkommen (+100). Jede Stufe = 1 Punkt.</p>
+    <p style="font-size:18px">🔸 Freie Punkte: <b style="color:#ffd166">${save.punkte}</b></p><div class="skBaum">`;
+  for (const [ast, name, farbe] of AESTE) {
+    h += `<div class="skAst" style="--f:${farbe}"><h3 style="color:${farbe}">${name}</h3>`;
+    for (const S of SKILLS.filter(x => x.ast === ast)) {
+      const n = sk(S.id), offen = !S.vor || sk(S.vor) > 0, voll = n >= S.max;
+      h += `<div class="skill ${n ? 'an' : ''} ${offen ? '' : 'zu'}"><div class="ico">${S.i}</div><b>${S.n}</b><span class="pkt">${'●'.repeat(n)}${'○'.repeat(S.max - n)}</span>
+        <small>${S.info(Math.max(1, n))}</small>${voll ? '<div>✅</div>' : `<button data-s="${S.id}" ${offen && save.punkte > 0 ? '' : 'disabled'}>＋</button>`}</div>`;
+    }
+    h += '</div>';
+  }
+  h += `</div><button id="skReset" class="aus" style="margin-top:6px">↩️ Alle Punkte zurückholen (🪙 50)</button>`;
+  b.innerHTML = h;
+  b.querySelectorAll('button[data-s]').forEach(k => k.onclick = () => {
+    const S = SKILLS.find(x => x.id === k.dataset.s);
+    if (!S || save.punkte <= 0 || sk(S.id) >= S.max || (S.vor && !sk(S.vor))) return;
+    save.skills[S.id] = sk(S.id) + 1; save.punkte--; speichern(); audio(); SND.beute(); bunkerZeigen();
+  });
+  $('skReset').disabled = save.marken < 50 || !Object.values(save.skills).some(x => x > 0);
+  $('skReset').onclick = () => { const n = Object.values(save.skills).reduce((a, x) => a + x, 0); save.punkte += n; save.skills = {}; save.marken -= 50; speichern(); audio(); SND.klack(); bunkerZeigen(); };
 }
 // ---------- Landkarte ----------
 const KONTINENTE = [
@@ -6032,6 +6158,7 @@ const BK = { figuren: {}, klickbar: [], winkT: {}, kamPos: new V3(0, 2.6, 10), k
 const BUNKER_ORTE = {
   ausruestung: [[0.9, 1.75, 5.0], [0, 1.15, 1.5]],
   karte:    [[1.2, 2.1, -2.6], [2.5, 2.2, -6.9]],
+  skills:   [[-0.9, 1.9, 4.6], [0, 1.3, 1.5]],
   online:   [[0, 2.4, 1.0], [0, 2.4, -6.0]],
   ole:      [[-3.4, 1.9, 2.0], [-7.6, 1.35, -1.0]],
   mila:     [[-1.2, 1.9, -0.8], [-5.4, 1.3, -5.0]],
