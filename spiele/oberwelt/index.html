@@ -81,6 +81,27 @@
   .waffe.an { background: #ffd16633; outline: 2px solid #ffd166; }
   .start { text-align: center; margin: 22px 0 10px; }
   .steuerung { color: #b9c2a0; font-size: 14px; line-height: 1.7; }
+  .breit { grid-column: 1 / -1; }
+  .haendlerTabs { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+  .haendlerTabs button { margin: 0; position: relative; }
+  .haendlerTabs button .punkt { position: absolute; top: -6px; right: -6px; background: #ff5a3c; color: #fff; border-radius: 50%; width: 20px; height: 20px; font-size: 13px; line-height: 20px; }
+  .haendler { display: grid; grid-template-columns: 210px 1fr 1fr; gap: 16px; }
+  @media (max-width: 900px) { .haendler { grid-template-columns: 1fr; } }
+  .portrait { text-align: center; background: #ffffff0c; border-radius: 12px; padding: 12px; }
+  .portrait .gesicht { font-size: 70px; line-height: 1.1; }
+  .portrait b { display: block; font-size: 19px; color: #ffd166; }
+  .portrait small { color: #b9c2a0; }
+  .sprechblase { background: #fff; color: #222; border-radius: 12px; padding: 8px 10px; margin-top: 10px; font-size: 14px; position: relative; }
+  .sprechblase:before { content: ''; position: absolute; top: -8px; left: 50%; margin-left: -8px; border: 8px solid transparent; border-top: 0; border-bottom-color: #fff; }
+  .auftrag { background: #ffd16614; border: 2px dashed #ffd16677; border-radius: 12px; padding: 10px 12px; }
+  .auftrag h3 { margin: 0 0 4px; color: #ffd166; font-size: 17px; }
+  .auftrag p { margin: 4px 0; font-size: 14px; color: #e8ecd8; }
+  .qbalken { height: 10px; background: #0008; border-radius: 5px; overflow: hidden; margin: 6px 0; }
+  .qbalken div { height: 100%; background: linear-gradient(90deg, #ffd166, #ffef9a); }
+  .marken { color: #ffd166; font-weight: bold; }
+  #auftraege { position: absolute; left: 20px; top: 150px; font-size: 13px; background: #0006; padding: 6px 10px; border-radius: 8px; line-height: 1.6; max-width: 300px; }
+  #auftraege b { color: #ffd166; }
+  #auftraege .ok { color: #7aff9a; }
   .robo { display: flex; gap: 10px; padding: 7px 0; border-bottom: 1px solid #ffffff15; }
   .robo .ico { font-size: 28px; }
   .robo small { color: #b9c2a0; display: block; }
@@ -115,6 +136,7 @@
   <div id="timer">15:00</div>
   <div id="rucksackAnz">🎒 0/16</div>
   <div id="hilfe">WASD laufen · Shift rennen · Leertaste springen<br>Maus zielen · Linksklick schießen · Rechtsklick zoomen<br>R nachladen · E halten = durchsuchen · H heilen<br>Tab = Rucksack · M = große Karte · Esc = Pause</div>
+  <div id="auftraege"></div>
   <canvas id="karte" width="400" height="400"></canvas>
   <div id="boss" class="weg"><span id="bossName">WÄCHTER</span><div id="bossBalken"><div id="bossFuell"></div></div></div>
   <div id="leben"><div id="heilText">🩹 0 (H)</div><div id="lebenText">❤️ 100</div><div id="lebenBalken"><div id="lebenFuell"></div></div></div>
@@ -157,6 +179,7 @@
       <div class="feld"><h2>📦 Lager</h2><div id="lagerListe"></div></div>
       <div class="feld"><h2>🎯 Ausrüstung</h2><div id="waffenWahl"></div><p class="steuerung" id="mitnahme"></p></div>
       <div class="feld"><h2>🔧 Werkbank</h2><div id="werkbank"></div></div>
+      <div class="feld breit"><h2>🏪 Händler im Bunker · <span class="marken" id="markenAnz"></span></h2><div id="haendlerBereich"></div></div>
       <div class="feld"><h2>🤖 Roboter-Lexikon</h2><div id="lexikon"></div></div>
       <div class="feld"><h2>📊 Statistik</h2><div id="statistik"></div>
         <h2 style="margin-top:14px">🖥️ Grafik</h2>
@@ -171,7 +194,8 @@
           5. Bau mit der Beute bessere Waffen und Ausrüstung.<br>
           6. Tipp: Der Wächter kündigt seine Salve mit einem roten Laser an – dann schnell in Deckung!<br>
           7. Andere Raider: 🤝 grün = freundlich (E drücken – sie schenken dir was und kommen mit!), ☠ rot = Banditen, die dich angreifen.<br>
-          8. Viele Häuser kann man betreten – mit Treppen bis aufs Dach! Und Vorsicht am Fluss: Das Wasser ist eiskalt.
+          8. Viele Häuser kann man betreten – mit Treppen bis aufs Dach! Und Vorsicht am Fluss: Das Wasser ist eiskalt.<br>
+          9. 🏪 Die Händler geben dir Aufträge und Bunker-Marken 🪙. Verkauf überflüssige Beute bei Ole!
         </div>
       </div>
     </div>
@@ -225,16 +249,104 @@ const REZEPTE = [
   { n: '🦺 Panzerweste', info: 'Leben 100 → 140', cost: { schrott: 15, batterie: 4, kern: 1 }, offen: () => true, fertig: () => save.weste >= 1, bau: () => save.weste = 1 },
 ];
 const RUCKSACK_PLATZ = [16, 26, 36];
+const LEBEN = [100, 140, 180];
+
+// ---------- HÄNDLER & AUFTRÄGE ----------
+// Preise in Bunker-Marken 🪙: [Ankauf (du bekommst), Verkauf (du zahlst)]
+const PREISE = { schrott: [2, 5], kabel: [3, 8], batterie: [6, 15], chip: [8, 20], kern: [25, 60], medkit: [6, 15] };
+const HAENDLER = {
+  ole: { n: 'Ole Ratsche', i: '🧔‍♂️', job: 'Schrotthändler', farbe: '#e0a050',
+    hallo: ['Na, was hast du mir aus der Oberwelt mitgebracht?', 'Schrott ist Gold, sag ich immer! Naja… fast.', 'Hab gehört, die Krabbler werden immer frecher.'],
+    fertig: 'Du hast alles für mich erledigt! Du bist der beste Schrottsammler in ganz Tief-7!' },
+  mila: { n: 'Dr. Mila Funk', i: '👩‍⚕️', job: 'Sanitäterin', farbe: '#ff8a9a',
+    hallo: ['Zeig mal her… nur ein Kratzer. Weiter geht\'s!', 'Nimm immer genug Verbandskästen mit, versprochen?', 'Wer lebend zurückkommt, gewinnt. So einfach ist das.'],
+    fertig: 'Danke für alles! Mit dir an der Oberwelt schlafe ich viel ruhiger.' },
+  jaro: { n: 'Funker Jaro', i: '🧑‍🚀', job: 'Späher & Waffen', farbe: '#7ad0ff',
+    hallo: ['*knister* … Jaro hier. Ich hab Arbeit für dich.', 'Mein Funkgerät hört die Pfeifer bis hier unten.', 'Gute Waffen gibt\'s nur für gute Raider.'],
+    fertig: 'Over and out! Du hast alle meine Aufträge geschafft. Respekt!' },
+};
+// art: kill (Roboter-Typ), pluendern (Beute-Ort), abgeben (aus dem Lager), fliehen, begleiter, bandit
+const AUFTRAEGE = {
+  ole: [
+    { n: 'Altmetall gesucht', txt: 'Bring mir 8 🔩 Schrott aus deinem Lager.', art: 'abgeben', was: 'schrott', ziel: 8, lohn: { marken: 25, kabel: 2 } },
+    { n: 'Krabbler-Plage', txt: 'Zerstöre 5 Krabbler. Die knabbern mir sonst die Kabel an!', art: 'kill', was: 'krabbler', ziel: 5, lohn: { marken: 40 } },
+    { n: 'Kofferraum-Kram', txt: 'Durchsuche 6 Kofferräume von alten Autos.', art: 'pluendern', was: 'auto', ziel: 6, lohn: { marken: 40, batterie: 2 } },
+    { n: 'Schlucker-Bäuche', txt: 'Zerstöre 2 Schlucker – die fressen meine Beute!', art: 'kill', was: 'schlucker', ziel: 2, lohn: { marken: 50, chip: 1 } },
+    { n: 'Das Herz des Riesen', txt: 'Hol das Herz des gefallenen Riesen im Central Park (oder die Fackel der Statue)!', art: 'pluendern', was: 'riese', ziel: 1, lohn: { marken: 100, kern: 1 } },
+  ],
+  mila: [
+    { n: 'Verbandszeug', txt: 'Ich brauche 4 🔌 Kabel für neue Verbandskästen.', art: 'abgeben', was: 'kabel', ziel: 4, lohn: { marken: 20, medkit: 2 } },
+    { n: 'Lebend zurück', txt: 'Komm 2-mal lebend mit dem Aufzug zurück.', art: 'fliehen', ziel: 2, lohn: { marken: 40 }, frei: 'Sanitätstasche' },
+    { n: 'Gute Freunde', txt: 'Bring einen freundlichen Raider 🤝 mit zum Aufzug (E drücken, dann zusammen fliehen).', art: 'begleiter', ziel: 1, lohn: { marken: 60, chip: 2 } },
+    { n: 'Mücken-Stiche', txt: 'Zerstöre 8 Mücken. Ihre Stiche jucken so!', art: 'kill', was: 'muecke', ziel: 8, lohn: { marken: 60, medkit: 2 } },
+    { n: 'Wächter-Medizin', txt: 'Besiege einen Wächter! Sein Kern hilft mir bei der Medizin.', art: 'kill', was: 'waechter', ziel: 1, lohn: { marken: 120 }, frei: 'Schwere Panzerweste' },
+  ],
+  jaro: [
+    { n: 'Augen am Himmel', txt: 'Hol 4 Summer-Drohnen vom Himmel.', art: 'kill', was: 'drohne', ziel: 4, lohn: { marken: 30 } },
+    { n: 'Pfeifkonzert', txt: 'Zerstöre 2 Pfeifer, bevor sie Alarm schlagen.', art: 'kill', was: 'pfeifer', ziel: 2, lohn: { marken: 40, chip: 2 } },
+    { n: 'Tresorknacker', txt: 'Knacke 2 Tresore in den Hochhäusern.', art: 'pluendern', was: 'tresor', ziel: 2, lohn: { marken: 70 }, frei: 'Leichtstiefel' },
+    { n: 'Banditen-Jagd', txt: 'Besiege 2 Banditen ☠. Sie überfallen unsere Leute!', art: 'bandit', ziel: 2, lohn: { marken: 80, batterie: 3 } },
+    { n: 'Stelzen-Fall', txt: 'Bring einen Stelzer zu Fall. Vorsicht vor dem blauen Strahl!', art: 'kill', was: 'stelzer', ziel: 1, lohn: { marken: 120, kern: 1 }, frei: 'Funkenwerfer im Laden' },
+  ],
+};
+// Laden der Händler: zeigen() = wann sichtbar, hat() = schon gekauft
+const LADEN = {
+  ole: Object.keys(PREISE).filter(id => id !== 'medkit').map(id => ({ id, handel: true })),
+  mila: [
+    { n: '🩹 Verbandskasten', info: 'Heilt 50 Leben', preis: 15, kauf: () => save.lager.medkit++ },
+    { n: '👜 Sanitätstasche', info: 'Du kannst 5 statt 3 🩹 mitnehmen', preis: 60, zeigen: () => save.quests.mila >= 2, hat: () => save.kauf.tasche, kauf: () => save.kauf.tasche = 1 },
+    { n: '🛡️ Schwere Panzerweste', info: 'Leben → 180 (braucht Panzerweste)', preis: 150, zeigen: () => save.quests.mila >= 5, hat: () => save.weste >= 2, geht: () => save.weste >= 1, kauf: () => save.weste = 2 },
+  ],
+  jaro: [
+    { n: '🔫 Bolzer', info: 'Sturmgewehr mit Dauerfeuer', preis: 70, hat: () => save.waffen.includes('bolzer'), kauf: () => save.waffen.push('bolzer') },
+    { n: '💥 Donnerrohr', info: 'Schrotflinte, super gegen Krabbler', preis: 90, zeigen: () => save.quests.jaro >= 1, hat: () => save.waffen.includes('donner'), kauf: () => save.waffen.push('donner') },
+    { n: '👟 Leichtstiefel', info: 'Du läufst 15 % schneller', preis: 80, zeigen: () => save.quests.jaro >= 3, hat: () => save.kauf.stiefel, kauf: () => save.kauf.stiefel = 1 },
+    { n: '⚡ Funkenwerfer', info: 'Energiegewehr, zerlegt Wächter', preis: 220, zeigen: () => save.quests.jaro >= 5, hat: () => save.waffen.includes('funken'), kauf: () => save.waffen.push('funken') },
+  ],
+};
+const lohnText = l => Object.entries(l).map(([id, n]) => id === 'marken' ? `🪙${n}` : `${ITEMS[id].i}${n}`).join(' ');
+function aktuellerAuftrag(h) { return AUFTRAEGE[h][save.quests[h]] || null; }
+function auftragFortschritt(h) {
+  const q = aktuellerAuftrag(h); if (!q) return 0;
+  return q.art === 'abgeben' ? Math.min(q.ziel, save.lager[q.was] || 0) : Math.min(q.ziel, save.qfort[h] || 0);
+}
+const auftragBereit = h => { const q = aktuellerAuftrag(h); return q && auftragFortschritt(h) >= q.ziel; };
+// Wird im Raid aufgerufen, wenn etwas passiert (Roboter zerstört, Kiste geöffnet, …)
+function auftragMelden(art, was) {
+  let geaendert = false;
+  for (const h in HAENDLER) {
+    const q = aktuellerAuftrag(h);
+    if (!q || q.art !== art || (q.was && q.was !== was) || (save.qfort[h] || 0) >= q.ziel) continue;
+    save.qfort[h] = (save.qfort[h] || 0) + 1; geaendert = true;
+    if (save.qfort[h] >= q.ziel) {
+      if (zustand === 'raid') { grossText(`📜 Auftrag geschafft: ${q.n}!\nHol dir bei ${HAENDLER[h].n} die Belohnung.`, 3.5); SND.beute(); }
+    } else if (zustand === 'raid') nachricht(`📜 ${q.n}: ${save.qfort[h]}/${q.ziel}`, '#ffd166');
+  }
+  if (geaendert) { speichern(); auftraegeHud(); }
+}
+function auftraegeHud() {
+  const zeilen = [];
+  for (const h in HAENDLER) {
+    const q = aktuellerAuftrag(h); if (!q) continue;
+    const f = auftragFortschritt(h);
+    if (q.art === 'abgeben') zeilen.push(`${HAENDLER[h].i} ${q.n}: <i>im Bunker abgeben</i>`);
+    else zeilen.push(`${HAENDLER[h].i} ${q.n} ${f >= q.ziel ? '<span class="ok">✅</span>' : `<b>${f}/${q.ziel}</b>`}`);
+  }
+  $('auftraege').innerHTML = zeilen.length ? '📜 <b>Aufträge</b><br>' + zeilen.join('<br>') : '';
+  $('auftraege').classList.toggle('weg', !zeilen.length);
+}
 const RAID_ZEIT = 20 * 60;
 
 const SAVE_KEY = 'oberwelt-v1';
-const START = { lager: { schrott: 4, kabel: 4, batterie: 0, chip: 0, kern: 0, medkit: 2 }, waffen: ['tacker'], waffe: 'tacker', rucksack: 0, weste: 0, grafik: 'hoch',
+const START = { lager: { schrott: 4, kabel: 4, batterie: 0, chip: 0, kern: 0, medkit: 2 }, waffen: ['tacker'], waffe: 'tacker', rucksack: 0, weste: 0, grafik: 'hoch', marken: 0,
+  quests: { ole: 0, mila: 0, jaro: 0 }, qfort: { ole: 0, mila: 0, jaro: 0 }, kauf: {},
   stats: { raids: 0, erfolg: 0, robos: 0, beste: 0 } };
 let save = laden();
 function laden() {
   try {
     const s = JSON.parse(localStorage.getItem(SAVE_KEY));
-    if (s && s.lager) return Object.assign(structuredClone(START), s, { lager: Object.assign({}, START.lager, s.lager), stats: Object.assign({}, START.stats, s.stats) });
+    if (s && s.lager) return Object.assign(structuredClone(START), s, { lager: Object.assign({}, START.lager, s.lager), stats: Object.assign({}, START.stats, s.stats),
+      quests: Object.assign({}, START.quests, s.quests), qfort: Object.assign({}, START.qfort, s.qfort), kauf: Object.assign({}, s.kauf) });
   } catch (e) {}
   return structuredClone(START);
 }
@@ -2954,6 +3066,7 @@ function roboterFaellt(e, still = false, quelle = null) {
   save.stats.robos++; raid.robos++;
   const typen = save.stats.typen || (save.stats.typen = {}); typen[e.typ] = (typen[e.typ] || 0) + 1;
   nachricht(`💥 ${e.T.n} zerstört!`, '#ffb060');
+  auftragMelden('kill', e.typ);
   SND.boom(e.pos.distanceTo(P.pos) + 20);
 }
 function roboterExplodiert(e) {
@@ -3001,7 +3114,7 @@ function wuerfeln(typ) {
 }
 const platzBelegt = () => Object.values(P.inv).reduce((s, n) => s + n, 0);
 function nehmen(b) {
-  if (!b.items) b.items = wuerfeln(b.typ);
+  if (!b.items) { b.items = wuerfeln(b.typ); auftragMelden('pluendern', b.typ); }
   let voll = false, genommen = 0;
   for (const it of b.items) {
     while (it[1] > 0) {
@@ -3126,7 +3239,7 @@ function spielerUpdate(dt) {
   const mx = gesperrtInput ? 0 : (tasten.KeyD ? 1 : 0) - (tasten.KeyA ? 1 : 0), mz = gesperrtInput ? 0 : (tasten.KeyW ? 1 : 0) - (tasten.KeyS ? 1 : 0);
   const nass = imWasser();
   P.rennt = (tasten.ShiftLeft || tasten.ShiftRight) && mz > 0 && !P.zielen && !P.suche && !gesperrtInput;
-  const tempo = (P.suche ? 0 : P.zielen ? 3 : P.rennt ? 8 : 5) * (nass ? 0.6 : 1);
+  const tempo = (P.suche ? 0 : P.zielen ? 3 : P.rennt ? 8 : 5) * (nass ? 0.6 : 1) * (save.kauf.stiefel ? 1.15 : 1);
   let vx = vorne.x * mz + rechts.x * mx, vz = vorne.z * mz + rechts.z * mx; const l = Math.hypot(vx, vz);
   if (l > 0) { vx = vx / l * tempo; vz = vz / l * tempo; } else { vx = 0; vz = 0; }
   if (!raid.flucht && raid.ankunft >= 4.2) {
@@ -3571,7 +3684,7 @@ function raiderStirbt(r, quelle) {
   if (r.begleiter) nachricht(`😢 ${r.name} wurde ausgeschaltet!`, '#ff9a9a');
   else if (quelle === P) {
     nachricht(r.freund ? `😢 Du hast ${r.name} erwischt…` : `☠ Bandit ${r.name} besiegt!`, r.freund ? '#ff9a9a' : '#ffb060');
-    if (!r.freund) save.stats.banditen = (save.stats.banditen || 0) + 1;
+    if (!r.freund) { save.stats.banditen = (save.stats.banditen || 0) + 1; auftragMelden('bandit'); }
   }
 }
 function reden(r) {
@@ -3724,12 +3837,13 @@ function raidStart() {
   const s = STARTS[Math.floor(Math.random() * STARTS.length)];
   raid.startX = s.x; raid.startZ = s.z; raid.introWinkel = Math.atan2(Math.cos(s.yaw), Math.sin(s.yaw)) - 1.7;
   P.pos.set(s.x, -2.6, s.z); P.sicher.set(s.x, 0, s.z); P.vy = 0; P.yaw = s.yaw; P.pitch = -0.1; P.tot = 0; P.rotBlitz = 0; P.amBoden = true;
-  P.maxHp = save.weste ? 140 : 100; P.hp = P.maxHp;
+  P.maxHp = LEBEN[save.weste]; P.hp = P.maxHp;
   P.platz = RUCKSACK_PLATZ[save.rucksack];
   P.waffe = save.waffe; P.munition = WAFFEN[P.waffe].mag; P.laden = 0; P.cd = 0; P.suche = null;
   P.inv = {};
-  const mit = Math.min(3, save.lager.medkit); save.lager.medkit -= mit; if (mit) P.inv.medkit = mit;
+  const mit = Math.min(save.kauf.tasche ? 5 : 3, save.lager.medkit); save.lager.medkit -= mit; if (mit) P.inv.medkit = mit;
   baueWaffe(P.waffe);
+  auftraegeHud();
   spielerG.rotation.x = 0;
   save.stats.raids++; speichern();
   startKaefig = ausgangObjekte[0].kaefig; startKaefig.visible = true; startKaefig.position.set(s.x, -2.7, s.z);
@@ -3796,12 +3910,14 @@ function raidEnde(erfolg, text) {
     if (beg) { liste.push(['batterie', 2], ['chip', 1]); }
     for (const [id, n] of liste) save.lager[id] = (save.lager[id] || 0) + n;
     save.stats.erfolg++;
+    auftragMelden('fliehen'); if (beg) auftragMelden('begleiter');
     const anz = liste.reduce((s, [, n]) => s + n, 0);
     save.stats.beste = Math.max(save.stats.beste, anz);
     $('endeTitel').textContent = '🛗 Geschafft! Du bist entkommen!';
     $('endeText').textContent = `Du hast ${anz} Sachen mit nach Hause gebracht und ${raid.robos} Roboter zerstört.` + (beg ? ` ⭐ ${beg.name} ist mitgekommen und schenkt dir 2 🔋 und 1 💾 als Dank!` : '');
     $('endeListe').innerHTML = liste.map(([id, n]) => `<div class="zeile"><span>${ITEMS[id].i} ${ITEMS[id].n}</span><b>+${n}</b></div>`).join('') || '<i>Rucksack war leer.</i>';
     SND.beute();
+    if (Object.keys(HAENDLER).some(auftragBereit)) $('endeText').textContent += ' 📜 Ein Händler wartet mit deiner Belohnung!';
   } else {
     $('endeTitel').textContent = '💀 Raid verloren!';
     $('endeText').textContent = text;
@@ -3830,11 +3946,73 @@ function grafikAnwenden() {
 function kostenHtml(c) {
   return Object.entries(c).map(([id, n]) => `<span class="${(save.lager[id] || 0) < n ? 'fehlt' : ''}">${ITEMS[id].i}${n}</span>`).join(' ');
 }
+let haendlerWahl = 'ole', haendlerSatz = {};
+function knopf(text, an, klick, klasse = '') {
+  const b = document.createElement('button'); b.textContent = text; b.disabled = !an; if (klasse) b.className = klasse;
+  b.onclick = () => { audio(); klick(); speichern(); bunkerZeigen(); }; return b;
+}
+function haendlerZeigen() {
+  $('markenAnz').textContent = `🪙 ${save.marken} Marken`;
+  const bereich = $('haendlerBereich'); bereich.innerHTML = '';
+  const tabs = document.createElement('div'); tabs.className = 'haendlerTabs';
+  for (const h in HAENDLER) {
+    const b = knopf(`${HAENDLER[h].i} ${HAENDLER[h].n}`, true, () => { haendlerWahl = h; }, haendlerWahl === h ? '' : 'aus');
+    if (auftragBereit(h)) b.innerHTML += '<span class="punkt">!</span>';
+    tabs.appendChild(b);
+  }
+  bereich.appendChild(tabs);
+  const h = haendlerWahl, H = HAENDLER[h], q = aktuellerAuftrag(h);
+  if (haendlerSatz[h] === undefined) haendlerSatz[h] = Math.floor(Math.random() * H.hallo.length);
+  const box = document.createElement('div'); box.className = 'haendler'; bereich.appendChild(box);
+  // Porträt
+  const satz = !q ? H.fertig : auftragBereit(h) ? 'Super gemacht! Hier ist deine Belohnung.' : H.hallo[haendlerSatz[h]];
+  box.innerHTML = `<div class="portrait" style="border:2px solid ${H.farbe}55"><div class="gesicht">${H.i}</div><b>${H.n}</b><small>${H.job}</small><div class="sprechblase">${satz}</div>
+    <small style="display:block;margin-top:8px">📜 Aufträge: ${Math.min(save.quests[h], AUFTRAEGE[h].length)}/${AUFTRAEGE[h].length}</small></div>`;
+  // Auftrag
+  const spalte = document.createElement('div'); box.appendChild(spalte);
+  spalte.innerHTML = '<h2>📜 Auftrag</h2>';
+  const karte = document.createElement('div'); karte.className = 'auftrag'; spalte.appendChild(karte);
+  if (!q) karte.innerHTML = '<h3>🏆 Alles erledigt!</h3><p>Dieser Händler hat keine Aufträge mehr für dich.</p>';
+  else {
+    const f = auftragFortschritt(h), ok = f >= q.ziel;
+    karte.innerHTML = `<h3>${q.n}</h3><p>${q.txt}</p><div class="qbalken"><div style="width:${f / q.ziel * 100}%"></div></div>
+      <p><b>${f} / ${q.ziel}</b> · Belohnung: <span class="marken">${lohnText(q.lohn)}</span></p>` + (q.frei ? `<p>🔓 Schaltet frei: <b>${q.frei}</b></p>` : '')
+      + (q.art !== 'abgeben' && !ok ? '<p><small>Zählt sofort im Raid – auch wenn du danach nicht zurückkommst.</small></p>' : '');
+    karte.appendChild(knopf(q.art === 'abgeben' ? (ok ? `Abgeben (${q.ziel} ${ITEMS[q.was].i})` : 'Noch nicht genug im Lager') : (ok ? '🎁 Belohnung holen' : 'Noch nicht geschafft'), ok, () => {
+      if (q.art === 'abgeben') save.lager[q.was] -= q.ziel;
+      for (const [id, n] of Object.entries(q.lohn)) { if (id === 'marken') save.marken += n; else save.lager[id] = (save.lager[id] || 0) + n; }
+      save.quests[h]++; save.qfort[h] = 0; haendlerSatz[h] = undefined; SND.beute();
+    }));
+  }
+  // Laden
+  const laden = document.createElement('div'); box.appendChild(laden);
+  laden.innerHTML = '<h2>🛒 Laden</h2>';
+  for (const w of LADEN[h]) {
+    if (w.zeigen && !w.zeigen()) continue;
+    const d = document.createElement('div'); d.className = 'rezept';
+    if (w.handel) {
+      const [an, ver] = PREISE[w.id], hab = save.lager[w.id] || 0;
+      d.innerHTML = `<div><b>${ITEMS[w.id].i} ${ITEMS[w.id].n}</b><small>Du hast ${hab} · Verkaufen 🪙${an} · Kaufen 🪙${ver}</small></div>`;
+      const k = document.createElement('div'); k.style.whiteSpace = 'nowrap';
+      k.appendChild(knopf('Verkaufen', hab > 0, () => { save.lager[w.id]--; save.marken += an; SND.beute(); }, 'aus'));
+      k.appendChild(knopf('Kaufen', save.marken >= ver, () => { save.lager[w.id] = hab + 1; save.marken -= ver; SND.beute(); }));
+      d.appendChild(k);
+    } else {
+      const hat = w.hat && w.hat(), geht = !w.geht || w.geht();
+      d.innerHTML = `<div><b>${w.n}</b><small>${w.info}</small><span class="kosten ${save.marken < w.preis ? 'fehlt' : ''}">${hat ? '' : '🪙' + w.preis}</span></div>`;
+      d.appendChild(knopf(hat ? '✅ Hast du' : !geht ? '🔒' : 'Kaufen', !hat && geht && save.marken >= w.preis, () => { save.marken -= w.preis; w.kauf(); SND.beute(); }));
+    }
+    laden.appendChild(d);
+  }
+  const geheim = LADEN[h].filter(w => w.zeigen && !w.zeigen()).length;
+  if (geheim) { const p = document.createElement('p'); p.className = 'steuerung'; p.textContent = `🔒 ${geheim} Sache${geheim > 1 ? 'n' : ''} noch geheim – erledige Aufträge!`; laden.appendChild(p); }
+}
 function bunkerZeigen() {
   $('bunker').classList.remove('weg');
   $('lagerListe').innerHTML = Object.keys(ITEMS).map(id => `<div class="zeile"><span>${ITEMS[id].i} ${ITEMS[id].n}</span><b>${save.lager[id] || 0}</b></div>`).join('')
-    + `<div class="zeile" style="margin-top:8px;color:#b9c2a0"><span>🎒 Rucksack-Platz</span><b>${RUCKSACK_PLATZ[save.rucksack]}</b></div>`
-    + `<div class="zeile" style="color:#b9c2a0"><span>❤️ Leben</span><b>${save.weste ? 140 : 100}</b></div>`;
+    + `<div class="zeile marken" style="margin-top:8px"><span>🪙 Bunker-Marken</span><b>${save.marken}</b></div>`
+    + `<div class="zeile" style="color:#b9c2a0"><span>🎒 Rucksack-Platz</span><b>${RUCKSACK_PLATZ[save.rucksack]}</b></div>`
+    + `<div class="zeile" style="color:#b9c2a0"><span>❤️ Leben</span><b>${LEBEN[save.weste]}</b></div>`;
   $('waffenWahl').innerHTML = '';
   for (const id of save.waffen) {
     const W = WAFFEN[id], d = document.createElement('div');
@@ -3843,7 +4021,7 @@ function bunkerZeigen() {
     d.onclick = () => { save.waffe = id; speichern(); bunkerZeigen(); };
     $('waffenWahl').appendChild(d);
   }
-  $('mitnahme').textContent = `Du nimmst ${Math.min(3, save.lager.medkit)} 🩹 Verbandskasten mit (max. 3).`;
+  $('mitnahme').textContent = `Du nimmst ${Math.min(save.kauf.tasche ? 5 : 3, save.lager.medkit)} 🩹 Verbandskasten mit (max. ${save.kauf.tasche ? 5 : 3}).`;
   $('werkbank').innerHTML = '';
   for (const r of REZEPTE) {
     if (!r.offen()) continue;
@@ -3859,6 +4037,7 @@ function bunkerZeigen() {
     };
     d.appendChild(b); $('werkbank').appendChild(d);
   }
+  haendlerZeigen();
   const st = save.stats;
   $('statistik').innerHTML = `<div class="zeile"><span>🛗 Raids gestartet</span><b>${st.raids}</b></div>
     <div class="zeile"><span>✅ Lebend zurück</span><b>${st.erfolg}</b></div>
