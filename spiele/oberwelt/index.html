@@ -1367,6 +1367,15 @@ const KARTEN = {
     farben: { shinjuku: '#4e5258', shibuya: '#555058', tempel: '#3a5a2e', altstadt: '#5a5246', hafen: '#4e5450', wasser: '#2a4048' },
     beschriften: (g, X, schrift) => { schrift('SHINJUKU', -170, -150); schrift('SHIBUYA', 30, -110); schrift('⛩️ TEMPELWALD', -170, 200, 17); schrift('ALTSTADT', 60, 110); schrift('FLUSS', 167, 0, 13); schrift('📡 FUNKTURM', 262, -25, 14); schrift('🐕', 46, -52, 18); schrift('🏯', -245, 90, 22); },
     nebel: 0x9aa890, nachtNebel: 0x0a1418, himmel: [[0.62, 0.70, 0.60], [0.30, 0.45, 0.55]], kompass: [[262, -40, '📡'], [-245, 90, '🏯']] },
+  alpen: { n: 'Alpen', spitz: 'Frostzahn', icon: '🏔️', lonlat: [8.2, 46.6], seed: 27182, schnee: true,
+    info: 'Ein verschneites Bergdorf mit Kirche, ein gefrorener See, ein riesiger Staudamm, ein Tannenwald und eine kaputte Seilbahn. Es schneit die ganze Zeit!',
+    wasser: () => false, zone: (x, z) => alpenZone(x, z), orte: { dorf: 'BERGDORF', see: 'GEFRORENER SEE', damm: 'STAUDAMM', wald: 'TANNENWALD', seilbahn: 'SEILBAHN', hof: 'BAUERNHÖFE' },
+    get ausgaenge() { return A_AUS; }, get starts() { return A_START; }, bosse: [[0, 40], [160, -140]],
+    zonen: { brummer: ['damm', 'see', 'hof'], stelzer: ['see', 'wald', 'hof', 'seilbahn'], schildwall: ['dorf', 'damm'], wuehler: ['wald', 'hof', 'seilbahn'], waechter: ['dorf', 'see', 'damm', 'seilbahn'] },
+    bauen: () => alpenBauen(), gras: zn => zn === 'wald' ? 0.08 : 0.03,
+    farben: { dorf: '#8a8e92', see: '#7aa8c0', damm: '#7a7c80', wald: '#4a5e50', seilbahn: '#8a9096', hof: '#9a9890' },
+    beschriften: (g, X, schrift) => { schrift('BERGDORF', 0, 110); schrift('⛪', -40, 75, 20); schrift('❄️ GEFRORENER SEE', 160, -140, 15); schrift('STAUDAMM', -60, -255, 15); schrift('🌲 TANNENWALD', -220, 0, 15); schrift('🚡 SEILBAHN', 215, 160, 14); schrift('BAUERNHÖFE', 40, 275, 14); schrift('⛷️', -225, 230, 18); },
+    nebel: 0xd8e0e8, nachtNebel: 0x0c1424, sonne: 0xfff4e8, sonnenKraft: 3.0, himmel: [[0.86, 0.89, 0.93], [0.42, 0.58, 0.80]], kompass: [[-40, 75, '⛪'], [215, 175, '🚡'], [-60, -262, '🧱']] },
 };
 
 function zoneBei(x, z) { return KARTEN[KARTE].zone(x, z); }
@@ -2228,11 +2237,8 @@ function pagode(x, z) {
   }
   stat(zylGeo(0.15, 0.25, 9, 8), MATNY.gold, x, y + 4.5, z);
   for (let k = 0; k < 6; k++) stat(zylGeo(0.5, 0.5, 0.12, 12), MATNY.gold, x, y + 1.5 + k * 1.1, z);
-  turmBlink.push(...[]);
   beutePlatz(x, z + 5.5, 1.8, 'riese');
-  automatNichts();
 }
-function automatNichts() {}
 function tempelHalle(x, z) {
   const M = tokioMats(), W = 30, D = 18, H = 7;
   stat(boxGeo, MAT.stein, x, 0.6, z, W + 4, 1.2, D + 4); fest(x, z, W + 4, D + 4, 1.2);
@@ -2385,6 +2391,185 @@ function tokioBauen() {
     const x = seite === 0 ? rr(-470, -320) : seite === 1 ? rr(320, 470) : rr(-300, 300), z = seite === 2 ? rr(-470, -320) : seite === 3 ? rr(320, 470) : rr(-400, 400);
     stat(boxGeo, rnd() < 0.5 ? pick(hausMats) : pick(glasMats), x, h / 2, z, rr(12, 28), h, rr(12, 28), 0, 0, 0, false);
   }
+}
+
+// =====================================================================
+//  KARTE 3: ALPEN – „FROSTZAHN“
+// =====================================================================
+const A_ORTE = { dorf: 'BERGDORF', see: 'GEFRORENER SEE', damm: 'STAUDAMM', wald: 'TANNENWALD', seilbahn: 'SEILBAHN', hof: 'BAUERNHÖFE' };
+const A_AUS = [{ x: -280, z: -205, n: 'Damm-Aufzug' }, { x: -282, z: 160, n: 'Wald-Aufzug' }, { x: 10, z: 288, n: 'Hof-Aufzug' }, { x: 285, z: 30, n: 'Seilbahn-Aufzug' }, { x: 278, z: -150, n: 'See-Aufzug' }, { x: 110, z: -238, n: 'Kraftwerk-Aufzug' }];
+const A_START = [{ x: -60, z: -235, yaw: Math.PI }, { x: -292, z: 20, yaw: -Math.PI / 2 }, { x: 160, z: 292, yaw: 0 }, { x: 292, z: 120, yaw: Math.PI / 2 }];
+const A_SEE = { x0: 70, x1: 250, z0: -215, z1: -70 };
+function alpenZone(x, z) {
+  if (z < -232) return 'damm';
+  if (x > A_SEE.x0 - 10 && z < -60) return 'see';
+  if (x < -150) return 'wald';
+  if (x > 140 && z > 60) return 'seilbahn';
+  if (z > 205) return 'hof';
+  return 'dorf';
+}
+let MA = null;
+function alpenMats() {
+  if (MA) return MA;
+  return MA = {
+    schnee: verwittern(std(0xeef2f6, { roughness: 0.85 }), { dreck: 0.25 }),
+    eis: std(0xa8d4ec, { roughness: 0.06, metalness: 0.25 }),
+    schneeDach: verwittern(std(0xf2f5f8, { roughness: 0.8 }), { dreck: 0.15 }),
+    chalet: verwittern(std(0x8a5a34, { map: holzTex }), { dreck: 0.6, moos: 0.1 }),
+    putz: verwittern(std(0xe8e0d0), { dreck: 0.7, moos: 0.1 }),
+    tanne: std(0x1e3a28, { flatShading: true, roughness: 1 }),
+    berg: std(0x7a8088, { flatShading: true, roughness: 1 }),
+    bergSchnee: std(0xf4f6fa, { flatShading: true, roughness: 0.9 }),
+    damm: verwittern(std(0xa8a69e), { dreck: 1, moos: 0.15, rost: 0.1, bump: 1.2 }),
+    gondel: verwittern(std(0xc02a2a, { metalness: 0.5, roughness: 0.4 }), { rost: 0.6 }),
+    heu: std(0xc8a858, { roughness: 1 }),
+    gold: MATNY.gold,
+  };
+}
+const tannenGeo = new THREE.ConeGeometry(1, 1, 7);
+function tanne(x, z, s = rr(0.9, 1.7)) {
+  const M = alpenMats();
+  stat(zylGeo(0.2, 0.28, 2, 6), MAT.stamm, x, 1 * s, z, s, s, s);
+  for (let k = 0; k < 3; k++) {
+    const r = (2.2 - k * 0.6) * s, y = (2 + k * 1.7) * s;
+    stat(tannenGeo, M.tanne, x, y + 1.2 * s, z, r, 2.8 * s, r, 0, rnd() * 6, 0);
+    stat(tannenGeo, M.schneeDach, x, y + 1.9 * s, z, r * 0.6, 1.4 * s, r * 0.6, 0, rnd() * 6, 0);
+  }
+  fest(x, z, 0.8 * s, 0.8 * s, 6 * s);
+}
+function chalet(x, z, langX) {
+  const M = alpenMats(), w = langX ? rr(10, 13) : rr(8, 10), d = langX ? rr(8, 10) : rr(10, 13), h1 = 3.2, h = rnd() < 0.5 ? 6.4 : 3.2;
+  stat(boxGeo, M.putz, x, h1 / 2, z, w, h1, d); fest(x, z, w, d, h);
+  if (h > 4) stat(boxGeo, M.chalet, x, h1 + (h - h1) / 2, z, w, h - h1, d);
+  stat(boxGeo, MAT.laden, x, 1.6, z, w + 0.06, 1.0, d * 0.5, 0, 0, 0, false);
+  stat(boxGeo, MAT.laden, x, 1.6, z, w * 0.5, 1.0, d + 0.06, 0, 0, 0, false);
+  satteldach(x, h, z, (langX ? w : d) + 1.4, (langX ? d : w) + 1.6, langX, M.schneeDach, 0.55);
+  if (h > 4) { // Balkon
+    const bz = langX ? z + d / 2 + 0.8 : z, bx = langX ? x : x + w / 2 + 0.8;
+    stat(boxGeo, M.chalet, bx, h1 + 0.15, bz, langX ? w * 0.8 : 1.6, 0.2, langX ? 1.6 : d * 0.8);
+    stat(boxGeo, M.chalet, langX ? bx : bx + 0.75, h1 + 0.7, langX ? bz + 0.75 : bz, langX ? w * 0.8 : 0.1, 0.9, langX ? 0.1 : d * 0.8, 0, 0, 0, false);
+  }
+  stat(boxGeo, MAT.stein, x + rr(-w / 4, w / 4), h + 2.6, z + rr(-d / 4, d / 4), 0.8, 2.4, 0.8);
+  if (rnd() < 0.5) beutePlatz(x + (langX ? 0 : w / 2 + 1.2), z + (langX ? d / 2 + 1.2 : 0), 0.6, rnd() < 0.5 ? 'schrank' : 'kiste');
+}
+function kirche(x, z) {
+  const M = alpenMats();
+  block(x, z, 14, 26, 11, M.putz); satteldach(x, 11, z, 27, 15.5, false, M.schneeDach, 0.6);
+  const tz = z - 15;
+  block(x, tz, 6, 6, 30, M.putz);
+  stat(boxGeo, MAT.laden, x, 24, tz, 6.1, 3, 2, 0, 0, 0, false); stat(boxGeo, MAT.laden, x, 24, tz, 2, 3, 6.1, 0, 0, 0, false);
+  stat(zylGeo(1.6, 3.2, 3, 12), MATNY.kupfer, x, 31.5, tz); stat(kugelGeoFein, MATNY.kupfer, x, 34.5, tz, 2.2, 2.6, 2.2);
+  stat(zylGeo(0.3, 0.5, 2.5, 8), MATNY.kupfer, x, 37.5, tz); stat(kugelGeoFein, MATNY.kupfer, x, 39, tz, 0.7, 0.9, 0.7);
+  stat(boxGeo, M.gold, x, 41, tz, 0.15, 2, 0.15); stat(boxGeo, M.gold, x, 41.4, tz, 1, 0.15, 0.15);
+  stat(zylGeo(1.4, 1.4, 0.1, 20), new THREE.MeshBasicMaterial({ color: 0xe8e0c0 }), x, 20, tz - 3.06, 1, 1, 1, Math.PI / 2, 0, 0, false);
+  beutePlatz(x + 3.5, z + 14, 0.9, 'riese'); block(x + 3.5, z + 14, 1.6, 1.4, 0.8, MAT.tresor);
+}
+function staudamm() {
+  const M = alpenMats(), Z = -262;
+  stat(boxGeo, M.damm, -60, 16, Z - 6, 380, 32, 16); fest(-60, Z - 6, 380, 16, 32);
+  for (let x = -230; x <= 110; x += 34) stat(boxGeo, M.damm, x, 15, Z + 3, 4, 30, 3);
+  stat(boxGeo, MATNY.eisen, -60, 32.6, Z, 380, 1.2, 0.15, 0, 0, 0, false);
+  for (const x of [-120, -40, 40]) { stat(boxGeo, M.eis, x, 10, Z + 2.5, 12, 20, 2); stat(boxGeo, M.eis, x, 0.6, Z + 6, 16, 1.2, 8); fest(x, Z + 6, 16, 8, 1.2); }
+  halle(-150, -238, 40, 16); halle(-10, -240, 30, 14);
+  for (let k = 0; k < 4; k++) rohrleitung(-200 + k * 20, -252, -200 + k * 20, -222);
+  for (let k = 0; k < 6; k++) { const x = 60 + k * 14; tank(x, -242); }
+  let alt = null;   // Strommasten am Kraftwerk
+  for (let x = -280; x <= 280; x += 32) {
+    if (nahBesonders(x, -226, 8) || !istFrei(x, -226, 1)) { alt = null; continue; }
+    stat(zylGeo(0.18, 0.25, 12, 6), MAT.totholz, x, 6, -226); stat(boxGeo, MAT.totholz, x, 11.2, -226, 0.2, 0.2, 3); fest(x, -226, 0.5, 0.5, 12);
+    if (alt !== null) for (const o of [-1.3, 1.3]) seil(v(alt, 11.3, -226 + o), v(x, 11.3, -226 + o), 0.03, MATNY.eisen);
+    alt = x;
+  }
+}
+function seilbahn() {
+  const M = alpenMats(), sx = 215, sz = 175;
+  block(sx, sz, 18, 14, 8, MAT.beton);
+  stat(boxGeo, MAT.halle, sx, 9, sz, 20, 2, 16);
+  stat(zylGeo(4, 4, 0.6, 24), MATNY.eisen, sx - 6, 10.5, sz, 1, 1, 1, Math.PI / 2, 0, 0, false);
+  const oben = v(470, 160, 380), start = v(sx - 6, 10.5, sz);
+  for (const o of [-1.2, 1.2]) seil(start.clone().add(v(0, 0, o)), oben.clone().add(v(0, 0, o)), 0.06, MATNY.eisen);
+  for (const q of [0.28, 0.55]) { const p = start.clone().lerp(oben, q); if (Math.abs(p.x) < 296 && Math.abs(p.z) < 296) { seil(v(p.x - 1.5, 0, p.z), v(p.x, p.y - 0.5, p.z), 0.5, MATNY.eisen); seil(v(p.x + 1.5, 0, p.z), v(p.x, p.y - 0.5, p.z), 0.5, MATNY.eisen); stat(boxGeo, MATNY.eisen, p.x, p.y, p.z, 1, 1, 5); fest(p.x, p.z, 4, 2, 4); } }
+  const h = start.clone().lerp(oben, 0.18);
+  stat(boxGeo, M.gondel, h.x, h.y - 3.6, h.z, 3, 2.6, 2.4); stat(boxGeo, MAT.laden, h.x, h.y - 3.4, h.z, 3.05, 1.0, 2.45, 0, 0, 0, false); stat(zylGeo(0.06, 0.06, 2.6, 4), MATNY.eisen, h.x, h.y - 1.6, h.z);
+  // abgestürzte Gondel mit Tresor
+  const gx = 182, gz = 118;
+  stat(boxGeo, M.gondel, gx, 1.1, gz, 3.2, 2.6, 2.6, 0.4, 0.6, 0.3); fest(gx, gz, 4, 4, 2.4);
+  geroell(gx, gz, 8, MATNY.eisen);
+  beutePlatz(gx + 2.6, gz + 1, 0.8, 'gondel');
+}
+function sprungschanze(x, z) {
+  const M = alpenMats();
+  stat(boxGeo, M.schnee, x, 14, z - 30, 6, 1.2, 70, -0.42, 0, 0);
+  for (let k = 0; k < 6; k++) { const zz = z - 55 + k * 10, hh = 28 - k * 4.6; if (hh > 1) { stat(boxGeo, MATNY.eisen, x, hh / 2, zz, 1.2, hh, 1.2); fest(x, zz, 1.4, 1.4, hh); } }
+  stat(boxGeo, M.chalet, x, 30, z - 62, 8, 4, 6); stat(boxGeo, MAT.laden, x, 30.4, z - 59, 8.1, 1.2, 0.1, 0, 0, 0, false);
+  kiste(x + 3, z + 8); kiste(x - 3, z + 9);
+}
+function eisHuette(x, z) {
+  const M = alpenMats();
+  stat(boxGeo, M.chalet, x, 1.2, z, 3, 2.4, 3); fest(x, z, 3, 3, 2.4); satteldach(x, 2.4, z, 3.6, 3.6, true, M.schneeDach);
+  stat(zylGeo(0.5, 0.5, 0.04, 12), MAT.dunkel, x + 2.4, 0.05, z, 1, 1, 1, 0, 0, 0, false);
+  beutePlatz(x + 1.9, z, 0.6, rnd() < 0.5 ? 'kiste' : 'schrank');
+}
+function heuballen(x, z) { stat(zylGeo(0.8, 0.8, 1.2, 14), alpenMats().heu, x, 0.8, z, 1, 1, 1, Math.PI / 2, rnd() * 6, 0); fest(x, z, 1.6, 1.6, 1.6); }
+function alpenBauen() {
+  const M = alpenMats();
+  bodenStueck(-460, 460, -460, 460, M.schnee);
+  // Berge rundherum
+  for (let k = 0; k < 46; k++) {
+    const a = k / 46 * Math.PI * 2 + rr(-0.05, 0.05), r = rr(360, 450), hh = rr(110, 260), rad = rr(70, 130);
+    const x = Math.cos(a) * r, z = Math.sin(a) * r;
+    stat(new THREE.ConeGeometry(1, 1, 7), M.berg, x, hh / 2, z, rad, hh, rad, 0, rnd() * 6, 0, false);
+    stat(new THREE.ConeGeometry(1, 1, 7), M.bergSchnee, x, hh * 0.78, z, rad * 0.46, hh * 0.45, rad * 0.46, 0, rnd() * 6, 0, false);
+  }
+  for (let k = 0; k < 60; k++) { const a = rnd() * 6.28, r = rr(296, 330); fels(Math.cos(a) * r, Math.sin(a) * r, rr(3, 7)); }
+  // Straßen
+  strasse(-296, 296, 36, 44, true); strasse(-4, 4, -232, 296); strasse(-296, 140, 150, 156, true); strasse(-150, -144, -232, 36); strasse(100, 106, 44, 296);
+  strasse(-4, 150, -100, -94, true);
+  // Gefrorener See
+  const S = A_SEE;
+  stat(new THREE.PlaneGeometry(S.x1 - S.x0, S.z1 - S.z0), M.eis, (S.x0 + S.x1) / 2, 0.03, (S.z0 + S.z1) / 2, 1, 1, 1, -Math.PI / 2, 0, 0, false);
+  for (let k = 0; k < 14; k++) stat(boxGeo, MAT.dunkel, rr(S.x0, S.x1), 0.04, rr(S.z0, S.z1), rr(2, 9), 0.01, 0.12, 0, rnd() * 6, 0, false);
+  for (let t = 0; t < 70; t++) { const a = t / 70 * 6.28, x = (S.x0 + S.x1) / 2 + Math.cos(a) * (S.x1 - S.x0) * 0.55, z = (S.z0 + S.z1) / 2 + Math.sin(a) * (S.z1 - S.z0) * 0.55; if (!nahBesonders(x, z, 10) && istFrei(x, z, 2) && rnd() < 0.5) rnd() < 0.5 ? fels(x, z, rr(1, 2.5)) : tanne(x, z); }
+  for (const [x, z] of [[110, -180], [150, -130], [200, -190], [215, -100], [130, -95]]) eisHuette(x, z);
+  staudamm();
+  kirche(-40, 90);
+  stat(zylGeo(16, 16, 0.12, 24), MAT.gehweg, -40, 0.07, 60, 1, 1, 1, 0, 0, 0, false); brunnen(-40, 60);
+  seilbahn();
+  sprungschanze(-225, 250);
+  // Dorf: Chalets in Reihen an den Straßen
+  for (let x = -136; x < 130; x += 15) for (const [z, langX] of [[26, true], [55, true], [130, true], [170, true], [-20, false], [-60, false]]) {
+    const hx = x + rr(-2, 2), hz = z + rr(-1.5, 1.5);
+    if (Math.hypot(hx + 40, hz - 75) < 36 || Math.abs(hx) < 12 || nahBesonders(hx, hz, 14) || alpenZone(hx, hz) !== 'dorf' || !istFrei(hx, hz, 7)) continue;
+    const r = rnd();
+    if (r < 0.2) betretbar(hx, hz, 10, 9, 2, z < 40 ? 1 : -1);
+    else if (r < 0.85) chalet(hx, hz, langX);
+    else { tanne(hx, hz); kiste(hx + 3, hz); }
+  }
+  // Tannenwald
+  for (let t = 0; t < 1100; t++) {
+    const x = rr(-292, -152), z = rr(-228, 292);
+    if (nahBesonders(x, z, 10) || aufStrasse(x, z, 2) || Math.abs(x + 225) < 8 && z > 180 || !istFrei(x, z, 2.2)) continue;
+    const r = rnd();
+    if (r < 0.55) tanne(x, z); else if (r < 0.62) toterBaum(x, z); else if (r < 0.7) fels(x, z, rr(0.8, 2)); else if (r < 0.73) kiste(x, z);
+  }
+  for (const [x, z] of [[-230, -60], [-200, 60]]) { chalet(x, z, true); }
+  // Bauernhöfe im Süden
+  for (const [x, z] of [[-110, 250], [60, 245], [190, 250]]) {
+    if (nahBesonders(x, z, 20)) continue;
+    halle(x, z, 22, 14); chalet(x + 22, z, false);
+    zaun(x - 20, z - 16, x + 30, z - 16);
+    for (let k = 0; k < 6; k++) { const hx = x + rr(-18, 28), hz = z + rr(16, 34); if (istFrei(hx, hz, 1.5)) heuballen(hx, hz); }
+    if (istFrei(x - 14, z + 10, 2.5)) auto(x - 14, z + 10, true, true);
+  }
+  // Seilbahn-Gegend und verstreute Tannen
+  for (let t = 0; t < 400; t++) {
+    const x = rr(-140, 292), z = rr(-228, 292);
+    if (alpenZone(x, z) === 'see' && x > S.x0 && x < S.x1 && z > S.z0 && z < S.z1) continue;
+    if (nahBesonders(x, z, 10) || aufStrasse(x, z, 2) || !istFrei(x, z, 2.5) || Math.hypot(x + 40, z - 75) < 30) continue;
+    const r = rnd();
+    if (r < 0.3) tanne(x, z); else if (r < 0.37) fels(x, z, rr(1, 2.5)); else if (r < 0.4) kiste(x, z);
+  }
+  strassenLeben(MATNY.rot, 40);
 }
 
 // =====================================================================
