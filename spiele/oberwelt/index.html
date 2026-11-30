@@ -2367,10 +2367,12 @@ const laserMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(0xff2020).
 // =====================================================================
 //  ROBOTER-KI: Werte aus dem Mini-Training (werkzeuge/oberwelt-training)
 // =====================================================================
+// Training 2026-11-30: 20 Generationen × 8 Varianten, 2 Plätze × 6 Kämpfe gegen einen Test-Spieler.
+// Punkte (Schaden am Test-Spieler + Überleben): Krabbler 127 → 191, Stachler 36 → 55, Drohne 58 → 135
 const KI = {
-  krabbler: { flank: 0.7, anlauf: 6.5, zickzack: 1.5 },
-  stachler: { flank: 0.6, abstand: 11, seit: 1.5 },
-  drohne:   { kreis: 13, kreisTempo: 0.6, weite: 42 },
+  krabbler: { flank: 0.98, anlauf: 8, zickzack: 1.57 },   // kommt schräg von der Seite, springt aus 8 m, Zickzack
+  stachler: { flank: 0.79, abstand: 14.27, seit: 1.02 },  // bleibt ~14 m weg und läuft seitwärts
+  drohne:   { kreis: 25, kreisTempo: 1.5, weite: 39.82 },  // kreist weit und schnell – schwer zu treffen
 };
 
 // ---------- Wegfindung (A*) auf einem 2-m-Raster ----------
