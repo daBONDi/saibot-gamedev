@@ -3151,7 +3151,7 @@ function stachlerUpdate(e, dt, dist, dx, dz, lebt) {
       e.k.position.x = Math.sin(e.anim * 50) * 0.03;
       if (e.laden <= 0) {
         augePos(e, _a); const von = _a.clone(), w = Math.max(dist, 4);
-        for (let n = -2; n <= 2; n++) { const a = e.yaw + n * 0.15; feuer(von, new V3(von.x - Math.sin(a) * w, _brust.y, von.z - Math.cos(a) * w), 22, 9, 0xffa030, 0.11, 0.008); }
+        for (let n = -2; n <= 2; n++) { const a = e.yaw + n * 0.09; feuer(von, new V3(von.x - Math.sin(a) * w, _brust.y, von.z - Math.cos(a) * w), 24, 15, 0xffa030, 0.11, 0.006); }
         for (const st of e.stacheln) st.scale.y = 1;
         e.k.position.x = 0; e.cd = R(2.2, 3.2);
       }
@@ -3177,9 +3177,9 @@ function schildwallUpdate(e, dt, dist, dx, dz, lebt) {
     const y0 = e.yaw;
     if (dist > 2.4) laufen(e, e.zuletzt.x, e.zuletzt.z, 2.2, dt); else e.tempo = 0;
     e.yaw = drehZu(y0, zu, 1.2 * dt);   // dreht sich langsam -> von der Seite angreifen!
-    if (lebt && dist < 2.6 && e.cd <= 0) { e.cd = 1.4; e.stoss = 0.5; SND.biss(); zielSchaden(e, 22, e.pos); }
+    if (lebt && dist < 2.6 && e.cd <= 0) { e.cd = 2.2; e.stoss = 0.5; SND.biss(); zielSchaden(e, 15, e.pos); }
     else if (lebt && e.sieht && dist < 30 && e.cd <= 0 && !e.salve) { e.salve = 3; e.cd = R(2.5, 3.5); }
-    if (e.salve > 0) { e.salveT -= dt; if (e.salveT <= 0) { e.salveT = 0.25; e.salve--; feuer(e.k.localToWorld(_c.copy(e.rohr)).clone(), _brust, 24, 7, 0x60c0ff, 0.12, 0.04); } }
+    if (e.salve > 0) { e.salveT -= dt; if (e.salveT <= 0) { e.salveT = 0.25; e.salve--; feuer(e.k.localToWorld(_c.copy(e.rohr)).clone(), _brust, 24, 6, 0x60c0ff, 0.12, 0.05); } }
   } else herumlaufen(e, dt, 12, 1.2);
   const sp = Math.min(1, e.tempo / 1.5);
   e.phase += dt * (1.5 + e.tempo * 2.2);
@@ -3200,7 +3200,7 @@ function wuehlerUpdate(e, dt, dist, dx, dz, lebt) {
         e.unten = false; e.oben = 3.2; e.raus = 0;
         staubWolke(e.pos.clone().setY(0.3), 8, 0.5); raid.truemmer.push(...truemmerWerfen(e.pos.clone().setY(0.5), 5, [erdeMat], 0.6));
         SND.boom(e.distP + 25); kamWackeln = Math.max(kamWackeln, e.distP < 6 ? 0.25 : 0);
-        if (Math.hypot(ZP.x - e.pos.x, ZP.z - e.pos.z) < 2.4) { zielSchaden(e, 20, e.pos); if (!e.zielObj || e.zielObj === P) { P.vy = Math.max(P.vy, 6.5); P.amBoden = false; } }
+        if (Math.hypot(ZP.x - e.pos.x, ZP.z - e.pos.z) < 2.4) { zielSchaden(e, 16, e.pos); if (!e.zielObj || e.zielObj === P) { P.vy = Math.max(P.vy, 6.5); P.amBoden = false; } }
       }
     } else herumlaufen(e, dt, 14, 1.5);
   } else {
@@ -3209,8 +3209,8 @@ function wuehlerUpdate(e, dt, dist, dx, dz, lebt) {
     e.huegel.scale.y = 0.45;
     e.yaw = drehZu(e.yaw, Math.atan2(-dx, -dz), 3 * dt);
     e.kopf.rotation.x = Math.sin(e.anim * 6) * 0.15;
-    if (lebt && dist < 2.4 && e.cd <= 0 && e.raus > 0.5) { e.cd = 1.1; SND.biss(); zielSchaden(e, 10, e.pos); e.kopf.rotation.x = 0.5; }
-    if (e.oben <= 0) { e.unten = true; e.cd = 2.0; staubWolke(e.pos.clone().setY(0.3), 4, 0.4); }
+    if (lebt && dist < 2.4 && e.cd <= 0 && e.raus > 0.6) { e.cd = 1.4; SND.biss(); zielSchaden(e, 8, e.pos); e.kopf.rotation.x = 0.5; }
+    if (e.oben <= 0) { e.unten = true; e.cd = 3.0; staubWolke(e.pos.clone().setY(0.3), 4, 0.4); }
   }
 }
 function sterbeUpdate(e, dt) {
