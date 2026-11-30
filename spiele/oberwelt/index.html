@@ -65,6 +65,8 @@
   .slot.wert { border-color: #ffd166aa; background: #ffd1661c; }
   .slot.neu { animation: neuSlot 0.35s; }
   @keyframes neuSlot { from { transform: scale(1.3); background: #ffd16688; } }
+  #netzOverlay { position: absolute; inset: 0; pointer-events: none; opacity: 0; transition: opacity 0.2s;
+    background: radial-gradient(circle at 50% 50%, transparent 25%, rgba(235,235,255,0.35) 75%), repeating-conic-gradient(from 7deg at 50% 50%, rgba(255,255,255,0.35) 0deg 0.8deg, transparent 0.8deg 22.5deg), repeating-radial-gradient(circle at 50% 50%, transparent 0 60px, rgba(255,255,255,0.25) 60px 62px); }
   #waffenSlots { position: absolute; right: 20px; bottom: 96px; text-align: right; font-size: 14px; text-shadow: 0 1px 3px #000; opacity: 0.85; }
   #waffenSlots span { background: #0007; padding: 3px 8px; border-radius: 6px; margin-left: 4px; }
   #waffenSlots span.an { background: #ffd16655; outline: 1px solid #ffd166; }
@@ -182,6 +184,7 @@
   <div id="nachrichten"></div>
   <div id="grosstext"></div>
   <div id="tasche" class="weg"></div>
+  <div id="netzOverlay"></div>
   <div id="waffenSlots"></div>
   <div id="lootFenster" class="weg">
     <div><h2>🎒 Dein Rucksack <span id="lfPlatz"></span></h2><div id="lfInv" class="slots"></div></div>
@@ -375,7 +378,7 @@ const AUFTRAEGE = {
     { n: 'Verbandszeug', txt: 'Ich brauche 4 🔌 Kabel für neue Verbandskästen.', art: 'abgeben', was: 'kabel', ziel: 4, lohn: { marken: 20, medkit: 2 } },
     { n: 'Lebend zurück', txt: 'Komm 2-mal lebend mit dem Aufzug zurück.', art: 'fliehen', ziel: 2, lohn: { marken: 40 }, frei: 'Sanitätstasche' },
     { n: 'Gute Freunde', txt: 'Bring einen freundlichen Raider 🤝 mit zum Aufzug (E drücken, dann zusammen fliehen).', art: 'begleiter', ziel: 1, lohn: { marken: 60, chip: 2 } },
-    { n: 'Mücken-Stiche', txt: 'Zerstöre 8 Mücken. Ihre Stiche jucken so!', art: 'kill', was: 'muecke', ziel: 8, lohn: { marken: 60, medkit: 2 } },
+    { n: 'Netz-Entwirrung', txt: 'Zerstöre 4 Fädler. Ich muss sonst ständig Leute aus Spinnennetzen schneiden!', art: 'kill', was: 'faedler', ziel: 4, lohn: { marken: 60, medkit: 2 } },
     { n: 'Wächter-Medizin', txt: 'Besiege einen Wächter! Sein Kern hilft mir bei der Medizin.', art: 'kill', was: 'waechter', ziel: 1, lohn: { marken: 120 }, frei: 'Schwere Panzerweste' },
     { n: 'Stachel-Entfernung', txt: 'Zerstöre 4 Stachler. Ich hab genug Stacheln aus Leuten gezogen!', art: 'kill', was: 'stachler', ziel: 4, lohn: { marken: 90, spritze: 2 } },
   ],
@@ -504,6 +507,7 @@ const SND = {
   fragen(d) { const v = leise(d) * 0.08; if (v > 0.005) { ton('square', 500, 700, 0.12, v); ton('square', 700, 900, 0.12, v, 0.15); } },
   funk(d) { const v = leise(d) * 0.07; if (v > 0.005) for (let k = 0; k < 3; k++) ton('sine', 1300, 1250, 0.06, v, k * 0.09); },
   wurf() { rauschen(0.15, 'bandpass', 900, 0.15, 400); },
+  netz(d) { const v = leise(d) * 0.3; if (v > 0.01) rauschen(0.3, 'bandpass', 2500, v, 600); },
   rassel(d) { const v = leise(d) * 0.2; if (v > 0.01) for (let k = 0; k < 6; k++) ton('square', 1400 + k * 90, 1300, 0.03, v, k * 0.1); },
   buddeln(d) { const v = leise(d) * 0.3; if (v > 0.01) rauschen(0.5, 'lowpass', 300, v, 80); },
   leer() { ton('square', 1200, 1100, 0.04, 0.05); },
@@ -2900,7 +2904,7 @@ const TYPEN = {
   kugel:   { n: 'Kugelblitz', hp: 40,  r: 0.8, h: 1.4, sicht: 30, beute: 'wrack_kugel', gross: 1.2, farbe: 0x8a8f96 },
   pfeifer: { n: 'Pfeifer',    hp: 25,  r: 0.6, h: 0.6, sicht: 48, beute: 'wrack_pfeifer', fliegt: true, gross: 0.7, farbe: 0xd0c8b0 },
   brummer: { n: 'Brummer',    hp: 280, r: 2.1, h: 2.6, sicht: 60, beute: 'wrack_brummer', boss: true, gross: 2, farbe: 0x6a5a3a },
-  muecke:  { n: 'Mücke',      hp: 12,  r: 0.3, h: 0.4, sicht: 30, beute: 'wrack_muecke', fliegt: true, gross: 0.4, farbe: 0x4a4a40 },
+  faedler: { n: 'Fädler',     hp: 80,  r: 1.0, h: 1.4, sicht: 36, beute: 'wrack_faedler', gross: 1.1, farbe: 0x5a5a6a },
   stelzer: { n: 'Stelzer',    hp: 160, r: 1.2, h: 5.5, sicht: 90, beute: 'wrack_stelzer', gross: 1.5, farbe: 0x7a8a9a },
   schlucker:{ n: 'Schlucker', hp: 90,  r: 1.1, h: 1.8, sicht: 32, beute: 'wrack_schlucker', gross: 1.3, farbe: 0x4a7a5a },
   stachler: { n: 'Stachler',  hp: 110, r: 1.0, h: 1.7, sicht: 34, beute: 'wrack_stachler', gross: 1.2, farbe: 0x7a6a4a },
@@ -2914,7 +2918,7 @@ const LEXIKON = [
   ['kugel', '💣', 'Rollt auf dich zu, blinkt und explodiert.', 'Früh abschießen – seine Explosion trifft auch andere Roboter!'],
   ['pfeifer', '📢', 'Kleiner Späher. Schießt nicht, aber seine Sirene ruft alle Roboter herbei.', 'Sofort abschießen, bevor er pfeift!'],
   ['brummer', '🛡️', 'Mörser-Panzer. Seine Granaten fliegen im Bogen – roter Kreis = Einschlag!', 'Vorne gepanzert. Schieß auf den grünen Reaktor hinten! Ohne Rohr rammt er dich.'],
-  ['muecke', '🦟', 'Kommt im Schwarm zu fünft. Kreist um dich und sticht immer wieder zu.', 'Mit dem Donnerrohr erwischst du mehrere auf einmal!'],
+  ['faedler', '🕸️', 'Spinnen-Roboter. Hält Abstand und schießt klebrige Netze – dann bist du 3 Sekunden langsam und kannst nicht springen!', 'Weiß-leuchtendes Netz kommt? Ausweichen! Klebst du fest: Leertaste hämmern. Schwachstelle: die leuchtende Spinndrüse hinten.'],
   ['stelzer', '🕷️', 'Riesiger Scharfschütze auf vier Stelzen. Zielt lange mit einem blauen Strahl.', 'Wenn der blaue Strahl kommt: zur Seite rennen! Er zielt langsam hinterher. 2 Stelzen ab = er fällt um.'],
   ['schlucker', '🟢', 'Frisst Kisten und Wracks leer und läuft vor dir weg. Ganz harmlos.', 'Schnapp ihn! In seinem Bauch ist alles, was er gefressen hat.'],
   ['stachler', '🦔', 'Plustert sich auf (es rasselt!) und schießt dann 5 Stacheln wie einen Fächer.', 'Wenn es rasselt: zur Seite! Die Lücken zwischen den Stacheln sind deine Chance.'],
@@ -3064,7 +3068,7 @@ function teilTreffer(e, t, dmg, punkt) {
   const n = e.teile.filter(x => x.name === t.name && x.kaputt).length;
   nachricht(`🦿 ${e.T.n}: ${t.name} abgeschossen!`, '#ffd166');
   const tot = () => { e.hp = 0; roboterFaellt(e); };
-  if (e.typ === 'krabbler') { e.humpelt = n >= 2; if (n >= 4) tot(); }
+  if (e.typ === 'krabbler' || e.typ === 'faedler') { e.humpelt = n >= 2; if (n >= (e.typ === 'faedler' ? 5 : 4)) tot(); }
   if (e.typ === 'drohne') { e.trudelt = true; if (n >= 2) tot(); }
   if (e.typ === 'stelzer') { e.wackelig = true; if (n >= 2) tot(); }
   if (e.typ === 'waechter') { if (t.name === 'Bein') { e.kniet = true; if (n >= 2) tot(); } }
@@ -3085,7 +3089,7 @@ function schildTreffer(e, dmg, punkt) {
 let roboZaehler = 0; const roboMap = new Map(), raiderMap = new Map(); let raiderZaehler = 0;
 function baueRoboter(typ, x, z, id) {
   const T = TYPEN[typ];
-  const e = { typ, T, hp: T.hp, pos: new V3(x, T.fliegt ? (({ pfeifer: 12, muecke: 6 })[typ] || 8) : 0, z), heim: new V3(x, 0, z), yaw: Math.random() * 6.28,
+  const e = { typ, T, hp: T.hp, pos: new V3(x, T.fliegt ? (typ === 'pfeifer' ? 12 : 8) : 0, z), heim: new V3(x, 0, z), yaw: Math.random() * 6.28,
     wach: false, sieht: false, sichtT: Math.random() * 0.4, verloren: 0, zuletzt: new V3(), ziel: null, warte: 0,
     cd: R(0.8, 2), salve: 0, salveT: 0, laden: 0, anim: Math.random() * 10, phase: Math.random() * 6, blitz: 0, haengt: 0, umweg: 0, umwegDir: 1, tempo: 0,
     meshes: [], beine: [], sterbend: 0, vy: 0, sprung: null, wackel: 0, dreh: 1 };
@@ -3244,15 +3248,24 @@ function baueRoboter(typ, x, z, id) {
     e.auspuff = [v(-0.75, 2.35, 1.3), v(0.75, 2.35, 1.3)];
     e.rohrRueck = 0;
   }
-  if (typ === 'muecke') {
-    kug(k, 0.14, 0.12, 0.22, km, 0, 0, 0);
-    kug(k, 0.11, 0.1, 0.15, roboWarn, 0, 0.01, 0.2);
-    kug(k, 0.055, 0.055, 0.055, auge, 0, 0.03, -0.2, true);
-    zyl(k, 0.002, 0.03, 0.22, roboDunkel, 0, -0.02, -0.33, -Math.PI / 2);
-    const flMat = new THREE.MeshStandardMaterial({ color: 0xc8d8e0, transparent: true, opacity: 0.45, metalness: 0.3, roughness: 0.2, side: THREE.DoubleSide });
-    e.fluegel = [-1, 1].map(s => { const p = new THREE.Group(); p.position.set(s * 0.08, 0.09, 0); k.add(p); box(p, 0.32, 0.01, 0.12, flMat, s * 0.16, 0, 0); p.userData.s = s; return p; });
-    const hit = reg(new THREE.Mesh(kugelGeo, km)); hit.scale.setScalar(0.42); hit.visible = false; k.add(hit);
-    e.sturz = 0; e.orbit = Math.random() * 6.28;
+  if (typ === 'faedler') {
+    kug(k, 0.55, 0.38, 0.6, km, 0, 0.85, 0);
+    kug(k, 0.32, 0.28, 0.32, roboDunkel, 0, 0.88, -0.7);
+    for (const [ax, ay] of [[-0.12, 0.98], [0.12, 0.98], [-0.2, 0.9], [0.2, 0.9]]) kug(k, 0.06, 0.06, 0.06, auge, ax, ay, -0.98, true);
+    for (const s of [-1, 1]) { const z = box(k, 0.05, 0.05, 0.3, roboDunkel, s * 0.1, 0.72, -1.02); z.rotation.y = s * 0.3; }
+    kug(k, 0.7, 0.6, 0.85, km, 0, 1.15, 0.95);
+    for (let n = 0; n < 3; n++) box(k, 1.0 - n * 0.15, 0.06, 0.1, roboWarn, 0, 1.55 - n * 0.05, 0.6 + n * 0.35);
+    e.druesenMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(0xe8e8ff).multiplyScalar(2.5) });
+    kug(k, 0.28, 0.28, 0.2, e.druesenMat, 0, 1.0, 1.75, true);
+    e.duese = v(0, 0.9, -1.0);
+    for (const s of [-1, 1]) for (let n = 0; n < 4; n++) {
+      const zi = -0.45 + n * 0.3, hip = new THREE.Group(); hip.position.set(s * 0.45, 0.9, zi); k.add(hip);
+      gl(hip, v(0, 0, 0), v(s * 0.75, 0.45, (n - 1.5) * 0.25), 0.05, roboDunkel);
+      const knie = new THREE.Group(); knie.position.set(s * 0.75, 0.45, (n - 1.5) * 0.25); hip.add(knie);
+      gl(knie, v(0, 0, 0), v(s * 0.45, -1.3, (n - 1.5) * 0.2), 0.04, km);
+      e.beine.push({ hip, knie, seite: s, off: (n % 2 ? Math.PI : 0) + (s > 0 ? Math.PI : 0) });
+    }
+    e.netzCd = R(1, 3); e.laden = 0;
   }
   if (typ === 'stelzer') {
     e.kabine = new THREE.Group(); e.kabine.position.y = 4.6; k.add(e.kabine);
@@ -3345,6 +3358,7 @@ function baueRoboter(typ, x, z, id) {
   }
   // Abschießbare Teile
   if (typ === 'krabbler') for (const b of e.beine) teilAnlegen(e, b.hip, 22, 'Bein');
+  if (typ === 'faedler') for (const b of e.beine) teilAnlegen(e, b.hip, 14, 'Bein');
   if (typ === 'drohne') for (const r of e.rotoren) teilAnlegen(e, r, 14, 'Rotor', e.meshes.filter(m => m.parent === k && Math.hypot(m.position.x - r.position.x, m.position.z - r.position.z) < 0.3));
   if (typ === 'waechter') { for (const kg of e.kanonenG) teilAnlegen(e, kg.parent, 110, 'Kanone'); for (const b of e.beine) teilAnlegen(e, b.hip, 160, 'Bein'); }
   if (typ === 'stelzer') for (const b of e.beine) teilAnlegen(e, b.hip, 45, 'Stelze');
@@ -3357,7 +3371,7 @@ function baueRoboter(typ, x, z, id) {
 }
 function augePos(e, out = new V3()) {
   out.copy(e.pos);
-  out.y += e.T.fliegt ? 0 : ({ krabbler: 1.0, waechter: 4.0, kugel: 1.6, brummer: 2.2, stelzer: 4.6, schlucker: 2.0, stachler: 1.1, schildwall: 2.7, wuehler: 0.6 })[e.typ];
+  out.y += e.T.fliegt ? 0 : ({ faedler: 0.95, krabbler: 1.0, waechter: 4.0, kugel: 1.6, brummer: 2.2, stelzer: 4.6, schlucker: 2.0, stachler: 1.1, schildwall: 2.7, wuehler: 0.6 })[e.typ];
   return out;
 }
 function wecken(e, laut = true, obj = P) {
@@ -3505,7 +3519,7 @@ function roboterUpdate(dt) {
     if (e.typ === 'kugel') kugelUpdate(e, dt, dist, lebt);
     if (e.typ === 'pfeifer') pfeiferUpdate(e, dt, dist, dx, dz, lebt);
     if (e.typ === 'brummer') brummerUpdate(e, dt, dist, dx, dz, lebt);
-    if (e.typ === 'muecke') mueckeUpdate(e, dt, dist, lebt);
+    if (e.typ === 'faedler') faedlerUpdate(e, dt, dist, dx, dz, lebt);
     if (e.typ === 'stelzer') stelzerUpdate(e, dt, dist, dx, dz, lebt);
     if (e.typ === 'schlucker') schluckerUpdate(e, dt, dist, dx, dz);
     if (e.typ === 'stachler') stachlerUpdate(e, dt, dist, dx, dz, lebt);
@@ -3822,29 +3836,36 @@ function wumms(p, radius, schaden, quelle) {
     if (d < radius) raiderTreffer(r, Math.round(schaden * (1 - d / radius * 0.6)), quelle);
   }
 }
-function mueckeUpdate(e, dt, dist, lebt) {
-  for (const f of e.fluegel) f.rotation.z = f.userData.s * Math.sin(e.anim * 70) * 0.6;
-  if (e.wach && e.schwarm) for (const m of e.schwarm) if (!m.wach && !m.sterbend) wecken(m, false, e.zielObj || P);
-  let tx, ty, tz, sp;
-  if (e.wach && lebt) {
-    e.cd -= dt;
-    if (e.sturz > 0) {
-      e.sturz -= dt; tx = ZP.x; ty = ZP.y + 1.2; tz = ZP.z; sp = 13;
-      if (Math.hypot(e.pos.x - ZP.x, e.pos.y - ty, e.pos.z - ZP.z) < 0.9) { zielSchaden(e, 4, e.pos); SND.biss(); e.sturz = 0; e.cd = R(1.5, 3); }
-    } else {
-      e.orbit += dt * 2.2;
-      tx = ZP.x + Math.cos(e.orbit) * 5; tz = ZP.z + Math.sin(e.orbit) * 5; ty = ZP.y + 2.5 + Math.sin(e.anim * 3) * 0.8; sp = 9;
-      if (e.cd <= 0 && e.sieht) { e.sturz = 0.8; SND.summ(e.distP); }
-    }
-  } else {
-    e.orbit += dt * 1.2;
-    tx = e.heim.x + Math.cos(e.orbit) * 3; tz = e.heim.z + Math.sin(e.orbit) * 3; ty = 5 + Math.sin(e.anim * 2) * 0.7; sp = 4;
+function faedlerUpdate(e, dt, dist, dx, dz, lebt) {
+  const zu = Math.atan2(-dx, -dz), tf = e.humpelt ? 0.5 : 1;
+  e.cd -= dt; e.netzCd -= dt;
+  e.druesenMat.color.setHex(0xe8e8ff).multiplyScalar(2 + Math.sin(e.anim * 4) * 0.6 + (e.laden > 0 ? 3 : 0));
+  if (e.wach) {
+    if (e.laden > 0) {   // kurz zielen, dann Netz
+      e.laden -= dt; e.tempo = 0; e.yaw = drehZu(e.yaw, zu, 4 * dt);
+      if (e.laden <= 0 && lebt) {
+        e.k.localToWorld(_c.copy(e.duese));
+        feuer(_c.clone(), _brust, 17, 4, 0xf0f0ff, 0.3, 0.02);
+        geschosse[geschosse.length - 1].netz = true; SND.netz(e.distP);
+      }
+    } else if (!e.sieht) laufen(e, e.zuletzt.x, e.zuletzt.z, 4.5 * tf, dt);
+    else if (dist > 18) { angriffsPunkt(e, 14, 0.8, _ap); laufen(e, _ap.x, _ap.z, 4.5 * tf, dt); }
+    else if (dist < 2.6) { e.tempo = 0; e.yaw = drehZu(e.yaw, zu, 5 * dt); if (lebt && e.cd <= 0) { e.cd = 1.2; SND.biss(); zielSchaden(e, 10, e.pos); } }
+    else if (dist < 7) laufen(e, e.pos.x - dx / dist * 6, e.pos.z - dz / dist * 6, 4 * tf, dt);
+    else { const sx = -dz / dist * (e.flankSeite || 1), sz = dx / dist * (e.flankSeite || 1); laufen(e, e.pos.x + sx * 3, e.pos.z + sz * 3, 2.6 * tf, dt); if (Math.random() < dt * 0.4) e.flankSeite = -(e.flankSeite || 1); }
+    if (e.laden <= 0) e.yaw = drehZu(e.yaw, zu, 3 * dt);
+    if (lebt && e.sieht && e.laden <= 0 && e.netzCd <= 0 && dist > 4 && dist < 26) { e.laden = 0.45; e.netzCd = R(5, 7); }
+  } else herumlaufen(e, dt, 15, 1.6);
+  const sp = Math.min(1, e.tempo / 3);
+  e.phase += dt * (2.5 + e.tempo * 3);
+  for (const b of e.beine) {
+    const ph = e.phase + b.off;
+    b.hip.rotation.y = Math.sin(ph) * 0.35 * sp * b.seite;
+    b.hip.rotation.z = b.seite * Math.max(0, Math.cos(ph)) * 0.3 * sp;
   }
-  _a.set(tx - e.pos.x, ty - e.pos.y, tz - e.pos.z); const d = _a.length();
-  if (d > 0.05) { e.pos.addScaledVector(_a, Math.min(sp * dt, d) / d); e.yaw = drehZu(e.yaw, Math.atan2(-_a.x, -_a.z), 8 * dt); }
-  aufloesen(e.pos, 0.3, e.pos.y - 0.2, 0.4);
-  e.pos.y = Math.max(0.5, e.pos.y);
-  e.k.rotation.x = e.sturz > 0 ? -0.5 : 0;
+  e.k.position.y = Math.abs(Math.sin(e.phase * 2)) * 0.04 * sp;
+  e.k.rotation.x = e.laden > 0 ? -0.2 : 0;
+  if (e.humpelt) e.k.rotation.z = 0.15;
 }
 function stelzerUpdate(e, dt, dist, dx, dz, lebt) {
   const zu = Math.atan2(-dx, -dz);
@@ -4070,7 +4091,7 @@ function sterbeUpdate(e, dt) {
     if (e.schildMat) e.schildMat.opacity = Math.random() < 0.5 ? 0 : 0.4 * (1 - q);
     if (Math.random() < dt * 6) explosionKlein(e.k.localToWorld(_c.set(R(-0.6, 0.6), R(0.8, 1.8), R(-0.6, 0.6))));
     if (t > 1.0) roboterExplodiert(e);
-  } else if (e.typ === 'krabbler') {
+  } else if (e.typ === 'krabbler' || e.typ === 'faedler') {
     const q = Math.min(1, t / 0.4);
     e.k.rotation.z = q * Math.PI * e.dreh; e.k.position.y = Math.sin(q * Math.PI) * 0.9 + q * 1.6;
     for (const b of e.beine) { b.knie.rotation.z = -b.seite * (0.6 + Math.sin(t * 30) * 0.2); b.hip.rotation.y = Math.sin(t * 25 + b.off) * 0.3; }
@@ -4097,11 +4118,11 @@ function geschosseUpdate(dt) {
     g.pos.addScaledVector(g.v, dt); g.m.position.copy(g.pos);
     let weg = g.t <= 0 || g.pos.y < 0;
     const py = Math.max(P.pos.y + 0.3, Math.min(P.pos.y + 1.7, g.pos.y));
-    if (!weg && P.hp > 0 && !raid.flucht && Math.hypot(g.pos.x - P.pos.x, g.pos.y - py, g.pos.z - P.pos.z) < 0.55) { if (!g.kosmetisch) verletzt(g.schaden, g.von); weg = true; }
+    if (!weg && P.hp > 0 && !raid.flucht && Math.hypot(g.pos.x - P.pos.x, g.pos.y - py, g.pos.z - P.pos.z) < (g.netz ? 0.9 : 0.55)) { if (!g.kosmetisch) { verletzt(g.schaden, g.von); if (g.netz) festkleben(); } weg = true; }
     if (!weg && istHost()) for (const m of NZ.spieler.values()) {
       if (!m.imRaid || m.tot || Math.abs(g.pos.x - m.pos.x) > 1 || Math.abs(g.pos.z - m.pos.z) > 1) continue;
       const my = Math.max(m.pos.y + 0.3, Math.min(m.pos.y + 1.7, g.pos.y));
-      if (Math.hypot(g.pos.x - m.pos.x, g.pos.y - my, g.pos.z - m.pos.z) < 0.55) { netzSchaden(m, g.schaden, g.von); weg = true; break; }
+      if (Math.hypot(g.pos.x - m.pos.x, g.pos.y - my, g.pos.z - m.pos.z) < (g.netz ? 0.9 : 0.55)) { netzSchaden(m, g.schaden, g.von, g.netz); weg = true; break; }
     }
     if (!weg) for (const r of raider) {
       if (r.tot) continue;
@@ -4136,7 +4157,7 @@ function roboterFaellt(e, still = false, quelle = null) {
   if (istHost()) netzAnAlle({ t: 'tot', id: e.id, typ: e.typ, k: quelle && quelle.netz ? quelle.id : quelle && quelle.F ? 'ki' : 'host' });
   if (still || istGast()) return;
   if (quelle && quelle.F) {
-    if (quelle.freund && Math.hypot(e.pos.x - P.pos.x, e.pos.z - P.pos.z) < 50) nachricht(`🤝 ${quelle.name} hat ${e.typ === 'muecke' ? 'eine' : 'einen'} ${e.T.n} zerstört!`, '#9aff9a');
+    if (quelle.freund && Math.hypot(e.pos.x - P.pos.x, e.pos.z - P.pos.z) < 50) nachricht(`🤝 ${quelle.name} hat einen ${e.T.n} zerstört!`, '#9aff9a');
     SND.boom(e.pos.distanceTo(P.pos) + 20); return;
   }
   save.stats.robos++; raid.robos++;
@@ -4172,7 +4193,7 @@ const TABELLEN = {
   wrack_kugel:    { n: [1, 2], tab: [['schrott', 35], ['batterie', 35], ['oel', 15], ['kabel', 15]], dauer: 0.8, name: 'Kugelblitz-Wrack' },
   wrack_pfeifer:  { n: [1, 2], tab: [['chip', 50], ['kabel', 30], ['linse', 20]], dauer: 0.6, name: 'Pfeifer-Wrack' },
   raider:         { n: [2, 4], tab: [['medkit', 20], ['batterie', 15], ['chip', 12], ['kabel', 15], ['m_leicht', 12], ['m_mittel', 12], ['m_schrot', 8], ['handgranate', 6], ['spritze', 6], ['uhr', 3]], dauer: 1.2, name: 'Raider-Rucksack' },
-  wrack_muecke:   { n: [1, 1], tab: [['kabel', 50], ['chip', 35], ['linse', 15]], dauer: 0.4, name: 'Mücken-Wrack' },
+  wrack_faedler:  { n: [2, 3], tab: [['stoff', 40], ['kabel', 25], ['chip', 15], ['linse', 10], ['spritze', 10]], dauer: 0.9, name: 'Fädler-Wrack' },
   wrack_stelzer:  { fest: [['kern', 1], ['chip', 2], ['batterie', 2], ['schrott', 2], ['linse', 2]], dauer: 1.5, name: 'Stelzer-Wrack' },
   wrack_schlucker:{ fest: [['schrott', 3], ['batterie', 1]], dauer: 1.2, name: 'Schlucker-Bauch' },
   wrack_brummer:  { fest: [['kern', 1], ['batterie', 3], ['schrott', 4], ['chip', 1], ['oel', 1], ['m_granate', 3]], dauer: 1.8, name: 'Brummer-Wrack' },
@@ -4243,7 +4264,7 @@ addEventListener('keydown', e => {
   if (e.code === 'Digit2') waffeWechseln(P.slots[1]);
   if (e.code === 'KeyQ') waffeWechseln(P.slots.find(w => w !== P.waffe));
   if (e.code === 'KeyM') karte.classList.toggle('gross');
-  if (e.code === 'Space') e.preventDefault();
+  if (e.code === 'Space') { e.preventDefault(); if (P.netzT > 0 && !e.repeat) { P.netzT -= 0.35; SND.klack(); } }
 });
 addEventListener('keyup', e => { tasten[e.code] = false; });
 addEventListener('mousedown', e => {
@@ -4272,6 +4293,11 @@ function sperren() { try { const r = renderer.domElement.requestPointerLock(); i
 $('weiterKnopf').onclick = () => { audio(); sperren(); };
 $('abbrechenKnopf').onclick = () => { $('pause').classList.add('weg'); raidEnde(false, 'Du hast den Raid abgebrochen.'); };
 
+function festkleben() {
+  if (P.tot || raid.flucht) return;
+  if (!(P.netzT > 0)) nachricht('🕸️ Du klebst fest! Hämmer auf die Leertaste!', '#e8e8ff');
+  P.netzT = 3; SND.netz(0);
+}
 function heilen() {
   if (P.tot || raid.flucht) return;
   if (P.heilCd > 0 || !(P.inv.medkit > 0)) { if (!(P.inv.medkit > 0)) nachricht('Kein Verbandskasten dabei!', '#ff7a7a'); return; }
@@ -4595,15 +4621,16 @@ function spielerUpdate(dt) {
   const mx = gesperrtInput ? 0 : (tasten.KeyD ? 1 : 0) - (tasten.KeyA ? 1 : 0), mz = gesperrtInput ? 0 : (tasten.KeyW ? 1 : 0) - (tasten.KeyS ? 1 : 0);
   const nass = imWasser();
   P.rennt = (tasten.ShiftLeft || tasten.ShiftRight) && mz > 0 && !P.zielen && !P.suche && !gesperrtInput;
+  if (P.netzT > 0) P.rennt = false;
   if (P.rennt) P.schleicht = false;
-  const tempo = (P.suche ? 0 : P.zielen || P.schleicht ? 2.8 : P.rennt ? 8 : 5) * (nass ? 0.6 : 1) * (save.kauf.stiefel ? 1.15 : 1) * (P.adrenalin > 0 ? 1.3 : 1);
+  const tempo = (P.suche ? 0 : P.zielen || P.schleicht ? 2.8 : P.rennt ? 8 : 5) * (nass ? 0.6 : 1) * (save.kauf.stiefel ? 1.15 : 1) * (P.adrenalin > 0 ? 1.3 : 1) * (P.netzT > 0 ? 0.35 : 1);
   let vx = vorne.x * mz + rechts.x * mx, vz = vorne.z * mz + rechts.z * mx; const l = Math.hypot(vx, vz);
   if (l > 0) { vx = vx / l * tempo; vz = vz / l * tempo; } else { vx = 0; vz = 0; }
   if (!raid.flucht && raid.ankunft >= 4.2) {
     P.pos.x += vx * dt; P.pos.z += vz * dt;
     aufloesen(P.pos, 0.4, P.pos.y, 1.8);
     const g = bodenHoehe(P.pos.x, P.pos.z, P.pos.y, 0.4);
-    if (tasten.Space && P.amBoden && !gesperrtInput) { P.vy = 8.7; P.amBoden = false; }
+    if (tasten.Space && P.amBoden && !gesperrtInput && !(P.netzT > 0)) { P.vy = 8.7; P.amBoden = false; }
     const warLuft = !P.amBoden, fallTempo = P.vy;
     P.vy -= 22 * dt; P.pos.y += P.vy * dt;
     if (P.pos.y <= g) {
@@ -4624,6 +4651,8 @@ function spielerUpdate(dt) {
 
   P.cd -= dt; P.heilCd -= dt; P.wurfCd -= dt; P.munWarnT -= dt; P.rueckstoss = Math.max(0, P.rueckstoss - dt * 2);
   raid.markiertT -= dt;
+  if (P.netzT > 0) P.netzT -= dt;
+  $('netzOverlay').style.opacity = P.netzT > 0 ? Math.min(1, P.netzT) : 0;
   if (P.adrenalin > 0) { P.adrenalin -= dt; if (P.adrenalin <= 0) nachricht('💉 Adrenalin ist vorbei.', '#bbb'); }
   if (P.laden > 0) { P.laden -= dt; if (P.laden <= 0) { const n = Math.min(W.mag - P.munition, P.inv[W.mun] || 0); P.munition += n; P.inv[W.mun] -= n; } }
   const will = !gesperrtInput && !P.rennt && (W.auto ? maus : klick);
@@ -5353,9 +5382,9 @@ function mitspielerUpdate(dt) {
   }
 }
 // Schaden für einen Gast (nur der Gastgeber ruft das auf)
-function netzSchaden(m, n, von) {
+function netzSchaden(m, n, von, klebt = false) {
   if (!m || m.tot || !(n > 0)) return;
-  m.hp -= n; netzAn(m.id, { t: 'schaden', n: Math.round(n), v: von ? [r1(von.x), r1(von.z)] : null });
+  m.hp -= n; netzAn(m.id, { t: 'schaden', n: Math.round(n), v: von ? [r1(von.x), r1(von.z)] : null, netz: klebt ? 1 : 0 });
 }
 function netzSchuss(a, b, w) {
   const n = { t: 'schuss', a: [r1(a.x), r1(a.y), r1(a.z)], b: [r1(b.x), r1(b.y), r1(b.z)], w };
@@ -5499,7 +5528,7 @@ function gastEmpfang(d) {
   else if (d.t === 'neuRaider') { for (const l of d.l || []) raiderAusDaten(l); }
   else if (d.t === 'raiderWeg') { const r = raiderMap.get(d.id); if (r) { scene.remove(r.F.root); raiderMeshes = raiderMeshes.filter(m => m.userData.raider !== r); raider.splice(raider.indexOf(r), 1); raiderMap.delete(r.id); } }
   else if (d.t === 'raiderTot') { const r = raiderMap.get(d.id); if (r && !r.tot) raiderStirbt(r, null); }
-  else if (d.t === 'schaden') { const v = Array.isArray(d.v) ? { x: zahl(d.v[0], -400, 400), z: zahl(d.v[1], -400, 400) } : null; verletzt(zahl(d.n, 0, 200), v); }
+  else if (d.t === 'schaden') { const v = Array.isArray(d.v) ? { x: zahl(d.v[0], -400, 400), z: zahl(d.v[1], -400, 400) } : null; verletzt(zahl(d.n, 0, 200), v); if (d.netz) festkleben(); }
   else if (d.t === 'bandit') { save.stats.banditen = (save.stats.banditen || 0) + 1; auftragMelden('bandit'); nachricht('☠ Bandit besiegt!', '#ffb060'); }
   else if (d.t === 'schuss' && Array.isArray(d.a) && Array.isArray(d.b)) schussZeigen(d);
   else if (d.t === 'mark') markeEmpfangen(d);
@@ -5645,7 +5674,7 @@ function raidStart(netzDaten = null) {
   P.pos.set(s.x, -2.6, s.z); P.sicher.set(s.x, 0, s.z); P.vy = 0; P.yaw = s.yaw; P.pitch = -0.1; P.tot = 0; P.rotBlitz = 0; P.amBoden = true;
   P.maxHp = LEBEN[save.weste]; P.hp = P.maxHp;
   P.platz = RUCKSACK_PLATZ[save.rucksack];
-  P.laden = 0; P.cd = 0; P.suche = null; P.loot = null; P.schleicht = false; raid.markiertT = 0; P.adrenalin = 0; P.wurfCd = 0; P.munWarnT = 0;
+  P.laden = 0; P.cd = 0; P.suche = null; P.loot = null; P.schleicht = false; P.netzT = 0; raid.markiertT = 0; P.adrenalin = 0; P.wurfCd = 0; P.munWarnT = 0;
   $('lootFenster').classList.add('weg');
   for (const w of wuerfe) scene.remove(w.m); wuerfe.length = 0;
   P.inv = {};
@@ -5688,12 +5717,7 @@ function raidStart(netzDaten = null) {
     const p = platz(3, zoneOk('brummer'));
     if (p) baueRoboter('brummer', p[0], p[1]);
   }
-  for (let k = 0; k < 6; k++) {
-    const p = platz(1); if (!p) continue;
-    const schwarm = [];
-    for (let n = 0; n < 5; n++) schwarm.push(baueRoboter('muecke', p[0] + R(-3, 3), p[1] + R(-3, 3)));
-    for (const m of schwarm) m.schwarm = schwarm;
-  }
+  for (let k = 0; k < 14; k++) { const p = platz(1.3); if (p) baueRoboter('faedler', p[0], p[1]); }
   for (let k = 0; k < 5; k++) {
     const p = platz(2.5, zoneOk('stelzer'));
     if (p) baueRoboter('stelzer', p[0], p[1]);
