@@ -94,6 +94,14 @@
   .punkt { position: absolute; top: -6px; right: -6px; background: #ff5a3c; color: #fff; border-radius: 50%; width: 20px; height: 20px; font-size: 13px; line-height: 20px; text-align: center; }
   #bkHover { position: fixed; pointer-events: none; background: #000c; padding: 5px 11px; border-radius: 8px; font-weight: bold; transform: translate(16px, 12px); z-index: 11; }
   h3.gruppe { margin: 12px 0 4px; font-size: 15px; color: #b9c2a0; }
+  .wk { position: relative; border-radius: 10px; overflow: hidden; border: 2px solid #ffffff22; }
+  .wk svg { display: block; width: 100%; height: auto; }
+  .pin { position: absolute; transform: translate(-50%, -92%); text-align: center; }
+  .pin .nadel { font-size: 26px; filter: drop-shadow(0 2px 2px #000); }
+  .pin .pinName { font-size: 12px; font-weight: bold; background: #000b; padding: 1px 6px; border-radius: 6px; white-space: nowrap; }
+  .pin.an .pinName { background: #ffd166; color: #222; }
+  .pin .pinKnoepfe { white-space: nowrap; }
+  .pin .pinKnoepfe button { margin: 2px 1px; padding: 3px 7px; font-size: 14px; }
   #bunker .innen { max-width: 1100px; margin: 0 auto; }
   #bunker header { text-align: center; }
   #bunker header h1 { font: 900 64px 'Arial Black', Impact, sans-serif; letter-spacing: 8px; margin: 0;
@@ -163,7 +171,7 @@
   <canvas id="kompass" width="520" height="34"></canvas>
   <div id="timer">15:00</div>
   <div id="rucksackAnz">🎒 0/16</div>
-  <div id="hilfe">WASD laufen · Shift rennen · Leertaste springen<br>Maus zielen · Linksklick schießen · Rechtsklick zoomen<br>R nachladen · 1/2/Q Waffe wechseln · E durchsuchen<br>C schleichen · H heilen · F Spritze · G Granate · Tab Rucksack · M Karte</div>
+  <div id="hilfe">WASD laufen · Shift rennen · Leertaste springen<br>Maus zielen · Linksklick schießen · Rechtsklick zoomen<br>R nachladen · 1/2/Q Waffe wechseln · E durchsuchen<br>C schleichen · V markieren · L Lampe (nachts)<br>H heilen · F Spritze · G Granate · Tab Rucksack · M Karte</div>
   <div id="auftraege"></div>
   <canvas id="karte" width="400" height="400"></canvas>
   <div id="boss" class="weg"><span id="bossName">WÄCHTER</span><div id="bossBalken"><div id="bossFuell"></div></div></div>
@@ -213,6 +221,7 @@
   <div id="bkHover" class="weg"></div>
   <div id="bkPanel">
     <div id="reiter" class="reiter"></div>
+    <div class="feld" data-tab="karte"><h2>🗺️ Landkarte – wohin geht's?</h2><div id="weltkarte"></div></div>
     <div class="feld" data-tab="ausruestung"><h2>🎯 Ausrüstung</h2><div id="waffenWahl"></div><p class="steuerung" id="mitnahme"></p></div>
     <div class="feld" data-tab="haendler"><h2>🏪 <span id="haendlerTitel"></span> · <span class="marken" id="markenAnz"></span></h2><div id="haendlerBereich"></div></div>
     <div class="feld" data-tab="werkbank"><h2>🔧 Werkbank</h2><div id="werkbank"></div></div>
@@ -433,7 +442,7 @@ function auftraegeHud() {
 const RAID_ZEIT = 20 * 60;
 
 const SAVE_KEY = 'oberwelt-v1';
-const START = { lager: { schrott: 4, kabel: 4, batterie: 0, chip: 0, kern: 0, medkit: 2, m_leicht: 80, m_mittel: 30, m_schrot: 12, m_energie: 10 }, waffen: ['tacker'], waffe: 'tacker', waffe2: null, rucksack: 0, weste: 0, grafik: 'hoch', marken: 0,
+const START = { lager: { schrott: 4, kabel: 4, batterie: 0, chip: 0, kern: 0, medkit: 2, m_leicht: 80, m_mittel: 30, m_schrot: 12, m_energie: 10 }, waffen: ['tacker'], waffe: 'tacker', waffe2: null, rucksack: 0, weste: 0, grafik: 'hoch', marken: 0, karte: 'ny', nacht: false,
   quests: { ole: 0, mila: 0, jaro: 0 }, qfort: { ole: 0, mila: 0, jaro: 0 }, kauf: {},
   stats: { raids: 0, erfolg: 0, robos: 0, beste: 0 } };
 let save = laden();
@@ -488,6 +497,7 @@ const SND = {
     if (w === 'langarm') ton('sawtooth', 2400, 300, 0.12, 0.07);
   },
   klack() { ton('square', 300, 200, 0.05, 0.06); },
+  markieren() { ton('sine', 1200, 1700, 0.1, 0.08); ton('sine', 1700, 1700, 0.08, 0.06, 0.1); },
   fragen(d) { const v = leise(d) * 0.08; if (v > 0.005) { ton('square', 500, 700, 0.12, v); ton('square', 700, 900, 0.12, v, 0.15); } },
   funk(d) { const v = leise(d) * 0.07; if (v > 0.005) for (let k = 0; k < 3; k++) ton('sine', 1300, 1250, 0.06, v, k * 0.09); },
   wurf() { rauschen(0.15, 'bandpass', 900, 0.15, 400); },
@@ -666,13 +676,13 @@ function wind(mat, staerke, art) {
 const SONNE = new V3(0.45, 0.5, -0.6).normalize();
 const himmelMat = new THREE.ShaderMaterial({
   side: THREE.BackSide, depthWrite: false, fog: false,
-  uniforms: { sd: { value: SONNE }, uZeit },
+  uniforms: { sd: { value: SONNE }, uZeit, uHor: { value: new V3(0.80, 0.66, 0.52) }, uTop: { value: new V3(0.30, 0.45, 0.66) }, uNacht: { value: 0 } },
   vertexShader: 'varying vec3 vP; void main(){ vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-  fragmentShader: `varying vec3 vP; uniform vec3 sd; uniform float uZeit;
+  fragmentShader: `varying vec3 vP; uniform vec3 sd; uniform float uZeit; uniform vec3 uHor, uTop; uniform float uNacht;
     ${NOISE}
     void main(){
       vec3 d = normalize(vP); float h = d.y;
-      vec3 hor = vec3(0.80, 0.66, 0.52), top = vec3(0.30, 0.45, 0.66);
+      vec3 hor = uHor, top = uTop;
       vec3 c = mix(hor, top, smoothstep(0.0, 0.5, h));
       float s = max(dot(d, sd), 0.0);
       if (h > 0.0) {
@@ -682,7 +692,13 @@ const himmelMat = new THREE.ShaderMaterial({
         vec3 cc = mix(vec3(0.96, 0.88, 0.78), vec3(0.5, 0.46, 0.46), smoothstep(0.45, 1.0, cl)) + vec3(1.0, 0.7, 0.4) * pow(s, 6.0) * 0.6;
         c = mix(c, cc, cl * smoothstep(0.0, 0.18, h) * 0.9);
       }
-      c += vec3(1.0, 0.85, 0.55) * pow(s, 500.0) * 12.0 + vec3(1.0, 0.75, 0.4) * pow(s, 8.0) * 0.35;
+      c += (vec3(1.0, 0.85, 0.55) * pow(s, 500.0) * 12.0 + vec3(1.0, 0.75, 0.4) * pow(s, 8.0) * 0.35) * (1.0 - uNacht);
+      if (uNacht > 0.5) {   // Mond und Sterne
+        c *= 0.25;
+        c += vec3(0.85, 0.9, 1.0) * (smoothstep(0.9993, 0.9996, s) * 3.0 + pow(s, 60.0) * 0.25);
+        vec3 q = floor(d * 380.0); float st = fract(sin(dot(q, vec3(12.9898, 78.233, 37.719))) * 43758.5453);
+        c += vec3(0.9, 0.92, 1.0) * step(0.9975, st) * smoothstep(0.02, 0.2, h) * (0.6 + 0.4 * sin(uZeit * 3.0 + st * 50.0));
+      }
       gl_FragColor = vec4(pow(c, vec3(2.2)), 1.0);
     }`,
 });
@@ -1005,7 +1021,7 @@ function stat(geo, mat, x, y, z, sx = 1, sy = 1, sz = 1, rx = 0, ry = 0, rz = 0,
 }
 function allesZusammenbauen() {
   for (const e of eimer.values()) {
-    const m = new THREE.Mesh(mergeGeometries(e.geos, false), e.mat);
+    const m = new THREE.Mesh(mergeGeometries(e.geos, false), e.mat); m.userData.gemerged = true;
     m.castShadow = e.schatten; m.receiveShadow = true; m.matrixAutoUpdate = false; m.updateMatrix();
     scene.add(m);
     for (const g of e.geos) g.dispose();
@@ -1035,7 +1051,8 @@ function block(x, z, w, d, h, mat, bot = 0, schatten = true) { stat(boxGeo, mat,
 // ---------- NEW YORK: Wasser, Straßen, besondere Orte ----------
 const HUDSON = [-235, -185], EAST = [125, 175], BUCHT_Z = 262;
 const INSEL = { x0: -172, x1: -128, z0: 274, z1: 296 };
-function istWasser(x, z) {
+function istWasser(x, z) { return KARTEN[KARTE].wasser(x, z); }
+function nyWasser(x, z) {
   if (x > INSEL.x0 && x < INSEL.x1 && z > INSEL.z0 && z < INSEL.z1) return false;
   if (x > HUDSON[0] && x < HUDSON[1]) return true;
   if (x > EAST[0] && x < EAST[1]) return true;
@@ -1050,9 +1067,9 @@ const PARK = { x0: -75, x1: 5, z0: -180, z1: -28 };
 const BROADWAY = { ax: 30, az: 240, bx: -82, bz: -36 };
 const TIMES = { x: -35, z: 80 };
 const strassen = [];
-const AUSGAENGE = [{ x: -270, z: 175, n: 'Hafen-Aufzug' }, { x: -100, z: -291, n: 'Harlem-Aufzug' }, { x: 288, z: -200, n: 'Queens-Aufzug' },
+let AUSGAENGE = [{ x: -270, z: 175, n: 'Hafen-Aufzug' }, { x: -100, z: -291, n: 'Harlem-Aufzug' }, { x: 288, z: -200, n: 'Queens-Aufzug' },
   { x: 288, z: 150, n: 'Brooklyn-Aufzug' }, { x: -140, z: 289, n: 'Freiheits-Aufzug' }, { x: 77, z: 250, n: 'Battery-Aufzug' }];
-const STARTS = [{ x: -270, z: -100, yaw: -Math.PI / 2 }, { x: 60, z: -291, yaw: Math.PI }, { x: 288, z: -40, yaw: Math.PI / 2 },
+let STARTS = [{ x: -270, z: -100, yaw: -Math.PI / 2 }, { x: 60, z: -291, yaw: Math.PI }, { x: 288, z: -40, yaw: Math.PI / 2 },
   { x: 288, z: 262, yaw: Math.PI / 2 }, { x: -150, z: 250, yaw: 0 }, { x: 110, z: -150, yaw: 0 }];
 const nahBesonders = (x, z, r) => [...AUSGAENGE, ...STARTS].some(p => Math.hypot(p.x - x, p.z - z) < r);
 function broadwayAbstand(x, z) {
@@ -1322,7 +1339,29 @@ function brunnen(x, z) {
 
 // ---------- Die ganze Welt ----------
 // ---------- Zonen von New York ----------
-function zoneBei(x, z) {
+
+// ---------- Die Karten ----------
+let KARTE = 'ny';
+const KARTEN = {
+  ny: { n: 'New York', spitz: 'Der Rostapfel', icon: '🗽', lonlat: [-74, 40.7], seed: 20261128,
+    info: 'Zerstörte Wolkenkratzer, der überwucherte Central Park, Flüsse und Brücken. Hier hat alles angefangen.',
+    wasser: nyWasser, zone: nyZone, orte: ORTSNAMEN, ausgaenge: AUSGAENGE, starts: STARTS, bosse: [[10, 150], [-35, -100]],
+    zonen: { brummer: ['hafen', 'queens', 'downtown', 'midtown', 'brooklyn'], stelzer: ['park', 'hafen', 'brooklyn', 'queens', 'harlem'], schildwall: ['midtown', 'downtown', 'queens', 'hafen', 'upper'],
+      wuehler: ['park', 'brooklyn', 'harlem', 'queens', 'upper', 'hafen'], waechter: ['midtown', 'downtown', 'park', 'queens', 'hafen'] },
+    bauen: () => nyBauen(), gras: zn => zn === 'park' || zn === 'insel' ? 1 : 0.4,
+    farben: { hafen: '#5e5440', harlem: '#5a5040', upper: '#5a5a48', park: '#3e5a30', midtown: '#55585a', downtown: '#505458', brooklyn: '#5a5240', queens: '#4e5558', insel: '#4a6a40', wasser: '#24404e' },
+    beschriften: (g, X, schrift) => {
+      const k = 1.5; g.strokeStyle = '#2d2c2a'; g.lineWidth = 11 * k; g.beginPath(); g.moveTo(X(BROADWAY.ax), X(BROADWAY.az)); g.lineTo(X(BROADWAY.bx), X(BROADWAY.bz)); g.stroke();
+  schrift('NEW JERSEY', -268, 30, 16); schrift('HUDSON', -210, -150, 16); schrift('EAST RIVER', 150, -150, 15);
+      schrift('HARLEM', -30, -240); schrift('🌳 CENTRAL PARK', -35, -105, 17); schrift('MIDTOWN', 75, 20); schrift('DOWNTOWN', -40, 190);
+      schrift('BROOKLYN', 240, 60); schrift('QUEENS', 240, -200); schrift('🗽', -158, 284, 26); schrift('TIMES SQ', TIMES.x, TIMES.z + 4, 13);
+      schrift('🏢 EMPIRE STATE', 32, 135, 13); schrift('🌉', 150, 200, 22); schrift('🌉', 150, -88, 22); schrift('🌉', -210, -280, 22);
+    },
+    nebel: 0xcca885, himmel: [[0.80, 0.66, 0.52], [0.30, 0.45, 0.66]], kompass: [[32.5, 120, '🏢'], [-158, 285, '🗽']] },
+};
+
+function zoneBei(x, z) { return KARTEN[KARTE].zone(x, z); }
+function nyZone(x, z) {
   if (istWasser(x, z)) return 'wasser';
   if (x > INSEL.x0 && x < INSEL.x1 && z > INSEL.z0 && z < INSEL.z1) return 'insel';
   if (x < -235) return 'hafen';
@@ -1835,7 +1874,7 @@ function krater(x, z) {
 function muell(x, z) { stat(zylGeo(0.3, 0.27, 0.9, 10), MAT.dunkel, x, 0.45, z); for (let k = 0; k < 3; k++) stat(kugelGeo, MATNY.schwarz, x + rr(-0.8, 0.8), 0.25, z + rr(-0.8, 0.8), 0.35, 0.28, 0.35); fest(x, z, 0.6, 0.6, 0.9); }
 
 // ---------- Die ganze Welt ----------
-function weltBauen() {
+function nyBauen() {
   // Land & Wasser
   bodenStueck(-460, HUDSON[0], -460, 460); bodenStueck(HUDSON[1], EAST[0], -460, BUCHT_Z); bodenStueck(EAST[1], 460, -460, 460);
   bodenStueck(INSEL.x0, INSEL.x1, INSEL.z0, INSEL.z1);
@@ -1880,25 +1919,6 @@ function weltBauen() {
   const ST_NJ = [-280, -150, -20, 110, 240];
   for (const sz of ST_NJ) strasse(-296, HUDSON[0], sz - 4, sz + 4, true);
 
-  // Aufzüge
-  const kaefigMat = std(0x8a9098, { metalness: 0.7, roughness: 0.35 });
-  for (const a of AUSGAENGE) {
-    const platte = new THREE.Mesh(zylGeo(4.5, 4.5, 0.3, 28), verwittern(std(0x3a3f44, { metalness: 0.6, roughness: 0.4 }), { rost: 0.5 }));
-    platte.position.set(a.x, 0.15, a.z); platte.receiveShadow = true; scene.add(platte);
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(4.5, 0.12, 6, 40), new THREE.MeshBasicMaterial({ color: new THREE.Color(0x3dff8a).multiplyScalar(2.5) }));
-    ring.rotation.x = Math.PI / 2; ring.position.set(a.x, 0.35, a.z); scene.add(ring);
-    const strahl = new THREE.Mesh(new THREE.CylinderGeometry(1.6, 1.6, 160, 16, 1, true),
-      new THREE.MeshBasicMaterial({ color: 0x3dff8a, transparent: true, opacity: 0.22, depthWrite: false, blending: THREE.AdditiveBlending, fog: false, side: THREE.DoubleSide }));
-    strahl.position.set(a.x, 80, a.z); scene.add(strahl);
-    const px = Math.abs(a.x) > Math.abs(a.z) ? a.x + Math.sign(a.x) * 3.2 : a.x, pz = Math.abs(a.z) >= Math.abs(a.x) ? a.z + Math.sign(a.z) * 3.2 : a.z;
-    block(px, pz, 1.2, 1.2, 1.4, MAT.warn);
-    const kaefig = new THREE.Group();
-    for (let k = 0; k < 14; k++) { const w = k / 14 * Math.PI * 2; const s = new THREE.Mesh(zylGeo(0.06, 0.06, 3.2, 6), kaefigMat); s.position.set(Math.cos(w) * 2, 1.6, Math.sin(w) * 2); kaefig.add(s); }
-    for (const y of [0.1, 3.2]) { const r = new THREE.Mesh(new THREE.TorusGeometry(2, 0.09, 6, 28), kaefigMat); r.rotation.x = Math.PI / 2; r.position.y = y; kaefig.add(r); }
-    kaefig.position.set(a.x, -3.4, a.z); kaefig.visible = false; scene.add(kaefig);
-    ausgangObjekte.push({ ...a, ring, strahl, platte, kaefig, aktiv: false, zeit: 0 });
-  }
-  for (const s of STARTS) stat(zylGeo(1.4, 1.4, 0.2, 16), MAT.tresor, s.x, 0.1, s.z, 1, 1, 1, 0, 0, 0, false);
   // Wahrzeichen
   freiheitsstatue(); empireState(); oneWTC(); chrysler(); timesSquare(); centralPark();
   const sonderBloecke = [[32.5, 120], [77.5, 56], [-102.5, 216]];
@@ -2059,8 +2079,34 @@ function weltBauen() {
     stat(boxGeo, rnd() < 0.5 ? pick(hausMats) : pick(glasMats), x, h / 2, z, rr(10, 25), h, rr(10, 25), 0, 0, 0, false);
   }
 
-  allesZusammenbauen();
+}
 
+// =====================================================================
+//  KARTEN: New York, Tokio, Alpen (Wechsel = Welt abbauen und neu bauen)
+// =====================================================================
+const weltG = new THREE.Group(); scene.add(weltG);
+function aufzuegeBauen() {
+  // Aufzüge
+  const kaefigMat = std(0x8a9098, { metalness: 0.7, roughness: 0.35 });
+  for (const a of AUSGAENGE) {
+    const platte = new THREE.Mesh(zylGeo(4.5, 4.5, 0.3, 28), verwittern(std(0x3a3f44, { metalness: 0.6, roughness: 0.4 }), { rost: 0.5 }));
+    platte.position.set(a.x, 0.15, a.z); platte.receiveShadow = true; scene.add(platte);
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(4.5, 0.12, 6, 40), new THREE.MeshBasicMaterial({ color: new THREE.Color(0x3dff8a).multiplyScalar(2.5) }));
+    ring.rotation.x = Math.PI / 2; ring.position.set(a.x, 0.35, a.z); scene.add(ring);
+    const strahl = new THREE.Mesh(new THREE.CylinderGeometry(1.6, 1.6, 160, 16, 1, true),
+      new THREE.MeshBasicMaterial({ color: 0x3dff8a, transparent: true, opacity: 0.22, depthWrite: false, blending: THREE.AdditiveBlending, fog: false, side: THREE.DoubleSide }));
+    strahl.position.set(a.x, 80, a.z); scene.add(strahl);
+    const px = Math.abs(a.x) > Math.abs(a.z) ? a.x + Math.sign(a.x) * 3.2 : a.x, pz = Math.abs(a.z) >= Math.abs(a.x) ? a.z + Math.sign(a.z) * 3.2 : a.z;
+    block(px, pz, 1.2, 1.2, 1.4, MAT.warn);
+    const kaefig = new THREE.Group();
+    for (let k = 0; k < 14; k++) { const w = k / 14 * Math.PI * 2; const s = new THREE.Mesh(zylGeo(0.06, 0.06, 3.2, 6), kaefigMat); s.position.set(Math.cos(w) * 2, 1.6, Math.sin(w) * 2); kaefig.add(s); }
+    for (const y of [0.1, 3.2]) { const r = new THREE.Mesh(new THREE.TorusGeometry(2, 0.09, 6, 28), kaefigMat); r.rotation.x = Math.PI / 2; r.position.y = y; kaefig.add(r); }
+    kaefig.position.set(a.x, -3.4, a.z); kaefig.visible = false; scene.add(kaefig);
+    ausgangObjekte.push({ ...a, ring, strahl, platte, kaefig, aktiv: false, zeit: 0 });
+  }
+  for (const s of STARTS) stat(zylGeo(1.4, 1.4, 0.2, 16), MAT.tresor, s.x, 0.1, s.z, 1, 1, 1, 0, 0, 0, false);
+}
+function grasUndKarte() {
   // Gras (InstancedMesh) und Schilf
   {
     grasMax = 24000;
@@ -2072,7 +2118,7 @@ function weltBauen() {
       const x = rr(-295, 295), z = rr(-295, 295);
       const zn = zoneBei(x, z);
       if (zn === 'wasser') continue;
-      if (zn !== 'park' && zn !== 'insel' && rnd() < 0.6) continue;
+      if (rnd() > KARTEN[KARTE].gras(zn)) continue;
       if (aufStrasse(x, z, 0.5) && rnd() < 0.85) continue;
       if (!istFrei(x, z, 0.2) || teiche.some(p => Math.hypot(p.x - x, p.z - z) < p.r)) continue;
       const s = rr(0.6, 1.8);
@@ -2092,11 +2138,10 @@ function weltBauen() {
   // Minikarte malen
   {
     const g = karteBg.getContext('2d'), k = 1.5, X = x => (x + HALB) * k;
-    const zFarbe = { hafen: '#5e5440', harlem: '#5a5040', upper: '#5a5a48', park: '#3e5a30', midtown: '#55585a', downtown: '#505458', brooklyn: '#5a5240', queens: '#4e5558', insel: '#4a6a40', wasser: '#24404e' };
-    for (let x = -300; x < 300; x += 4) for (let z = -300; z < 300; z += 4) { g.fillStyle = zFarbe[zoneBei(x + 2, z + 2)]; g.fillRect(X(x), X(z), 6.5, 6.5); }
+    const zFarbe = KARTEN[KARTE].farben;
+    for (let x = -300; x < 300; x += 4) for (let z = -300; z < 300; z += 4) { g.fillStyle = zFarbe[zoneBei(x + 2, z + 2)] || '#555'; g.fillRect(X(x), X(z), 6.5, 6.5); }
     g.fillStyle = '#2d2c2a';
     for (const s of strassen) g.fillRect(X(s.x0), X(s.z0), (s.x1 - s.x0) * k, (s.z1 - s.z0) * k);
-    g.strokeStyle = '#2d2c2a'; g.lineWidth = 11 * k; g.beginPath(); g.moveTo(X(BROADWAY.ax), X(BROADWAY.az)); g.lineTo(X(BROADWAY.bx), X(BROADWAY.bz)); g.stroke();
     g.fillStyle = '#2f4a50'; for (const t of teiche) { g.beginPath(); g.arc(X(t.x), X(t.z), t.r * k * 1.05, 0, 7); g.fill(); }
     for (const b of boxes) {
       if (b.top < 0.5) continue;
@@ -2105,11 +2150,27 @@ function weltBauen() {
     }
     g.textAlign = 'center'; g.shadowColor = '#000'; g.shadowBlur = 5;
     const schrift = (txt, x, z, gr = 20) => { g.font = `bold ${gr}px system-ui`; g.fillStyle = '#ffffffcc'; g.fillText(txt, X(x), X(z)); };
-    schrift('NEW JERSEY', -268, 30, 16); schrift('HUDSON', -210, -150, 16); schrift('EAST RIVER', 150, -150, 15);
-    schrift('HARLEM', -30, -240); schrift('🌳 CENTRAL PARK', -35, -105, 17); schrift('MIDTOWN', 75, 20); schrift('DOWNTOWN', -40, 190);
-    schrift('BROOKLYN', 240, 60); schrift('QUEENS', 240, -200); schrift('🗽', -158, 284, 26); schrift('TIMES SQ', TIMES.x, TIMES.z + 4, 13);
-    schrift('🏢 EMPIRE STATE', 32, 135, 13); schrift('🌉', 150, 200, 22); schrift('🌉', 150, -88, 22); schrift('🌉', -210, -280, 22);
+    KARTEN[KARTE].beschriften(g, X, schrift);
   }
+}
+function weltLeeren() {
+  for (const o of [...weltG.children]) { weltG.remove(o); if (o.userData.gemerged && o.geometry) o.geometry.dispose(); }
+  for (const b of [...raid.wracks, ...raid.extra]) scene.remove(b.marker);
+  raid.wracks = []; raid.extra = [];
+  boxes.length = 0; for (const c of gitter) c.length = 0;
+  for (const l of [beutePlaetze, strassen, teiche, lampenAn, dampf, bildschirme, ausgangObjekte, turmBlink]) l.length = 0;
+  eimer.clear(); gras = null; grasMax = 0;
+  karteBg.getContext('2d').clearRect(0, 0, karteBg.width, karteBg.height);
+}
+function weltBauen(id = KARTE) {
+  KARTE = id; const K = KARTEN[id];
+  weltLeeren();
+  AUSGAENGE = K.ausgaenge; STARTS = K.starts; seed = K.seed;
+  const add = scene.add;
+  scene.add = (...o) => { weltG.add(...o); return scene; };   // alles, was gebaut wird, landet in der Welt-Gruppe
+  try { aufzuegeBauen(); K.bauen(); allesZusammenbauen(); grasUndKarte(); }
+  finally { scene.add = add; }
+  navBauen();
 }
 
 // =====================================================================
@@ -2898,6 +2959,7 @@ function roboterUpdate(dt) {
         const dx = pos.x - e.pos.x, dz = pos.z - e.pos.z, d = Math.hypot(dx, dz);
         if (d >= bd) return;
         if (obj === P && P.schleicht && !e.wach && d > weite * 0.55) return;
+        if (obj === P && raid.nacht && !P.lampe && !e.wach && d > weite * 0.5) return;
         if (!e.wach && d > (e.suche > 0 ? 5 : 9)) { const fx = -Math.sin(e.yaw), fz = -Math.cos(e.yaw); if ((fx * dx + fz * dz) / d < (e.suche > 0 ? -0.5 : -0.1)) return; }
         _c.set(pos.x, pos.y + 1.3, pos.z);
         if (blockiert(_a, _c)) return;
@@ -3591,7 +3653,7 @@ const TABELLEN = {
 function wuerfeln(typ) {
   const T = TABELLEN[typ];
   if (T.fest) return T.fest.map(([id, n]) => [id, n]);
-  const out = {}; const anz = T.n[0] + Math.floor(Math.random() * (T.n[1] - T.n[0] + 1));
+  const out = {}; const anz = T.n[0] + Math.floor(Math.random() * (T.n[1] - T.n[0] + 1)) + (raid.nacht ? 1 : 0);
   const summe = T.tab.reduce((s, [, w]) => s + w, 0);
   for (let k = 0; k < anz; k++) {
     let r = Math.random() * summe;
@@ -3641,6 +3703,8 @@ addEventListener('keydown', e => {
   tasten[e.code] = true;
   if (e.code === 'KeyH') heilen();
   if (e.code === 'KeyF') spritzeNehmen();
+  if (e.code === 'KeyL' && raid.nacht) { P.lampe = !P.lampe; SND.klack(); nachricht(P.lampe ? '🔦 Lampe an – du siehst mehr, aber Roboter sehen dich auch!' : '🔦 Lampe aus – schwerer zu entdecken', '#cce'); }
+  if (e.code === 'KeyV') markieren();
   if (e.code === 'KeyC' || e.code === 'ControlLeft') { P.schleicht = !P.schleicht; nachricht(P.schleicht ? '🤫 Schleichen: leise und schwerer zu sehen' : '🚶 Normal laufen', '#cce'); }
   if (e.code === 'KeyG') granateWerfen();
   if (e.code === 'Digit1') waffeWechseln(P.slots[0]);
@@ -3654,6 +3718,7 @@ addEventListener('mousedown', e => {
   if (zustand !== 'raid' || !gesperrt) return;
   if (e.button === 0) { maus = true; klick = true; }
   if (e.button === 2) P.zielen = true;
+  if (e.button === 1) { e.preventDefault(); markieren(); }
 });
 addEventListener('wheel', e => { if (zustand === 'raid' && gesperrt && !P.loot && Math.abs(e.deltaY) > 20) waffeWechseln(P.slots.find(w => w !== P.waffe)); });
 addEventListener('mouseup', e => { if (e.button === 0) maus = false; if (e.button === 2) P.zielen = false; });
@@ -3694,6 +3759,95 @@ function verletzt(n, von) {
   }
   if (P.hp < 35 && P.hp + n >= 35 && P.inv.medkit > 0) nachricht('❗ Wenig Leben – drück H zum Heilen!', '#ff7a7a');
   if (P.hp <= 0) { P.hp = 0; P.tot = 0.001; P.todText = 'Die Roboter haben dich erwischt! Dein Rucksack bleibt an der Oberwelt liegen.'; P.suche = null; maus = false; lootSchliessen(false); }
+}
+
+
+// ---------- Markieren (V oder mittlere Maustaste) ----------
+const markierungen = [];
+function markieren() {
+  if (zustand !== 'raid' || P.tot || P.loot || raid.ankunft < 4.2) return;
+  const weltT = strahlWelt(camera.position, blick, 250);
+  raycaster.set(camera.position, blick); raycaster.far = weltT;
+  let obj = null;
+  for (const h of raycaster.intersectObjects(raiderMeshes.length ? roboterMeshes.concat(raiderMeshes) : roboterMeshes, false)) {
+    if (h.distance < 1) continue;
+    const r = h.object.userData.raider; if (r) { if (!r.tot) { obj = r; break; } continue; }
+    const e = h.object.userData.robo; if (e && !e.sterbend) { obj = e; break; }
+  }
+  if (!obj) {   // ein bisschen daneben gezielt? Dann nimm den Roboter am nächsten an der Blicklinie
+    let best = 0.06;
+    for (const e of roboter) {
+      if (e.sterbend || e.unten) continue;
+      _a.copy(e.pos); _a.y += e.T.fliegt ? 0 : e.T.h * 0.5; _b.subVectors(_a, camera.position);
+      const d = _b.length(); if (d > 130 || d > weltT + 3) continue;
+      const w = _b.normalize().angleTo(blick); if (w < best) { best = w; obj = e; }
+    }
+  }
+  const alt = obj && markierungen.find(m => m.obj === obj);
+  if (alt) { markeWeg(alt); SND.klack(); return; }   // nochmal markieren = Markierung weg
+  const m = { obj, pos: obj ? null : camera.position.clone().addScaledVector(blick, Math.min(weltT, 150)), t: obj ? 30 : 15, sp: textSprite('', '#ff5050'), textT: 0 };
+  m.sp.material.depthTest = false; m.sp.renderOrder = 999; scene.add(m.sp);
+  markierungen.push(m); if (markierungen.length > 4) markeWeg(markierungen[0]);
+  SND.markieren();
+  nachricht(obj ? `🎯 ${obj.T ? obj.T.n : (obj.freund ? '🤝 ' : '☠ ') + obj.name} markiert!` : '📍 Ort markiert!', '#ff8080');
+  const beg = raider.find(r => r.begleiter && !r.tot);
+  if (beg && obj && obj !== beg && (obj.T || !obj.freund)) { beg.markiert = obj; beg.ziel = obj; sagen(beg, 'markiert', true); }
+}
+function markeWeg(m) {
+  scene.remove(m.sp); m.sp.material.map.dispose(); m.sp.material.dispose();
+  const i = markierungen.indexOf(m); if (i >= 0) markierungen.splice(i, 1);
+}
+function markierungenUpdate(dt) {
+  for (const m of [...markierungen]) {
+    m.t -= dt;
+    if (m.t <= 0 || (m.obj && (m.obj.T ? m.obj.sterbend : m.obj.tot))) { markeWeg(m); continue; }
+    const q = m.obj ? m.obj.pos : m.pos;
+    const h = !m.obj ? 1.2 : m.obj.T ? (m.obj.T.fliegt ? 1.4 : m.obj.unten ? 1.2 : m.obj.T.h + 1.2) : 2.9;
+    m.sp.position.set(q.x, q.y + h, q.z);
+    const d = camera.position.distanceTo(m.sp.position);
+    m.sp.scale.set(d * 0.085, d * 0.021, 1);
+    m.textT -= dt;
+    if (m.textT <= 0) { m.textT = 0.25; spriteText(m.sp, `${m.obj ? '🔻' : '📍'} ${Math.round(Math.hypot(q.x - P.pos.x, q.z - P.pos.z))} m`, m.obj && m.obj.F && m.obj.freund ? '#7aff9a' : '#ff6060'); }
+  }
+}
+
+// ---------- Tag/Nacht und Wetter je Karte ----------
+const lampe = new THREE.SpotLight(0xfff0d8, 0, 55, 0.45, 0.5, 1.2); scene.add(lampe); scene.add(lampe.target);
+let schnee = null;
+function kartenStimmung(nacht) {
+  const K = KARTEN[KARTE];
+  raid.nacht = !!nacht;
+  const nebel = nacht ? (K.nachtNebel ?? 0x0b1020) : K.nebel;
+  scene.fog.color.setHex(nebel); scene.background.setHex(nebel);
+  scene.fog.near = nacht ? 25 : 50; scene.fog.far = nacht ? 170 : save.grafik === 'schnell' ? 220 : 300;
+  const hi = nacht ? [[0.05, 0.07, 0.12], [0.01, 0.015, 0.04]] : K.himmel;
+  himmelMat.uniforms.uHor.value.set(...hi[0]); himmelMat.uniforms.uTop.value.set(...hi[1]); himmelMat.uniforms.uNacht.value = nacht ? 1 : 0;
+  sonne.color.setHex(nacht ? 0x8aa0ff : (K.sonne ?? 0xffdcae)); sonne.intensity = nacht ? 0.55 : (K.sonnenKraft ?? 3.4);
+  hemi.intensity = nacht ? 0.13 : 0.45; hemi.color.setHex(nacht ? 0x6070a0 : 0xd0d8ff);
+  renderer.toneMappingExposure = nacht ? 1.0 : 1.15;
+  if (schnee) { scene.remove(schnee); schnee.geometry.dispose(); schnee = null; }
+  if (K.schnee) {
+    const n = 5000, pos = new Float32Array(n * 3);
+    for (let i = 0; i < n * 3; i++) pos[i] = (Math.random() - 0.5) * 80;
+    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    schnee = new THREE.Points(geo, new THREE.PointsMaterial({ color: 0xffffff, size: 0.13, transparent: true, opacity: 0.85, depthWrite: false }));
+    schnee.frustumCulled = false; scene.add(schnee);
+  }
+  for (const e of roboter) if (e.lichtMat) e.lichtMat.opacity = nacht ? 0.14 : 0.06;
+  P.lampe = !!nacht;
+}
+function stimmungUpdate(dt) {
+  lampe.intensity = raid.nacht && P.lampe && !P.tot ? 70 : 0;
+  if (lampe.intensity) {
+    lampe.position.copy(camera.position).addScaledVector(rechts, 0.4); lampe.position.y -= 0.3;
+    lampe.target.position.copy(camera.position).addScaledVector(blick, 12);
+  }
+  if (schnee) {
+    const a = schnee.geometry.attributes.position, arr = a.array;
+    for (let i = 1; i < arr.length; i += 3) { arr[i] -= dt * 2.2; arr[i - 1] += Math.sin(uZeit.value + i) * dt * 0.4; if (arr[i] < -40) arr[i] += 80; }
+    a.needsUpdate = true;
+    schnee.position.set(Math.round(camera.position.x / 80) * 80, camera.position.y, Math.round(camera.position.z / 80) * 80);
+  }
 }
 
 const raycaster = new THREE.Raycaster();
@@ -4101,7 +4255,7 @@ function ausgangUpdate(dt) {
     }
     if (t < 1) kamWackeln = Math.max(kamWackeln, 0.08);
     finish.uniforms.uSchwarz.value = t < 1 ? 1 : Math.max(0, 1 - (t - 1) / 0.7);
-    if (t > 1 && !raid.titel) { raid.titel = true; SND.ankunft(); grossText(`🗽 NEW YORK · ${ORTSNAMEN[zoneBei(raid.startX, raid.startZ)]}\nRaid Nr. ${save.stats.raids}`, 4.5); }
+    if (t > 1 && !raid.titel) { raid.titel = true; SND.ankunft(); grossText(`${KARTEN[KARTE].icon} ${KARTEN[KARTE].spitz.toUpperCase()} · ${KARTEN[KARTE].orte[zoneBei(raid.startX, raid.startZ)] || ''}${raid.nacht ? ' · 🌙 NACHT' : ''}\nRaid Nr. ${save.stats.raids}`, 4.5); }
     if (t > 4.2 && !raid.tipp) { raid.tipp = true; nachricht('🎯 Sammle Beute und flieh zu einem 🛗 Aufzug (grüner Strahl)!', '#ffe9a0'); }
   }
   const a = raid.ausgang; if (!a) return;
@@ -4165,7 +4319,8 @@ function kompassMalen() {
     kmp.fillStyle = farbe; kmp.font = '13px system-ui'; kmp.fillText(txt, x, 13);
   };
   for (const a of ausgangObjekte) marke(a.x, a.z, `🛗${Math.round(Math.hypot(a.x - P.pos.x, a.z - P.pos.z))}m`, a.aktiv ? '#ffa030' : '#7aff9a');
-  marke(32.5, 120, '🏢', '#fff'); marke(-158, 285, '🗽', '#fff');
+  for (const [x, z, i] of KARTEN[KARTE].kompass) marke(x, z, i, '#fff');
+  for (const m of markierungen) { const q = m.obj ? m.obj.pos : m.pos; marke(q.x, q.z, '🔻', '#ff5050'); }
   for (const r of raider) if (r.begleiter && !r.tot) marke(r.pos.x, r.pos.z, '⭐', '#ffe070');
   kmp.fillStyle = '#ffd166'; kmp.fillRect(W / 2 - 1, 0, 2, 6);
 }
@@ -4205,6 +4360,7 @@ function hudUpdate(dt) {
     kctx.fillStyle = r.begleiter ? '#ffe070' : r.freund ? '#5aff8a' : '#ff4040';
     kctx.beginPath(); kctx.arc(X(r.pos.x), X(r.pos.z), 4, 0, 7); kctx.fill();
   }
+  for (const m of markierungen) { const q = m.obj ? m.obj.pos : m.pos; kctx.fillStyle = '#ff3030'; kctx.beginPath(); kctx.arc(X(q.x), X(q.z), 6, 0, 7); kctx.fill(); }
   kctx.save(); kctx.translate(X(P.pos.x), X(P.pos.z)); kctx.rotate(-P.yaw);
   kctx.fillStyle = '#ffd166'; kctx.strokeStyle = '#000'; kctx.lineWidth = 2;
   kctx.beginPath(); kctx.moveTo(0, -10); kctx.lineTo(6, 7); kctx.lineTo(0, 3); kctx.lineTo(-6, 7); kctx.closePath(); kctx.fill(); kctx.stroke();
@@ -4228,6 +4384,7 @@ const SPRUECHE = {
   verrat: ['Jetzt reicht’s! Du bist kein Freund!', 'Verräter!'],
   bandit: ['Hey du! Her mit deiner Beute!', 'Das ist unser Revier!', 'Schnappt ihn euch!', 'Dein Rucksack gehört mir!'],
   kampf: ['Roboter! In Deckung!', 'Ich hab ihn im Visier!', 'Nimm das, Blechkopf!'],
+  markiert: ['Verstanden, ich nehm ihn!', 'Ziel erfasst!', 'Den hol ich mir!'],
   sterben: ['Argh…', 'Ich… schaff’s nicht…'],
 };
 const R_FARBEN_F = [[0x3a7a4a, 0x5a6a40, 0x40a070], [0x6a5a8a, 0x5a5040, 0xc0a040], [0x7a6a40, 0x4a5a3a, 0x40a0c0], [0x2a6a8a, 0x6a6a5a, 0xe08040], [0x8a7a5a, 0x4a4a3a, 0x60c060]];
@@ -4284,6 +4441,11 @@ function macheBandit(r) {
   r.freund = false; r.begleiter = false; schildAktualisieren(r);
 }
 function zielSuchen(r) {
+  if (r.markiert) {
+    const mo = r.markiert;
+    if (mo.T ? mo.sterbend : mo.tot) r.markiert = null;
+    else { r.ziel = mo; _a.set(r.pos.x, r.pos.y + 1.5, r.pos.z); _b.set(mo.pos.x, mo.pos.y + 1, mo.pos.z); r.siehtZiel = !blockiert(_a, _b); r.verloren = 0; return; }
+  }
   _a.set(r.pos.x, r.pos.y + 1.5, r.pos.z);
   let best = null, bd = 45;
   const pruefe = (obj, pos, yOff) => {
@@ -4473,6 +4635,7 @@ function raiderNahbei() {
 // =====================================================================
 //  RAID STARTEN / BEENDEN
 // =====================================================================
+const zoneOk = typ => (x, z) => { const l = KARTEN[KARTE].zonen[typ]; return !l || l.includes(zoneBei(x, z)); };
 function raidStart() {
   audio(); windStart(); musikStop(2);
   finish.uniforms.uSchwarz.value = 1;
@@ -4489,6 +4652,8 @@ function raidStart() {
     a.aktiv = false; a.strahl.material.color.setHex(0x3dff8a); a.ring.material.color.setHex(0x3dff8a).multiplyScalar(2.5);
     a.kaefig.visible = false; a.kaefig.position.set(a.x, -3.4, a.z); a.platte.position.y = 0.15;
   }
+  for (const m of [...markierungen]) markeWeg(m);
+  kartenStimmung(save.nacht);
   raid.ausgang = null; raid.zeit = RAID_ZEIT; raid.robos = 0; raid.warnung = false; raid.flucht = 0; raid.ankunft = 0; raid.titel = false; raid.tipp = false;
   for (const r of raider) scene.remove(r.F.root);
   raider.length = 0; raiderMeshes = [];
@@ -4538,7 +4703,7 @@ function raidStart() {
   for (let k = 0; k < 16; k++) { const p = platz(1.2); if (p) baueRoboter('kugel', p[0], p[1]); }
   for (let k = 0; k < 10; k++) { const p = platz(1); if (p) baueRoboter('pfeifer', p[0], p[1]); }
   for (let k = 0; k < 6; k++) {
-    const p = platz(3, (x, z) => ['hafen', 'queens', 'downtown', 'midtown', 'brooklyn'].includes(zoneBei(x, z)));
+    const p = platz(3, zoneOk('brummer'));
     if (p) baueRoboter('brummer', p[0], p[1]);
   }
   for (let k = 0; k < 6; k++) {
@@ -4548,17 +4713,17 @@ function raidStart() {
     for (const m of schwarm) m.schwarm = schwarm;
   }
   for (let k = 0; k < 5; k++) {
-    const p = platz(2.5, (x, z) => ['park', 'hafen', 'brooklyn', 'queens', 'harlem'].includes(zoneBei(x, z)));
+    const p = platz(2.5, zoneOk('stelzer'));
     if (p) baueRoboter('stelzer', p[0], p[1]);
   }
   for (let k = 0; k < 7; k++) { const p = platz(1.5); if (p) baueRoboter('schlucker', p[0], p[1]); }
   for (let k = 0; k < 12; k++) { const p = platz(1.3); if (p) baueRoboter('stachler', p[0], p[1]); }
   for (let k = 0; k < 8; k++) {
-    const p = platz(2, (x, z) => ['midtown', 'downtown', 'queens', 'hafen', 'upper'].includes(zoneBei(x, z)));
+    const p = platz(2, zoneOk('schildwall'));
     if (p) baueRoboter('schildwall', p[0], p[1]);
   }
   for (let k = 0; k < 10; k++) {
-    const p = platz(1.2, (x, z) => ['park', 'brooklyn', 'harlem', 'queens', 'upper', 'hafen'].includes(zoneBei(x, z)));
+    const p = platz(1.2, zoneOk('wuehler'));
     if (p) baueRoboter('wuehler', p[0], p[1]);
   }
   // Andere Raider
@@ -4567,9 +4732,9 @@ function raidStart() {
     const p = platz(1); if (!p) continue;
     const a = baueRaider(false, p[0], p[1]), b = baueRaider(false, p[0] + 2, p[1] + 1, a); a.partner = b;
   }
-  baueRoboter('waechter', 10, 150); baueRoboter('waechter', -35, -100);
+  for (const [x, z] of KARTEN[KARTE].bosse) baueRoboter('waechter', x, z);
   for (let k = 0; k < 8; k++) {
-    const p = platz(2.5, (x, z) => ['midtown', 'downtown', 'park', 'queens', 'hafen'].includes(zoneBei(x, z)));
+    const p = platz(2.5, zoneOk('waechter'));
     if (p) baueRoboter('waechter', p[0], p[1]);
   }
 
@@ -4614,7 +4779,15 @@ function raidEnde(erfolg, text) {
   $('ende').classList.remove('weg');
 }
 $('zurueckKnopf').onclick = () => { zustand = 'bunker'; $('ende').classList.add('weg'); camera.fov = 60; camera.updateProjectionMatrix(); musikStart(0.045); bunkerZeigen(); };
-$('losKnopf').onclick = () => { if (zustand === 'bunker') raidStart(); };
+function raidLos() {
+  if (zustand !== 'bunker') return;
+  const ziel = save.karte || 'ny';
+  if (ziel === KARTE) { raidStart(); return; }
+  $('laden').innerHTML = `${KARTEN[ziel].icon} Fahrt nach ${KARTEN[ziel].spitz}…<small>Die Karte wird gebaut…</small>`;
+  $('laden').classList.remove('weg');
+  setTimeout(() => { weltBauen(ziel); grafikAnwenden(); $('laden').classList.add('weg'); raidStart(); }, 60);
+}
+$('losKnopf').onclick = raidLos;
 
 // =====================================================================
 //  BUNKER (Menü) + GRAFIK
@@ -4689,7 +4862,7 @@ function haendlerZeigen() {
   if (geheim) { const p = document.createElement('p'); p.className = 'steuerung'; p.textContent = `🔒 ${geheim} Sache${geheim > 1 ? 'n' : ''} noch geheim – erledige Aufträge!`; laden.appendChild(p); }
 }
 let bunkerTab = 'ausruestung';
-const REITER = [['ausruestung', '🎯 Ausrüstung'], ['ole', '🧔‍♂️ Ole'], ['mila', '👩‍⚕️ Mila'], ['jaro', '🧑‍🚀 Jaro'], ['werkbank', '🔧 Werkbank'], ['lager', '📦 Lager'], ['lexikon', '🤖 Lexikon'], ['mehr', '⚙️ Mehr']];
+const REITER = [['karte', '🗺️ Karte'], ['ausruestung', '🎯 Ausrüstung'], ['ole', '🧔‍♂️ Ole'], ['mila', '👩‍⚕️ Mila'], ['jaro', '🧑‍🚀 Jaro'], ['werkbank', '🔧 Werkbank'], ['lager', '📦 Lager'], ['lexikon', '🤖 Lexikon'], ['mehr', '⚙️ Mehr']];
 function tabWaehlen(t) {
   if (HAENDLER[t]) { haendlerWahl = t; BK.winkT[t] = 2.4; }
   bunkerTab = t; audio(); SND.klack(); bunkerZeigen();
@@ -4781,7 +4954,44 @@ function bunkerZeigen() {
     b.onclick = () => { save.grafik = id; speichern(); grafikAnwenden(); bunkerZeigen(); };
     $('grafikWahl').appendChild(b);
   }
+  karteZeigen();
+  const Kz = KARTEN[save.karte || 'ny'];
+  $('losKnopf').textContent = `🛗 Hoch nach ${Kz.spitz}${save.nacht ? ' 🌙' : ''}!`;
   bunker3dAktualisieren();
+}
+// ---------- Landkarte ----------
+const KONTINENTE = [
+  [[-168, 66], [-140, 70], [-95, 72], [-80, 63], [-60, 55], [-55, 48], [-70, 43], [-76, 35], [-81, 25], [-90, 29], [-97, 26], [-97, 18], [-88, 15], [-83, 9], [-78, 8], [-86, 12], [-105, 20], [-117, 32], [-124, 40], [-125, 49], [-135, 58], [-150, 60], [-165, 60]],
+  [[-52, 60], [-40, 64], [-22, 70], [-20, 80], [-40, 83], [-60, 80], [-70, 77], [-55, 70]],
+  [[-78, 8], [-60, 10], [-50, 0], [-35, -6], [-40, -22], [-55, -35], [-65, -55], [-72, -50], [-73, -35], [-70, -18], [-81, -5], [-80, 2]],
+  [[-10, 36], [-9, 43], [-2, 44], [-5, 48], [0, 50], [5, 53], [8, 57], [5, 62], [15, 69], [28, 71], [40, 67], [45, 60], [40, 48], [30, 45], [28, 41], [22, 36], [15, 38], [12, 44], [8, 44], [3, 42]],
+  [[-5, 50], [1, 51], [0, 53], [-2, 57], [-5, 58], [-6, 55], [-3, 54]],
+  [[-17, 15], [-17, 21], [-10, 30], [-5, 35], [10, 37], [20, 32], [32, 31], [35, 25], [43, 12], [51, 12], [42, -2], [40, -15], [35, -25], [20, -35], [15, -28], [12, -15], [13, -5], [9, 4], [-8, 5], [-15, 10]],
+  [[28, 41], [40, 48], [45, 60], [40, 67], [60, 70], [80, 73], [110, 76], [140, 72], [180, 68], [170, 60], [160, 55], [140, 52], [135, 44], [128, 37], [122, 30], [120, 22], [108, 20], [105, 10], [100, 13], [98, 8], [93, 20], [90, 22], [80, 15], [77, 8], [72, 20], [66, 25], [57, 25], [50, 30], [48, 30], [55, 22], [45, 13], [43, 12], [35, 28], [35, 35]],
+  [[130, 31], [132, 34], [136, 35], [140, 36], [141, 41], [142, 44], [145, 44], [141, 45], [139, 40], [136, 37], [132, 35.5]],
+  [[114, -22], [122, -18], [130, -12], [137, -12], [142, -11], [146, -19], [153, -26], [150, -37], [140, -38], [130, -32], [115, -34]],
+];
+function weltkarteSvg() {
+  const pk = pts => pts.map(([lo, la]) => `${(lo + 180).toFixed(1)},${(90 - la).toFixed(1)}`).join(' ');
+  let g = '';
+  for (let x = 0; x <= 360; x += 30) g += `<line x1="${x}" y1="10" x2="${x}" y2="150" stroke="#ffffff10" stroke-width="0.5"/>`;
+  for (let y = 10; y <= 150; y += 20) g += `<line x1="0" y1="${y}" x2="360" y2="${y}" stroke="#ffffff10" stroke-width="0.5"/>`;
+  return `<svg viewBox="0 10 360 140"><rect x="0" y="10" width="360" height="140" fill="#18344a"/>${g}${KONTINENTE.map(k => `<polygon points="${pk(k)}" fill="#5e6e3e" stroke="#2a3220" stroke-width="0.6"/>`).join('')}</svg>`;
+}
+function karteZeigen() {
+  const box = $('weltkarte'), wahl = save.karte || 'ny';
+  let h = `<div class="wk">${weltkarteSvg()}`;
+  for (const [id, K] of Object.entries(KARTEN)) {
+    const x = (K.lonlat[0] + 180) / 360 * 100, y = (90 - K.lonlat[1] - 10) / 140 * 100, an = wahl === id;
+    h += `<div class="pin ${an ? 'an' : ''}" style="left:${x}%;top:${y}%"><div class="nadel">${K.icon}</div><div class="pinName">${K.spitz}</div>
+      <div class="pinKnoepfe"><button data-k="${id}" data-n="0" class="${an && !save.nacht ? '' : 'aus'}" title="Tagraid">☀️</button><button data-k="${id}" data-n="1" class="${an && save.nacht ? '' : 'aus'}" title="Nachtraid">🌙</button></div></div>`;
+  }
+  const K = KARTEN[wahl];
+  h += `</div><div class="auftrag" style="margin-top:12px"><h3>${K.icon} ${K.spitz} <small style="color:#b9c2a0">(${K.n})</small></h3><p>${K.info}</p>
+    <p>${save.nacht ? '🌙 <b>Nachtraid:</b> Dunkel und gefährlicher – aber in jeder Kiste ist mehr Beute! Mit der Lampe (L) siehst du mehr, aber die Roboter sehen dich auch.' : '☀️ <b>Tagraid:</b> Gute Sicht für alle.'}</p></div>
+    <p class="steuerung">Klick auf ☀️ (Tag) oder 🌙 (Nacht) neben einer Map. Dann unten links „Hoch“ drücken.</p>`;
+  box.innerHTML = h;
+  box.querySelectorAll('button[data-k]').forEach(b => b.onclick = () => { save.karte = b.dataset.k; save.nacht = b.dataset.n === '1'; speichern(); audio(); SND.klack(); bunkerZeigen(); });
 }
 
 // =====================================================================
@@ -4794,6 +5004,7 @@ const BK = { figuren: {}, klickbar: [], winkT: {}, kamPos: new V3(0, 2.6, 10), k
 // Kamera-Position und Blickpunkt für jeden Reiter
 const BUNKER_ORTE = {
   ausruestung: [[0.9, 1.75, 5.0], [0, 1.15, 1.5]],
+  karte:    [[1.2, 2.1, -2.6], [2.5, 2.2, -6.9]],
   ole:      [[-3.4, 1.9, 2.0], [-7.6, 1.35, -1.0]],
   mila:     [[-1.2, 1.9, -0.8], [-5.4, 1.3, -5.0]],
   jaro:     [[3.4, 1.9, 2.0], [7.6, 1.35, -1.0]],
@@ -4802,7 +5013,7 @@ const BUNKER_ORTE = {
   lexikon:  [[-0.4, 2.0, -2.8], [-2.6, 2.0, -6.9]],
   mehr:     [[0, 3.4, 9.5], [0, 1.2, -2.5]],
 };
-const BK_NAMEN = { ole: '🧔‍♂️ Ole Ratsche – Schrott & Wertsachen', mila: '👩‍⚕️ Dr. Mila Funk – Heilung', jaro: '🧑‍🚀 Funker Jaro – Waffen & Munition', werkbank: '🔧 Werkbank', lager: '📦 Lager', lexikon: '🤖 Roboter-Lexikon', ausruestung: '🎯 Deine Ausrüstung', start: '🛗 Aufzug: Hoch zur Oberwelt!' };
+const BK_NAMEN = { karte: '🗺️ Landkarte – Map und Nachtraid wählen', ole: '🧔‍♂️ Ole Ratsche – Schrott & Wertsachen', mila: '👩‍⚕️ Dr. Mila Funk – Heilung', jaro: '🧑‍🚀 Funker Jaro – Waffen & Munition', werkbank: '🔧 Werkbank', lager: '📦 Lager', lexikon: '🤖 Roboter-Lexikon', ausruestung: '🎯 Deine Ausrüstung', start: '🛗 Aufzug: Hoch zur Oberwelt!' };
 function wandSchild(text, farbe, breite = 1024) {
   const c = document.createElement('canvas'); c.width = breite; c.height = 192; const g = c.getContext('2d');
   g.fillStyle = farbe; g.fillRect(0, 0, breite, 192); g.strokeStyle = '#fff'; g.lineWidth = 8; g.strokeRect(14, 14, breite - 28, 164);
@@ -4914,6 +5125,20 @@ function bunkerBauen() {
   kiste(2.2, 1.35, 0.12, metall, -2.6, 2.1, -7.03, 0, lex);
   const lexL = new THREE.PointLight(0x5aff8a, 2.5, 5, 1.6); lexL.position.set(-2.6, 2.1, -6.3); lex.add(lexL);
   klickbar(lex, 'lexikon');
+  // Weltkarte an der Wand (rechts vom Aufzug)
+  const wc = document.createElement('canvas'); wc.width = 1024; wc.height = 400; const wx = wc.getContext('2d');
+  wx.fillStyle = '#18344a'; wx.fillRect(0, 0, 1024, 400);
+  const WX = lo => (lo + 180) / 360 * 1024, WY = la => (80 - la) / 140 * 400;
+  wx.fillStyle = '#5e6e3e'; wx.strokeStyle = '#2a3220'; wx.lineWidth = 2;
+  for (const k of KONTINENTE) { wx.beginPath(); k.forEach(([lo, la], i) => i ? wx.lineTo(WX(lo), WY(la)) : wx.moveTo(WX(lo), WY(la))); wx.closePath(); wx.fill(); wx.stroke(); }
+  wx.font = '44px system-ui'; wx.textAlign = 'center'; wx.textBaseline = 'middle';
+  for (const K of Object.values(KARTEN)) { wx.fillStyle = '#ff4040'; wx.beginPath(); wx.arc(WX(K.lonlat[0]), WY(K.lonlat[1]), 9, 0, 7); wx.fill(); wx.fillText(K.icon, WX(K.lonlat[0]), WY(K.lonlat[1]) - 34); }
+  const wt = new THREE.CanvasTexture(wc); wt.colorSpace = THREE.SRGBColorSpace;
+  const wkG = new THREE.Group(); S.add(wkG);
+  const wkBild = new THREE.Mesh(new THREE.PlaneGeometry(2.0, 0.78), new THREE.MeshBasicMaterial({ map: wt, color: new THREE.Color(1.3, 1.3, 1.3) })); wkBild.position.set(2.5, 2.3, -6.95); wkG.add(wkBild);
+  kiste(2.15, 0.93, 0.06, holz, 2.5, 2.3, -7.0, 0, wkG);
+  const wkL = new THREE.PointLight(0xfff0d0, 2.5, 4, 1.6); wkL.position.set(2.5, 3.0, -6.3); wkG.add(wkL);
+  klickbar(wkG, 'karte');
   // Figuren: du + die drei Händler
   const armeHaengen = F => {
     for (const [g, s] of [[F.linkerArm, -1], [F.rechterArm, 1]]) {
@@ -4995,7 +5220,7 @@ renderer.domElement.addEventListener('click', e => {
   if (zustand !== 'bunker') return;
   const tab = bunkerTreffer(e); if (!tab) return;
   $('bkHover').classList.add('weg'); renderer.domElement.style.cursor = '';
-  if (tab === 'start') { raidStart(); return; }
+  if (tab === 'start') { raidLos(); return; }
   tabWaehlen(tab);
 });
 
@@ -5017,6 +5242,7 @@ function schleife(jetzt) {
     geschosseUpdate(dt);
     moerserUpdate(dt);
     wuerfeUpdate(dt);
+    markierungenUpdate(dt);
     ausgangUpdate(dt);
     effekteUpdate(dt);
     if (P.tot && zustand === 'raid') {
@@ -5039,6 +5265,7 @@ function schleife(jetzt) {
   if (zustand !== 'bunker' && camera.view && camera.view.enabled) camera.clearViewOffset();
   if (zustand === 'raid') {
     kameraUpdate(dt);
+    stimmungUpdate(dt);
     hudUpdate(dt);
     composer.render(dt);
   } else if (zustand === 'intro') {
@@ -5147,13 +5374,12 @@ function welteffekte(dt, mitte) {
 }
 $('startschirm').onclick = () => introStart();
 $('introSkip').onclick = () => { finish.uniforms.uSchwarz.value = 0; introEnde(); };
-$('introNochmal').onclick = () => { if (zustand === 'bunker') introStart(); };
+$('introNochmal').onclick = () => { if (zustand !== 'bunker') return; if (KARTE !== 'ny') weltBauen('ny'); kartenStimmung(false); introStart(); };
 addEventListener('keydown', e => { if (zustand === 'intro' && (e.code === 'Escape' || e.code === 'Enter' || e.code === 'Space')) introEnde(); });
 
 // Erst den Ladebildschirm zeigen, dann die (große) Welt bauen
 setTimeout(() => {
-  weltBauen();
-  navBauen();
+  weltBauen('ny');
   bunkerBauen();
   grafikAnwenden();
   $('laden').classList.add('weg');
