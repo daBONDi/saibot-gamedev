@@ -221,6 +221,7 @@
   <div id="bkHover" class="weg"></div>
   <div id="bkPanel">
     <div id="reiter" class="reiter"></div>
+    <div class="feld" data-tab="online"><h2>🌐 Online mit Freunden</h2><div id="onlineBereich"></div></div>
     <div class="feld" data-tab="karte"><h2>🗺️ Landkarte – wohin geht's?</h2><div id="weltkarte"></div></div>
     <div class="feld" data-tab="ausruestung"><h2>🎯 Ausrüstung</h2><div id="waffenWahl"></div><p class="steuerung" id="mitnahme"></p></div>
     <div class="feld" data-tab="haendler"><h2>🏪 <span id="haendlerTitel"></span> · <span class="marken" id="markenAnz"></span></h2><div id="haendlerBereich"></div></div>
@@ -444,7 +445,7 @@ function auftraegeHud() {
 const RAID_ZEIT = 20 * 60;
 
 const SAVE_KEY = 'oberwelt-v1';
-const START = { lager: { schrott: 4, kabel: 4, batterie: 0, chip: 0, kern: 0, medkit: 2, m_leicht: 80, m_mittel: 30, m_schrot: 12, m_energie: 10 }, waffen: ['tacker'], waffe: 'tacker', waffe2: null, rucksack: 0, weste: 0, grafik: 'hoch', marken: 0, karte: 'ny', nacht: false,
+const START = { lager: { schrott: 4, kabel: 4, batterie: 0, chip: 0, kern: 0, medkit: 2, m_leicht: 80, m_mittel: 30, m_schrot: 12, m_energie: 10 }, waffen: ['tacker'], waffe: 'tacker', waffe2: null, rucksack: 0, weste: 0, grafik: 'hoch', marken: 0, karte: 'ny', nacht: false, name: '',
   quests: { ole: 0, mila: 0, jaro: 0 }, qfort: { ole: 0, mila: 0, jaro: 0 }, kauf: {},
   stats: { raids: 0, erfolg: 0, robos: 0, beste: 0 } };
 let save = laden();
@@ -3057,6 +3058,7 @@ function teilTreffer(e, t, dmg, punkt) {
   t.hp -= dmg;
   if (t.hp > 0) return;
   t.kaputt = true; t.gruppe.visible = false; for (const m of t.meshes) m.visible = false;
+  if (istHost()) netzAnAlle({ t: 'teil', id: e.id, i: e.teile.indexOf(t) });
   const weg = new Set(t.meshes); roboterMeshes = roboterMeshes.filter(m => !weg.has(m));
   explosionKlein(punkt.clone()); raid.truemmer.push(...truemmerWerfen(punkt.clone(), 4, [e.koerperMat, roboDunkel], 0.5));
   const n = e.teile.filter(x => x.name === t.name && x.kaputt).length;
@@ -3074,12 +3076,14 @@ function schildTreffer(e, dmg, punkt) {
   funken(punkt, 0x60c0ff, 8, 4, 0.06, 0.3, 4, 3);
   if (e.schildHp > 0) return;
   e.schildG.visible = false;
+  if (istHost()) netzAnAlle({ t: 'schildweg', id: e.id });
   roboterMeshes = roboterMeshes.filter(m => !m.userData.schild || m.userData.robo !== e);
   funken(e.schildG.getWorldPosition(new V3()), 0x60c0ff, 40, 9, 0.1, 0.6, 6, 4); SND.boom(e.distP + 10);
   nachricht('🛡️ Schild zerstört! Jetzt ist er offen!', '#7ad0ff');
 }
 
-function baueRoboter(typ, x, z) {
+let roboZaehler = 0; const roboMap = new Map(), raiderMap = new Map(); let raiderZaehler = 0;
+function baueRoboter(typ, x, z, id) {
   const T = TYPEN[typ];
   const e = { typ, T, hp: T.hp, pos: new V3(x, T.fliegt ? (({ pfeifer: 12, muecke: 6 })[typ] || 8) : 0, z), heim: new V3(x, 0, z), yaw: Math.random() * 6.28,
     wach: false, sieht: false, sichtT: Math.random() * 0.4, verloren: 0, zuletzt: new V3(), ziel: null, warte: 0,
@@ -3348,6 +3352,7 @@ function baueRoboter(typ, x, z) {
   if (typ === 'schildwall') e.schildHp = 160;
   g.position.copy(e.pos); scene.add(g);
   roboter.push(e); roboterMeshes.push(...e.meshes);
+  e.id = id ?? ++roboZaehler; roboMap.set(e.id, e);
   return e;
 }
 function augePos(e, out = new V3()) {
@@ -3369,7 +3374,12 @@ function wecken(e, laut = true, obj = P) {
   e.zuletzt.copy(obj.pos); e.verloren = 0;
 }
 let ZP = new V3(), feuerQuelle = null;
-function zielSchaden(e, n, von) { const Z = e.zielObj; if (Z && Z !== P && !Z.tot && Z.F) raiderTreffer(Z, n, e); else verletzt(n, von); }
+function zielSchaden(e, n, von) {
+  if (istGast()) return;   // online: der Gastgeber rechnet den Schaden aus
+  const Z = e.zielObj;
+  if (Z && Z.netz) netzSchaden(Z, n, von);
+  else if (Z && Z !== P && !Z.tot && Z.F) raiderTreffer(Z, n, e); else verletzt(n, von);
+}
 function drehZu(a, b, max) {
   let d = b - a; while (d > Math.PI) d -= Math.PI * 2; while (d < -Math.PI) d += Math.PI * 2;
   return a + Math.max(-max, Math.min(max, d));
@@ -3432,7 +3442,7 @@ function feuer(von, ziel, tempo, schaden, farbe, groesse, streu) {
   dir.x += R(-streu, streu); dir.y += R(-streu, streu) * 0.5; dir.z += R(-streu, streu); dir.normalize();
   const m = new THREE.Mesh(kugelGeo, partMat(farbe, 4)); m.scale.set(groesse, groesse, groesse * 5);
   m.position.copy(von); m.lookAt(von.clone().add(dir)); scene.add(m);
-  geschosse.push({ m, pos: von.clone(), v: dir.multiplyScalar(tempo), schaden, t: 4, farbe, von: von.clone(), quelle: feuerQuelle });
+  geschosse.push({ m, pos: von.clone(), v: dir.multiplyScalar(tempo), schaden, t: 4, farbe, von: von.clone(), quelle: feuerQuelle, kosmetisch: istGast() });
   SND.feindSchuss(von.distanceTo(P.pos));
   funken(von, farbe, 3, 2, 0.08, 0.12);
 }
@@ -3466,6 +3476,7 @@ function roboterUpdate(dt) {
       };
       if (lebtP) kandidat(P, P.pos);
       for (const r of raider) if (!r.tot && Math.abs(r.pos.x - e.pos.x) < weite && Math.abs(r.pos.z - e.pos.z) < weite) kandidat(r, r.pos);
+      if (istHost()) for (const m of NZ.spieler.values()) if (m.imRaid && !m.tot) kandidat(m, m.pos);
       e.sieht = !!best;
       if (best) wecken(e, best === P, best);
     }
@@ -3500,6 +3511,7 @@ function roboterUpdate(dt) {
     if (e.typ === 'stachler') stachlerUpdate(e, dt, dist, dx, dz, lebt);
     if (e.typ === 'schildwall') schildwallUpdate(e, dt, dist, dx, dz, lebt);
     if (e.typ === 'wuehler') wuehlerUpdate(e, dt, dist, dx, dz, lebt);
+    if (e.netzZ) netzKorrektur(e, dt);
     if (e.T.boss && e.wach && distP < bossD) { boss = e; bossD = distP; }
     e.g.position.x = e.pos.x; e.g.position.z = e.pos.z;
     if (e.T.fliegt) e.g.position.y = e.pos.y;
@@ -3784,8 +3796,21 @@ function moerserUpdate(dt) {
 // Druckwelle: trifft Spieler UND Roboter in der Nähe
 function wumms(p, radius, schaden, quelle) {
   laerm(p.x, p.z, 60);
+  if (istGast()) {   // online: nur der Gastgeber verteilt Explosions-Schaden
+    if (quelle === P) {
+      netzSende({ t: 'wumms', p: [r1(p.x), r1(p.y), r1(p.z)], r: radius, d: schaden });
+      const dS = Math.hypot(P.pos.x - p.x, P.pos.y + 0.9 - p.y, P.pos.z - p.z);
+      if (dS < radius) verletzt(Math.round(schaden * (1 - dS / radius * 0.6) * 0.5), p);
+    }
+    return;
+  }
+  if (istHost() && quelle !== P && !(quelle && quelle.netz)) for (const m of NZ.spieler.values()) {
+    if (!m.imRaid || m.tot) continue;
+    const d = Math.hypot(m.pos.x - p.x, m.pos.y + 0.9 - p.y, m.pos.z - p.z);
+    if (d < radius) netzSchaden(m, Math.round(schaden * (1 - d / radius * 0.6)), p);
+  }
   const dP = Math.hypot(P.pos.x - p.x, P.pos.y + 0.9 - p.y, P.pos.z - p.z);
-  if (dP < radius) verletzt(Math.round(schaden * (1 - dP / radius * 0.6) * (quelle === P ? 0.5 : 1)), p);
+  if (dP < radius && !(quelle && quelle.netz)) verletzt(Math.round(schaden * (1 - dP / radius * 0.6) * (quelle === P ? 0.5 : 1)), p);
   for (const r of roboter) {
     if (r === quelle || r.sterbend) continue;
     const d = Math.hypot(r.pos.x - p.x, r.pos.z - p.z), wr = radius + r.T.r;
@@ -4072,12 +4097,17 @@ function geschosseUpdate(dt) {
     g.pos.addScaledVector(g.v, dt); g.m.position.copy(g.pos);
     let weg = g.t <= 0 || g.pos.y < 0;
     const py = Math.max(P.pos.y + 0.3, Math.min(P.pos.y + 1.7, g.pos.y));
-    if (!weg && P.hp > 0 && !raid.flucht && Math.hypot(g.pos.x - P.pos.x, g.pos.y - py, g.pos.z - P.pos.z) < 0.55) { verletzt(g.schaden, g.von); weg = true; }
+    if (!weg && P.hp > 0 && !raid.flucht && Math.hypot(g.pos.x - P.pos.x, g.pos.y - py, g.pos.z - P.pos.z) < 0.55) { if (!g.kosmetisch) verletzt(g.schaden, g.von); weg = true; }
+    if (!weg && istHost()) for (const m of NZ.spieler.values()) {
+      if (!m.imRaid || m.tot || Math.abs(g.pos.x - m.pos.x) > 1 || Math.abs(g.pos.z - m.pos.z) > 1) continue;
+      const my = Math.max(m.pos.y + 0.3, Math.min(m.pos.y + 1.7, g.pos.y));
+      if (Math.hypot(g.pos.x - m.pos.x, g.pos.y - my, g.pos.z - m.pos.z) < 0.55) { netzSchaden(m, g.schaden, g.von); weg = true; break; }
+    }
     if (!weg) for (const r of raider) {
       if (r.tot) continue;
       const ddx = g.pos.x - r.pos.x, ddz = g.pos.z - r.pos.z; if (Math.abs(ddx) > 1 || Math.abs(ddz) > 1) continue;
       const ry = Math.max(r.pos.y + 0.3, Math.min(r.pos.y + 1.7, g.pos.y));
-      if (Math.hypot(ddx, g.pos.y - ry, ddz) < 0.55) { raiderTreffer(r, g.schaden, g.quelle); weg = true; break; }
+      if (Math.hypot(ddx, g.pos.y - ry, ddz) < 0.55) { if (!g.kosmetisch) raiderTreffer(r, g.schaden, g.quelle); weg = true; break; }
     }
     if (!weg && inKiste(g.pos)) { funken(g.pos, g.farbe, 5, 4, 0.06, 0.25); weg = true; }
     if (weg) { if (g.pos.y < 0.1) { funken(g.pos, g.farbe, 4, 3, 0.06, 0.2); staubWolke(g.pos, 1, 0.2); } scene.remove(g.m); geschosse.splice(k, 1); }
@@ -4103,7 +4133,8 @@ function roboterFaellt(e, still = false, quelle = null) {
   if (e.laser) e.laser.visible = false;
   if (e.strahl) e.strahl.visible = false;
   roboterMeshes = roboterMeshes.filter(m => m.userData.robo !== e);
-  if (still) return;
+  if (istHost()) netzAnAlle({ t: 'tot', id: e.id, typ: e.typ, k: quelle && quelle.netz ? quelle.id : quelle && quelle.F ? 'ki' : 'host' });
+  if (still || istGast()) return;
   if (quelle && quelle.F) {
     if (quelle.freund && Math.hypot(e.pos.x - P.pos.x, e.pos.z - P.pos.z) < 50) nachricht(`🤝 ${quelle.name} hat ${e.typ === 'muecke' ? 'eine' : 'einen'} ${e.T.n} zerstört!`, '#9aff9a');
     SND.boom(e.pos.distanceTo(P.pos) + 20); return;
@@ -4119,7 +4150,7 @@ function roboterExplodiert(e) {
   const p = e.pos.clone(); p.y = e.T.fliegt ? Math.max(0.5, e.pos.y) : 1.2 * gross;
   explosion(p, gross);
   scene.remove(e.g); if (e.laser) scene.remove(e.laser); if (e.strahl) scene.remove(e.strahl);
-  roboter.splice(roboter.indexOf(e), 1);
+  roboter.splice(roboter.indexOf(e), 1); roboMap.delete(e.id);
   raid.truemmer.push(...truemmerWerfen(p, gross >= 2 ? 14 : 7, [e.koerperMat, roboDunkel, roboDunkel], gross));
   const b = beutePlatz(e.pos.x, e.pos.z, 1.2 * gross, e.T.beute);
   if (e.bauch && e.bauch.length) { b.items = e.bauch.map(x => [x[0], x[1]]).concat([['schrott', 3], ['batterie', 1]]); nachricht(`🟢 Der Schlucker hatte ${e.bauchN} Sachen im Bauch!`, '#7aff9a'); }
@@ -4286,11 +4317,15 @@ function markieren() {
   }
   const alt = obj && markierungen.find(m => m.obj === obj);
   if (alt) { markeWeg(alt); SND.klack(); return; }   // nochmal markieren = Markierung weg
-  const m = { obj, pos: obj ? null : camera.position.clone().addScaledVector(blick, Math.min(weltT, 150)), t: obj ? 30 : 15, sp: textSprite('', '#ff5050'), textT: 0 };
+  markeSetzen(obj, obj ? null : camera.position.clone().addScaledVector(blick, Math.min(weltT, 150)), null);
+  if (online()) netzMarke(obj, markierungen[markierungen.length - 1].pos, null);
+}
+function markeSetzen(obj, pos, von) {
+  const m = { obj, pos: obj ? null : pos, t: obj ? 30 : 15, sp: textSprite('', '#ff5050'), textT: 0 };
   m.sp.material.depthTest = false; m.sp.renderOrder = 999; scene.add(m.sp);
   markierungen.push(m); if (markierungen.length > 4) markeWeg(markierungen[0]);
   SND.markieren();
-  nachricht(obj ? `🎯 ${obj.T ? obj.T.n : (obj.freund ? '🤝 ' : '☠ ') + obj.name} markiert!` : '📍 Ort markiert!', '#ff8080');
+  nachricht((von ? `${von}: ` : '') + (obj ? `🎯 ${obj.T ? obj.T.n : (obj.freund ? '🤝 ' : '☠ ') + obj.name} markiert!` : '📍 Ort markiert!'), '#ff8080');
   const beg = raider.find(r => r.begleiter && !r.tot);
   if (beg && obj && obj !== beg && (obj.T || !obj.freund)) { beg.markiert = obj; beg.ziel = obj; sagen(beg, 'markiert', true); }
 }
@@ -4373,13 +4408,24 @@ function schiessen() {
     for (const h of hits) {
       if (h.distance <= 0.5) continue;
       const ra = h.object.userData.raider;
-      if (ra) { if (ra.tot) continue; ende = h.point; raiderTreffer(ra, W.dmg * 0.6, P); break; }
+      if (ra) { if (ra.tot) continue; ende = h.point; if (istGast()) { zeigeTreffer(false, false); netzSende({ t: 'rhit', id: ra.id, d: W.dmg * 0.6 }); } else raiderTreffer(ra, W.dmg * 0.6, P); break; }
       const e = h.object.userData.robo;
       if (!e || e.hp <= 0 || getroffen.has(e)) continue;
-      if (h.object.userData.schild && !W.durch) { ende = h.point; schildTreffer(e, W.dmg, h.point); zeigeTreffer(false, false, true); break; }
+      if (h.object.userData.schild && !W.durch) {
+        ende = h.point; zeigeTreffer(false, false, true);
+        if (istGast()) { e.schildBlitz = 0.4; funken(h.point, 0x60c0ff, 8, 4, 0.06, 0.3, 4, 3); netzSende({ t: 'hit', id: e.id, d: W.dmg, s: 0, ti: -1, sh: 1 }); } else schildTreffer(e, W.dmg, h.point);
+        break;
+      }
       getroffen.add(e); ende = h.point;
-      roboterTreffer(e, W.dmg, h.object.userData.schwach, h.point);
-      if (h.object.userData.teil) teilTreffer(e, h.object.userData.teil, W.dmg, h.point);
+      if (istGast()) {
+        const sw = h.object.userData.schwach, tl = h.object.userData.teil;
+        zeigeTreffer(sw, false, !sw && e.typ === 'brummer'); funken(h.point, sw ? 0xff4040 : 0xffe0a0, sw ? 8 : 5, 5, 0.06, 0.3);
+        e.blitz = 0.08; e.koerperMat.emissive.setHex(0x777777);
+        netzSende({ t: 'hit', id: e.id, d: W.dmg, s: sw ? 1 : 0, ti: tl ? e.teile.indexOf(tl) : -1, sh: 0, p: [r1(h.point.x), r1(h.point.y), r1(h.point.z)] });
+      } else {
+        roboterTreffer(e, W.dmg, h.object.userData.schwach, h.point);
+        if (h.object.userData.teil) teilTreffer(e, h.object.userData.teil, W.dmg, h.point);
+      }
       if (getroffen.size >= (W.durch || 1)) break;
     }
     if (!ende) {
@@ -4387,6 +4433,7 @@ function schiessen() {
       if (weltT < 250) { funken(ende, 0xd8c8a0, 3, 3, 0.04, 0.25, 12, 2); if (k === 0) staubWolke(ende, 1, 0.15); }
     }
     spur(start, ende, W.farbe, P.waffe === 'funken' ? 0.09 : P.waffe === 'langarm' ? 0.05 : 0.03);
+    if (k === 0 && online()) netzSchuss(start, ende, P.waffe);
   }
   muendungsLicht.position.copy(start); muendungsLicht.color.setHex(W.farbe); muendungsLicht.intensity = 10;
   blitzG.visible = true; blitzG.rotation.z = Math.random() * 6; blitzG.scale.setScalar(R(0.8, 1.4) * (W.pellets > 1 ? 1.6 : P.waffe === 'langarm' ? 1.4 : 1));
@@ -4731,14 +4778,20 @@ function ausgangRufen(a) {
   a.strahl.material.color.setHex(0xffa030); a.ring.material.color.setHex(0xffa030).multiplyScalar(2.5);
   SND.alarm();
   grossText('🛗 Aufzug kommt! Halte 12 Sekunden in der Zone durch!');
+  if (istGast()) { netzSende({ t: 'aufzug', i: ausgangObjekte.indexOf(a) }); return; }
+  wachenRufen(a, P);
+}
+function wachenRufen(a, wer) {
+  const neu = [];
   for (let k = 0; k < 3; k++) {
     for (let t = 0; t < 10; t++) {
       const ang = Math.random() * 6.28, r = R(28, 40);
       const x = a.x + Math.cos(ang) * r, z = a.z + Math.sin(ang) * r;
-      if (istFrei(x, z, 1.2)) { const e = baueRoboter(['krabbler', 'kugel', 'drohne'][k], x, z); wecken(e, false); break; }
+      if (istFrei(x, z, 1.2)) { const e = baueRoboter(['krabbler', 'kugel', 'drohne'][k], x, z); wecken(e, false, wer); neu.push(e); break; }
     }
   }
-  for (const e of roboter) if (e.pos.distanceTo(P.pos) < 60) wecken(e, false);
+  for (const e of roboter) if (e.pos.distanceTo(wer.pos) < 60) wecken(e, false, wer);
+  if (istHost()) netzAnAlle({ t: 'neuRobo', l: neu.map(e => [e.id, e.typ, r1(e.pos.x), r1(e.pos.z)]) });
 }
 function ausgangUpdate(dt) {
   const t = uZeit.value;
@@ -4823,6 +4876,7 @@ function kompassMalen() {
   for (const [x, z, i] of KARTEN[KARTE].kompass) marke(x, z, i, '#fff');
   for (const m of markierungen) { const q = m.obj ? m.obj.pos : m.pos; marke(q.x, q.z, '🔻', '#ff5050'); }
   for (const r of raider) if (r.begleiter && !r.tot) marke(r.pos.x, r.pos.z, '⭐', '#ffe070');
+  for (const m of NZ.spieler.values()) if (m.imRaid && !m.tot) marke(m.pos.x, m.pos.z, '🌐', '#7ad0ff');
   kmp.fillStyle = '#ffd166'; kmp.fillRect(W / 2 - 1, 0, 2, 6);
 }
 function hudUpdate(dt) {
@@ -4861,6 +4915,7 @@ function hudUpdate(dt) {
     kctx.fillStyle = r.begleiter ? '#ffe070' : r.freund ? '#5aff8a' : '#ff4040';
     kctx.beginPath(); kctx.arc(X(r.pos.x), X(r.pos.z), 4, 0, 7); kctx.fill();
   }
+  for (const m of NZ.spieler.values()) if (m.imRaid && !m.tot) { kctx.fillStyle = '#4ab0ff'; kctx.beginPath(); kctx.arc(X(m.pos.x), X(m.pos.z), 6, 0, 7); kctx.fill(); }
   for (const m of markierungen) { const q = m.obj ? m.obj.pos : m.pos; kctx.fillStyle = '#ff3030'; kctx.beginPath(); kctx.arc(X(q.x), X(q.z), 6, 0, 7); kctx.fill(); }
   kctx.save(); kctx.translate(X(P.pos.x), X(P.pos.z)); kctx.rotate(-P.yaw);
   kctx.fillStyle = '#ffd166'; kctx.strokeStyle = '#000'; kctx.lineWidth = 2;
@@ -4920,7 +4975,7 @@ function schildAktualisieren(r) {
   else if (r.freund) spriteText(r.schild, '🤝 ' + r.name, '#7aff9a');
   else spriteText(r.schild, '☠ ' + r.name, '#ff6060');
 }
-function baueRaider(freund, x, z, partner = null) {
+function baueRaider(freund, x, z, partner = null, id) {
   const fb = R_FARBEN_F[Math.floor(Math.random() * R_FARBEN_F.length)];
   const f = freund ? { anzug: fb[0], weste: fb[1], helm: fb[2], visier: 0x60ff90, band: 0x30d060, haut: [0xe0b090, 0xc08860, 0x8a5a3a, 0xf0c8a8][Math.floor(Math.random() * 4)] }
     : { anzug: 0x3a2828, weste: 0x262222, helm: 0x5a1a1a, visier: 0xff3030, band: 0xd02020, maske: true, rucksack: 0x2a2020 };
@@ -4939,6 +4994,7 @@ function baueRaider(freund, x, z, partner = null) {
   r.schild = textSprite('', '#fff'); r.schild.position.y = 2.35; F.root.add(r.schild); schildAktualisieren(r);
   r.blase = textSprite('', '#000'); r.blase.position.y = 2.95; r.blase.scale.set(3.6, 0.9, 1); r.blase.visible = false; F.root.add(r.blase);
   raider.push(r);
+  r.id = id ?? ++raiderZaehler; raiderMap.set(r.id, r);
   return r;
 }
 function macheBandit(r) {
@@ -4964,6 +5020,7 @@ function zielSuchen(r) {
   }
   if (!r.freund) {
     if (P.hp > 0 && !raid.flucht && raid.ankunft >= 4.2) pruefe(P, P.pos, 1.3);
+    if (istHost()) for (const m of NZ.spieler.values()) if (m.imRaid && !m.tot) pruefe(m, m.pos, 1.3);
     for (const o of raider) if (o.freund && !o.tot) pruefe(o, o.pos, 1.3);
   } else {
     for (const o of raider) if (!o.freund && !o.tot && (o.ziel === P || (o.ziel && o.ziel.F && o.ziel.freund))) pruefe(o, o.pos, 1.3);
@@ -4986,9 +5043,10 @@ function raiderSchuss(r, Z, d) {
   const ende = trifft ? ziel : ziel.clone().add(new V3(R(-1.5, 1.5), R(-0.8, 1.2), R(-1.5, 1.5)));
   spur(von, ende, W.farbe, 0.03); funken(von, W.farbe, 3, 2, 0.05, 0.1); r.F.rueck = 0.6;
   SND.fernSchuss(Math.hypot(r.pos.x - P.pos.x, r.pos.z - P.pos.z));
-  if (!trifft) return;
+  if (!trifft || istGast()) return;
   const dmg = W.pellets > 1 ? (d < 10 ? 18 : 7) : Math.round(W.dmg * 0.45);
   if (Z === P) verletzt(dmg, r.pos);
+  else if (Z.netz) netzSchaden(Z, dmg, r.pos);
   else if (Z.T) roboterTreffer(Z, dmg * 1.3, false, ziel, true, r);
   else raiderTreffer(Z, dmg, r);
 }
@@ -5006,6 +5064,7 @@ function raiderTreffer(r, dmg, quelle) {
 }
 function raiderStirbt(r, quelle) {
   r.hp = 0; r.tot = 0.001; sagen(r, 'sterben', true);
+  if (istHost()) { netzAnAlle({ t: 'raiderTot', id: r.id }); if (quelle && quelle.netz && !r.freund) netzAn(quelle.id, { t: 'bandit' }); }
   raiderMeshes = raiderMeshes.filter(m => m.userData.raider !== r);
   r.schild.visible = false;
   if (r.begleiter) nachricht(`😢 ${r.name} wurde ausgeschaltet!`, '#ff9a9a');
@@ -5015,6 +5074,7 @@ function raiderStirbt(r, quelle) {
   }
 }
 function reden(r) {
+  if (istGast()) { if (!r.geschenkt) { r.geschenkt = true; const g = ['medkit', 'batterie', 'kabel', 'spritze'][Math.floor(Math.random() * 4)]; if (passtRein(g)) { P.inv[g] = (P.inv[g] || 0) + 1; nachricht(`🎁 ${r.name} schenkt dir: ${ITEMS[g].i} ${ITEMS[g].n}`, '#7aff9a'); SND.beute(); } } sagen(r, 'hallo', true); return; }
   if (!r.geschenkt) {
     r.geschenkt = true;
     const g = ['medkit', 'batterie', 'chip', 'kabel', 'medkit', 'spritze', 'handgranate', 'zahnrad'][Math.floor(Math.random() * 8)];
@@ -5069,14 +5129,14 @@ function raiderUpdate(dt) {
       }
       continue;
     }
-    raiderPlan(r, dt, dP);
+    if (!istGast()) raiderPlan(r, dt, dP);
     if (dP > 160 && !r.begleiter && !r.fluchtA) continue;
     r.eT -= dt; r.gruss = Math.max(0, r.gruss - dt);
     r.schild.visible = dP < 40;
     r.zielT -= dt;
     if (r.zielT <= 0) { r.zielT = 0.4 + Math.random() * 0.2; zielSuchen(r); }
     if (r.ziel && (r.ziel === P ? (P.hp <= 0 || raid.flucht) : (r.ziel.T ? r.ziel.sterbend : r.ziel.tot))) r.ziel = null;
-    if (r.ziel === P && r.freund) r.ziel = null;
+    if ((r.ziel === P || r.ziel && r.ziel.netz) && r.freund) r.ziel = null;
     let vx = 0, vz = 0, tempo = 0, kampf = false;
     if (r.ziel) {
       kampf = true;
@@ -5134,12 +5194,343 @@ function raiderUpdate(dt) {
     const g = bodenHoehe(r.pos.x, r.pos.z, r.pos.y, 0.4);
     if (g < r.pos.y - 0.05) r.pos.y = Math.max(g, r.pos.y - 9 * dt); else r.pos.y = g;
     if (r.pos.y < -0.8) { r.pos.set(ox, oy, oz); r.wander = null; }
+    if (r.netzZ) {
+      const z = r.netzZ, kk = Math.min(1, dt * 6);
+      if (performance.now() - z.t > 1000) r.netzZ = null;
+      else {
+        if (Math.hypot(z.x - r.pos.x, z.z - r.pos.z) > 8) r.pos.set(z.x, z.y, z.z); else { r.pos.x += (z.x - r.pos.x) * kk; r.pos.z += (z.z - r.pos.z) * kk; r.pos.y = z.y; }
+        r.yaw += winkelDiff(z.yaw, r.yaw) * kk; r.hp = z.hp;
+        if (!z.f && r.freund) macheBandit(r);
+      }
+    }
     const gesch = Math.hypot(r.pos.x - ox, r.pos.z - oz) / Math.max(dt, 1e-4);
     if (tempo > 0 && gesch < tempo * 0.25) { r.haengt += dt; if (r.haengt > 1.2) { r.wander = null; r.haengt = 0; r.seite *= -1; r.warte = 0.5; } } else r.haengt = 0;
     figurAnim(r.F, dt, { vx: (r.pos.x - ox) / Math.max(dt, 1e-4), vz: (r.pos.z - oz) / Math.max(dt, 1e-4), yaw: r.yaw, hockt: r.suche > 0 || (r.hockt && !kampf), kampf, pitch: r.pitch, gruss: r.gruss });
     r.hockt = false;
     r.F.root.position.copy(r.pos); r.F.root.rotation.y = r.yaw;
   }
+}
+
+// =====================================================================
+//  ONLINE MIT FREUNDEN (PeerJS, Raum-Code)
+//  Der Gastgeber rechnet alle Roboter und KI-Raider, die Gäste schicken
+//  nur, wo sie sind und was sie treffen. Jeder hat seine eigene Beute.
+// =====================================================================
+const NZ_PEERJS = 'https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js';
+const NZ_VORSILBE = 'oberwelt-raum-';   // damit unsere Codes nicht mit anderen Spielen zusammenstoßen
+const NZ_MAX = 4;
+const NZ = { rolle: null, code: '', peer: null, conn: null, gaeste: new Map(), spieler: new Map(), meineId: 'host', status: '', liste: [], sendeT: 0, hintergrund: false, gastNr: 0, verbinde: false };
+function istHost() { return NZ.rolle === 'host'; }
+function istGast() { return NZ.rolle === 'gast'; }
+function online() { return !!NZ.rolle; }
+const r1 = x => Math.round(x * 10) / 10, r2 = x => Math.round(x * 100) / 100;
+const zahl = (x, lo, hi, sonst = 0) => Number.isFinite(x) ? Math.max(lo, Math.min(hi, x)) : sonst;
+const namePruefen = n => String(n || '').replace(/[^A-Za-z0-9ÄÖÜäöüß _-]/g, '').trim().slice(0, 14) || 'Raider';
+function meinName() { if (!save.name) { save.name = 'Raider' + (100 + Math.floor(Math.random() * 900)); speichern(); } return save.name; }
+function nzLadePeerJS() {
+  if (window.Peer) return Promise.resolve();
+  return new Promise((ok, fehler) => { const sc = document.createElement('script'); sc.src = NZ_PEERJS; sc.onload = ok; sc.onerror = () => fehler(new Error('PeerJS nicht geladen')); document.head.appendChild(sc); });
+}
+function nzNeuerCode() { const z = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; let c = ''; for (let k = 0; k < 4; k++) c += z[Math.floor(Math.random() * z.length)]; return c; }
+function nzFehlerText(e) {
+  if (e && (e.type === 'network' || e.type === 'server-error')) return 'Keine Verbindung zum Vermittlungs-Server (Internet?)';
+  if (e && e.type === 'peer-unavailable') return 'Raum nicht gefunden – stimmt der Code?';
+  if (e && e.type === 'unavailable-id') return 'Diesen Raum gibt es schon – nochmal versuchen';
+  if (e && e.type === 'browser-incompatible') return 'Dein Browser kann das leider nicht';
+  return (e && (e.type || e.message)) || 'unbekannt';
+}
+function netzSende(n) { try { if (NZ.conn && NZ.conn.open) NZ.conn.send(n); } catch (e) {} }
+function netzAnGast(g, n) { try { if (g.conn && g.conn.open) g.conn.send(n); } catch (e) {} }
+function netzAnAlle(n, ausser = null) { if (!istHost()) return; for (const g of NZ.gaeste.values()) if (g !== ausser) netzAnGast(g, n); }
+function netzAn(id, n) { const g = NZ.gaeste.get(id); if (g) netzAnGast(g, n); }
+function netzBeenden(text) {
+  try { if (NZ.peer) NZ.peer.destroy(); } catch (e) {}
+  for (const m of NZ.spieler.values()) scene.remove(m.F.root);
+  NZ.spieler.clear(); NZ.gaeste.clear();
+  Object.assign(NZ, { rolle: null, code: '', peer: null, conn: null, meineId: 'host', liste: [], hintergrund: false, verbinde: false });
+  NZ.status = text || '';
+  for (const e of roboter) e.netzZ = null;
+  for (const r of raider) r.netzZ = null;
+  if (zustand === 'raid' && text) nachricht('🌐 ' + text + ' – du spielst allein weiter.', '#ff9a9a');
+  if (zustand === 'bunker') bunkerZeigen();
+}
+// ----- Raum erstellen (Gastgeber) -----
+async function raumErstellen() {
+  if (NZ.verbinde) return;
+  NZ.verbinde = true; NZ.status = '⏳ Raum wird erstellt…'; bunkerZeigen();
+  try { await nzLadePeerJS(); } catch (e) { NZ.verbinde = false; NZ.status = '❌ PeerJS konnte nicht laden (Internet?)'; bunkerZeigen(); return; }
+  const code = nzNeuerCode();
+  const peer = new Peer(NZ_VORSILBE + code);
+  NZ.peer = peer;
+  peer.on('open', () => { NZ.verbinde = false; NZ.rolle = 'host'; NZ.code = code; NZ.meineId = 'host'; NZ.status = '✅ Raum offen! Sag deinem Freund den Code.'; lobbySenden(); bunkerZeigen(); });
+  peer.on('error', e => { NZ.verbinde = false; if (!istHost()) { try { peer.destroy(); } catch (x) {} NZ.peer = null; NZ.status = '❌ ' + nzFehlerText(e); bunkerZeigen(); } });
+  peer.on('connection', conn => {
+    if (NZ.gaeste.size >= NZ_MAX - 1) { conn.on('open', () => { conn.send({ t: 'voll' }); setTimeout(() => conn.close(), 300); }); return; }
+    const g = { id: 'g' + (++NZ.gastNr), conn, name: 'Raider', m: null };
+    conn.on('open', () => { NZ.gaeste.set(g.id, g); netzAnGast(g, { t: 'willkommen', id: g.id }); });
+    conn.on('data', d => { try { hostEmpfang(g, d); } catch (e) { console.warn(e); } });
+    conn.on('close', () => {
+      NZ.gaeste.delete(g.id);
+      if (g.m) { scene.remove(g.m.F.root); NZ.spieler.delete(g.id); }
+      if (zustand === 'raid') nachricht(`🌐 ${g.name} hat das Spiel verlassen.`, '#bbb');
+      lobbySenden(); if (zustand === 'bunker') bunkerZeigen();
+    });
+  });
+}
+// ----- Raum beitreten (Gast) -----
+async function raumBeitreten(code) {
+  code = String(code || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 4);
+  if (code.length !== 4) { NZ.status = '❌ Der Code hat 4 Zeichen.'; bunkerZeigen(); return; }
+  if (NZ.verbinde) return;
+  NZ.verbinde = true; NZ.status = '⏳ Verbinde…'; bunkerZeigen();
+  try { await nzLadePeerJS(); } catch (e) { NZ.verbinde = false; NZ.status = '❌ PeerJS konnte nicht laden (Internet?)'; bunkerZeigen(); return; }
+  const peer = new Peer(); NZ.peer = peer;
+  peer.on('error', e => { NZ.verbinde = false; if (!istGast()) { try { peer.destroy(); } catch (x) {} NZ.peer = null; NZ.status = '❌ ' + nzFehlerText(e); bunkerZeigen(); } });
+  peer.on('open', () => {
+    const conn = peer.connect(NZ_VORSILBE + code, { reliable: true }); NZ.conn = conn;
+    conn.on('open', () => { NZ.verbinde = false; NZ.rolle = 'gast'; NZ.code = code; NZ.status = '✅ Verbunden! Der Gastgeber startet den Raid.'; netzSende({ t: 'hallo', name: meinName() }); bunkerZeigen(); });
+    conn.on('data', d => { try { gastEmpfang(d); } catch (e) { console.warn(e); } });
+    conn.on('close', () => { if (istGast()) netzBeenden('❌ Verbindung zum Gastgeber weg'); });
+  });
+}
+function lobbySenden() {
+  if (!istHost()) return;
+  NZ.liste = [{ id: 'host', name: meinName(), gastgeber: true }, ...[...NZ.gaeste.values()].map(g => ({ id: g.id, name: g.name }))];
+  netzAnAlle({ t: 'lobby', liste: NZ.liste, karte: save.karte || 'ny', nacht: !!save.nacht, raid: zustand === 'raid' || NZ.hintergrund });
+}
+function onlineZeigen() {
+  const b = $('onlineBereich'); if (!b) return;
+  let h = `<p class="steuerung">Spielt zusammen mit Freunden (bis zu ${NZ_MAX}). Ihr seid ein Team: Ihr könnt euch nicht gegenseitig treffen, Markierungen (V) sehen alle. Jeder hat seine eigene Beute. <b>Gib den Code nur Freunden, die du kennst!</b></p>`;
+  h += `<div class="zeile"><span>Dein Spitzname (kein echter Name!)</span></div><input id="nzName" maxlength="14" value="${meinName()}" style="font:bold 17px system-ui;padding:8px;border-radius:8px;border:none;width:200px"${online() ? ' disabled' : ''}>`;
+  if (!online()) {
+    h += `<div style="margin-top:14px"><button id="nzErstellen">🏠 Raum erstellen</button></div>
+      <div style="margin-top:10px"><input id="nzCode" maxlength="4" placeholder="CODE" style="font:bold 22px monospace;padding:8px;border-radius:8px;border:none;width:110px;text-transform:uppercase;letter-spacing:4px"> <button id="nzBeitreten">🚪 Beitreten</button></div>`;
+  } else {
+    h += `<div class="auftrag" style="margin-top:12px"><h3>${istHost() ? '🏠 Dein Raum' : '🚪 Im Raum'}: <span style="font:bold 30px monospace;letter-spacing:6px;color:#fff">${NZ.code}</span></h3>`;
+    h += (NZ.liste.length ? NZ.liste : [{ name: meinName(), gastgeber: istHost() }]).map(s => `<div class="zeile"><span>${s.gastgeber ? '👑' : '🌐'} ${namePruefen(s.name)}</span></div>`).join('');
+    h += `<p>${istHost() ? '👉 Du bist der Gastgeber: Wähle bei 🗺️ Karte die Map und drück unten links auf „Hoch“ – dann fahren alle zusammen los.' : '👉 Warte, bis der Gastgeber den Raid startet. Deine Ausrüstung suchst du dir selbst aus.'}</p></div>
+      <button id="nzVerlassen" class="rot" style="margin-top:8px">${istHost() ? '❌ Raum schließen' : '🚪 Raum verlassen'}</button>`;
+  }
+  if (NZ.status) h += `<p style="margin-top:10px"><b>${NZ.status}</b></p>`;
+  b.innerHTML = h;
+  const nm = $('nzName'); if (nm) nm.onchange = () => { save.name = namePruefen(nm.value); speichern(); };
+  const e1 = $('nzErstellen'); if (e1) e1.onclick = () => { save.name = namePruefen($('nzName').value); speichern(); audio(); raumErstellen(); };
+  const e2 = $('nzBeitreten'); if (e2) e2.onclick = () => { save.name = namePruefen($('nzName').value); speichern(); audio(); raumBeitreten($('nzCode').value); };
+  const e3 = $('nzVerlassen'); if (e3) e3.onclick = () => { netzBeenden('Raum verlassen'); };
+}
+// ----- Mitspieler-Figuren -----
+function mitspielerHol(id, name) {
+  let m = NZ.spieler.get(id);
+  if (!m) {
+    const F = baueFigur({ anzug: 0x2a5a9a, weste: 0x5a6a7a, helm: 0x3a8ae0, visier: 0x60ffff, band: 0x40a0ff, rucksack: 0x3a4a5a });
+    baueWaffe('tacker', F);
+    m = { netz: true, id, name: namePruefen(name), F, pos: new V3(), ziel: new V3(), yaw: 0, yawA: 0, pitch: 0, w: 'tacker', wBau: 'tacker', hp: 100, tot: 0, schleicht: false, imRaid: false };
+    m.schild = textSprite('🌐 ' + m.name, '#7ad0ff'); m.schild.position.y = 2.35; F.root.add(m.schild);
+    F.root.visible = false; scene.add(F.root);
+    NZ.spieler.set(id, m);
+  } else if (name && namePruefen(name) !== m.name) { m.name = namePruefen(name); spriteText(m.schild, '🌐 ' + m.name, '#7ad0ff'); }
+  return m;
+}
+function mitspielerZustand(m, x, y, z, yaw, pitch, w, hp, f) {
+  m.ziel.set(zahl(x, -320, 320), zahl(y, -5, 120), zahl(z, -320, 320));
+  m.yaw = zahl(yaw, -100, 100); m.pitch = zahl(pitch, -2, 2); if (WAFFEN[w]) m.w = w;
+  m.hp = zahl(hp, 0, 999, 100); m.tot = f & 1 ? (m.tot || 0.001) : 0; m.schleicht = !!(f & 2);
+  if (!m.imRaid) { m.imRaid = true; m.pos.copy(m.ziel); }
+}
+function mitspielerUpdate(dt) {
+  for (const m of NZ.spieler.values()) {
+    m.F.root.visible = m.imRaid && zustand === 'raid' && Math.hypot(m.pos.x - P.pos.x, m.pos.z - P.pos.z) < 200;
+    if (!m.imRaid) continue;
+    const ox = m.pos.x, oz = m.pos.z, k = Math.min(1, dt * 10);
+    if (m.pos.distanceTo(m.ziel) > 8) m.pos.copy(m.ziel); else m.pos.lerp(m.ziel, k);
+    m.yawA += winkelDiff(m.yaw, m.yawA) * k;
+    if (m.tot) m.tot += dt;
+    if (m.w !== m.wBau) { m.wBau = m.w; baueWaffe(m.w, m.F); }
+    if (!m.F.root.visible) continue;
+    figurAnim(m.F, dt, { vx: (m.pos.x - ox) / Math.max(dt, 1e-4), vz: (m.pos.z - oz) / Math.max(dt, 1e-4), yaw: m.yawA, hockt: m.schleicht, kampf: true, pitch: m.pitch, tot: m.tot, gruss: 0 });
+    m.F.root.position.copy(m.pos); m.F.root.rotation.y = m.yawA;
+  }
+}
+// Schaden für einen Gast (nur der Gastgeber ruft das auf)
+function netzSchaden(m, n, von) {
+  if (!m || m.tot || !(n > 0)) return;
+  m.hp -= n; netzAn(m.id, { t: 'schaden', n: Math.round(n), v: von ? [r1(von.x), r1(von.z)] : null });
+}
+function netzSchuss(a, b, w) {
+  const n = { t: 'schuss', a: [r1(a.x), r1(a.y), r1(a.z)], b: [r1(b.x), r1(b.y), r1(b.z)], w };
+  if (istGast()) netzSende(n); else { n.von = 'host'; netzAnAlle(n); }
+}
+function schussZeigen(d) {
+  const a = new V3(zahl(d.a[0], -400, 400), zahl(d.a[1], -10, 200), zahl(d.a[2], -400, 400)), b = new V3(zahl(d.b[0], -400, 400), zahl(d.b[1], -10, 200), zahl(d.b[2], -400, 400));
+  const W = WAFFEN[d.w] || WAFFEN.tacker;
+  spur(a, b, W.farbe, 0.03); funken(a, W.farbe, 3, 2, 0.05, 0.1);
+  SND.fernSchuss(Math.hypot(a.x - P.pos.x, a.z - P.pos.z));
+}
+function netzMarke(obj, pos, von) {
+  const n = { t: 'mark', id: obj && obj.T ? obj.id : null, rid: obj && obj.F && !obj.netz ? obj.id : null, p: pos ? [r1(pos.x), r1(pos.y), r1(pos.z)] : null, von: von || meinName() };
+  if (istGast()) netzSende(n); else netzAnAlle(n);
+}
+function markeEmpfangen(d) {
+  const obj = d.id != null ? roboMap.get(d.id) : d.rid != null ? raiderMap.get(d.rid) : null;
+  const pos = !obj && Array.isArray(d.p) ? new V3(zahl(d.p[0], -400, 400), zahl(d.p[1], -10, 200), zahl(d.p[2], -400, 400)) : null;
+  if (!obj && !pos) return;
+  if (obj && markierungen.some(m => m.obj === obj)) return;
+  markeSetzen(obj, pos, namePruefen(d.von)); SND.markieren();
+}
+function raiderDaten(r) { return [r.id, r.freund ? 1 : 0, r1(r.pos.x), r1(r.pos.z), r.name, r.waffe, r.lauer ? r1(r.lauer.x) : null, r.lauer ? r1(r.lauer.z) : null, r.partner ? r.partner.id : 0]; }
+function raiderAusDaten(l) {
+  const [id, f, x, z, name, waffe, lx, lz] = l;
+  if (raiderMap.has(id)) return;
+  const r = baueRaider(!!f, zahl(x, -300, 300), zahl(z, -300, 300), null, id);
+  r.name = namePruefen(name); schildAktualisieren(r);
+  if (WAFFEN[waffe] && !WAFFEN[waffe].werfer) { r.waffe = waffe; baueWaffe(waffe, r.F); }
+  if (lx != null) r.lauer = new V3(zahl(lx, -300, 300), 0, zahl(lz, -300, 300));
+  r.falsch = false; r.raidZeit = 9999;
+}
+// ----- Gastgeber: Raid-Start an alle schicken -----
+function netzStartSenden(s) {
+  if (!NZ.gaeste.size) return;
+  const robos = roboter.map(e => [e.id, e.typ, r1(e.pos.x), r1(e.pos.z), e.schwarm ? e.schwarm[0].id : 0]);
+  const rd = raider.map(raiderDaten);
+  let i = 0;
+  for (const g of NZ.gaeste.values()) {
+    i++;
+    const m = mitspielerHol(g.id, g.name); m.imRaid = true; m.tot = 0; m.hp = 100; m.pos.set(s.x, 0, s.z); m.ziel.copy(m.pos); g.m = m;
+    const a = s.yaw + Math.PI / 2, off = (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 2.2;
+    netzAnGast(g, { t: 'start', karte: KARTE, nacht: !!raid.nacht, sx: r1(s.x + Math.cos(a) * off), sz: r1(s.z - Math.sin(a) * off), syaw: s.yaw, robos, raider: rd, zeit: RAID_ZEIT });
+  }
+  lobbySenden();
+}
+// ----- Gast: Roboter und Raider genau wie beim Gastgeber bauen -----
+function gastSpawns(d) {
+  const schwaerme = new Map();
+  for (const l of d.robos || []) {
+    const [id, typ, x, z, sw] = l;
+    if (!TYPEN[typ] || roboMap.has(id)) continue;
+    const e = baueRoboter(typ, zahl(x, -300, 300), zahl(z, -300, 300), id);
+    if (sw) { if (!schwaerme.has(sw)) schwaerme.set(sw, []); schwaerme.get(sw).push(e); }
+  }
+  for (const l of schwaerme.values()) for (const m of l) m.schwarm = l;
+  for (const l of d.raider || []) raiderAusDaten(l);
+}
+function startAlsGast(d) {
+  if (!['bunker', 'ende'].includes(zustand)) return;
+  const k = KARTEN[d.karte] ? d.karte : 'ny';
+  save.karte = k; save.nacht = !!d.nacht;
+  $('ende').classList.add('weg');
+  zustand = 'bunker';
+  d.sx = zahl(d.sx, -300, 300); d.sz = zahl(d.sz, -300, 300); d.syaw = zahl(d.syaw, -10, 10);
+  if (k !== KARTE) {
+    $('laden').innerHTML = `${KARTEN[k].icon} Fahrt nach ${KARTEN[k].spitz}…<small>Die Karte wird gebaut…</small>`; $('laden').classList.remove('weg');
+    setTimeout(() => { weltBauen(k); grafikAnwenden(); $('laden').classList.add('weg'); raidStart(d); }, 60);
+  } else raidStart(d);
+}
+function netzKorrektur(e, dt) {
+  const z = e.netzZ;
+  if (performance.now() - z.t > 1000) { e.netzZ = null; return; }
+  const k = Math.min(1, dt * 6);
+  if (Math.hypot(z.x - e.pos.x, z.z - e.pos.z) > 10) { e.pos.x = z.x; e.pos.z = z.z; } else { e.pos.x += (z.x - e.pos.x) * k; e.pos.z += (z.z - e.pos.z) * k; }
+  if (e.T.fliegt) e.pos.y += (z.y - e.pos.y) * k;
+  e.yaw += winkelDiff(z.yaw, e.yaw) * k;
+  e.hp = z.hp;
+  if (z.w && !e.wach) wecken(e, false, P);
+  else if (!z.w && e.wach) { e.wach = false; e.augeMat.emissive.setHex(AUGE_RUHIG); if (e.lichtMat) e.lichtMat.color.setHex(0xffdd88); }
+  if (e.typ === 'wuehler') e.unten = !!z.u;
+}
+function killGutschreiben(typ) {
+  if (!TYPEN[typ]) return;
+  save.stats.robos++; raid.robos++;
+  const typen = save.stats.typen || (save.stats.typen = {}); typen[typ] = (typen[typ] || 0) + 1;
+  nachricht(`💥 ${TYPEN[typ].n} zerstört!`, '#ffb060'); auftragMelden('kill', typ);
+}
+// ----- Nachrichten beim Gastgeber -----
+function hostEmpfang(g, d) {
+  if (!d || typeof d !== 'object') return;
+  const m = g.m;
+  if (d.t === 'hallo') { g.name = namePruefen(d.name); g.m = mitspielerHol(g.id, g.name); lobbySenden(); if (zustand === 'bunker') { NZ.status = `🌐 ${g.name} ist da!`; bunkerZeigen(); } else nachricht(`🌐 ${g.name} ist im Raum.`, '#7ad0ff'); return; }
+  if (!m) return;
+  if (d.t === 'ich' && Array.isArray(d.p)) { if (m.imRaid) mitspielerZustand(m, d.p[0], d.p[1], d.p[2], d.y, d.pi, d.w, d.hp, d.f | 0); }
+  else if (d.t === 'schuss' && Array.isArray(d.a) && Array.isArray(d.b)) {
+    if (zustand === 'raid') schussZeigen(d);
+    const W = WAFFEN[d.w] || WAFFEN.tacker;
+    laerm(m.pos.x, m.pos.z, W.laut);
+    for (const e of roboter) if (!e.wach && !e.sterbend && e.pos.distanceTo(m.pos) < 18) wecken(e, false, m);
+    netzAnAlle({ ...d, von: g.id }, g);
+  } else if (d.t === 'hit') {
+    const e = roboMap.get(d.id); if (!e || e.sterbend) return;
+    const dmg = zahl(d.d, 0, 150), pu = Array.isArray(d.p) ? new V3(zahl(d.p[0], -400, 400), zahl(d.p[1], -10, 200), zahl(d.p[2], -400, 400)) : e.pos.clone();
+    if (d.sh) { schildTreffer(e, dmg, pu); return; }
+    roboterTreffer(e, dmg, !!d.s, pu, true, m);
+    if (d.ti >= 0 && e.teile && e.teile[d.ti]) teilTreffer(e, e.teile[d.ti], dmg, pu);
+  } else if (d.t === 'rhit') { const r = raiderMap.get(d.id); if (r && !r.tot) raiderTreffer(r, zahl(d.d, 0, 100), m); }
+  else if (d.t === 'wumms' && Array.isArray(d.p)) wumms(new V3(zahl(d.p[0], -400, 400), zahl(d.p[1], -10, 200), zahl(d.p[2], -400, 400)), zahl(d.r, 0, 6), zahl(d.d, 0, 90), m);
+  else if (d.t === 'aufzug') { const a = ausgangObjekte[d.i | 0]; if (a) wachenRufen(a, m); }
+  else if (d.t === 'fertig') { m.imRaid = false; m.F.root.visible = false; if (zustand === 'raid') nachricht(`🌐 ${g.name} ist ${m.hp > 0 ? 'mit dem Aufzug entkommen' : 'raus'}.`, '#7ad0ff'); if (NZ.hintergrund && ![...NZ.spieler.values()].some(x => x.imRaid)) { NZ.hintergrund = false; if (zustand === 'bunker') bunkerZeigen(); } }
+  else if (d.t === 'mark') { markeEmpfangen({ ...d, von: g.name }); netzAnAlle({ ...d, von: g.name }, g); }
+}
+// ----- Nachrichten beim Gast -----
+function gastEmpfang(d) {
+  if (!d || typeof d !== 'object') return;
+  if (d.t === 'willkommen') { NZ.meineId = String(d.id); return; }
+  if (d.t === 'voll') { netzBeenden('❌ Der Raum ist voll'); return; }
+  if (d.t === 'lobby') {
+    NZ.liste = Array.isArray(d.liste) ? d.liste.slice(0, NZ_MAX).map(s => ({ id: String(s.id), name: namePruefen(s.name), gastgeber: !!s.gastgeber })) : [];
+    if (KARTEN[d.karte]) save.karte = d.karte; save.nacht = !!d.nacht;
+    NZ.status = d.raid ? '⏳ Der Gastgeber ist gerade im Raid – beim nächsten bist du dabei!' : '✅ Verbunden! Der Gastgeber startet den Raid.';
+    if (zustand === 'bunker') bunkerZeigen();
+    return;
+  }
+  if (d.t === 'start') { startAlsGast(d); return; }
+  if (zustand !== 'raid') return;
+  const jetzt = performance.now();
+  if (d.t === 'welt') {
+    if (Number.isFinite(d.z) && Math.abs(d.z - raid.zeit) > 2) raid.zeit = d.z;
+    for (const l of d.r || []) { const e = roboMap.get(l[0]); if (e && !e.sterbend) e.netzZ = { x: zahl(l[1], -400, 400), y: zahl(l[2], -50, 200), z: zahl(l[3], -400, 400), yaw: zahl(l[4], -100, 100), hp: zahl(l[5], -9999, 9999), w: l[6], u: l[7], t: jetzt }; }
+    for (const l of d.k || []) { const r = raiderMap.get(l[0]); if (r && !r.tot) r.netzZ = { x: zahl(l[1], -400, 400), y: zahl(l[2], -5, 120), z: zahl(l[3], -400, 400), yaw: zahl(l[4], -100, 100), hp: zahl(l[5], -999, 999), f: l[6], t: jetzt }; }
+    const da = new Set();
+    for (const l of d.s || []) { const id = String(l[0]); if (id === NZ.meineId) continue; da.add(id); mitspielerZustand(mitspielerHol(id, l[1]), l[2], l[3], l[4], l[5], l[6], l[7], l[8], l[9] | 0); }
+    for (const [id, m] of NZ.spieler) if (!da.has(id)) m.imRaid = false;
+  }
+  else if (d.t === 'tot') { const e = roboMap.get(d.id); if (e && !e.sterbend) { e.hp = 0; roboterFaellt(e, true); } if (d.k === NZ.meineId) killGutschreiben(d.typ); }
+  else if (d.t === 'teil') { const e = roboMap.get(d.id); const t = e && e.teile && e.teile[d.i]; if (t && !t.kaputt) teilTreffer(e, t, 9999, e.pos.clone().setY(e.pos.y + 1)); }
+  else if (d.t === 'schildweg') { const e = roboMap.get(d.id); if (e && e.schildHp > 0) { e.schildHp = 1; schildTreffer(e, 99, e.pos.clone().setY(1.5)); } }
+  else if (d.t === 'neuRobo') { for (const [id, typ, x, z] of d.l || []) if (TYPEN[typ] && !roboMap.has(id)) wecken(baueRoboter(typ, zahl(x, -300, 300), zahl(z, -300, 300), id), false); }
+  else if (d.t === 'neuRaider') { for (const l of d.l || []) raiderAusDaten(l); }
+  else if (d.t === 'raiderWeg') { const r = raiderMap.get(d.id); if (r) { scene.remove(r.F.root); raiderMeshes = raiderMeshes.filter(m => m.userData.raider !== r); raider.splice(raider.indexOf(r), 1); raiderMap.delete(r.id); } }
+  else if (d.t === 'raiderTot') { const r = raiderMap.get(d.id); if (r && !r.tot) raiderStirbt(r, null); }
+  else if (d.t === 'schaden') { const v = Array.isArray(d.v) ? { x: zahl(d.v[0], -400, 400), z: zahl(d.v[1], -400, 400) } : null; verletzt(zahl(d.n, 0, 200), v); }
+  else if (d.t === 'bandit') { save.stats.banditen = (save.stats.banditen || 0) + 1; auftragMelden('bandit'); nachricht('☠ Bandit besiegt!', '#ffb060'); }
+  else if (d.t === 'schuss' && Array.isArray(d.a) && Array.isArray(d.b)) schussZeigen(d);
+  else if (d.t === 'mark') markeEmpfangen(d);
+}
+// ----- Jeden Frame -----
+function netzUpdate(dt) {
+  if (!online()) return;
+  mitspielerUpdate(dt);
+  NZ.sendeT -= dt;
+  if (NZ.sendeT > 0) return;
+  if (istGast()) {
+    NZ.sendeT = 1 / 15;
+    if (zustand === 'raid') netzSende({ t: 'ich', p: [r1(P.pos.x), r2(P.pos.y), r1(P.pos.z)], y: r2(P.yaw), pi: r2(P.pitch), w: P.waffe, hp: Math.round(P.hp), f: (P.tot ? 1 : 0) | (P.schleicht ? 2 : 0) });
+    return;
+  }
+  NZ.sendeT = 0.1;
+  for (const g of NZ.gaeste.values()) {
+    const m = g.m; if (!m || !m.imRaid) continue;
+    const nah = (x, z) => Math.abs(x - m.pos.x) < 170 && Math.abs(z - m.pos.z) < 170;
+    const r = [], k = [], s = [];
+    for (const e of roboter) if (!e.sterbend && nah(e.pos.x, e.pos.z)) r.push([e.id, r1(e.pos.x), r1(e.pos.y), r1(e.pos.z), r2(e.yaw), Math.round(e.hp), e.wach ? 1 : 0, e.unten ? 1 : 0]);
+    for (const q of raider) if (!q.tot && nah(q.pos.x, q.pos.z)) k.push([q.id, r1(q.pos.x), r2(q.pos.y), r1(q.pos.z), r2(q.yaw), Math.round(q.hp), q.freund ? 1 : 0]);
+    if (zustand === 'raid') s.push(['host', meinName(), r1(P.pos.x), r2(P.pos.y), r1(P.pos.z), r2(P.yaw), r2(P.pitch), P.waffe, Math.round(P.hp), (P.tot ? 1 : 0) | (P.schleicht ? 2 : 0)]);
+    for (const o of NZ.gaeste.values()) if (o !== g && o.m && o.m.imRaid) s.push([o.id, o.name, r1(o.m.ziel.x), r2(o.m.ziel.y), r1(o.m.ziel.z), r2(o.m.yaw), r2(o.m.pitch), o.m.w, Math.round(o.m.hp), (o.m.tot ? 1 : 0) | (o.m.schleicht ? 2 : 0)]);
+    netzAnGast(g, { t: 'welt', z: Math.round(raid.zeit), r, k, s });
+  }
+}
+// Der Gastgeber ist schon fertig, aber seine Freunde spielen noch: Welt weiterrechnen
+function hintergrundSim(dt) {
+  uZeit.value += dt; raid.zeit -= dt;
+  roboterUpdate(dt); raiderUpdate(dt); geschosseUpdate(dt); moerserUpdate(dt); effekteUpdate(dt);
+  netzUpdate(dt);
 }
 
 // ---------- Raider wie echte Spieler: Ankunft, Flucht, Verrat ----------
@@ -5159,6 +5550,7 @@ function truppAnkunft() {
   const o = orte[Math.floor(Math.random() * orte.length)];
   const art = Math.random() < 0.45 ? 'banditen' : Math.random() < 0.5 ? 'duo' : 'solo';
   const neu = trupp(o.x, o.z, art);
+  if (istHost()) netzAnAlle({ t: 'neuRaider', l: neu.map(raiderDaten) });
   staubWolke(new V3(o.x, 0.3, o.z), 8, 0.5); funken(new V3(o.x, 1, o.z), 0x3dff8a, 18, 6, 0.08, 0.5);
   const d = Math.hypot(o.x - P.pos.x, o.z - P.pos.z);
   SND.aufzug && d < 120 && SND.aufzug();
@@ -5209,7 +5601,8 @@ function raiderEntkommt(r) {
   if (d < 120) nachricht(`🛗 ${r.freund ? '🤝' : '☠'} ${r.name} ist mit seiner Beute entkommen.`, '#bbb');
   funken(r.pos.clone().setY(1), 0x3dff8a, 14, 5, 0.08, 0.5);
   scene.remove(r.F.root); raiderMeshes = raiderMeshes.filter(m => m.userData.raider !== r);
-  raider.splice(raider.indexOf(r), 1);
+  raider.splice(raider.indexOf(r), 1); raiderMap.delete(r.id);
+  if (istHost()) netzAnAlle({ t: 'raiderWeg', id: r.id });
 }
 
 function raiderNahbei() {
@@ -5222,12 +5615,12 @@ function raiderNahbei() {
 //  RAID STARTEN / BEENDEN
 // =====================================================================
 const zoneOk = typ => (x, z) => { const l = KARTEN[KARTE].zonen[typ]; return !l || l.includes(zoneBei(x, z)); };
-function raidStart() {
+function raidStart(netzDaten = null) {
   audio(); windStart(); musikStop(2);
   finish.uniforms.uSchwarz.value = 1;
   camera.fov = 70; camera.updateProjectionMatrix();
   for (const e of roboter) { scene.remove(e.g); if (e.laser) scene.remove(e.laser); if (e.strahl) scene.remove(e.strahl); }
-  roboter.length = 0; roboterMeshes = [];
+  roboter.length = 0; roboterMeshes = []; roboMap.clear(); roboZaehler = 0;
   for (const g of geschosse) scene.remove(g.m); geschosse.length = 0;
   for (const g of moerser) { scene.remove(g.m); scene.remove(g.ring); } moerser.length = 0;
   for (const b of raid.wracks) { scene.remove(b.marker); beutePlaetze.splice(beutePlaetze.indexOf(b), 1); }
@@ -5242,11 +5635,11 @@ function raidStart() {
   kartenStimmung(save.nacht);
   raid.ausgang = null; raid.zeit = RAID_ZEIT; raid.robos = 0; raid.warnung = false; raid.flucht = 0; raid.ankunft = 0; raid.titel = false; raid.tipp = false;
   for (const r of raider) scene.remove(r.F.root);
-  raider.length = 0; raiderMeshes = [];
+  raider.length = 0; raiderMeshes = []; raiderMap.clear(); raiderZaehler = 0;
   for (const b of raid.extra) { scene.remove(b.marker); const i = beutePlaetze.indexOf(b); if (i >= 0) beutePlaetze.splice(i, 1); }
   raid.extra = [];
 
-  const s = STARTS[Math.floor(Math.random() * STARTS.length)];
+  const s = netzDaten ? { x: netzDaten.sx, z: netzDaten.sz, yaw: netzDaten.syaw } : STARTS[Math.floor(Math.random() * STARTS.length)];
   raid.startX = s.x; raid.startZ = s.z; raid.introWinkel = Math.atan2(Math.cos(s.yaw), Math.sin(s.yaw)) - 1.7;
   P.pos.set(s.x, -2.6, s.z); P.sicher.set(s.x, 0, s.z); P.vy = 0; P.yaw = s.yaw; P.pitch = -0.1; P.tot = 0; P.rotBlitz = 0; P.amBoden = true;
   P.maxHp = LEBEN[save.weste]; P.hp = P.maxHp;
@@ -5275,6 +5668,8 @@ function raidStart() {
   save.stats.raids++; speichern();
   startKaefig = ausgangObjekte[0].kaefig; startKaefig.visible = true; startKaefig.position.set(s.x, -2.7, s.z);
 
+  if (netzDaten) gastSpawns(netzDaten);
+  else {
   const platz = (r, filter) => {
     for (let t = 0; t < 300; t++) {
       const x = R(-285, 285), z = R(-285, 285);
@@ -5335,7 +5730,11 @@ function raidStart() {
     if (p) baueRoboter('waechter', p[0], p[1]);
   }
 
+  }
+  NZ.hintergrund = false;
+  if (!netzDaten) { raid.truppT = raid.truppT || []; } else raid.truppT = [];
   zustand = 'raid'; pausiert = false;
+  if (istHost()) netzStartSenden(s);
   setTimeout(() => { if (zustand === 'raid' && !gesperrt) { pausiert = true; $('pause').classList.remove('weg'); } }, 600);
   $('bunker').classList.add('weg'); $('ende').classList.add('weg'); $('hud').classList.remove('weg'); $('bkHover').classList.add('weg'); renderer.domElement.style.cursor = '';
   karte.classList.remove('gross');
@@ -5346,6 +5745,8 @@ function raidStart() {
 }
 function raidEnde(erfolg, text) {
   if (zustand !== 'raid') return;
+  if (istGast()) netzSende({ t: 'fertig' });
+  if (istHost() && [...NZ.spieler.values()].some(m => m.imRaid)) NZ.hintergrund = true;
   zustand = 'ende';
   windStop();
   finish.uniforms.uSchwarz.value = 0; finish.uniforms.uRot.value = 0;
@@ -5378,6 +5779,8 @@ function raidEnde(erfolg, text) {
 $('zurueckKnopf').onclick = () => { zustand = 'bunker'; $('ende').classList.add('weg'); camera.fov = 60; camera.updateProjectionMatrix(); musikStart(0.045); bunkerZeigen(); };
 function raidLos() {
   if (zustand !== 'bunker') return;
+  if (istGast()) { NZ.status = '⏳ Der Gastgeber startet den Raid für alle.'; bunkerZeigen(); return; }
+  if (istHost() && NZ.hintergrund) { NZ.status = '⏳ Deine Freunde sind noch im Raid – warte kurz!'; bunkerZeigen(); return; }
   const ziel = save.karte || 'ny';
   if (ziel === KARTE) { raidStart(); return; }
   $('laden').innerHTML = `${KARTEN[ziel].icon} Fahrt nach ${KARTEN[ziel].spitz}…<small>Die Karte wird gebaut…</small>`;
@@ -5459,7 +5862,7 @@ function haendlerZeigen() {
   if (geheim) { const p = document.createElement('p'); p.className = 'steuerung'; p.textContent = `🔒 ${geheim} Sache${geheim > 1 ? 'n' : ''} noch geheim – erledige Aufträge!`; laden.appendChild(p); }
 }
 let bunkerTab = 'ausruestung';
-const REITER = [['karte', '🗺️ Karte'], ['ausruestung', '🎯 Ausrüstung'], ['ole', '🧔‍♂️ Ole'], ['mila', '👩‍⚕️ Mila'], ['jaro', '🧑‍🚀 Jaro'], ['werkbank', '🔧 Werkbank'], ['lager', '📦 Lager'], ['lexikon', '🤖 Lexikon'], ['mehr', '⚙️ Mehr']];
+const REITER = [['karte', '🗺️ Karte'], ['online', '🌐 Online'], ['ausruestung', '🎯 Ausrüstung'], ['ole', '🧔‍♂️ Ole'], ['mila', '👩‍⚕️ Mila'], ['jaro', '🧑‍🚀 Jaro'], ['werkbank', '🔧 Werkbank'], ['lager', '📦 Lager'], ['lexikon', '🤖 Lexikon'], ['mehr', '⚙️ Mehr']];
 function tabWaehlen(t) {
   if (HAENDLER[t]) { haendlerWahl = t; BK.winkT[t] = 2.4; }
   bunkerTab = t; audio(); SND.klack(); bunkerZeigen();
@@ -5552,9 +5955,9 @@ function bunkerZeigen() {
     b.onclick = () => { save.grafik = id; speichern(); grafikAnwenden(); bunkerZeigen(); };
     $('grafikWahl').appendChild(b);
   }
-  karteZeigen();
+  karteZeigen(); onlineZeigen();
   const Kz = KARTEN[save.karte || 'ny'];
-  $('losKnopf').textContent = `🛗 Hoch nach ${Kz.spitz}${save.nacht ? ' 🌙' : ''}!`;
+  $('losKnopf').textContent = istGast() ? '⏳ Warte auf den Gastgeber…' : istHost() && NZ.hintergrund ? '⏳ Freunde sind noch im Raid…' : `🛗 Hoch nach ${Kz.spitz}${save.nacht ? ' 🌙' : ''}${istHost() ? ` (${NZ.gaeste.size + 1} Spieler)` : ''}!`;
   bunker3dAktualisieren();
 }
 // ---------- Landkarte ----------
@@ -5589,7 +5992,8 @@ function karteZeigen() {
     <p>${save.nacht ? '🌙 <b>Nachtraid:</b> Dunkel und gefährlicher – aber in jeder Kiste ist mehr Beute! Mit der Lampe (L) siehst du mehr, aber die Roboter sehen dich auch.' : '☀️ <b>Tagraid:</b> Gute Sicht für alle.'}</p></div>
     <p class="steuerung">Klick auf ☀️ (Tag) oder 🌙 (Nacht) neben einer Map. Dann unten links „Hoch“ drücken.</p>`;
   box.innerHTML = h;
-  box.querySelectorAll('button[data-k]').forEach(b => b.onclick = () => { save.karte = b.dataset.k; save.nacht = b.dataset.n === '1'; speichern(); audio(); SND.klack(); bunkerZeigen(); });
+  box.querySelectorAll('button[data-k]').forEach(b => { b.disabled = istGast(); b.onclick = () => { save.karte = b.dataset.k; save.nacht = b.dataset.n === '1'; speichern(); audio(); SND.klack(); if (istHost()) lobbySenden(); bunkerZeigen(); }; });
+  if (istGast()) box.insertAdjacentHTML('afterbegin', '<p class="steuerung">🌐 Der Gastgeber wählt die Map.</p>');
 }
 
 // =====================================================================
@@ -5603,6 +6007,7 @@ const BK = { figuren: {}, klickbar: [], winkT: {}, kamPos: new V3(0, 2.6, 10), k
 const BUNKER_ORTE = {
   ausruestung: [[0.9, 1.75, 5.0], [0, 1.15, 1.5]],
   karte:    [[1.2, 2.1, -2.6], [2.5, 2.2, -6.9]],
+  online:   [[0, 2.4, 1.0], [0, 2.4, -6.0]],
   ole:      [[-3.4, 1.9, 2.0], [-7.6, 1.35, -1.0]],
   mila:     [[-1.2, 1.9, -0.8], [-5.4, 1.3, -5.0]],
   jaro:     [[3.4, 1.9, 2.0], [7.6, 1.35, -1.0]],
@@ -5843,6 +6248,7 @@ function schleife(jetzt) {
     moerserUpdate(dt);
     wuerfeUpdate(dt);
     markierungenUpdate(dt);
+    netzUpdate(dt);
     ausgangUpdate(dt);
     effekteUpdate(dt);
     if (P.tot && zustand === 'raid') {
@@ -5863,6 +6269,8 @@ function schleife(jetzt) {
     for (const d of dampf) if (Math.random() < dt * 3 && Math.abs(d.x - P.pos.x) < 60 && Math.abs(d.z - P.pos.z) < 60) dampfWolke(d);
   }
   if (zustand !== 'bunker' && camera.view && camera.view.enabled) camera.clearViewOffset();
+  if (NZ.hintergrund && zustand !== 'raid') hintergrundSim(dt);
+  else if (online() && zustand !== 'raid') netzUpdate(dt);
   if (zustand === 'raid') {
     kameraUpdate(dt);
     stimmungUpdate(dt);
@@ -5922,7 +6330,7 @@ const _iv = new V3(), _il = new V3();
 function introStart() {
   audio(); musikStart(0.08);
   for (const e of roboter) { scene.remove(e.g); if (e.laser) scene.remove(e.laser); if (e.strahl) scene.remove(e.strahl); }
-  roboter.length = 0; roboterMeshes = [];
+  roboter.length = 0; roboterMeshes = []; roboMap.clear(); roboZaehler = 0;
   const robos = [['waechter', 10, 132], ['drohne', 13, 115], ['drohne', 6, 95], ['krabbler', 8, 160], ['krabbler', 12, 108], ['stelzer', -40, -120], ['drohne', -20, -90], ['brummer', -130, 230], ['pfeifer', -100, 250]];
   for (const [t, x, z] of robos) { const e = baueRoboter(t, x, z); e.heim.set(x, 0, z); }
   P.hp = 0; intro.t = 0; intro.shot = -1;
