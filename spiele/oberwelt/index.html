@@ -5244,6 +5244,7 @@ function netzAnGast(g, n) { try { if (g.conn && g.conn.open) g.conn.send(n); } c
 function netzAnAlle(n, ausser = null) { if (!istHost()) return; for (const g of NZ.gaeste.values()) if (g !== ausser) netzAnGast(g, n); }
 function netzAn(id, n) { const g = NZ.gaeste.get(id); if (g) netzAnGast(g, n); }
 function netzBeenden(text) {
+  try { if (NZ.conn) NZ.conn.close(); for (const g of NZ.gaeste.values()) g.conn.close(); } catch (e) {}
   try { if (NZ.peer) NZ.peer.destroy(); } catch (e) {}
   for (const m of NZ.spieler.values()) scene.remove(m.F.root);
   NZ.spieler.clear(); NZ.gaeste.clear();

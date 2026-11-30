@@ -3,3 +3,4 @@ spiel_train.mjs
 start.mjs
 package.json
 package-lock.json
+spiel_netz.mjs
