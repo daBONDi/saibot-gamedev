@@ -1154,6 +1154,7 @@ const karteBg = document.createElement('canvas'); karteBg.width = karteBg.height
 // ---------- Bausteine ----------
 
 // ---------- Erdgeschoss zum Reingehen (für fast alle Häuser) ----------
+const tueren = [];   // alle Haustüren (für Tests und KI)
 const moebelMats = () => [MAT.holz, MATNY.stoff, MAT.dunkel, MATNY.weiss];
 function erdgeschoss(x, z, w, d, mat, H0 = 3.6, decke = false) {
   const t = 0.3, tuer = 2.0, tuerH = 2.8;
@@ -1164,6 +1165,7 @@ function erdgeschoss(x, z, w, d, mat, H0 = 3.6, decke = false) {
     const a1 = x + off - tuer / 2, b0 = x + off + tuer / 2;
     wand((x - w / 2 + a1) / 2, zz, a1 - (x - w / 2), t); wand((b0 + x + w / 2) / 2, zz, x + w / 2 - b0, t);
     stat(boxGeo, mat, x + off, (tuerH + H0) / 2, zz, tuer, H0 - tuerH, t); fest(x + off, zz, tuer, t, H0, tuerH);
+    tueren.push({ x: x + off, z: zz, nz: sgn });
   }
   // Seitenwände, bei breiten Häusern mit Seitentür
   for (const sgn of [-1, 1]) {
@@ -2754,7 +2756,7 @@ function weltLeeren() {
   for (const b of [...raid.wracks, ...raid.extra]) scene.remove(b.marker);
   raid.wracks = []; raid.extra = [];
   boxes.length = 0; for (const c of gitter) c.length = 0;
-  for (const l of [beutePlaetze, strassen, teiche, lampenAn, dampf, bildschirme, ausgangObjekte, turmBlink]) l.length = 0;
+  for (const l of [beutePlaetze, strassen, teiche, lampenAn, dampf, bildschirme, ausgangObjekte, turmBlink, tueren]) l.length = 0;
   eimer.clear(); gras = null; grasMax = 0;
   karteBg.getContext('2d').clearRect(0, 0, karteBg.width, karteBg.height);
 }
@@ -2838,30 +2840,97 @@ const blitzG = new THREE.Group();
   const q = new THREE.Mesh(new THREE.PlaneGeometry(0.12, 0.45), bm); q.rotation.y = Math.PI / 2; q.position.z = -0.15; blitzG.add(q);
   blitzG.visible = false; blitzG.userData.mat = bm;
 }
+// ---------- Waffen aus Schrott zusammengebastelt ----------
+let SCHROTT = null;
+function schrottMats() {
+  if (SCHROTT) return SCHROTT;
+  const tex = (grund, flecken) => canvasTex(64, (g, s) => { g.fillStyle = grund; g.fillRect(0, 0, s, s); for (const [f, n, m] of flecken) dreck(g, s, n, f, m); });
+  const rost = tex('#6a4a34', [['rgba(150,75,30,A)', 90, 0.7], ['rgba(30,22,16,A)', 50, 0.6], ['rgba(190,120,60,A)', 20, 0.5]]);
+  const blech = tex('#7c848a', [['rgba(120,70,40,A)', 50, 0.6], ['rgba(40,40,40,A)', 40, 0.4], ['rgba(220,220,210,A)', 15, 0.3]]);
+  const farbig = c => tex(c, [['rgba(120,70,40,A)', 70, 0.6], ['rgba(20,20,20,A)', 30, 0.4], ['rgba(200,200,190,A)', 30, 0.5]]);
+  return SCHROTT = {
+    rost: std(0xffffff, { map: rost, metalness: 0.5, roughness: 0.8 }),
+    blech: std(0xffffff, { map: blech, metalness: 0.7, roughness: 0.45 }),
+    blau: std(0xffffff, { map: farbig('#3a5a7a'), metalness: 0.4, roughness: 0.6 }),
+    gruen: std(0xffffff, { map: farbig('#4a6a3a'), metalness: 0.3, roughness: 0.6 }),
+    rot: std(0xffffff, { map: farbig('#9a3022'), metalness: 0.3, roughness: 0.6 }),
+    gelb: std(0xffffff, { map: farbig('#c8a020'), metalness: 0.3, roughness: 0.6 }),
+    holz: std(0xffffff, { map: holzTex, roughness: 0.9 }),
+    band: std(0x8e8e88, { roughness: 0.95 }),
+    kabelR: std(0xc02020, { roughness: 0.6 }), kabelG: std(0xd0b020, { roughness: 0.6 }),
+    schraube: std(0xc0c0b8, { metalness: 0.9, roughness: 0.3 }),
+    glas: std(0x6a9ab0, { roughness: 0.05, metalness: 0.3 }),
+    kupfer: std(0xc07a3a, { metalness: 0.85, roughness: 0.35 }),
+    leucht: new THREE.MeshBasicMaterial({ color: new THREE.Color(0x6fe3ff).multiplyScalar(3) }),
+    schwarz: schwarzMat,
+  };
+}
 function baueWaffe(id, F = A) {
   for (const g of [F.waffe, F.linkerArm, F.rechterArm]) while (g.children.length) g.remove(g.children[0]);
-  const W = WAFFEN[id], metall = std(0x2c2f33, { metalness: 0.7, roughness: 0.35 });
-  const akzent = std(({ funken: 0x2a8aa8, donner: 0x7a4a2a, doppel: 0x6a3a1a, surrer: 0x8a7a2a, hammer: 0x4a3020, langarm: 0x3a4a2a, kracher: 0xa05a20 })[id] || 0x5a5a4a, { metalness: 0.4, roughness: 0.5 });
-  const lang = W.len > 0.6;
+  const W = WAFFEN[id], S = schrottMats(), G = F.waffe, lang = W.len > 0.6, L = W.len, ende = -L - (lang ? 0.27 : 0.02);
   F.waffe.position.set(0.07, -0.1, -0.4);
-  teil(boxGeo, metall, F.waffe, 0, 0, -W.len / 2, 0.07, 0.11, W.len);
-  teil(boxGeo, akzent, F.waffe, 0, -0.1, 0.02, 0.06, 0.17, 0.08).rotation.x = 0.25;
-  if (lang) {
-    teil(boxGeo, akzent, F.waffe, 0, -0.02, 0.2, 0.07, 0.12, 0.32);
-    teil(boxGeo, metall, F.waffe, 0, -0.13, -0.18, 0.05, 0.18, 0.09).rotation.x = -0.2;
-    teil(boxGeo, metall, F.waffe, 0, 0.08, -0.2, 0.04, 0.05, 0.2);
-    teil(zylGeo(0.022, 0.022, 0.3, 8), metall, F.waffe, 0, 0.01, -W.len - 0.12).rotation.x = Math.PI / 2;
-  }
-  if (id === 'donner') teil(zylGeo(0.04, 0.04, 0.72, 10), metall, F.waffe, 0, -0.06, -W.len * 0.5).rotation.x = Math.PI / 2;
-  if (id === 'doppel') for (const sx of [-0.035, 0.035]) teil(zylGeo(0.035, 0.035, 0.7, 10), metall, F.waffe, sx, 0.03, -W.len * 0.55).rotation.x = Math.PI / 2;
-  if (id === 'surrer') { teil(boxGeo, akzent, F.waffe, 0, -0.16, -0.2, 0.05, 0.22, 0.07); teil(boxGeo, metall, F.waffe, 0, 0.05, -0.12, 0.05, 0.04, 0.2); }
-  if (id === 'hammer') { teil(zylGeo(0.06, 0.06, 0.1, 8), akzent, F.waffe, 0, 0, -0.1).rotation.x = Math.PI / 2; teil(zylGeo(0.025, 0.025, 0.3, 8), metall, F.waffe, 0, 0.02, -0.3).rotation.x = Math.PI / 2; }
-  if (id === 'langarm') { teil(zylGeo(0.04, 0.04, 0.35, 10), schwarzMat, F.waffe, 0, 0.11, -0.35).rotation.x = Math.PI / 2; teil(zylGeo(0.05, 0.04, 0.04, 10), new THREE.MeshBasicMaterial({ color: 0x4060a0 }), F.waffe, 0, 0.11, -0.54).rotation.x = Math.PI / 2; teil(boxGeo, metall, F.waffe, 0, -0.13, -0.75, 0.02, 0.2, 0.02); }
-  if (id === 'kracher') { teil(zylGeo(0.075, 0.075, 0.5, 12), akzent, F.waffe, 0, 0.02, -0.45).rotation.x = Math.PI / 2; teil(zylGeo(0.11, 0.11, 0.14, 8), metall, F.waffe, 0, -0.03, -0.12).rotation.x = Math.PI / 2; }
-  if (id === 'funken') {
-    const leucht = new THREE.MeshBasicMaterial({ color: new THREE.Color(0x6fe3ff).multiplyScalar(3) });
-    for (const z of [-0.3, -0.5, -0.7]) teil(new THREE.TorusGeometry(0.07, 0.015, 6, 14), leucht, F.waffe, 0, 0, z);
-    teil(zylGeo(0.03, 0.03, 0.35, 8), leucht, F.waffe, 0, 0.08, -0.4).rotation.x = Math.PI / 2;
+  const kl = (mat, x, y, z, sx, sy, sz, rx = 0, ry = 0, rz = 0) => { const m = teil(boxGeo, mat, G, x, y, z, sx, sy, sz); m.rotation.set(rx, ry, rz); return m; };
+  const rohr = (mat, r, von, bis, x = 0, y = 0, seg = 8) => { const m = teil(zylGeo(r, r, Math.abs(bis - von), seg), mat, G, x, y, (von + bis) / 2); m.rotation.x = Math.PI / 2; return m; };
+  const band = (r, z, x = 0, y = 0) => rohr(S.band, r + 0.009, z - 0.02, z + 0.02, x, y, 10);
+  const schraube = (x, y, z) => { const m = teil(zylGeo(0.011, 0.011, 0.03, 6), S.schraube, G, x, y, z); m.rotation.z = Math.PI / 2; };
+  const kabel = (a, b, mat) => glied(a, b, 0.007, mat, G);
+  const griff = (mat = S.holz) => { kl(mat, 0, -0.11, 0.03, 0.05, 0.17, 0.075, 0.3); kl(S.band, 0, -0.1, 0.03, 0.056, 0.05, 0.08, 0.3); kl(S.rost, 0, -0.05, -0.04, 0.012, 0.06, 0.06); };
+  const schaft = (mat = S.holz, laenge = 0.32) => { kl(mat, 0, -0.03, 0.04 + laenge / 2, 0.05, 0.1, laenge, -0.08); kl(S.band, 0, -0.02, 0.1, 0.056, 0.105, 0.04, -0.08); };
+  if (id === 'tacker') {   // Nagelpistole aus einem alten Werkzeug
+    kl(S.gelb, 0, 0, -0.15, 0.08, 0.12, 0.3); kl(S.rost, 0, -0.075, -0.18, 0.03, 0.04, 0.26);
+    rohr(S.rost, 0.02, -0.3, ende); band(0.02, -0.33); schraube(0.042, 0.02, -0.08); schraube(0.042, 0.02, -0.22);
+    kabel(v(0, 0.04, 0.0), v(0.03, -0.12, 0.06), S.kabelR); griff(S.schwarz);
+  } else if (id === 'surrer') {   // Konservendose + Rohr
+    rohr(S.blech, 0.06, -0.05, -0.33, 0, 0, 12); kl(S.rot, 0, 0, -0.19, 0.125, 0.04, 0.2);
+    rohr(S.rost, 0.018, -0.33, ende); band(0.018, -0.38); band(0.018, -0.46);
+    kl(S.blech, 0, -0.14, -0.2, 0.04, 0.2, 0.07, -0.15);
+    kabel(v(0, 0.02, 0.05), v(0, 0.06, 0.24), S.rost); kabel(v(0, -0.06, 0.05), v(0, -0.02, 0.24), S.rost); kl(S.band, 0, 0.02, 0.25, 0.05, 0.1, 0.04);
+    griff(); schraube(0.065, 0.0, -0.1);
+  } else if (id === 'bolzer') {   // Sturmgewehr aus Rohr, Blech und Brettern
+    kl(S.rost, 0, 0, -0.22, 0.08, 0.11, 0.46, 0, 0, 0.02); kl(S.blau, 0.045, 0.01, -0.2, 0.012, 0.08, 0.3);
+    for (const z of [-0.08, -0.2, -0.32]) schraube(0.055, 0.03, z);
+    rohr(S.blech, 0.022, -0.45, ende); band(0.022, -0.55); band(0.022, -0.8);
+    kl(S.holz, 0, -0.06, -0.58, 0.07, 0.05, 0.3);
+    kl(S.rost, 0, -0.13, -0.24, 0.045, 0.17, 0.08, 0.2); kl(S.rost, 0, -0.24, -0.27, 0.045, 0.08, 0.08, 0.5);
+    kl(S.schraube, 0, 0.08, -0.38, 0.015, 0.05, 0.015);
+    kabel(v(0.04, 0.05, -0.05), v(0.05, -0.02, -0.4), S.kabelR); kabel(v(-0.04, 0.05, -0.1), v(-0.04, -0.05, -0.5), S.kabelG);
+    griff(); schaft();
+  } else if (id === 'hammer') {   // Revolver mit Dosen-Trommel
+    kl(S.rost, 0, 0.01, -0.06, 0.07, 0.11, 0.18); rohr(S.dose || S.blech, 0.065, -0.04, -0.16, 0, 0.01, 6);
+    rohr(S.rost, 0.026, -0.16, ende, 0, 0.02); band(0.026, -0.28); kl(S.rost, 0, 0.07, 0.03, 0.02, 0.04, 0.06, -0.5);
+    schraube(0.07, 0.01, -0.1); griff(S.holz);
+  } else if (id === 'donner') {   // dickes Wasserrohr als Schrotflinte
+    kl(S.rost, 0, 0, -0.12, 0.09, 0.12, 0.28); rohr(S.blech, 0.042, -0.2, ende, 0, 0.01, 10);
+    for (const z of [-0.3, -0.55, -0.85]) band(0.042, z, 0, 0.01);
+    kl(S.holz, 0, -0.06, -0.5, 0.08, 0.06, 0.22);
+    for (let k = 0; k < 3; k++) { const m = teil(zylGeo(0.012, 0.012, 0.06, 6), S.rot, G, 0.055, -0.02, -0.08 - k * 0.04); m.rotation.x = Math.PI / 2; }
+    griff(); schaft(S.holz, 0.3);
+  } else if (id === 'doppel') {   // zwei Rohre mit Klebeband zusammengehalten
+    kl(S.rost, 0, 0, -0.1, 0.11, 0.11, 0.24);
+    for (const x of [-0.035, 0.035]) rohr(S.blech, 0.032, -0.18, ende, x, 0.02, 10);
+    for (const z of [-0.3, -0.55, -0.85]) kl(S.band, 0, 0.02, z, 0.15, 0.08, 0.04);
+    kabel(v(0, -0.08, 0.02), v(0, -0.09, -0.1), S.rost);
+    griff(); schaft(S.holz, 0.34);
+  } else if (id === 'langarm') {   // langes Rohr + Flaschen-Zielfernrohr
+    kl(S.rost, 0, 0, -0.2, 0.07, 0.1, 0.42); rohr(S.blech, 0.02, -0.4, ende); band(0.02, -0.7); band(0.02, -1.1);
+    rohr(S.gruen, 0.036, -0.1, -0.42, 0, 0.11, 10); rohr(S.glas, 0.03, -0.42, -0.44, 0, 0.11, 10); rohr(S.glas, 0.03, -0.08, -0.1, 0, 0.11, 10);
+    for (const z of [-0.18, -0.34]) kl(S.band, 0, 0.08, z, 0.08, 0.08, 0.035);
+    for (const sx of [-1, 1]) kabel(v(sx * 0.02, -0.03, -0.9), v(sx * 0.12, -0.3, -0.95), S.rost);
+    griff(); schaft(S.holz, 0.42); kl(S.band, 0, 0.04, 0.2, 0.055, 0.03, 0.15);
+  } else if (id === 'funken') {   // Batterien, Kupferspulen, Kabelsalat
+    kl(S.blech, 0, 0, -0.25, 0.09, 0.12, 0.5); rohr(S.schwarz, 0.03, -0.45, ende);
+    for (let k = 0; k < 3; k++) { const m = teil(zylGeo(0.035, 0.035, 0.12, 10), [S.rot, S.gruen, S.gelb][k], G, 0.07, 0.02, -0.12 - k * 0.12); m.rotation.x = Math.PI / 2; kl(S.band, 0.07, 0.02, -0.12 - k * 0.12, 0.08, 0.08, 0.03); }
+    for (const z of [-0.55, -0.7, -0.85]) { const t = teil(new THREE.TorusGeometry(0.05, 0.012, 6, 14), S.kupfer, G, 0, 0, z); }
+    for (const z of [-0.32, -0.5, -0.7]) teil(new THREE.TorusGeometry(0.07, 0.012, 6, 14), S.leucht, G, 0, 0, z);
+    rohr(S.leucht, 0.012, -0.5, ende + 0.05, 0, 0.0);
+    kabel(v(0.07, 0.06, -0.12), v(0.02, 0.05, -0.6), S.kabelR); kabel(v(0.07, -0.02, -0.36), v(-0.03, -0.04, -0.75), S.kabelG); kabel(v(-0.04, 0.06, -0.05), v(-0.05, 0.03, -0.5), S.kabelR);
+    griff(S.schwarz); schaft(S.blech, 0.28);
+  } else if (id === 'kracher') {   // Farbeimer-Trommel + dickes Rohr
+    kl(S.rost, 0, 0, -0.1, 0.09, 0.11, 0.24);
+    const eimer = teil(zylGeo(0.11, 0.11, 0.15, 12), S.rot, G, 0, -0.02, -0.15); eimer.rotation.z = Math.PI / 2; kl(S.blech, 0, -0.02, -0.15, 0.16, 0.03, 0.03);
+    rohr(S.gelb, 0.07, -0.25, ende, 0, 0.02, 12); band(0.07, -0.4, 0, 0.02); band(0.07, -0.6, 0, 0.02);
+    rohr(S.schwarz, 0.072, ende + 0.02, ende - 0.01, 0, 0.02, 12);
+    griff(); schaft(S.holz, 0.26);
   }
   F.muendung.position.set(0, 0.01, -W.len - (lang ? 0.27 : 0.02)); F.waffe.add(F.muendung);
   if (F === A) { blitzG.position.copy(F.muendung.position); F.waffe.add(blitzG); }
