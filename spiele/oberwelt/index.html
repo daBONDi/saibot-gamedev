@@ -232,7 +232,9 @@
         6. Tipp: Der Wächter kündigt seine Salve mit einem roten Laser an – dann schnell in Deckung!<br>
         7. Andere Raider: 🤝 grün = freundlich (E drücken – sie schenken dir was und kommen mit!), ☠ rot = Banditen.<br>
         8. Viele Häuser kann man betreten – mit Treppen bis aufs Dach! Und Vorsicht am Fluss: Das Wasser ist eiskalt.<br>
-        9. 🏪 Die Händler geben dir Aufträge und Bunker-Marken 🪙. Verkauf Wertsachen 💰 bei Ole!
+        9. 🏪 Die Händler geben dir Aufträge und Bunker-Marken 🪙. Verkauf Wertsachen 💰 bei Ole!<br>
+        10. 👂 Roboter hören dich! Rennen, Schießen und Kisten machen Lärm (❓ = sie suchen dich, ❗ = entdeckt). Mit C schleichst du leise.<br>
+        11. 🦿 Schieß Beine, Rotoren, Kanonen und Schilde ab!
       </div>
     </div>
   </div>
@@ -2345,17 +2347,17 @@ const TYPEN = {
   wuehler:  { n: 'Wühler',    hp: 95,  r: 0.9, h: 2.2, sicht: 28, beute: 'wrack_wuehler', gross: 1.1, farbe: 0x8a6a4a },
 };
 const LEXIKON = [
-  ['drohne', '🛸', 'Fliegt mit Suchscheinwerfer herum und schießt rote Blitze.', 'Schwachstelle: das Auge vorne.'],
-  ['krabbler', '🦀', 'Sechs Beine, sehr schnell – springt dich aus kurzer Entfernung an.', 'Mit dem Donnerrohr ganz nah wegpusten. Auge = Schwachstelle.'],
-  ['waechter', '🤖', 'Riesiger Läufer mit zwei Kanonen. Zielt zuerst mit einem roten Laser.', 'Sobald der Laser kommt: hinter eine Wand! Auge = 2,5× Schaden.'],
+  ['drohne', '🛸', 'Fliegt mit Suchscheinwerfer herum und schießt rote Blitze. Wenn sie dich sieht, verrät sie dich an alle Roboter (roter Strahl)!', 'Schwachstelle: das Auge vorne. Schieß 2 Rotoren ab – dann stürzt sie!'],
+  ['krabbler', '🦀', 'Sechs Beine, sehr schnell – springt dich aus kurzer Entfernung an.', 'Mit dem Donnerrohr ganz nah wegpusten. Auge = Schwachstelle. Schieß 2 Beine ab – dann humpelt er und kann nicht mehr springen.'],
+  ['waechter', '🤖', 'Riesiger Läufer mit zwei Kanonen. Zielt zuerst mit einem roten Laser.', 'Sobald der Laser kommt: hinter eine Wand! Auge = 2,5× Schaden. Kanonen und Beine kann man abschießen!'],
   ['kugel', '💣', 'Rollt auf dich zu, blinkt und explodiert.', 'Früh abschießen – seine Explosion trifft auch andere Roboter!'],
   ['pfeifer', '📢', 'Kleiner Späher. Schießt nicht, aber seine Sirene ruft alle Roboter herbei.', 'Sofort abschießen, bevor er pfeift!'],
-  ['brummer', '🛡️', 'Mörser-Panzer. Seine Granaten fliegen im Bogen – roter Kreis = Einschlag!', 'Vorne gepanzert. Schieß auf den grünen Reaktor hinten!'],
+  ['brummer', '🛡️', 'Mörser-Panzer. Seine Granaten fliegen im Bogen – roter Kreis = Einschlag!', 'Vorne gepanzert. Schieß auf den grünen Reaktor hinten! Ohne Rohr rammt er dich.'],
   ['muecke', '🦟', 'Kommt im Schwarm zu fünft. Kreist um dich und sticht immer wieder zu.', 'Mit dem Donnerrohr erwischst du mehrere auf einmal!'],
-  ['stelzer', '🕷️', 'Riesiger Scharfschütze auf vier Stelzen. Zielt lange mit einem blauen Strahl.', 'Wenn der blaue Strahl kommt: zur Seite rennen! Er zielt langsam hinterher.'],
+  ['stelzer', '🕷️', 'Riesiger Scharfschütze auf vier Stelzen. Zielt lange mit einem blauen Strahl.', 'Wenn der blaue Strahl kommt: zur Seite rennen! Er zielt langsam hinterher. 2 Stelzen ab = er fällt um.'],
   ['schlucker', '🟢', 'Frisst Kisten und Wracks leer und läuft vor dir weg. Ganz harmlos.', 'Schnapp ihn! In seinem Bauch ist alles, was er gefressen hat.'],
   ['stachler', '🦔', 'Plustert sich auf (es rasselt!) und schießt dann 5 Stacheln wie einen Fächer.', 'Wenn es rasselt: zur Seite! Die Lücken zwischen den Stacheln sind deine Chance.'],
-  ['schildwall', '🛡️', 'Trägt ein blaues Energie-Schild. Schüsse von vorne prallen einfach ab. Dreht sich nur langsam.', 'Lauf um ihn herum und triff den grünen Akku hinten (3× Schaden)! Granaten und Funkenwerfer gehen durchs Schild.'],
+  ['schildwall', '🛡️', 'Trägt ein blaues Energie-Schild. Schüsse von vorne prallen einfach ab. Dreht sich nur langsam.', 'Lauf um ihn herum und triff den grünen Akku hinten (3× Schaden)! Granaten und Funkenwerfer gehen durchs Schild – und das Schild geht nach vielen Treffern kaputt.'],
   ['wuehler', '🪱', 'Gräbt sich unter der Erde zu dir – du siehst nur einen Erdhügel. Dann springt er aus dem Boden!', 'Bleib in Bewegung! Wenn er oben ist, hast du 3 Sekunden. Granaten treffen ihn auch unter der Erde.'],
 ];
 const roboDunkel = verwittern(std(0x2a2c2e, { roughness: 0.45, metalness: 0.7 }), { rost: 0.4, dreck: 0.3 });
@@ -2479,6 +2481,41 @@ const _ap = new V3(), _ld = new V3(), _lo = new V3();
 const stachelGeo = new THREE.ConeGeometry(0.07, 0.55, 6).translate(0, 0.25, 0);
 const bohrerGeo = new THREE.ConeGeometry(0.36, 0.9, 8);
 const erdeMat = std(0x5a4a35, { roughness: 1 });
+// ---------- Teile abschießen ----------
+function teilAnlegen(e, gruppe, hp, name, extra = []) {
+  const t = { gruppe, hp, name, kaputt: false, meshes: [] };
+  gruppe.traverse(m => { if (m.isMesh && m.userData.robo === e && !m.userData.schwach) { m.userData.teil = t; t.meshes.push(m); } });
+  for (const m of extra) if (!m.userData.teil) { m.userData.teil = t; t.meshes.push(m); }
+  (e.teile || (e.teile = [])).push(t);
+  return t;
+}
+function teilTreffer(e, t, dmg, punkt) {
+  if (t.kaputt || e.sterbend) return;
+  t.hp -= dmg;
+  if (t.hp > 0) return;
+  t.kaputt = true; t.gruppe.visible = false; for (const m of t.meshes) m.visible = false;
+  const weg = new Set(t.meshes); roboterMeshes = roboterMeshes.filter(m => !weg.has(m));
+  explosionKlein(punkt.clone()); raid.truemmer.push(...truemmerWerfen(punkt.clone(), 4, [e.koerperMat, roboDunkel], 0.5));
+  const n = e.teile.filter(x => x.name === t.name && x.kaputt).length;
+  nachricht(`🦿 ${e.T.n}: ${t.name} abgeschossen!`, '#ffd166');
+  const tot = () => { e.hp = 0; roboterFaellt(e); };
+  if (e.typ === 'krabbler') { e.humpelt = n >= 2; if (n >= 4) tot(); }
+  if (e.typ === 'drohne') { e.trudelt = true; if (n >= 2) tot(); }
+  if (e.typ === 'stelzer') { e.wackelig = true; if (n >= 2) tot(); }
+  if (e.typ === 'waechter') { if (t.name === 'Bein') { e.kniet = true; if (n >= 2) tot(); } }
+  if (e.typ === 'brummer') e.ohneRohr = true;
+}
+function schildTreffer(e, dmg, punkt) {
+  if (!(e.schildHp > 0)) return;
+  e.schildHp -= dmg; e.schildBlitz = 0.4;
+  funken(punkt, 0x60c0ff, 8, 4, 0.06, 0.3, 4, 3);
+  if (e.schildHp > 0) return;
+  e.schildG.visible = false;
+  roboterMeshes = roboterMeshes.filter(m => !m.userData.schild || m.userData.robo !== e);
+  funken(e.schildG.getWorldPosition(new V3()), 0x60c0ff, 40, 9, 0.1, 0.6, 6, 4); SND.boom(e.distP + 10);
+  nachricht('🛡️ Schild zerstört! Jetzt ist er offen!', '#7ad0ff');
+}
+
 function baueRoboter(typ, x, z) {
   const T = TYPEN[typ];
   const e = { typ, T, hp: T.hp, pos: new V3(x, T.fliegt ? (({ pfeifer: 12, muecke: 6 })[typ] || 8) : 0, z), heim: new V3(x, 0, z), yaw: Math.random() * 6.28,
@@ -2739,6 +2776,13 @@ function baueRoboter(typ, x, z) {
     e.huegel = new THREE.Mesh(kugelGeoFein, erdeMat); e.huegel.scale.set(1.3, 0.35, 1.3); e.huegel.receiveShadow = true; g.add(e.huegel);
     e.unten = true; e.oben = 0; e.raus = 0; k.position.y = -2.7;
   }
+  // Abschießbare Teile
+  if (typ === 'krabbler') for (const b of e.beine) teilAnlegen(e, b.hip, 22, 'Bein');
+  if (typ === 'drohne') for (const r of e.rotoren) teilAnlegen(e, r, 14, 'Rotor', e.meshes.filter(m => m.parent === k && Math.hypot(m.position.x - r.position.x, m.position.z - r.position.z) < 0.3));
+  if (typ === 'waechter') { for (const kg of e.kanonenG) teilAnlegen(e, kg.parent, 110, 'Kanone'); for (const b of e.beine) teilAnlegen(e, b.hip, 160, 'Bein'); }
+  if (typ === 'stelzer') for (const b of e.beine) teilAnlegen(e, b.hip, 45, 'Stelze');
+  if (typ === 'brummer') teilAnlegen(e, e.rohrG, 90, 'Mörser-Rohr');
+  if (typ === 'schildwall') e.schildHp = 160;
   g.position.copy(e.pos); scene.add(g);
   roboter.push(e); roboterMeshes.push(...e.meshes);
   return e;
@@ -2939,7 +2983,7 @@ function drohneUpdate(e, dt, dist, dx, dz, lebt) {
   const ox = e.pos.x, oz = e.pos.z;
   const vx = tx - e.pos.x, vz = tz - e.pos.z, d = Math.hypot(vx, vz);
   if (d > 0.3) { e.pos.x += vx / d * Math.min(sp * dt, d); e.pos.z += vz / d * Math.min(sp * dt, d); }
-  const zielY = Math.max(7, hoechstesDach(e.pos.x, e.pos.z, 4) + 3) + Math.sin(e.anim * 2) * 0.4;
+  const zielY = Math.max(7, hoechstesDach(e.pos.x, e.pos.z, 4) + 3) + Math.sin(e.anim * 2) * 0.4 - (e.trudelt ? 2 + Math.sin(e.anim * 3) : 0);
   e.pos.y += (zielY - e.pos.y) * Math.min(1, dt * 2.5);
   aufloesen(e.pos, e.T.r, e.pos.y - 0.4, 1);
   const gvx = (e.pos.x - ox) / Math.max(dt, 1e-4), gvz = (e.pos.z - oz) / Math.max(dt, 1e-4);
@@ -2947,6 +2991,7 @@ function drohneUpdate(e, dt, dist, dx, dz, lebt) {
   e.k.rotation.x += (-vor * 0.05 - e.k.rotation.x) * Math.min(1, dt * 4);
   e.k.rotation.z += (-seit * 0.06 - e.k.rotation.z) * Math.min(1, dt * 4);
   for (const r of e.rotoren) r.rotation.y += dt * 45;
+  if (e.trudelt) { e.k.rotation.z += Math.sin(e.anim * 7) * 0.35; e.k.rotation.x += Math.cos(e.anim * 5) * 0.2; if (Math.random() < dt * 12) rauch(e.pos, 1, 0.25, 2); }
 }
 function krabblerUpdate(e, dt, dist, lebt) {
   let hop = 0;
@@ -2992,13 +3037,16 @@ function krabblerUpdate(e, dt, dist, lebt) {
   e.k.position.y = Math.abs(Math.sin(e.phase)) * 0.05 * s + hop;
   if (!e.sprung) e.k.rotation.x *= Math.max(0, 1 - dt * 6);
   e.k.rotation.z = Math.sin(e.phase) * 0.04 * s;
+  if (e.humpelt) { e.k.rotation.z += 0.16; e.k.position.y += Math.abs(Math.sin(e.phase * 0.5)) * 0.18 * s; }
   const zw = e.wach ? 0.2 + Math.abs(Math.sin(e.anim * 9)) * 0.35 : 0.1;
   e.zangen[0].rotation.y = -zw; e.zangen[1].rotation.y = zw;
 }
 function waechterUpdate(e, dt, dist, dx, dz, lebt) {
   const zuSpieler = Math.atan2(-dx, -dz);
   if (e.wach) {
-    if ((dist > 16 || !e.sieht) && e.laden <= 0 && e.salve <= 0) laufen(e, e.zuletzt.x, e.zuletzt.z, 2.4, dt); else e.tempo = 0;
+    if ((dist > 16 || !e.sieht) && e.laden <= 0 && e.salve <= 0 && !e.kniet) laufen(e, e.zuletzt.x, e.zuletzt.z, 2.4, dt); else e.tempo = 0;
+    const kan = e.teile.filter(t => t.name === 'Kanone');
+    if (kan.every(t => t.kaputt)) { e.laden = 0; e.salve = 0; e.laser.visible = false; e.cd -= dt; if (lebt && dist < 5 && e.cd <= 0 && !e.kniet) { e.cd = 3; wumms(e.pos.clone().setY(0.5), 5, 28, e); staubWolke(e.pos, 10, 0.6); SND.stampf(e.distP); kamWackeln = Math.max(kamWackeln, 0.3); } }
     e.yaw = drehZu(e.yaw, zuSpieler, 1.3 * dt);
     e.cd -= dt;
     const blick = winkelDiff(zuSpieler, e.yaw);
@@ -3008,12 +3056,13 @@ function waechterUpdate(e, dt, dist, dx, dz, lebt) {
       e.laser.scale.set(0.04, 0.04, _a.distanceTo(_brust));
       e.augeMat.emissiveIntensity = 4 + (0.9 - e.laden) * 14;
       if (e.laden <= 0) { e.salve = 6; e.laser.visible = false; e.augeMat.emissiveIntensity = 4; }
-    } else if (e.sieht && lebt && e.cd <= 0 && Math.abs(blick) < 0.5 && dist < 60) { e.laden = 0.9; e.cd = R(3.2, 4.2); SND.laser(e.distP); }
+    } else if (e.sieht && lebt && e.cd <= 0 && Math.abs(blick) < 0.5 && dist < 60 && !kan.every(t => t.kaputt)) { e.laden = 0.9; e.cd = R(3.2, 4.2); SND.laser(e.distP); }
     if (e.salve > 0) {
       e.salveT -= dt;
       if (e.salveT <= 0) {
         e.salveT = 0.13; e.salve--;
-        const i = e.salve % 2; e.kanonen[i].getWorldPosition(_a);
+        let i = e.salve % 2; const kan2 = e.teile.filter(t => t.name === 'Kanone'); if (kan2[i].kaputt) i = 1 - i;
+        e.kanonen[i].getWorldPosition(_a);
         if (lebt) feuer(_a.clone(), _brust, 32, 9, 0xff8a1a, 0.2, 0.05);
         e.kanonenG[i].position.z = 0.1;
       }
@@ -3044,6 +3093,7 @@ function waechterUpdate(e, dt, dist, dx, dz, lebt) {
   }
   e.g.position.y = Math.abs(Math.sin(e.phase)) * 0.12 * s;
   e.torso.rotation.z = Math.sin(e.phase) * 0.05 * s;
+  if (e.kniet) { e.g.position.y = -1.1; e.k.rotation.z = 0.12; e.torso.rotation.z = 0.1; }
   e.torso.rotation.y = Math.sin(e.phase) * 0.06 * s;
 }
 function kugelUpdate(e, dt, dist, lebt) {
@@ -3113,7 +3163,10 @@ function brummerUpdate(e, dt, dist, dx, dz, lebt) {
     const rel = winkelDiff(zuSpieler, e.yaw);
     e.turm.rotation.y = drehZu(e.turm.rotation.y, rel, 2 * dt);
     e.cd -= dt;
-    if (lebt && e.cd <= 0 && (e.sieht || e.verloren < 6) && dist > 8 && dist < 75 && Math.abs(winkelDiff(rel, e.turm.rotation.y)) < 0.3) { e.cd = R(4, 5.5); moerserFeuer(e, dist); }
+    if (e.ohneRohr) {   // Kein Mörser mehr: Er wird wütend und rammt dich!
+      if (dist > 2.8) laufen(e, ZP.x, ZP.z, 4.5, dt);
+      if (lebt && dist < 3.4 && e.cd <= 0) { e.cd = 2.5; zielSchaden(e, 25, e.pos); kamWackeln = Math.max(kamWackeln, 0.3); SND.stampf(e.distP); }
+    } else if (lebt && e.cd <= 0 && (e.sieht || e.verloren < 6) && dist > 8 && dist < 75 && Math.abs(winkelDiff(rel, e.turm.rotation.y)) < 0.3) { e.cd = R(4, 5.5); moerserFeuer(e, dist); }
   } else {
     if (e.warte > 0) { e.warte -= dt; e.tempo = 0; }
     else {
@@ -3204,11 +3257,12 @@ function mueckeUpdate(e, dt, dist, lebt) {
 }
 function stelzerUpdate(e, dt, dist, dx, dz, lebt) {
   const zu = Math.atan2(-dx, -dz);
+  if (e.wackelig) e.kabine.rotation.z = 0.25 + Math.sin(e.anim * 2) * 0.08;
   if (e.schuss > 0) { e.schuss -= dt; e.strahl.material.opacity = Math.max(0, e.schuss / 0.25); if (e.schuss <= 0) e.strahl.visible = false; }
   if (e.wach && lebt) {
     if (e.laden > 0) {
       e.tempo = 0; e.laden -= dt;
-      e.zielP.lerp(_brust, Math.min(1, dt * 2.2));
+      e.zielP.lerp(_brust, Math.min(1, dt * (e.wackelig ? 1.2 : 2.2)));
       e.yaw = drehZu(e.yaw, Math.atan2(-(e.zielP.x - e.pos.x), -(e.zielP.z - e.pos.z)), 2 * dt);
       e.spitze.getWorldPosition(_a);
       _b.subVectors(e.zielP, _a).normalize();
@@ -3662,9 +3716,10 @@ function schiessen() {
       if (ra) { if (ra.tot) continue; ende = h.point; raiderTreffer(ra, W.dmg * 0.6, P); break; }
       const e = h.object.userData.robo;
       if (!e || e.hp <= 0 || getroffen.has(e)) continue;
-      if (h.object.userData.schild && !W.durch) { ende = h.point; e.schildBlitz = 0.4; funken(h.point, 0x60c0ff, 8, 4, 0.06, 0.3, 4, 3); zeigeTreffer(false, false, true); break; }
+      if (h.object.userData.schild && !W.durch) { ende = h.point; schildTreffer(e, W.dmg, h.point); zeigeTreffer(false, false, true); break; }
       getroffen.add(e); ende = h.point;
       roboterTreffer(e, W.dmg, h.object.userData.schwach, h.point);
+      if (h.object.userData.teil) teilTreffer(e, h.object.userData.teil, W.dmg, h.point);
       if (getroffen.size >= (W.durch || 1)) break;
     }
     if (!ende) {
