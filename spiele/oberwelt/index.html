@@ -224,26 +224,66 @@ const $ = id => document.getElementById(id);
 //  DATEN: Gegenstände, Waffen, Rezepte, Spielstand
 // =====================================================================
 const ITEMS = {
-  schrott:  { n: 'Schrott',        i: '🔩' },
-  kabel:    { n: 'Kabel',          i: '🔌' },
-  batterie: { n: 'Batterie',       i: '🔋' },
-  chip:     { n: 'Chip',           i: '💾' },
-  kern:     { n: 'Robo-Kern',      i: '💠' },
-  medkit:   { n: 'Verbandskasten', i: '🩹' },
+  schrott:  { n: 'Schrott',        i: '🔩', g: 'mat', stapel: 5 },
+  kabel:    { n: 'Kabel',          i: '🔌', g: 'mat', stapel: 5 },
+  zahnrad:  { n: 'Zahnrad',        i: '⚙️', g: 'mat', stapel: 5 },
+  stoff:    { n: 'Stoff',          i: '🧵', g: 'mat', stapel: 5 },
+  oel:      { n: 'Öl-Kanister',    i: '🛢️', g: 'mat' },
+  batterie: { n: 'Batterie',       i: '🔋', g: 'mat' },
+  linse:    { n: 'Linse',          i: '🔭', g: 'mat' },
+  chip:     { n: 'Chip',           i: '💾', g: 'mat' },
+  kern:     { n: 'Robo-Kern',      i: '💠', g: 'mat' },
+  medkit:   { n: 'Verbandskasten', i: '🩹', g: 'hilf', stapel: 3 },
+  spritze:  { n: 'Adrenalin-Spritze', i: '💉', g: 'hilf', stapel: 3 },
+  handgranate: { n: 'Handgranate', i: '💣', g: 'hilf', stapel: 3 },
+  m_leicht: { n: 'Leichte Munition',  i: '🟡', g: 'mun', mun: true, stapel: 40, pack: [15, 30] },
+  m_mittel: { n: 'Mittlere Munition', i: '🟠', g: 'mun', mun: true, stapel: 30, pack: [10, 25] },
+  m_schrot: { n: 'Schrotpatronen',    i: '🔴', g: 'mun', mun: true, stapel: 16, pack: [4, 10] },
+  m_schwer: { n: 'Schwere Munition',  i: '🟣', g: 'mun', mun: true, stapel: 12, pack: [3, 8] },
+  m_energie:{ n: 'Energiezellen',     i: '🔵', g: 'mun', mun: true, stapel: 16, pack: [4, 10] },
+  m_granate:{ n: 'Werfer-Granaten',   i: '🟤', g: 'mun', mun: true, stapel: 6, pack: [1, 3] },
+  teddy:    { n: 'Alter Teddy',       i: '🧸', g: 'wert', wert: true },
+  platte:   { n: 'Schallplatte',      i: '💿', g: 'wert', wert: true },
+  uhr:      { n: 'Goldene Uhr',       i: '⌚', g: 'wert', wert: true },
+  statue:   { n: 'Mini-Freiheitsstatue', i: '🗽', g: 'wert', wert: true },
+  krone:    { n: 'Robo-Krone',        i: '👑', g: 'wert', wert: true },
 };
+const GRUPPEN = [['mat', '🔩 Material'], ['hilf', '🩹 Hilfsmittel'], ['mun', '🎯 Munition'], ['wert', '💰 Wertsachen (bei Ole verkaufen!)']];
 
+// mun = welche Munition · kick = Rückstoß · zoom = Sichtfeld beim Zielen
 const WAFFEN = {
-  tacker: { n: 'Tacker',       i: '🔫', info: 'Pistole · 12 Schuss',        dmg: 16, pellets: 1, rate: 0.22, mag: 12, reload: 1.2, spread: 0.008, auto: false, farbe: 0xffe08a, len: 0.35 },
-  bolzer: { n: 'Bolzer',       i: '🔫', info: 'Sturmgewehr · Dauerfeuer',   dmg: 19, pellets: 1, rate: 0.1,  mag: 30, reload: 1.8, spread: 0.016, auto: true,  farbe: 0xffd27a, len: 0.85 },
-  donner: { n: 'Donnerrohr',   i: '💥', info: 'Schrotflinte · stark nah',   dmg: 13, pellets: 8, rate: 0.75, mag: 6,  reload: 2.2, spread: 0.06,  auto: false, farbe: 0xffb060, len: 0.8 },
-  funken: { n: 'Funkenwerfer', i: '⚡', info: 'Energiegewehr · sehr stark',  dmg: 80, pellets: 1, rate: 0.55, mag: 8,  reload: 2.0, spread: 0.002, auto: false, farbe: 0x6fe3ff, len: 0.95 },
+  tacker:  { n: 'Tacker',       i: '🔫', info: 'Pistole · zuverlässig',              mun: 'm_leicht',  dmg: 18, pellets: 1,  rate: 0.2,   mag: 12, reload: 1.1, spread: 0.008,  auto: false, farbe: 0xffe08a, len: 0.35, kick: 0.008 },
+  surrer:  { n: 'Surrer',       i: '🐝', info: 'Maschinenpistole · sehr schnell',    mun: 'm_leicht',  dmg: 10, pellets: 1,  rate: 0.065, mag: 32, reload: 1.5, spread: 0.024,  auto: true,  farbe: 0xfff0a0, len: 0.5,  kick: 0.005 },
+  bolzer:  { n: 'Bolzer',       i: '🔫', info: 'Sturmgewehr · Dauerfeuer',           mun: 'm_mittel',  dmg: 17, pellets: 1,  rate: 0.1,   mag: 30, reload: 1.8, spread: 0.014,  auto: true,  farbe: 0xffd27a, len: 0.85, kick: 0.008 },
+  hammer:  { n: 'Hammer',       i: '🤠', info: 'Revolver · 6 starke Schüsse',        mun: 'm_schwer',  dmg: 48, pellets: 1,  rate: 0.45,  mag: 6,  reload: 2.0, spread: 0.004,  auto: false, farbe: 0xffc070, len: 0.42, kick: 0.03 },
+  donner:  { n: 'Donnerrohr',   i: '💥', info: 'Schrotflinte · stark aus der Nähe', mun: 'm_schrot',  dmg: 11, pellets: 9,  rate: 0.8,   mag: 6,  reload: 2.2, spread: 0.06,   auto: false, farbe: 0xffb060, len: 0.8,  kick: 0.035 },
+  doppel:  { n: 'Zwilling',     i: '✌️', info: 'Doppelflinte · 2 Riesen-Schüsse',    mun: 'm_schrot',  dmg: 12, pellets: 10, rate: 0.22,  mag: 2,  reload: 1.8, spread: 0.075,  auto: false, farbe: 0xff9a50, len: 0.75, kick: 0.05 },
+  langarm: { n: 'Langarm',      i: '🔭', info: 'Scharfschützengewehr · großer Zoom', mun: 'm_schwer',  dmg: 115, pellets: 1, rate: 1.2,   mag: 5,  reload: 2.4, spread: 0.0006, auto: false, farbe: 0xffe0c0, len: 1.15, kick: 0.05, zoom: 20 },
+  funken:  { n: 'Funkenwerfer', i: '⚡', info: 'Energiegewehr · schießt durch 3 Roboter und Schilde', mun: 'm_energie', dmg: 60, pellets: 1, rate: 0.5, mag: 10, reload: 2.0, spread: 0.002, auto: false, farbe: 0x6fe3ff, len: 0.95, kick: 0.025, durch: 3 },
+  kracher: { n: 'Kracher',      i: '🧨', info: 'Granatwerfer · Explosion im Bogen',  mun: 'm_granate', dmg: 0,  pellets: 1,  rate: 0.9,   mag: 4,  reload: 2.6, spread: 0,      auto: false, farbe: 0xffa040, len: 0.7,  kick: 0.03, werfer: true },
 };
+const WAFFEN_REIHE = ['tacker', 'surrer', 'bolzer', 'hammer', 'donner', 'doppel', 'langarm', 'funken', 'kracher'];
 
+const waffeRezept = (id, cost, offen = () => true) => ({ n: `${WAFFEN[id].i} ${WAFFEN[id].n}`, info: WAFFEN[id].info, cost, offen, fertig: () => save.waffen.includes(id), bau: () => save.waffen.push(id) });
+const munRezept = (id, n, cost) => ({ n: `${ITEMS[id].i} ${ITEMS[id].n} ×${n}`, info: 'Munition herstellen', cost, offen: () => true, fertig: () => false, bau: () => save.lager[id] = (save.lager[id] || 0) + n });
 const REZEPTE = [
   { n: '🩹 Verbandskasten', info: 'Heilt 50 Leben (Taste H)', cost: { schrott: 2, kabel: 2 }, offen: () => true, fertig: () => false, bau: () => save.lager.medkit++ },
-  { n: '🔫 Bolzer', info: 'Sturmgewehr mit Dauerfeuer', cost: { schrott: 12, kabel: 6, chip: 2 }, offen: () => true, fertig: () => save.waffen.includes('bolzer'), bau: () => save.waffen.push('bolzer') },
-  { n: '💥 Donnerrohr', info: 'Schrotflinte, super gegen Krabbler', cost: { schrott: 15, kabel: 4, batterie: 3 }, offen: () => true, fertig: () => save.waffen.includes('donner'), bau: () => save.waffen.push('donner') },
-  { n: '⚡ Funkenwerfer', info: 'Energiegewehr, zerlegt Wächter', cost: { kern: 2, batterie: 5, chip: 4 }, offen: () => true, fertig: () => save.waffen.includes('funken'), bau: () => save.waffen.push('funken') },
+  { n: '💉 Adrenalin-Spritze', info: '+25 Leben und 8 s superschnell (Taste F)', cost: { stoff: 1, batterie: 1 }, offen: () => true, fertig: () => false, bau: () => save.lager.spritze++ },
+  { n: '💣 Handgranate ×2', info: 'Werfen mit Taste G', cost: { oel: 1, zahnrad: 1, schrott: 1 }, offen: () => true, fertig: () => false, bau: () => save.lager.handgranate += 2 },
+  munRezept('m_leicht', 40, { schrott: 2 }),
+  munRezept('m_mittel', 30, { schrott: 2, kabel: 1 }),
+  munRezept('m_schrot', 12, { schrott: 2, stoff: 1 }),
+  munRezept('m_schwer', 10, { schrott: 2, zahnrad: 1 }),
+  munRezept('m_energie', 12, { batterie: 2 }),
+  munRezept('m_granate', 3, { oel: 1, schrott: 2 }),
+  waffeRezept('surrer', { schrott: 10, zahnrad: 3 }),
+  waffeRezept('bolzer', { schrott: 12, kabel: 6, chip: 2 }),
+  waffeRezept('hammer', { schrott: 8, zahnrad: 5, oel: 1 }),
+  waffeRezept('donner', { schrott: 15, kabel: 4, batterie: 3 }),
+  waffeRezept('doppel', { schrott: 14, stoff: 3, zahnrad: 2 }),
+  waffeRezept('langarm', { linse: 2, zahnrad: 4, chip: 2 }),
+  waffeRezept('funken', { kern: 2, batterie: 5, chip: 4 }),
+  waffeRezept('kracher', { oel: 3, zahnrad: 4, kern: 1 }),
   { n: '🎒 Großer Rucksack', info: 'Platz 16 → 26', cost: { schrott: 20, kabel: 8 }, offen: () => true, fertig: () => save.rucksack >= 1, bau: () => save.rucksack = 1 },
   { n: '🎒 Riesen-Rucksack', info: 'Platz 26 → 36', cost: { schrott: 30, chip: 4, kern: 1 }, offen: () => save.rucksack >= 1, fertig: () => save.rucksack >= 2, bau: () => save.rucksack = 2 },
   { n: '🦺 Panzerweste', info: 'Leben 100 → 140', cost: { schrott: 15, batterie: 4, kern: 1 }, offen: () => true, fertig: () => save.weste >= 1, bau: () => save.weste = 1 },
@@ -253,7 +293,8 @@ const LEBEN = [100, 140, 180];
 
 // ---------- HÄNDLER & AUFTRÄGE ----------
 // Preise in Bunker-Marken 🪙: [Ankauf (du bekommst), Verkauf (du zahlst)]
-const PREISE = { schrott: [2, 5], kabel: [3, 8], batterie: [6, 15], chip: [8, 20], kern: [25, 60], medkit: [6, 15] };
+const PREISE = { schrott: [2, 5], kabel: [3, 8], zahnrad: [3, 8], stoff: [2, 6], oel: [5, 12], batterie: [6, 15], linse: [10, 25], chip: [8, 20], kern: [25, 60], medkit: [6, 15],
+  teddy: [15, 0], platte: [20, 0], uhr: [40, 0], statue: [60, 0], krone: [100, 0] };
 const HAENDLER = {
   ole: { n: 'Ole Ratsche', i: '🧔‍♂️', job: 'Schrotthändler', farbe: '#e0a050',
     hallo: ['Na, was hast du mir aus der Oberwelt mitgebracht?', 'Schrott ist Gold, sag ich immer! Naja… fast.', 'Hab gehört, die Krabbler werden immer frecher.'],
@@ -273,6 +314,7 @@ const AUFTRAEGE = {
     { n: 'Kofferraum-Kram', txt: 'Durchsuche 6 Kofferräume von alten Autos.', art: 'pluendern', was: 'auto', ziel: 6, lohn: { marken: 40, batterie: 2 } },
     { n: 'Schlucker-Bäuche', txt: 'Zerstöre 2 Schlucker – die fressen meine Beute!', art: 'kill', was: 'schlucker', ziel: 2, lohn: { marken: 50, chip: 1 } },
     { n: 'Das Herz des Riesen', txt: 'Hol das Herz des gefallenen Riesen im Central Park (oder die Fackel der Statue)!', art: 'pluendern', was: 'riese', ziel: 1, lohn: { marken: 100, kern: 1 } },
+    { n: 'Wühler-Alarm', txt: 'Zerstöre 3 Wühler. Sie graben unter meinem Lager!', art: 'kill', was: 'wuehler', ziel: 3, lohn: { marken: 90, oel: 2 } },
   ],
   mila: [
     { n: 'Verbandszeug', txt: 'Ich brauche 4 🔌 Kabel für neue Verbandskästen.', art: 'abgeben', was: 'kabel', ziel: 4, lohn: { marken: 20, medkit: 2 } },
@@ -280,6 +322,7 @@ const AUFTRAEGE = {
     { n: 'Gute Freunde', txt: 'Bring einen freundlichen Raider 🤝 mit zum Aufzug (E drücken, dann zusammen fliehen).', art: 'begleiter', ziel: 1, lohn: { marken: 60, chip: 2 } },
     { n: 'Mücken-Stiche', txt: 'Zerstöre 8 Mücken. Ihre Stiche jucken so!', art: 'kill', was: 'muecke', ziel: 8, lohn: { marken: 60, medkit: 2 } },
     { n: 'Wächter-Medizin', txt: 'Besiege einen Wächter! Sein Kern hilft mir bei der Medizin.', art: 'kill', was: 'waechter', ziel: 1, lohn: { marken: 120 }, frei: 'Schwere Panzerweste' },
+    { n: 'Stachel-Entfernung', txt: 'Zerstöre 4 Stachler. Ich hab genug Stacheln aus Leuten gezogen!', art: 'kill', was: 'stachler', ziel: 4, lohn: { marken: 90, spritze: 2 } },
   ],
   jaro: [
     { n: 'Augen am Himmel', txt: 'Hol 4 Summer-Drohnen vom Himmel.', art: 'kill', was: 'drohne', ziel: 4, lohn: { marken: 30 } },
@@ -287,21 +330,30 @@ const AUFTRAEGE = {
     { n: 'Tresorknacker', txt: 'Knacke 2 Tresore in den Hochhäusern.', art: 'pluendern', was: 'tresor', ziel: 2, lohn: { marken: 70 }, frei: 'Leichtstiefel' },
     { n: 'Banditen-Jagd', txt: 'Besiege 2 Banditen ☠. Sie überfallen unsere Leute!', art: 'bandit', ziel: 2, lohn: { marken: 80, batterie: 3 } },
     { n: 'Stelzen-Fall', txt: 'Bring einen Stelzer zu Fall. Vorsicht vor dem blauen Strahl!', art: 'kill', was: 'stelzer', ziel: 1, lohn: { marken: 120, kern: 1 }, frei: 'Funkenwerfer im Laden' },
+    { n: 'Schild-Brecher', txt: 'Besiege 2 Schildwälle. Tipp: von hinten auf den grünen Akku!', art: 'kill', was: 'schildwall', ziel: 2, lohn: { marken: 150, m_energie: 20 }, frei: 'Kracher im Laden' },
   ],
 };
 // Laden der Händler: zeigen() = wann sichtbar, hat() = schon gekauft
+const ladenWaffe = (id, preis, zeigen) => ({ n: `${WAFFEN[id].i} ${WAFFEN[id].n}`, info: WAFFEN[id].info, preis, zeigen, hat: () => save.waffen.includes(id), kauf: () => save.waffen.push(id) });
+const ladenMun = (id, n, preis, zeigen) => ({ n: `${ITEMS[id].i} ${ITEMS[id].n} ×${n}`, info: 'Munition', preis, zeigen, kauf: () => save.lager[id] = (save.lager[id] || 0) + n });
 const LADEN = {
   ole: Object.keys(PREISE).filter(id => id !== 'medkit').map(id => ({ id, handel: true })),
   mila: [
     { n: '🩹 Verbandskasten', info: 'Heilt 50 Leben', preis: 15, kauf: () => save.lager.medkit++ },
+    { n: '💉 Adrenalin-Spritze', info: '+25 Leben und 8 s superschnell', preis: 20, kauf: () => save.lager.spritze++ },
     { n: '👜 Sanitätstasche', info: 'Du kannst 5 statt 3 🩹 mitnehmen', preis: 60, zeigen: () => save.quests.mila >= 2, hat: () => save.kauf.tasche, kauf: () => save.kauf.tasche = 1 },
     { n: '🛡️ Schwere Panzerweste', info: 'Leben → 180 (braucht Panzerweste)', preis: 150, zeigen: () => save.quests.mila >= 5, hat: () => save.weste >= 2, geht: () => save.weste >= 1, kauf: () => save.weste = 2 },
   ],
   jaro: [
-    { n: '🔫 Bolzer', info: 'Sturmgewehr mit Dauerfeuer', preis: 70, hat: () => save.waffen.includes('bolzer'), kauf: () => save.waffen.push('bolzer') },
-    { n: '💥 Donnerrohr', info: 'Schrotflinte, super gegen Krabbler', preis: 90, zeigen: () => save.quests.jaro >= 1, hat: () => save.waffen.includes('donner'), kauf: () => save.waffen.push('donner') },
+    ladenMun('m_leicht', 40, 10), ladenMun('m_mittel', 30, 15), ladenMun('m_schrot', 12, 15),
+    ladenMun('m_schwer', 10, 20, () => save.quests.jaro >= 1), ladenMun('m_energie', 12, 25, () => save.quests.jaro >= 2), ladenMun('m_granate', 3, 30, () => save.quests.jaro >= 3),
+    { n: '💣 Handgranate', info: 'Werfen mit Taste G', preis: 18, kauf: () => save.lager.handgranate++ },
+    ladenWaffe('surrer', 60), ladenWaffe('bolzer', 70),
+    ladenWaffe('donner', 90, () => save.quests.jaro >= 1), ladenWaffe('hammer', 100, () => save.quests.jaro >= 2),
+    ladenWaffe('doppel', 110, () => save.quests.jaro >= 3),
     { n: '👟 Leichtstiefel', info: 'Du läufst 15 % schneller', preis: 80, zeigen: () => save.quests.jaro >= 3, hat: () => save.kauf.stiefel, kauf: () => save.kauf.stiefel = 1 },
-    { n: '⚡ Funkenwerfer', info: 'Energiegewehr, zerlegt Wächter', preis: 220, zeigen: () => save.quests.jaro >= 5, hat: () => save.waffen.includes('funken'), kauf: () => save.waffen.push('funken') },
+    ladenWaffe('langarm', 180, () => save.quests.jaro >= 4),
+    ladenWaffe('funken', 220, () => save.quests.jaro >= 5), ladenWaffe('kracher', 250, () => save.quests.jaro >= 6),
   ],
 };
 const lohnText = l => Object.entries(l).map(([id, n]) => id === 'marken' ? `🪙${n}` : `${ITEMS[id].i}${n}`).join(' ');
@@ -338,7 +390,7 @@ function auftraegeHud() {
 const RAID_ZEIT = 20 * 60;
 
 const SAVE_KEY = 'oberwelt-v1';
-const START = { lager: { schrott: 4, kabel: 4, batterie: 0, chip: 0, kern: 0, medkit: 2 }, waffen: ['tacker'], waffe: 'tacker', rucksack: 0, weste: 0, grafik: 'hoch', marken: 0,
+const START = { lager: { schrott: 4, kabel: 4, batterie: 0, chip: 0, kern: 0, medkit: 2, m_leicht: 80, m_mittel: 30, m_schrot: 12, m_energie: 10 }, waffen: ['tacker'], waffe: 'tacker', waffe2: null, rucksack: 0, weste: 0, grafik: 'hoch', marken: 0,
   quests: { ole: 0, mila: 0, jaro: 0 }, qfort: { ole: 0, mila: 0, jaro: 0 }, kauf: {},
   stats: { raids: 0, erfolg: 0, robos: 0, beste: 0 } };
 let save = laden();
@@ -350,6 +402,7 @@ function laden() {
   } catch (e) {}
   return structuredClone(START);
 }
+for (const id in ITEMS) if (save.lager[id] === undefined) save.lager[id] = 0;
 function speichern() { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); }
 
 // =====================================================================
@@ -3085,21 +3138,24 @@ function roboterExplodiert(e) {
 //  BEUTE
 // =====================================================================
 const TABELLEN = {
-  kiste:          { n: [2, 4], tab: [['schrott', 45], ['kabel', 30], ['batterie', 12], ['chip', 8], ['medkit', 5]], dauer: 1.0, name: 'Kiste' },
-  schrank:        { n: [1, 3], tab: [['medkit', 30], ['kabel', 30], ['chip', 20], ['batterie', 20]], dauer: 1.3, name: 'Spind' },
-  auto:           { n: [1, 3], tab: [['schrott', 55], ['batterie', 30], ['kabel', 15]], dauer: 1.5, name: 'Kofferraum' },
-  tresor:         { fest: [['kern', 1], ['chip', 2], ['batterie', 2]], dauer: 3.0, name: 'Tresor' },
-  riese:          { fest: [['kern', 2], ['chip', 3], ['batterie', 2]], dauer: 4.0, name: 'Herz des Riesen' },
-  wrack_drohne:   { n: [1, 2], tab: [['schrott', 40], ['chip', 35], ['batterie', 25]], dauer: 0.8, name: 'Summer-Wrack' },
-  wrack_krabbler: { n: [2, 3], tab: [['schrott', 50], ['kabel', 30], ['batterie', 20]], dauer: 0.8, name: 'Krabbler-Wrack' },
-  wrack_waechter: { fest: [['kern', 1], ['chip', 2], ['schrott', 3], ['batterie', 1]], dauer: 1.5, name: 'Wächter-Wrack' },
-  wrack_kugel:    { n: [1, 2], tab: [['schrott', 40], ['batterie', 40], ['kabel', 20]], dauer: 0.8, name: 'Kugelblitz-Wrack' },
-  wrack_pfeifer:  { n: [1, 2], tab: [['chip', 60], ['kabel', 40]], dauer: 0.6, name: 'Pfeifer-Wrack' },
-  raider:         { n: [2, 3], tab: [['medkit', 30], ['batterie', 25], ['chip', 20], ['kabel', 25]], dauer: 1.2, name: 'Raider-Rucksack' },
-  wrack_muecke:   { n: [1, 1], tab: [['kabel', 60], ['chip', 40]], dauer: 0.4, name: 'Mücken-Wrack' },
-  wrack_stelzer:  { fest: [['kern', 1], ['chip', 2], ['batterie', 2], ['schrott', 2]], dauer: 1.5, name: 'Stelzer-Wrack' },
+  kiste:          { n: [2, 4], tab: [['schrott', 35], ['kabel', 22], ['zahnrad', 15], ['stoff', 12], ['batterie', 10], ['oel', 6], ['chip', 6], ['medkit', 5], ['m_leicht', 10], ['m_mittel', 8], ['m_schrot', 6], ['handgranate', 3], ['teddy', 3], ['platte', 3]], dauer: 1.0, name: 'Kiste' },
+  schrank:        { n: [1, 3], tab: [['medkit', 25], ['kabel', 20], ['stoff', 20], ['chip', 15], ['batterie', 15], ['spritze', 8], ['m_schwer', 6], ['m_energie', 4], ['uhr', 4], ['platte', 4]], dauer: 1.3, name: 'Spind' },
+  auto:           { n: [1, 3], tab: [['schrott', 45], ['batterie', 25], ['oel', 20], ['zahnrad', 15], ['kabel', 12], ['m_mittel', 6], ['teddy', 3]], dauer: 1.5, name: 'Kofferraum' },
+  tresor:         { fest: [['kern', 1], ['chip', 2], ['batterie', 2], ['uhr', 1], ['m_schwer', 6]], dauer: 3.0, name: 'Tresor' },
+  riese:          { fest: [['kern', 2], ['chip', 3], ['batterie', 2], ['statue', 1]], dauer: 4.0, name: 'Herz des Riesen' },
+  wrack_drohne:   { n: [1, 2], tab: [['schrott', 35], ['chip', 30], ['batterie', 20], ['linse', 15]], dauer: 0.8, name: 'Summer-Wrack' },
+  wrack_krabbler: { n: [2, 3], tab: [['schrott', 45], ['kabel', 25], ['zahnrad', 15], ['batterie', 15]], dauer: 0.8, name: 'Krabbler-Wrack' },
+  wrack_waechter: { fest: [['kern', 1], ['chip', 2], ['schrott', 3], ['batterie', 1], ['krone', 1], ['m_energie', 8]], dauer: 1.5, name: 'Wächter-Wrack' },
+  wrack_kugel:    { n: [1, 2], tab: [['schrott', 35], ['batterie', 35], ['oel', 15], ['kabel', 15]], dauer: 0.8, name: 'Kugelblitz-Wrack' },
+  wrack_pfeifer:  { n: [1, 2], tab: [['chip', 50], ['kabel', 30], ['linse', 20]], dauer: 0.6, name: 'Pfeifer-Wrack' },
+  raider:         { n: [2, 4], tab: [['medkit', 20], ['batterie', 15], ['chip', 12], ['kabel', 15], ['m_leicht', 12], ['m_mittel', 12], ['m_schrot', 8], ['handgranate', 6], ['spritze', 6], ['uhr', 3]], dauer: 1.2, name: 'Raider-Rucksack' },
+  wrack_muecke:   { n: [1, 1], tab: [['kabel', 50], ['chip', 35], ['linse', 15]], dauer: 0.4, name: 'Mücken-Wrack' },
+  wrack_stelzer:  { fest: [['kern', 1], ['chip', 2], ['batterie', 2], ['schrott', 2], ['linse', 2]], dauer: 1.5, name: 'Stelzer-Wrack' },
   wrack_schlucker:{ fest: [['schrott', 3], ['batterie', 1]], dauer: 1.2, name: 'Schlucker-Bauch' },
-  wrack_brummer:  { fest: [['kern', 1], ['batterie', 3], ['schrott', 4], ['chip', 1]], dauer: 1.8, name: 'Brummer-Wrack' },
+  wrack_brummer:  { fest: [['kern', 1], ['batterie', 3], ['schrott', 4], ['chip', 1], ['oel', 1], ['m_granate', 3]], dauer: 1.8, name: 'Brummer-Wrack' },
+  wrack_stachler: { n: [2, 3], tab: [['zahnrad', 35], ['schrott', 30], ['linse', 15], ['m_schwer', 20]], dauer: 1.0, name: 'Stachler-Wrack' },
+  wrack_schildwall:{ fest: [['batterie', 2], ['zahnrad', 2], ['m_energie', 10], ['chip', 1]], dauer: 1.5, name: 'Schildwall-Wrack' },
+  wrack_wuehler:  { n: [2, 3], tab: [['oel', 40], ['zahnrad', 30], ['schrott', 30], ['teddy', 5]], dauer: 1.0, name: 'Wühler-Wrack' },
 };
 function wuerfeln(typ) {
   const T = TABELLEN[typ];
@@ -3108,17 +3164,19 @@ function wuerfeln(typ) {
   const summe = T.tab.reduce((s, [, w]) => s + w, 0);
   for (let k = 0; k < anz; k++) {
     let r = Math.random() * summe;
-    for (const [id, w] of T.tab) { if ((r -= w) <= 0) { out[id] = (out[id] || 0) + (id === 'schrott' ? 1 + Math.floor(Math.random() * 3) : 1); break; } }
+    for (const [id, w] of T.tab) { if ((r -= w) <= 0) { const pk = ITEMS[id].pack; out[id] = (out[id] || 0) + (id === 'schrott' ? 1 + Math.floor(Math.random() * 3) : pk ? pk[0] + Math.floor(Math.random() * (pk[1] - pk[0] + 1)) : 1); break; } }
   }
   return Object.entries(out);
 }
-const platzBelegt = () => Object.values(P.inv).reduce((s, n) => s + n, 0);
+const stapelPlaetze = (id, n) => n > 0 ? Math.ceil(n / (ITEMS[id].stapel || 1)) : 0;
+const platzBelegt = () => Object.entries(P.inv).reduce((s, [id, n]) => s + stapelPlaetze(id, n), 0);
+function passtRein(id, n = 1) { const a = P.inv[id] || 0; return platzBelegt() - stapelPlaetze(id, a) + stapelPlaetze(id, a + n) <= P.platz; }
 function nehmen(b) {
   if (!b.items) { b.items = wuerfeln(b.typ); auftragMelden('pluendern', b.typ); }
   let voll = false, genommen = 0;
   for (const it of b.items) {
     while (it[1] > 0) {
-      if (platzBelegt() >= P.platz) { voll = true; break; }
+      if (!passtRein(it[0])) { voll = true; break; }
       P.inv[it[0]] = (P.inv[it[0]] || 0) + 1; it[1]--; genommen++;
       nachrichtSammeln(it[0]);
     }
@@ -3691,7 +3749,7 @@ function reden(r) {
   if (!r.geschenkt) {
     r.geschenkt = true;
     const g = ['medkit', 'batterie', 'chip', 'kabel', 'medkit'][Math.floor(Math.random() * 5)];
-    if (platzBelegt() < P.platz) { P.inv[g] = (P.inv[g] || 0) + 1; nachricht(`🎁 ${r.name} schenkt dir: ${ITEMS[g].i} ${ITEMS[g].n}`, '#7aff9a'); SND.beute(); }
+    if (passtRein(g)) { P.inv[g] = (P.inv[g] || 0) + 1; nachricht(`🎁 ${r.name} schenkt dir: ${ITEMS[g].i} ${ITEMS[g].n}`, '#7aff9a'); SND.beute(); }
   }
   if (!r.begleiter) {
     if (raider.some(x => x.begleiter && !x.tot)) { sagen(r, 'voll', true); return; }
