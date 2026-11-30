@@ -50,6 +50,24 @@
   #grosstext { white-space: pre-line; position: absolute; left: 50%; top: 28%; transform: translateX(-50%); font: 900 30px system-ui; text-align: center; text-shadow: 0 2px 8px #000; transition: opacity 1s; max-width: 90vw; }
   #tasche { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); background: #1d2218ee; border: 3px solid #ffd166; border-radius: 16px; padding: 18px 26px; min-width: 300px; }
   #tasche h2 { margin: 0 0 10px; }
+  #lootFenster { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); display: flex; gap: 22px; pointer-events: auto; background: #1d2218f2; border: 3px solid #ffd166; border-radius: 16px; padding: 16px 20px 40px; max-width: 96vw; box-shadow: 0 10px 40px #000a; }
+  #lootFenster h2 { margin: 0 0 8px; font-size: 19px; color: #ffd166; }
+  .lf-tipp { position: absolute; bottom: 10px; left: 0; right: 0; text-align: center; font-size: 14px; color: #c8d0b0; }
+  .lf-pfeil { align-self: center; font-size: 34px; opacity: 0.6; }
+  .slots { display: grid; grid-template-columns: repeat(6, 56px); gap: 5px; align-content: start; }
+  .slot { position: relative; width: 56px; height: 56px; background: #ffffff12; border: 2px solid #ffffff25; border-radius: 8px; font-size: 28px; display: flex; align-items: center; justify-content: center; cursor: pointer; user-select: none; }
+  .slot:hover { background: #ffd16633; border-color: #ffd166; }
+  .slot b { position: absolute; right: 3px; bottom: 1px; font-size: 13px; text-shadow: 0 1px 2px #000; }
+  .slot small { display: none; position: absolute; bottom: 60px; left: 50%; transform: translateX(-50%); background: #000e; padding: 2px 7px; border-radius: 6px; font-size: 12px; white-space: nowrap; z-index: 3; }
+  .slot:hover small { display: block; }
+  .slot.leer { cursor: default; background: #00000035; border-style: dashed; border-color: #ffffff15; }
+  .slot.mun { border-color: #6fb8ff77; }
+  .slot.wert { border-color: #ffd166aa; background: #ffd1661c; }
+  .slot.neu { animation: neuSlot 0.35s; }
+  @keyframes neuSlot { from { transform: scale(1.3); background: #ffd16688; } }
+  #waffenSlots { position: absolute; right: 20px; bottom: 96px; text-align: right; font-size: 14px; text-shadow: 0 1px 3px #000; opacity: 0.85; }
+  #waffenSlots span { background: #0007; padding: 3px 8px; border-radius: 6px; margin-left: 4px; }
+  #waffenSlots span.an { background: #ffd16655; outline: 1px solid #ffd166; }
   .zeile { display: flex; justify-content: space-between; gap: 20px; font-size: 18px; padding: 3px 0; }
 
   /* ---------- Menüs ---------- */
@@ -135,7 +153,7 @@
   <canvas id="kompass" width="520" height="34"></canvas>
   <div id="timer">15:00</div>
   <div id="rucksackAnz">🎒 0/16</div>
-  <div id="hilfe">WASD laufen · Shift rennen · Leertaste springen<br>Maus zielen · Linksklick schießen · Rechtsklick zoomen<br>R nachladen · E halten = durchsuchen · H heilen<br>Tab = Rucksack · M = große Karte · Esc = Pause</div>
+  <div id="hilfe">WASD laufen · Shift rennen · Leertaste springen<br>Maus zielen · Linksklick schießen · Rechtsklick zoomen<br>R nachladen · 1/2/Q Waffe wechseln · E durchsuchen<br>H heilen · F Spritze · G Granate · Tab Rucksack · M Karte</div>
   <div id="auftraege"></div>
   <canvas id="karte" width="400" height="400"></canvas>
   <div id="boss" class="weg"><span id="bossName">WÄCHTER</span><div id="bossBalken"><div id="bossFuell"></div></div></div>
@@ -146,6 +164,13 @@
   <div id="nachrichten"></div>
   <div id="grosstext"></div>
   <div id="tasche" class="weg"></div>
+  <div id="waffenSlots"></div>
+  <div id="lootFenster" class="weg">
+    <div><h2>🎒 Dein Rucksack <span id="lfPlatz"></span></h2><div id="lfInv" class="slots"></div></div>
+    <div class="lf-pfeil">⇄</div>
+    <div><h2 id="lfName">📦 Kiste</h2><div id="lfBeute" class="slots"></div><button id="lfAlles" style="margin:10px 0 0">✋ Alles nehmen (Leertaste)</button></div>
+    <div class="lf-tipp">Klick auf ein Ding = rüberlegen · <b>E</b> oder <b>Esc</b> = schließen · Vorsicht: Die Roboter warten nicht!</div>
+  </div>
 </div>
 
 <!-- ===== Pause ===== -->
@@ -290,6 +315,12 @@ const REZEPTE = [
 ];
 const RUCKSACK_PLATZ = [16, 26, 36];
 const LEBEN = [100, 140, 180];
+// Welche Waffen nimmst du mit? (Slot 1 + Slot 2)
+function waffenSlots() {
+  const l = [save.waffe, save.waffe2].filter((w, i, a) => w && WAFFEN[w] && save.waffen.includes(w) && a.indexOf(w) === i);
+  return l.length ? l : ['tacker'];
+}
+const munMitnahme = mun => ITEMS[mun].stapel * 2;   // höchstens 2 Stapel pro Sorte
 
 // ---------- HÄNDLER & AUFTRÄGE ----------
 // Preise in Bunker-Marken 🪙: [Ankauf (du bekommst), Verkauf (du zahlst)]
@@ -438,10 +469,16 @@ const leise = d => Math.max(0, 1 - d / 70);
 const SND = {
   schuss(w) {
     if (w === 'funken') { ton('sawtooth', 1800, 200, 0.25, 0.12); ton('sine', 900, 100, 0.3, 0.15); return; }
-    const laut = w === 'donner' ? 0.5 : w === 'bolzer' ? 0.28 : 0.3;
-    rauschen(w === 'donner' ? 0.35 : 0.12, 'lowpass', w === 'donner' ? 2500 : 4000, laut, 300);
-    ton('triangle', 160, 50, 0.12, laut * 0.8);
+    if (w === 'kracher') { ton('sine', 220, 60, 0.25, 0.4); rauschen(0.2, 'lowpass', 800, 0.3, 200); return; }
+    const S = { tacker: [0.12, 4000, 0.3], surrer: [0.07, 5500, 0.2], bolzer: [0.12, 4000, 0.28], hammer: [0.3, 2200, 0.5], donner: [0.35, 2500, 0.5], doppel: [0.42, 2000, 0.6], langarm: [0.55, 3000, 0.6] }[w] || [0.12, 4000, 0.3];
+    rauschen(S[0], 'lowpass', S[1], S[2], 300);
+    ton('triangle', w === 'langarm' ? 110 : 160, 50, 0.12, S[2] * 0.8);
+    if (w === 'langarm') ton('sawtooth', 2400, 300, 0.12, 0.07);
   },
+  klack() { ton('square', 300, 200, 0.05, 0.06); },
+  wurf() { rauschen(0.15, 'bandpass', 900, 0.15, 400); },
+  rassel(d) { const v = leise(d) * 0.2; if (v > 0.01) for (let k = 0; k < 6; k++) ton('square', 1400 + k * 90, 1300, 0.03, v, k * 0.1); },
+  buddeln(d) { const v = leise(d) * 0.3; if (v > 0.01) rauschen(0.5, 'lowpass', 300, v, 80); },
   leer() { ton('square', 1200, 1100, 0.04, 0.05); },
   laden() { ton('square', 500, 400, 0.05, 0.05); ton('square', 700, 650, 0.05, 0.05, 0.25); },
   treffer(krit) { ton('square', krit ? 1600 : 1100, krit ? 1500 : 1000, 0.05, 0.06); },
@@ -2132,7 +2169,7 @@ const blitzG = new THREE.Group();
 function baueWaffe(id, F = A) {
   for (const g of [F.waffe, F.linkerArm, F.rechterArm]) while (g.children.length) g.remove(g.children[0]);
   const W = WAFFEN[id], metall = std(0x2c2f33, { metalness: 0.7, roughness: 0.35 });
-  const akzent = std(id === 'funken' ? 0x2a8aa8 : id === 'donner' ? 0x7a4a2a : 0x5a5a4a, { metalness: 0.4, roughness: 0.5 });
+  const akzent = std(({ funken: 0x2a8aa8, donner: 0x7a4a2a, doppel: 0x6a3a1a, surrer: 0x8a7a2a, hammer: 0x4a3020, langarm: 0x3a4a2a, kracher: 0xa05a20 })[id] || 0x5a5a4a, { metalness: 0.4, roughness: 0.5 });
   const lang = W.len > 0.6;
   F.waffe.position.set(0.07, -0.1, -0.4);
   teil(boxGeo, metall, F.waffe, 0, 0, -W.len / 2, 0.07, 0.11, W.len);
@@ -2144,6 +2181,11 @@ function baueWaffe(id, F = A) {
     teil(zylGeo(0.022, 0.022, 0.3, 8), metall, F.waffe, 0, 0.01, -W.len - 0.12).rotation.x = Math.PI / 2;
   }
   if (id === 'donner') teil(zylGeo(0.04, 0.04, 0.72, 10), metall, F.waffe, 0, -0.06, -W.len * 0.5).rotation.x = Math.PI / 2;
+  if (id === 'doppel') for (const sx of [-0.035, 0.035]) teil(zylGeo(0.035, 0.035, 0.7, 10), metall, F.waffe, sx, 0.03, -W.len * 0.55).rotation.x = Math.PI / 2;
+  if (id === 'surrer') { teil(boxGeo, akzent, F.waffe, 0, -0.16, -0.2, 0.05, 0.22, 0.07); teil(boxGeo, metall, F.waffe, 0, 0.05, -0.12, 0.05, 0.04, 0.2); }
+  if (id === 'hammer') { teil(zylGeo(0.06, 0.06, 0.1, 8), akzent, F.waffe, 0, 0, -0.1).rotation.x = Math.PI / 2; teil(zylGeo(0.025, 0.025, 0.3, 8), metall, F.waffe, 0, 0.02, -0.3).rotation.x = Math.PI / 2; }
+  if (id === 'langarm') { teil(zylGeo(0.04, 0.04, 0.35, 10), schwarzMat, F.waffe, 0, 0.11, -0.35).rotation.x = Math.PI / 2; teil(zylGeo(0.05, 0.04, 0.04, 10), new THREE.MeshBasicMaterial({ color: 0x4060a0 }), F.waffe, 0, 0.11, -0.54).rotation.x = Math.PI / 2; teil(boxGeo, metall, F.waffe, 0, -0.13, -0.75, 0.02, 0.2, 0.02); }
+  if (id === 'kracher') { teil(zylGeo(0.075, 0.075, 0.5, 12), akzent, F.waffe, 0, 0.02, -0.45).rotation.x = Math.PI / 2; teil(zylGeo(0.11, 0.11, 0.14, 8), metall, F.waffe, 0, -0.03, -0.12).rotation.x = Math.PI / 2; }
   if (id === 'funken') {
     const leucht = new THREE.MeshBasicMaterial({ color: new THREE.Color(0x6fe3ff).multiplyScalar(3) });
     for (const z of [-0.3, -0.5, -0.7]) teil(new THREE.TorusGeometry(0.07, 0.015, 6, 14), leucht, F.waffe, 0, 0, z);
@@ -2884,7 +2926,7 @@ function moerserUpdate(dt) {
 // Druckwelle: trifft Spieler UND Roboter in der Nähe
 function wumms(p, radius, schaden, quelle) {
   const dP = Math.hypot(P.pos.x - p.x, P.pos.y + 0.9 - p.y, P.pos.z - p.z);
-  if (dP < radius) verletzt(Math.round(schaden * (1 - dP / radius * 0.6)), p);
+  if (dP < radius) verletzt(Math.round(schaden * (1 - dP / radius * 0.6) * (quelle === P ? 0.5 : 1)), p);
   for (const r of roboter) {
     if (r === quelle || r.sterbend) continue;
     const d = Math.hypot(r.pos.x - p.x, r.pos.z - p.z), wr = radius + r.T.r;
@@ -3202,8 +3244,18 @@ const raid = { zeit: 0, robos: 0, wracks: [], truemmer: [], extra: [], ausgang: 
 addEventListener('keydown', e => {
   if (e.code === 'Tab') e.preventDefault();
   if (zustand !== 'raid') return;
+  if (P.loot) {
+    if ((e.code === 'KeyE' && !e.repeat) || e.code === 'Escape' || e.code === 'Tab') lootSchliessen();
+    else if (e.code === 'Space') { e.preventDefault(); $('lfAlles').click(); }
+    return;
+  }
   tasten[e.code] = true;
   if (e.code === 'KeyH') heilen();
+  if (e.code === 'KeyF') spritzeNehmen();
+  if (e.code === 'KeyG') granateWerfen();
+  if (e.code === 'Digit1') waffeWechseln(P.slots[0]);
+  if (e.code === 'Digit2') waffeWechseln(P.slots[1]);
+  if (e.code === 'KeyQ') waffeWechseln(P.slots.find(w => w !== P.waffe));
   if (e.code === 'KeyM') karte.classList.toggle('gross');
   if (e.code === 'Space') e.preventDefault();
 });
@@ -3213,11 +3265,12 @@ addEventListener('mousedown', e => {
   if (e.button === 0) { maus = true; klick = true; }
   if (e.button === 2) P.zielen = true;
 });
+addEventListener('wheel', e => { if (zustand === 'raid' && gesperrt && !P.loot && Math.abs(e.deltaY) > 20) waffeWechseln(P.slots.find(w => w !== P.waffe)); });
 addEventListener('mouseup', e => { if (e.button === 0) maus = false; if (e.button === 2) P.zielen = false; });
 addEventListener('contextmenu', e => e.preventDefault());
 addEventListener('mousemove', e => {
   if (!gesperrt || pausiert || P.tot) return;
-  const s = P.zielen ? 0.0012 : 0.0022;
+  const s = P.zielen ? 0.0012 * (WAFFEN[P.waffe].zoom ? 0.45 : 1) : 0.0022;
   P.yaw -= e.movementX * s; P.pitch -= e.movementY * s;
   P.pitch = Math.max(-1.2, Math.min(1.0, P.pitch));
 });
@@ -3225,6 +3278,7 @@ document.addEventListener('pointerlockchange', () => {
   gesperrt = document.pointerLockElement === renderer.domElement;
   if (zustand !== 'raid') return;
   if (gesperrt) { pausiert = false; $('pause').classList.add('weg'); }
+  else if (P.loot) return;
   else { pausiert = true; maus = false; P.zielen = false; for (const k in tasten) tasten[k] = false; $('pause').classList.remove('weg'); }
 });
 function sperren() { try { const r = renderer.domElement.requestPointerLock(); if (r && r.catch) r.catch(() => {}); } catch (e) {} }
@@ -3249,7 +3303,7 @@ function verletzt(n, von) {
     $('richtung').style.transform = `rotate(${winkelDiff(b, -P.yaw)}rad)`; richtungT = 1.2;
   }
   if (P.hp < 35 && P.hp + n >= 35 && P.inv.medkit > 0) nachricht('❗ Wenig Leben – drück H zum Heilen!', '#ff7a7a');
-  if (P.hp <= 0) { P.hp = 0; P.tot = 0.001; P.todText = 'Die Roboter haben dich erwischt! Dein Rucksack bleibt an der Oberwelt liegen.'; P.suche = null; maus = false; }
+  if (P.hp <= 0) { P.hp = 0; P.tot = 0.001; P.todText = 'Die Roboter haben dich erwischt! Dein Rucksack bleibt an der Oberwelt liegen.'; P.suche = null; maus = false; lootSchliessen(false); }
 }
 
 const raycaster = new THREE.Raycaster();
@@ -3259,45 +3313,195 @@ function schiessen() {
   P.munition--; P.cd = W.rate;
   muendung.getWorldPosition(_a);
   const start = _a.clone();
+  if (W.werfer) {
+    wurfStart(start, blick, 30, 'kracher');
+    rauch(start, 2, 0.3, 1); A.rueck = 0.9; P.pitch += W.kick; kamWackeln = Math.max(kamWackeln, 0.05); SND.schuss(P.waffe);
+    return;
+  }
   const streu = W.spread * (P.zielen ? 0.4 : 1) * (P.amBoden ? 1 : 2.5) + (W.auto ? P.rueckstoss * 0.02 : 0);
   for (let k = 0; k < W.pellets; k++) {
     const dir = blick.clone(); dir.x += R(-streu, streu); dir.y += R(-streu, streu); dir.z += R(-streu, streu); dir.normalize();
     const weltT = strahlWelt(camera.position, dir, 250);
     raycaster.set(camera.position, dir); raycaster.far = weltT;
     const hits = raycaster.intersectObjects(raiderMeshes.length ? roboterMeshes.concat(raiderMeshes) : roboterMeshes, false);
-    const hit = hits.find(h => h.distance > 0.5 && !(h.object.userData.raider && h.object.userData.raider.tot));
-    let ende;
-    if (hit && hit.object.userData.raider) { ende = hit.point; raiderTreffer(hit.object.userData.raider, W.dmg * 0.6, P); }
-    else if (hit) { ende = hit.point; roboterTreffer(hit.object.userData.robo, W.dmg, hit.object.userData.schwach, hit.point); }
-    else {
+    let ende = null; const getroffen = new Set();
+    for (const h of hits) {
+      if (h.distance <= 0.5) continue;
+      const ra = h.object.userData.raider;
+      if (ra) { if (ra.tot) continue; ende = h.point; raiderTreffer(ra, W.dmg * 0.6, P); break; }
+      const e = h.object.userData.robo;
+      if (!e || e.hp <= 0 || getroffen.has(e)) continue;
+      if (h.object.userData.schild && !W.durch) { ende = h.point; e.schildBlitz = 0.4; funken(h.point, 0x60c0ff, 8, 4, 0.06, 0.3, 4, 3); zeigeTreffer(false, false, true); break; }
+      getroffen.add(e); ende = h.point;
+      roboterTreffer(e, W.dmg, h.object.userData.schwach, h.point);
+      if (getroffen.size >= (W.durch || 1)) break;
+    }
+    if (!ende) {
       ende = camera.position.clone().addScaledVector(dir, weltT);
       if (weltT < 250) { funken(ende, 0xd8c8a0, 3, 3, 0.04, 0.25, 12, 2); if (k === 0) staubWolke(ende, 1, 0.15); }
     }
-    spur(start, ende, W.farbe, P.waffe === 'funken' ? 0.09 : 0.03);
+    spur(start, ende, W.farbe, P.waffe === 'funken' ? 0.09 : P.waffe === 'langarm' ? 0.05 : 0.03);
   }
   muendungsLicht.position.copy(start); muendungsLicht.color.setHex(W.farbe); muendungsLicht.intensity = 10;
-  blitzG.visible = true; blitzG.rotation.z = Math.random() * 6; blitzG.scale.setScalar(R(0.8, 1.4) * (P.waffe === 'donner' ? 1.6 : 1));
+  blitzG.visible = true; blitzG.rotation.z = Math.random() * 6; blitzG.scale.setScalar(R(0.8, 1.4) * (W.pellets > 1 ? 1.6 : P.waffe === 'langarm' ? 1.4 : 1));
   blitzG.userData.mat.color.setHex(W.farbe).multiplyScalar(5);
-  P.pitch += P.waffe === 'donner' ? 0.035 : P.waffe === 'funken' ? 0.025 : 0.008;
+  P.pitch += W.kick;
   P.rueckstoss = Math.min(1, P.rueckstoss + 0.2);
-  A.rueck = P.waffe === 'donner' ? 1 : 0.6;
-  kamWackeln = Math.max(kamWackeln, P.waffe === 'donner' ? 0.08 : 0.02);
+  A.rueck = W.kick > 0.02 ? 1 : 0.6;
+  kamWackeln = Math.max(kamWackeln, W.kick > 0.03 ? 0.08 : W.kick > 0.02 ? 0.05 : 0.02);
   if (P.waffe !== 'funken') huelse(start.clone().addScaledVector(blick, 0.3 - W.len));
   SND.schuss(P.waffe);
   for (const e of roboter) if (e.pos.distanceTo(P.pos) < 45) wecken(e, false);
   for (const r of raider) if (!r.freund && !r.tot && Math.hypot(r.pos.x - P.pos.x, r.pos.z - P.pos.z) < 30) r.zielT = 0;
 }
+// Geworfene Granaten (Handgranate springt, Kracher-Granate explodiert beim Aufprall)
+const wuerfe = [];
+const handgranatenMat = std(0x3a4a2a, { metalness: 0.4, roughness: 0.6 });
+const _wd = new V3();
+function wurfStart(von, dir, tempo, art) {
+  const m = new THREE.Mesh(kugelGeo, art === 'kracher' ? granatenMat : handgranatenMat);
+  m.scale.setScalar(art === 'kracher' ? 0.11 : 0.13); m.position.copy(von); m.castShadow = true; scene.add(m);
+  const v = dir.clone().multiplyScalar(tempo); v.y += art === 'kracher' ? 2.5 : 4;
+  wuerfe.push({ m, pos: von.clone(), v, t: 0, art, klack: 0 });
+}
+function wuerfeUpdate(dt) {
+  for (let k = wuerfe.length - 1; k >= 0; k--) {
+    const w = wuerfe[k]; w.t += dt;
+    w.v.y -= 15 * dt;
+    const schritt = w.v.length() * dt;
+    _wd.copy(w.v).normalize();
+    const hitT = strahlWelt(w.pos, _wd, schritt + 0.12);
+    let boom = false;
+    if (hitT < schritt + 0.12) {
+      if (w.art === 'kracher') { w.pos.addScaledVector(_wd, Math.max(0, hitT - 0.1)); boom = true; }
+      else {
+        w.pos.addScaledVector(_wd, Math.max(0, hitT - 0.12));
+        if (w.v.y < 0 && w.pos.y < bodenHoehe(w.pos.x, w.pos.z, w.pos.y + 0.5, 0.1) + 0.4) { w.v.y *= -0.35; w.v.x *= 0.6; w.v.z *= 0.6; }
+        else { w.v.x *= -0.4; w.v.z *= -0.4; }
+        if (w.t - w.klack > 0.15 && w.v.length() > 1.5) { w.klack = w.t; SND.klack(); }
+      }
+    } else w.pos.addScaledVector(w.v, dt);
+    if (w.pos.y < 0.12 && w.art !== 'kracher') { w.pos.y = 0.12; w.v.set(w.v.x * 0.8, Math.abs(w.v.y) * 0.3, w.v.z * 0.8); }
+    if (w.art === 'kracher') for (const e of roboter) {
+      if (e.sterbend || Math.abs(e.pos.x - w.pos.x) > e.T.r + 0.6 || Math.abs(e.pos.z - w.pos.z) > e.T.r + 0.6) continue;
+      if (w.pos.y > e.pos.y - 0.5 && w.pos.y < e.pos.y + e.T.h + 0.5) { boom = true; break; }
+    }
+    if (w.art !== 'kracher' && w.t >= 2.2) boom = true;
+    if (w.t > 8) boom = true;
+    w.m.position.copy(w.pos); w.m.rotation.x += dt * 8;
+    if (w.art === 'kracher' && Math.random() < dt * 25) rauch(w.pos, 1, 0.12, 0);
+    if (boom) {
+      const p = w.pos.clone(); p.y = Math.max(p.y, 0.4);
+      explosion(p, 1); wumms(p, w.art === 'kracher' ? 5 : 6, w.art === 'kracher' ? 70 : 90, P);
+      kamWackeln = Math.max(kamWackeln, Math.max(0, 0.35 - p.distanceTo(P.pos) * 0.012));
+      for (const e of roboter) if (e.pos.distanceTo(p) < 40) wecken(e, false);
+      scene.remove(w.m); wuerfe.splice(k, 1);
+    }
+  }
+}
+function granateWerfen() {
+  if (P.tot || raid.flucht || P.loot || raid.ankunft < 4.2) return;
+  if (!(P.inv.handgranate > 0)) { nachricht('Keine 💣 Handgranate dabei!', '#ff7a7a'); return; }
+  if (P.wurfCd > 0) return;
+  P.inv.handgranate--; P.wurfCd = 0.8;
+  const von = P.pos.clone(); von.y += 1.7; von.addScaledVector(blick, 0.6);
+  wurfStart(von, blick, 17, 'hand'); SND.wurf(); A.rueck = 0.8;
+  nachricht('💣 Granate! In 2 Sekunden: BUMM!', '#ffb060');
+}
+function spritzeNehmen() {
+  if (P.tot || raid.flucht || P.loot) return;
+  if (!(P.inv.spritze > 0)) { nachricht('Keine 💉 Spritze dabei!', '#ff7a7a'); return; }
+  if (P.adrenalin > 0) return;
+  P.inv.spritze--; P.hp = Math.min(P.maxHp, P.hp + 25); P.adrenalin = 8;
+  SND.heilen(); nachricht('💉 Adrenalin! +25 Leben und 8 s superschnell!', '#7affff');
+}
+function waffeWechseln(id) {
+  if (!id || id === P.waffe || P.tot || P.loot || !P.slots.includes(id)) return;
+  P.mag[P.waffe] = P.munition; P.waffe = id; P.munition = P.mag[id] || 0; P.laden = 0; P.cd = 0.35;
+  baueWaffe(id); SND.laden();
+  waffenSlotsHud();
+}
+function waffenSlotsHud() {
+  $('waffenSlots').innerHTML = P.slots.length > 1 ? P.slots.map((w, i) => `<span class="${w === P.waffe ? 'an' : ''}">${i + 1}: ${WAFFEN[w].i} ${WAFFEN[w].n}</span>`).join('') : '';
+}
+
+// ---------- Loot-Fenster: links dein Rucksack, rechts die Beute ----------
+function lootOeffnen(b) {
+  if (!b.items) { b.items = wuerfeln(b.typ); auftragMelden('pluendern', b.typ); }
+  P.loot = b; P.suche = null;
+  for (const k in tasten) tasten[k] = false; maus = false; P.zielen = false;
+  $('lootFenster').classList.remove('weg'); $('tasche').classList.add('weg');
+  SND.laden(); lootMalen();
+  if (document.pointerLockElement) document.exitPointerLock();
+}
+function lootSchliessen(wiederSperren = true) {
+  if (!P.loot) return;
+  const b = P.loot; P.loot = null;
+  b.items = b.items.filter(it => it[1] > 0);
+  b.leer = !b.items.length; b.marker.visible = !b.leer;
+  $('lootFenster').classList.add('weg');
+  if (wiederSperren && zustand === 'raid') {
+    sperren();
+    setTimeout(() => { if (zustand === 'raid' && !gesperrt && !P.loot) { pausiert = true; $('pause').classList.remove('weg'); } }, 500);
+  }
+}
+function slotHtml(id, n, neu = false) {
+  const I = ITEMS[id];
+  return `<div class="slot ${I.mun ? 'mun' : I.wert ? 'wert' : ''}${neu ? ' neu' : ''}" data-id="${id}">${I.i}<b>${n}</b><small>${I.n}</small></div>`;
+}
+function rucksackHtml(neuId) {
+  const z = [];
+  for (const [id, n] of Object.entries(P.inv)) {
+    if (!(n > 0)) continue;
+    const st = ITEMS[id].stapel || 1;
+    for (let rest = n; rest > 0; rest -= st) z.push(slotHtml(id, Math.min(st, rest), id === neuId));
+  }
+  while (z.length < P.platz) z.push('<div class="slot leer"></div>');
+  return z.join('');
+}
+function lootMalen(neuId) {
+  const b = P.loot; if (!b) return;
+  $('lfInv').innerHTML = rucksackHtml(neuId);
+  $('lfPlatz').textContent = `${platzBelegt()}/${P.platz}`;
+  $('lfName').textContent = '📦 ' + (TABELLEN[b.typ] ? TABELLEN[b.typ].name : 'Beute');
+  const items = b.items.filter(it => it[1] > 0);
+  $('lfBeute').innerHTML = items.length ? items.map(([id, n]) => slotHtml(id, n)).join('') : '<i style="opacity:.6;grid-column:1/-1">Leer – nichts mehr drin.</i>';
+}
+function lootNehmen(id) {
+  const b = P.loot; if (!b) return;
+  let n = 0;
+  for (const it of b.items) {
+    if (it[0] !== id) continue;
+    while (it[1] > 0 && passtRein(id)) { it[1]--; P.inv[id] = (P.inv[id] || 0) + 1; n++; }
+  }
+  b.items = b.items.filter(it => it[1] > 0);
+  if (n) { SND.beute(); nachricht(`+${n} ${ITEMS[id].i} ${ITEMS[id].n}`, '#ffe9a0'); }
+  else { SND.leer(); nachricht('🎒 Rucksack voll! Leg erst etwas zurück.', '#ff7a7a'); }
+  lootMalen(n ? id : null);
+}
+function lootAblegen(id) {
+  const b = P.loot; if (!b || !(P.inv[id] > 0)) return;
+  const st = ITEMS[id].stapel || 1, n = Math.min(st, P.inv[id] % st || st);
+  P.inv[id] -= n;
+  const da = b.items.find(it => it[0] === id);
+  if (da) da[1] += n; else b.items.push([id, n]);
+  SND.klack(); lootMalen();
+}
+$('lfBeute').onclick = e => { const sl = e.target.closest('.slot'); if (sl && sl.dataset.id) lootNehmen(sl.dataset.id); };
+$('lfInv').onclick = e => { const sl = e.target.closest('.slot'); if (sl && sl.dataset.id) lootAblegen(sl.dataset.id); };
+$('lfAlles').onclick = () => { if (P.loot) { nehmen(P.loot); lootMalen(); } };
+
 function imWasser() { return P.pos.y < 0.3 && teiche.some(t => Math.hypot(t.x - P.pos.x, t.z - P.pos.z) < t.r); }
 
 function spielerUpdate(dt) {
   const W = WAFFEN[P.waffe];
   vorne.set(-Math.sin(P.yaw), 0, -Math.cos(P.yaw));
   rechts.set(Math.cos(P.yaw), 0, -Math.sin(P.yaw));
-  const gesperrtInput = P.tot > 0 || raid.flucht > 0 || raid.ankunft < 4.2;
+  const gesperrtInput = P.tot > 0 || raid.flucht > 0 || raid.ankunft < 4.2 || !!P.loot;
   const mx = gesperrtInput ? 0 : (tasten.KeyD ? 1 : 0) - (tasten.KeyA ? 1 : 0), mz = gesperrtInput ? 0 : (tasten.KeyW ? 1 : 0) - (tasten.KeyS ? 1 : 0);
   const nass = imWasser();
   P.rennt = (tasten.ShiftLeft || tasten.ShiftRight) && mz > 0 && !P.zielen && !P.suche && !gesperrtInput;
-  const tempo = (P.suche ? 0 : P.zielen ? 3 : P.rennt ? 8 : 5) * (nass ? 0.6 : 1) * (save.kauf.stiefel ? 1.15 : 1);
+  const tempo = (P.suche ? 0 : P.zielen ? 3 : P.rennt ? 8 : 5) * (nass ? 0.6 : 1) * (save.kauf.stiefel ? 1.15 : 1) * (P.adrenalin > 0 ? 1.3 : 1);
   let vx = vorne.x * mz + rechts.x * mx, vz = vorne.z * mz + rechts.z * mx; const l = Math.hypot(vx, vz);
   if (l > 0) { vx = vx / l * tempo; vz = vz / l * tempo; } else { vx = 0; vz = 0; }
   if (!raid.flucht && raid.ankunft >= 4.2) {
@@ -3323,8 +3527,9 @@ function spielerUpdate(dt) {
   if (P.rennt && l > 0) for (const e of roboter) if (!e.wach && e.pos.distanceTo(P.pos) < 9) wecken(e);
   spielerAnim(dt, vx, vz, tempo, nass);
 
-  P.cd -= dt; P.heilCd -= dt; P.rueckstoss = Math.max(0, P.rueckstoss - dt * 2);
-  if (P.laden > 0) { P.laden -= dt; if (P.laden <= 0) { P.munition = W.mag; } }
+  P.cd -= dt; P.heilCd -= dt; P.wurfCd -= dt; P.munWarnT -= dt; P.rueckstoss = Math.max(0, P.rueckstoss - dt * 2);
+  if (P.adrenalin > 0) { P.adrenalin -= dt; if (P.adrenalin <= 0) nachricht('💉 Adrenalin ist vorbei.', '#bbb'); }
+  if (P.laden > 0) { P.laden -= dt; if (P.laden <= 0) { const n = Math.min(W.mag - P.munition, P.inv[W.mun] || 0); P.munition += n; P.inv[W.mun] -= n; } }
   const will = !gesperrtInput && !P.rennt && (W.auto ? maus : klick);
   if (will && P.cd <= 0 && P.laden <= 0 && !P.suche) {
     if (P.munition > 0) schiessen();
@@ -3357,7 +3562,7 @@ function spielerUpdate(dt) {
       P.suche.t += dt;
       $('fortschrittFuell').style.width = Math.min(100, P.suche.t / P.suche.dauer * 100) + '%';
       hinweis = `🔍 Durchsuche ${TABELLEN[b.typ].name}…`;
-      if (P.suche.t >= P.suche.dauer) { nehmen(b); P.suche = null; }
+      if (P.suche.t >= P.suche.dauer) { P.suche = null; lootOeffnen(b); }
     }
   } else if (naechster) {
     hinweis = `<b>E</b> halten: ${TABELLEN[naechster.typ].name} durchsuchen`;
@@ -3372,6 +3577,7 @@ function spielerUpdate(dt) {
 function nachladen() {
   const W = WAFFEN[P.waffe];
   if (P.laden > 0 || P.munition >= W.mag) return;
+  if (!(P.inv[W.mun] > 0)) { if (!(P.munWarnT > 0)) { nachricht(`Keine ${ITEMS[W.mun].i} ${ITEMS[W.mun].n} mehr!` + (P.slots.length > 1 ? ' Drück Q für die andere Waffe.' : ''), '#ff7a7a'); P.munWarnT = 2; } return; }
   P.laden = W.reload; SND.laden();
 }
 const lerp = (a, b, t) => a + (b - a) * Math.min(1, t);
@@ -3458,7 +3664,7 @@ function kameraUpdate(dt) {
     _b.set(raid.startX, 0.5, raid.startZ); blickZiel.lerpVectors(_b, blickZiel, blend);
   }
   camera.lookAt(blickZiel);
-  const fov = P.zielen ? 50 : P.rennt ? 77 : 70;
+  const fov = P.zielen ? (WAFFEN[P.waffe].zoom || 50) : P.rennt || P.adrenalin > 0 ? 77 : 70;
   if (Math.abs(camera.fov - fov) > 0.1) { camera.fov = lerp(camera.fov, fov, dt * 10); camera.updateProjectionMatrix(); }
   spielerG.visible = ab > 0.9;
   $('fadenkreuz').classList.toggle('zoom', P.zielen);
@@ -3573,9 +3779,10 @@ function hudUpdate(dt) {
   $('lebenFuell').style.width = (P.hp / P.maxHp * 100) + '%';
   $('lebenFuell').style.background = P.hp < 35 ? 'linear-gradient(90deg,#ff4a4a,#ff8a6a)' : '';
   $('lebenText').textContent = `❤️ ${Math.ceil(P.hp)} / ${P.maxHp}`;
-  $('heilText').textContent = `🩹 ${P.inv.medkit || 0} (H)`;
-  $('waffeName').textContent = `${W.i} ${W.n}`;
-  $('munition').textContent = P.laden > 0 ? 'Lädt…' : `${P.munition} / ${W.mag}`;
+  $('heilText').textContent = `🩹 ${P.inv.medkit || 0} (H) · 💉 ${P.inv.spritze || 0} (F) · 💣 ${P.inv.handgranate || 0} (G)` + (P.adrenalin > 0 ? ` · ⚡ ${Math.ceil(P.adrenalin)} s` : '');
+  $('waffeName').textContent = `${W.i} ${W.n} · ${ITEMS[W.mun].i} ${ITEMS[W.mun].n}`;
+  $('munition').textContent = P.laden > 0 ? 'Lädt…' : `${P.munition} / ${P.inv[W.mun] || 0}`;
+  $('munition').style.color = P.munition === 0 && !(P.inv[W.mun] > 0) ? '#ff5a5a' : '';
   $('rucksackAnz').textContent = `🎒 ${platzBelegt()}/${P.platz}`;
   const s = Math.max(0, raid.zeit), m = Math.floor(s / 60), sek = Math.floor(s % 60);
   $('timer').textContent = `⏱ ${m}:${String(sek).padStart(2, '0')}`;
@@ -3586,9 +3793,9 @@ function hudUpdate(dt) {
   if (sammelT > 0) { sammelT -= dt; if (sammelT <= 0) { for (const [id, n] of Object.entries(sammelPuffer)) nachricht(`+${n} ${ITEMS[id].i} ${ITEMS[id].n}`, '#ffe9a0'); sammelPuffer = {}; } }
   P.rotBlitz = Math.max(0, P.rotBlitz - dt * 1.5);
   finish.uniforms.uRot.value = Math.max(P.rotBlitz, P.hp < 30 && P.hp > 0 ? 0.3 + Math.sin(uZeit.value * 5) * 0.15 : 0);
-  const tab = !!tasten.Tab;
+  const tab = !!tasten.Tab && !P.loot;
   $('tasche').classList.toggle('weg', !tab);
-  if (tab) $('tasche').innerHTML = `<h2>🎒 Rucksack ${platzBelegt()}/${P.platz}</h2>` + (Object.entries(P.inv).filter(([, n]) => n > 0).map(([id, n]) => `<div class="zeile"><span>${ITEMS[id].i} ${ITEMS[id].n}</span><b>${n}</b></div>`).join('') || '<i>leer</i>');
+  if (tab) $('tasche').innerHTML = `<h2>🎒 Rucksack ${platzBelegt()}/${P.platz}</h2><div class="slots">${rucksackHtml()}</div>`;
   kompassMalen();
   const S = karte.width, k = S / (HALB * 2), X = x => (x + HALB) * k;
   kctx.drawImage(karteBg, 0, 0, S, S);
@@ -3663,7 +3870,8 @@ function baueRaider(freund, x, z, partner = null) {
   const f = freund ? { anzug: fb[0], weste: fb[1], helm: fb[2], visier: 0x60ff90, band: 0x30d060, haut: [0xe0b090, 0xc08860, 0x8a5a3a, 0xf0c8a8][Math.floor(Math.random() * 4)] }
     : { anzug: 0x3a2828, weste: 0x262222, helm: 0x5a1a1a, visier: 0xff3030, band: 0xd02020, maske: true, rucksack: 0x2a2020 };
   const F = baueFigur(f);
-  const waffe = freund ? ['tacker', 'bolzer', 'bolzer', 'donner'][Math.floor(Math.random() * 4)] : ['bolzer', 'tacker', 'donner', 'bolzer'][Math.floor(Math.random() * 4)];
+  const wl = freund ? ['tacker', 'bolzer', 'bolzer', 'donner', 'surrer', 'hammer'] : ['bolzer', 'tacker', 'donner', 'bolzer', 'surrer', 'doppel', 'langarm'];
+  const waffe = wl[Math.floor(Math.random() * wl.length)];
   baueWaffe(waffe, F);
   const namen = freund ? FREUND_NAMEN : BANDIT_NAMEN;
   const r = { F, freund, name: namen[Math.floor(Math.random() * namen.length)], pos: new V3(x, 0, z), yaw: Math.random() * 6.28, hp: 110, max: 110, waffe,
@@ -3748,7 +3956,7 @@ function raiderStirbt(r, quelle) {
 function reden(r) {
   if (!r.geschenkt) {
     r.geschenkt = true;
-    const g = ['medkit', 'batterie', 'chip', 'kabel', 'medkit'][Math.floor(Math.random() * 5)];
+    const g = ['medkit', 'batterie', 'chip', 'kabel', 'medkit', 'spritze', 'handgranate', 'zahnrad'][Math.floor(Math.random() * 8)];
     if (passtRein(g)) { P.inv[g] = (P.inv[g] || 0) + 1; nachricht(`🎁 ${r.name} schenkt dir: ${ITEMS[g].i} ${ITEMS[g].n}`, '#7aff9a'); SND.beute(); }
   }
   if (!r.begleiter) {
@@ -3897,9 +4105,24 @@ function raidStart() {
   P.pos.set(s.x, -2.6, s.z); P.sicher.set(s.x, 0, s.z); P.vy = 0; P.yaw = s.yaw; P.pitch = -0.1; P.tot = 0; P.rotBlitz = 0; P.amBoden = true;
   P.maxHp = LEBEN[save.weste]; P.hp = P.maxHp;
   P.platz = RUCKSACK_PLATZ[save.rucksack];
-  P.waffe = save.waffe; P.munition = WAFFEN[P.waffe].mag; P.laden = 0; P.cd = 0; P.suche = null;
+  P.laden = 0; P.cd = 0; P.suche = null; P.loot = null; P.adrenalin = 0; P.wurfCd = 0; P.munWarnT = 0;
+  $('lootFenster').classList.add('weg');
+  for (const w of wuerfe) scene.remove(w.m); wuerfe.length = 0;
   P.inv = {};
   const mit = Math.min(save.kauf.tasche ? 5 : 3, save.lager.medkit); save.lager.medkit -= mit; if (mit) P.inv.medkit = mit;
+  for (const id of ['spritze', 'handgranate']) { const n = Math.min(3, save.lager[id] || 0); save.lager[id] -= n; if (n) P.inv[id] = n; }
+  P.slots = waffenSlots();
+  P.mag = {};
+  for (const w of P.slots) {
+    const mun = WAFFEN[w].mun; if (P.inv[mun] !== undefined) continue;
+    const n = Math.min(save.lager[mun] || 0, munMitnahme(mun)); save.lager[mun] -= n; P.inv[mun] = n;
+  }
+  let notration = false;
+  if (P.slots.includes('tacker') && !(P.inv.m_leicht > 0)) { P.inv.m_leicht = 24; notration = true; }
+  for (const w of P.slots) { const W = WAFFEN[w], n = Math.min(W.mag, P.inv[W.mun] || 0); P.mag[w] = n; P.inv[W.mun] -= n; }
+  P.waffe = P.slots[0]; P.munition = P.mag[P.waffe];
+  waffenSlotsHud();
+  if (notration) setTimeout(() => nachricht('🟡 Notration: 24 Schuss für den Tacker geschenkt!', '#ffe070'), 5000);
   baueWaffe(P.waffe);
   auftraegeHud();
   spielerG.rotation.x = 0;
@@ -3962,6 +4185,8 @@ function raidEnde(erfolg, text) {
   finish.uniforms.uSchwarz.value = 0; finish.uniforms.uRot.value = 0;
   if (document.pointerLockElement) document.exitPointerLock();
   $('hud').classList.add('weg'); $('pause').classList.add('weg');
+  lootSchliessen(false);
+  if (erfolg) { P.mag[P.waffe] = P.munition; for (const w in P.mag) { const m = WAFFEN[w].mun; P.inv[m] = (P.inv[m] || 0) + P.mag[w]; } }
   const liste = Object.entries(P.inv).filter(([, n]) => n > 0);
   if (erfolg) {
     const beg = raider.find(r => r.begleiter && !r.tot && Math.hypot(r.pos.x - P.pos.x, r.pos.z - P.pos.z) < 20);
@@ -3969,7 +4194,7 @@ function raidEnde(erfolg, text) {
     for (const [id, n] of liste) save.lager[id] = (save.lager[id] || 0) + n;
     save.stats.erfolg++;
     auftragMelden('fliehen'); if (beg) auftragMelden('begleiter');
-    const anz = liste.reduce((s, [, n]) => s + n, 0);
+    const anz = liste.reduce((s, [id, n]) => s + (ITEMS[id].mun ? 0 : n), 0);
     save.stats.beste = Math.max(save.stats.beste, anz);
     $('endeTitel').textContent = '🛗 Geschafft! Du bist entkommen!';
     $('endeText').textContent = `Du hast ${anz} Sachen mit nach Hause gebracht und ${raid.robos} Roboter zerstört.` + (beg ? ` ⭐ ${beg.name} ist mitgekommen und schenkt dir 2 🔋 und 1 💾 als Dank!` : '');
@@ -4128,6 +4353,7 @@ function schleife(jetzt) {
     raiderUpdate(dt);
     geschosseUpdate(dt);
     moerserUpdate(dt);
+    wuerfeUpdate(dt);
     ausgangUpdate(dt);
     effekteUpdate(dt);
     if (P.tot && zustand === 'raid') {
