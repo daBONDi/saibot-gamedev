@@ -33,6 +33,11 @@ function entwicklerTod() {
 const SPIELER_WOLF_PAUSE = 12;        // Sekunden zwischen zwei Angriffen, wenn du der Wolf bist
 const SABOTAGE_PAUSE = 5;             // Sekunden zwischen zwei Sabotagen
 const GATTER_ZEIT = 45;               // So viele Sekunden hat die Herde, um das Gatter zu schließen
+// 🌀 Wolfsfluch (Idee von Tobias): Die Glocke ist verhext – kein Treffen! Und alle Schaf-Rollen können nichts mehr.
+// Brechen kann man ihn nur an der Glocke.
+const FLUCH_ZEIT = 35;                // So lange hält der Fluch, wenn ihn keiner bricht
+const fluchAktiv = () => !!(sabotage && sabotage.art === 'fluch');
+const gebannt = s => fluchAktiv() && !s.istWolf;   // Ist die Rolle von s gerade gebannt?
 // 🌕 Werwolf-Jagd: Ein Schaf ist ein Werwolf und fängt die anderen! Die Schafe flüchten durch die Gruben.
 const JAGD_ZAEHLEN = 15;            // So lange zählt der Werwolf mit geschlossenen Augen (Sekunden)
 const JAGD_ZEIT = 150;              // So lange dauert die Jagd – dann geht die Sonne auf und die Schafe gewinnen
@@ -105,7 +110,7 @@ const SCHLEICH_LADEN = 1.5;  // 👻 So lange braucht der Schleich-Wolf, bis er 
 let verkleidWahl = false;    // 🎭 true = Du suchst gerade aus, als wen du dich verkleidest
 const MAEHNEUR_PAUSE = 8;    // So lange muss er warten, bis er wieder rein darf
 // Darf s in die Gruben? (Wölfe und der Mäh-negeur)
-const darfInGrube = s => s.istWolf || s.rolle === 'maehneur';
+const darfInGrube = s => s.istWolf || (s.rolle === 'maehneur' && !gebannt(s));   // (🌀 Beim Wolfsfluch nicht!)
 function maehneurWarte(s) { return s.rolle === 'maehneur' && !s.istWolf ? Math.max(0, MAEHNEUR_PAUSE - (zeit - (s.rausZeit ?? -99))) : 0; }
 const SCHAEFER_REICHWEITE = 150;   // So weit reicht der Hirtenstab
 const WOLF_ROLLEN = ['schleicher', 'verkleider', 'turbo', 'schlange', 'luegner'];
@@ -433,6 +438,8 @@ const sound = {
   hmm() { ton(330, 0, 0.25, 'sine', 0.15); ton(294, 0.3, 0.4, 'sine', 0.15); },
   // Nebel zieht auf: tiefes Wuuusch
   nebel() { ton(400, 0, 1.4, 'sine', 0.15, 70); ton(300, 0.15, 1.4, 'triangle', 0.1, 50); },
+  fluch() { ton(220, 0, 1.2, 'sawtooth', 0.08, 110); ton(330, 0.1, 1.2, 'sine', 0.1, 160); ton(466, 0.25, 1.0, 'triangle', 0.08, 233); },   // 🌀 Uuuuh!
+
   // Alarm: Gatter offen!
   alarm() { for (let i = 0; i < 4; i++) { ton(880, i * 0.3, 0.15, 'square', 0.08); ton(660, i * 0.3 + 0.15, 0.15, 'square', 0.08); } },
   // Piep (Countdown)
@@ -528,7 +535,7 @@ let jagdZ = null;       // 🌕 Werwolf-Jagd: { phase: 'zaehlen' oder 'jagd', t:
 let miniSpiel = null;   // Das Mini-Spiel, das gerade offen ist
 let zielModus = false;  // Schäfer: Wartet darauf, dass du ein Tier antippst
 let sicht = SICHT;      // Wie weit du gerade siehst (im Nebel weniger)
-let sabotage = null;    // { art: 'nebel' oder 'gatter', t: Restzeit }
+let sabotage = null;    // { art: 'nebel', 'gatter' oder 'fluch', t: Restzeit }
 let sabotagePause = 0;
 let deko = [];          // Blumen, Tannen, Palmen ...
 let partikel = [];      // Funken, Staub, Rauch ...
@@ -1341,7 +1348,7 @@ function istAllein(ziel) {
 // Was ein Computer-Wolf macht
 function wolfLogik(w, dt) {
   // Ab und zu macht der Wolf eine Sabotage
-  if (!sabotage && sabotagePause <= 0 && !w.jagt && Math.random() < dt / 12) starteSabotage(zufall(['nebel', 'gatter']));
+  if (!sabotage && sabotagePause <= 0 && !w.jagt && Math.random() < dt / 12) starteSabotage(zufall(['nebel', 'gatter', 'fluch']));
   w.cooldown -= dt;
 
   // Unterwegs durch die Gruben?
@@ -1382,7 +1389,7 @@ function wolfLogik(w, dt) {
 // Wolf w frisst das Schaf opfer
 function fressen(opfer, w) {
   // Beschützt? Dann klappt es nicht!
-  if (opfer.geschuetzt) {
+  if (opfer.geschuetzt && !fluchAktiv()) {   // (🌀 Beim Wolfsfluch hilft kein Schutzschild!)
     opfer.geschuetzt = false;
     w.jagt = null; w.ziel = null;
     w.cooldown = 10;
@@ -1444,7 +1451,7 @@ function fressen(opfer, w) {
     if (opfer.istSpieler) opfer.beweisBereit = true;   // Du fliegst gleich als Geist los
     else if (!opfer.mensch) opfer.beweisFlug = 3 + Math.random() * 6;   // Ein Bot-Geist fliegt ein paar Sekunden herum
   }
-  if (opfer.rolle === 'angsthase') angsthaseSchreit(opfer, haufen);   // Zuletzt, damit man die Nachricht sieht!
+  if (opfer.rolle === 'angsthase' && !fluchAktiv()) angsthaseSchreit(opfer, haufen);   // (🌀 Verflucht: kein Schrei!)   // Zuletzt, damit man die Nachricht sieht!
   if (opfer.istSpieler) {   // 🎬 Lustige Fress-Animation, danach bist du ein Geist!
     miniSpiel = null; zielModus = false; klickZiel = null;
     joystickLos();
@@ -1526,7 +1533,7 @@ function beweisSchicken(art) {
 }
 // Was DU als Beweiser-Geist gerade tun kannst
 function beweisGeistAktion() {
-  if (spieler.lebt || spieler.rolle !== 'beweiser' || !spieler.beweisBereit || beweisWahl || jagdZ) return null;
+  if (spieler.lebt || spieler.rolle !== 'beweiser' || !spieler.beweisBereit || beweisWahl || jagdZ || fluchAktiv()) return null;
   const z = schafe.filter(s => s.lebt && s !== spieler).sort((a, b) => dist(a, spieler) - dist(b, spieler))[0];
   if (!z || dist(z, spieler) > BEWEIS_REICHWEITE) return null;
   return { text: `📦 ${z.name} beschenken`, tun: () => { beweisWahl = { an: z }; } };
@@ -1534,7 +1541,7 @@ function beweisGeistAktion() {
 // Computer-Beweiser-Geister fliegen kurz herum und schicken dann etwas
 function beweisBotsUpdate(dt) {
   for (const s of schafe) {
-    if (s.lebt || s.beweisFlug == null || !s.beweisWolf) continue;
+    if (s.lebt || s.beweisFlug == null || !s.beweisWolf || fluchAktiv()) continue;   // (🌀 Fluch: der Geist muss warten)
     s.beweisFlug -= dt;
     if (s.beweisFlug > 0) continue;
     s.beweisFlug = null;
@@ -1561,20 +1568,23 @@ function pruefeWolfSieg() {
 
 // ===== Sabotage! =====
 function sabotagePunkt() {
-  return sabotage.art === 'nebel' ? KARTE.laterne : KARTE.gatter;
+  return sabotage.art === 'nebel' ? KARTE.laterne : sabotage.art === 'fluch' ? GLOCKE : KARTE.gatter;
 }
 
 function starteSabotage(art) {
   if (sabotage || sabotagePause > 0 || zustand !== 'spiel') return;
   sabotage = {
     art,
-    t: art === 'gatter' ? GATTER_ZEIT : 40,
+    t: art === 'gatter' ? GATTER_ZEIT : art === 'fluch' ? FLUCH_ZEIT : 40,
     hilfe: art === 'gatter' ? 6 + Math.random() * 6 : 12 + Math.random() * 8,   // wann Schafe zum Reparieren loslaufen
   };
   sabotagePause = E.sabotagePause;
   if (art === 'nebel') {
     sound.nebel();
     zeigeNachricht(spielerIstWolf ? '🌫️ Nebel! Die Schafe sehen jetzt fast nichts. 😈' : '🌫️ Nebel! Mach die Laterne an!', 3);
+  } else if (art === 'fluch') {
+    sound.fluch(); zielModus = false;
+    zeigeNachricht(spielerIstWolf ? '🌀 Wolfsfluch! Kein Treffen, keine Schaf-Rollen! 😈' : '🌀 Wolfsfluch! Kein Treffen und keine Rollen – brich ihn bei der Glocke!', 3.5);
   } else {
     sound.alarm();
     zeigeNachricht(spielerIstWolf ? '🚪 Du hast das Gatter geöffnet! 😈' : '🚪 Das Gatter ist offen! Schnell zumachen!', 3);
@@ -1587,6 +1597,12 @@ function wolfSabotage(art) {
   if (sabotage) { zeigeNachricht('Es läuft schon eine Sabotage!', 2); return; }
   if (sabotagePause > 0) { zeigeNachricht(`Sabotage geht erst in ${Math.ceil(sabotagePause)} Sekunden wieder`, 2); return; }
   starteSabotage(art);
+}
+
+function reparierText() { return sabotage.art === 'nebel' ? 'Laterne anmachen' : sabotage.art === 'fluch' ? 'Fluch brechen' : 'Gatter schließen'; }
+// 🌀 Wolle melden oder Glocke läuten geht nicht – die Glocke ist verflucht!
+function fluchSperre() {
+  return { text: '🔕 Verflucht!', tun: () => { sound.fehler(); zeigeNachricht('🌀 Die Glocke ist verflucht – kein Treffen! Brich erst den Fluch bei der Glocke!', 2.5); } };
 }
 
 // Die nächsten Schafe laufen los und reparieren
@@ -1603,7 +1619,8 @@ function repariert(wer) {
   const art = sabotage.art;
   sabotage = null;
   sound.geschafft();
-  const was = art === 'nebel' ? 'die Laterne angemacht' : 'das Gatter geschlossen';
+  const was = art === 'nebel' ? 'die Laterne angemacht' : art === 'fluch' ? 'den Wolfsfluch gebrochen 🔔' : 'das Gatter geschlossen';
+  if (art === 'fluch') funken(GLOCKE.x, GLOCKE.y - 70, 40, GOLD, 180, 5, 1);
   zeigeNachricht(wer.istSpieler ? `✅ Du hast ${was}!` : `✅ ${wer.name} hat ${was}!`, 2.5);
 }
 
@@ -1625,7 +1642,7 @@ function updateSabotage(dt) {
   sabotage.hilfe -= dt;
   sabotage.alter = (sabotage.alter || 0) + dt;
   const bastler = schafe.find(s => !s.istSpieler && s.lebt && !s.istWolf && s.rolle === 'bastler');
-  if (bastler && sabotage.alter > 14) { repariert(bastler); return; }
+  if (bastler && sabotage.alter > 14 && !fluchAktiv()) { repariert(bastler); return; }   // (Gegen den Fluch hilft auch der Bastler nicht)
   if (sabotage.hilfe <= 0) { schickeHelfer(); sabotage.hilfe = 10; }
 
   const p = sabotagePunkt();
@@ -1637,8 +1654,9 @@ function updateSabotage(dt) {
     if (sabotage.art === 'gatter') {
       beende('wolf', 'Die Herde ist durchs offene Gatter weggelaufen! 🐑💨');
     } else {
+      const war = sabotage.art;
       sabotage = null;
-      zeigeNachricht('🌤️ Der Nebel ist von selbst verschwunden.', 2);
+      zeigeNachricht(war === 'fluch' ? '🌀 Der Wolfsfluch ist von selbst verflogen.' : '🌤️ Der Nebel ist von selbst verschwunden.', 2);
     }
   }
 }
@@ -1761,7 +1779,7 @@ function moeglicheAktion() {
   if (spieler.inGrube != null) return null;
   if (jagdZ) return jagdAktion(springeInGrube);
   if (sabotage && !spielerIstWolf && dist(spieler, sabotagePunkt()) < 60) {
-    return { text: sabotage.art === 'nebel' ? 'Laterne anmachen' : 'Gatter schließen', tun: () => repariert(spieler) };
+    return { text: reparierText(), tun: () => repariert(spieler) };
   }
   if (spielerIstWolf && spieler.cooldown <= 0) {
     const opfer = schafe.find(s => s.lebt && !s.istSpieler && !s.istWolf && dist(s, spieler) < 50);
@@ -1772,13 +1790,14 @@ function moeglicheAktion() {
     if (g !== null && warte > 0) return { text: `Grube in ${Math.ceil(warte)}`, tun: () => sound.fehler() };
     if (g !== null) return { text: 'In die Grube', tun: () => springeInGrube(spieler, g) };
   }
-  for (const w of wolle) if (dist(spieler, w) < 80) return { text: 'Wolle melden!', tun: () => starteTreffen(spieler, w) };
+  for (const w of wolle) if (dist(spieler, w) < 80) return fluchAktiv() ? fluchSperre() : { text: 'Wolle melden!', tun: () => starteTreffen(spieler, w) };
   for (const i of spieler.aufgaben) {
     if (dist(spieler, ORTE[i]) < 55) {
       return { text: ORTE[i].aufgabe, tun: () => { miniSpiel = neuesMiniSpiel(i); klickZiel = null; } };
     }
   }
   if (dist(spieler, GLOCKE) < 70 && !glockeGenutzt) {
+    if (fluchAktiv()) return fluchSperre();
     return { text: 'Glocke läuten', tun: () => { glockeGenutzt = true; starteTreffen(spieler, null); } };
   }
   return null;
@@ -1809,7 +1828,7 @@ function starteTreffen(melder, fund) {
   miniSpiel = null;
   sabotage = null;
   zielModus = false;
-  for (const s of schafe) s.meldet = false;
+  for (const s of schafe) { s.meldet = false; s.fundWolle = null; }
   if (fund) sound.wolle(); else sound.glocke();
   const lebende = schafe.filter(s => s.lebt);
   const aussagen = new Map();
@@ -2161,6 +2180,7 @@ function naechstesSchaf(max) {
 // Was kann deine Rolle gerade machen?
 function rollenAktion() {
   if (!spieler.lebt) return null;   // Geister haben keine Fähigkeit mehr
+  if (gebannt(spieler) && ROLLEN[spieler.rolle].knopf) return { text: '🌀 Gebannt!', moeglich: false, hinweis: '🌀 Wolfsfluch! Deine Rolle kann gerade nichts.' };
   const z = naechstesSchaf(70);
   switch (spieler.rolle) {
     case 'spuernase': return {
@@ -2277,6 +2297,7 @@ function hirtenKlick(p) {
 
 function nutzeFaehigkeit() {
   if (zustand !== 'spiel' || miniSpiel || !spieler.lebt) return;
+  if (gebannt(spieler) && ROLLEN[spieler.rolle].knopf) { zielModus = false; sound.fehler(); zeigeNachricht('🌀 Wolfsfluch! Deine Rolle kann gerade nichts.', 2); return; }
   if (spieler.rolle === 'schaefer') {
     if (spieler.faehigkeit > 0) { zeigeNachricht(`Noch ${Math.ceil(spieler.faehigkeit)} Sekunden warten ...`, 1.5); return; }
     const ziele = stabZiele(spieler).sort((a, b) => dist(a, spieler) - dist(b, spieler));
@@ -2307,7 +2328,7 @@ function nutzeFaehigkeit() {
 }
 // 🌐 Ein Mitspieler benutzt seine Fähigkeit – der Gastgeber prüft und rechnet sie aus
 function gastFaehigkeit(s, z) {
-  if (s.faehigkeit > 0.5 || zustand !== 'spiel' || !s.lebt) return;
+  if (s.faehigkeit > 0.5 || zustand !== 'spiel' || !s.lebt || gebannt(s)) return;   // (🌀 Wolfsfluch: Schaf-Rollen gebannt)
   const nah = (o, max) => o && o.lebt && o !== s && dist(o, s) < max;
   switch (s.rolle) {
     case 'spuernase':
@@ -2372,7 +2393,7 @@ function updateFaehigkeiten(dt) {
       partikel.push({ x: s.x - s.richtung * 18, y: s.y + 18, vx: -s.richtung * 40 + (Math.random() - 0.5) * 30, vy: -20 * Math.random(), t: 0.45, max: 0.45, farbe: '#d6c7a8', groesse: 6 + Math.random() * 4, g: 0 });
     }
     // Computer-Ziegen benehmen sich komisch
-    if (!s.istSpieler && !s.mensch && s.lebt && s.rolle === 'ziege') {
+    if (!s.istSpieler && !s.mensch && s.lebt && s.rolle === 'ziege' && !gebannt(s)) {
       s.schnupperZeit -= dt;
       if (s.schnupperZeit <= 0) {
         s.schnupperZeit = 35;
@@ -2384,7 +2405,7 @@ function updateFaehigkeiten(dt) {
       }
     }
     // Computer-Schäfer jagen Tiere, die sie für den Wolf halten
-    if (!s.istSpieler && !s.mensch && s.lebt && !s.istWolf && s.rolle === 'schaefer' && s.faehigkeit <= 0 && zustand === 'spiel') {
+    if (!s.istSpieler && !s.mensch && s.lebt && !s.istWolf && s.rolle === 'schaefer' && s.faehigkeit <= 0 && zustand === 'spiel' && !gebannt(s)) {
       const v = s.verdacht;
       if (v && !v.komisch && v.wer.lebt && v.wer.inGrube == null && !(v.wer.unsichtbar > 0)) {
         s.ziel = { x: v.wer.x, y: v.wer.y, ort: null }; s.warte = 0; s.amOrt = null;
@@ -2392,7 +2413,7 @@ function updateFaehigkeiten(dt) {
       }
     }
     // Computer-Spürnasen schnuppern auch!
-    if (!s.istSpieler && !s.mensch && s.lebt && !s.istWolf && s.rolle === 'spuernase') {
+    if (!s.istSpieler && !s.mensch && s.lebt && !s.istWolf && s.rolle === 'spuernase' && !gebannt(s)) {
       s.schnupperZeit -= dt;
       if (s.schnupperZeit <= 0) {
         const z = schafe.find(o => o.lebt && o !== s && dist(o, s) < 120 && !(o.unsichtbar > 0));
@@ -3783,7 +3804,9 @@ function update(dt) {
 
   // Ein Schaf hat den Wolf in einer Grube gesehen und läutet die Glocke
   for (const s of schafe) {
-    if (!s.istSpieler && !s.mensch && s.lebt && s.meldet && dist(s, GLOCKE) < 60) { sound.glocke(); starteTreffen(s, null); return; }
+    if (!s.istSpieler && !s.mensch && s.lebt && s.meldet && dist(s, GLOCKE) < 60 && !fluchAktiv()) {
+      sound.glocke(); starteTreffen(s, s.fundWolle && wolle.includes(s.fundWolle) ? s.fundWolle : null); return;
+    }
   }
 
   // Schlangenwolf: Wolle löst sich auf
@@ -3804,7 +3827,12 @@ function update(dt) {
   for (const s of schafe) {
     if (s.istSpieler || s.mensch || !s.lebt || s.istWolf) continue;
     for (const w of wolle) {
-      if (dist(s, w) < 70) { starteTreffen(s, w); return; }
+      if (dist(s, w) >= 70) continue;
+      if (fluchAktiv()) {   // 🌀 Melden geht nicht – also erst zur Glocke und den Fluch brechen!
+        if (!s.meldet) { s.meldet = true; s.fundWolle = w; s.ziel = { x: GLOCKE.x, y: GLOCKE.y, ort: null }; s.warte = 0; s.amOrt = null; effektAn(s, 'icon', 1.6, { text: '😱' }); }
+        continue;
+      }
+      starteTreffen(s, w); return;
     }
   }
 
@@ -4388,6 +4416,22 @@ function zeichneLuftschleuse(t, offen) {
   text(offen ? 'Gatter (OFFEN!)' : 'Gatter', t.x, t.y - 155, 15, offen ? '#ff6b6b' : '#fff');
 }
 
+// 🌀 Die verfluchte Glocke: lila Wirbel und Ketten
+function zeichneFluchGlocke() {
+  const x = GLOCKE.x, y = GLOCKE.y - 68;
+  ctx.save();
+  for (let i = 0; i < 3; i++) {   // Wirbel
+    ctx.strokeStyle = `rgba(190,120,255,${0.7 - i * 0.2})`; ctx.lineWidth = 4 - i;
+    ctx.beginPath(); ctx.arc(x, y, 34 + i * 12, zeit * (2 + i) + i, zeit * (2 + i) + i + 4); ctx.stroke();
+  }
+  ctx.strokeStyle = '#8a8a99'; ctx.lineWidth = 4;   // Kette quer über die Glocke
+  ctx.beginPath(); ctx.moveTo(x - 26, y - 20); ctx.lineTo(x + 26, y + 14); ctx.moveTo(x + 26, y - 20); ctx.lineTo(x - 26, y + 14); ctx.stroke();
+  ctx.fillStyle = '#5b5b66'; rundesRechteck(x - 8, y - 6, 16, 14, 3); ctx.fill();   // Schloss
+  ctx.restore();
+  if (Math.random() < 0.3) partikel.push({ x: x + (Math.random() - 0.5) * 70, y: y + 20, vx: 0, vy: -40, t: 0.8, max: 0.8, farbe: zufall(['#c98bff', '#7b3fd1', '#ffffff']), groesse: 4, g: 0 });
+  text('🔕', x, y - 48 + Math.sin(zeit * 4) * 3, 22, '#fff', 'center', false);
+}
+
 function zeichneLaterneUndGatter() {
   // Laterne
   const l = KARTE.laterne;
@@ -4493,6 +4537,7 @@ function zeichneWelt() {
   ctx.quadraticCurveTo(GLOCKE.x + 14, GLOCKE.y - 84, GLOCKE.x + 16, GLOCKE.y - 55);
   ctx.fill();
   text('Glocke', GLOCKE.x, GLOCKE.y - 105, 16);
+  if (fluchAktiv()) zeichneFluchGlocke();
   // Deine Aufgaben-Markierungen
   for (const i of spieler.aufgaben) {
     const o = ORTE[i];
@@ -4621,6 +4666,11 @@ function zeichneExtras() {
     ctx.lineWidth = 16;
     ctx.strokeRect(0, 0, W, H);
   }
+  if (sabotage.art === 'fluch') {   // 🌀 Lila Fluch-Rand
+    ctx.strokeStyle = `rgba(160,80,255,${0.3 + 0.2 * Math.sin(zeit * 3)})`;
+    ctx.lineWidth = 12;
+    ctx.strokeRect(0, 0, W, H);
+  }
   if (!spielerIstWolf) {
     const p = sabotagePunkt();
     const d = dist(p, spieler);
@@ -4628,7 +4678,7 @@ function zeichneExtras() {
       const w = Math.atan2(p.y - spieler.y, p.x - spieler.x);
       const sx = spieler.x - kamera.x + Math.cos(w) * 75, sy = spieler.y - kamera.y + Math.sin(w) * 75;
       ctx.save(); ctx.translate(sx, sy); ctx.rotate(w);
-      ctx.fillStyle = sabotage.art === 'gatter' ? '#ff4d4d' : '#ffe680';
+      ctx.fillStyle = sabotage.art === 'gatter' ? '#ff4d4d' : sabotage.art === 'fluch' ? '#c98bff' : '#ffe680';
       ctx.strokeStyle = '#000'; ctx.lineWidth = 2;
       ctx.beginPath(); ctx.moveTo(18, 0); ctx.lineTo(-10, -13); ctx.lineTo(-4, 0); ctx.lineTo(-10, 13); ctx.closePath();
       ctx.fill(); ctx.stroke();
@@ -4749,12 +4799,12 @@ function zeichneHUD() {
   // Sabotage-Knöpfe für den Wolf
   if (spielerIstWolf && zustand === 'spiel' && !miniSpiel && !jagdZ) {
     const bereit = !sabotage && sabotagePause <= 0;
-    [[SAB_NEBEL, '🌫️ Nebel [1]'], [SAB_GATTER, '🚪 Gatter [2]']].forEach(([r, t]) => {
+    [[SAB_NEBEL, '🌫️ Nebel [1]'], [SAB_GATTER, '🚪 Gatter [2]'], [SAB_FLUCH, '🌀 Fluch [3]']].forEach(([r, t]) => {
       ctx.fillStyle = bereit ? (imRechteck(maus, r) ? '#ff8a8a' : 'rgba(200,40,60,0.9)') : 'rgba(80,60,70,0.8)';
       rundesRechteck(r.x, r.y, r.w, r.h, 10); ctx.fill();
       text(t, r.x + r.w / 2, r.y + r.h / 2, 15, bereit ? '#fff' : '#aaa', 'center', false);
     });
-    if (!bereit && !sabotage) text(`Sabotage in ${Math.ceil(sabotagePause)} s`, W - 104, SAB_GATTER.y + 62, 13, '#c9c3ff', 'center', false);
+    if (!bereit && !sabotage) text(`Sabotage in ${Math.ceil(sabotagePause)} s`, W - 104, SAB_FLUCH.y + 62, 13, '#c9c3ff', 'center', false);
   }
 
   // In der Grube
@@ -4790,9 +4840,12 @@ function zeichneHUD() {
   // Warnung bei Sabotage
   if (sabotage && zustand === 'spiel') {
     const blink = 0.75 + Math.sin(zeit * 6) * 0.25;
-    ctx.fillStyle = `rgba(150,20,30,${0.85 * blink})`;
+    ctx.fillStyle = sabotage.art === 'fluch' ? `rgba(90,30,140,${0.88 * blink})` : `rgba(150,20,30,${0.85 * blink})`;
     rundesRechteck(W / 2 - 160, 12, 320, 52, 12); ctx.fill();
-    if (sabotage.art === 'gatter') {
+    if (sabotage.art === 'fluch') {
+      text(spielerIstWolf ? '🌀 Wolfsfluch wirkt! 😈' : '🌀 Wolfsfluch! Brich ihn bei der Glocke!', W / 2, 30, 16, '#fff', 'center', false);
+      text(`Kein Treffen · Rollen gebannt · noch ${Math.ceil(sabotage.t)} s`, W / 2, 52, 13, '#e0c3ff', 'center', false);
+    } else if (sabotage.art === 'gatter') {
       text(spielerIstWolf ? '🚪 Gatter ist offen! 😈' : '🚪 Gatter offen! Schnell zumachen!', W / 2, 30, 16, '#fff', 'center', false);
       text(`Noch ${Math.ceil(sabotage.t)} Sekunden!`, W / 2, 52, 15, '#ffd166', 'center', false);
     } else {
@@ -4840,6 +4893,7 @@ const GRUBE_RECHTS = { x: W / 2 + 85, y: H - 140, w: 130, h: 44 };
 const ROLLE_KNOPF = { x: 14, y: H - 66, w: 300, h: 52 };
 const SAB_NEBEL = { x: W - 194, y: 56, w: 180, h: 40 };
 const SAB_GATTER = { x: W - 194, y: 102, w: 180, h: 40 };
+const SAB_FLUCH = { x: W - 194, y: 148, w: 180, h: 40 };   // 🌀
 
 function zeichneJoystick() {
   ctx.fillStyle = 'rgba(255,255,255,0.12)';
@@ -6100,7 +6154,7 @@ function d3Zeichnen() {
   const hell = lampe ? 0.22 : 1;
   if (D3.hemi) { D3.hemi.intensity = 1.1 * hell; D3.mond.intensity = 0.9 * hell; D3.amb.intensity = 0.25 * hell; }
   // Welt-Dinge, die sich ändern
-  D3.glockeMat.color.set(glockeGenutzt ? '#999999' : '#f1c40f');
+  D3.glockeMat.color.set(fluchAktiv() ? '#9b59ff' : glockeGenutzt ? '#999999' : '#f1c40f');   // 🌀 lila = verflucht
   D3.laterneMat.color.set(nebel ? '#555555' : '#ffe680'); D3.laterneLicht.intensity = nebel ? 0 : 6;
   const offen = sabotage && sabotage.art === 'gatter';
   D3.tor.rotation.y += ((offen ? -1.3 : 0) - D3.tor.rotation.y) * 0.1;
@@ -6176,7 +6230,7 @@ function d3Overlay() {
     if (zielModus) { const z = d3ImBlick(stabZiele(spieler)); text(z ? `🧑‍🌾 Klick = Hirtenstab auf ${z.name}!` : '🧑‍🌾 Schau ein Tier mit gelbem Ring an!', W / 2, H / 2 + 40, 15, '#ffd166'); }
     if (!touchModus && !d3Gefangen()) text('🖱️ Klick ins Bild, um dich umzuschauen', W / 2, H / 2 + 70, 14, '#c9c3ff');
   }
-  if (sabotage) d3Pfeil(sabotagePunkt(), '#ff6b6b', sabotage.art === 'nebel' ? 'Zur Laterne!' : 'Zum Gatter!');
+  if (sabotage) d3Pfeil(sabotagePunkt(), sabotage.art === 'fluch' ? '#c98bff' : '#ff6b6b', sabotage.art === 'nebel' ? 'Zur Laterne!' : sabotage.art === 'fluch' ? 'Zur Glocke!' : 'Zum Gatter!');
   d3Minikarte();
 }
 
@@ -6208,7 +6262,7 @@ addEventListener('keydown', e => {
   else if (zustand === 'spiel' && spieler.inGrube != null && ['arrowleft', 'a', 'arrowright', 'd', 'e', ' '].includes(k)) grubenTaste(k);
   else if (zustand === 'spiel' && miniSpiel) miniTaste(k);
   else if (zustand === 'spiel' && (k === 'e' || k === ' ')) aktion();
-  else if (zustand === 'spiel' && spielerIstWolf && (k === '1' || k === '2')) wolfSabotage(k === '1' ? 'nebel' : 'gatter');
+  else if (zustand === 'spiel' && spielerIstWolf && ['1', '2', '3'].includes(k)) wolfSabotage({ 1: 'nebel', 2: 'gatter', 3: 'fluch' }[k]);
 });
 addEventListener('keyup', e => {
   const k = e.key.toLowerCase();
@@ -6266,6 +6320,7 @@ canvas.addEventListener('pointerdown', e => {
     if (zielModus) { if (d3Aktiv()) d3HirtenKlick(); else hirtenKlick(p); return; }
     if (spielerIstWolf && imRechteck(p, SAB_NEBEL)) { wolfSabotage('nebel'); return; }
     if (spielerIstWolf && imRechteck(p, SAB_GATTER)) { wolfSabotage('gatter'); return; }
+    if (spielerIstWolf && imRechteck(p, SAB_FLUCH)) { wolfSabotage('fluch'); return; }
     if (spieler.inGrube != null) { grubenKlick(p); return; }
     const aufAktion = dist(p, AKTION_KNOPF) < AKTION_KNOPF.r + 4;
     if (aufAktion && moeglicheAktion()) { aktion(); return; }
@@ -6506,8 +6561,8 @@ function mpVomGast(g, d) {
       if (jagdZ && s.istWolf && jagdZ.phase === 'zaehlen') break;   // 🙈 Der Werwolf zählt noch!
       s.x = begrenzt(d.x, 50, WELT_B - 50); s.y = begrenzt(d.y, 60, WELT_H - 50); s.richtung = d.r; s.laeuft = !!d.l; if (s.laeuft) s.phase += 0.8; break;
     case 'aufgabe': if (s.lebt && s.aufgaben.includes(d.nr)) { s.aufgaben = s.aufgaben.filter(i => i !== d.nr); s.erledigt++; if (jagdZ) jagdAufgabeGeschafft(s); else beweisAufgabe(s, d.nr); } break;
-    case 'melden': { const w = wolle[d.w]; if (zustand === 'spiel' && s.lebt && w && dist(s, w) < 130) starteTreffen(s, w); break; }
-    case 'glocke': if (zustand === 'spiel' && s.lebt && !glockeGenutzt && dist(s, GLOCKE) < 120) { glockeGenutzt = true; starteTreffen(s, null); } break;
+    case 'melden': { const w = wolle[d.w]; if (zustand === 'spiel' && s.lebt && w && dist(s, w) < 130 && !fluchAktiv()) starteTreffen(s, w); break; }
+    case 'glocke': if (zustand === 'spiel' && s.lebt && !glockeGenutzt && dist(s, GLOCKE) < 120 && !fluchAktiv()) { glockeGenutzt = true; starteTreffen(s, null); } break;
     case 'fressen': { const o = schafe[d.z]; if (zustand === 'spiel' && s.istWolf && s.lebt && s.cooldown <= 0 && o && o.lebt && !o.istWolf && dist(s, o) < 80) fressen(o, s); break; }
     case 'beweisItem':   // 📦 Ein gefressener Gast-Beweiser schickt sein Item
       if (!s.lebt && s.rolle === 'beweiser' && typeof d.art === 'string') geschenkMachen(s, schafe[d.an], d.art);
@@ -6522,12 +6577,12 @@ function mpVomGast(g, d) {
     case 'sabotage': if (s.istWolf && s.lebt && zustand === 'spiel') {
       if (sabotage) mpNachrichtAn(s, 'Es läuft schon eine Sabotage!');
       else if (sabotagePause > 0) mpNachrichtAn(s, `Sabotage geht erst in ${Math.ceil(sabotagePause)} Sekunden wieder`);
-      else starteSabotage(d.art === 'nebel' ? 'nebel' : 'gatter');
+      else starteSabotage(['nebel', 'gatter', 'fluch'].includes(d.art) ? d.art : 'gatter');
     } break;
     case 'faehigkeit': gastFaehigkeit(s, d.z >= 0 ? schafe[d.z] : null); break;
     case 'stab': {   // 🧑‍🌾 Ein Mitspieler-Schäfer haut zu
       const z = schafe[d.z];
-      if (zustand === 'spiel' && s.lebt && s.rolle === 'schaefer' && s.faehigkeit <= 0.5 && z && z.lebt && z !== s && z.inGrube == null && dist(s, z) < SCHAEFER_REICHWEITE + 40) hirtenstab(s, z);
+      if (zustand === 'spiel' && s.lebt && !gebannt(s) && s.rolle === 'schaefer' && s.faehigkeit <= 0.5 && z && z.lebt && z !== s && z.inGrube == null && dist(s, z) < SCHAEFER_REICHWEITE + 40) hirtenstab(s, z);
       break;
     }
     case 'grube': { const g = KARTE.gruben[d.i]; if (zustand === 'spiel' && (jagdZ ? !s.istWolf && s.grubenUebrig > 0 : darfInGrube(s) && maehneurWarte(s) <= 0) && s.lebt && s.inGrube == null && g && dist(s, g) < 120) springeInGrube(s, d.i); break; }
@@ -6737,7 +6792,7 @@ function moeglicheAktionGast() {
   if (spieler.inGrube != null) return null;
   if (jagdZ) return jagdAktion(springeInGrube);
   if (sabotage && !spielerIstWolf && dist(spieler, sabotagePunkt()) < 60) {
-    return { text: sabotage.art === 'nebel' ? 'Laterne anmachen' : 'Gatter schließen', tun: () => mpSende({ t: 'reparieren' }) };
+    return { text: reparierText(), tun: () => mpSende({ t: 'reparieren' }) };
   }
   if (spielerIstWolf && spieler.cooldown <= 0) {
     const opfer = schafe.find(s => s.lebt && s !== spieler && !s.istWolf && dist(s, spieler) < 50);
@@ -6748,11 +6803,11 @@ function moeglicheAktionGast() {
     if (g !== null && warte > 0) return { text: `Grube in ${Math.ceil(warte)}`, tun: () => sound.fehler() };
     if (g !== null) return { text: 'In die Grube', tun: () => springeInGrube(spieler, g) };
   }
-  for (let i = 0; i < wolle.length; i++) if (dist(spieler, wolle[i]) < 80) return { text: 'Wolle melden!', tun: () => mpSende({ t: 'melden', w: i }) };
+  for (let i = 0; i < wolle.length; i++) if (dist(spieler, wolle[i]) < 80) return fluchAktiv() ? fluchSperre() : { text: 'Wolle melden!', tun: () => mpSende({ t: 'melden', w: i }) };
   for (const i of spieler.aufgaben) {
     if (dist(spieler, ORTE[i]) < 55) return { text: ORTE[i].aufgabe, tun: () => { miniSpiel = neuesMiniSpiel(i); klickZiel = null; } };
   }
-  if (dist(spieler, GLOCKE) < 70 && !glockeGenutzt) return { text: 'Glocke läuten', tun: () => { glockeGenutzt = true; mpSende({ t: 'glocke' }); } };
+  if (dist(spieler, GLOCKE) < 70 && !glockeGenutzt) return fluchAktiv() ? fluchSperre() : { text: 'Glocke läuten', tun: () => { glockeGenutzt = true; mpSende({ t: 'glocke' }); } };
   return null;
 }
 function mpGastUpdate(dt) {
