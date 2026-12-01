@@ -25,10 +25,18 @@
   .hidden { display: none !important; }
   .steuerung { display: grid; grid-template-columns: auto 1fr; gap: 0.25rem 0.8rem; text-align: left; margin: 0.8rem auto 0; max-width: 30rem; font-size: 0.9rem; }
   .taste { background: #ffd166; color: #1b1f3a; border-radius: 0.4rem; padding: 0 0.5rem; font-weight: bold; text-align: center; }
-  #malpanel .teile { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.4rem; margin: 0.6rem 0; }
-  #malpanel .teile button { border: 3px solid #1b1f3a; border-radius: 0.8rem; padding: 0.7rem 0.3rem; color: #fff; text-shadow: 0 1px 3px #000; }
+  #malpanel { position: fixed; top: 0; right: 0; bottom: 0; width: min(340px, 92vw); overflow-y: auto; background: #2a2f55f2; color: #fff; padding: 0.8rem 1rem;
+    box-sizing: border-box; z-index: 10; text-align: center; box-shadow: -6px 0 30px #0008; }
+  #malpanel p { margin: 0.3rem 0; }
+  .werkzeuge { display: flex; gap: 0.3rem; justify-content: center; margin: 0.4rem 0; }
+  .werkzeuge button { flex: 1; background: #1b1f3a; color: #fff; border: 3px solid #3d4266; border-radius: 0.8rem; padding: 0.5rem 0.2rem; }
+  .werkzeuge button.an { border-color: #ffd166; background: #3d4266; }
+  #pinselGr { width: 60%; vertical-align: middle; accent-color: #ffd166; }
+  .posen { display: grid; grid-template-columns: repeat(2, 1fr); gap: 0.3rem; margin: 0.4rem 0 0.8rem; }
+  .posen button { background: #1b1f3a; color: #fff; border: 2px solid #3d4266; border-radius: 0.6rem; padding: 0.35rem 0.2rem; font-size: 0.85rem; }
+  .posen button.an { border-color: #ffd166; background: #3d4266; }
   .farbkreisBox { display: flex; gap: 1rem; justify-content: center; align-items: center; margin: 0.4rem 0; }
-  #farbkreis { width: 200px; height: 200px; border-radius: 50%; cursor: crosshair; touch-action: none; box-shadow: 0 0 0 4px #1b1f3a, 0 0 0 7px #3d4266; }
+  #farbkreis { width: 180px; height: 180px; border-radius: 50%; cursor: crosshair; touch-action: none; box-shadow: 0 0 0 4px #1b1f3a, 0 0 0 7px #3d4266; }
   .farbkreisRechts { display: flex; flex-direction: column; align-items: center; gap: 0.3rem; color: #fff; font-size: 0.85rem; }
   #farbVorschau { width: 3.2rem; height: 3.2rem; border-radius: 50%; border: 4px solid #fff; }
   #hell { writing-mode: vertical-lr; direction: rtl; height: 120px; width: 1.6rem; accent-color: #ffd166; }
@@ -83,10 +91,10 @@
       <span class="taste">W A S D</span><span>Laufen (Shift = rennen)</span>
       <span class="taste">Maus</span><span>Umschauen</span>
       <span class="taste">Rechtsklick</span><span>🎨 Pipette: Farbe aufsaugen (Verstecker)</span>
-      <span class="taste">Tab</span><span>Mal-Menü: Körperteile anmalen</span>
+      <span class="taste">Tab</span><span>🎨 Malmodus: dich selbst mit dem Pinsel anmalen (Punkte, Streifen, alles!)</span>
       <span class="taste">G</span><span>Ganzen Körper in der Pipetten-Farbe anmalen</span>
       <span class="taste">Leertaste</span><span>🦎 An der Wand festhalten (ganz nah hin und die Wand anschauen) · W/S = hoch/runter · oben geht es an die Decke · nochmal Leertaste = loslassen</span>
-      <span class="taste">1 2 3 4</span><span>Pose: stehen · hocken · liegen · Kugel</span>
+      <span class="taste">Q / E</span><span>🧍 Pose wechseln (29 Posen! 1–0 = die ersten zehn) – alle Posen auch im Malmodus</span>
       <span class="taste">Linksklick</span><span>👀 Antippen (Sucher)</span>
     </div>
   </div>
@@ -117,10 +125,14 @@
   </div>
 </div>
 
-<div id="malpanel" class="overlay hidden">
-  <div class="box">
-    <h1 style="font-size:2rem">🎨 Anmalen</h1>
-    <p>1. Farbe auswählen: im 🌈 Farbkreis, unten aus deinen Farben – oder mit Rechtsklick (Pipette) aus dem Zimmer<br>2. Auf ein Körperteil klicken</p>
+<div id="malpanel" class="hidden">
+  <div>
+    <h1 style="font-size:1.8rem">🎨 Malmodus</h1>
+    <p class="klein">🖱️ <b>Auf dich klicken + ziehen = malen</b> · daneben ziehen oder WASD = drehen · Mausrad = näher/weiter · Rechtsklick = 💧 Farbe aufsaugen (auch vom Zimmer!)</p>
+    <div class="werkzeuge" id="werkzeuge">
+      <button data-w="pinsel" class="an">🖌️ Pinsel</button><button data-w="eimer">🪣 Eimer</button><button data-w="pipette">💧 Pipette</button>
+    </div>
+    <label class="klein">🖌️ Pinselgröße <input type="range" id="pinselGr" min="2" max="40" value="8"></label>
     <div class="farbkreisBox">
       <canvas id="farbkreis" width="200" height="200"></canvas>
       <div class="farbkreisRechts">
@@ -130,8 +142,9 @@
       </div>
     </div>
     <div class="palette" id="palette"></div>
-    <div class="teile" id="teile"></div>
-    <button class="klein" id="alles">🖌️ Alles in dieser Farbe</button>
+    <button class="klein" id="alles">🪣 Ganzer Körper in dieser Farbe</button>
+    <h2>🧍 Posen <span class="klein">(Q / E)</span></h2>
+    <div class="posen" id="posenListe"></div>
     <button class="gross" id="malZu">✔ Fertig (Tab)</button>
   </div>
 </div>
@@ -397,10 +410,29 @@ function formGeo(form, t) {
   return new THREE.CapsuleGeometry(r, l, 4, 10).translate(0, -(l / 2 + r * 0.8), 0);
 }
 const AUGEN_Z = { rund: -0.19, eckig: -0.215, knochig: -0.16, spitz: -0.13 };
+const HAUT_PX = 128;   // So viele Pixel hat das Bild auf jedem Körperteil
+const farbText = f => '#' + (f >>> 0 & 0xffffff).toString(16).padStart(6, '0');
+function hautFertig(m) { const U = m.userData; U.pixel = U.g.getImageData(0, 0, U.cw, U.ch); m.map.needsUpdate = true; }   // Nach dem Malen: Bild neu einlesen (für Pipette und Sucher-Bots)
+function teilFuellen(fig, t, farbe) { const m = fig.mats[t], U = m.userData; U.g.fillStyle = farbText(farbe); U.g.fillRect(0, 0, U.cw, U.ch); hautFertig(m); }
+function figFarben(fig, farben) { TEILE.forEach((t, i) => teilFuellen(fig, t, farben[i])); }
+// Ein Pinselstrich auf ein Körperteil (x/y in Pixeln vom Bild, r = Pinsel-Radius)
+function strich(L, ti, x1, y1, x2, y2, r, farbe) {
+  const m = L.fig.mats[TEILE[ti]], U = m.userData, g = U.g;
+  g.strokeStyle = g.fillStyle = farbText(farbe); g.lineWidth = r * 2; g.lineCap = 'round';
+  for (const dx of [-U.cw, 0, U.cw]) {   // auch über die "Naht" (links und rechts hängt das Bild rundherum zusammen)
+    g.beginPath(); g.arc(x1 + dx, y1, r, 0, 7); g.fill();
+    if (x1 !== x2 || y1 !== y2) { g.beginPath(); g.moveTo(x1 + dx, y1); g.lineTo(x2 + dx, y2); g.stroke(); g.beginPath(); g.arc(x2 + dx, y2, r, 0, 7); g.fill(); }
+  }
+  hautFertig(m);
+}
 function baueFarbling(form = 'rund', groesse = 1, eltern = scene) {
   const g = new THREE.Group(), gross = new THREE.Group(), innen = new THREE.Group(); g.add(gross); gross.add(innen); gross.scale.setScalar(groesse);
   const mats = {}, teile = {};
-  for (const t of TEILE) mats[t] = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.85, flatShading: form === 'spitz' });
+  for (const t of TEILE) {   // Jedes Körperteil hat ein eigenes Bild ("Haut"), auf das man malen kann
+    const c = leinwand(HAUT_PX, HAUT_PX), tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
+    mats[t] = new THREE.MeshStandardMaterial({ color: '#ffffff', map: tex, roughness: 0.85, flatShading: form === 'spitz' });
+    mats[t].userData = { canvas: c, g: c.getContext('2d', { willReadFrequently: true }), cw: HAUT_PX, ch: HAUT_PX, pixel: null };
+  }
   const mesh = (geo, t, el, x, y, z) => { const m = new THREE.Mesh(geo, mats[t]); m.position.set(x, y, z); el.add(m); m.userData.teil = t; teile[t] = m; return m; };
   mesh(formGeo(form, 'koerper'), 'koerper', innen, 0, 0.85, 0);
   mesh(formGeo(form, 'kopf'), 'kopf', innen, 0, 1.42, 0);
@@ -425,7 +457,7 @@ function figurWechseln(L, form, groesse) {
   const alt = L.fig;
   alt.g.parent.remove(alt.g); alt.g.traverse(o => { if (o.geometry && !o.parent?.isSprite) o.geometry.dispose(); });
   L.fig = baueFarbling(form, groesse);
-  farbenSetzen(L, L.farben);
+  TEILE.forEach(t => { const m = L.fig.mats[t]; m.userData.g.drawImage(alt.mats[t].userData.canvas, 0, 0); hautFertig(m); alt.mats[t].map.dispose(); });   // Bemalung mitnehmen
   L.fig.schild.userData.malen(L.name, L.rolle === 'sucher' ? '#ff8080' : '#ffffff');
   // Ein Riese darf nicht in der Wand stecken: notfalls ein Stück zur Raummitte rücken
   for (let k = 0; k < 30 && kollidiert(L.x, L.z, 0.28 * groesse); k++) { const R = raumBei(L.x, L.z); L.x += ((R.x0 + R.x1) / 2 - L.x) * 0.1; L.z += ((R.z0 + R.z1) / 2 - L.z) * 0.1; }
@@ -438,7 +470,7 @@ function namensSchild() {
 }
 function farbenSetzen(L, farben) {
   L.farben = farben.slice(0, 6).map(f => Number(f) >>> 0 & 0xffffff);
-  TEILE.forEach((t, i) => L.fig.mats[t].color.setHex(L.farben[i]));
+  figFarben(L.fig, L.farben);
 }
 // Posen und Laufen
 function figurAnimieren(L, dt) {
@@ -812,7 +844,7 @@ function sucherBot(L, dt) {
         if (!h || wemGehoert(h.object) !== Z) continue;   // verdeckt
         sichtbar++;
         const dahinter = treffer(h.point.clone().addScaledVector(tmpV2, 0.02), tmpV2, Z, 30, false);
-        summe += dahinter ? farbAbstand(Z.farben[TEILE.indexOf(t)], farbeVonTreffer(dahinter)) : 0.5;
+        summe += dahinter ? farbAbstand(farbeVonTreffer(h), farbeVonTreffer(dahinter)) : 0.5;   // echte Farbe genau an der Stelle (mit Pinsel-Mustern!)
       }
       if (!sichtbar) continue;
       let chance = Math.max(0, (summe / sichtbar - BOT_TOLERANZ) * 2.2) * Math.min(1, sichtbar / 3) * (0.55 + 0.45 * Z.groesse);   // Kleine sind schwerer zu entdecken
@@ -847,6 +879,7 @@ addEventListener('blur', () => { for (const k in tasten) tasten[k] = false; });
 addEventListener('contextmenu', e => e.preventDefault());
 welt.addEventListener('mousedown', e => {
   if (!ich || !['verstecken', 'suchen'].includes(phase)) return;
+  if (malModus) { malKlick(e); return; }   // 🎨
   if (document.pointerLockElement !== welt) { mausFangen(); return; }
   if (e.button === 2 && ich.rolle === 'verstecker') pipetteNehmen();
   if (e.button === 0 && ich.rolle === 'sucher') tippen();
@@ -878,6 +911,11 @@ function spielerUpdate(dt) {
   const L = ich;
   if (!L) return;
   const blind = phase === 'verstecken' && L.rolle === 'sucher';
+  if (malModus) {   // Im Malmodus: WASD dreht die Kamera um dich herum
+    malYaw += ((tasten.d || tasten.arrowright ? 1 : 0) - (tasten.a || tasten.arrowleft ? 1 : 0)) * 2 * dt;
+    malPitch = Math.max(-1.2, Math.min(1.2, malPitch + ((tasten.w || tasten.arrowup ? 1 : 0) - (tasten.s || tasten.arrowdown ? 1 : 0)) * 1.5 * dt));
+    if (L.rolle !== 'verstecker' || L.gefunden) malPanelZeigen(false);   // Gefunden? Malmodus zu
+  }
   let vx = 0, vz = 0;
   if (!blind && $('malpanel').classList.contains('hidden')) {
     const vor = (tasten.w || tasten.arrowup ? 1 : 0) - (tasten.s || tasten.arrowdown ? 1 : 0), seit = (tasten.d || tasten.arrowright ? 1 : 0) - (tasten.a || tasten.arrowleft ? 1 : 0);
@@ -901,6 +939,7 @@ function spielerUpdate(dt) {
 function kameraSetzen() {
   const L = ich;
   if (!L) return;
+  if (malModus) { L.fig.g.visible = true; malKamera(); return; }
   const ego = L.rolle === 'sucher';
   if (ego) {
     kamera.position.set(L.x, 1.45 * L.groesse, L.z);
@@ -918,22 +957,112 @@ function kameraSetzen() {
 }
 
 // ===================== MAL-MENÜ =====================
+// 🎨 MALMODUS: Die Kamera fliegt vor dich, und du malst mit der Maus direkt auf deinen Körper (wie ein echter Künstler!)
+let malModus = false, werkzeug = 'pinsel', malYaw = 0, malPitch = 0.2, malZoom = 1, malZug = null, mausXY = null;
+const malBox = new THREE.Box3(), malMitte = new THREE.Vector3(), malGroesse = new THREE.Vector3(), mausNdc = new THREE.Vector2();
 function malPanelZeigen(an) {
+  if (an && (!ich || ich.rolle !== 'verstecker' || ich.gefunden)) return;
   $('malpanel').classList.toggle('hidden', !an);
-  if (an) { if (document.pointerLockElement) document.exitPointerLock(); malPanelMalen(); }
-  else if (['verstecken', 'suchen'].includes(phase)) mausFangen();
+  malModus = an; malZug = null;
+  if (an) {
+    if (document.pointerLockElement) document.exitPointerLock();
+    malYaw = ich.fig.g.rotation.y + Math.PI; malPitch = ich.haft === 'decke' ? -0.9 : 0.2; malZoom = 1;   // Von vorne anschauen (an der Decke: von unten)
+    malPanelMalen();
+  } else if (['verstecken', 'suchen'].includes(phase)) mausFangen();
+}
+function poseSetzen(p) {
+  if (!POSEN_DATEN[p] || !ich || ich.haft) return;
+  ich.pose = p; meldung(`Pose: ${POSEN[p]}`, 1.2);
+  if (malModus) posenMalen();
+}
+function posenMalen() {
+  const box = $('posenListe'); box.innerHTML = '';
+  POSE_LISTE.forEach((k, i) => {
+    const b = document.createElement('button'); b.textContent = (i < 10 ? `${(i + 1) % 10} ` : '') + POSEN[k]; if (ich && ich.pose === k) b.className = 'an';
+    b.disabled = !!(ich && ich.haft); b.onclick = () => { poseSetzen(k); ton('klick'); };
+    box.appendChild(b);
+  });
+}
+for (const b of document.querySelectorAll('#werkzeuge button')) b.onclick = () => { werkzeug = b.dataset.w; for (const o of document.querySelectorAll('#werkzeuge button')) o.classList.toggle('an', o === b); ton('klick'); };
+function mausStrahl(e) {
+  const b = welt.getBoundingClientRect();
+  mausNdc.set((e.clientX - b.left) / b.width * 2 - 1, -((e.clientY - b.top) / b.height) * 2 + 1);
+  scene.updateMatrixWorld(); strahl.setFromCamera(mausNdc, kamera); strahl.far = 50;
+}
+function aufMir(e) {   // Zeigt die Maus auf deinen Körper? → { ti, x, y } (Pixel auf dem Bild)
+  mausStrahl(e);
+  const h = strahl.intersectObjects(TEILE.map(t => ich.fig.teile[t]), false)[0];
+  if (!h || !h.uv) return null;
+  const ti = TEILE.indexOf(h.object.userData.teil), U = ich.fig.mats[TEILE[ti]].userData;
+  return { ti, x: Math.round((((h.uv.x % 1) + 1) % 1) * U.cw), y: Math.round((1 - (((h.uv.y % 1) + 1) % 1)) * U.ch) };
+}
+function farbeAufsaugen(e) {   // 💧 Pipette im Malmodus: was ist unter der Maus? (Zimmer, Möbel oder du selbst)
+  mausStrahl(e);
+  const h = strahl.intersectObjects([...fangbar, ...figurTeile()], false)[0];
+  if (!h) return;
+  pipette = farbeVonTreffer(h);
+  palette = [pipette, ...palette.filter(f => f !== pipette)].slice(0, 12);
+  kreisPunkt = null; ton('pipette'); malPanelMalen();
+}
+const pinselGr = () => Number($('pinselGr').value) || 8;
+function pinsel(ti, x1, y1, x2, y2) {   // Malen – und den Freunden schicken
+  const r = pinselGr();
+  if (Math.abs(x2 - x1) > HAUT_PX / 2) { x1 = x2; y1 = y2; }   // Über die Naht gesprungen: neu ansetzen
+  strich(ich, ti, x1, y1, x2, y2, r, pipette);
+  (ich.pinselPuffer ||= []).push({ i: ti, p: [x1, y1, x2, y2], r, f: pipette });
+}
+function eimer(ti) {   // 🪣 Ein ganzes Körperteil in einer Farbe
+  ich.farben[ti] = pipette; teilFuellen(ich.fig, TEILE[ti], pipette);
+  (ich.pinselPuffer ||= []).push({ i: ti, e: 1, f: pipette });
+  ton('mal');
+}
+function pinselAnwenden(L, e) {   // Malen von einem Freund (Multiplayer) – vorsichtig prüfen
+  if (!L || !e || typeof e !== 'object') return;
+  const ti = Number(e.i), f = Number(e.f) >>> 0 & 0xffffff;
+  if (!(ti >= 0 && ti < 6)) return;
+  if (e.e) { L.farben[ti] = f; teilFuellen(L.fig, TEILE[ti], f); return; }
+  if (!Array.isArray(e.p) || e.p.length !== 4 || !e.p.every(v => Number.isFinite(v) && v > -300 && v < 500)) return;
+  strich(L, ti, ...e.p, Math.max(1, Math.min(40, Number(e.r) || 8)), f);
+}
+function malKlick(e) {
+  if (e.button === 2 || werkzeug === 'pipette') { farbeAufsaugen(e); return; }
+  const m = aufMir(e);
+  if (m && werkzeug === 'eimer') { eimer(m.ti); return; }
+  if (m) { pinsel(m.ti, m.x, m.y, m.x, m.y); malZug = { art: 'malen', ...m }; ton('mal'); }
+  else malZug = { art: 'drehen', mx: e.clientX, my: e.clientY };
+}
+addEventListener('mousemove', e => {
+  if (!malModus) return;
+  mausXY = [e.clientX, e.clientY];
+  if (!malZug) return;
+  if (malZug.art === 'drehen') {
+    malYaw -= (e.clientX - malZug.mx) * 0.01; malPitch = Math.max(-1.2, Math.min(1.2, malPitch + (e.clientY - malZug.my) * 0.01));
+    malZug.mx = e.clientX; malZug.my = e.clientY;
+  } else {
+    const m = aufMir(e);
+    if (!m) return;
+    if (m.ti === malZug.ti) pinsel(m.ti, malZug.x, malZug.y, m.x, m.y); else pinsel(m.ti, m.x, m.y, m.x, m.y);
+    Object.assign(malZug, m);
+  }
+});
+addEventListener('mouseup', () => { malZug = null; });
+welt.addEventListener('wheel', e => { if (malModus) { e.preventDefault(); malZoom = Math.max(0.45, Math.min(2.5, malZoom * (e.deltaY > 0 ? 1.12 : 0.89))); } }, { passive: false });
+function malKamera() {   // Die Kamera schaut dich von vorne an (drehbar)
+  malBox.makeEmpty();
+  for (const t of TEILE) malBox.expandByObject(ich.fig.teile[t]);
+  malBox.getCenter(malMitte); malBox.getSize(malGroesse);
+  const weit = Math.max(1.3, malGroesse.length() * 1.15) * malZoom;
+  const richtung = new THREE.Vector3(Math.sin(malYaw) * Math.cos(malPitch), Math.sin(malPitch), Math.cos(malYaw) * Math.cos(malPitch));
+  const h = treffer(malMitte, richtung, ich, weit, false);
+  kamera.position.copy(malMitte).addScaledVector(richtung, h ? Math.max(0.35, h.distance - 0.15) : weit);
+  kamera.lookAt(malMitte);
 }
 const hex = f => '#' + f.toString(16).padStart(6, '0');
 function malPanelMalen() {
   farbkreisMalen();
   const pal = $('palette'); pal.innerHTML = '';
   for (const f of palette) { const b = document.createElement('button'); b.style.background = hex(f); if (f === pipette) b.className = 'an'; b.onclick = () => { pipette = f; malPanelMalen(); }; pal.appendChild(b); }
-  const box = $('teile'); box.innerHTML = '';
-  TEILE.forEach((t, i) => {
-    const b = document.createElement('button'); b.textContent = TEIL_NAMEN[t]; b.style.background = hex(ich.farben[i]);
-    b.onclick = () => { const f = [...ich.farben]; f[i] = pipette; farbenSetzen(ich, f); mpFarbe(ich); ton('mal'); malPanelMalen(); };
-    box.appendChild(b);
-  });
+  posenMalen();
 }
 // 🌈 Farbkreis: rundherum alle Farben, innen weiß/blass, mit dem Regler hell oder dunkel
 let kreisPunkt = null;   // wo du zuletzt hingeklickt hast (für den Kringel)
@@ -998,7 +1127,7 @@ function vorschauBauen() {
   if (vorschau.fig) vorschau.scene.remove(vorschau.fig.g);
   vorschau.fig = baueFarbling(meineWahl.fo, meineWahl.gr, vorschau.scene);
   vorschau.fig.schild.visible = false;
-  TEILE.forEach((t, i) => vorschau.fig.mats[t].color.setHex(ich ? ich.farben[i] : 0xffffff));
+  if (ich) TEILE.forEach(t => { vorschau.fig.mats[t].userData.g.drawImage(ich.fig.mats[t].userData.canvas, 0, 0); hautFertig(vorschau.fig.mats[t]); }); else figFarben(vorschau.fig, TEILE.map(() => 0xffffff));
 }
 function wahlMalen() {
   const knoepfe = (box, liste, aktiv, klick) => {
@@ -1103,6 +1232,7 @@ function hudMalen() {
   ctx.textAlign = 'center';
   meldungen.forEach((m, i) => { ctx.globalAlpha = Math.min(1, m.t); rand(m.text, cw / 2, 100 + i * 28, 18); });
   ctx.globalAlpha = 1;
+  if (malModus && mausXY && werkzeug === 'pinsel') { ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(mausXY[0], mausXY[1], 3 + pinselGr() * 1.4, 0, 7); ctx.stroke(); ctx.strokeStyle = hex(pipette); ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(mausXY[0], mausXY[1], 1 + pinselGr() * 1.4, 0, 7); ctx.stroke(); }
   if (document.pointerLockElement !== welt && $('malpanel').classList.contains('hidden')) rand('🖱️ Klick ins Bild zum Steuern', cw / 2, ch - 30, 18, '#ffd166');
 }
 
@@ -1158,6 +1288,7 @@ function mpVomGast(id, d) {
     if (L.rolle === 'verstecker') haftSetzen(L, zahl(d.h, 0, WAND_H), d.hf, d.wx, d.wz); else haftSetzen(L, 0, 0, 0, 1);
   } else if (d.t === 'f' && L && Array.isArray(d.f) && d.f.length === 6) { farbenSetzen(L, d.f); mpAnAlle({ t: 'f', id, f: L.farben }); }
   else if (d.t === 'tag' && L) antippen(L, leute.get(d.z));
+  else if (d.t === 'pin' && L && Array.isArray(d.l)) { const l = d.l.slice(0, 200); for (const e of l) pinselAnwenden(L, e); mpAnAlle({ t: 'pin', id, l }); }
   else if (d.t === 'figur' && L && phase === 'wahl') { figurWechseln(L, d.fo, Number(d.gr)); if (d.ok) L.bereit = true; mpAnAlle({ t: 'figur', id, gr: L.groesse, fo: L.form }); }
   else if (d.t === 'wunsch' && phase === 'lobby' && ['verstecker', 'sucher', 'zufall'].includes(d.w)) { const g = mp.gaeste.get(id); if (g) { g.wunsch = d.w; lobbyZeigen(); } }
 }
@@ -1200,6 +1331,7 @@ function mpVomHost(d) {
     }
   } else if (d.t === 'figur') { const L = leute.get(d.id); if (L && L !== ich) figurWechseln(L, d.fo, Number(d.gr)); }
   else if (d.t === 'f') { const L = leute.get(d.id); if (L && L !== ich && Array.isArray(d.f)) farbenSetzen(L, d.f); }
+  else if (d.t === 'pin' && Array.isArray(d.l)) { const L = leute.get(d.id); if (L && L !== ich) for (const e of d.l.slice(0, 200)) pinselAnwenden(L, e); }
   else if (d.t === 'ev') {
     if (d.k === 'los' && phase === 'wahl') versteckBeginn();
     if (d.k === 'phase') { meldung('👀 Die Sucher kommen! Ab jetzt: still halten!', 4); ton('pfiff'); musik('suchen'); }
@@ -1210,6 +1342,7 @@ function mpVomHost(d) {
 function mpTick(dt) {
   if (!mp.aktiv) return;
   mp.takt -= dt; if (mp.takt > 0) return; mp.takt = 1 / 12;
+  if (ich && ich.pinselPuffer && ich.pinselPuffer.length) { const n = { t: 'pin', id: ich.id, l: ich.pinselPuffer.splice(0, 200) }; if (istGast()) mpSende(n); else mpAnAlle(n); }   // 🎨 Pinselstriche
   if (mp.rolle === 'host' && ['wahl', 'verstecken', 'suchen'].includes(phase)) {
     mpAnAlle({ t: 's', ph: phase === 'wahl' ? 0 : phase === 'verstecken' ? 1 : 2, zt: Math.round(zeit * 10) / 10,
       l: [...leute.values()].map(L => [L.id, Math.round(L.x * 100) / 100, Math.round(L.z * 100) / 100, Math.round(L.yaw * 100) / 100, L.pose, L.rolle === 'sucher' ? 1 : 0, L.gefunden ? 1 : 0, L.bewegt ? 1 : 0, Math.round((L.y || 0) * 100) / 100, L.haft === 'wand' ? 1 : L.haft === 'decke' ? 2 : 0, L.wn[0], L.wn[1]]) });
