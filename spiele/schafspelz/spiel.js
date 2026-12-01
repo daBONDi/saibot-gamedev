@@ -1208,7 +1208,6 @@ function laufeZu(s, z, tempo, dt) {
 
 function bewegeSpieler(dt) {
   if (miniSpiel || spieler.inGrube != null) { spieler.laeuft = false; return; }
-  if (spieler.laden > 0 && spieler.lebt) { spieler.laeuft = false; klickZiel = null; return; }   // 👻 Stillhalten, du wirst gerade unsichtbar!   // Beim Mini-Spiel steht man still
   let dx = 0, dy = 0;
   if (tasten['arrowleft'] || tasten['a']) dx -= 1;
   if (tasten['arrowright'] || tasten['d']) dx += 1;
@@ -2236,9 +2235,9 @@ function rollenAktion() {
       tun() {} };
     case 'schleicher': return {
       text: spieler.laden > 0 ? 'Wird unsichtbar ...' : 'Unsichtbar', moeglich: !(spieler.laden > 0) && !(spieler.unsichtbar > 0), hinweis: 'Du bist doch schon (fast) unsichtbar!',
-      tun() {   // 👻 Erst aufladen: Du wirst langsam durchsichtig – und musst kurz stillhalten!
+      tun() {   // 👻 Erst aufladen: Du wirst langsam durchsichtig (laufen darfst du dabei)
         spieler.laden = SCHLEICH_LADEN; spieler.ladenDauer = 0;
-        zeigeNachricht('👻 Du machst dich unsichtbar ... halt still!', SCHLEICH_LADEN);
+        zeigeNachricht('👻 Du machst dich unsichtbar ...', SCHLEICH_LADEN);
         sound.plopp();
       } };
     case 'verkleider': return {   // 🎭 Öffnet ein Menü mit allen Schafen
