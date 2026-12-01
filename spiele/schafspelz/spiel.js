@@ -114,6 +114,8 @@ const LUEGE_GLAUBEN = 0.4;      // So oft glaubt ein Bot-Schaf die Lüge (0.4 = 
 const LUEGE_ENTLARVT = 0.5;     // Hat jemand "Quatsch!" gerufen? Dann stimmen so viele gegen den Lügner
 const LUEGE_BOT_CHANCE = 0.75;  // So oft lügt ein Computer-Lügenbaron bei einem Treffen
 let luegeWahl = false;          // true = Du suchst gerade aus, wen du anschwärzt
+const VERWANDLUNG_WEITE = 260;   // 🎭 So weit sehen Schafe, wenn sich ein Wolf verkleidet oder die Verkleidung verpufft
+const VERWANDLUNG_NEBEL = 130;   // ... und so weit im Nebel
 const AUFLOESE_ZEIT = 7;   // So viele Sekunden bleibt die Wolle beim Schlangenwolf liegen
 
 const NAMEN  = ['Wolke', 'Flocke', 'Krümel', 'Bolle', 'Lotte', 'Muffin', 'Socke', 'Puschel', 'Wuschel', 'Kiki', 'Zottel', 'Fluffi', 'Hanni'];
@@ -1675,6 +1677,32 @@ function grubenZeugen(p, w) {
   }
 }
 
+// 🎭 Hat jemand gesehen, wie sich Wolf w verwandelt? (Idee von Tobias: Dann verpetzen sie dich!)
+// art 'wechsel' = verkleidet sich gerade (vorher sah er aus wie "von"), 'puff' = Verkleidung verpufft (vorher sah er aus wie "von")
+function verwandlungsZeugen(w, art, von, nach) {
+  if (!w.lebt || w.inGrube != null || w.unsichtbar > 0 || jagdZ) return;
+  const nebel = sabotage && sabotage.art === 'nebel';
+  // Wen erkennen sie? Beim Verpuffen das echte Gesicht – beim Wechsel das, wie er VORHER aussah
+  const erkannt = art === 'puff' ? w : von;
+  const gesehen = [];
+  for (const s of schafe) {
+    if (s === w || s.istSpieler || s.mensch || !s.lebt || s.istWolf || s.meldet || s.inGrube != null) continue;
+    if (s === erkannt) continue;   // (Sich selbst verpetzt keiner)
+    if (dist(s, w) > (nebel ? VERWANDLUNG_NEBEL : VERWANDLUNG_WEITE) || !sichtOk(s, w)) continue;
+    s.verdacht = { wer: erkannt, ort: naechsterOrt(w), verwandlung: art, von, nach };
+    s.meldet = true;
+    s.ziel = { x: GLOCKE.x, y: GLOCKE.y, ort: null }; s.warte = 0; s.amOrt = null; s.jagt = null;
+    effektAn(s, 'icon', 2, { text: s === nach ? '😳' : '😱', warte: 0.2 });
+    gesehen.push(s);
+  }
+  if (!gesehen.length) return;
+  if (dist(w, spieler) < sicht + 20 || w.istSpieler) setTimeout(() => sound.meckern && sound.meckern(), 250);   // Määäh?!
+  const wer = gesehen.map(s => s.name).join(', ');
+  const satz = `👀 Oh nein! ${wer} ${gesehen.length > 1 ? 'haben' : 'hat'} gesehen, wie du dich verwandelst – und ${gesehen.length > 1 ? 'rennen' : 'rennt'} zur Glocke! 🔔`;
+  if (w.istSpieler) zeigeNachricht(satz, 3.5);
+  else if (w.mensch) mpNachrichtAn(w, satz);
+}
+
 // 🕳️ Animation: Das Schaf dreht sich und plumpst ins Loch (rein) – oder hüpft im Bogen raus (raus)
 function grubenAnimation(w, g, rein) {
   const farbe = w.verkleidet ? w.verkleidet.als.farbe : w.farbe;
@@ -1798,7 +1826,14 @@ function starteTreffen(melder, fund) {
     if (s === melder && fund) teile.push(fund.opfer.istSpieler && !mp.aktiv ? `Ich hab DEINE Wolle ${fund.ort.bei} gefunden! 😱` : `Ich hab Wolle von ${fund.opfer.name} ${fund.ort.bei} gefunden! 😱`);
     if (!s.istWolf && s.verdacht && s.verdacht.wer.lebt) {
       const v = s.verdacht;
-      if (v.grube) {
+      const nm = x => x.istSpieler && !mp.aktiv ? 'DIR' : x.name;
+      if (v.verwandlung === 'wechsel') {   // 🎭
+        teile.push(v.nach === s
+          ? (v.wer.istSpieler && !mp.aktiv ? `DU hast dich ${v.ort.bei} in MICH verwandelt!! Da gibt's jetzt ZWEI von mir! Wolf! 😳` : `${v.wer.name} hat sich ${v.ort.bei} in MICH verwandelt!! Da gibt's jetzt ZWEI von mir! Wolf! 😳`)
+          : `Ich hab ${v.ort.bei} gesehen: Aus ${nm(v.von)} wurde plötzlich ${v.nach.name}! Verkleiden können nur Wölfe! 🎭`);
+      } else if (v.verwandlung === 'puff') {   // 💨
+        teile.push(`Ich war ${v.ort.bei}, da hat es PUFF gemacht – und aus ${v.von.name} wurde ${v.wer.istSpieler && !mp.aktiv ? 'DU' : v.wer.name}! Das war eine Verkleidung! 🎭💨`);
+      } else if (v.grube) {
         teile.push(v.wer.istSpieler && !mp.aktiv
           ? 'Ich hab gesehen, wie DU in eine Grube gesprungen bist! Das können nur Wölfe! 🕳️'
           : `Ich hab gesehen, wie ${v.wer.name} ${v.ort.bei} in eine Grube gesprungen ist! Das können nur Wölfe! 🕳️`);
@@ -2292,7 +2327,7 @@ function gastFaehigkeit(s, z) {
       if (dist(s, spieler) < sicht + 20) sound.meckern();
       break;
     case 'schleicher': if (!s.istWolf || s.laden > 0) return; s.laden = SCHLEICH_LADEN; s.ladenDauer = 0; break;
-    case 'verkleider': if (!s.istWolf || !z || !z.lebt || z === s) return; s.verkleidet = { als: z, t: E.verkleidung }; break;   // (Geht jetzt von überall – mit dem Menü)
+    case 'verkleider': if (!s.istWolf || !z || !z.lebt || z === s) return; verwandlungsZeugen(s, 'wechsel', s.verkleidet ? s.verkleidet.als : s, z); s.verkleidet = { als: z, t: E.verkleidung }; break;   // (Geht jetzt von überall – mit dem Menü)
     default: return;
   }
   s.faehigkeit = Math.max(1, Math.round(rollenPause(s.rolle) * STUFEN[E.faehigkeitPause].w));
@@ -2326,7 +2361,9 @@ function updateFaehigkeiten(dt) {
     if (s.verkleidet) {
       s.verkleidet.t -= dt;
       if (s.verkleidet.t <= 0 || !s.verkleidet.als.lebt) {
+        const vorher = s.verkleidet.als;
         s.verkleidet = null;
+        if (s.istWolf) verwandlungsZeugen(s, 'puff', vorher, s);   // 💨 PUFF – wer das sieht, petzt!
         if (s.lebt && s.inGrube == null) funken(s.x, s.y, 25, RAUCH, 90, 10, 0.8, -60);   // Puff! Verkleidung weg
       }
     }
@@ -4878,7 +4915,9 @@ function verkleidenAls(v) {
   verkleidWahl = false;
   if (!v || !v.lebt || !spieler.lebt || spieler.rolle !== 'verkleider' || spieler.faehigkeit > 0) return;
   if (mp.rolle === 'gast') { mpSende({ t: 'faehigkeit', z: schafe.indexOf(v) }); spieler.faehigkeitZeit = zeit; }
+  const vorher = spieler.verkleidet ? spieler.verkleidet.als : spieler;
   spieler.verkleidet = { als: v, t: E.verkleidung }; sound.plopp(); zeigeNachricht(`🎭 Du siehst jetzt aus wie ${v.name}!`, 2.5);
+  if (mp.rolle !== 'gast') verwandlungsZeugen(spieler, 'wechsel', vorher, v);   // 👀 Hat dich wer gesehen? (Beim Gast macht das der Gastgeber)
   funken(spieler.x, spieler.y, 35, RAUCH, 100, 11, 1, -60);
   effektAn(spieler, 'maske', 1.2);
   spieler.faehigkeit = faehigkeitsPause();
