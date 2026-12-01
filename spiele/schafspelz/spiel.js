@@ -2125,13 +2125,14 @@ function lassoWerfen(von) {
 // Was passiert, wenn man sieht, was im Lasso hängt?
 function lassoErgebnis(t) {
   const { von, wer } = t.lasso;
+  const hat = von.istSpieler && !mp.aktiv ? 'Du hast' : `${von.name} hat`;
   if (t.lasso.wolf) {
     wer.entlarvt = true;   // Ab jetzt sehen ihn ALLE rot!
-    t.ergebnis = `🤠 ${von.name} hat ${wer.name} geangelt – ES IST EIN WOLF! 🐺`;
+    t.ergebnis = `🤠 ${hat} ${wer.name} geangelt – ES IST EIN WOLF! 🐺`;
   } else {
     wer.lassoEcht = true;  // Die Bots wissen jetzt: echt!
-    t.ergebnis = t.lasso.ziege ? `🤠 ${von.name} hat ${wer.name} geangelt – kein Wolf, aber eine ZIEGE! 🐐`
-                               : `🤠 ${von.name} hat ${wer.name} geangelt – ein echtes Schaf! 🐑`;
+    t.ergebnis = t.lasso.ziege ? `🤠 ${hat} ${wer.name} geangelt – kein Wolf, aber eine ZIEGE! 🐐`
+                               : `🤠 ${hat} ${wer.name} geangelt – ein echtes Schaf! 🐑`;
   }
 }
 // Computer-Lassoschafe überlegen: Lohnt sich das Lasso?
@@ -5255,7 +5256,7 @@ function zeichneTreffen() {
     ctx.lineWidth = istRaus ? 5 : 2; ctx.stroke();
 
     const klein = k.h < 120;
-    const freund = spielerIstWolf && s.istWolf && !s.istSpieler;
+    const freund = (spielerIstWolf && s.istWolf && !s.istSpieler) || !!s.entlarvt;   // (🤠 Geangelte Wölfe sind für alle rot)
     zeichneSchafKoerper(k.x + (klein ? 24 : 32), k.y + (klein ? 26 : 34), s.farbe, 1, 0, false, klein ? 0.6 : 0.8);
     text(s.name + (freund ? ' 🐺' : ''), k.x + (klein ? 46 : 62), k.y + (klein ? 24 : 30), klein ? 14 : 17, s.istSpieler ? '#ffd166' : (freund ? '#ff6b6b' : '#fff'), 'left', false);
     ctx.save();
