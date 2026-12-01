@@ -118,6 +118,7 @@ const GEBAEUDE_ARTEN = {
   futtersilo: { name: 'Futtersilo', emoji: '🐄', preis: 8000, r: 1.8, silo: { max: 15000, gut: 'futter', hoch: 9 } },
   hundehuette: { name: 'Hundehütte', emoji: '🐕', preis: 300, r: 1.2, haustier: 'hund' },
   katzenkorb: { name: 'Katzenkorb', emoji: '🐈', preis: 200, r: 0.8, haustier: 'katze' },
+  pferdestall: { name: 'Pferdestall', emoji: '🏇', preis: 12000, r: 5.2 },
 };
 // 🐝 Bienen: So viel Honig (kg) macht ein Bienenstock pro Minute – doppelt so viel mit Obstbäumen oder Blumen in der Nähe!
 const HONIG_PRO_MIN = 0.5;
@@ -1452,6 +1453,27 @@ const FAHRZEUGE = {
     dieselMax: 400, tankMax: 20000, saatMax: 0, geraete: [], motorTon: 0.7, kupplung: 4.4, beifahrer: true,
     faehigkeit: 'Fährt 80 km/h und trägt 20.000 kg – Korn, Häckselgut oder Silage! Kippt beim Abladen die Mulde. Mähdrescher (O) und Häcksler laden direkt hinein',
   },
+  // 🐴 Pferde: dieselMax = Ausdauer (%), verbrauch = so viel Ausdauer kostet der Galopp pro Sekunde
+  pony: {
+    name: 'Pony', emoji: '🐴', preis: 3000, farbe: 0x9a6a3a, maehne: 0xf2e8d0, decke: 0xd83a7f, art: 'pferd', pferd: true, groesse: 0.72, tempo: 8.3, arbeit: 1, breite: 1,
+    dieselMax: 100, verbrauch: 3, tankMax: 0, saatMax: 0, geraete: [], motorTon: 1, kupplung: 1.6, blesse: true,
+    faehigkeit: 'Klein und lieb! Galoppiert 30 km/h und springt über Zäune. Kann eine Kutsche ziehen',
+  },
+  reitpferd: {
+    name: 'Reitpferd', emoji: '🐎', preis: 8000, farbe: 0x4a2a18, maehne: 0x14100c, decke: 0x2a6fb0, art: 'pferd', pferd: true, groesse: 1, tempo: 15.3, arbeit: 1, breite: 1,
+    dieselMax: 100, verbrauch: 4, tankMax: 0, saatMax: 0, geraete: [], motorTon: 1, kupplung: 1.6, socken: true,
+    faehigkeit: 'Superschnell: Galopp mit 55 km/h! Springt hoch über Zäune',
+  },
+  schimmel: {
+    name: 'Schimmel', emoji: '🦄', preis: 12000, farbe: 0xeeeae2, maehne: 0xd8d4cc, decke: 0x8a3ad8, art: 'pferd', pferd: true, groesse: 1.02, tempo: 13.9, arbeit: 1, breite: 1,
+    dieselMax: 100, verbrauch: 1.6, tankMax: 0, saatMax: 0, geraete: [], motorTon: 1, kupplung: 1.6,
+    faehigkeit: 'Ein weißes Pferd mit RIESEN-Ausdauer: kann doppelt so lange galoppieren (50 km/h)!',
+  },
+  kaltblut: {
+    name: 'Kaltblut', emoji: '🐴', preis: 10000, farbe: 0x7a4422, maehne: 0xeee4cc, decke: 0x2f9a4a, art: 'pferd', pferd: true, groesse: 1.25, tempo: 9.7, arbeit: 1, breite: 1,
+    dieselMax: 100, verbrauch: 2.5, tankMax: 0, saatMax: 0, geraete: [], motorTon: 1, kupplung: 1.6, kaltblut: true, blesse: true,
+    faehigkeit: 'Riesig und superstark – das perfekte Kutschpferd! Mit Fesselbehang an den Hufen',
+  },
   haecksler: {
     name: 'Häcksler', emoji: '🌽', preis: 160000, farbe: 0x2f9a4a, art: 'haecksler', groesse: 1, tempo: 8.3, arbeit: 1.5, breite: 1.4,
     dieselMax: 500, tankMax: 0, saatMax: 0, geraete: ['maisgebiss'], motorTon: 0.8, allrad: true, kupplung: 3.7,
@@ -2179,11 +2201,11 @@ function neuesFahrzeug(typName, x, z, rot = 0, daten = {}) {
   const typ = FAHRZEUGE[typName];
   const g = new THREE.Group(); scene.add(g);
   const K = new THREE.Group(); K.scale.setScalar(typ.groesse); g.add(K);   // Der Körper (größer oder kleiner je nach Fahrzeug)
-  const teile = typ.art === 'drescher' ? baueDrescher(typ, K) : typ.art === 'harvester' ? baueHarvester(typ, K) : typ.art === 'haecksler' ? baueHaecksler(typ, K) : typ.art === 'lkw' ? baueLKW(typ, K) : baueTraktor(typ, K);
+  const teile = typ.pferd ? bauePferd(typ, K) : typ.art === 'drescher' ? baueDrescher(typ, K) : typ.art === 'harvester' ? baueHarvester(typ, K) : typ.art === 'haecksler' ? baueHaecksler(typ, K) : typ.art === 'lkw' ? baueLKW(typ, K) : baueTraktor(typ, K);
   const fz = {
     typName, typ, g, K, ...teile, speed: 0, lenkWinkel: 0, arbeitet: false, geraete: {},
     id: daten.id || `${mp.ich}-${Date.now().toString(36)}-${Math.floor(Math.random() * 1e6)}`, fahrer: null, fahrerZeit: 0, ziel: null,
-    radius: (typ.art === 'drescher' ? 2.8 : typ.art === 'harvester' || typ.art === 'haecksler' ? 2.4 : typ.art === 'lkw' ? 2.6 : 1.8) * typ.groesse,
+    radius: (typ.pferd ? 1.1 : typ.art === 'drescher' ? 2.8 : typ.art === 'harvester' || typ.art === 'haecksler' ? 2.4 : typ.art === 'lkw' ? 2.6 : 1.8) * typ.groesse,
     werkzeug: typ.geraete.includes(daten.werkzeug) ? daten.werkzeug : typ.geraete[typ.geraete.length - 1],
     diesel: daten.diesel ?? typ.dieselMax, tank: daten.tank ?? 0, saat: daten.saat ?? typ.saatMax,
     gut: GUETER[daten.gut] ? daten.gut : 'korn', saatArt: FRUECHTE[daten.saatArt] ? daten.saatArt : 'weizen',
@@ -2197,7 +2219,7 @@ function neuesFahrzeug(typName, x, z, rot = 0, daten = {}) {
   }
   fz.schild = schild(`${typ.emoji} ${typ.name}`, '#ffffff', 5);
   if (fz.kran) kranStellen(fz, 0, 2.6, -0.2, 1);
-  fz.schild.position.y = (typ.art === 'drescher' ? 6.8 : typ.art === 'haecksler' ? 5.6 : typ.art === 'lkw' ? 5 : 4.2) * typ.groesse;
+  fz.schild.position.y = (typ.pferd ? 3.4 : typ.art === 'drescher' ? 6.8 : typ.art === 'haecksler' ? 5.6 : typ.art === 'lkw' ? 5 : 4.2) * typ.groesse;
   g.add(fz.schild);
   g.position.set(x, 0, z); g.rotation.y = rot;
   fahrzeuge.push(fz);
@@ -2213,6 +2235,7 @@ const ANHAENGER = {
   kipper: { name: 'Kipper', emoji: '🛻', preis: 15000, max: 12000, farbe: 0x2a6fb0, laenge: 5 },
   grosskipper: { name: 'Großer Kipper', emoji: '🚛', preis: 30000, max: 25000, farbe: 0xb0302a, laenge: 7 },
   holz: { name: 'Holzanhänger', emoji: '🪵', preis: 25000, max: 24, farbe: 0x3d6b2a, laenge: 6, art: 'holz' },   // max = Holzstämme
+  kutsche: { name: 'Kutsche', emoji: '🛞', preis: 6000, max: 3000, farbe: 0x8a5a32, laenge: 3.4, art: 'kutsche' },   // Für Pferde (geht aber auch am Traktor)
 };
 const KUPPLUNG = 2.2;   // So weit hinter der Traktor-Mitte ist die Anhängerkupplung (mal Größe)
 function neuerAnhaenger(typName, x, z, rot = 0, daten = {}) {
@@ -2233,6 +2256,17 @@ function neuerAnhaenger(typName, x, z, rot = 0, daten = {}) {
       st.castShadow = true; st.visible = false; g.add(st); holzTeile.push(st);
     }
     holzTeile.sort((a, b) => a.position.y - b.position.y);   // Erst die unterste Lage füllen
+  } else if (typ.art === 'kutsche') {   // 🛞 Kutsche: niedrige Holzwände, Kutschbock vorne, große Speichenräder
+    const holz = new THREE.MeshStandardMaterial({ map: bretterTextur('#9a6a3a'), roughness: 0.9 });
+    for (const s of [-1, 1]) kasten(g, s * 1.17, 1.45, 0.5, 0.08, 0.6, L - 0.4, holz);
+    kasten(g, 0, 1.45, 0.5 + (L - 0.4) / 2, 2.4, 0.6, 0.08, holz);
+    kasten(g, 0, 1.75, -L / 2 + 0.45, 2.3, 0.12, 0.7, holz);                         // Kutschbock (Sitzbank)
+    kasten(g, 0, 2.1, -L / 2 + 0.8, 2.3, 0.6, 0.08, holz);                           // Lehne
+    kasten(g, 0, 1.4, -L / 2 + 0.05, 2.3, 0.08, 0.6, holz).rotation.x = -0.5;        // Fußbrett
+    for (const s of [-1, 1]) { const b = new THREE.Mesh(new THREE.TorusGeometry(1.0, 0.04, 5, 16, Math.PI), mat(0x3a2a1a)); b.rotation.y = Math.PI / 2; b.position.set(0, 1.75, 0.5 + s * 0.9); g.add(b); }   // Bügel für die Plane
+    const plane = new THREE.Mesh(new THREE.CylinderGeometry(1.15, 1.15, 2.0, 16, 1, true, -Math.PI / 2, Math.PI), mat(0xf2ead8, { side: THREE.DoubleSide, roughness: 1 }));
+    plane.rotation.x = Math.PI / 2; plane.position.set(0, 1.75, 0.5); plane.castShadow = true; g.add(plane);   // Weiße Plane (wie im Wilden Westen!)
+    korn = kasten(g, 0, 1.2, 0.5, 2.2, 0.5, L - 0.6, mat(0xe3c46a, { roughness: 1 }), false);
   } else {
     for (const s of [-1, 1]) kasten(g, s * 1.17, 1.75, 0.3, 0.08, 1.2, L, typ.farbe);  // Seitenwände
     for (const s of [-1, 1]) kasten(g, 0, 1.75, 0.3 + s * L / 2, 2.4, 1.2, 0.08, typ.farbe);   // Vorne und hinten
@@ -2870,6 +2904,25 @@ function baueGebaeudeMesh(art) {
       const kissen = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.08, 16), mat(0xd85a8a)); kissen.position.y = 0.06; g.add(kissen);
       kasten(g, 0.7, 0.05, 0.2, 0.3, 0.08, 0.3, 0x4a8fd8);                            // Napf
     }
+  } else if (art === 'pferdestall') {   // 🏇 Pferdestall: drei Boxen mit halben Türen, Satteldach, Heu und Wassertrog
+    const wand = new THREE.MeshStandardMaterial({ map: bretterTextur('#8a5a32'), roughness: 0.95 }), dunkel = mat(0x4a3018), rot = mat(0xa8322a);
+    kasten(g, 0, 1.5, -2.6, 9.6, 3, 0.25, wand);                                    // Rückwand
+    for (const sx of [-1, 1]) kasten(g, sx * 4.7, 1.5, 0, 0.25, 3, 5.4, wand);      // Seitenwände
+    for (const sx of [-1, 1]) kasten(g, sx * 1.6, 1.5, 0, 0.18, 3, 5.2, wand);      // Trennwände zwischen den Boxen
+    for (let k = -1; k <= 1; k++) {
+      kasten(g, k * 3.2, 0.65, 2.6, 2.8, 1.3, 0.12, rot);                            // Untere Tür-Hälfte (rot)
+      for (const d of [-0.7, 0.7]) { const st = kasten(g, k * 3.2 + d * 0.9, 0.65, 2.68, 0.08, 1.4, 0.04, mat(0xf2efe8), false); st.rotation.z = d; }   // weißes X auf der Tür
+      kasten(g, k * 3.2, 2.85, 2.6, 2.8, 0.3, 0.12, wand);                          // Balken über der Tür
+      kasten(g, k * 3.2, 0.3, -1.6, 2.6, 0.6, 1.4, mat(0xe0c060, { roughness: 1 }));  // Stroh in der Box
+    }
+    for (const s of [-1, 1]) { const d = kasten(g, 0, 3.9, s * 1.55, 10.2, 0.18, 3.75, dachMats[0]); d.rotation.x = s * 0.55; }   // Satteldach
+    kasten(g, 0, 3.0, 0, 9.4, 1.4, 0.15, wand);                                    // Giebel innen
+    const giebel = new THREE.ExtrudeGeometry(new THREE.Shape([new THREE.Vector2(-2.75, 0), new THREE.Vector2(2.75, 0), new THREE.Vector2(0, 1.85)]), { depth: 0.25, bevelEnabled: false });
+    for (const sx of [-1, 1]) { const gi = new THREE.Mesh(giebel, wand); gi.rotation.y = Math.PI / 2; gi.position.set(sx * 4.7 - 0.125, 3.0, 0); gi.castShadow = true; g.add(gi); }   // Dreieck oben an den Seiten
+    kasten(g, 5.7, 0.35, 2, 0.7, 0.7, 2.2, dunkel);                                // Wassertrog
+    kasten(g, 5.7, 0.62, 2, 0.55, 0.08, 2.0, mat(0x4a90c8, { roughness: 0.2 }), false);   // Wasser
+    for (const [x, z] of [[-5.8, 1.8], [-5.8, 0.4]]) { const heu = new THREE.Mesh(new THREE.CylinderGeometry(0.6, 0.6, 1.1, 14), mat(0xe8d27a, { roughness: 1 })); heu.rotation.z = Math.PI / 2; heu.position.set(x, 0.6, z); heu.castShadow = true; g.add(heu); }
+    const sch = schild('🏇 Pferdestall · T = Hafer', '#ffd166', 6); sch.position.set(0, 5.4, 2.6); g.add(sch);
   } else if (art === 'garage3') {   // 3er-Garage: drei Stellplätze nebeneinander, vorne Rolltore, die von allein aufgehen
     const W = GARAGE.breite, T = GARAGE.tief, H = GARAGE.hoch, P = W / 3;
     const wand = new THREE.MeshStandardMaterial({ map: bretterTextur('#c8b89a'), roughness: 0.95 }), beton = mat(0x9a968e, { roughness: 1 });
@@ -4486,9 +4539,9 @@ function updateHUD() {
   if (fz) {
     const G = GERAETE[fz.werkzeug];
     $('fahrzeug').textContent = `${fz.typ.emoji} ${fz.typ.name}${aktiv ? '' : ' (geparkt)'}`;
-    $('geraet').textContent = G ? `${G.emoji} ${G.name}` : fz.mulde ? '🚚 Kippmulde (20 t)' : '🦾 Kran mit Fällkopf';
+    $('geraet').textContent = G ? `${G.emoji} ${G.name}` : fz.typ.pferd ? `🏇 ${GANGARTEN[gangart(fz)] ? { schritt: 'Schritt', trab: 'Trab', galopp: 'Galopp' }[gangart(fz)] : ''}` : fz.mulde ? '🚚 Kippmulde (20 t)' : '🦾 Kran mit Fällkopf';
     $('tempo').textContent = Math.round(Math.abs(fz.speed) * 3.6);
-    balken('diesel', fz.diesel, fz.typ.dieselMax, fz.typ.elektro ? `⚡ ${Math.round(fz.diesel)} % Akku${tagHell > 0.5 ? ' ☀️ lädt' : ''}` : `${Math.round(fz.diesel)} Liter`);
+    balken('diesel', fz.diesel, fz.typ.dieselMax, fz.typ.pferd ? `🥕 Ausdauer ${Math.round(fz.diesel)} %` : fz.typ.elektro ? `⚡ ${Math.round(fz.diesel)} % Akku${tagHell > 0.5 ? ' ☀️ lädt' : ''}` : `${Math.round(fz.diesel)} Liter`);
     $('diesel').style.background = fz.diesel < fz.typ.dieselMax * 0.15 ? '#ff6b6b' : '#5aa0e0';
     balken('saat', fz.saat, fz.typ.saatMax, fz.typ.saatMax ? `${(FRUECHTE[fz.saatArt] || FRUECHTE.weizen).emoji} ${kg(fz.saat)}` : '– (kann nicht säen)');
     balken('tank', kornDrin(fz), kornPlatz(fz), kornPlatz(fz) ? `${gutText(fz)}${kornAnh(fz) ? ` (mit ${fz.anh.typ.name})` : ''}` : fz.typ.art === 'haecksler' ? '– Anhänger ankuppeln (H)!' : '– (kein Korntank)');
@@ -4759,6 +4812,7 @@ function saatPanelZeigen(an) {
 function anHofTankstelle() { return !!aktiv && Math.hypot(aktiv.g.position.x - TANKSTELLE.x, aktiv.g.position.z - TANKSTELLE.z) < aktiv.radius + 3.5; }
 function tanken() {
   if (!aktiv) { saegeTanken(); return; }   // Zu Fuß: die Motorsäge tanken
+  if (aktiv.typ.pferd) { pferdFuettern(); return; }   // 🐴 Pferd füttern
   if (!imLaden() && !anHofTankstelle()) { meldung('⛽ Tanken kannst du beim Landhandel 🏪 oder an der Hof-Tankstelle in der Scheune 🏚️!'); sound.nein(); return; }
   const E = aktiv.typ.elektro, menge = aktiv.typ.dieselMax - aktiv.diesel, kosten = Math.round(menge * (E ? 0.25 : DIESEL_PREIS));
   if (menge < 1) { meldung(E ? '🔋 Der Akku ist schon voll!' : '⛽ Der Tank ist schon voll!'); return; }
@@ -5139,7 +5193,7 @@ function haendlerZeigen(an) {
     const zeile = document.createElement('div');
     zeile.className = 'angebot';
     zeile.innerHTML = `<b>${typ.emoji} ${typ.name}</b> – ${euro(typ.preis)}${anzahl ? ` <span class="klein">(du hast ${anzahl})</span>` : ''}<br>
-      <span class="klein">⭐ ${typ.faehigkeit}<br>🏁 ${Math.round(typ.tempo * 3.6)} km/h${typ.tankMax ? ` · 🌾 Tank ${kg(typ.tankMax)}` : ''} · ${typ.elektro ? '⚡ Akku mit Solardach' : `⛽ ${typ.dieselMax} l`}</span><br>`;
+      <span class="klein">⭐ ${typ.faehigkeit}<br>🏁 ${Math.round(typ.tempo * 3.6)} km/h${typ.tankMax ? ` · 🌾 Tank ${kg(typ.tankMax)}` : ''} · ${typ.pferd ? `🥕 Ausdauer ${typ.verbrauch < 2 ? '⭐⭐⭐' : typ.verbrauch < 3 ? '⭐⭐' : '⭐'}` : typ.elektro ? '⚡ Akku mit Solardach' : `⛽ ${typ.dieselMax} l`}</span><br>`;
     const knopf = document.createElement('button');
     knopf.textContent = money >= typ.preis ? '🛒 Kaufen' : '💸 Zu teuer';
     knopf.disabled = money < typ.preis;
@@ -5152,7 +5206,7 @@ function haendlerZeigen(an) {
     const zeile = document.createElement('div');
     zeile.className = 'angebot';
     zeile.innerHTML = `<b>${typ.emoji} ${typ.name}</b> (Anhänger) – ${euro(typ.preis)}${anzahl ? ` <span class="klein">(du hast ${anzahl})</span>` : ''}<br>
-      <span class="klein">${typ.art === 'holz' ? `🪵 Fasst ${typ.max} Holzstämme · Ankuppeln mit H · L = Kran lädt Holz auf · V beim Sägewerk = verkaufen` : `🌾 Fasst ${kg(typ.max)} Korn · Ankuppeln mit H · Der Mähdrescher kann mit O hineinladen`}</span><br>`;
+      <span class="klein">${typ.art === 'kutsche' ? `🐴 Für deine Pferde! Fasst ${kg(typ.max)} (Korn, Kartoffeln, Stroh …) · Ankuppeln mit H` : typ.art === 'holz' ? `🪵 Fasst ${typ.max} Holzstämme · Ankuppeln mit H · L = Kran lädt Holz auf · V beim Sägewerk = verkaufen` : `🌾 Fasst ${kg(typ.max)} Korn · Ankuppeln mit H · Der Mähdrescher kann mit O hineinladen`}</span><br>`;
     const knopf = document.createElement('button');
     knopf.textContent = money >= typ.preis ? '🛒 Kaufen' : '💸 Zu teuer';
     knopf.disabled = money < typ.preis;
@@ -5164,6 +5218,16 @@ function haendlerZeigen(an) {
 function fahrzeugKaufen(name) {
   const typ = FAHRZEUGE[name];
   if (money < typ.preis) return;
+  if (typ.pferd) for (const b of pferdestaelle()) for (let k = 0; k < 12; k++) {   // 🐴 Pferde kommen zum Pferdestall
+    const w = b.rot + Math.PI / 2 + (k - 5.5) * 0.28, x = b.x + Math.sin(b.rot) * 9 + Math.cos(w) * (k % 2 ? 3 : 0), z = b.z + Math.cos(b.rot) * 9 - Math.sin(w) * (k % 2 ? 3 : 0) + (k - 5.5) * 0.5;
+    if (kollidiert(x, z, 1.5)) continue;
+    money -= typ.preis;
+    const fz = neuesFahrzeug(name, x, z, b.rot);
+    mpEvent({ t: 'neuesFz', id: fz.id, typ: name, x, z, r: b.rot });
+    meldung(`🎉 Dein neues ${typ.emoji} ${typ.name} wartet beim Pferdestall! Steig mit E auf.`, 4);
+    sound.kaufen(); pferdWiehern(); haendlerZeigen(true); speichern();
+    return;
+  }
   // Einen freien Parkplatz neben dem Landhandel suchen
   for (let k = 0; k < 20; k++) {
     const x = k < 10 ? 32 + k * 6 : -12 - (k - 10) * 6, z = 1;   // Parkplätze am Weg (erst Richtung Landhandel, dann nach Westen)
@@ -5195,7 +5259,7 @@ function einsteigen(fz) {
   fz.ziel = null;   // Jetzt fahre ICH es
   saegeAn = false; saegt = false;   // Die Motorsäge kommt in die Kabine
   farmerWerkzeug(farmer, false, false, 0);
-  sound.tuer();
+  if (fz.typ.pferd) { pferdWiehern(); meldung(`${fz.typ.emoji} Hüa! W = Trab · Shift + W = Galopp · Leertaste = Springen`, 3); } else sound.tuer();
 }
 // ===== 🪑 Beifahrer: Im Lastwagen (2 Sitze) kann ein zweiter Bauer mitfahren, wenn ein anderer fährt =====
 let mitfahrt = null;   // In welchem Fahrzeug du gerade Beifahrer bist
@@ -5240,7 +5304,7 @@ function aussteigen() {
   aktiv = null;
   if (mp.aktiv) mpFzSenden(fz, null);   // Allen sagen: Das Fahrzeug ist wieder frei
   blickHoch = 0;
-  sound.tuer();
+  if (fz.typ.pferd) { gliederGerade(farmer); fz.hopp = 0; pferdSchnauben(); } else sound.tuer();
 }
 function naechstesFahrzeug() {
   let bestes = null, bestD = Infinity;
@@ -5598,6 +5662,179 @@ function fahren(fz, dt) {
     tmp.set(zufall(-1.2, 1.2), 0, 1.6 * typ.groesse).applyMatrix4(fz.g.matrixWorld);
     staub(tmp.x, tmp.z, 0xb8a37a, 0.3, 0.5, 1.2);
   }
+}
+
+// =====================================================================
+// ===== 🐴 Pferde: reiten, traben, galoppieren, springen – und eine Kutsche ziehen! =====
+// =====================================================================
+// Pferde sind wie Fahrzeuge (E = aufsteigen), aber statt Diesel haben sie 🥕 Ausdauer:
+// Galopp (Shift) kostet Ausdauer, im Schritt oder beim Stehen erholt sich das Pferd – beim Pferdestall ganz schnell.
+const PFERD_ERHOLUNG = 1.5;       // So viel Ausdauer (%) pro Sekunde bekommt ein Pferd zurück, wenn es nicht galoppiert
+const PFERD_STALL_ERHOLUNG = 6;   // ... und so viel, wenn es beim Pferdestall steht
+const PFERD_STALL_WEITE = 16;     // So nah muss das Pferd beim Stall sein
+const HAFER_PREIS = 10;           // Hafer beim Pferdestall (T) macht die Ausdauer sofort voll
+const PFERD_SPRUNG = 6.6;         // So hoch springt ein Pferd (Leertaste) – über Zäune!
+const PFERD_NAMEN = ['Blitz', 'Sternchen', 'Fury', 'Lotte', 'Max', 'Wirbelwind', 'Karamell', 'Schoko', 'Flocke', 'Donner'];
+
+function bauePferd(typ, K) {
+  const fell = mat(typ.farbe, { roughness: 0.75 }), maehne = mat(typ.maehne, { roughness: 1 }), hufMat = mat(0x2a2420, { roughness: 0.6 });
+  const weissMat = mat(0xf4f0e8, { roughness: 0.9 }), schwarz = mat(0x111111, { roughness: 0.3 }), leder = mat(0x5a3218, { roughness: 0.7 });
+  const koerper = new THREE.Group(); K.add(koerper);   // Alles, was beim Laufen auf und ab wippt
+  const teil = (geo, m, x, y, z, eltern = koerper) => { const t = new THREE.Mesh(geo, m); t.position.set(x, y, z); t.castShadow = true; eltern.add(t); return t; };
+  // Rumpf, Brust und Hinterteil (die Kruppe)
+  const rumpf = teil(new THREE.CapsuleGeometry(0.42, 1.2, 6, 14), fell, 0, 1.45, 0); rumpf.rotation.x = Math.PI / 2; rumpf.scale.set(0.95, 1, 1.08);
+  teil(new THREE.SphereGeometry(0.46, 14, 10), fell, 0, 1.47, -0.62).scale.set(0.95, 1.02, 1);
+  teil(new THREE.SphereGeometry(0.48, 14, 10), fell, 0, 1.52, 0.6).scale.set(1, 1, 1.05);
+  // Hals und Kopf
+  const hals = new THREE.Group(); hals.position.set(0, 1.6, -0.82); hals.rotation.x = -0.65; koerper.add(hals);
+  teil(new THREE.CylinderGeometry(0.19, 0.33, 1.0, 12).translate(0, 0.45, 0), fell, 0, 0, 0, hals);
+  teil(new THREE.BoxGeometry(0.07, 1.0, 0.16).translate(0, 0.48, 0.2), maehne, 0, 0, 0, hals);   // Mähne
+  const kopf = new THREE.Group(); kopf.position.set(0, 0.95, 0); kopf.rotation.x = 1.55; hals.add(kopf);
+  const schaedel = teil(new THREE.CapsuleGeometry(0.15, 0.42, 5, 10), fell, 0, 0.06, -0.3, kopf); schaedel.rotation.x = Math.PI / 2 + 0.25; schaedel.scale.set(0.95, 1, 1.15);
+  teil(new THREE.SphereGeometry(0.14, 10, 8), typ.blesse ? weissMat : fell, 0, -0.06, -0.58, kopf).scale.set(1, 0.85, 1.1);   // Maul
+  for (const s of [-1, 1]) {
+    teil(new THREE.SphereGeometry(0.035, 6, 5), schwarz, s * 0.135, 0.12, -0.22, kopf);                          // Augen
+    teil(new THREE.SphereGeometry(0.022, 5, 4), schwarz, s * 0.06, -0.08, -0.7, kopf);                           // Nüstern
+    const ohr = teil(new THREE.ConeGeometry(0.05, 0.18, 6), fell, s * 0.08, 0.26, -0.05, kopf); ohr.rotation.z = -s * 0.25;
+  }
+  if (typ.blesse) teil(new THREE.BoxGeometry(0.06, 0.02, 0.5), weissMat, 0, 0.19, -0.33, kopf).rotation.x = 0.22;   // weißer Streifen auf der Stirn
+  teil(new THREE.BoxGeometry(0.1, 0.06, 0.14), maehne, 0, 0.22, 0.04, kopf);                                       // Stirnschopf
+  teil(new THREE.TorusGeometry(0.15, 0.018, 5, 14), leder, 0, -0.02, -0.5, kopf);                                 // Zaumzeug
+  // Schweif
+  const schweif = new THREE.Group(); schweif.position.set(0, 1.68, 1.05); schweif.rotation.x = -0.35; koerper.add(schweif);
+  teil(new THREE.CylinderGeometry(0.06, 0.15, 0.95, 8).translate(0, -0.47, 0), maehne, 0, 0, 0, schweif);
+  // Sattel, Decke und Steigbügel
+  teil(new THREE.BoxGeometry(0.92, 0.04, 0.9), mat(typ.decke, { roughness: 1 }), 0, 1.86, -0.05);
+  teil(new THREE.BoxGeometry(0.62, 0.1, 0.72), leder, 0, 1.92, -0.05);
+  teil(new THREE.BoxGeometry(0.3, 0.14, 0.1), leder, 0, 2.0, -0.38);    // Sattelknauf vorne
+  teil(new THREE.BoxGeometry(0.5, 0.12, 0.08), leder, 0, 1.99, 0.3);    // hinten
+  for (const s of [-1, 1]) { teil(new THREE.BoxGeometry(0.03, 0.45, 0.04), leder, s * 0.44, 1.65, -0.08); teil(new THREE.BoxGeometry(0.06, 0.03, 0.12), mat(0xb5b9bf, { metalness: 0.6, roughness: 0.3 }), s * 0.44, 1.42, -0.08); }
+  // Beine: oben ein Gelenk (Schulter/Hüfte) und in der Mitte (Knie/Sprunggelenk), unten ein Huf
+  const beine = [];
+  for (const [x, z, vorne] of [[-0.24, -0.72, true], [0.24, -0.72, true], [-0.24, 0.72, false], [0.24, 0.72, false]]) {
+    const oben = new THREE.Group(); oben.position.set(x, 1.32, z); koerper.add(oben);
+    teil(new THREE.CylinderGeometry(vorne ? 0.12 : 0.16, 0.08, 0.62, 8).translate(0, -0.31, 0), fell, 0, 0, 0, oben);
+    const unten = new THREE.Group(); unten.position.y = -0.62; oben.add(unten);
+    teil(new THREE.CylinderGeometry(0.065, 0.06, 0.6, 8).translate(0, -0.3, 0), typ.socken ? weissMat : fell, 0, 0, 0, unten);
+    if (typ.kaltblut) teil(new THREE.CylinderGeometry(0.08, 0.13, 0.22, 8), weissMat, 0, -0.52, 0, unten);   // Fesselbehang (lange Haare an den Füßen)
+    teil(new THREE.CylinderGeometry(0.085, 0.1, 0.1, 10), hufMat, 0, -0.63, 0, unten);
+    beine.push({ oben, unten, vorne, versatz: 0 });
+  }
+  return { raeder: [], radstand: 2.2, auspuff: [0, 1, 1], sitz: [0, 1.94 + 0.73 / typ.groesse, -0.05], pferd: { koerper, hals, kopf, schweif, beine, phase: 0, takt: -1, grasen: 0, grasTakt: zufall(4, 12) } };
+}
+// Gangarten: Wann setzt welches Bein auf? (0 bis 1 im Schritt-Kreis) – Reihenfolge der Beine: vorne links, vorne rechts, hinten links, hinten rechts
+const GANGARTEN = {
+  schritt: { versatz: [0.25, 0.75, 0, 0.5], tritte: 4, tempo: 1 },   // 4 Takte: klapp-klapp-klapp-klapp
+  trab:    { versatz: [0, 0.5, 0.5, 0], tritte: 2, tempo: 1.5 },      // 2 Takte: diagonal
+  galopp:  { versatz: [0.45, 0.35, 0.1, 0], tritte: 3, tempo: 1.9 },  // 3 Takte: ta-ta-tamm
+};
+function gangart(fz) { const v = Math.abs(fz.speed); return v < 2.6 ? 'schritt' : v < fz.typ.tempo * 0.6 ? 'trab' : 'galopp'; }
+function pferdUpdate(fz, dt) {
+  const P = fz.pferd, v = Math.abs(fz.speed), G = GANGARTEN[gangart(fz)];
+  const laeuft = v > 0.15;
+  if (laeuft) P.phase = (P.phase + dt * (0.55 + v * 0.16) * G.tempo / (fz.typ.groesse ** 0.5) * Math.sign(fz.speed || 1) + 1) % 1;
+  const weite = laeuft ? Math.min(0.75, 0.28 + v * 0.045) : 0;
+  P.beine.forEach((b, k) => {
+    const w = (P.phase + G.versatz[k]) * Math.PI * 2, s = Math.sin(w);
+    const ziel = s * weite, knie = laeuft ? Math.max(0, Math.cos(w)) * (0.5 + weite) : 0;
+    b.oben.rotation.x += (ziel - b.oben.rotation.x) * Math.min(1, dt * 20);
+    b.unten.rotation.x += ((b.vorne ? -knie : knie * 0.6) - b.unten.rotation.x) * Math.min(1, dt * 20);
+  });
+  // Körper wippt (beim Galopp schaukelt er), Kopf nickt, Schweif wedelt
+  const wipp = laeuft ? Math.sin(P.phase * Math.PI * 2 * G.tritte) * (G === GANGARTEN.galopp ? 0.09 : 0.035) : 0;
+  P.koerper.position.y = wipp + (fz.hopp > 0 ? 0 : 0);
+  P.koerper.rotation.x = G === GANGARTEN.galopp && laeuft ? Math.sin(P.phase * Math.PI * 2) * 0.07 : 0;
+  if (fz.hopp > 0) { P.koerper.rotation.x = begrenzt(-fz.hoppV * 0.05, -0.3, 0.3); for (const b of P.beine) { b.oben.rotation.x = b.vorne ? 0.9 : -0.7; b.unten.rotation.x = b.vorne ? -1.4 : 0.9; } }   // Im Sprung: Beine anziehen
+  // Grasen, wenn es (ohne Reiter) herumsteht
+  const reiter = fz === aktiv || fremdGefahren(fz);
+  if (!laeuft && !reiter) { P.grasTakt -= dt; if (P.grasTakt <= 0) { P.grasen = P.grasen ? 0 : 1; P.grasTakt = P.grasen ? zufall(3, 7) : zufall(5, 14); } } else P.grasen = 0;
+  const halsZiel = -0.65 + (laeuft ? Math.sin(P.phase * Math.PI * 2 * G.tritte) * 0.06 : 0) + P.grasen * 1.5;
+  P.hals.rotation.x += (halsZiel - P.hals.rotation.x) * Math.min(1, dt * 3);
+  P.hals.rotation.y = fz.lenkWinkel * 0.6;
+  P.schweif.rotation.z = Math.sin(spielZeit * 2.3 + fz.g.position.x) * 0.25;
+  P.schweif.rotation.x = -0.35 - (G === GANGARTEN.galopp && laeuft ? 0.5 : 0);
+  // Ausdauer erholt sich, wenn niemand galoppiert
+  if (!(fz === aktiv && keys.shift && v > fz.typ.tempo * 0.6)) fz.diesel = Math.min(fz.typ.dieselMax, fz.diesel + dt * (beimPferdestall(fz) ? PFERD_STALL_ERHOLUNG : PFERD_ERHOLUNG) * (v < 3 ? 1 : 0.4));
+  // Hufgetrappel (nur bei deinem eigenen Pferd)
+  if (fz === aktiv && laeuft) {
+    const takt = Math.floor(P.phase * G.tritte);
+    if (takt !== P.takt) { P.takt = takt; if (fz.hopp <= 0 || !fz.hopp) hufTon(G === GANGARTEN.galopp ? 1 : 0.6); }
+  }
+  if (fz === aktiv) {   // Der Reiter sitzt breitbeinig im Sattel und hält die Zügel
+    farmer.beinL.rotation.set(0.45, 0, -0.42); farmer.beinR.rotation.set(0.45, 0, 0.42);
+    farmer.armL.rotation.x = farmer.armR.rotation.x = 0.75 + wipp;
+  }
+}
+function hufTon(laut) {
+  const h = zufall(150, 210);
+  ton(h, 0, 0.07, 'triangle', 0.09 * laut);
+  ton(h * 4.5, 0, 0.025, 'square', 0.025 * laut);
+}
+function pferdWiehern() {   // Hiiiiihihihi!
+  for (let k = 0; k < 6; k++) tonGleiten(900 + Math.sin(k * 2) * 120, 750 - k * 40, k * 0.09, 0.12, 'sawtooth', 0.025);
+  tonGleiten(500, 260, 0.55, 0.3, 'sawtooth', 0.025);
+}
+function pferdSchnauben() { tonGleiten(300, 120, 0, 0.35, 'sawtooth', 0.03); }
+const pferdestaelle = () => gebaute.filter(b => b.art === 'pferdestall');
+const beimPferdestall = fz => pferdestaelle().some(b => Math.hypot(fz.g.position.x - b.x, fz.g.position.z - b.z) < PFERD_STALL_WEITE);
+
+function reiten(fz, dt) {   // Statt fahren(): Ein Pferd hat kein Gaspedal!
+  const typ = fz.typ;
+  const gas = keys.w || keys.arrowup, rueck = keys.s || keys.arrowdown;
+  if (fz.diesel <= 0) fz.muede = true;   // Ganz aus der Puste? Dann erst wieder galoppieren, wenn es sich ein bisschen erholt hat (30 %)
+  if (fz.muede && fz.diesel >= 30) fz.muede = false;
+  const muede = !!fz.muede;
+  if (keys.shift && gas && muede) meldungSelten(`🥵 ${typ.name} ist müde! Lass es im Schritt gehen – oder füttere es beim Pferdestall mit Hafer (T).`);
+  const galopp = keys.shift && gas && !muede;
+  const ziel = gas ? (galopp ? typ.tempo : typ.tempo * 0.42) : rueck ? -1.6 : 0;   // ohne Shift: Trab
+  const schnell = ziel > fz.speed ? (galopp ? 5.5 : 3.5) : 7;
+  fz.speed += begrenzt(ziel - fz.speed, -schnell * dt, schnell * dt);
+  if (galopp && fz.speed > typ.tempo * 0.6) fz.diesel = Math.max(0, fz.diesel - dt * typ.verbrauch);
+  // Lenken: Pferde drehen sich auch im Stand
+  const lenkZiel = ((keys.a || keys.arrowleft) ? 1 : 0) - ((keys.d || keys.arrowright) ? 1 : 0);
+  fz.lenkWinkel += (lenkZiel * 0.35 - fz.lenkWinkel) * Math.min(1, dt * 6);
+  fz.g.rotation.y += lenkZiel * (1.9 - Math.min(1.1, Math.abs(fz.speed) * 0.08)) * dt;
+  // Springen mit der Leertaste (kostet ein bisschen Ausdauer)
+  if (keys[' '] && !fz.hopp && fz.diesel >= 5) {
+    fz.hoppV = PFERD_SPRUNG; fz.hopp = 0.01; fz.diesel -= 5;
+    tonGleiten(700, 1000, 0, 0.15, 'sawtooth', 0.02);
+  }
+  if (fz.hopp) {
+    fz.hopp += fz.hoppV * dt; fz.hoppV -= 16 * dt;
+    if (fz.hopp <= 0) { fz.hopp = 0; hufTon(1.4); hufTon(1.2); for (let k = 0; k < 6; k++) staub(fz.g.position.x + zufall(-1, 1), fz.g.position.z + zufall(-1, 1), 0xb8a37a, 0.3, 0.6, 1); }
+  }
+  const alt = fz.g.position.clone();
+  fz.g.translateZ(-fz.speed * dt);
+  if (!(fz.hopp > 0.7) && kollidiert(fz.g.position.x, fz.g.position.z, fz.radius, fz) && !kollidiert(alt.x, alt.z, fz.radius, fz)) {
+    fz.g.position.copy(alt);
+    if (Math.abs(fz.speed) > 4) { pferdSchnauben(); meldungSelten('🐴 Brrr! Da kommt dein Pferd nicht durch – spring mit der Leertaste drüber!'); }
+    fz.speed = 0;
+  }
+  // Hufspuren auf dem Feld und Staub beim Galopp
+  spurTakt -= Math.abs(fz.speed) * dt;
+  if (spurTakt <= 0 && !fz.hopp) { spurTakt = 0.7; spurMalen(fz.g.position.x, fz.g.position.z); }
+  if (Math.abs(fz.speed) > 7 && Math.random() < 0.25) { tmp.set(zufall(-0.5, 0.5), 0, 1.2 * typ.groesse).applyMatrix4(fz.g.matrixWorld); staub(tmp.x, tmp.z, 0xb8a37a, 0.2, 0.5, 0.9); }
+}
+function pferdFuettern() {   // T auf dem Pferd: Hafer beim Stall – oder Karotten/Äpfel aus deinem Vorrat
+  const fz = aktiv, fehlt = fz.typ.dieselMax - fz.diesel;
+  if (fehlt < 1) { meldung(`🐴 ${fz.typ.name} ist schon topfit – Ausdauer voll!`); return; }
+  if (beimPferdestall(fz)) {
+    if (money < HAFER_PREIS) { meldung('💸 Nicht genug Geld für Hafer!'); sound.nein(); return; }
+    money -= HAFER_PREIS; fz.diesel = fz.typ.dieselMax; fz.muede = false;
+    meldung(`🌾 Mampf! Dein Pferd frisst Hafer für ${euro(HAFER_PREIS)} – Ausdauer wieder voll! 💪`, 3);
+  } else {
+    const leckerli = ['apfel', 'karotte', 'birne'].find(k => (vorrat[k] || 0) >= 2);
+    if (!leckerli) { meldung('🥕 Hafer gibt es beim Pferdestall 🏇 – oder du hast Karotten/Äpfel im Vorrat (Gewächshaus, Obstbaum)!', 4); sound.nein(); return; }
+    vorrat[leckerli] -= 2; if (vorrat[leckerli] < 1) delete vorrat[leckerli];
+    fz.diesel = Math.min(fz.typ.dieselMax, fz.diesel + 50);
+    meldung(`${PRODUKTE[leckerli].emoji} Mmmh! Dein Pferd liebt ${PRODUKTE[leckerli].name}! (+50 % Ausdauer)`, 3);
+  }
+  herzchen(fz.g.position.x, 2.6 * fz.typ.groesse, fz.g.position.z);
+  pferdSchnauben(); speichern();
+}
+function pferdHinweis() {
+  const fz = aktiv;
+  return `${fz.typ.emoji} W = Trab · Shift + W = Galopp · Leertaste = Springen · 🥕 Ausdauer ${Math.round(fz.diesel)} %${beimPferdestall(fz) ? ` · T = Hafer (${euro(HAFER_PREIS)})` : ''}${!fz.anh && naheAnhaengerZumKuppeln(fz) ? ' · H = Kutsche/Anhänger ankuppeln' : ''}`;
 }
 
 // =====================================================================
@@ -6473,7 +6710,7 @@ function animate() {
   spielZeit += dt;
 
   if (aktiv) {
-    fahren(aktiv, dt);
+    if (aktiv.typ.pferd) reiten(aktiv, dt); else fahren(aktiv, dt);   // 🐴 oder 🚜
   } else if (mitfahrt) {
     if (!fahrzeuge.includes(mitfahrt)) { mitfahrt = null; scene.add(player); player.scale.setScalar(1); player.position.set(0, 0, 10); }
     else farmerPose(farmer, true, false, dt);
@@ -6533,6 +6770,7 @@ function animate() {
       for (const r of fz.raeder) { r.rad.rotation.x -= fz.speed * dt / (r.r * fz.typ.groesse); if (r.lenkt) r.lenker.rotation.y = fz.lenkWinkel * r.lenkt; }
     } else if (fz !== aktiv && !fz.helfer) { fz.speed = 0; fz.arbeitet = false; }
     if (fz.mulde) lkwUpdate(fz, dt);
+    if (fz.pferd) pferdUpdate(fz, dt);   // 🐴 Beine, Kopf, Schweif
     if (fz.frontgewicht) fz.frontgewicht.visible = !(GERAETE[fz.werkzeug] && !GERAETE[fz.werkzeug].hinten);
     for (const [art, m] of Object.entries(fz.geraete)) {
       m.visible = art === fz.werkzeug;
@@ -6596,7 +6834,8 @@ function animate() {
   else if (aktiv && !aktiv.anh && aktiv.typ.art !== 'drescher' && naheAnhaengerZumKuppeln(aktiv)) zeigeHinweis('🔗 H = Anhänger ankuppeln');
   else if (fn) zeigeHinweis(`🌾 Feld ${fn.nr + 1} kaufen für ${euro(fn.preis)}? Drück K!`);
   else if (!aktiv && beimHaendler()) zeigeHinweis('🚜 N = Fahrzeug-Händler');
-  else if (!aktiv) { const fz = naechstesFahrzeug(); zeigeHinweis(fz ? `${fz.typ.emoji} E drücken: in den ${fz.typ.name} einsteigen` : ''); }
+  else if (!aktiv) { const fz = naechstesFahrzeug(); zeigeHinweis(fz ? (fz.typ.pferd ? `${fz.typ.emoji} E drücken: auf das ${fz.typ.name} aufsteigen` : `${fz.typ.emoji} E drücken: in den ${fz.typ.name} einsteigen`) : ''); }
+  else if (aktiv.typ.pferd) zeigeHinweis(pferdHinweis());
   else zeigeHinweis('');
 
   // Meldung oben ausblenden
@@ -6610,7 +6849,7 @@ function animate() {
   if (motor) {
     const t = audio.currentTime, fz = aktiv;
     const gasGeben = !!fz && (keys.w || keys.arrowup || keys.s || keys.arrowdown);
-    const an = !!fz && fz.diesel > 0;
+    const an = !!fz && fz.diesel > 0 && !fz.typ.pferd;   // Pferde haben keinen Motor 😄
     const drehzahl = fz ? (32 + Math.abs(fz.speed) * 4 + (gasGeben ? 10 : 0) + (fz.arbeitet && Math.abs(fz.speed) > 0.5 ? 6 : 0)) * fz.typ.motorTon : 30;
     motor.o.frequency.setTargetAtTime(an ? drehzahl : 0.01, t, 0.15);
     motor.o2.frequency.setTargetAtTime(an ? drehzahl * 0.5 : 0.01, t, 0.15);
@@ -6646,7 +6885,7 @@ function animate() {
     if (!mouseDown && kamFz) kamOffset *= Math.pow(0.4, dt);   // Langsam wieder hinter das Fahrzeug drehen
     const angle = kamFz ? kamFz.g.rotation.y + kamOffset : yaw;
     const g = kamFz ? kamFz.typ.groesse * (kamFz.typ.art === 'drescher' ? 1.4 : 1) : 1;
-    const distance = (kamFz ? 10 : 6) * zoom * g, height = (kamFz ? 5 : 3.2) * zoom * g;
+    const distance = (kamFz ? (kamFz.typ.pferd ? 7 : 10) : 6) * zoom * g, height = (kamFz ? (kamFz.typ.pferd ? 3.6 : 5) : 3.2) * zoom * g;
     const ziel = new THREE.Vector3(target.x + Math.sin(angle) * distance, target.y + height + pitch * 3 * zoom, target.z + Math.cos(angle) * distance);
     if (inScheune(target.x, target.z)) {   // Drinnen: Kamera bleibt in der Scheune – oder schaut von draußen durchs Tor
       const S = SCHEUNE, mx = (S.x1 + S.x2) / 2;
