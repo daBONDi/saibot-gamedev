@@ -119,6 +119,7 @@ const GEBAEUDE_ARTEN = {
   hundehuette: { name: 'Hundehütte', emoji: '🐕', preis: 300, r: 1.2, haustier: 'hund' },
   katzenkorb: { name: 'Katzenkorb', emoji: '🐈', preis: 200, r: 0.8, haustier: 'katze' },
   pferdestall: { name: 'Pferdestall', emoji: '🏇', preis: 12000, r: 5.2 },
+  flugplatz: { name: 'Flugplatz', emoji: '🛫', preis: 30000, r: 12 },
 };
 // 🐝 Bienen: So viel Honig (kg) macht ein Bienenstock pro Minute – doppelt so viel mit Obstbäumen oder Blumen in der Nähe!
 const HONIG_PRO_MIN = 0.5;
@@ -436,7 +437,7 @@ function kollidiert(x, z, r, ignorier = null) {   // ignorier = das Fahrzeug, da
     if (h.r !== undefined) { if (Math.hypot(x - h.x, z - h.z) < r + h.r) return true; }
     else if (Math.abs(x - h.x) < h.hb + r && Math.abs(z - h.z) < h.ht + r) return true;
   }
-  for (const fz of fahrzeuge) if (fz !== ignorier && Math.hypot(x - fz.g.position.x, z - fz.g.position.z) < r + fz.radius) return true;
+  for (const fz of fahrzeuge) if (fz !== ignorier && !(fz.flug && fz.flug.hoehe > 2) && Math.hypot(x - fz.g.position.x, z - fz.g.position.z) < r + fz.radius) return true;
   for (const a of anhaenger) {   // Abgestellte Anhänger (zwei Kreise: vorne und hinten)
     if (a.an) continue;
     const sx = -Math.sin(a.g.rotation.y) * a.typ.laenge / 3, sz = -Math.cos(a.g.rotation.y) * a.typ.laenge / 3;
@@ -910,7 +911,7 @@ function npcAnfahren(n, boden = 0) {   // Fährt gerade ein Fahrzeug in diese Pe
   const g = n.f.g;
   for (const fz of fahrzeuge) {
     const v = Math.abs(fz.speed);
-    if (v < 2.5 || !(fz === aktiv || fremdGefahren(fz) || fz.helfer)) continue;
+    if (v < 2.5 || fz.hopp > 2 || !(fz === aktiv || fremdGefahren(fz) || fz.helfer)) continue;
     const dx = g.position.x - fz.g.position.x, dz = g.position.z - fz.g.position.z, d = Math.hypot(dx, dz) || 0.01;
     if (d > fz.radius + 0.6) continue;
     const vor = Math.sign(fz.speed), kraft = v * 1.3;
@@ -1295,6 +1296,7 @@ function malBoden(f, i, j) {   // Den Boden einer Zelle anmalen (nur wenn sich d
     g.fillStyle = r < 0.5 ? `rgba(0,0,0,${0.08 + r * 0.2})` : `rgba(255,240,200,${(r - 0.5) * 0.12})`;
     g.fillRect(x + fester(k, i + j * 7) * PX, y + fester(j + k * 3, i) * PX, 1 + r * 3, 1 + r * 2);
   }
+  if (c.z === 'gesaet' && c.d) for (let k = 0; k < 10; k++) { g.fillStyle = 'rgba(150,240,120,0.6)'; g.fillRect(x + fester(k + 7, i) * PX, y + fester(j + 3, k) * PX, 2, 2); }   // 💚 Dünger-Körnchen
   if (c.z === 'gepfluegt' || c.z === 'gesaet') {   // Furchen (wie mit dem Pflug gezogen)
     for (let k = 1; k < PX; k += 4) { g.fillStyle = 'rgba(0,0,0,0.35)'; g.fillRect(x, y + k, PX, 1.5); g.fillStyle = 'rgba(255,220,180,0.08)'; g.fillRect(x, y + k + 2, PX, 1); }
   }
@@ -1473,6 +1475,11 @@ const FAHRZEUGE = {
     name: 'Kaltblut', emoji: '🐴', preis: 10000, farbe: 0x7a4422, maehne: 0xeee4cc, decke: 0x2f9a4a, art: 'pferd', pferd: true, groesse: 1.25, tempo: 9.7, arbeit: 1, breite: 1,
     dieselMax: 100, verbrauch: 2.5, tankMax: 0, saatMax: 0, geraete: [], motorTon: 1, kupplung: 1.6, kaltblut: true, blesse: true,
     faehigkeit: 'Riesig und superstark – das perfekte Kutschpferd! Mit Fesselbehang an den Hufen',
+  },
+  flugzeug: {
+    name: 'Sprühflugzeug', emoji: '✈️', preis: 95000, farbe: 0xf2c200, streifen: 0xc8321e, art: 'flugzeug', flieger: true, groesse: 1, tempo: 41.7, arbeit: 1, breite: 1,
+    dieselMax: 200, tankMax: 0, saatMax: 1500, geraete: [], motorTon: 2.4,
+    faehigkeit: 'FLIEGT! Sprüht Dünger (X) über deine Felder – dann wachsen sie doppelt so schnell! Am besten mit Flugplatz 🛫',
   },
   haecksler: {
     name: 'Häcksler', emoji: '🌽', preis: 160000, farbe: 0x2f9a4a, art: 'haecksler', groesse: 1, tempo: 8.3, arbeit: 1.5, breite: 1.4,
@@ -2201,11 +2208,11 @@ function neuesFahrzeug(typName, x, z, rot = 0, daten = {}) {
   const typ = FAHRZEUGE[typName];
   const g = new THREE.Group(); scene.add(g);
   const K = new THREE.Group(); K.scale.setScalar(typ.groesse); g.add(K);   // Der Körper (größer oder kleiner je nach Fahrzeug)
-  const teile = typ.pferd ? bauePferd(typ, K) : typ.art === 'drescher' ? baueDrescher(typ, K) : typ.art === 'harvester' ? baueHarvester(typ, K) : typ.art === 'haecksler' ? baueHaecksler(typ, K) : typ.art === 'lkw' ? baueLKW(typ, K) : baueTraktor(typ, K);
+  const teile = typ.flieger ? baueFlugzeug(typ, K) : typ.pferd ? bauePferd(typ, K) : typ.art === 'drescher' ? baueDrescher(typ, K) : typ.art === 'harvester' ? baueHarvester(typ, K) : typ.art === 'haecksler' ? baueHaecksler(typ, K) : typ.art === 'lkw' ? baueLKW(typ, K) : baueTraktor(typ, K);
   const fz = {
     typName, typ, g, K, ...teile, speed: 0, lenkWinkel: 0, arbeitet: false, geraete: {},
     id: daten.id || `${mp.ich}-${Date.now().toString(36)}-${Math.floor(Math.random() * 1e6)}`, fahrer: null, fahrerZeit: 0, ziel: null,
-    radius: (typ.pferd ? 1.1 : typ.art === 'drescher' ? 2.8 : typ.art === 'harvester' || typ.art === 'haecksler' ? 2.4 : typ.art === 'lkw' ? 2.6 : 1.8) * typ.groesse,
+    radius: (typ.flieger ? 3.2 : typ.pferd ? 1.1 : typ.art === 'drescher' ? 2.8 : typ.art === 'harvester' || typ.art === 'haecksler' ? 2.4 : typ.art === 'lkw' ? 2.6 : 1.8) * typ.groesse,
     werkzeug: typ.geraete.includes(daten.werkzeug) ? daten.werkzeug : typ.geraete[typ.geraete.length - 1],
     diesel: daten.diesel ?? typ.dieselMax, tank: daten.tank ?? 0, saat: daten.saat ?? typ.saatMax,
     gut: GUETER[daten.gut] ? daten.gut : 'korn', saatArt: FRUECHTE[daten.saatArt] ? daten.saatArt : 'weizen',
@@ -2219,7 +2226,7 @@ function neuesFahrzeug(typName, x, z, rot = 0, daten = {}) {
   }
   fz.schild = schild(`${typ.emoji} ${typ.name}`, '#ffffff', 5);
   if (fz.kran) kranStellen(fz, 0, 2.6, -0.2, 1);
-  fz.schild.position.y = (typ.pferd ? 3.4 : typ.art === 'drescher' ? 6.8 : typ.art === 'haecksler' ? 5.6 : typ.art === 'lkw' ? 5 : 4.2) * typ.groesse;
+  fz.schild.position.y = (typ.flieger ? 4.4 : typ.pferd ? 3.4 : typ.art === 'drescher' ? 6.8 : typ.art === 'haecksler' ? 5.6 : typ.art === 'lkw' ? 5 : 4.2) * typ.groesse;
   g.add(fz.schild);
   g.position.set(x, 0, z); g.rotation.y = rot;
   fahrzeuge.push(fz);
@@ -2623,7 +2630,7 @@ function angefahrenPruefen() {   // Fährt gerade ein Fahrzeug (von einem andere
   if (p.y > 2.5) return;
   for (const fz of fahrzeuge) {
     const v = Math.abs(fz.speed);
-    if (fz === aktiv || v < 2.5 || !(fremdGefahren(fz) || fz.helfer)) continue;
+    if (fz === aktiv || v < 2.5 || fz.hopp > 2 || !(fremdGefahren(fz) || fz.helfer)) continue;
     const dx = p.x - fz.g.position.x, dz = p.z - fz.g.position.z, d = Math.hypot(dx, dz) || 0.01;
     if (d > fz.radius + 0.6) continue;
     const vor = Math.sign(fz.speed), fx = -Math.sin(fz.g.rotation.y) * vor, fzz = -Math.cos(fz.g.rotation.y) * vor;
@@ -2904,6 +2911,21 @@ function baueGebaeudeMesh(art) {
       const kissen = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.08, 16), mat(0xd85a8a)); kissen.position.y = 0.06; g.add(kissen);
       kasten(g, 0.7, 0.05, 0.2, 0.3, 0.08, 0.3, 0x4a8fd8);                            // Napf
     }
+  } else if (art === 'flugplatz') {   // 🛫 Flugplatz: 70 m Graspiste mit weißen Streifen, Hangar mit rundem Dach, Windsack
+    const L = 70;
+    kasten(g, 0, 0.04, 0, 10, 0.06, L, mat(0x8fbf5a, { roughness: 1 }), false);                        // Piste (kurz gemähtes Gras)
+    for (let z = -L / 2 + 5; z < L / 2 - 4; z += 7) kasten(g, 0, 0.08, z, 0.5, 0.04, 3.5, mat(0xf2f2f2), false);   // Mittellinie
+    for (const sz of [-1, 1]) for (let x = -3.5; x <= 3.5; x += 1.4) kasten(g, x, 0.08, sz * (L / 2 - 2), 0.7, 0.04, 2.5, mat(0xf2f2f2), false);   // Streifen am Anfang und Ende
+    for (const sx of [-1, 1]) for (let z = -L / 2; z <= L / 2; z += 10) kasten(g, sx * 5.4, 0.2, z, 0.3, 0.4, 0.3, mat(0xff8a1e, { emissive: 0xff6a00, emissiveIntensity: 0.4 }), false);   // Pistenlampen
+    const hallenMat = mat(0xb5b9bf, { metalness: 0.5, roughness: 0.45, side: THREE.DoubleSide });
+    const halle = new THREE.Mesh(new THREE.CylinderGeometry(5, 5, 11, 20, 1, true, -Math.PI / 2, Math.PI), hallenMat);   // Hangar: halbe Röhre
+    halle.rotation.x = -Math.PI / 2; halle.position.set(13, 0, 6); halle.castShadow = true; g.add(halle);
+    kasten(g, 13, 2.5, 0.5, 10, 5, 0.2, hallenMat);                                                      // Rückwand
+    kasten(g, 13, 0.03, 6, 10, 0.05, 11, mat(0x9a968e), false);                                          // Betonboden
+    const mast = kasten(g, -7, 3, -20, 0.12, 6, 0.12, mat(0xf2f2f2));
+    const sack = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.15, 2, 10, 1, true), mat(0xff6a1e, { side: THREE.DoubleSide }));   // Windsack (orange)
+    sack.rotation.z = Math.PI / 2 - 0.25; sack.position.set(-6, 5.8, -20); g.add(sack);
+    const sch = schild('🛫 Flugplatz · T = Sprit + Dünger', '#ffd166', 7); sch.position.set(13, 6.8, 11); g.add(sch);
   } else if (art === 'pferdestall') {   // 🏇 Pferdestall: drei Boxen mit halben Türen, Satteldach, Heu und Wassertrog
     const wand = new THREE.MeshStandardMaterial({ map: bretterTextur('#8a5a32'), roughness: 0.95 }), dunkel = mat(0x4a3018), rot = mat(0xa8322a);
     kasten(g, 0, 1.5, -2.6, 9.6, 3, 0.25, wand);                                    // Rückwand
@@ -3058,6 +3080,7 @@ function gebaeudeHinzu(art, x, z, rot, inhalt = 0, daten = null) {
   if (GEBAEUDE_ARTEN[art].holz) waldPlotEinrichten(b);
   if (art === 'fahrsilo') fahrsiloEinrichten(b);
   if (art === 'garage3') garageEinrichten(b);
+  if (art === 'flugplatz') { b.h.r = -100; for (let d = -32; d <= 32; d += 8) grasWeg(x + Math.sin(rot) * d, z + Math.cos(rot) * d, 5.5); }   // Auf der Piste stößt man nirgends an
   if (art === 'bienenstock') bienenEinrichten(b);
   if (GEBAEUDE_ARTEN[art].haustier) { b.h.r = 0.5; b.tier = haustierNeu(GEBAEUDE_ARTEN[art].haustier, x, z, rot, null); b.extra.push(b.tier.g, b.tier.schild); }
   if (art === 'werkbank') { b.werkbank = true; b.schild = schild('🛠️ Werkbank · P', '#ffd166', 5); b.schild.position.set(x, 2.9, z); scene.add(b.schild); b.extra.push(b.schild); }
@@ -4539,11 +4562,11 @@ function updateHUD() {
   if (fz) {
     const G = GERAETE[fz.werkzeug];
     $('fahrzeug').textContent = `${fz.typ.emoji} ${fz.typ.name}${aktiv ? '' : ' (geparkt)'}`;
-    $('geraet').textContent = G ? `${G.emoji} ${G.name}` : fz.typ.pferd ? `🏇 ${GANGARTEN[gangart(fz)] ? { schritt: 'Schritt', trab: 'Trab', galopp: 'Galopp' }[gangart(fz)] : ''}` : fz.mulde ? '🚚 Kippmulde (20 t)' : '🦾 Kran mit Fällkopf';
+    $('geraet').textContent = G ? `${G.emoji} ${G.name}` : fz.typ.flieger ? (flugHoehe(fz) > 0 ? `✈️ Höhe ${Math.round(flugHoehe(fz))} m` : '✈️ Am Boden') : fz.typ.pferd ? `🏇 ${GANGARTEN[gangart(fz)] ? { schritt: 'Schritt', trab: 'Trab', galopp: 'Galopp' }[gangart(fz)] : ''}` : fz.mulde ? '🚚 Kippmulde (20 t)' : '🦾 Kran mit Fällkopf';
     $('tempo').textContent = Math.round(Math.abs(fz.speed) * 3.6);
     balken('diesel', fz.diesel, fz.typ.dieselMax, fz.typ.pferd ? `🥕 Ausdauer ${Math.round(fz.diesel)} %` : fz.typ.elektro ? `⚡ ${Math.round(fz.diesel)} % Akku${tagHell > 0.5 ? ' ☀️ lädt' : ''}` : `${Math.round(fz.diesel)} Liter`);
     $('diesel').style.background = fz.diesel < fz.typ.dieselMax * 0.15 ? '#ff6b6b' : '#5aa0e0';
-    balken('saat', fz.saat, fz.typ.saatMax, fz.typ.saatMax ? `${(FRUECHTE[fz.saatArt] || FRUECHTE.weizen).emoji} ${kg(fz.saat)}` : '– (kann nicht säen)');
+    balken('saat', fz.saat, fz.typ.saatMax, fz.typ.flieger ? `💚 Dünger ${Math.round(fz.saat)} L` : fz.typ.saatMax ? `${(FRUECHTE[fz.saatArt] || FRUECHTE.weizen).emoji} ${kg(fz.saat)}` : '– (kann nicht säen)');
     balken('tank', kornDrin(fz), kornPlatz(fz), kornPlatz(fz) ? `${gutText(fz)}${kornAnh(fz) ? ` (mit ${fz.anh.typ.name})` : ''}` : fz.typ.art === 'haecksler' ? '– Anhänger ankuppeln (H)!' : '– (kein Korntank)');
     $('tank').style.background = '#' + (GUETER[gutVon(fz)] || GUETER.korn).farbe.toString(16).padStart(6, '0');
   }
@@ -4582,7 +4605,7 @@ function bearbeite(fz, x, z) {
   } else if (fz.werkzeug === 'saat') {
     if (c.z === 'gepfluegt') {
       if (fz.saat < SAAT_PRO_ZELLE) { meldungSelten('🌱 Die Saat ist leer! Fahr zum Landhandel 🏪 – G = Getreide, Y = Saatgut-Laden.'); return; }
-      fz.saat -= SAAT_PRO_ZELLE; c.z = 'gesaet'; c.w = 0;
+      fz.saat -= SAAT_PRO_ZELLE; c.z = 'gesaet'; c.w = 0; delete c.d;
       if (FRUECHTE[fz.saatArt] && fz.saatArt !== 'weizen') c.a = fz.saatArt; else delete c.a;
       malBoden(f, i, j); mpZelle(f, i, j);
     } else if (c.z === 'wiese' || c.z === 'stoppeln') meldungSelten('🟫 Erst pflügen (Taste 1), dann säen!');
@@ -4735,7 +4758,7 @@ function wachsen(dt) {
     for (let j = 0; j < f.nz; j++) for (let i = 0; i < f.nx; i++) {
       const c = f.zellen[j * f.nx + i];
       if (c.z !== 'gesaet' || c.w >= 1) continue;
-      c.w = Math.min(1, c.w + 0.5 * jahreszeit().wachsen * wetterWachsen() / frucht(c).zeit);   // Bei Regen wächst alles schneller!
+      c.w = Math.min(1, c.w + 0.5 * jahreszeit().wachsen * wetterWachsen() * (c.d ? DUENGER_WACHSEN : 1) / frucht(c).zeit);   // Bei Regen wächst alles schneller!
       malZelle(f, i, j);
     }
   }
@@ -4775,7 +4798,7 @@ function verkaufen() {
 function saatKaufen(art = 'weizen') {   // G = Getreide-Saat, Y = Mais-Saat
   if (brauchtFahrzeug('Saat zu laden')) return;
   if (!imLaden()) { meldung('🏪 Fahr auf den gelben Platz beim Landhandel!'); sound.nein(); return; }
-  if (!aktiv.typ.saatMax) { meldung(`🌱 Der ${aktiv.typ.name} kann nicht säen!`); sound.nein(); return; }
+  if (!aktiv.typ.saatMax || aktiv.typ.flieger) { meldung(aktiv.typ.flieger ? '✈️ Das Flugzeug sprüht Dünger, keine Saat! T = Sprit + Dünger tanken' : `🌱 Der ${aktiv.typ.name} kann nicht säen!`); sound.nein(); return; }
   const F = FRUECHTE[art] || FRUECHTE.weizen, preis = F.saatPreis, name = `${F.emoji} ${F.name}-Saat`;
   let rueck = 0;
   if (aktiv.saatArt !== art) {   // Andere Saat? Die alte gibst du zurück und bekommst das Geld wieder
@@ -4813,6 +4836,7 @@ function anHofTankstelle() { return !!aktiv && Math.hypot(aktiv.g.position.x - T
 function tanken() {
   if (!aktiv) { saegeTanken(); return; }   // Zu Fuß: die Motorsäge tanken
   if (aktiv.typ.pferd) { pferdFuettern(); return; }   // 🐴 Pferd füttern
+  if (aktiv.typ.flieger) { flugzeugTanken(); return; }   // ✈️ Sprit + Dünger
   if (!imLaden() && !anHofTankstelle()) { meldung('⛽ Tanken kannst du beim Landhandel 🏪 oder an der Hof-Tankstelle in der Scheune 🏚️!'); sound.nein(); return; }
   const E = aktiv.typ.elektro, menge = aktiv.typ.dieselMax - aktiv.diesel, kosten = Math.round(menge * (E ? 0.25 : DIESEL_PREIS));
   if (menge < 1) { meldung(E ? '🔋 Der Akku ist schon voll!' : '⛽ Der Tank ist schon voll!'); return; }
@@ -5193,7 +5217,7 @@ function haendlerZeigen(an) {
     const zeile = document.createElement('div');
     zeile.className = 'angebot';
     zeile.innerHTML = `<b>${typ.emoji} ${typ.name}</b> – ${euro(typ.preis)}${anzahl ? ` <span class="klein">(du hast ${anzahl})</span>` : ''}<br>
-      <span class="klein">⭐ ${typ.faehigkeit}<br>🏁 ${Math.round(typ.tempo * 3.6)} km/h${typ.tankMax ? ` · 🌾 Tank ${kg(typ.tankMax)}` : ''} · ${typ.pferd ? `🥕 Ausdauer ${typ.verbrauch < 2 ? '⭐⭐⭐' : typ.verbrauch < 3 ? '⭐⭐' : '⭐'}` : typ.elektro ? '⚡ Akku mit Solardach' : `⛽ ${typ.dieselMax} l`}</span><br>`;
+      <span class="klein">⭐ ${typ.faehigkeit}<br>🏁 ${Math.round(typ.tempo * 3.6)} km/h${typ.tankMax ? ` · 🌾 Tank ${kg(typ.tankMax)}` : ''} · ${typ.flieger ? `💚 Dünger ${typ.saatMax} L · ⛽ ${typ.dieselMax} l` : typ.pferd ? `🥕 Ausdauer ${typ.verbrauch < 2 ? '⭐⭐⭐' : typ.verbrauch < 3 ? '⭐⭐' : '⭐'}` : typ.elektro ? '⚡ Akku mit Solardach' : `⛽ ${typ.dieselMax} l`}</span><br>`;
     const knopf = document.createElement('button');
     knopf.textContent = money >= typ.preis ? '🛒 Kaufen' : '💸 Zu teuer';
     knopf.disabled = money < typ.preis;
@@ -5218,6 +5242,16 @@ function haendlerZeigen(an) {
 function fahrzeugKaufen(name) {
   const typ = FAHRZEUGE[name];
   if (money < typ.preis) return;
+  if (typ.flieger) for (const b of flugplaetze()) {   // ✈️ Flugzeuge kommen an den Anfang der Piste
+    const x = b.x + Math.sin(b.rot) * 28, z = b.z + Math.cos(b.rot) * 28;
+    if (kollidiert(x, z, 3)) continue;
+    money -= typ.preis;
+    const fz = neuesFahrzeug(name, x, z, b.rot);
+    mpEvent({ t: 'neuesFz', id: fz.id, typ: name, x, z, r: b.rot });
+    meldung(`🎉 Dein ${typ.emoji} ${typ.name} steht am Anfang der Piste! E = einsteigen, W = Gas, Leertaste = abheben!`, 5);
+    sound.kaufen(); haendlerZeigen(true); speichern();
+    return;
+  }
   if (typ.pferd) for (const b of pferdestaelle()) for (let k = 0; k < 12; k++) {   // 🐴 Pferde kommen zum Pferdestall
     const w = b.rot + Math.PI / 2 + (k - 5.5) * 0.28, x = b.x + Math.sin(b.rot) * 9 + Math.cos(w) * (k % 2 ? 3 : 0), z = b.z + Math.cos(b.rot) * 9 - Math.sin(w) * (k % 2 ? 3 : 0) + (k - 5.5) * 0.5;
     if (kollidiert(x, z, 1.5)) continue;
@@ -5305,6 +5339,7 @@ function aussteigen() {
   if (mp.aktiv) mpFzSenden(fz, null);   // Allen sagen: Das Fahrzeug ist wieder frei
   blickHoch = 0;
   if (fz.typ.pferd) { gliederGerade(farmer); fz.hopp = 0; pferdSchnauben(); } else sound.tuer();
+  if (fz.flug) { fz.flug.hoehe = 0; fz.flug.vy = 0; fz.hopp = 0; fz.K.rotation.set(0, 0, 0); fz.arbeitet = false; }
 }
 function naechstesFahrzeug() {
   let bestes = null, bestD = Infinity;
@@ -5319,9 +5354,12 @@ function naechstesFahrzeug() {
 const ZUSTAND_KURZ = { wiese: 'w', stoppeln: 's', gepfluegt: 'p', gesaet: 'g' };
 const ZUSTAND_LANG = { w: 'wiese', s: 'stoppeln', p: 'gepfluegt', g: 'gesaet', h: 'stoppeln' };   // h = Stoppeln mit Stroh
 for (const F of Object.values(FRUECHTE)) ZUSTAND_LANG[F.code] = 'gesaet';   // m = Mais, k = Kartoffeln, r = Rüben …
-const zellCode = c => (c.z === 'gesaet' && FRUECHTE[c.a] ? FRUECHTE[c.a].code : c.z === 'stoppeln' && c.stroh ? 'h' : ZUSTAND_KURZ[c.z]) + (c.z === 'gesaet' ? Math.round(c.w * 100) : '');
+const zellCode = c => (c.z === 'gesaet' && FRUECHTE[c.a] ? FRUECHTE[c.a].code : c.z === 'stoppeln' && c.stroh ? 'h' : ZUSTAND_KURZ[c.z]) + (c.z === 'gesaet' ? Math.round(c.w * 100) + (c.d ? 'd' : '') : '');   // d = gedüngt
 const zelleAusCode = code => {
+  const duenger = code.endsWith('d');
+  if (duenger) code = code.slice(0, -1);
   const z = ZUSTAND_LANG[code[0]] || 'wiese', c = { z, w: z === 'gesaet' ? Number(code.slice(1)) / 100 : 0 };
+  if (duenger && z === 'gesaet') c.d = 1;
   const art = Object.keys(FRUECHTE).find(k => k !== 'weizen' && FRUECHTE[k].code === code[0]);
   if (art) c.a = art;
   if (code[0] === 'h') c.stroh = true;
@@ -5496,7 +5534,8 @@ document.addEventListener('keydown', e => {
   if (ragdoll && !['f', 'm', 'j', 'i', 'c', 'tab', 'escape'].includes(k)) return;   // Beim Durch-die-Luft-Fliegen kannst du nichts machen!
   if (mitfahrt && !['e', 'f', 'm', 'j', 'i', 'c', 'tab', 'escape'].includes(k)) { if (k.length === 1) meldungSelten('🪑 Du bist Beifahrer – nur der Fahrer kann fahren. E = aussteigen'); return; }
   if (k === 'e') {
-    if (aktiv) aussteigen();
+    if (aktiv && flugHoehe(aktiv) > 0) { meldung('🪂 Nicht in der Luft aussteigen! Erst landen (Shift = sinken).'); sound.nein(); }
+    else if (aktiv) aussteigen();
     else if (mitfahrt) beifahrerAus();
     else {
       const fz = naechstesFahrzeug();
@@ -5838,6 +5877,167 @@ function pferdHinweis() {
 }
 
 // =====================================================================
+// ===== ✈️ Sprühflugzeug: über die Felder fliegen und Dünger sprühen – dann wachsen sie doppelt so schnell! =====
+// =====================================================================
+const ABHEBE_TEMPO = 18;          // Ab so viel Tempo (m/s, = 65 km/h) kann das Flugzeug abheben
+const FLUG_MAX_HOEHE = 90;        // Höher geht's nicht
+const STEIG_TEMPO = 7;            // So schnell steigt/sinkt es (m/s)
+const SPRUEH_HOEHE = 20;          // Nur unter dieser Höhe kommt der Dünger unten an
+const SPRUEH_BREITE = 14;         // So breit sprüht der Balken unter den Flügeln (Meter)
+const DUENGER_VERBRAUCH = 18;     // So viele Liter Dünger pro Sekunde
+const DUENGER_PREIS = 0.6;        // Dünger kostet so viel pro Liter
+const DUENGER_WACHSEN = 2;        // Gedüngte Felder wachsen so viel mal schneller
+const HARTE_LANDUNG = 5;          // Schneller als so (m/s nach unten) aufsetzen = Rumms!
+
+function baueFlugzeug(typ, K) {
+  const lack = mat(typ.farbe, { roughness: 0.45, metalness: 0.25 }), streifen = mat(typ.streifen, { roughness: 0.5 }), dunkel = mat(0x2a2a2a, { roughness: 0.6 });
+  const metall = mat(0xb5b9bf, { metalness: 0.7, roughness: 0.3 });
+  const teil = (geo, m, x, y, z) => { const t = new THREE.Mesh(geo, m); t.position.set(x, y, z); t.castShadow = true; K.add(t); return t; };
+  // Rumpf: vorne dick (Motor), hinten spitz (Heck)
+  const rumpf = teil(new THREE.CapsuleGeometry(0.62, 4.6, 6, 14), lack, 0, 1.6, -0.6); rumpf.rotation.x = Math.PI / 2; rumpf.scale.set(0.9, 1, 1.05);
+  const heck = teil(new THREE.ConeGeometry(0.58, 3.2, 14), lack, 0, 1.72, 3.4); heck.rotation.x = Math.PI / 2; heck.scale.set(0.9, 1, 0.8);
+  teil(new THREE.BoxGeometry(0.06, 0.16, 7.5), streifen, 0.57, 1.6, 0.2); teil(new THREE.BoxGeometry(0.06, 0.16, 7.5), streifen, -0.57, 1.6, 0.2);   // Zierstreifen
+  const haube = teil(new THREE.CylinderGeometry(0.62, 0.7, 1.4, 14), dunkel, 0, 1.6, -3.55); haube.rotation.x = Math.PI / 2;   // Motorhaube
+  const spinner = teil(new THREE.ConeGeometry(0.26, 0.55, 12), streifen, 0, 1.6, -4.5); spinner.rotation.x = -Math.PI / 2;
+  for (const s of [-1, 1]) { const a = teil(new THREE.CylinderGeometry(0.07, 0.07, 0.7, 6), metall, s * 0.5, 1.15, -3.0); a.rotation.x = Math.PI / 2 + 0.3; }   // Auspuffrohre
+  // Propeller (dreht sich!)
+  const propeller = new THREE.Group(); propeller.position.set(0, 1.6, -4.42); K.add(propeller);
+  for (let k = 0; k < 3; k++) { const b = new THREE.Mesh(new THREE.BoxGeometry(0.2, 1.35, 0.05).translate(0, 0.72, 0), dunkel); b.rotation.z = k * Math.PI * 2 / 3; b.castShadow = true; propeller.add(b); }
+  // Dünger-Tank vor dem Cockpit, Cockpit mit Glaskuppel
+  teil(new THREE.BoxGeometry(1.05, 0.55, 1.4), lack, 0, 2.25, -2.15);
+  teil(new THREE.CylinderGeometry(0.2, 0.2, 0.15, 10), dunkel, 0, 2.58, -2.15);   // Einfüll-Deckel
+  const kuppel = teil(new THREE.SphereGeometry(0.62, 14, 10, 0, Math.PI * 2, 0, Math.PI / 2), glasMat, 0, 2.08, -0.75); kuppel.scale.set(0.95, 0.95, 1.6);
+  teil(new THREE.BoxGeometry(0.5, 0.1, 0.5), dunkel, 0, 1.92, -0.6);   // Sitz
+  // Flügel (leicht nach oben geknickt), rot-weiße Spitzen
+  for (const s of [-1, 1]) {
+    const f = teil(new THREE.BoxGeometry(7, 0.16, 2.0), lack, s * 3.55, 1.08, -0.9); f.rotation.z = s * 0.06;
+    const sp = teil(new THREE.BoxGeometry(0.5, 0.17, 2.0), streifen, s * 6.85, 1.08 + 0.06 * 6.85, -0.9); sp.rotation.z = s * 0.06;
+    const strebe = teil(new THREE.BoxGeometry(0.08, 1.0, 0.08), metall, s * 2.4, 1.6, -0.9); strebe.rotation.z = s * 0.7;   // Flügelstreben
+    teil(new THREE.BoxGeometry(0.06, 0.5, 0.06), dunkel, s * 1.5, 0.75, -1.25);   // Fahrwerk-Bein
+  }
+  // Sprühbalken mit Düsen unter der Hinterkante
+  const balkenRohr = teil(new THREE.CylinderGeometry(0.05, 0.05, SPRUEH_BREITE - 1.5, 6), metall, 0, 0.88, 0.15); balkenRohr.rotation.z = Math.PI / 2;
+  for (let x = -6; x <= 6; x += 0.8) teil(new THREE.CylinderGeometry(0.03, 0.02, 0.14, 5), dunkel, x, 0.8, 0.15);
+  // Leitwerk hinten
+  teil(new THREE.BoxGeometry(0.1, 1.6, 1.3), lack, 0, 2.55, 4.6);
+  teil(new THREE.BoxGeometry(0.11, 0.6, 1.0), streifen, 0, 3.05, 4.75);
+  teil(new THREE.BoxGeometry(4.0, 0.1, 1.05), lack, 0, 1.85, 4.75);
+  const raeder = [baueRad(K, -1.5, 0.42, -1.25, 0.42, 0.22, 0, dunkel), baueRad(K, 1.5, 0.42, -1.25, 0.42, 0.22, 0, dunkel), baueRad(K, 0, 0.2, 4.6, 0.2, 0.1, 1, dunkel)];
+  return { raeder, radstand: 5.8, auspuff: [0.5, 1.1, -2.7], sitz: [0, 2.6, -0.55], propeller, flug: { hoehe: 0, vy: 0, roll: 0, nick: 0 } };
+}
+
+const flugplaetze = () => gebaute.filter(b => b.art === 'flugplatz');
+const amFlugplatz = fz => flugplaetze().some(b => Math.hypot(fz.g.position.x - b.x, fz.g.position.z - b.z) < 32);
+const flugHoehe = fz => fz.flug ? fz.flug.hoehe : 0;
+
+function fliegen(fz, dt) {
+  const typ = fz.typ, F = fz.flug;
+  const gas = keys.w || keys.arrowup, bremse = keys.s || keys.arrowdown;
+  const inLuft = F.hoehe > 0;
+  const sprit = fz.diesel > 0;
+  if (!sprit) meldungSelten(inLuft ? '⛽ Kein Sprit mehr! Der Motor ist aus – gleite vorsichtig zum Boden (Shift)!' : '⛽ Kein Sprit! Rolle zum Flugplatz oder Landhandel und tank mit T.');
+  // Gas geben und bremsen
+  if (gas && sprit) fz.speed = Math.min(typ.tempo, fz.speed + 7 * dt);
+  else if (bremse) fz.speed = Math.max(inLuft ? 0 : -2, fz.speed - (inLuft ? 6 : 10) * dt);
+  else if (!inLuft) fz.speed *= Math.pow(0.6, dt);   // Am Boden rollt es aus
+  else if (!sprit) fz.speed = Math.max(0, fz.speed - 1.5 * dt);
+  fz.diesel = Math.max(0, fz.diesel - dt * (0.06 + Math.max(0, fz.speed) * 0.012));
+  // Lenken: in der Luft legt sich das Flugzeug in die Kurve, am Boden lenkt das Spornrad
+  const lenkZiel = ((keys.a || keys.arrowleft) ? 1 : 0) - ((keys.d || keys.arrowright) ? 1 : 0);
+  fz.lenkWinkel += (lenkZiel * 0.4 - fz.lenkWinkel) * Math.min(1, dt * 5);
+  if (inLuft) { F.roll += (lenkZiel * 0.55 - F.roll) * Math.min(1, dt * 3); fz.g.rotation.y += F.roll * 1.1 * dt; }
+  else { F.roll *= Math.pow(0.01, dt); fz.g.rotation.y += lenkZiel * Math.min(1, Math.abs(fz.speed) / 4) * 1.1 * Math.sign(fz.speed || 1) * dt; }
+  // Steigen (Leertaste) und Sinken (Shift) – steigen geht nur, wenn das Flugzeug schnell genug ist
+  const schnellGenug = fz.speed >= ABHEBE_TEMPO;
+  let vyZiel = 0;
+  if (keys[' '] && schnellGenug) vyZiel = STEIG_TEMPO;
+  else if (keys.shift) vyZiel = -STEIG_TEMPO;
+  if (inLuft && !schnellGenug) { vyZiel = Math.min(vyZiel, -4); meldungSelten('⚠️ Zu langsam! Gib Gas (W), sonst sinkst du!'); }
+  if (!inLuft && keys[' '] && !schnellGenug && gas) meldungSelten(`🛫 Noch zu langsam zum Abheben – erst ${Math.round(ABHEBE_TEMPO * 3.6)} km/h!`);
+  F.vy += (vyZiel - F.vy) * Math.min(1, dt * 2.5);
+  if (!inLuft && F.vy <= 0) F.vy = 0;
+  if (inLuft && F.hoehe < 4 && F.vy < -2) F.vy += (-2 - F.vy) * Math.min(1, dt * 8);   // 🛬 Landehilfe: kurz über dem Boden sinkt es ganz sanft
+  F.hoehe = Math.min(FLUG_MAX_HOEHE, F.hoehe + F.vy * dt);
+  if (inLuft && F.hoehe <= 0) {   // Aufsetzen!
+    if (F.vy < -HARTE_LANDUNG) { meldung('💥 Rumms! Harte Landung! Sink nur langsam (Shift kurz antippen) – und lande auf einer Wiese oder der Landebahn.', 4); sound.rumms(); fz.speed *= 0.4; for (let k = 0; k < 10; k++) staub(fz.g.position.x + zufall(-3, 3), fz.g.position.z + zufall(-3, 3), 0xb8a37a, 0.3, 1, 2); }
+    else { meldung('🛬 Sanft gelandet! Super gemacht, Pilot! 👨‍✈️', 3); sound.klick(); }
+    F.hoehe = 0; F.vy = 0;
+  }
+  if (!inLuft && F.hoehe > 0) meldung('🛫 Abgehoben! Leertaste = steigen · Shift = sinken · A/D = Kurve · X halten = Dünger sprühen', 4);
+  fz.hopp = F.hoehe;   // (So kommt die Höhe aufs Flugzeug – wie beim Springen vom Monster-Traktor)
+  F.nick += (-F.vy * 0.04 - F.nick) * Math.min(1, dt * 4);
+  fz.K.rotation.set(F.nick, 0, F.roll);
+  // Bewegen: in der Luft stößt man nirgends an (außer am Ende der Welt)
+  const alt = fz.g.position.clone();
+  fz.g.translateZ(-fz.speed * dt);
+  if (F.hoehe > 1.5) {
+    const p = fz.g.position;
+    if (Math.abs(p.x) > 185 || Math.abs(p.z) > 185) { p.x = begrenzt(p.x, -185, 185); p.z = begrenzt(p.z, -185, 185); meldungSelten('🌍 Hier ist das Ende der Welt – dreh um (A oder D)!'); }
+  } else if (kollidiert(fz.g.position.x, fz.g.position.z, fz.radius, fz) && !kollidiert(alt.x, alt.z, fz.radius, fz)) {
+    fz.g.position.copy(alt);
+    if (Math.abs(fz.speed) > 4) { sound.rumms(); meldungSelten('💥 Rumms! Pass mit den Flügeln auf!'); }
+    fz.speed = -fz.speed * 0.2;
+  }
+  for (const r of fz.raeder) if (!inLuft) r.rad.rotation.x -= fz.speed * dt / r.r;
+  // Dünger sprühen (X gedrückt halten)
+  fz.arbeitet = !!keys.x && fz.saat > 0;
+  if (keys.x && fz.saat <= 0) meldungSelten('💚 Der Dünger ist leer! Lande beim Flugplatz 🛫 (oder beim Landhandel) und drück T.');
+  if (fz.arbeitet) duengerSpruehen(fz, dt, true);
+}
+function duengerSpruehen(fz, dt, ich) {   // Sprühnebel zeichnen – und (bei dir) die Felder darunter düngen
+  const F = fz.flug;
+  fz.g.updateMatrixWorld();
+  const rx = Math.cos(fz.g.rotation.y), rz = -Math.sin(fz.g.rotation.y);   // Richtung "rechts" vom Flugzeug
+  for (let k = 0; k < 2; k++) {   // Sprühnebel
+    const o = zufall(-SPRUEH_BREITE / 2, SPRUEH_BREITE / 2), y = zufall(0.2, Math.max(0.5, F.hoehe));
+    tmp.set(o, 0, 1.5).applyMatrix4(fz.g.matrixWorld);
+    staub(tmp.x, tmp.z, 0xc8f0b0, y, -0.5, 1.6);
+  }
+  if (!ich) return;
+  fz.saat = Math.max(0, fz.saat - DUENGER_VERBRAUCH * dt);
+  if (F.hoehe > SPRUEH_HOEHE) { meldungSelten(`⬇️ Zu hoch! Der Dünger verweht – flieg tiefer als ${SPRUEH_HOEHE} m (Shift)!`); return; }
+  let neu = 0;
+  for (let o = -SPRUEH_BREITE / 2; o <= SPRUEH_BREITE / 2; o += 1.2) {
+    const x = fz.g.position.x + rx * o, z = fz.g.position.z + rz * o, f = feldBei(x, z);
+    if (!f || !f.gekauft) continue;
+    const i = Math.floor((x - f.x0) / ZELLE), j = Math.floor((z - f.z0) / ZELLE);
+    if (i < 0 || j < 0 || i >= f.nx || j >= f.nz) continue;
+    const c = f.zellen[j * f.nx + i];
+    if (c.z !== 'gesaet' || c.w >= 1 || c.d) continue;
+    c.d = 1; neu++;
+    malBoden(f, i, j); mpZelle(f, i, j);
+  }
+  if (neu) { fz.gedungt = (fz.gedungt || 0) + neu; meldungSelten(`💚 Gedüngt! Die Pflanzen wachsen jetzt ${DUENGER_WACHSEN}× so schnell 🌱🌱`); }
+}
+function flugzeugTanken() {   // T: Sprit und Dünger auffüllen (beim Flugplatz, Landhandel oder an der Hof-Tankstelle)
+  const fz = aktiv;
+  if (flugHoehe(fz) > 0) { meldung('✈️ Erst landen, dann tanken!'); sound.nein(); return; }
+  if (!amFlugplatz(fz) && !imLaden() && !anHofTankstelle()) { meldung('⛽ Sprit und 💚 Dünger gibt es beim Flugplatz 🛫, beim Landhandel 🏪 oder an der Hof-Tankstelle!', 4); sound.nein(); return; }
+  const sprit = fz.typ.dieselMax - fz.diesel, duenger = fz.typ.saatMax - fz.saat;
+  const kosten = Math.round(sprit * DIESEL_PREIS + duenger * DUENGER_PREIS);
+  if (sprit < 1 && duenger < 1) { meldung('✈️ Sprit und Dünger sind schon voll!'); return; }
+  if (money < kosten) { meldung(`💸 Nicht genug Geld! (${euro(kosten)})`); sound.nein(); return; }
+  money -= kosten; fz.diesel = fz.typ.dieselMax; fz.saat = fz.typ.saatMax;
+  meldung(`⛽ ${Math.round(sprit)} Liter Sprit + 💚 ${Math.round(duenger)} Liter Dünger für ${euro(kosten)}!`, 3.5);
+  sound.kasse(); speichern();
+}
+function flugHinweis() {
+  const fz = aktiv, h = flugHoehe(fz);
+  if (h <= 0) return `✈️ Am Boden · W = Gas · A/D = lenken · ab ${Math.round(ABHEBE_TEMPO * 3.6)} km/h: Leertaste = abheben${amFlugplatz(fz) || imLaden() || anHofTankstelle() ? ' · T = Sprit + Dünger tanken' : ''}`;
+  return `✈️ Höhe ${Math.round(h)} m · Leertaste = steigen · Shift = sinken · A/D = Kurve · X halten = 💚 Dünger sprühen${h > SPRUEH_HOEHE ? ` (erst unter ${SPRUEH_HOEHE} m!)` : ''} · 💚 ${Math.round(fz.saat)} L`;
+}
+function flugzeugUpdate(fz, dt) {   // Für alle Flugzeuge: Propeller drehen, Sprühnebel bei Freunden zeigen
+  const an = (fz === aktiv || fremdGefahren(fz)) && fz.diesel > 0;
+  fz.propeller.rotation.z += (an ? 25 + Math.abs(fz.speed) * 1.5 : 0) * dt;
+  if (fz !== aktiv && fremdGefahren(fz)) {
+    if (fz.ziel && typeof fz.ziel.h === 'number') { fz.flug.hoehe = fz.ziel.h; fz.hopp = fz.ziel.h; fz.K.rotation.set(0, 0, fz.ziel.ro || 0); }
+    if (fz.arbeitet) duengerSpruehen(fz, dt, false);
+  } else if (fz !== aktiv && fz.flug.hoehe > 0) {   // Niemand fliegt es mehr (Freund weg?) – sanft runter
+    fz.flug.hoehe = Math.max(0, fz.flug.hoehe - dt * 5); fz.hopp = fz.flug.hoehe; fz.K.rotation.set(0, 0, 0);
+  }
+}
+
+// =====================================================================
 // ===== Multiplayer (mit PeerJS – wie bei ARAG) =====
 // =====================================================================
 // Einer macht einen Raum auf (der Gastgeber). SEIN Hof wird gespielt, alle helfen zusammen und teilen das Geld.
@@ -5894,7 +6094,7 @@ function mpEvent(n) {   // Etwas an alle schicken (Gast: an den Gastgeber, der l
 function mpZelle(f, i, j) { if (mp.aktiv) mpEvent({ t: 'zelle', f: f.nr, i, j, c: zellCode(f.zellen[j * f.nx + i]) }); }
 function mpFzSenden(fz, fahrer) {
   mpEvent({ t: 'fz', id: fz.id, fa: fahrer, x: r2(fz.g.position.x), z: r2(fz.g.position.z), r: r2(fz.g.rotation.y), sp: r2(fz.speed), lw: r2(fz.lenkWinkel),
-    wz: fz.werkzeug, ab: fz.arbeitet, di: Math.round(fz.diesel), ta: fz.tank, sa: fz.saat, an: fz.anh ? fz.anh.id : null, ai: fz.anh ? fz.anh.inhalt : 0, gu: fz.gut, agu: fz.anh ? fz.anh.gut : null, sart: fz.saatArt });
+    wz: fz.werkzeug, ab: fz.arbeitet, di: Math.round(fz.diesel), ta: fz.tank, sa: fz.saat, an: fz.anh ? fz.anh.id : null, ai: fz.anh ? fz.anh.inhalt : 0, gu: fz.gut, agu: fz.anh ? fz.anh.gut : null, sart: fz.saatArt, ...(fz.flug ? { h: r2(fz.flug.hoehe), ro: r2(fz.flug.roll) } : {}) });
 }
 function mpSpielerNeu(id, nr) {
   const info = MP_BAUERN[nr] || MP_BAUERN[0];
@@ -6346,7 +6546,7 @@ const uhrText = () => `${String(Math.floor(tageszeit)).padStart(2, '0')}:${Strin
 let schlaeft = false;
 function zeitVorspulen(sek) {
   for (const f of felder) {
-    for (const c of f.zellen) if (c.z === 'gesaet' && c.w < 1) c.w = Math.min(1, c.w + sek * jahreszeit().wachsen / frucht(c).zeit);
+    for (const c of f.zellen) if (c.z === 'gesaet' && c.w < 1) c.w = Math.min(1, c.w + sek * jahreszeit().wachsen * (c.d ? DUENGER_WACHSEN : 1) / frucht(c).zeit);
     malFeld(f);
   }
   for (const b of gebaute) {
@@ -6710,7 +6910,7 @@ function animate() {
   spielZeit += dt;
 
   if (aktiv) {
-    if (aktiv.typ.pferd) reiten(aktiv, dt); else fahren(aktiv, dt);   // 🐴 oder 🚜
+    if (aktiv.typ.pferd) reiten(aktiv, dt); else if (aktiv.typ.flieger) fliegen(aktiv, dt); else fahren(aktiv, dt);   // 🐴, ✈️ oder 🚜
   } else if (mitfahrt) {
     if (!fahrzeuge.includes(mitfahrt)) { mitfahrt = null; scene.add(player); player.scale.setScalar(1); player.position.set(0, 0, 10); }
     else farmerPose(farmer, true, false, dt);
@@ -6771,6 +6971,7 @@ function animate() {
     } else if (fz !== aktiv && !fz.helfer) { fz.speed = 0; fz.arbeitet = false; }
     if (fz.mulde) lkwUpdate(fz, dt);
     if (fz.pferd) pferdUpdate(fz, dt);   // 🐴 Beine, Kopf, Schweif
+    if (fz.flug) flugzeugUpdate(fz, dt);   // ✈️ Propeller
     if (fz.frontgewicht) fz.frontgewicht.visible = !(GERAETE[fz.werkzeug] && !GERAETE[fz.werkzeug].hinten);
     for (const [art, m] of Object.entries(fz.geraete)) {
       m.visible = art === fz.werkzeug;
@@ -6821,6 +7022,7 @@ function animate() {
   else if (building && entfernen) zeigeHinweis(entfernenZiel ? `🗑️ Klick = ${zielInfo(entfernenZiel).name} entfernen (+${euro(zielInfo(entfernenZiel).geld)} zurück)` : '🗑️ Entfernen: Zeig mit der Maus auf etwas und klick · Entf = zurück zum Bauen · B = fertig');
   else if (building) zeigeHinweis(`🏗️ ${GEBAEUDE_ARTEN[bauArt].name} (${euro(GEBAEUDE_ARTEN[bauArt].preis)}) · Klick = bauen · R = drehen · 1–9, 0 oder , . = anderes Gebäude · B = fertig`);
   else if (ah) zeigeHinweis(ah);
+  else if (aktiv && aktiv.typ.flieger) zeigeHinweis(flugHinweis());
   else if (wh) zeigeHinweis(wh);
   else if (hh) zeigeHinweis(hh);
   else if (anHofTankstelle()) zeigeHinweis(`⛽ Hof-Tankstelle: T = Tanken (${Math.round(aktiv.diesel)} von ${aktiv.typ.dieselMax} Liter)`);
@@ -6836,6 +7038,7 @@ function animate() {
   else if (!aktiv && beimHaendler()) zeigeHinweis('🚜 N = Fahrzeug-Händler');
   else if (!aktiv) { const fz = naechstesFahrzeug(); zeigeHinweis(fz ? (fz.typ.pferd ? `${fz.typ.emoji} E drücken: auf das ${fz.typ.name} aufsteigen` : `${fz.typ.emoji} E drücken: in den ${fz.typ.name} einsteigen`) : ''); }
   else if (aktiv.typ.pferd) zeigeHinweis(pferdHinweis());
+  else if (aktiv.typ.flieger) zeigeHinweis(flugHinweis());
   else zeigeHinweis('');
 
   // Meldung oben ausblenden
@@ -6885,7 +7088,7 @@ function animate() {
     if (!mouseDown && kamFz) kamOffset *= Math.pow(0.4, dt);   // Langsam wieder hinter das Fahrzeug drehen
     const angle = kamFz ? kamFz.g.rotation.y + kamOffset : yaw;
     const g = kamFz ? kamFz.typ.groesse * (kamFz.typ.art === 'drescher' ? 1.4 : 1) : 1;
-    const distance = (kamFz ? (kamFz.typ.pferd ? 7 : 10) : 6) * zoom * g, height = (kamFz ? (kamFz.typ.pferd ? 3.6 : 5) : 3.2) * zoom * g;
+    const distance = (kamFz ? (kamFz.typ.pferd ? 7 : kamFz.typ.flieger ? 17 : 10) : 6) * zoom * g, height = (kamFz ? (kamFz.typ.pferd ? 3.6 : kamFz.typ.flieger ? 6 : 5) : 3.2) * zoom * g;
     const ziel = new THREE.Vector3(target.x + Math.sin(angle) * distance, target.y + height + pitch * 3 * zoom, target.z + Math.cos(angle) * distance);
     if (inScheune(target.x, target.z)) {   // Drinnen: Kamera bleibt in der Scheune – oder schaut von draußen durchs Tor
       const S = SCHEUNE, mx = (S.x1 + S.x2) / 2;
