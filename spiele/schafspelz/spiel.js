@@ -748,7 +748,7 @@ function neuesSpiel() {
   schafe = []; wolle = []; effekte = [];
   treffen = null; ende = null; klickZiel = null; miniSpiel = null;
   glockeGenutzt = false;
-  beweisWahl = null; geschenkAnzeige = null; meinTreffenPaket = null;
+  beweisWahl = null; geschenkAnzeige = null; meinTreffenPaket = null; verkleidWahl = false;
 
   // Bist du diesmal ein Schaf oder ein Wolf? (Bei mehr Wölfen öfter!)
   const test = entwicklerRolle();
@@ -1198,7 +1198,8 @@ function laufeZu(s, z, tempo, dt) {
 }
 
 function bewegeSpieler(dt) {
-  if (miniSpiel || spieler.inGrube != null) { spieler.laeuft = false; return; }   // Beim Mini-Spiel steht man still
+  if (miniSpiel || spieler.inGrube != null) { spieler.laeuft = false; return; }
+  if (spieler.laden > 0 && spieler.lebt) { spieler.laeuft = false; klickZiel = null; return; }   // 👻 Stillhalten, du wirst gerade unsichtbar!   // Beim Mini-Spiel steht man still
   let dx = 0, dy = 0;
   if (tasten['arrowleft'] || tasten['a']) dx -= 1;
   if (tasten['arrowright'] || tasten['d']) dx += 1;
@@ -1407,13 +1408,12 @@ function fressen(opfer, w) {
   if (w.istSpieler || dist(opfer, spieler) < sicht + 20) sound.haps();
 
   // Computer-Wölfe benutzen auch ihre Fähigkeiten
-  if (!w.istSpieler && w.rolle === 'schleicher' && Math.random() < 0.5) w.unsichtbar = 3;
+  if (!w.istSpieler && w.rolle === 'schleicher' && Math.random() < 0.5) { w.laden = SCHLEICH_LADEN; w.ladenDauer = 3; }
   if (!w.istSpieler && w.rolle === 'verkleider' && Math.random() < 0.6) {
     const andere = schafe.filter(s => s.lebt && !s.istWolf && !s.istSpieler);
     if (andere.length) w.verkleidet = { als: zufall(andere), t: 4 };
   }
   if (w.rolle === 'turbo') funken(opfer.x, opfer.y, 20, GOLD, 170, 3, 0.6);
-  if (!w.istSpieler && w.unsichtbar > 0) funken(w.x, w.y, 20, LILA, 110, 4, 0.8, -40);
   if (!w.istSpieler && w.verkleidet && w.verkleidet.t > 3.9) funken(w.x, w.y, 25, RAUCH, 90, 10, 0.9, -60);
   // Wen sehen die anderen? Den Wolf ... oder seine Verkleidung!
   const taeter = w.verkleidet ? w.verkleidet.als : w;
@@ -1952,7 +1952,8 @@ function luegenStimme(s, t) {
 
 // 📦 Treffen fängt an: Dein Geheim-Geschenk siehst nur DU
 function treffenGeschenke() {
-  beweisWahl = null; geschenkAnzeige = null;
+  beweisWahl = null; geschenkAnzeige = null; verkleidWahl = false;
+  for (const s of schafe) s.laden = 0;   // 👻 (Beim Treffen wird keiner mehr unsichtbar)
   meinTreffenPaket = spieler.geschenk ? { text: `👻 Nur für dich – ${geschenkText(spieler.geschenk)}`, art: spieler.geschenk.art, farben: spieler.geschenk.farben } : null;
   spieler.geschenk = null;
   if (treffen) treffen.pakete = meinTreffenPaket ? [meinTreffenPaket] : [];
@@ -2179,22 +2180,15 @@ function rollenAktion() {
       text: zielModus ? 'Tier antippen!' : 'Hirtenstab', moeglich: !!naechstesSchaf(SCHAEFER_REICHWEITE), hinweis: 'Kein Tier in der Nähe!',
       tun() {} };
     case 'schleicher': return {
-      text: 'Unsichtbar', moeglich: true,
-      tun() {
-        spieler.unsichtbar = E.unsichtbar; sound.nebel(); zeigeNachricht(`👻 Du bist ${E.unsichtbar} Sekunden unsichtbar!`, 2);
-        funken(spieler.x, spieler.y, 30, LILA, 130, 4, 0.9, -40);
-        effekte.push({ x: spieler.x, y: spieler.y, art: 'geist', t: 1.2, max: 1.2 });
+      text: spieler.laden > 0 ? 'Wird unsichtbar ...' : 'Unsichtbar', moeglich: !(spieler.laden > 0) && !(spieler.unsichtbar > 0), hinweis: 'Du bist doch schon (fast) unsichtbar!',
+      tun() {   // 👻 Erst aufladen: Du wirst langsam durchsichtig – und musst kurz stillhalten!
+        spieler.laden = SCHLEICH_LADEN; spieler.ladenDauer = 0;
+        zeigeNachricht('👻 Du machst dich unsichtbar ... halt still!', SCHLEICH_LADEN);
+        sound.plopp();
       } };
-    case 'verkleider': {
-      const v = naechstesSchaf(110);
-      return {
-        text: v ? `Verkleiden (als ${v.name})` : 'Verkleiden', moeglich: !!v, ziel: v, hinweis: 'Geh näher an das Schaf, als das du dich verkleiden willst!',
-        tun() {
-          spieler.verkleidet = { als: v, t: E.verkleidung }; sound.plopp(); zeigeNachricht(`🎭 Du siehst jetzt aus wie ${v.name}!`, 2.5);
-          funken(spieler.x, spieler.y, 35, RAUCH, 100, 11, 1, -60);
-          effektAn(spieler, 'maske', 1.2);
-        } };
-    }
+    case 'verkleider': return {   // 🎭 Öffnet ein Menü mit allen Schafen
+      text: 'Verkleiden', moeglich: verkleidZiele().length > 0, hinweis: 'Es gibt kein Schaf mehr, als das du dich verkleiden kannst!',
+      tun() { verkleidWahl = true; } };
   }
   return null;
 }
@@ -2264,6 +2258,7 @@ function nutzeFaehigkeit() {
   if (!a) return;
   if (spieler.faehigkeit > 0) { zeigeNachricht(`Noch ${Math.ceil(spieler.faehigkeit)} Sekunden warten ...`, 1.5); return; }
   if (!a.moeglich) { zeigeNachricht(a.hinweis, 2); return; }
+  if (spieler.rolle === 'verkleider') { verkleidWahl = !verkleidWahl; return; }   // 🎭 Menü auf/zu (die Pause kommt erst beim Aussuchen)
   if (mp.rolle === 'gast') {   // 🌐 Mitspieler: Der Gastgeber rechnet die Fähigkeit aus – hier zeigen wir schon mal, was passiert
     mpSende({ t: 'faehigkeit', z: a.ziel ? schafe.indexOf(a.ziel) : -1 });
     spieler.faehigkeitZeit = zeit;
@@ -2296,15 +2291,35 @@ function gastFaehigkeit(s, z) {
       effektAn(s, 'meckern', 1.3);
       if (dist(s, spieler) < sicht + 20) sound.meckern();
       break;
-    case 'schleicher': if (!s.istWolf) return; s.unsichtbar = E.unsichtbar; break;
-    case 'verkleider': if (!s.istWolf || !nah(z, 150)) return; s.verkleidet = { als: z, t: E.verkleidung }; break;
+    case 'schleicher': if (!s.istWolf || s.laden > 0) return; s.laden = SCHLEICH_LADEN; s.ladenDauer = 0; break;
+    case 'verkleider': if (!s.istWolf || !z || !z.lebt || z === s) return; s.verkleidet = { als: z, t: E.verkleidung }; break;   // (Geht jetzt von überall – mit dem Menü)
     default: return;
   }
   s.faehigkeit = Math.max(1, Math.round(rollenPause(s.rolle) * STUFEN[E.faehigkeitPause].w));
 }
 
+// 👻 Schleich-Wolf lädt auf: erst durchsichtig, dann unsichtbar
+function ladenUpdate(s, dt) {
+  if (!(s.laden > 0)) return;
+  if (!s.lebt || s.inGrube != null) { s.laden = 0; return; }
+  s.laden -= dt;
+  if (Math.random() < 0.5) partikel.push({ x: s.x + (Math.random() - 0.5) * 50, y: s.y + 10 - Math.random() * 30, vx: 0, vy: -50, t: 0.6, max: 0.6, farbe: zufall(LILA), groesse: 4, g: 0 });
+  if (s.laden > 0) return;
+  s.laden = 0;
+  s.unsichtbar = s.ladenDauer || E.unsichtbar; s.ladenDauer = 0;
+  if (s === spieler || dist(s, spieler) < sicht + 20) {
+    funken(s.x, s.y, 30, LILA, 130, 4, 0.9, -40);
+    effekte.push({ x: s.x, y: s.y, art: 'geist', t: 1.2, max: 1.2 });
+  }
+  if (s === spieler) {
+    spieler.faehigkeitZeit = zeit;   // (Mitspieler: nicht gleich wieder sichtbar machen, bis der Gastgeber Bescheid weiß)
+    sound.nebel(); zeigeNachricht(`👻 Du bist ${Math.round(s.unsichtbar)} Sekunden unsichtbar!`, 2);
+  }
+}
+
 function updateFaehigkeiten(dt) {
   for (const s of schafe) {
+    ladenUpdate(s, dt);
     const warUnsichtbar = s.unsichtbar > 0;
     s.faehigkeit -= dt; s.sprint -= dt; s.unsichtbar -= dt;
     if (warUnsichtbar && s.unsichtbar <= 0 && s.lebt && s.inGrube == null) funken(s.x, s.y, 20, LILA, 110, 4, 0.7, -40);   // wieder sichtbar!
@@ -3804,6 +3819,9 @@ function zeichneSchaf(s) {
   if (s.unsichtbar > 0) {
     if (!s.istSpieler) return;   // Unsichtbar!
     ctx.globalAlpha = 0.25 + Math.sin(zeit * 8) * 0.12;   // flimmert
+  } else if (s.laden > 0) {   // 👻 wird langsam durchsichtig – das sehen alle!
+    const f = Math.max(0, Math.min(1, s.laden / SCHLEICH_LADEN));
+    ctx.globalAlpha = Math.max(0.12, 0.25 + 0.75 * f * (0.8 + Math.sin(zeit * 30) * 0.2));
   }
   // Speed-Linien beim Sprinten
   if (s.sprint > 0 && s.laeuft) {
@@ -3831,6 +3849,7 @@ function zeichneSchaf(s) {
   let symbol = '';
   if (s.istSpieler && s.verkleidet) symbol += '🎭';
   if (s.istSpieler && s.unsichtbar > 0) symbol += '👻';
+  if (s.istSpieler && s.laden > 0) symbol += '⏳';
   if (s.istSpieler && s.sprint > 0) symbol += '💨';
   if (s.istSpieler && s.rolle === 'ziege') symbol += '🐐';
   if (freund) symbol += '🐺';
@@ -4843,6 +4862,56 @@ function zeichneKnopf(r, beschriftung, farbe) {
   text(beschriftung, r.x + r.w / 2, r.y + r.h / 2, 18, '#1b1f3a', 'center', false);
 }
 
+// 🎭 Verkleidungs-Wolf: Als wen verkleidest du dich? (Idee von Tobias)
+function verkleidZiele() { return schafe.filter(s => s.lebt && s !== spieler && !s.istWolf); }
+const VK = { b: 140, h: 84, abstand: 10, proReihe: 4 };
+function verkleidFenster() {
+  const n = verkleidZiele().length, reihen = Math.max(1, Math.ceil(n / VK.proReihe));
+  const w = VK.proReihe * VK.b + (VK.proReihe - 1) * VK.abstand + 30, h = 62 + reihen * (VK.h + VK.abstand) + 16;
+  return { x: W / 2 - w / 2, y: Math.max(60, H / 2 - h / 2 - 20), w, h };
+}
+function verkleidKarte(i) {
+  const f = verkleidFenster();
+  return { x: f.x + 15 + (i % VK.proReihe) * (VK.b + VK.abstand), y: f.y + 50 + Math.floor(i / VK.proReihe) * (VK.h + VK.abstand), w: VK.b, h: VK.h };
+}
+function verkleidenAls(v) {
+  verkleidWahl = false;
+  if (!v || !v.lebt || !spieler.lebt || spieler.rolle !== 'verkleider' || spieler.faehigkeit > 0) return;
+  if (mp.rolle === 'gast') { mpSende({ t: 'faehigkeit', z: schafe.indexOf(v) }); spieler.faehigkeitZeit = zeit; }
+  spieler.verkleidet = { als: v, t: E.verkleidung }; sound.plopp(); zeigeNachricht(`🎭 Du siehst jetzt aus wie ${v.name}!`, 2.5);
+  funken(spieler.x, spieler.y, 35, RAUCH, 100, 11, 1, -60);
+  effektAn(spieler, 'maske', 1.2);
+  spieler.faehigkeit = faehigkeitsPause();
+}
+function zeichneVerkleidWahl() {
+  if (!verkleidWahl) return;
+  const ziele = verkleidZiele();
+  if (!spieler.lebt || spieler.rolle !== 'verkleider' || !ziele.length || miniSpiel) { verkleidWahl = false; return; }
+  if (typeof document !== 'undefined' && document.pointerLockElement) document.exitPointerLock();   // (3D: Maus freigeben)
+  const f = verkleidFenster();
+  ctx.fillStyle = 'rgba(40,25,50,0.93)';
+  rundesRechteck(f.x, f.y, f.w, f.h, 16); ctx.fill();
+  ctx.strokeStyle = '#c9a0ff'; ctx.lineWidth = 3; ctx.stroke();
+  text('🎭 Als wen willst du dich verkleiden?', W / 2, f.y + 26, 19, '#c9a0ff', 'center', false);
+  ziele.forEach((s, i) => {
+    const k = verkleidKarte(i), hover = imRechteck(maus, k);
+    ctx.fillStyle = hover ? 'rgba(255,255,255,0.25)' : 'rgba(255,255,255,0.09)';
+    rundesRechteck(k.x, k.y, k.w, k.h, 12); ctx.fill();
+    if (hover) { ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.stroke(); }
+    zeichneSchafKoerper(k.x + k.w / 2, k.y + 40, s.farbe, 1, hover ? zeit * 10 : 0, hover, 0.7);
+    text(s.name, k.x + k.w / 2, k.y + k.h - 11, 14, '#fff', 'center', false);
+    if (i < 9) text(String(i + 1), k.x + 12, k.y + 13, 12, '#c9a0ff', 'center', false);
+  });
+  text(touchModus ? '(Daneben tippen = doch nicht)' : '(Klicken oder Taste 1–9  •  Esc = doch nicht)', W / 2, f.y + f.h - 10, 11, '#bfa9d9', 'center', false);
+}
+function verkleidKlick(p) {
+  if (!verkleidWahl) return false;
+  const ziele = verkleidZiele();
+  for (let i = 0; i < ziele.length; i++) if (imRechteck(p, verkleidKarte(i))) { verkleidenAls(ziele[i]); return true; }
+  if (!imRechteck(p, verkleidFenster())) verkleidWahl = false;   // Daneben = doch nicht
+  return true;
+}
+
 // 📦 Du bist der Beweiser-Geist: Welches Item schickst du heimlich?
 const BEWEIS_FENSTER = { x: W / 2 - 330, y: 64, w: 660, h: 150 };
 function beweisKnopf(i) { return { x: BEWEIS_FENSTER.x + 15 + i * 215, y: BEWEIS_FENSTER.y + 50, w: 200, h: 50 }; }
@@ -5401,7 +5470,7 @@ function zeichne() {
   if (in3d) {   // 🎮 In 3D: Welt in 3D – darüber die normalen Anzeigen
     d3Zeichnen(); d3Overlay(); zeichneHUD();
     if (zustand === 'spiel' && miniSpiel) zeichneMiniSpiel();
-  if (zustand === 'spiel') { zeichnePfoten(); zeichneBeweisWahl(); }
+  if (zustand === 'spiel') { zeichnePfoten(); zeichneBeweisWahl(); zeichneVerkleidWahl(); }
     if (zustand === 'treffen') zeichneTreffen();
     if (zustand === 'ende') zeichneEnde();
     zeichneTonKnopf();
@@ -5455,7 +5524,7 @@ function zeichne() {
   zeichneExtras();
   zeichneHUD();
   if (zustand === 'spiel' && miniSpiel) zeichneMiniSpiel();
-  if (zustand === 'spiel') { zeichnePfoten(); zeichneBeweisWahl(); }
+  if (zustand === 'spiel') { zeichnePfoten(); zeichneBeweisWahl(); zeichneVerkleidWahl(); }
   if (zustand === 'treffen') zeichneTreffen();
   if (zustand === 'ende') zeichneEnde();
   zeichneTonKnopf();
@@ -5907,7 +5976,8 @@ function d3SchafZeigen(s) {
   let m = D3.schafe.get(s);
   if (!m) { m = d3SchafBauen(); D3.schafe.set(s, m); }
   const sinkt = s.inGrube != null && zeit - (s.grubeStart ?? -9) < 0.6;   // 🕳️ Gerade reingesprungen: man sieht es noch versinken
-  const zeigen = s !== spieler && s.lebt && (s.inGrube == null || sinkt) && !(s.unsichtbar > 0);
+  const zeigen = s !== spieler && s.lebt && (s.inGrube == null || sinkt) && !(s.unsichtbar > 0)
+    && !(s.laden > 0 && Math.sin(zeit * 30) < 0.8 - 1.6 * Math.min(1, s.laden / SCHLEICH_LADEN));   // 👻 flackert immer mehr weg
   m.g.visible = zeigen;
   m.strahl.visible = beweisAktiv(s);   // ✨
   if (m.strahl.visible) m.strahl.material.opacity = 0.25 + Math.sin(zeit * 8) * 0.1;
@@ -6091,6 +6161,8 @@ addEventListener('keydown', e => {
   else if (zustand === 'cutscene' && (k === 'enter' || k === ' ') && cutscene.t > 1) endeCutscene();
   else if (zustand === 'spiel' && beweisWahl && ['1', '2', '3'].includes(k)) beweisSchicken(BEWEIS_ITEMS[Number(k) - 1].art);   // 📦
   else if (zustand === 'spiel' && beweisWahl && k === 'escape') beweisWahl = null;
+  else if (zustand === 'spiel' && verkleidWahl && /^[1-9]$/.test(k)) verkleidenAls(verkleidZiele()[Number(k) - 1]);   // 🎭
+  else if (zustand === 'spiel' && verkleidWahl && k === 'escape') verkleidWahl = false;
   else if (zustand === 'spiel' && !miniSpiel && k === 'q') nutzeFaehigkeit();
   else if (zustand === 'spiel' && zielModus && k === 'escape') zielModus = false;
   else if (zustand === 'ende' && (k === 'enter' || k === ' ') && zeit - ende.seit > 1) neuesSpiel();
@@ -6148,6 +6220,7 @@ canvas.addEventListener('pointerdown', e => {
   if (zustand === 'treffen') { klickTreffen(p); return; }
   if (zustand === 'spiel' && miniSpiel) { miniDruck(p); return; }
   if (zustand === 'spiel' && beweisKlick(p)) return;   // 📦
+  if (zustand === 'spiel' && verkleidKlick(p)) return;   // 🎭
   if (zustand === 'spiel') {
     if (touchModus && dist(p, FAEHIGKEIT_RUND) < FAEHIGKEIT_RUND.r + 8 && rollenAktion()) { nutzeFaehigkeit(); return; }
     if (!touchModus && imRechteck(p, ROLLE_KNOPF)) { nutzeFaehigkeit(); return; }
@@ -6437,7 +6510,7 @@ function mpHostTick() {
   const z = zustand === 'cutscene' && cutscene && cutscene.art === 'gefressen' ? 'spiel' : zustand;
   const basis = {
     t: 's', z,
-    sch: schafe.map(s => [Math.round(s.x), Math.round(s.y), s.richtung, s.laeuft ? 1 : 0, s.lebt ? 1 : 0, s.inGrube != null ? 1 : 0, s.unsichtbar > 0 ? 1 : 0, s.verkleidet ? schafe.indexOf(s.verkleidet.als) : -1]),
+    sch: schafe.map(s => [Math.round(s.x), Math.round(s.y), s.richtung, s.laeuft ? 1 : 0, s.lebt ? 1 : 0, s.inGrube != null ? 1 : 0, s.unsichtbar > 0 ? 1 : 0, s.verkleidet ? schafe.indexOf(s.verkleidet.als) : -1, s.laden > 0 ? Math.round(s.laden * 10) : 0]),
     wo: wolle.map(w => [Math.round(w.x), Math.round(w.y), schafe.indexOf(w.opfer), w.angst ? 1 : 0, w.aufloesen != null ? r1(w.aufloesen) : -1]),
     sab: sabotage ? [sabotage.art, Math.ceil(sabotage.t)] : null,
     fo: fortschritt(), gl: glockeGenutzt ? 1 : 0,
@@ -6480,6 +6553,7 @@ function mpGastStart(d) {
   kartenNr = d.karte;
   ladeKarte(kartenNr);
   E = { ...STANDARD, ...d.E };
+  verkleidWahl = false; beweisWahl = null;
   partikel = []; effekte = []; wolle = []; treffen = null; ende = null; miniSpiel = null; cutscene = null;
   sabotage = null; klickZiel = null; zielModus = false; glockeGenutzt = false; joystickLos();
   schafe = d.namen.map(([name, farbe], i) => macheSchaf(name, farbe, i === d.nr));
@@ -6602,6 +6676,7 @@ function mpSchnappschuss(d) {
     else if (!a[5] && s.inGrube != null && zeit - (s.grubeSeit || 0) > 1.5) { s.inGrube = null; s.rausZeit = zeit; grubenAnimation(s, { x: s.x, y: s.y }, false); }   // Der Gastgeber sagt: Du bist nicht (mehr) in der Grube
     const geradeBenutzt = s === spieler && zeit - (spieler.faehigkeitZeit || -9) < 1;   // (Deine Fähigkeit ist noch unterwegs zum Gastgeber – nicht gleich wieder wegnehmen!)
     if (!(geradeBenutzt && s.unsichtbar > 0 && !a[6])) s.unsichtbar = a[6] ? Math.max(1, s.unsichtbar) : 0;
+    if (s !== spieler) s.laden = (a[8] || 0) / 10;   // 👻 wird gerade durchsichtig
     if (!(geradeBenutzt && s.verkleidet && a[7] < 0)) s.verkleidet = a[7] >= 0 && schafe[a[7]] ? { als: schafe[a[7]], t: 1 } : null;
   });
   wolle = d.wo.map(a => ({ x: a[0], y: a[1], opfer: schafe[a[2]] || spieler, angst: !!a[3], aufloesen: a[4] >= 0 ? a[4] : null, aufloeseMax: E.aufloesen, ort: naechsterOrt({ x: a[0], y: a[1] }) }));
@@ -6648,6 +6723,7 @@ function mpGastUpdate(dt) {
   else bewegeSpieler(dt);
   spieler.cooldown -= dt;
   spieler.faehigkeit -= dt; spieler.sprint -= dt;   // 🎭 Deine Fähigkeit lädt wieder auf
+  ladenUpdate(spieler, dt);   // 👻
   // Sicht (wie beim Gastgeber)
   let zielSicht = SICHT;
   if (!spieler.lebt) zielSicht = 2500;
