@@ -101,6 +101,8 @@ let beweisWahl = null;       // { an: Schaf } = Du suchst gerade aus, was du die
 let geschenkAnzeige = null;  // { g, bis } = Ein Geist hat DIR gerade etwas geschickt
 let meinTreffenPaket = null; // Dein Geheim-Geschenk – beim Treffen siehst nur DU es
 const MAEHNEUR_ZEIT = 10;    // So lange darf der Mäh-negeur in den Gruben bleiben
+const SCHLEICH_LADEN = 1.5;  // 👻 So lange braucht der Schleich-Wolf, bis er unsichtbar ist (er wird langsam durchsichtig)
+let verkleidWahl = false;    // 🎭 true = Du suchst gerade aus, als wen du dich verkleidest
 const MAEHNEUR_PAUSE = 8;    // So lange muss er warten, bis er wieder rein darf
 // Darf s in die Gruben? (Wölfe und der Mäh-negeur)
 const darfInGrube = s => s.istWolf || s.rolle === 'maehneur';
@@ -136,25 +138,48 @@ const STANDARD = {
   faehigkeitPause: 2, // Stufe (normal)
   fressPause: 2,      // Stufe (normal)
   sabotagePause: SABOTAGE_PAUSE,
+  maehneurZeit: MAEHNEUR_ZEIT,
+  pause_spuernase: 30, pause_beschuetzer: 30, pause_bastler: 40, pause_schaefer: 30, pause_ziege: 25,
 };
+// 🎭 Eigenes Spiel: So viele gibt es von jeder Rolle (Idee von Tobias)
+// Gibt es mehr Rollen als Tiere, wird ausgelost. Wer keine Rolle bekommt, ist ein ganz normales Schaf (oder ein normaler Wolf).
+const ROLLEN_ANZAHL = {
+  spuernase: 1, flitzer: 1, beschuetzer: 1, bastler: 1, angsthase: 0, schaefer: 1, maehneur: 0, beweiser: 1, ziege: 1,
+  schleicher: 1, verkleider: 1, turbo: 1, schlange: 1, luegner: 1,
+};
+// Was man bei jeder Rolle extra einstellen kann
+const ROLLEN_MENUE = [
+  { r: 'spuernase',   extra: { key: 'pause_spuernase',   name: 'Pause',       min: 5, max: 90, schritt: 5, einheit: ' s' } },
+  { r: 'flitzer',     extra: { key: 'sprint',            name: 'Sprint',      min: 1, max: 10, schritt: 1, einheit: ' s' } },
+  { r: 'beschuetzer', extra: { key: 'pause_beschuetzer', name: 'Pause',       min: 5, max: 90, schritt: 5, einheit: ' s' } },
+  { r: 'bastler',     extra: { key: 'pause_bastler',     name: 'Pause',       min: 5, max: 90, schritt: 5, einheit: ' s' } },
+  { r: 'angsthase' },
+  { r: 'schaefer',    extra: { key: 'pause_schaefer',    name: 'Pause',       min: 5, max: 90, schritt: 5, einheit: ' s' } },
+  { r: 'maehneur',    extra: { key: 'maehneurZeit',      name: 'In Grube',    min: 3, max: 30, schritt: 1, einheit: ' s' } },
+  { r: 'beweiser' },
+  { r: 'ziege',       extra: { key: 'pause_ziege',       name: 'Pause',       min: 5, max: 90, schritt: 5, einheit: ' s' }, max: 3 },
+  { r: 'schleicher',  extra: { key: 'unsichtbar',        name: 'Unsichtbar',  min: 1, max: 15, schritt: 1, einheit: ' s' }, wolf: true },
+  { r: 'verkleider',  extra: { key: 'verkleidung',       name: 'Verkleidung', min: 3, max: 30, schritt: 3, einheit: ' s' }, wolf: true },
+  { r: 'turbo',       wolf: true },
+  { r: 'schlange',    extra: { key: 'aufloesen',         name: 'Auflösen',    min: 3, max: 20, schritt: 1, einheit: ' s' }, wolf: true },
+  { r: 'luegner',     wolf: true },
+];
 // Was man im Menü einstellen kann
 const EINSTELLUNGEN_LISTE = [
   { key: 'karte',           name: '🗺️ Karte',               spalte: 0, typ: 'karte' },
   { key: 'schafe',          name: '🐑 Schafe',               spalte: 0, min: 3, max: 11, schritt: 1 },
   { key: 'woelfe',          name: '🐺 Wölfe',                spalte: 0, min: 1, max: 3, schritt: 1 },
-  { key: 'rollen',          name: '🎭 Schafe mit Rolle',     spalte: 0, min: 0, max: 11, schritt: 1 },
-  { key: 'ziege',           name: '🐐 Ziege',                spalte: 0, typ: 'anaus' },
-  { key: 'wolfRollen',      name: '😈 Wolf-Rollen',          spalte: 0, typ: 'anaus' },
-  { key: 'sprint',          name: '💨 Sprint',               spalte: 1, min: 1, max: 10, schritt: 1, einheit: ' s' },
-  { key: 'unsichtbar',      name: '👻 Unsichtbar',           spalte: 1, min: 1, max: 15, schritt: 1, einheit: ' s' },
-  { key: 'verkleidung',     name: '🎭 Verkleidung',          spalte: 1, min: 3, max: 30, schritt: 3, einheit: ' s' },
-  { key: 'aufloesen',       name: '🐍 Wolle löst sich auf',  spalte: 1, min: 3, max: 20, schritt: 1, einheit: ' s' },
   { key: 'faehigkeitPause', name: '⏳ Fähigkeit-Pause',      spalte: 1, typ: 'stufe' },
   { key: 'fressPause',      name: '😋 Fress-Pause',          spalte: 1, typ: 'stufe' },
   { key: 'sabotagePause',   name: '🌫️ Sabotage-Pause',       spalte: 1, min: 0, max: 60, schritt: 5, einheit: ' s' },
 ];
-let eigene = { ...STANDARD };   // Deine eigenen Einstellungen (werden gemerkt)
-try { Object.assign(eigene, JSON.parse(localStorage.getItem('schafspelz-eigenes-spiel') || '{}')); } catch (e) { /* egal */ }
+const eigeneStandard = () => ({ ...STANDARD, anzahl: { ...ROLLEN_ANZAHL } });
+let eigene = eigeneStandard();   // Deine eigenen Einstellungen (werden gemerkt)
+try {
+  const gemerkt = JSON.parse(localStorage.getItem('schafspelz-eigenes-spiel') || '{}');
+  Object.assign(eigene, gemerkt);
+  eigene.anzahl = { ...ROLLEN_ANZAHL, ...(gemerkt.anzahl || {}) };
+} catch (e) { /* egal */ }
 let E = { ...STANDARD };        // Die Einstellungen für das laufende Spiel
 
 // ===== Handy-Steuerung =====
@@ -758,6 +783,8 @@ function neuesSpiel() {
   wolf = woelfe[0];
 
   // Rollen für die Schafe verteilen
+  if (E.anzahl) rollenGenauVerteilen(test);   // 🎭 Eigenes Spiel: genau so viele, wie eingestellt
+  else {
   const binZiege = test ? test === 'ziege' : E.ziege && !spielerIstWolf && Math.random() < ZIEGE_CHANCE;
   let rollenUebrig = E.rollen;
   // Jede Rolle 3-mal im Topf, nur den Schäfer gibt es höchstens einmal
@@ -776,6 +803,7 @@ function neuesSpiel() {
     if (ziegeFrei) { s.rolle = 'ziege'; ziegeFrei = false; }
     else if (rollenUebrig > 0) { s.rolle = vorrat.pop(); rollenUebrig--; }
   }
+  }
   // Ziege und Schäfer haben keine Aufgaben
   for (const s of schafe) {
     if (s.rolle === 'ziege' || s.rolle === 'schaefer') { s.aufgaben = []; s.alleAufgaben = []; s.gesamt = 0; }
@@ -788,6 +816,24 @@ function neuesSpiel() {
   if (mp.rolle === 'host') mpSpielStart();   // Multiplayer: Gäste übernehmen Schafe
   zustand = 'intro';
   intro = 0;
+}
+
+// 🎭 Eigenes Spiel: Rollen genau nach Anzahl verteilen
+function rollenGenauVerteilen(test) {
+  const topf = (liste, n) => {   // Jede Rolle so oft in den Topf, wie eingestellt – dann auslosen
+    const t = [];
+    for (const r of liste) for (let i = 0; i < (E.anzahl[r] || 0); i++) t.push(r);
+    return mischen(t).slice(0, n);
+  };
+  const wr = topf(WOLF_ROLLEN, woelfe.length);
+  mischen([...woelfe]).forEach((w, i) => { w.rolle = wr[i] || 'wolf'; });
+  const herde = mischen(schafe.filter(s => !s.istWolf));
+  const sr = topf([...SCHAF_ROLLEN, 'ziege'], herde.length);
+  herde.forEach((s, i) => { s.rolle = sr[i] || 'normal'; });
+  // 🛠️ Entwickler-Modus: deine Rolle trotzdem fest
+  if (test && spielerIstWolf && WOLF_ROLLEN.includes(test)) spieler.rolle = test;
+  if (test && !spielerIstWolf && (SCHAF_ROLLEN.includes(test) || test === 'ziege')) spieler.rolle = test;
+  if (test === 'schaf') spieler.rolle = 'normal';
 }
 
 // ===== 🌕 Werwolf-Jagd =====
@@ -2153,9 +2199,10 @@ function rollenAktion() {
   return null;
 }
 
-// Wie lange man nach einer Fähigkeit warten muss
+// Wie lange man nach einer Fähigkeit warten muss (im Eigenen Spiel kann man das pro Rolle einstellen)
+function rollenPause(r) { return E['pause_' + r] ?? ROLLEN[r]?.pause ?? 0; }
 function faehigkeitsPause() {
-  return Math.max(1, Math.round((ROLLEN[spieler.rolle].pause || 0) * STUFEN[E.faehigkeitPause].w));
+  return Math.max(1, Math.round(rollenPause(spieler.rolle) * STUFEN[E.faehigkeitPause].w));
 }
 
 // Welches Tier kann der Hirtenstab treffen?
@@ -2165,7 +2212,7 @@ function stabZiele(sch) {
 
 // 🧑‍🌾 Der Schäfer schlägt mit dem Hirtenstab zu!
 function hirtenstab(sch, ziel) {
-  sch.faehigkeit = sch.istSpieler ? faehigkeitsPause() : sch.mensch ? Math.max(1, Math.round(ROLLEN.schaefer.pause * STUFEN[E.faehigkeitPause].w)) : 30;
+  sch.faehigkeit = sch.istSpieler ? faehigkeitsPause() : sch.mensch ? Math.max(1, Math.round(rollenPause('schaefer') * STUFEN[E.faehigkeitPause].w)) : 30;
   if (sch.istSpieler) zielModus = false;
   sound.bonk();
   if (mp.rolle === 'gast') { mpSende({ t: 'stab', z: schafe.indexOf(ziel) }); return; }   // 🌐 Ob's der Wolf war, weiß nur der Gastgeber!
@@ -2253,7 +2300,7 @@ function gastFaehigkeit(s, z) {
     case 'verkleider': if (!s.istWolf || !nah(z, 150)) return; s.verkleidet = { als: z, t: E.verkleidung }; break;
     default: return;
   }
-  s.faehigkeit = Math.max(1, Math.round((ROLLEN[s.rolle].pause || 0) * STUFEN[E.faehigkeitPause].w));
+  s.faehigkeit = Math.max(1, Math.round(rollenPause(s.rolle) * STUFEN[E.faehigkeitPause].w));
 }
 
 function updateFaehigkeiten(dt) {
@@ -3659,7 +3706,7 @@ function update(dt) {
   beweisBotsUpdate(dt);   // 📦
   if (!simLaeuft()) return;   // z. B. Schäfer-Cutscene hat angefangen
   for (const s of schafe) {   // 🪛 Der Mäh-negeur darf nicht ewig im Schacht bleiben
-    if (s.rolle !== 'maehneur' || s.istWolf || !s.lebt || s.inGrube == null || zeit - (s.grubeStart ?? zeit) <= MAEHNEUR_ZEIT) continue;
+    if (s.rolle !== 'maehneur' || s.istWolf || !s.lebt || s.inGrube == null || zeit - (s.grubeStart ?? zeit) <= (E.maehneurZeit ?? MAEHNEUR_ZEIT)) continue;
     s.grubenPlan = null; kletterRaus(s, s.inGrube);
     if (s === spieler) zeigeNachricht('⏰ Zu lange in der Grube! Raus mit dir!', 2.5);
     else if (s.mensch) mpNachrichtAn(s, '⏰ Zu lange in der Grube! Raus mit dir!');
@@ -4658,7 +4705,7 @@ function zeichneHUD() {
   if (spieler.inGrube != null && zustand === 'spiel') {
     ctx.fillStyle = 'rgba(20,12,6,0.9)';
     rundesRechteck(W / 2 - 200, H - 190, 400, 40, 10); ctx.fill();
-    text(jagdZ || (spieler.rolle === 'maehneur' && !spielerIstWolf) ? `🕳️ In der Grube! Noch ${Math.max(0, Math.ceil((jagdZ ? JAGD_GRUBE_MAX : MAEHNEUR_ZEIT) - (zeit - (spieler.grubeStart ?? zeit))))} s · ← → andere Grube · E raus` : '🕳️ Du bist in der Grube! ← → oder E', W / 2, H - 170, 16, '#fff', 'center', false);
+    text(jagdZ || (spieler.rolle === 'maehneur' && !spielerIstWolf) ? `🕳️ In der Grube! Noch ${Math.max(0, Math.ceil((jagdZ ? JAGD_GRUBE_MAX : (E.maehneurZeit ?? MAEHNEUR_ZEIT)) - (zeit - (spieler.grubeStart ?? zeit))))} s · ← → andere Grube · E raus` : '🕳️ Du bist in der Grube! ← → oder E', W / 2, H - 170, 16, '#fff', 'center', false);
     zeichneKnopf(GRUBE_LINKS, '◀ Grube', '#c9a27a');
     zeichneKnopf(GRUBE_RAUS, '⬆ Raus', '#ffd166');
     zeichneKnopf(GRUBE_RECHTS, 'Grube ▶', '#c9a27a');
@@ -5150,7 +5197,6 @@ function einstellungAendern(e, richtung) {
   else eigene[e.key] = begrenzt(eigene[e.key] + richtung * e.schritt, e.min, e.max);
   // Es muss immer mehr Schafe als Wölfe geben!
   eigene.schafe = Math.max(eigene.schafe, eigene.woelfe * 2 + 1);
-  eigene.rollen = Math.min(eigene.rollen, eigene.schafe);
   speichereEigene();
   sound.klack();
 }
@@ -5164,7 +5210,8 @@ function klickEinstellungen(p) {
     if (imRechteck(p, z.minus)) { einstellungAendern(z.e, -1); return; }
     if (imRechteck(p, z.plus)) { einstellungAendern(z.e, 1); return; }
   }
-  if (imRechteck(p, STANDARD_KNOPF)) { eigene = { ...STANDARD }; speichereEigene(); zeigeNachricht('↺ Alles wieder normal', 1.5); }
+  if (imRechteck(p, STANDARD_KNOPF)) { eigene = eigeneStandard(); speichereEigene(); zeigeNachricht('↺ Alles wieder normal', 1.5); }
+  if (imRechteck(p, ROLLEN_KNOPF)) { zustand = 'rollen'; sound.klack(); return; }
   if (imRechteck(p, ZURUECK_KNOPF)) zustand = 'titel';
   if (imRechteck(p, STARTEN_KNOPF)) { E = { ...eigene }; neuesSpiel(); }
 }
@@ -5190,10 +5237,105 @@ function zeichneEinstellungen() {
     text(einstellungsWert(z.e), z.x + 318, z.y + z.h / 2, 14, '#fff', 'center', false);
   }
 
+  ctx.fillStyle = imRechteck(maus, ROLLEN_KNOPF) ? 'rgba(255,209,102,0.35)' : 'rgba(255,209,102,0.18)';
+  rundesRechteck(ROLLEN_KNOPF.x, ROLLEN_KNOPF.y, ROLLEN_KNOPF.w, ROLLEN_KNOPF.h, 10); ctx.fill();
+  ctx.strokeStyle = '#ffd166'; ctx.lineWidth = 2; ctx.stroke();
+  text('🎭 Rollen bearbeiten  ▶', ROLLEN_KNOPF.x + ROLLEN_KNOPF.w / 2, ROLLEN_KNOPF.y + ROLLEN_KNOPF.h / 2, 16, '#ffd166', 'center', false);
   const gesamt = eigene.schafe + eigene.woelfe;
   text(`Zusammen ${gesamt} Tiere: ${eigene.schafe} Schafe und ${eigene.woelfe} ${eigene.woelfe === 1 ? 'Wolf' : 'Wölfe'}`, W / 2, 478, 17, '#9be89b', 'center', false);
   zeichneKnopf(STANDARD_KNOPF, '↺ Standard', '#c9c3ff');
   zeichneKnopf(ZURUECK_KNOPF, '◀ Zurück', '#c9c3ff');
+  zeichneKnopf(STARTEN_KNOPF, '▶ Starten!', '#4ade80');
+  if (nachricht) text(nachricht.text, W / 2, 575, 15, '#fff', 'center', false);
+  zeichneTonKnopf();
+}
+
+// ===== 🎭 Menü: Rollen bearbeiten (wie viele von jeder Rolle + ihre Extra-Einstellung) =====
+const ROLLEN_KNOPF = { x: 40, y: 125 + 3 * 48, w: 420, h: 40 };
+let rollenInfo = null;   // Welche Rolle wird unten erklärt?
+function rollenZeilen() {
+  const zaehler = [0, 0];
+  return ROLLEN_MENUE.map(m => {
+    const sp = m.wolf ? 1 : 0, x = sp ? 495 : 25, y = 112 + zaehler[sp]++ * 42, w = 440;
+    return {
+      m, x, y, w, h: 36,
+      aMinus: { x: x + 152, y: y + 3, w: 30, h: 30 }, aPlus: { x: x + 222, y: y + 3, w: 30, h: 30 },
+      eMinus: { x: x + 266, y: y + 3, w: 30, h: 30 }, ePlus: { x: x + 404, y: y + 3, w: 30, h: 30 },
+    };
+  });
+}
+function rollenMax(m) { return m.max ?? (m.wolf ? 3 : 5); }
+function klickRollenMenue(p) {
+  for (const z of rollenZeilen()) {
+    const r = z.m.r, e = z.m.extra;
+    if (imRechteck(p, z)) rollenInfo = r;
+    let geaendert = true;
+    if (imRechteck(p, z.aMinus)) eigene.anzahl[r] = Math.max(0, (eigene.anzahl[r] || 0) - 1);
+    else if (imRechteck(p, z.aPlus)) eigene.anzahl[r] = Math.min(rollenMax(z.m), (eigene.anzahl[r] || 0) + 1);
+    else if (e && imRechteck(p, z.eMinus)) eigene[e.key] = begrenzt(eigene[e.key] - e.schritt, e.min, e.max);
+    else if (e && imRechteck(p, z.ePlus)) eigene[e.key] = begrenzt(eigene[e.key] + e.schritt, e.min, e.max);
+    else geaendert = false;
+    if (geaendert) { speichereEigene(); sound.klack(); return; }
+  }
+  if (imRechteck(p, STANDARD_KNOPF)) {
+    eigene.anzahl = { ...ROLLEN_ANZAHL };
+    for (const m of ROLLEN_MENUE) if (m.extra) eigene[m.extra.key] = STANDARD[m.extra.key];
+    speichereEigene(); zeigeNachricht('↺ Alle Rollen wieder normal', 1.5);
+  }
+  if (imRechteck(p, ZURUECK_KNOPF)) zustand = 'einstellungen';
+  if (imRechteck(p, STARTEN_KNOPF)) { E = { ...eigene }; neuesSpiel(); }
+}
+function zeichneRollenMenue() {
+  const g = ctx.createLinearGradient(0, 0, 0, H);
+  g.addColorStop(0, '#1b1f3a'); g.addColorStop(1, '#3a1f5c');
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  text('🎭 Rollen bearbeiten', W / 2, 38, 32, '#ffd166');
+  text('🐑 Schaf-Rollen', 245, 76, 16, '#9be89b', 'center', false);
+  text('🐺 Wolf-Rollen', 715, 76, 16, '#ff9a9a', 'center', false);
+  for (const x of [25, 495]) {
+    text('Wie viele?', x + 202, 98, 12, '#c9c3ff', 'center', false);
+    text('Extra', x + 350, 98, 12, '#c9c3ff', 'center', false);
+  }
+  const hover = rollenZeilen().find(z => imRechteck(maus, z));
+  if (hover) rollenInfo = hover.m.r;
+  for (const z of rollenZeilen()) {
+    const r = z.m.r, rolle = ROLLEN[r], n = eigene.anzahl[r] || 0;
+    ctx.fillStyle = r === rollenInfo ? 'rgba(255,255,255,0.16)' : 'rgba(255,255,255,0.07)';
+    rundesRechteck(z.x, z.y, z.w, z.h, 9); ctx.fill();
+    ctx.globalAlpha = n ? 1 : 0.45;   // Gibt's diesmal nicht? Dann blasser
+    text(`${rolle.emoji} ${rolle.name}`, z.x + 10, z.y + z.h / 2, 14, '#fff', 'left', false);
+    ctx.globalAlpha = 1;
+    const knopf = (k, zeichen) => {
+      ctx.fillStyle = imRechteck(maus, k) ? '#fff' : '#ffd166';
+      rundesRechteck(k.x, k.y, k.w, k.h, 7); ctx.fill();
+      text(zeichen, k.x + k.w / 2, k.y + k.h / 2 + 1, 20, '#1b1f3a', 'center', false);
+    };
+    knopf(z.aMinus, '−'); knopf(z.aPlus, '+');
+    text(String(n), z.x + 202, z.y + z.h / 2, 18, n ? '#4ade80' : '#888', 'center', false);
+    const e = z.m.extra;
+    if (e) {
+      knopf(z.eMinus, '−'); knopf(z.ePlus, '+');
+      text(`${e.name} ${eigene[e.key]}${e.einheit}`, z.x + 350, z.y + z.h / 2, 12, '#fff', 'center', false);
+    }
+  }
+  // Rechts unten: Wie geht das auf? + Erklärung der Rolle
+  const summe = liste => liste.reduce((a, r) => a + (eigene.anzahl[r] || 0), 0);
+  const sr = summe([...SCHAF_ROLLEN, 'ziege']), wr = summe(WOLF_ROLLEN);
+  const y0 = 112 + 5 * 42 + 14;
+  ctx.fillStyle = 'rgba(0,0,0,0.25)';
+  rundesRechteck(495, y0, 440, 500 - y0, 12); ctx.fill();
+  const zeile = (t, y, f) => text(t, 510, y, 13, f, 'left', false);
+  zeile(`🐑 ${eigene.schafe} Schafe – ${sr} Schaf-Rollen`, y0 + 16, '#9be89b');
+  zeile(sr > eigene.schafe ? '   Mehr Rollen als Schafe: Es wird ausgelost!' : `   ${eigene.schafe - sr} ${eigene.schafe - sr === 1 ? 'ist ein normales Schaf' : 'sind normale Schafe'}`, y0 + 32, '#ddd');
+  zeile(`🐺 ${eigene.woelfe} ${eigene.woelfe === 1 ? 'Wolf' : 'Wölfe'} – ${wr} Wolf-Rollen`, y0 + 52, '#ff9a9a');
+  zeile(wr > eigene.woelfe ? '   Mehr Rollen als Wölfe: Es wird ausgelost!' : `   ${eigene.woelfe - wr} ${eigene.woelfe - wr === 1 ? 'ist ein normaler Wolf' : 'sind normale Wölfe'}`, y0 + 68, '#ddd');
+  if (rollenInfo) {
+    const rolle = ROLLEN[rollenInfo];
+    text(`${rolle.emoji} ${rolle.name}:`, 510, y0 + 92, 14, '#ffd166', 'left', false);
+    umbrechen(rolle.text, 510, y0 + 108, 410, 17, 13, '#fff');
+  } else text(touchModus ? 'Tippe auf eine Rolle, dann siehst du hier, was sie kann.' : 'Zeig mit der Maus auf eine Rolle, dann siehst du hier, was sie kann.', 510, y0 + 92, 12, '#c9c3ff', 'left', false);
+  zeichneKnopf(STANDARD_KNOPF, '↺ Standard', '#c9c3ff');
+  zeichneKnopf(ZURUECK_KNOPF, '◀ Fertig', '#c9c3ff');
   zeichneKnopf(STARTEN_KNOPF, '▶ Starten!', '#4ade80');
   if (nachricht) text(nachricht.text, W / 2, 575, 15, '#fff', 'center', false);
   zeichneTonKnopf();
@@ -5253,6 +5395,7 @@ function zeichne() {
   d3Sichtbar(in3d);
   if (zustand === 'titel') { zeichneTitel(); return; }
   if (zustand === 'einstellungen') { zeichneEinstellungen(); return; }
+  if (zustand === 'rollen') { zeichneRollenMenue(); return; }
   if (zustand === 'intro') { zeichneIntro(); return; }
   if (zustand === 'cutscene') { zeichneCutscene(); return; }
   if (in3d) {   // 🎮 In 3D: Welt in 3D – darüber die normalen Anzeigen
@@ -5941,6 +6084,7 @@ addEventListener('keydown', e => {
   if (k === 'v' && ['spiel', 'treffen', 'ende', 'titel'].includes(zustand)) { d3Umschalten(); return; }   // 🎮 V = 3D an/aus
   if (mp.rolle === 'gast' && (zustand === 'titel' || zustand === 'ende')) return;   // Der Gastgeber startet das Spiel
   if (zustand === 'einstellungen' && k === 'escape') zustand = 'titel';
+  else if (zustand === 'rollen' && k === 'escape') zustand = 'einstellungen';
   else if (zustand === 'titel' && (k === 'arrowleft' || k === 'arrowright')) kartenNr = (kartenNr + (k === 'arrowright' ? 1 : KARTEN.length - 1)) % KARTEN.length;
   else if (zustand === 'titel' && (k === 'enter' || k === ' ')) starteMitKarte(kartenNr);
   else if (zustand === 'intro' && (k === 'enter' || k === ' ') && intro > 1.5) introFertig();
@@ -5991,6 +6135,7 @@ canvas.addEventListener('pointerdown', e => {
 
   maus = p;
   if (zustand === 'einstellungen') { klickEinstellungen(p); return; }
+  if (zustand === 'rollen') { klickRollenMenue(p); return; }
   if (mp.rolle === 'gast' && (zustand === 'titel' || zustand === 'ende')) return;   // Der Gastgeber startet das Spiel
   if (zustand === 'titel') {
     if (imRechteck(p, EIGENES_KNOPF)) { zustand = 'einstellungen'; return; }
@@ -6288,7 +6433,7 @@ function mpHostTick() {
     if (treffen && treffen.phase === 'waehlen') mpAbstimmungPruefen();
     else if (treffen && treffen.phase === 'ergebnis' && zeit - mp.ergebnisZeit > 8) weiterNachAbstimmung();   // Automatisch weiter
   }
-  if (zustand === 'titel' || zustand === 'einstellungen' || !schafe.length) return;
+  if (zustand === 'titel' || zustand === 'einstellungen' || zustand === 'rollen' || !schafe.length) return;
   const z = zustand === 'cutscene' && cutscene && cutscene.art === 'gefressen' ? 'spiel' : zustand;
   const basis = {
     t: 's', z,
