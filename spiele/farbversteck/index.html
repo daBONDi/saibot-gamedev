@@ -190,7 +190,40 @@ const BOT_WAND_CHANCE = 0.2;    // So oft klettern Computer-Verstecker an eine W
 const BOT_DECKE_CHANCE = 0.12;  // … und so oft an die Decke
 const TEILE = ['kopf', 'koerper', 'armL', 'armR', 'beinL', 'beinR'];
 const TEIL_NAMEN = { kopf: '🙂 Kopf', koerper: '👕 Bauch', armL: '💪 Linker Arm', armR: '💪 Rechter Arm', beinL: '🦵 Linkes Bein', beinR: '🦵 Rechtes Bein' };
-const POSEN = { stehen: '🧍 Stehen', hocken: '🧎 Hocken', liegen: '🛌 Liegen', kugel: '⚪ Kugel' };
+// 🧍 Posen: y/x/z = verschieben · rx/rz = kippen (Bogenmaß) · s = strecken/stauchen · aL/aR/bL/bR = Arme und Beine [vor/zurück, drehen, zur Seite]
+// (Bein/Arm: + vor = nach vorne · Seite: linkes Teil nach außen = minus, rechtes = plus)
+const POSEN_DATEN = {
+  stehen:      { name: '🧍 Stehen' },
+  hocken:      { name: '🧎 Hocken', y: -0.3, bL: [1.3], bR: [1.3], aL: [0.5], aR: [0.5] },
+  liegen:      { name: '🛌 Auf dem Rücken', rx: Math.PI / 2, y: 0.3, z: -0.85, aL: [0, 0, -0.2], aR: [0, 0, 0.2] },
+  kugel:       { name: '⚪ Kugel', y: -0.35, s: [1.1, 0.85, 1.1], bL: [1.6], bR: [1.6], aL: [-0.6, 0, -0.9], aR: [-0.6, 0, 0.9] },
+  bauch:       { name: '🐊 Auf dem Bauch', rx: -Math.PI / 2, y: 0.3, z: 0.85, aL: [0, 0, -0.3], aR: [0, 0, 0.3] },
+  seite:       { name: '😴 Auf der Seite', rz: Math.PI / 2, y: 0.3, x: 0.85, bL: [0.6], bR: [0.2], aR: [1.2] },
+  sitzen:      { name: '🪑 Sitzen', y: -0.42, bL: [1.5], bR: [1.5], aL: [0.3], aR: [0.3] },
+  handstand:   { name: '🤸 Handstand', rx: Math.PI, y: 1.62, aL: [Math.PI], aR: [Math.PI], bL: [0, 0, -0.15], bR: [0, 0, 0.15] },
+  spagat:      { name: '🤸 Spagat', y: -0.47, bL: [1.57], bR: [-1.57], aL: [0, 0, -1.5], aR: [0, 0, 1.5] },
+  seitspagat:  { name: '🩰 Seitspagat', y: -0.4, bL: [0, 0, -1.5], bR: [0, 0, 1.5], aL: [2.9], aR: [2.9] },
+  tpose:       { name: '✝️ T-Pose', aL: [0, 0, -1.57], aR: [0, 0, 1.57] },
+  jubeln:      { name: '🙌 Jubeln', aL: [0, 0, -2.7], aR: [0, 0, 2.7] },
+  winken:      { name: '👋 Winken', aR: [0, 0, 2.6] },
+  melden:      { name: '🙋 Melden', aR: [3.1] },
+  stern:       { name: '⭐ Stern', aL: [0, 0, -2.2], aR: [0, 0, 2.2], bL: [0, 0, -0.5], bR: [0, 0, 0.5] },
+  zombie:      { name: '🧟 Zombie', rx: -0.1, aL: [1.57], aR: [1.57] },
+  einbeinig:   { name: '🦩 Einbeinig', bL: [0, 0, -1.1], aL: [0, 0, -1.3], aR: [0, 0, 1.3] },
+  schief:      { name: '🗼 Schiefer Turm', rz: 0.3 },
+  vorbeugen:   { name: '🙇 Vorbeugen', rx: -0.4, aL: [0.7], aR: [0.7] },
+  zurueck:     { name: '🔙 Zurücklehnen', rx: 0.3, aL: [-0.4], aR: [-0.4] },
+  pfannkuchen: { name: '🥞 Pfannkuchen', s: [1.45, 0.3, 1.45], aL: [0, 0, -1.2], aR: [0, 0, 1.2] },
+  lang:        { name: '🦒 Ganz lang', s: [0.72, 1.35, 0.72], aL: [0, 0, -0.1], aR: [0, 0, 0.1] },
+  knien:       { name: '🧎 Knien', y: -0.36, bL: [-1.5], bR: [-1.5], aL: [0.2], aR: [0.2] },
+  denker:      { name: '🤔 Denker', y: -0.42, bL: [1.5], bR: [1.5], aL: [0.5], aR: [2.4, 0, 0.5] },
+  ninja:       { name: '🥷 Ninja', y: -0.22, rx: -0.2, bL: [1.0], bR: [-0.6], aL: [1.3, 0, -0.3], aR: [-0.8] },
+  schildkroete:{ name: '🐢 Schildkröte', rx: -Math.PI / 2, y: 0.3, z: 0.85, aL: [0, 0, -1.2], aR: [0, 0, 1.2], bL: [0, 0, -0.8], bR: [0, 0, 0.8] },
+  superheld:   { name: '🦸 Superheld', rx: -Math.PI / 2, y: 0.35, z: 0.85, aR: [3.0], aL: [0, 0, -0.2] },
+  kopfstand:   { name: '🙃 Kopfstand', rx: Math.PI, y: 1.66, aL: [0, 0, -0.6], aR: [0, 0, 0.6], bL: [0, 0, -0.4], bR: [0, 0, 0.4] },
+  paket:       { name: '📦 Paket', y: -0.36, s: [1.25, 0.8, 1.25], bL: [1.6], bR: [1.6], aL: [0.4, 0, -0.2], aR: [0.4, 0, 0.2] },
+};
+const POSEN = Object.fromEntries(Object.entries(POSEN_DATEN).map(([k, P]) => [k, P.name]));
 const POSE_LISTE = Object.keys(POSEN);
 const BOT_NAMEN = ['Pinselchen', 'Tupfi', 'Kleksi', 'Farbfloh', 'Malmaus', 'Spritzi', 'Tarnfred', 'Schmierle', 'Buntbär'];
 const START_FARBE = [0xff8a1f, 0x6fb8ff, 0x5be37d, 0xff5fa2, 0xffd166, 0xa347ff];
@@ -428,9 +461,12 @@ function figurAnimieren(L, dt) {
     gl.armL.rotation.set(2.8, 0, -0.6); gl.armR.rotation.set(2.8, 0, 0.6); gl.beinL.rotation.x = 0.4; gl.beinR.rotation.x = -0.2;
   }
   else if (L.bewegt) { const s = Math.sin(F.phase) * 0.6; gl.beinL.rotation.x = s; gl.beinR.rotation.x = -s; gl.armL.rotation.x = -s * 0.8; gl.armR.rotation.x = s * 0.8; inn.position.y = Math.abs(Math.cos(F.phase)) * 0.04; }
-  else if (L.pose === 'hocken') { inn.position.y = -0.3; gl.beinL.rotation.x = gl.beinR.rotation.x = 1.3; gl.armL.rotation.x = gl.armR.rotation.x = 0.5; }
-  else if (L.pose === 'liegen') { inn.rotation.x = Math.PI / 2; inn.position.set(0, 0.3, -0.85); gl.armL.rotation.z = -0.2; gl.armR.rotation.z = 0.2; }
-  else if (L.pose === 'kugel') { inn.position.y = -0.35; inn.scale.set(1.1, 0.85, 1.1); gl.beinL.rotation.x = gl.beinR.rotation.x = 1.6; gl.armL.rotation.set(-0.6, 0, -0.9); gl.armR.rotation.set(-0.6, 0, 0.9); }
+  else if (POSEN_DATEN[L.pose]) {   // 🧍 Pose aus der Liste
+    const P = POSEN_DATEN[L.pose];
+    inn.position.set(P.x || 0, P.y || 0, P.z || 0); inn.rotation.set(P.rx || 0, 0, P.rz || 0);
+    if (P.s) inn.scale.set(...P.s);
+    for (const [t, k] of [['armL', 'aL'], ['armR', 'aR'], ['beinL', 'bL'], ['beinR', 'bR']]) if (P[k]) gl[t].rotation.set(P[k][0] || 0, P[k][1] || 0, P[k][2] || 0);
+  }
   // Wer still steht, macht die Augen zu – offene Augen verraten dich!
   F.augen.visible = L.bewegt || L.stillT < AUGEN_ZU_NACH || L.gefunden || L.rolle === 'sucher';
   F.schild.visible = L.rolle === 'sucher' || L.gefunden || L === ich || (ich && ich.rolle === 'verstecker' && L.rolle === 'verstecker');
@@ -714,7 +750,7 @@ function versteckBot(L, dt) {
     const R = RAEUME[Math.floor(Math.random() * RAEUME.length)];
     const p = zufallsPunkt(R, 0.3 + 0.28 * L.groesse);
     const nahAnWand = kollidiert(p.x, p.z, 0.45 + 0.3 * L.groesse);
-    K.platz = { ...p, pose: nahAnWand ? (Math.random() < 0.6 ? 'stehen' : 'hocken') : POSE_LISTE[1 + Math.floor(Math.random() * 3)], raum: R };
+    K.platz = { ...p, pose: nahAnWand ? ['stehen', 'hocken', 'schief', 'tpose', 'lang', 'zurueck'][Math.floor(Math.random() * 6)] : POSE_LISTE[1 + Math.floor(Math.random() * (POSE_LISTE.length - 1))], raum: R };
     const r = Math.random();
     if (r < BOT_WAND_CHANCE) {   // 🦎 An eine Wand klettern: die nächste Wand suchen und davor stellen
       let w = null;
@@ -798,9 +834,11 @@ addEventListener('keydown', e => {
   if (k === 'tab') { e.preventDefault(); if (ich && ['verstecken', 'suchen'].includes(phase) && ich.rolle === 'verstecker') malPanelZeigen($('malpanel').classList.contains('hidden')); }
   if (!ich || !['verstecken', 'suchen'].includes(phase)) return;
   if (ich.rolle === 'verstecker' && !ich.gefunden) {
-    if (['1', '2', '3', '4'].includes(k) && !ich.haft) { ich.pose = POSE_LISTE[Number(k) - 1]; meldung(`Pose: ${POSEN[ich.pose]}`, 1.2); }
+    const poseNr = '1234567890'.indexOf(k);
+    if (poseNr >= 0 && !ich.haft) poseSetzen(POSE_LISTE[poseNr]);
+    if ((k === 'q' || k === 'e') && !ich.haft) poseSetzen(POSE_LISTE[(POSE_LISTE.indexOf(ich.pose) + (k === 'e' ? 1 : POSE_LISTE.length - 1)) % POSE_LISTE.length]);
     if (k === ' ') { e.preventDefault(); const was = kletterTaste(ich); if (was === 'fest') { meldung('🦎 Festgehalten! W/S = hoch/runter · A/D = seitwärts · oben geht es an die Decke!', 3); ton('klick'); } else if (was === null && !(ich.y > 0)) meldung('🧱 Geh ganz nah an eine Wand und schau sie an – dann Leertaste!', 2); }
-    if (['1', '2', '3', '4'].includes(k) && ich.haft) meldung('🦎 Posen gehen nur auf dem Boden', 1.2);
+    if (('1234567890'.includes(k) || k === 'q' || k === 'e') && ich.haft) meldung('🦎 Posen gehen nur auf dem Boden', 1.2);
     if (k === 'g') { farbenSetzen(ich, TEILE.map(() => pipette)); mpFarbe(ich); ton('mal'); meldung('🖌️ Ganzer Körper angemalt!', 1.5); }
   }
 });
@@ -1050,7 +1088,7 @@ function hudMalen() {
     ctx.fillStyle = '#1b1f3acc'; ctx.beginPath(); ctx.roundRect(12, ch - 120, 260, 108, 14); ctx.fill();
     ctx.fillStyle = hex(pipette); ctx.beginPath(); ctx.arc(52, ch - 66, 28, 0, 7); ctx.fill(); ctx.strokeStyle = '#fff'; ctx.lineWidth = 3; ctx.stroke();
     ctx.textAlign = 'left'; ctx.font = 'bold 14px system-ui'; ctx.fillStyle = '#fff';
-    ctx.fillText('🎨 Pipette (Rechtsklick)', 92, ch - 92); ctx.fillText(`Pose: ${POSEN[ich.pose]} (1–4)`, 92, ch - 68);
+    ctx.fillText('🎨 Pipette (Rechtsklick)', 92, ch - 92); ctx.fillText(`Pose: ${POSEN[ich.pose]} (Q/E)`, 92, ch - 68);
     ctx.fillText(ich.fig.augen.visible ? '👀 Augen offen!' : '😌 Augen zu – gut so!', 92, ch - 44);
     ctx.font = '12px system-ui'; ctx.fillStyle = '#c9c3ff'; ctx.fillText(ich.haft ? `🦎 ${ich.haft === 'decke' ? 'An der Decke' : 'An der Wand'} · Leertaste = los` : 'Tab = anmalen · G = alles · Leertaste = klettern', 92, ch - 22);
   }
