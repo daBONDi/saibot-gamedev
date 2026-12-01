@@ -23,6 +23,8 @@
   #leben { position: absolute; left: 20px; bottom: 20px; width: 280px; }
   #lebenBalken { height: 18px; background: #0008; border: 2px solid #fff6; border-radius: 9px; overflow: hidden; }
   #lebenFuell { height: 100%; width: 100%; background: linear-gradient(90deg, #3ddc84, #a6ff7a); transition: width 0.15s; }
+  #schildBalken { height: 8px; margin-top: 4px; background: rgba(20,40,70,0.6); border-radius: 4px; overflow: hidden; }
+  #schildFuell { height: 100%; width: 0; background: linear-gradient(90deg, #3a8aff, #8adfff); transition: width 0.15s; }
   #lebenText, #heilText { font-weight: bold; text-shadow: 0 1px 3px #000; margin-bottom: 4px; }
   #heilText { font-size: 14px; color: #ffe; }
   #waffeBox { position: absolute; right: 20px; bottom: 20px; text-align: right; text-shadow: 0 1px 3px #000; }
@@ -191,7 +193,7 @@
   <div id="auftraege"></div>
   <canvas id="karte" width="400" height="400"></canvas>
   <div id="boss" class="weg"><span id="bossName">WÄCHTER</span><div id="bossBalken"><div id="bossFuell"></div></div></div>
-  <div id="leben"><div id="heilText">🩹 0 (H)</div><div id="lebenText">❤️ 100</div><div id="lebenBalken"><div id="lebenFuell"></div></div></div>
+  <div id="leben"><div id="heilText">🩹 0 (H)</div><div id="lebenText">❤️ 100</div><div id="lebenBalken"><div id="lebenFuell"></div></div><div id="schildBalken" class="weg"><div id="schildFuell"></div></div></div>
   <div id="waffeBox"><div id="waffeName">Tacker</div><div id="munition">12 / 12</div></div>
   <div id="hinweis" class="weg"></div>
   <div id="fortschritt" class="weg"><div id="fortschrittFuell"></div></div>
@@ -368,6 +370,14 @@ const WAFFEN = {
 };
 const WAFFEN_REIHE = ['tacker', 'surrer', 'bolzer', 'hammer', 'donner', 'doppel', 'langarm', 'funken', 'kracher', 'flamme', 'armbrust', 'kreisel', 'blitz', 'kleber', 'saege', 'schiene'];
 
+// 🛡️ Energie-Schilde zum Anziehen: fangen Schaden ab und laden sich wieder auf
+// max = so viel Schild · pause = so viele s ohne Treffer, bis er wieder lädt · rate = so schnell lädt er · tempo = so schnell läufst du damit
+const ESCHILDE = [null,
+  { n: 'Leichter Schild',  i: '🔹', max: 40,  pause: 5, rate: 12, tempo: 1 },
+  { n: 'Mittlerer Schild', i: '🔷', max: 75,  pause: 6, rate: 9,  tempo: 0.95 },
+  { n: 'Schwerer Schild',  i: '🟦', max: 120, pause: 8, rate: 7,  tempo: 0.88 },
+];
+const schildInfo = S => `${S.max} Schild · lädt nach ${S.pause} s wieder auf` + (S.tempo < 1 ? ` · ${Math.round((1 - S.tempo) * 100)} % langsamer` : '');
 const waffeRezept = (id, cost, offen = () => true) => ({ n: `${WAFFEN[id].i} ${WAFFEN[id].n}`, info: WAFFEN[id].info, cost, offen, fertig: () => save.waffen.includes(id), bau: () => save.waffen.push(id) });
 const munRezept = (id, n, cost) => ({ n: `${ITEMS[id].i} ${ITEMS[id].n} ×${n}`, info: 'Munition herstellen', cost, offen: () => true, fertig: () => false, bau: () => save.lager[id] = (save.lager[id] || 0) + n });
 const REZEPTE = [
@@ -407,6 +417,9 @@ const REZEPTE = [
   { n: '🔰 Schildzelle', info: '+40 Schild (Taste 7)', cost: { solar: 1, batterie: 1, kupfer: 1 }, offen: () => true, fertig: () => false, bau: () => save.lager.schild++ },
   { n: '🎒 Großer Rucksack', info: 'Platz 16 → 26', cost: { schrott: 20, kabel: 8 }, offen: () => true, fertig: () => save.rucksack >= 1, bau: () => save.rucksack = 1 },
   { n: '🎒 Riesen-Rucksack', info: 'Platz 26 → 36', cost: { schrott: 30, chip: 4, kern: 1 }, offen: () => save.rucksack >= 1, fertig: () => save.rucksack >= 2, bau: () => save.rucksack = 2 },
+  { n: '🔹 Leichter Schild', info: schildInfo(ESCHILDE[1]), cost: { solar: 1, kupfer: 3, stoff: 2 }, offen: () => true, fertig: () => save.eschildHat >= 1, bau: () => { save.eschildHat = 1; save.eschild = 1; } },
+  { n: '🔷 Mittlerer Schild', info: schildInfo(ESCHILDE[2]), cost: { solar: 2, magnet: 1, batterie: 3 }, offen: () => save.eschildHat >= 1, fertig: () => save.eschildHat >= 2, bau: () => { save.eschildHat = 2; save.eschild = 2; } },
+  { n: '🟦 Schwerer Schild', info: schildInfo(ESCHILDE[3]), cost: { kern: 1, magnet: 2, solar: 3 }, offen: () => save.eschildHat >= 2, fertig: () => save.eschildHat >= 3, bau: () => { save.eschildHat = 3; save.eschild = 3; } },
   { n: '🦺 Panzerweste', info: 'Leben 100 → 140', cost: { schrott: 15, batterie: 4, kern: 1 }, offen: () => true, fertig: () => save.weste >= 1, bau: () => save.weste = 1 },
 ];
 const RUCKSACK_PLATZ = [16, 26, 36];
@@ -507,6 +520,9 @@ const LADEN = {
     { n: '💉 Adrenalin-Spritze', info: '+25 Leben und 8 s superschnell', preis: 20, kauf: () => save.lager.spritze++ },
     { n: '👜 Sanitätstasche', info: 'Du kannst 5 statt 3 🩹 mitnehmen', preis: 60, zeigen: () => save.quests.mila >= 2, hat: () => save.kauf.tasche, kauf: () => save.kauf.tasche = 1 },
     { n: '🛡️ Schwere Panzerweste', info: 'Leben → 180 (braucht Panzerweste)', preis: 150, zeigen: () => save.quests.mila >= 5, hat: () => save.weste >= 2, geht: () => save.weste >= 1, kauf: () => save.weste = 2 },
+    { n: '🔹 Leichter Schild', info: schildInfo(ESCHILDE[1]), preis: 70, hat: () => save.eschildHat >= 1, kauf: () => { save.eschildHat = 1; save.eschild = 1; } },
+    { n: '🔷 Mittlerer Schild', info: schildInfo(ESCHILDE[2]), preis: 160, zeigen: () => save.quests.mila >= 2, hat: () => save.eschildHat >= 2, geht: () => save.eschildHat >= 1, kauf: () => { save.eschildHat = 2; save.eschild = 2; } },
+    { n: '🟦 Schwerer Schild', info: schildInfo(ESCHILDE[3]), preis: 300, zeigen: () => save.quests.mila >= 5, hat: () => save.eschildHat >= 3, geht: () => save.eschildHat >= 2, kauf: () => { save.eschildHat = 3; save.eschild = 3; } },
     { n: '🍫 Energieriegel ×2', info: '+15 Leben, ganz schnell (Taste 8)', preis: 12, kauf: () => save.lager.riegel += 2 },
     { n: '🔰 Schildzelle', info: '+40 Schild (Taste 7)', preis: 30, kauf: () => save.lager.schild++ },
     { n: '💨 Rauchgranate', info: 'Versteck dich im Rauch (Taste 4)', preis: 20, zeigen: () => save.quests.mila >= 1, kauf: () => save.lager.rauchgr++ },
@@ -565,7 +581,7 @@ function auftraegeHud() {
 const RAID_ZEIT = 20 * 60;
 
 const SAVE_KEY = 'oberwelt-v1';
-const START = { lager: { schrott: 4, kabel: 4, batterie: 0, chip: 0, kern: 0, medkit: 2, m_leicht: 80, m_mittel: 30, m_schrot: 12, m_energie: 10 }, waffen: ['tacker'], waffe: 'tacker', waffe2: null, rucksack: 0, weste: 0, grafik: 'hoch', marken: 0, karte: 'ny', nacht: false, name: '', stufe: 1, ep: 0, punkte: 0, skills: {},
+const START = { lager: { schrott: 4, kabel: 4, batterie: 0, chip: 0, kern: 0, medkit: 2, m_leicht: 80, m_mittel: 30, m_schrot: 12, m_energie: 10 }, waffen: ['tacker'], waffe: 'tacker', waffe2: null, rucksack: 0, weste: 0, eschild: 0, eschildHat: 0, grafik: 'hoch', marken: 0, karte: 'ny', nacht: false, name: '', stufe: 1, ep: 0, punkte: 0, skills: {},
   quests: { ole: 0, mila: 0, jaro: 0 }, qfort: { ole: 0, mila: 0, jaro: 0 }, kauf: {},
   stats: { raids: 0, erfolg: 0, robos: 0, beste: 0 } };
 let save = laden();
@@ -627,6 +643,9 @@ const SND = {
     if (w === 'langarm') ton('sawtooth', 2400, 300, 0.12, 0.07);
   },
   klack() { ton('square', 300, 200, 0.05, 0.06); },
+  schildTreffer() { ton('sine', 1400, 900, 0.08, 0.08); },
+  schildWeg() { ton('sawtooth', 900, 120, 0.4, 0.12); rauschen(0.3, 'highpass', 3000, 0.12, 800); },
+  schildAuf() { ton('sine', 500, 1200, 0.3, 0.07); },
   jaulen(d) { const v = leise(d) * 0.12; if (v > 0.005) { ton('sawtooth', 500, 1100, 0.35, v); ton('sawtooth', 1100, 700, 0.5, v, 0.35); } },
   emp(d) { const v = Math.max(0.1, leise(d)) * 0.25; ton('sine', 2000, 80, 0.6, v); rauschen(0.4, 'highpass', 5000, v * 0.6, 800); },
   zisch(d) { const v = Math.max(0.1, leise(d)) * 0.3; rauschen(1.2, 'highpass', 2500, v, 800); },
@@ -4899,11 +4918,13 @@ let richtungT = 0;
 function verletzt(n, von) {
   if (P.hp <= 0 || zustand !== 'raid' || raid.flucht || P.unverwundbar > 0) return;
   n *= 1 - 0.08 * sk('fell');
-  if (P.schild > 0) {   // 🔰 Schildzelle fängt zuerst ab
+  P.schildPause = P.eschild ? P.eschild.pause : 0;   // 🛡️ Getroffen: Schild lädt erst später wieder
+  if (P.schild > 0) {   // 🛡️🔰 Der Schild fängt zuerst ab
     const ab = Math.min(P.schild, n); P.schild -= ab; n -= ab;
     funken(P.pos.clone().setY(P.pos.y + 1.2), 0x6ac8ff, 6, 4, 0.06, 0.3);
-    if (P.schild <= 0) nachricht('🔰 Dein Schild ist kaputt!', '#6ac8ff');
-    if (n <= 0) { SND.klack(); return; }
+    P.schildBlitz = 1;
+    if (P.schild <= 0) { nachricht('🛡️ Dein Schild ist kaputt!' + (P.eschild ? ` Er lädt in ${P.eschild.pause} s wieder auf.` : ''), '#6ac8ff'); SND.schildWeg(); }
+    if (n <= 0) { SND.schildTreffer(); return; }
   }
   P.hp -= n; SND.aua();
   if (P.hp <= 0 && sk('atem') && !P.atemWeg) { P.hp = 1; P.atemWeg = true; P.unverwundbar = 3; grossText('😤 LETZTER ATEM!\nSchnell in Deckung!', 2.5); }
@@ -5183,8 +5204,9 @@ function gadgetNutzen(id) {
     P.inv.riegel--; P.riegelCd = 0.6; P.hp = Math.min(P.maxHp, P.hp + 15); SND.heilen(); nachricht('🍫 Mampf! +15 Leben', '#7aff9a'); return;
   }
   if (id === 'schild') {
-    if (P.schild >= 40) { nachricht('🔰 Dein Schild ist schon voll!', '#bbb'); return; }
-    P.inv.schild--; P.schild = 40; SND.heilen(); funken(P.pos.clone().setY(P.pos.y + 1), 0x6ac8ff, 20, 5, 0.06, 0.5); nachricht('🔰 Schild an! +40', '#6ac8ff'); return;
+    const obergrenze = Math.max(P.schildMax || 0, 40);
+    if (P.schild >= obergrenze) { nachricht('🔰 Dein Schild ist schon voll!', '#bbb'); return; }
+    P.inv.schild--; P.schild = Math.min(obergrenze, P.schild + 40); SND.heilen(); funken(P.pos.clone().setY(P.pos.y + 1), 0x6ac8ff, 20, 5, 0.06, 0.5); nachricht('🔰 Schild an! +40', '#6ac8ff'); return;
   }
   if (id === 'falle') {
     P.inv.falle--;
@@ -5220,6 +5242,15 @@ function gadgetLandet(art, p, vonNetz = null) {
 }
 function gadgetsUpdate(dt) {
   P.riegelCd = Math.max(0, (P.riegelCd || 0) - dt);
+  P.schildBlitz = Math.max(0, (P.schildBlitz || 0) - dt * 3);
+  if (P.eschild && !P.tot && zustand === 'raid') {   // 🛡️ Schild lädt sich wieder auf
+    P.schildPause -= dt;
+    if (P.schildPause <= 0 && P.schild < P.schildMax) {
+      const vorher = P.schild;
+      P.schild = Math.min(P.schildMax, P.schild + P.eschild.rate * dt);
+      if (vorher <= 0) SND.schildAuf();
+    }
+  }
   for (let k = rauchWolken.length - 1; k >= 0; k--) {
     const w = rauchWolken[k]; w.t -= dt;
     w.mat.opacity = Math.min(0.85, (12 - w.t) * 2, w.t / 2 * 0.85);
@@ -5341,7 +5372,7 @@ function spielerUpdate(dt) {
   P.rennt = (tasten.ShiftLeft || tasten.ShiftRight) && mz > 0 && !P.zielen && !P.suche && !gesperrtInput;
   if (P.netzT > 0) P.rennt = false;
   if (P.rennt) P.schleicht = false;
-  const tempo = (P.suche ? 0 : P.zielen ? 2.8 : P.schleicht ? (sk('schatten') ? 3.8 : 2.8) : P.rennt ? 8 : 5) * (1 + 0.05 * sk('flink')) * (nass ? 0.6 : 1) * (save.kauf.stiefel ? 1.15 : 1) * (P.adrenalin > 0 ? 1.3 : 1) * (P.netzT > 0 ? 0.35 : 1) * (W.langsam || 1);
+  const tempo = (P.suche ? 0 : P.zielen ? 2.8 : P.schleicht ? (sk('schatten') ? 3.8 : 2.8) : P.rennt ? 8 : 5) * (1 + 0.05 * sk('flink')) * (nass ? 0.6 : 1) * (save.kauf.stiefel ? 1.15 : 1) * (P.adrenalin > 0 ? 1.3 : 1) * (P.netzT > 0 ? 0.35 : 1) * (W.langsam || 1) * (P.eschild ? P.eschild.tempo : 1);
   let vx = vorne.x * mz + rechts.x * mx, vz = vorne.z * mz + rechts.z * mx; const l = Math.hypot(vx, vz);
   if (l > 0) { vx = vx / l * tempo; vz = vz / l * tempo; } else { vx = 0; vz = 0; }
   if (!raid.flucht && raid.ankunft >= 4.2) {
@@ -5630,8 +5661,11 @@ function hudUpdate(dt) {
   const W = WAFFEN[P.waffe];
   $('lebenFuell').style.width = (P.hp / P.maxHp * 100) + '%';
   $('lebenFuell').style.background = P.hp < 35 ? 'linear-gradient(90deg,#ff4a4a,#ff8a6a)' : '';
-  $('lebenText').textContent = `❤️ ${Math.ceil(P.hp)} / ${P.maxHp}`;
-  $('heilText').textContent = `🩹 ${P.inv.medkit || 0} (H) · 💉 ${P.inv.spritze || 0} (F) · 💣 ${P.inv.handgranate || 0} (G)` + GADGETS.filter(id => P.inv[id] > 0).map(id => ` · ${ITEMS[id].i} ${P.inv[id]} (${ITEMS[id].taste})`).join('') + (P.schild > 0 ? ` · 🔰 ${Math.ceil(P.schild)}` : '') + (P.adrenalin > 0 ? ` · ⚡ ${Math.ceil(P.adrenalin)} s` : '');
+  $('lebenText').textContent = `❤️ ${Math.ceil(P.hp)} / ${P.maxHp}` + (P.schild > 0 || P.schildMax > 0 ? `  🛡️ ${Math.ceil(P.schild)}` : '');
+  const sMax = Math.max(P.schildMax || 0, P.schild > 0 ? 40 : 0);
+  $('schildBalken').classList.toggle('weg', !sMax);
+  if (sMax) { $('schildFuell').style.width = (P.schild / sMax * 100) + '%'; $('schildFuell').style.filter = P.schildBlitz > 0 ? `brightness(${1 + P.schildBlitz * 1.5})` : ''; }
+  $('heilText').textContent = `🩹 ${P.inv.medkit || 0} (H) · 💉 ${P.inv.spritze || 0} (F) · 💣 ${P.inv.handgranate || 0} (G)` + GADGETS.filter(id => P.inv[id] > 0).map(id => ` · ${ITEMS[id].i} ${P.inv[id]} (${ITEMS[id].taste})`).join('')  + (P.adrenalin > 0 ? ` · ⚡ ${Math.ceil(P.adrenalin)} s` : '');
   $('waffeName').textContent = `${W.i} ${W.n} · ${ITEMS[W.mun].i} ${ITEMS[W.mun].n}`;
   $('munition').textContent = P.laden > 0 ? 'Lädt…' : `${P.munition} / ${P.inv[W.mun] || 0}`;
   $('munition').style.color = P.munition === 0 && !(P.inv[W.mun] > 0) ? '#ff5a5a' : '';
@@ -6401,7 +6435,9 @@ function raidStart(netzDaten = null) {
   P.laden = 0; P.cd = 0; P.suche = null; P.loot = null; P.schleicht = false; P.netzT = 0; raid.markiertT = 0; P.adrenalin = 0; P.wurfCd = 0; P.munWarnT = 0;
   $('lootFenster').classList.add('weg');
   for (const w of wuerfe) scene.remove(w.m); wuerfe.length = 0;
-  minenWeg(); gadgetsWeg(); P.schild = 0; P.riegelCd = 0;
+  minenWeg(); gadgetsWeg(); P.riegelCd = 0;
+  P.eschild = ESCHILDE[Math.min(save.eschild || 0, save.eschildHat || 0)] || null;   // 🛡️
+  P.schildMax = P.eschild ? P.eschild.max : 0; P.schild = P.schildMax; P.schildPause = 0;
   P.inv = {};
   const mit = Math.min(save.kauf.tasche ? 5 : 3, save.lager.medkit); save.lager.medkit -= mit; if (mit) P.inv.medkit = mit;
   for (const id of ['spritze', 'handgranate', ...GADGETS]) { const n = Math.min(GADGETS.includes(id) ? gadgetMax(id) : 3, save.lager[id] || 0); save.lager[id] -= n; if (n) P.inv[id] = n; }
@@ -6677,6 +6713,19 @@ function bunkerZeigen() {
     $('waffenWahl').appendChild(d);
   }
   const fehlt = WAFFEN_REIHE.filter(id => !save.waffen.includes(id));
+  // 🛡️ Energie-Schild aussuchen
+  {
+    const d = document.createElement('div'); d.className = 'waffe an'; d.style.flexWrap = 'wrap';
+    const S = ESCHILDE[Math.min(save.eschild || 0, save.eschildHat || 0)];
+    d.innerHTML = `<span style="font-size:26px">🛡️</span><div style="flex:1"><b>Energie-Schild: ${S ? S.i + ' ' + S.n : 'keiner'}</b><small style="display:block;color:#b9c2a0">${S ? schildInfo(S) : save.eschildHat ? 'Ohne Schild bist du am schnellsten.' : 'Bau einen an der 🔧 Werkbank oder kauf ihn bei 👩‍⚕️ Mila!'}</small></div>`;
+    for (let n = 0; n <= (save.eschildHat || 0); n++) {
+      const b = document.createElement('button'); b.textContent = n ? ESCHILDE[n].i : 'Aus'; b.className = (save.eschild || 0) === n ? '' : 'aus'; b.style.padding = '6px 10px';
+      b.title = n ? ESCHILDE[n].n : 'Kein Schild';
+      b.onclick = ev => { ev.stopPropagation(); save.eschild = n; speichern(); bunkerZeigen(); };
+      d.appendChild(b);
+    }
+    $('waffenWahl').appendChild(d);
+  }
   if (fehlt.length) { const pz = document.createElement('p'); pz.className = 'steuerung'; pz.textContent = `🔒 Noch ${fehlt.length} Waffen zu entdecken: ${fehlt.map(id => WAFFEN[id].i).join(' ')} – bau sie an der 🔧 Werkbank oder kauf sie bei 🧑‍🚀 Jaro!`; $('waffenWahl').appendChild(pz); }
   const mit = [`🩹 ${Math.min(save.kauf.tasche ? 5 : 3, save.lager.medkit)}`, `💉 ${Math.min(3, save.lager.spritze || 0)}`, `💣 ${Math.min(3, save.lager.handgranate || 0)}`,
     ...GADGETS.filter(id => save.lager[id] > 0).map(id => `${ITEMS[id].i} ${Math.min(gadgetMax(id), save.lager[id])}`)];
