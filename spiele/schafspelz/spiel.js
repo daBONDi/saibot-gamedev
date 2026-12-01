@@ -159,7 +159,7 @@ const ROLLEN_MENUE = [
   { r: 'schaefer',    extra: { key: 'pause_schaefer',    name: 'Pause',       min: 5, max: 90, schritt: 5, einheit: ' s' } },
   { r: 'maehneur',    extra: { key: 'maehneurZeit',      name: 'In Grube',    min: 3, max: 30, schritt: 1, einheit: ' s' } },
   { r: 'beweiser' },
-  { r: 'ziege',       extra: { key: 'pause_ziege',       name: 'Pause',       min: 5, max: 90, schritt: 5, einheit: ' s' }, max: 3 },
+  { r: 'ziege',       extra: { key: 'pause_ziege',       name: 'Pause',       min: 5, max: 90, schritt: 5, einheit: ' s' } },
   { r: 'schleicher',  extra: { key: 'unsichtbar',        name: 'Unsichtbar',  min: 1, max: 15, schritt: 1, einheit: ' s' }, wolf: true },
   { r: 'verkleider',  extra: { key: 'verkleidung',       name: 'Verkleidung', min: 3, max: 30, schritt: 3, einheit: ' s' }, wolf: true },
   { r: 'turbo',       wolf: true },
@@ -5372,7 +5372,7 @@ function rollenZeilen() {
     };
   });
 }
-function rollenMax(m) { return m.max ?? (m.wolf ? 3 : 5); }
+function rollenMax(m) { return m.max ?? (m.wolf ? 3 : 11); }   // Schaf-Rollen bis 11 (so viele Schafe gibt es höchstens)
 function klickRollenMenue(p) {
   for (const z of rollenZeilen()) {
     const r = z.m.r, e = z.m.extra;
