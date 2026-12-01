@@ -314,7 +314,34 @@ const ITEMS = {
   uhr:      { n: 'Goldene Uhr',       i: '⌚', g: 'wert', wert: true },
   statue:   { n: 'Mini-Freiheitsstatue', i: '🗽', g: 'wert', wert: true },
   krone:    { n: 'Robo-Krone',        i: '👑', g: 'wert', wert: true },
+  // ---- v13: neue Materialien ----
+  gummi:    { n: 'Gummi-Reifen',   i: '🛞', g: 'mat', stapel: 3 },
+  kupfer:   { n: 'Kupferdraht',    i: '🔶', g: 'mat', stapel: 5 },
+  feder:    { n: 'Sprungfeder',    i: '➰', g: 'mat', stapel: 5 },
+  magnet:   { n: 'Magnet',         i: '🧲', g: 'mat' },
+  solar:    { n: 'Solarzelle',     i: '🔆', g: 'mat' },
+  // ---- v13: Gadgets (Tasten 3 bis 8) ----
+  emp:      { n: 'EMP-Granate',    i: '⚡', g: 'hilf', stapel: 3, taste: 3, info: 'Roboter in der Nähe sind 5 s gelähmt' },
+  rauchgr:  { n: 'Rauchgranate',   i: '💨', g: 'hilf', stapel: 3, taste: 4, info: 'Eine Rauchwolke – darin sieht dich kein Roboter' },
+  falle:    { n: 'Robo-Falle',     i: '🪤', g: 'hilf', stapel: 3, taste: 5, info: 'Legst du hin – explodiert, wenn ein Roboter drauftritt' },
+  koeder:   { n: 'Lärm-Radio',     i: '📻', g: 'hilf', stapel: 3, taste: 6, info: 'Werfen – macht 10 s Krach und lockt Roboter weg' },
+  schild:   { n: 'Schildzelle',    i: '🔰', g: 'hilf', stapel: 3, taste: 7, info: '+40 Schild (fängt Schaden ab)' },
+  riegel:   { n: 'Energieriegel',  i: '🍫', g: 'hilf', stapel: 5, taste: 8, info: '+15 Leben, ganz schnell' },
+  // ---- v13: neue Munition ----
+  m_sprit:  { n: 'Sprit-Kanister',    i: '⛽', g: 'mun', mun: true, stapel: 60, pack: [15, 40] },
+  m_bolzen: { n: 'Armbrust-Bolzen',   i: '🪶', g: 'mun', mun: true, stapel: 10, pack: [2, 5] },
+  m_kleber: { n: 'Kleber-Glibber',    i: '🧪', g: 'mun', mun: true, stapel: 12, pack: [3, 6] },
+  m_saege:  { n: 'Sägeblätter',       i: '🔘', g: 'mun', mun: true, stapel: 20, pack: [4, 10] },
+  // ---- v13: neue Wertsachen ----
+  sparschwein: { n: 'Sparschwein',    i: '🐷', g: 'wert', wert: true },
+  kamera:   { n: 'Alte Kamera',       i: '📷', g: 'wert', wert: true },
+  konsole:  { n: 'Alte Spielkonsole', i: '🎮', g: 'wert', wert: true },
+  pokal:    { n: 'Goldener Pokal',    i: '🏆', g: 'wert', wert: true },
+  roboei:   { n: 'Goldenes Robo-Ei',  i: '🥚', g: 'wert', wert: true },
 };
+// 🎒 Gadgets: Taste 3–8 im Raid (so viele darfst du mitnehmen)
+const GADGETS = ['emp', 'rauchgr', 'falle', 'koeder', 'schild', 'riegel'];
+const gadgetMax = id => id === 'riegel' ? 5 : 3;
 const GRUPPEN = [['mat', '🔩 Material'], ['hilf', '🩹 Hilfsmittel'], ['mun', '🎯 Munition'], ['wert', '💰 Wertsachen (bei Ole verkaufen!)']];
 
 // mun = welche Munition · kick = Rückstoß · zoom = Sichtfeld beim Zielen
@@ -328,8 +355,18 @@ const WAFFEN = {
   langarm: { n: 'Langarm',      i: '🔭', info: 'Scharfschützengewehr · großer Zoom', mun: 'm_schwer',  dmg: 115, pellets: 1, rate: 1.2,   mag: 5,  reload: 2.4, spread: 0.0006, auto: false, farbe: 0xffe0c0, len: 1.15, kick: 0.05, zoom: 20 , laut: 85 },
   funken:  { n: 'Funkenwerfer', i: '⚡', info: 'Energiegewehr · schießt durch 3 Roboter und Schilde', mun: 'm_energie', dmg: 60, pellets: 1, rate: 0.5, mag: 10, reload: 2.0, spread: 0.002, auto: false, farbe: 0x6fe3ff, len: 0.95, kick: 0.025, durch: 3 , laut: 35 },
   kracher: { n: 'Kracher',      i: '🧨', info: 'Granatwerfer · Explosion im Bogen',  mun: 'm_granate', dmg: 0,  pellets: 1,  rate: 0.9,   mag: 4,  reload: 2.6, spread: 0,      auto: false, farbe: 0xffa040, len: 0.7,  kick: 0.03, werfer: true , laut: 50 },
+  // ---- v13: neue Waffen ----
+  // weit = Reichweite in m · brand = Roboter brennt so viele s · kette = springt auf so viele Roboter über
+  // klebe = Roboter klebt so viele s fest · langsam = so schnell läufst du damit
+  flamme:  { n: 'Flammenwerfer', i: '🔥', info: 'Kurze Reichweite · Roboter fangen Feuer!', mun: 'm_sprit', dmg: 4, pellets: 3, rate: 0.06, mag: 60, reload: 2.5, spread: 0.09, auto: true, farbe: 0xff8a30, len: 0.8, kick: 0.002, weit: 11, brand: 3, laut: 30 },
+  armbrust:{ n: 'Armbrust',      i: '🏹', info: 'Superleise! Roboter hören dich fast nicht', mun: 'm_bolzen', dmg: 80, pellets: 1, rate: 0.6, mag: 1, reload: 1.3, spread: 0.002, auto: false, farbe: 0xd8c8a0, len: 0.6, kick: 0.012, zoom: 45, laut: 4 },
+  kreisel: { n: 'Kreisel',       i: '🌀', info: 'Riesen-Maschinengewehr · 120 Schuss, aber du bist langsam', mun: 'm_leicht', dmg: 8, pellets: 1, rate: 0.042, mag: 120, reload: 4.0, spread: 0.032, auto: true, farbe: 0xfff0a0, len: 0.9, kick: 0.003, langsam: 0.65, laut: 65 },
+  blitz:   { n: 'Blitzschleuder', i: '🌩️', info: 'Der Blitz springt auf 3 weitere Roboter über', mun: 'm_energie', dmg: 32, pellets: 1, rate: 0.4, mag: 8, reload: 1.8, spread: 0.004, auto: false, farbe: 0x9ad8ff, len: 0.7, kick: 0.015, kette: 3, laut: 40 },
+  kleber:  { n: 'Klebekanone',   i: '🟢', info: 'Roboter kleben fest und sind ganz langsam', mun: 'm_kleber', dmg: 6, pellets: 1, rate: 0.5, mag: 6, reload: 1.8, spread: 0.004, auto: false, farbe: 0x7aff6a, len: 0.75, kick: 0.012, klebe: 6, laut: 20 },
+  saege:   { n: 'Sägewerfer',    i: '🪚', info: 'Sägeblätter fliegen durch 2 Roboter · Beine ab!', mun: 'm_saege', dmg: 34, pellets: 1, rate: 0.32, mag: 10, reload: 2.0, spread: 0.006, auto: false, farbe: 0xd0d8e0, len: 0.7, kick: 0.018, durch: 2, teile: 2, laut: 35 },
+  schiene: { n: 'Schienenkanone', i: '🧲', info: 'Durchschlägt ALLES in einer Linie – auch Schilde', mun: 'm_energie', dmg: 200, pellets: 1, rate: 2.2, mag: 2, reload: 3.0, spread: 0.0004, auto: false, farbe: 0x7a9aff, len: 1.1, kick: 0.07, durch: 99, zoom: 25, laut: 75 },
 };
-const WAFFEN_REIHE = ['tacker', 'surrer', 'bolzer', 'hammer', 'donner', 'doppel', 'langarm', 'funken', 'kracher'];
+const WAFFEN_REIHE = ['tacker', 'surrer', 'bolzer', 'hammer', 'donner', 'doppel', 'langarm', 'funken', 'kracher', 'flamme', 'armbrust', 'kreisel', 'blitz', 'kleber', 'saege', 'schiene'];
 
 const waffeRezept = (id, cost, offen = () => true) => ({ n: `${WAFFEN[id].i} ${WAFFEN[id].n}`, info: WAFFEN[id].info, cost, offen, fertig: () => save.waffen.includes(id), bau: () => save.waffen.push(id) });
 const munRezept = (id, n, cost) => ({ n: `${ITEMS[id].i} ${ITEMS[id].n} ×${n}`, info: 'Munition herstellen', cost, offen: () => true, fertig: () => false, bau: () => save.lager[id] = (save.lager[id] || 0) + n });
@@ -351,6 +388,23 @@ const REZEPTE = [
   waffeRezept('langarm', { linse: 2, zahnrad: 4, chip: 2 }),
   waffeRezept('funken', { kern: 2, batterie: 5, chip: 4 }),
   waffeRezept('kracher', { oel: 3, zahnrad: 4, kern: 1 }),
+  // ---- v13 ----
+  waffeRezept('flamme', { oel: 3, gummi: 2, kupfer: 3, schrott: 8 }),
+  waffeRezept('armbrust', { feder: 4, stoff: 3, schrott: 6 }),
+  waffeRezept('kreisel', { zahnrad: 8, schrott: 20, magnet: 1, gummi: 2 }),
+  waffeRezept('blitz', { kupfer: 6, batterie: 4, magnet: 2, chip: 2 }),
+  waffeRezept('kleber', { gummi: 3, oel: 2, feder: 2 }),
+  waffeRezept('saege', { zahnrad: 6, feder: 3, schrott: 10, kabel: 3 }),
+  waffeRezept('schiene', { magnet: 4, kupfer: 8, kern: 2, solar: 2 }),
+  munRezept('m_sprit', 40, { oel: 1 }),
+  munRezept('m_bolzen', 6, { schrott: 2, feder: 1 }),
+  munRezept('m_kleber', 6, { gummi: 1, oel: 1 }),
+  munRezept('m_saege', 10, { schrott: 3, zahnrad: 1 }),
+  { n: '⚡ EMP-Granate', info: 'Lähmt Roboter 5 s (Taste 3)', cost: { kupfer: 2, batterie: 1, magnet: 1 }, offen: () => true, fertig: () => false, bau: () => save.lager.emp++ },
+  { n: '💨 Rauchgranate ×2', info: 'Versteck dich im Rauch (Taste 4)', cost: { stoff: 2, oel: 1 }, offen: () => true, fertig: () => false, bau: () => save.lager.rauchgr += 2 },
+  { n: '🪤 Robo-Falle', info: 'Explodiert unter Robotern (Taste 5)', cost: { feder: 2, schrott: 3, oel: 1 }, offen: () => true, fertig: () => false, bau: () => save.lager.falle++ },
+  { n: '📻 Lärm-Radio', info: 'Lockt Roboter weg (Taste 6)', cost: { kabel: 2, batterie: 1, kupfer: 1 }, offen: () => true, fertig: () => false, bau: () => save.lager.koeder++ },
+  { n: '🔰 Schildzelle', info: '+40 Schild (Taste 7)', cost: { solar: 1, batterie: 1, kupfer: 1 }, offen: () => true, fertig: () => false, bau: () => save.lager.schild++ },
   { n: '🎒 Großer Rucksack', info: 'Platz 16 → 26', cost: { schrott: 20, kabel: 8 }, offen: () => true, fertig: () => save.rucksack >= 1, bau: () => save.rucksack = 1 },
   { n: '🎒 Riesen-Rucksack', info: 'Platz 26 → 36', cost: { schrott: 30, chip: 4, kern: 1 }, offen: () => save.rucksack >= 1, fertig: () => save.rucksack >= 2, bau: () => save.rucksack = 2 },
   { n: '🦺 Panzerweste', info: 'Leben 100 → 140', cost: { schrott: 15, batterie: 4, kern: 1 }, offen: () => true, fertig: () => save.weste >= 1, bau: () => save.weste = 1 },
@@ -398,7 +452,9 @@ const munMitnahme = mun => ITEMS[mun].stapel * 2;   // höchstens 2 Stapel pro S
 // ---------- HÄNDLER & AUFTRÄGE ----------
 // Preise in Bunker-Marken 🪙: [Ankauf (du bekommst), Verkauf (du zahlst)]
 const PREISE = { schrott: [2, 5], kabel: [3, 8], zahnrad: [3, 8], stoff: [2, 6], oel: [5, 12], batterie: [6, 15], linse: [10, 25], chip: [8, 20], kern: [25, 60], medkit: [6, 15],
-  teddy: [15, 0], platte: [20, 0], uhr: [40, 0], statue: [60, 0], krone: [100, 0] };
+  teddy: [15, 0], platte: [20, 0], uhr: [40, 0], statue: [60, 0], krone: [100, 0],
+  gummi: [3, 8], kupfer: [4, 10], feder: [3, 8], magnet: [8, 20], solar: [10, 25],
+  sparschwein: [25, 0], kamera: [30, 0], konsole: [45, 0], pokal: [70, 0], roboei: [200, 0] };
 const HAENDLER = {
   ole: { n: 'Ole Ratsche', i: '🧔‍♂️', job: 'Schrotthändler', farbe: '#e0a050',
     hallo: ['Na, was hast du mir aus der Oberwelt mitgebracht?', 'Schrott ist Gold, sag ich immer! Naja… fast.', 'Hab gehört, die Krabbler werden immer frecher.'],
@@ -419,6 +475,8 @@ const AUFTRAEGE = {
     { n: 'Schlucker-Bäuche', txt: 'Zerstöre 2 Schlucker – die fressen meine Beute!', art: 'kill', was: 'schlucker', ziel: 2, lohn: { marken: 50, chip: 1 } },
     { n: 'Das Herz des Riesen', txt: 'Hol das Herz des gefallenen Riesen im Central Park (oder die Fackel der Statue)!', art: 'pluendern', was: 'riese', ziel: 1, lohn: { marken: 100, kern: 1 } },
     { n: 'Wühler-Alarm', txt: 'Zerstöre 3 Wühler. Sie graben unter meinem Lager!', art: 'kill', was: 'wuehler', ziel: 3, lohn: { marken: 90, oel: 2 } },
+    { n: 'Minen-Räumer', txt: 'Zerstöre 3 Minenleger. Ich trete ständig auf ihre Minen!', art: 'kill', was: 'minenleger', ziel: 3, lohn: { marken: 110, feder: 3, gummi: 2 } },
+    { n: 'Stierkampf', txt: 'Besiege einen Rammbock! Tipp: Lass ihn gegen eine Wand rennen.', art: 'kill', was: 'rammbock', ziel: 1, lohn: { marken: 200, magnet: 2, kern: 1 } },
   ],
   mila: [
     { n: 'Verbandszeug', txt: 'Ich brauche 4 🔌 Kabel für neue Verbandskästen.', art: 'abgeben', was: 'kabel', ziel: 4, lohn: { marken: 20, medkit: 2 } },
@@ -427,6 +485,7 @@ const AUFTRAEGE = {
     { n: 'Netz-Entwirrung', txt: 'Zerstöre 4 Fädler. Ich muss sonst ständig Leute aus Spinnennetzen schneiden!', art: 'kill', was: 'faedler', ziel: 4, lohn: { marken: 60, medkit: 2 } },
     { n: 'Wächter-Medizin', txt: 'Besiege einen Wächter! Sein Kern hilft mir bei der Medizin.', art: 'kill', was: 'waechter', ziel: 1, lohn: { marken: 120 }, frei: 'Schwere Panzerweste' },
     { n: 'Stachel-Entfernung', txt: 'Zerstöre 4 Stachler. Ich hab genug Stacheln aus Leuten gezogen!', art: 'kill', was: 'stachler', ziel: 4, lohn: { marken: 90, spritze: 2 } },
+    { n: 'Unsichtbare Gefahr', txt: 'Zerstöre 3 Tarner. Achte auf das Flimmern und ihre Schatten!', art: 'kill', was: 'tarner', ziel: 3, lohn: { marken: 120, schild: 2 } },
   ],
   jaro: [
     { n: 'Augen am Himmel', txt: 'Hol 4 Summer-Drohnen vom Himmel.', art: 'kill', was: 'drohne', ziel: 4, lohn: { marken: 30 } },
@@ -434,7 +493,8 @@ const AUFTRAEGE = {
     { n: 'Tresorknacker', txt: 'Knacke 2 Tresore in den Hochhäusern.', art: 'pluendern', was: 'tresor', ziel: 2, lohn: { marken: 70 }, frei: 'Leichtstiefel' },
     { n: 'Banditen-Jagd', txt: 'Besiege 2 Banditen ☠. Sie überfallen unsere Leute!', art: 'bandit', ziel: 2, lohn: { marken: 80, batterie: 3 } },
     { n: 'Stelzen-Fall', txt: 'Bring einen Stelzer zu Fall. Vorsicht vor dem blauen Strahl!', art: 'kill', was: 'stelzer', ziel: 1, lohn: { marken: 120, kern: 1 }, frei: 'Funkenwerfer im Laden' },
-    { n: 'Schild-Brecher', txt: 'Besiege 2 Schildwälle. Tipp: von hinten auf den grünen Akku!', art: 'kill', was: 'schildwall', ziel: 2, lohn: { marken: 150, m_energie: 20 }, frei: 'Kracher im Laden' },
+    { n: 'Schild-Brecher', txt: 'Besiege 2 Schildwälle. Tipp: von hinten auf den grünen Akku!', art: 'kill', was: 'schildwall', ziel: 2, lohn: { marken: 150, m_energie: 20 }, frei: 'Kracher und Schienenkanone im Laden' },
+    { n: 'Hundestaffel', txt: 'Zerstöre 6 Funkenhunde. Sie jaulen die ganze Nacht in mein Funkgerät!', art: 'kill', was: 'hund', ziel: 6, lohn: { marken: 130, emp: 2, kupfer: 3 } },
   ],
 };
 // Laden der Händler: zeigen() = wann sichtbar, hat() = schon gekauft
@@ -447,6 +507,9 @@ const LADEN = {
     { n: '💉 Adrenalin-Spritze', info: '+25 Leben und 8 s superschnell', preis: 20, kauf: () => save.lager.spritze++ },
     { n: '👜 Sanitätstasche', info: 'Du kannst 5 statt 3 🩹 mitnehmen', preis: 60, zeigen: () => save.quests.mila >= 2, hat: () => save.kauf.tasche, kauf: () => save.kauf.tasche = 1 },
     { n: '🛡️ Schwere Panzerweste', info: 'Leben → 180 (braucht Panzerweste)', preis: 150, zeigen: () => save.quests.mila >= 5, hat: () => save.weste >= 2, geht: () => save.weste >= 1, kauf: () => save.weste = 2 },
+    { n: '🍫 Energieriegel ×2', info: '+15 Leben, ganz schnell (Taste 8)', preis: 12, kauf: () => save.lager.riegel += 2 },
+    { n: '🔰 Schildzelle', info: '+40 Schild (Taste 7)', preis: 30, kauf: () => save.lager.schild++ },
+    { n: '💨 Rauchgranate', info: 'Versteck dich im Rauch (Taste 4)', preis: 20, zeigen: () => save.quests.mila >= 1, kauf: () => save.lager.rauchgr++ },
   ],
   jaro: [
     ladenMun('m_leicht', 40, 10), ladenMun('m_mittel', 30, 15), ladenMun('m_schrot', 12, 15),
@@ -458,6 +521,14 @@ const LADEN = {
     { n: '👟 Leichtstiefel', info: 'Du läufst 15 % schneller', preis: 80, zeigen: () => save.quests.jaro >= 3, hat: () => save.kauf.stiefel, kauf: () => save.kauf.stiefel = 1 },
     ladenWaffe('langarm', 180, () => save.quests.jaro >= 4),
     ladenWaffe('funken', 220, () => save.quests.jaro >= 5), ladenWaffe('kracher', 250, () => save.quests.jaro >= 6),
+    // ---- v13 ----
+    ladenMun('m_sprit', 40, 15), ladenMun('m_bolzen', 6, 18), ladenMun('m_kleber', 6, 20), ladenMun('m_saege', 10, 18),
+    { n: '⚡ EMP-Granate', info: 'Lähmt Roboter 5 s (Taste 3)', preis: 35, kauf: () => save.lager.emp++ },
+    { n: '📻 Lärm-Radio', info: 'Lockt Roboter weg (Taste 6)', preis: 25, kauf: () => save.lager.koeder++ },
+    { n: '🪤 Robo-Falle', info: 'Explodiert unter Robotern (Taste 5)', preis: 30, kauf: () => save.lager.falle++ },
+    ladenWaffe('armbrust', 90), ladenWaffe('kleber', 100), ladenWaffe('flamme', 130, () => save.quests.jaro >= 2),
+    ladenWaffe('saege', 140, () => save.quests.jaro >= 3), ladenWaffe('kreisel', 200, () => save.quests.jaro >= 4),
+    ladenWaffe('blitz', 240, () => save.quests.jaro >= 5), ladenWaffe('schiene', 400, () => save.quests.jaro >= 6),
   ],
 };
 const lohnText = l => Object.entries(l).map(([id, n]) => id === 'marken' ? `🪙${n}` : `${ITEMS[id].i}${n}`).join(' ');
