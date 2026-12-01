@@ -59,6 +59,8 @@
   .zeile button { width: 2.2rem; height: 2.2rem; border-radius: 50%; border: none; background: #ffd166; color: #1b1f3a; font-size: 1.3rem; line-height: 1; }
   .zeile button:disabled { background: #3d4266; color: #6b7099; cursor: default; }
   .zeile .wert { min-width: 3.6rem; text-align: center; font-size: 1.2rem; font-weight: bold; color: #ffd166; }
+  .einladung { background: #ffd166; color: #1b1f3a; border-radius: 1rem; padding: 0.7rem; margin: 0.6rem 0; font-size: 1.1rem; }
+  .einladung .klein { color: #1b1f3a; }
   .codeSchild { display: inline-block; background: #ffd166; color: #1b1f3a; border-radius: 0.8rem; padding: 0.3rem 1rem; font-size: 1.2rem; }
   .codeSchild b { letter-spacing: 0.25em; font-size: 1.6rem; }
   .unten { position: fixed; left: 0; right: 0; bottom: 0; display: flex; justify-content: center; padding: 0.8rem; box-sizing: border-box; z-index: 10; color: #fff; }
@@ -77,6 +79,11 @@
   <div class="box">
     <h1>FARBVERSTECK</h1>
     <p>Mal dich an wie die Wand, das Sofa oder der Teppich – und lass dich nicht finden! 🎨🙈</p>
+    <div id="einladung" class="hidden einladung">
+      🎉 <b>Du wurdest eingeladen!</b> Raum <b id="einladungCode"></b><br>
+      <span class="klein">Gib deinen Spitznamen ein und drück:</span><br>
+      <button class="gross" id="einladungLos">🚪 Mitspielen!</button>
+    </div>
     <h2>Dein Spielername</h2>
     <input id="name" maxlength="14" placeholder="Spitzname">
     <p class="klein">Nimm einen Spitznamen, nicht deinen echten Namen!</p>
@@ -104,6 +111,11 @@
   <div class="box breit">
     <h1 style="font-size:2.2rem" id="lobbyTitel">🏠 LOBBY</h1>
     <div id="codeSchild" class="codeSchild hidden">Raum-Code: <b id="lobbyCode"></b></div>
+    <div id="einladen" class="hidden" style="margin:0.5rem 0">
+      <button class="gross" id="linkKopieren">🔗 Einladungs-Link kopieren</button>
+      <button class="klein" id="linkTeilen">📤 Teilen</button>
+      <p class="klein" id="linkText" style="word-break:break-all;color:#ffd166"></p>
+    </div>
     <p id="lobbyText"></p>
     <div class="lobbyGitter">
       <div class="karte">
@@ -128,7 +140,7 @@
 <div id="malpanel" class="hidden">
   <div>
     <h1 style="font-size:1.8rem">🎨 Malmodus</h1>
-    <p class="klein">🖱️ <b>Auf dich klicken + ziehen = malen</b> · daneben ziehen oder WASD = drehen · Mausrad = näher/weiter · Rechtsklick = 💧 Farbe aufsaugen (auch vom Zimmer!)</p>
+    <p class="klein">🖱️ <b>Linke Maustaste auf dir = malen</b> · <b>rechte Maustaste gedrückt halten + ziehen = Kamera drehen</b> (auch beim Malen!) · WASD = drehen · Mausrad = näher/weiter · kurzer Rechtsklick = 💧 Farbe aufsaugen (auch vom Zimmer!)</p>
     <div class="werkzeuge" id="werkzeuge">
       <button data-w="pinsel" class="an">🖌️ Pinsel</button><button data-w="eimer">🪣 Eimer</button><button data-w="pipette">💧 Pipette</button>
     </div>
@@ -1031,8 +1043,11 @@ function pinselAnwenden(L, e) {   // Malen von einem Freund (Multiplayer) – vo
   if (!Array.isArray(e.p) || e.p.length !== 4 || !e.p.every(v => Number.isFinite(v) && v > -300 && v < 500)) return;
   strich(L, ti, ...e.p, Math.max(1, Math.min(40, Number(e.r) || 8)), f);
 }
+let drehZug = null;   // Rechte/mittlere Maustaste gedrückt: Kamera drehen (geht auch WÄHREND du malst!)
 function malKlick(e) {
-  if (e.button === 2 || werkzeug === 'pipette') { farbeAufsaugen(e); return; }
+  if (e.button === 1 && e.preventDefault) e.preventDefault();   // (sonst scrollt die mittlere Maustaste)
+  if (e.button === 2 || e.button === 1) { drehZug = { mx: e.clientX, my: e.clientY, x0: e.clientX, y0: e.clientY, knopf: e.button }; return; }   // kurzer Rechtsklick = Pipette (siehe mouseup)
+  if (werkzeug === 'pipette') { farbeAufsaugen(e); return; }
   const m = aufMir(e);
   if (m && werkzeug === 'eimer') { eimer(m.ti); return; }
   if (m) { pinsel(m.ti, m.x, m.y, m.x, m.y); malZug = { art: 'malen', ...m }; ton('mal'); }
@@ -1041,9 +1056,13 @@ function malKlick(e) {
 addEventListener('mousemove', e => {
   if (!malModus) return;
   mausXY = [e.clientX, e.clientY];
+  if (drehZug) {
+    malYaw -= (e.clientX - drehZug.mx) * 0.01; malPitch = Math.max(-1.35, Math.min(1.35, malPitch + (e.clientY - drehZug.my) * 0.01));
+    drehZug.mx = e.clientX; drehZug.my = e.clientY;
+  }
   if (!malZug) return;
   if (malZug.art === 'drehen') {
-    malYaw -= (e.clientX - malZug.mx) * 0.01; malPitch = Math.max(-1.2, Math.min(1.2, malPitch + (e.clientY - malZug.my) * 0.01));
+    malYaw -= (e.clientX - malZug.mx) * 0.01; malPitch = Math.max(-1.35, Math.min(1.35, malPitch + (e.clientY - malZug.my) * 0.01));
     malZug.mx = e.clientX; malZug.my = e.clientY;
   } else {
     const m = aufMir(e);
@@ -1052,7 +1071,14 @@ addEventListener('mousemove', e => {
     Object.assign(malZug, m);
   }
 });
-addEventListener('mouseup', () => { malZug = null; });
+addEventListener('mouseup', e => {
+  if (drehZug && (e.button === 2 || e.button === 1)) {
+    if (e.button === 2 && Math.hypot(e.clientX - drehZug.x0, e.clientY - drehZug.y0) < 5 && malModus) farbeAufsaugen(e);   // nicht gezogen = Pipette
+    drehZug = null;
+    return;
+  }
+  malZug = null;
+});
 welt.addEventListener('wheel', e => { if (malModus) { e.preventDefault(); malZoom = Math.max(0.45, Math.min(2.5, malZoom * (e.deltaY > 0 ? 1.12 : 0.89))); } }, { passive: false });
 function malKamera() {   // Die Kamera schaut dich von vorne an (drehbar)
   ich.fig.g.updateMatrixWorld(true);   // Erst die Figur an ihren Platz rechnen, dann messen
@@ -1376,8 +1402,11 @@ function lobbyMalen(liste, code) {
   const darf = !istGast();   // Nur der Gastgeber (oder wer allein spielt) darf einstellen
   $('lobbyTitel').textContent = mp.aktiv ? '🏠 ONLINE-LOBBY' : '🎮 LOBBY';
   $('codeSchild').classList.toggle('hidden', !mp.aktiv);
+  $('einladen').classList.toggle('hidden', !mp.aktiv || istGast());
+  $('linkText').textContent = mp.aktiv ? einladungsLink() : '';
+  $('linkTeilen').classList.toggle('hidden', !navigator.share);
   $('lobbyCode').textContent = code || mp.code;
-  $('lobbyText').textContent = istGast() ? 'Warte, bis der Gastgeber die Runde startet …' : mp.aktiv ? 'Sag deinen Freunden den Code! Stell alles ein und starte die Runde.' : 'Stell alles ein, wie du willst – dann los!';
+  $('lobbyText').textContent = istGast() ? 'Warte, bis der Gastgeber die Runde startet …' : mp.aktiv ? 'Schick deinen Freunden den Link 🔗 (oder sag ihnen den Code)! Stell alles ein und starte die Runde.' : 'Stell alles ein, wie du willst – dann los!';
   // Mitspieler-Liste
   const box = $('liste'); box.innerHTML = '';
   liste.forEach((p, i) => {
@@ -1422,6 +1451,35 @@ $('name').addEventListener('change', () => { try { localStorage.setItem('farbver
 $('solo').onclick = () => { audio(); mpBeenden(); lobbyZeigen(); };
 $('raum').onclick = () => { audio(); mpRaumErstellen(); };
 $('beitreten').onclick = () => { audio(); mpBeitreten(); };
+// 🔗 Einladungs-Link: Wer ihn öffnet, landet direkt im Raum (der Code steht hinter dem # in der Adresse)
+const ONLINE_ADRESSE = 'https://dabondi.github.io/saibot-gamedev/spiele/farbversteck/';   // So finden deine Freunde das Spiel im Internet
+function einladungsLink() {   // Auf dem eigenen Computer (localhost) würde der Link bei Freunden nicht gehen – dann die Internet-Adresse nehmen
+  const lokal = ['localhost', '127.0.0.1', ''].includes(location.hostname) || location.protocol === 'file:';
+  return (lokal ? ONLINE_ADRESSE : location.origin + location.pathname) + '#' + mp.code;
+}
+async function linkKopieren() {
+  const link = einladungsLink();
+  try { await navigator.clipboard.writeText(link); $('linkKopieren').textContent = '✅ Kopiert! Jetzt deinen Freunden schicken'; ton('pipette'); }
+  catch (e) { prompt('Kopier diesen Link und schick ihn deinen Freunden:', link); }
+  setTimeout(() => { $('linkKopieren').textContent = '🔗 Einladungs-Link kopieren'; }, 2500);
+}
+$('linkKopieren').onclick = linkKopieren;
+$('linkTeilen').onclick = () => { try { navigator.share({ title: 'Farbversteck', text: 'Spiel mit mir Farbversteck! 🎨🙈', url: einladungsLink() }).catch(() => {}); } catch (e) { /* egal */ } };
+function einladungPruefen() {   // Mit einem Einladungs-Link geöffnet?
+  const code = (location.hash || '').slice(1).toUpperCase().replace(/[^A-Z0-9]/g, '');
+  if (code.length !== 4) return;
+  $('code').value = code; $('einladungCode').textContent = code;
+  $('einladung').classList.remove('hidden');
+  try { history.replaceState(null, '', location.pathname + location.search); } catch (e) { /* egal */ }   // # wegmachen (sonst tritt man beim Neuladen wieder bei)
+  if (!NAME_OK.test($('name').value.trim())) $('name').focus();
+}
+$('einladungLos').onclick = () => {
+  if (!NAME_OK.test($('name').value.trim())) { mpStatus('✏️ Gib zuerst einen Spitznamen ein (2–14 Buchstaben)!'); $('name').focus(); return; }
+  try { localStorage.setItem('farbversteck-name', $('name').value); } catch (e) { /* egal */ }
+  $('einladung').classList.add('hidden'); audio(); mpBeitreten();
+};
+addEventListener('hashchange', einladungPruefen);
+einladungPruefen();
 $('lobbyStart').onclick = rundeLos;
 $('lobbyRaus').onclick = () => { mpBeenden(); zeigeNur('start'); phase = 'menu'; mpStatus(''); };
 $('nochmal').onclick = rundeLos;
