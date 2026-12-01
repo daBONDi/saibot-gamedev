@@ -4477,7 +4477,7 @@ function updateHUD() {
   $('money').textContent = money.toLocaleString('de-DE');
   $('mode').textContent = building ? '🏗️ Baumodus' : aktiv ? '🚜 Fahren' : saegeAn ? '🪚 Motorsäge' : '🚶 Zu Fuß';
   $('vorrat').textContent = vorratText() + (salzsteine ? ` · 🧂 ${salzsteine}` : '');
-  $('uhr').textContent = uhrText();
+  $('uhr').textContent = `${uhrText()} · ${wetterJetzt().emoji} ${wetterJetzt().name}`;
   $('datum').textContent = datumText();
   const ha = holzAnh(aktiv);
   $('holz').textContent = `${getragen} von ${HOLZ_TRAGEN_MAX} Stämmen${ha ? ` · Anhänger ${ha.inhalt}/${ha.typ.max}` : ''} · 🪚 Sprit ${Math.round(saegeSprit)} %`;
@@ -4565,7 +4565,9 @@ function bearbeite(fz, x, z) {
       else if (!gutPasst(fz, F.gut)) { meldungSelten(`🚛 Da ist schon ${GUETER[gutVon(fz)].name} drin – ${GUETER[F.gut].name} passt da nicht dazu!`); return; }
       else { meldungSelten(fz.typ.art === 'drescher' ? '🚛 Der Korntank ist voll! Lade mit O in einen Anhänger über – oder ab zum Silo (L)!' : `🚛 Alles voll! Ab zum Landhandel 🏪 (V)${F.gut === 'korn' ? ' oder zum Silo 🛢️ (L)' : ''}.`); return; }
     }
-    kornDazu(fz, F.ertrag, F.gut); c.z = 'stoppeln'; c.w = 0; delete c.a;
+    const nassErnte = istNass() && fz.werkzeug === 'ernte';   // 🌧️ Nasses Korn bringt weniger
+    kornDazu(fz, Math.round(F.ertrag * (nassErnte ? NASS_ERNTE : 1)), F.gut); c.z = 'stoppeln'; c.w = 0; delete c.a;
+    if (nassErnte && fz === aktiv) meldungSelten(`💧 Nasse Ernte! Bei ${wetterJetzt().name} bringt ${F.name} nur ${Math.round(NASS_ERNTE * 100)} % – warte lieber auf Sonne ☀️`);
     if (F.stroh) c.stroh = true;
     malBoden(f, i, j); mpZelle(f, i, j); staub(x, z, fz.werkzeug === 'roder' ? 0x6b4a2b : GUETER[F.gut].farbe);
     if (fz.werkzeug === 'roder' && fz === aktiv && Math.random() < 0.15) meldungSelten(`${F.emoji} ${F.name} geerntet! (${werkzeugName})`);
@@ -4680,7 +4682,7 @@ function wachsen(dt) {
     for (let j = 0; j < f.nz; j++) for (let i = 0; i < f.nx; i++) {
       const c = f.zellen[j * f.nx + i];
       if (c.z !== 'gesaet' || c.w >= 1) continue;
-      c.w = Math.min(1, c.w + 0.5 * jahreszeit().wachsen / frucht(c).zeit);
+      c.w = Math.min(1, c.w + 0.5 * jahreszeit().wachsen * wetterWachsen() / frucht(c).zeit);   // Bei Regen wächst alles schneller!
       malZelle(f, i, j);
     }
   }
@@ -5271,7 +5273,7 @@ function speichern() {
       anhaenger: anhaenger.map(a => ({ id: a.id, typ: a.typName, x: a.g.position.x, z: a.g.position.z, r: a.g.rotation.y, inhalt: a.inhalt, gut: a.gut, an: a.an ? a.an.id : null })),
       spieler: { x: player.position.x, z: player.position.z, yaw },
       felder: felder.map(f => ({ g: f.gekauft, c: f.zellen.map(zellCode) })),
-      gebaeude: gebaute.map(b => ({ art: b.art, x: b.x, z: b.z, rot: b.rot, inhalt: b.silo ? b.silo.inhalt : 0, d: gebDaten(b) })), vorrat, tageszeit, salzsteine, fischRekorde, tagNr, helfer: helferDaten(), ballen: ballenDaten(),
+      gebaeude: gebaute.map(b => ({ art: b.art, x: b.x, z: b.z, rot: b.rot, inhalt: b.silo ? b.silo.inhalt : 0, d: gebDaten(b) })), vorrat, tageszeit, salzsteine, fischRekorde, tagNr, wetter, wetterZeit, helfer: helferDaten(), ballen: ballenDaten(),
       wald: waldDaten(), holz: holzDaten(), saege: { sprit: saegeSprit, getragen },
     }));
   } catch (e) { /* egal – dann eben nicht gespeichert */ }
@@ -5291,6 +5293,7 @@ function laden() {
   if (d.vorrat) vorrat = d.vorrat;
   if (typeof d.tageszeit === 'number') tageszeit = d.tageszeit;
   if (typeof d.tagNr === 'number') tagNr = d.tagNr;
+  if (WETTER[d.wetter]) wetterSetzen(d.wetter, d.wetterZeit || 120, true);
   if (Array.isArray(d.helfer)) helferLaden(d.helfer);
   salzsteine = d.salzsteine || 0;
   fischRekorde = d.fischRekorde || {};
@@ -5677,7 +5680,7 @@ function mpSpielerWeg(id, verbreiten) {
 }
 function weltSchnappschuss() {
   return {
-    t: 'welt', money, spielZeit, tageszeit, tagNr, ballen: ballenDaten(), hofSilo: hofSilo.inhalt, fischRekorde,
+    t: 'welt', money, spielZeit, tageszeit, tagNr, wetter, wetterZeit, ballen: ballenDaten(), hofSilo: hofSilo.inhalt, fischRekorde,
     felder: felder.map(f => ({ g: f.gekauft, c: f.zellen.map(zellCode) })),
     gebaeude: gebaute.map(b => ({ art: b.art, x: b.x, z: b.z, rot: b.rot, inhalt: b.silo ? b.silo.inhalt : 0, d: gebDaten(b) })),
     fahrzeuge: fahrzeuge.map(f => ({ id: f.id, typ: f.typName, x: f.g.position.x, z: f.g.position.z, r: f.g.rotation.y, saat: f.saat, tank: f.tank, diesel: f.diesel, gut: f.gut, saatArt: f.saatArt,
@@ -5780,6 +5783,7 @@ function weltLaden(d) {   // Der Gast bekommt den Hof vom Gastgeber
   gebaute.length = 0;
   money = d.money; mp.geldBasis = money; spielZeit = d.spielZeit;
   if (typeof d.tageszeit === 'number') tageszeit = d.tageszeit;
+  if (WETTER[d.wetter]) wetterSetzen(d.wetter, d.wetterZeit || 60, true);
   if (typeof d.tagNr === 'number') { tagNr = d.tagNr; jahreszeitZeigen(); }
   hofSilo.inhalt = d.hofSilo; hofSilo.basis = d.hofSilo; siloSchild(hofSilo);
   d.felder.forEach((df, k) => {
@@ -5887,8 +5891,9 @@ function mpEmpfangen(d, vonGast) {
       }
       break;
     }
-    case 'zeit': if (Math.abs(tageszeit - d.z) > 0.1) tageszeit = d.z; if (typeof d.tag === 'number' && d.tag !== tagNr) { tagNr = d.tag; jahreszeitZeigen(); } return;
-    case 'schlaf': zeitVorspulen(d.s); tageszeit = d.z; if (typeof d.tag === 'number') { tagNr = d.tag; jahreszeitZeigen(); } meldung(`💤 Jemand hat geschlafen – es ist jetzt ${d.z}:00 Uhr morgens! ☀️`, 4); break;
+    case 'wetter': if (!host) wetterSetzen(d.w, d.z); return;
+    case 'zeit': if (d.w && d.w !== wetter) wetterSetzen(d.w, d.wz || 60); if (Math.abs(tageszeit - d.z) > 0.1) tageszeit = d.z; if (typeof d.tag === 'number' && d.tag !== tagNr) { tagNr = d.tag; jahreszeitZeigen(); } return;
+    case 'schlaf': zeitVorspulen(d.s); tageszeit = d.z; if (typeof d.tag === 'number') { tagNr = d.tag; jahreszeitZeigen(); } meldung(`💤 Jemand hat geschlafen – es ist jetzt ${d.z}:00 Uhr morgens! ☀️`, 4); if (host) wetterWuerfeln(); break;
     case 'geb': { const b = gebaute.find(x => gebSchluessel(x) === d.k); if (b) gebDatenSetzen(b, d.d); break; }
     case 'gebStand': for (const e of d.l || []) { const b = gebaute.find(x => gebSchluessel(x) === e.k); if (b) gebDatenSetzen(b, e.d); } return;
     case 'neuesFz': if (!fahrzeuge.some(f => f.id === d.id) && FAHRZEUGE[d.typ]) { neuesFahrzeug(d.typ, d.x, d.z, d.r, { id: d.id }); meldung(`🚜 Neues Fahrzeug auf dem Hof: ${FAHRZEUGE[d.typ].name}!`); } break;
@@ -5924,7 +5929,7 @@ function mpTick(dt) {
   if (host) for (const fz of fahrzeuge) if (fz.helfer) mpFzSenden(fz, 'helfer');
   if (host) {
     mp.felderTakt -= 1 / MP_RATE;
-    if (mp.felderTakt <= 0) { mp.felderTakt = 15; mpAnAlle({ t: 'felder', felder: felder.map(f => f.zellen.map(zellCode)) }); mpAnAlle({ t: 'zeit', z: tageszeit, tag: tagNr }); mpAnAlle({ t: 'gebStand', l: gebaute.filter(b => b.gh || b.geh || b.obst || b.teich || b.fs || b.biene).map(b => ({ k: gebSchluessel(b), d: gebDaten(b) })) }); }
+    if (mp.felderTakt <= 0) { mp.felderTakt = 15; mpAnAlle({ t: 'felder', felder: felder.map(f => f.zellen.map(zellCode)) }); mpAnAlle({ t: 'zeit', z: tageszeit, tag: tagNr, w: wetter, wz: wetterZeit }); mpAnAlle({ t: 'gebStand', l: gebaute.filter(b => b.gh || b.geh || b.obst || b.teich || b.fs || b.biene).map(b => ({ k: gebSchluessel(b), d: gebDaten(b) })) }); }
   }
 }
 const weltDa = () => mp.geldBasis !== null;
@@ -6144,6 +6149,7 @@ function schlafen() {
     if (tageszeit > AUFSTEH_ZEIT) neuerTag();   // Über Mitternacht geschlafen
     tageszeit = AUFSTEH_ZEIT;
     mpEvent({ t: 'schlaf', s: sek, z: AUFSTEH_ZEIT, tag: tagNr });
+    if (darfWetterMachen()) wetterWuerfeln();   // Ein neuer Morgen, ein neues Wetter
     speichern();
     setTimeout(() => {
       $('schlaf').style.opacity = '0';
@@ -6152,6 +6158,260 @@ function schlafen() {
       [523, 659, 784].forEach((f, k) => ton(f, k * 0.15, 0.4, 'triangle', 0.06));   // Hahn? Fast! 🐓
     }, 1500);
   }, 1300);
+}
+
+// =====================================================================
+// ===== 🌦️ Wetter: Sonne, Wolken, Regen, Gewitter – und danach ein Regenbogen! =====
+// =====================================================================
+// wachsen = so viel schneller wachsen die Felder · dunkel = so dunkel wird der Himmel · regen = so stark regnet es
+const WETTER = {
+  sonne:    { name: 'Sonnig',   emoji: '☀️', dunkel: 0,    regen: 0,   wachsen: 1 },
+  wolkig:   { name: 'Bewölkt',  emoji: '⛅', dunkel: 0.35, regen: 0,   wachsen: 1 },
+  regen:    { name: 'Regen',    emoji: '🌧️', dunkel: 0.7,  regen: 1,   wachsen: 1.6 },
+  gewitter: { name: 'Gewitter', emoji: '⛈️', dunkel: 0.9,  regen: 1.5, wachsen: 1.6 },
+};
+// Wie oft kommt welches Wetter in welcher Jahreszeit? (größer = öfter) – im Winter schneit es sowieso
+const WETTER_CHANCE = {
+  fruehling: { sonne: 4, wolkig: 3, regen: 3, gewitter: 1 },
+  sommer:    { sonne: 6, wolkig: 2, regen: 1, gewitter: 2 },
+  herbst:    { sonne: 2, wolkig: 4, regen: 4, gewitter: 1 },
+  winter:    { sonne: 4, wolkig: 5, regen: 0, gewitter: 0 },
+};
+const WETTER_DAUER = [100, 260];  // So viele Sekunden bleibt ein Wetter (von, bis)
+const NASS_ERNTE = 0.7;           // Bei Regen ist das Korn nass: Der Erntevorsatz/Mähdrescher bringt nur 70 %
+const BLITZ_ABSTAND = [3, 9];     // Bei Gewitter blitzt es alle 3 bis 9 Sekunden
+const BLITZ_NAH_CHANCE = 0.12;    // So oft schlägt ein Blitz ganz in deiner Nähe ein, wenn du draußen auf dem Feld bist
+const REGENBOGEN_DAUER = 70;      // So lange ist der Regenbogen nach dem Regen zu sehen
+
+const tmpFarbe = new THREE.Color(), tmpMatrix = new THREE.Matrix4();
+let wetter = 'sonne', wetterZeit = 150;   // Welches Wetter gerade ist und wie lange noch
+let wetterDunkel = 0, wetterRegen = 0, nass = 0;   // (weich überblendet, damit es nicht plötzlich umspringt)
+let blitzTakt = 5, blitzHell = 0, regenbogenZeit = 0;
+const wetterJetzt = () => WETTER[wetter] || WETTER.sonne;
+const wetterWachsen = () => wetterJetzt().wachsen;
+const istNass = () => wetter === 'regen' || wetter === 'gewitter';
+const darfWetterMachen = () => !mp.aktiv || mp.rolle === 'host';   // Im Multiplayer bestimmt der Gastgeber das Wetter
+
+function wetterSetzen(neu, zeit, leise = false) {
+  if (!WETTER[neu]) return;
+  const alt = wetter;
+  wetter = neu; wetterZeit = zeit;
+  if (alt === neu) return;
+  if ((alt === 'regen' || alt === 'gewitter') && !istNass() && tagHell > 0.5) regenbogenZeit = REGENBOGEN_DAUER;   // Nach dem Regen: Regenbogen! 🌈
+  if (leise) return;
+  const W = WETTER[neu];
+  meldung(neu === 'regen' ? '🌧️ Es fängt an zu regnen! Die Felder wachsen jetzt schneller – aber nasses Korn bringt bei der Ernte weniger.'
+    : neu === 'gewitter' ? '⛈️ Ein Gewitter kommt! Blitze können auf dem Feld einschlagen – lieber in die Scheune oder ins Haus!'
+    : regenbogenZeit > 0 ? '🌈 Der Regen ist vorbei – schau mal, ein Regenbogen!'
+    : `${W.emoji} Das Wetter ändert sich: ${W.name}`, 5);
+}
+function wetterWuerfeln() {   // Ein neues Wetter aussuchen (passend zur Jahreszeit)
+  const chancen = WETTER_CHANCE[MONATE[monatNr()].zeit];
+  let summe = 0;
+  for (const n of Object.values(chancen)) summe += n;
+  let r = Math.random() * summe, neu = 'sonne';
+  for (const [art, n] of Object.entries(chancen)) { r -= n; if (r < 0) { neu = art; break; } }
+  wetterSetzen(neu, zufall(WETTER_DAUER[0], WETTER_DAUER[1]));
+  mpEvent({ t: 'wetter', w: wetter, z: wetterZeit });
+}
+
+// Regentropfen: kurze Striche, die um dich herum vom Himmel fallen
+const REGEN_TROPFEN = 2200, REGEN_BOX = 32, REGEN_HOCH = 26;
+const regenStriche = (() => {
+  const pos = new Float32Array(REGEN_TROPFEN * 6);
+  for (let k = 0; k < REGEN_TROPFEN; k++) {
+    const x = zufall(-REGEN_BOX, REGEN_BOX), y = zufall(0, REGEN_HOCH), z = zufall(-REGEN_BOX, REGEN_BOX);
+    pos.set([x, y, z, x - 0.12, y + 0.7, z - 0.05], k * 6);
+  }
+  const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  const l = new THREE.LineSegments(geo, new THREE.LineBasicMaterial({ color: 0xb8c8e0, transparent: true, opacity: 0, depthWrite: false }));
+  l.visible = false; l.frustumCulled = false; scene.add(l);
+  return l;
+})();
+// Kleine Spritzer auf dem Boden, wo die Tropfen aufschlagen
+const SPRITZER = 60;
+const spritzer = (() => {
+  const geo = new THREE.RingGeometry(0.05, 0.12, 10); geo.rotateX(-Math.PI / 2);
+  const m = new THREE.InstancedMesh(geo, new THREE.MeshBasicMaterial({ color: 0xdde8ff, transparent: true, opacity: 0.55, depthWrite: false }), SPRITZER);
+  m.frustumCulled = false; m.visible = false; scene.add(m);
+  m.userData.t = Array.from({ length: SPRITZER }, () => Math.random());
+  m.userData.p = Array.from({ length: SPRITZER }, () => [zufall(-12, 12), zufall(-12, 12)]);
+  return m;
+})();
+// Der Blitz: ein Zickzack-Strich vom Himmel bis zum Boden
+const blitzMat = new THREE.LineBasicMaterial({ color: 0xf4f0ff, transparent: true, opacity: 0, fog: false, toneMapped: false });
+const blitzStrich = new THREE.Line(new THREE.BufferGeometry(), blitzMat);
+blitzStrich.frustumCulled = false; blitzStrich.visible = false; scene.add(blitzStrich);
+const blitzLicht = new THREE.PointLight(0xdfe6ff, 0, 120, 1.2); scene.add(blitzLicht);
+let blitzSicht = 0;
+function blitzZeichnen(x, z) {
+  const p = [];
+  let px = x, pz = z;
+  for (let y = 110; y > 0; y -= zufall(5, 11)) { p.push(px, y, pz); px += zufall(-4, 4); pz += zufall(-4, 4); }
+  p.push(x, 0, z);
+  blitzStrich.geometry.dispose();
+  blitzStrich.geometry = new THREE.BufferGeometry();
+  blitzStrich.geometry.setAttribute('position', new THREE.Float32BufferAttribute(p, 3));
+  blitzStrich.visible = true; blitzSicht = 0.35;
+  blitzLicht.position.set(x, 30, z);
+}
+function blitz(ziel) {   // Es blitzt! Irgendwo in der Ferne – oder (selten) ganz nah
+  const draussen = !aktiv && !inHaus(ziel.x, ziel.z) && !inScheune(ziel.x, ziel.z);
+  const aufDemFeld = !!feldBei(ziel.x, ziel.z, 2) && (draussen || !!aktiv);
+  const nah = aufDemFeld && Math.random() < BLITZ_NAH_CHANCE;
+  const w = Math.random() * Math.PI * 2, d = nah ? zufall(5, 9) : zufall(60, 200);
+  const x = ziel.x + Math.cos(w) * d, z = ziel.z + Math.sin(w) * d;
+  blitzZeichnen(x, z);
+  blitzHell = nah ? 1.6 : zufall(0.6, 1.1);
+  donner(nah ? 0 : d / 120, nah ? 1.6 : Math.max(0.35, 1 - d / 260));
+  if (nah) blitzEinschlag(x, z);
+}
+function blitzEinschlag(x, z) {   // Der Blitz schlägt neben dir ins Feld: Das Getreide dort verbrennt!
+  for (let k = 0; k < 14; k++) staub(x + zufall(-2, 2), z + zufall(-2, 2), 0x2a2a2a, 0.6, 2.5, 2);
+  const f = feldBei(x, z);
+  let verbrannt = 0;
+  if (f) {
+    const i0 = Math.floor((x - f.x0) / ZELLE), j0 = Math.floor((z - f.z0) / ZELLE);
+    for (let j = j0 - 1; j <= j0 + 1; j++) for (let i = i0 - 1; i <= i0 + 1; i++) {
+      if (i < 0 || j < 0 || i >= f.nx || j >= f.nz) continue;
+      const c = f.zellen[j * f.nx + i];
+      if (c.z !== 'gesaet') continue;
+      c.z = 'stoppeln'; c.w = 0; delete c.a; delete c.stroh;
+      malBoden(f, i, j); mpZelle(f, i, j); verbrannt++;
+    }
+  }
+  if (!aktiv && !ragdoll && !emote && Math.hypot(player.position.x - x, player.position.z - z) < 10) {   // Zu Fuß: Der Knall wirft dich um!
+    const w = Math.atan2(player.position.z - z, player.position.x - x);
+    ragdollStart(Math.cos(w) * 5, 7, Math.sin(w) * 5);
+    meldung('⚡ WUMMS! Der Blitz hat direkt neben dir eingeschlagen! Bei Gewitter lieber nicht aufs Feld!', 4);
+  } else meldung(`⚡ WUMMS! Ein Blitz ganz in der Nähe!${verbrannt ? ` ${verbrannt} Feld-Stücke sind verbrannt 🔥` : ''} Bei Gewitter lieber nicht ernten!`, 4);
+}
+
+// Der Regenbogen: ein bunter Halbkreis, immer gegenüber von der Sonne
+const regenbogen = new THREE.Mesh(new THREE.RingGeometry(150, 168, 64, 1, 0, Math.PI), new THREE.ShaderMaterial({
+  uniforms: { uAlpha: { value: 0 } },
+  transparent: true, depthWrite: false, fog: false, side: THREE.DoubleSide,
+  vertexShader: 'varying float vR; void main() { vR = length(position.xy); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+  fragmentShader: `uniform float uAlpha; varying float vR;
+    void main() {
+      float t = clamp((vR - 150.0) / 18.0, 0.0, 1.0);   // 0 = innen (lila) bis 1 = außen (rot)
+      vec3 c = clamp(vec3(abs(t * 6.0 - 3.0) - 1.0, 2.0 - abs(t * 6.0 - 2.0), 2.0 - abs(t * 6.0 - 4.0)), 0.0, 1.0).zyx;
+      c = mix(c, vec3(0.62, 0.3, 0.9), smoothstep(0.12, 0.0, t));
+      float rand = smoothstep(0.0, 0.15, t) * smoothstep(1.0, 0.85, t);
+      gl_FragColor = vec4(c, uAlpha * rand * 0.55);
+    }`,
+}));
+regenbogen.visible = false; regenbogen.renderOrder = -0.5; scene.add(regenbogen);
+
+// Geräusche: Regen-Rauschen (immer an, nur die Lautstärke ändert sich) und Donnergrollen
+let regenTon = null, wetterRausch = null;
+function wetterRauschBuf() {
+  if (!wetterRausch) { wetterRausch = audio.createBuffer(1, audio.sampleRate * 2, audio.sampleRate); const d = wetterRausch.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; }
+  return wetterRausch;
+}
+function donner(warten, laut) {
+  if (!audio || !tonAn) return;
+  const t = audio.currentTime + warten, q = audio.createBufferSource(), f = audio.createBiquadFilter(), g = audio.createGain();
+  q.buffer = wetterRauschBuf(); q.loop = true;
+  f.type = 'lowpass'; f.frequency.setValueAtTime(laut > 1 ? 1800 : 600, t); f.frequency.exponentialRampToValueAtTime(90, t + 2.8);
+  g.gain.setValueAtTime(0.001, t); g.gain.linearRampToValueAtTime(0.5 * laut, t + (laut > 1 ? 0.02 : 0.15));
+  g.gain.setValueAtTime(0.35 * laut, t + 0.6); g.gain.exponentialRampToValueAtTime(0.001, t + 3.2);
+  q.connect(f).connect(g).connect(audio.destination); q.start(t); q.stop(t + 3.4);
+  ton(42, warten, 2, 'sine', 0.25 * laut);   // tiefes Grollen
+}
+function regenTonUpdate() {
+  if (!audio) return;
+  if (!regenTon) {
+    const q = audio.createBufferSource(), f = audio.createBiquadFilter(), g = audio.createGain();
+    q.buffer = wetterRauschBuf(); q.loop = true;
+    f.type = 'bandpass'; f.frequency.value = 1500; f.Q.value = 0.5;
+    g.gain.value = 0;
+    q.connect(f).connect(g).connect(audio.destination); q.start();
+    regenTon = { g };
+  }
+  const drinnen = inHaus(wo().x, wo().z) || inScheune(wo().x, wo().z) || (aktiv && aktiv.lenkrad);
+  regenTon.g.gain.setTargetAtTime(tonAn ? wetterRegen * (drinnen ? 0.04 : 0.1) : 0, audio.currentTime, 0.4);
+}
+
+function wetterUpdate(dt, ziel) {
+  // Das Wetter wechselt ab und zu (nur der Gastgeber würfelt, die Freunde bekommen es geschickt)
+  wetterZeit -= dt;
+  if (wetterZeit <= 0) { if (darfWetterMachen()) wetterWuerfeln(); else wetterZeit = 30; }
+  if (MONATE[monatNr()].zeit === 'winter' && istNass()) wetterSetzen('wolkig', wetterZeit, true);   // Im Winter schneit es statt zu regnen
+  const W = wetterJetzt(), f = Math.min(1, dt * 0.25);
+  wetterDunkel += (W.dunkel - wetterDunkel) * f;
+  wetterRegen += (W.regen - wetterRegen) * f;
+  nass = begrenzt(nass + (W.regen > 0 ? dt / 40 : -dt / 120), 0, 1);   // Der Boden wird langsam nass und trocknet langsam wieder
+  // Himmel grauer und dunkler, weniger Sonne, mehr Nebel
+  const grau = wetterDunkel;
+  himmelMal.setRGB(0.55, 0.58, 0.62);
+  himmel.material.color.lerp(himmelMal, grau * 0.85).multiplyScalar(1 - grau * 0.35);
+  scene.background.lerp(tmpFarbe.setRGB(0.5, 0.53, 0.58).multiplyScalar(0.3 + 0.7 * tagHell), grau * 0.8);
+  scene.fog.color.copy(scene.background);
+  scene.fog.near = 90 - 55 * Math.min(1, wetterRegen); scene.fog.far = 300 - 150 * Math.min(1, wetterRegen);
+  wolkenMat.color.lerp(tmpFarbe.setRGB(0.35, 0.37, 0.42).multiplyScalar(0.3 + 0.7 * tagHell), grau);
+  sun.intensity *= 1 - grau * 0.8;
+  himmelLicht.intensity *= 1 - grau * 0.3;
+  sonne.visible = sonne.visible && grau < 0.6;
+  mond.visible = mond.visible && grau < 0.6;
+  sterne.material.opacity *= 1 - grau;
+  for (const w of wolken) { w.scale.set(1 + grau * 0.8, 1 + grau * 0.5, 1 + grau * 0.8); w.position.y = (w.userData.y ??= w.position.y) - grau * 25; }
+  // Nasse Wiese ist dunkler
+  const J = jahreszeit();
+  ground.material.color.setHex(J.gras).multiplyScalar(1 - 0.25 * nass);
+  if (grasMesh) grasMesh.material.color.setHex(J.gras).multiplyScalar(1 - 0.2 * nass);
+  // Blitze
+  if (wetter === 'gewitter') {
+    blitzTakt -= dt;
+    if (blitzTakt <= 0) { blitzTakt = zufall(BLITZ_ABSTAND[0], BLITZ_ABSTAND[1]); blitz(ziel); }
+  }
+  blitzHell = Math.max(0, blitzHell - dt * 3.5);
+  const flacker = blitzHell > 0 ? blitzHell * (0.6 + 0.4 * Math.sin(spielZeit * 70)) : 0;
+  himmelLicht.intensity += flacker * 2.5;
+  blitzLicht.intensity = flacker * 400;
+  if (flacker > 0) { scene.background.lerp(weiss, flacker * 0.35); scene.fog.color.copy(scene.background); himmel.material.color.lerp(weiss, flacker * 0.4); }
+  blitzSicht -= dt;
+  blitzStrich.visible = blitzSicht > 0;
+  blitzMat.opacity = blitzSicht > 0 ? (Math.sin(spielZeit * 60) > -0.3 ? 1 : 0.2) : 0;
+  // Regen fällt
+  const drinnen = inHaus(ziel.x, ziel.z) || inScheune(ziel.x, ziel.z);
+  regenStriche.visible = wetterRegen > 0.03 && !drinnen;
+  if (regenStriche.visible) {
+    regenStriche.position.set(ziel.x, 0, ziel.z);
+    regenStriche.material.opacity = Math.min(0.6, wetterRegen * 0.45);
+    const a = regenStriche.geometry.attributes.position, fall = dt * (22 + 6 * wetterRegen);
+    const sichtbar = Math.floor(REGEN_TROPFEN * Math.min(1, wetterRegen / 1.5 + 0.2));
+    for (let k = 0; k < REGEN_TROPFEN; k++) {
+      let y = a.getY(k * 2) - fall;
+      if (k >= sichtbar) y = -50;   // Bei wenig Regen fallen weniger Tropfen
+      else if (y < 0) y += REGEN_HOCH;
+      a.setY(k * 2, y); a.setY(k * 2 + 1, y + 0.7);
+    }
+    a.needsUpdate = true;
+  }
+  spritzer.visible = regenStriche.visible;
+  if (spritzer.visible) {
+    const T = spritzer.userData.t, P = spritzer.userData.p;
+    for (let k = 0; k < SPRITZER; k++) {
+      T[k] += dt * 3;
+      if (T[k] >= 1) { T[k] = 0; P[k] = [zufall(-14, 14), zufall(-14, 14)]; }
+      tmpMatrix.makeScale(1 + T[k] * 3, 1, 1 + T[k] * 3).setPosition(ziel.x + P[k][0], 0.05, ziel.z + P[k][1]);
+      spritzer.setMatrixAt(k, tmpMatrix);
+    }
+    spritzer.instanceMatrix.needsUpdate = true;
+    spritzer.material.opacity = 0.5 * Math.min(1, wetterRegen);
+  }
+  // Regenbogen (gegenüber von der Sonne, nur am Tag)
+  regenbogenZeit = Math.max(0, regenbogenZeit - dt);
+  const bogen = Math.min(1, regenbogenZeit / 8, (REGENBOGEN_DAUER - regenbogenZeit) / 5) * tagHell;
+  regenbogen.visible = bogen > 0.01;
+  if (regenbogen.visible) {
+    regenbogen.material.uniforms.uAlpha.value = bogen;
+    tmp.set(-sonnenRichtung.x, 0, -sonnenRichtung.z).normalize();
+    regenbogen.position.set(camera.position.x + tmp.x * 330, -40, camera.position.z + tmp.z * 330);
+    regenbogen.lookAt(camera.position.x, -40, camera.position.z);
+  }
+  regenTonUpdate();
 }
 
 // ===== Hintergrundmusik (selbst gespielt mit Web Audio – keine Datei nötig!) =====
@@ -6407,6 +6667,7 @@ function animate() {
   }
   // Die Sonne (und ihr Schatten) wandert mit dir mit
   tagNachtUpdate(dt, target);
+  wetterUpdate(dt, target);   // 🌦️ Regen, Gewitter, Regenbogen
   schneeUpdate(dt, target);
   egoSaegeUpdate(dt);
   egoAngelUpdate(dt);
