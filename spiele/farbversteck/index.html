@@ -379,19 +379,26 @@ for (const R of RAEUME) {
 // ===================== DIE FARBLINGE (eigene Figuren) =====================
 const augenWeiss = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.3 }), augenSchwarz = new THREE.MeshStandardMaterial({ color: '#111111', roughness: 0.3 });
 // Die Form von jedem Körperteil (Arme und Beine hängen an ihrem Gelenk nach unten)
+// Damit man jede Seite einzeln bemalen kann: Jede Würfel-Seite bekommt ein eigenes Feld im Bild (3 × 2 Felder)
+function kastenGeo(b, h, t) {
+  const g = new THREE.BoxGeometry(b, h, t), uv = g.attributes.uv;
+  for (let k = 0; k < uv.count; k++) { const seite = Math.floor(k / 4); uv.setXY(k, (seite % 3 + uv.getX(k)) / 3, (Math.floor(seite / 3) + uv.getY(k)) / 2); }
+  return g;
+}
+function uvStreifen(g, i, n) { const uv = g.attributes.uv; for (let k = 0; k < uv.count; k++) uv.setY(k, (i + uv.getY(k)) / n); return g; }
 function formGeo(form, t) {
   const arm = t.startsWith('arm'), glied = t !== 'kopf' && t !== 'koerper';
-  const zus = (...g) => mergeGeometries(g.map(x => x.index ? x.toNonIndexed() : x));
+  const zus = (...g) => mergeGeometries(g.map((x, i) => uvStreifen(x.index ? x.toNonIndexed() : x, i, g.length)));   // Jedes Stück bekommt seinen eigenen Streifen im Bild
   if (form === 'eckig') {
-    if (t === 'kopf') return new THREE.BoxGeometry(0.44, 0.42, 0.42);
-    if (t === 'koerper') return new THREE.BoxGeometry(0.52, 0.74, 0.38);
-    return new THREE.BoxGeometry(arm ? 0.15 : 0.19, arm ? 0.5 : 0.47, arm ? 0.15 : 0.19).translate(0, arm ? -0.25 : -0.235, 0);
+    if (t === 'kopf') return kastenGeo(0.44, 0.42, 0.42);
+    if (t === 'koerper') return kastenGeo(0.52, 0.74, 0.38);
+    return kastenGeo(arm ? 0.15 : 0.19, arm ? 0.5 : 0.47, arm ? 0.15 : 0.19).translate(0, arm ? -0.25 : -0.235, 0);
   }
   if (form === 'knochig') {
-    if (t === 'kopf') return zus(new THREE.SphereGeometry(0.2, 14, 10), new THREE.BoxGeometry(0.2, 0.12, 0.2).translate(0, -0.17, -0.03));   // Schädel mit Kiefer
+    if (t === 'kopf') return zus(new THREE.SphereGeometry(0.2, 14, 10), kastenGeo(0.2, 0.12, 0.2).translate(0, -0.17, -0.03));   // Schädel mit Kiefer
     if (t === 'koerper') {   // Wirbelsäule, Rippen, Schulterknochen und Becken
-      const g = [new THREE.CylinderGeometry(0.06, 0.06, 0.8, 8), new THREE.SphereGeometry(0.15, 10, 8).translate(0, -0.33, 0), new THREE.BoxGeometry(0.62, 0.07, 0.1).translate(0, 0.23, 0)];
-      for (const y of [0.12, 0.0, -0.12]) g.push(new THREE.BoxGeometry(0.42 - (0.12 - y) * 0.4, 0.05, 0.24).translate(0, y, 0));
+      const g = [new THREE.CylinderGeometry(0.06, 0.06, 0.8, 8), new THREE.SphereGeometry(0.15, 10, 8).translate(0, -0.33, 0), kastenGeo(0.62, 0.07, 0.1).translate(0, 0.23, 0)];
+      for (const y of [0.12, 0.0, -0.12]) g.push(kastenGeo(0.42 - (0.12 - y) * 0.4, 0.05, 0.24).translate(0, y, 0));
       return zus(...g);
     }
     const l = arm ? 0.5 : 0.48;   // dünner Knochen mit dicken Enden
@@ -987,7 +994,7 @@ for (const b of document.querySelectorAll('#werkzeuge button')) b.onclick = () =
 function mausStrahl(e) {
   const b = welt.getBoundingClientRect();
   mausNdc.set((e.clientX - b.left) / b.width * 2 - 1, -((e.clientY - b.top) / b.height) * 2 + 1);
-  scene.updateMatrixWorld(); strahl.setFromCamera(mausNdc, kamera); strahl.far = 50;
+  scene.updateMatrixWorld(); kamera.updateMatrixWorld(); strahl.setFromCamera(mausNdc, kamera); strahl.far = 50;
 }
 function aufMir(e) {   // Zeigt die Maus auf deinen Körper? → { ti, x, y } (Pixel auf dem Bild)
   mausStrahl(e);
@@ -1048,6 +1055,7 @@ addEventListener('mousemove', e => {
 addEventListener('mouseup', () => { malZug = null; });
 welt.addEventListener('wheel', e => { if (malModus) { e.preventDefault(); malZoom = Math.max(0.45, Math.min(2.5, malZoom * (e.deltaY > 0 ? 1.12 : 0.89))); } }, { passive: false });
 function malKamera() {   // Die Kamera schaut dich von vorne an (drehbar)
+  ich.fig.g.updateMatrixWorld(true);   // Erst die Figur an ihren Platz rechnen, dann messen
   malBox.makeEmpty();
   for (const t of TEILE) malBox.expandByObject(ich.fig.teile[t]);
   malBox.getCenter(malMitte); malBox.getSize(malGroesse);
