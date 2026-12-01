@@ -613,14 +613,24 @@ function ton(typ, f1, f2, dauer, vol, start = 0) {
 const leise = d => Math.max(0, 1 - d / 70);
 const SND = {
   schuss(w) {
+    if (w === 'flamme') { rauschen(0.09, 'bandpass', 700, 0.12, 300); return; }
+    if (w === 'armbrust') { ton('triangle', 300, 120, 0.12, 0.12); rauschen(0.05, 'highpass', 3000, 0.05, 2000); return; }
+    if (w === 'blitz') { ton('sawtooth', 2600, 300, 0.2, 0.12); rauschen(0.25, 'highpass', 4000, 0.18, 1500); return; }
+    if (w === 'kleber') { ton('sine', 300, 120, 0.18, 0.2); rauschen(0.1, 'lowpass', 600, 0.15, 200); return; }
+    if (w === 'saege') { ton('sawtooth', 900, 1400, 0.2, 0.08); rauschen(0.12, 'bandpass', 3000, 0.15, 2000); return; }
+    if (w === 'schiene') { ton('sine', 120, 1800, 0.25, 0.2); ton('sawtooth', 3000, 200, 0.4, 0.12); rauschen(0.5, 'lowpass', 2000, 0.4, 100); return; }
     if (w === 'funken') { ton('sawtooth', 1800, 200, 0.25, 0.12); ton('sine', 900, 100, 0.3, 0.15); return; }
     if (w === 'kracher') { ton('sine', 220, 60, 0.25, 0.4); rauschen(0.2, 'lowpass', 800, 0.3, 200); return; }
-    const S = { tacker: [0.12, 4000, 0.3], surrer: [0.07, 5500, 0.2], bolzer: [0.12, 4000, 0.28], hammer: [0.3, 2200, 0.5], donner: [0.35, 2500, 0.5], doppel: [0.42, 2000, 0.6], langarm: [0.55, 3000, 0.6] }[w] || [0.12, 4000, 0.3];
+    const S = { tacker: [0.12, 4000, 0.3], surrer: [0.07, 5500, 0.2], kreisel: [0.05, 5000, 0.16], bolzer: [0.12, 4000, 0.28], hammer: [0.3, 2200, 0.5], donner: [0.35, 2500, 0.5], doppel: [0.42, 2000, 0.6], langarm: [0.55, 3000, 0.6] }[w] || [0.12, 4000, 0.3];
     rauschen(S[0], 'lowpass', S[1], S[2], 300);
     ton('triangle', w === 'langarm' ? 110 : 160, 50, 0.12, S[2] * 0.8);
     if (w === 'langarm') ton('sawtooth', 2400, 300, 0.12, 0.07);
   },
   klack() { ton('square', 300, 200, 0.05, 0.06); },
+  jaulen(d) { const v = leise(d) * 0.12; if (v > 0.005) { ton('sawtooth', 500, 1100, 0.35, v); ton('sawtooth', 1100, 700, 0.5, v, 0.35); } },
+  emp(d) { const v = Math.max(0.1, leise(d)) * 0.25; ton('sine', 2000, 80, 0.6, v); rauschen(0.4, 'highpass', 5000, v * 0.6, 800); },
+  zisch(d) { const v = Math.max(0.1, leise(d)) * 0.3; rauschen(1.2, 'highpass', 2500, v, 800); },
+  radio(d) { const v = leise(d) * 0.1; if (v > 0.005) { const f = [523, 659, 784, 659][Math.floor(Math.random() * 4)]; ton('square', f, f, 0.12, v); ton('square', f * 1.5, f * 1.5, 0.12, v * 0.6, 0.15); rauschen(0.3, 'bandpass', 2000, v * 0.5, 2000); } },
   markieren() { ton('sine', 1200, 1700, 0.1, 0.08); ton('sine', 1700, 1700, 0.08, 0.06, 0.1); },
   fragen(d) { const v = leise(d) * 0.08; if (v > 0.005) { ton('square', 500, 700, 0.12, v); ton('square', 700, 900, 0.12, v, 0.15); } },
   funk(d) { const v = leise(d) * 0.07; if (v > 0.005) for (let k = 0; k < 3; k++) ton('sine', 1300, 1250, 0.06, v, k * 0.09); },
@@ -2938,6 +2948,7 @@ function schrottMats() {
 }
 function baueWaffe(id, F = A) {
   for (const g of [F.waffe, F.linkerArm, F.rechterArm]) while (g.children.length) g.remove(g.children[0]);
+  F.trommel = null; F.saegeBlatt = null;
   const W = WAFFEN[id], S = schrottMats(), G = F.waffe, lang = W.len > 0.6, L = W.len, ende = -L - (lang ? 0.27 : 0.02);
   F.waffe.position.set(0.07, -0.1, -0.4);
   const kl = (mat, x, y, z, sx, sy, sz, rx = 0, ry = 0, rz = 0) => { const m = teil(boxGeo, mat, G, x, y, z, sx, sy, sz); m.rotation.set(rx, ry, rz); return m; };
@@ -3002,6 +3013,53 @@ function baueWaffe(id, F = A) {
     rohr(S.gelb, 0.07, -0.25, ende, 0, 0.02, 12); band(0.07, -0.4, 0, 0.02); band(0.07, -0.6, 0, 0.02);
     rohr(S.schwarz, 0.072, ende + 0.02, ende - 0.01, 0, 0.02, 12);
     griff(); schaft(S.holz, 0.26);
+  } else if (id === 'flamme') {   // 🔥 Feuerlöscher als Tank + Gartenschlauch + Zündflamme
+    rohr(S.rot, 0.075, 0.0, -0.3, 0, -0.08, 12); band(0.075, -0.1, 0, -0.08); band(0.075, -0.25, 0, -0.08);
+    kl(S.rost, 0, 0.04, -0.3, 0.07, 0.08, 0.3); rohr(S.blech, 0.03, -0.45, ende, 0, 0.04, 10);
+    rohr(S.schwarz, 0.04, ende + 0.06, ende, 0, 0.04, 10);
+    kabel(v(0, -0.08, -0.32), v(0, 0.02, -0.48), S.gruen); kabel(v(0.05, -0.04, -0.05), v(0.03, 0.04, -0.6), S.gruen);
+    const zf = teil(kugelGeo, S.leucht, G, 0, -0.01, ende - 0.02, 0.018, 0.03, 0.018);
+    griff(S.schwarz); schaft(S.blech, 0.2);
+  } else if (id === 'armbrust') {   // 🏹 Ski-Stock-Bogen und Brett
+    kl(S.holz, 0, 0, -0.25, 0.06, 0.06, 0.6);
+    for (const sx of [-1, 1]) kabel(v(0, 0.02, -0.5), v(sx * 0.35, 0.02, -0.38), S.blau);
+    kabel(v(-0.35, 0.02, -0.38), v(0, 0.02, -0.12), S.schwarz); kabel(v(0.35, 0.02, -0.38), v(0, 0.02, -0.12), S.schwarz);
+    rohr(S.blech, 0.008, -0.12, -0.6, 0, 0.045, 6); kl(S.rot, 0, 0.045, -0.62, 0.03, 0.005, 0.04);
+    band(0.04, -0.45); schraube(0.035, 0.0, -0.3);
+    griff(S.holz); schaft(S.holz, 0.3);
+  } else if (id === 'kreisel') {   // 🌀 sechs Rohre um eine Fahrradnabe
+    kl(S.rost, 0, 0, -0.12, 0.13, 0.15, 0.32); rohr(S.blech, 0.11, -0.25, -0.32, 0, 0, 14);
+    F.trommel = new THREE.Group(); F.trommel.position.z = -0.3; G.add(F.trommel);
+    for (let k = 0; k < 6; k++) { const a = k * Math.PI / 3, m = teil(zylGeo(0.018, 0.018, L - 0.25, 6), S.blech, F.trommel, Math.cos(a) * 0.055, Math.sin(a) * 0.055, -(L - 0.25) / 2); m.rotation.x = Math.PI / 2; }
+    rohr(S.rost, 0.08, -0.6, -0.64, 0, 0, 12);
+    const kiste = kl(S.gruen, 0.12, -0.1, -0.05, 0.12, 0.14, 0.18); kabel(v(0.1, -0.02, -0.12), v(0.04, 0.0, -0.25), S.kabelR);
+    griff(S.schwarz); kl(S.rost, 0, 0.14, -0.15, 0.03, 0.04, 0.2);
+  } else if (id === 'blitz') {   // 🌩️ Zündkerzen, Autobatterie, Kupferspule
+    kl(S.schwarz, 0, -0.02, -0.1, 0.12, 0.14, 0.2); kl(S.rot, 0.04, 0.06, -0.06, 0.03, 0.03, 0.03); kl(S.blau, -0.04, 0.06, -0.06, 0.03, 0.03, 0.03);
+    rohr(S.blech, 0.02, -0.2, ende, 0, 0.02);
+    for (let k = 0; k < 6; k++) teil(new THREE.TorusGeometry(0.05, 0.01, 6, 12), S.kupfer, G, 0, 0.02, -0.28 - k * 0.06);
+    for (const sx of [-1, 1]) { kabel(v(sx * 0.03, 0.02, ende + 0.02), v(sx * 0.07, 0.08, ende - 0.02), S.schraube); teil(kugelGeo, S.leucht, G, sx * 0.07, 0.08, ende - 0.02, 0.02, 0.02, 0.02); }
+    kabel(v(0.04, 0.08, -0.06), v(0.03, 0.06, -0.3), S.kabelR); kabel(v(-0.04, 0.08, -0.06), v(-0.03, 0.06, -0.55), S.kabelG);
+    griff(S.schwarz);
+  } else if (id === 'kleber') {   // 🟢 Spülmittelflasche + Fahrradpumpe
+    rohr(S.gruen, 0.06, 0.0, -0.28, 0, 0.09, 12); kl(S.gelb, 0, 0.09, -0.3, 0.04, 0.04, 0.04);
+    kl(S.blech, 0, 0, -0.2, 0.06, 0.06, 0.4); rohr(S.blech, 0.035, -0.4, ende, 0, 0, 10); band(0.035, -0.5);
+    teil(kugelGeo, S.leucht, G, 0, 0.0, ende - 0.01, 0.03, 0.03, 0.02);
+    kabel(v(0, 0.04, -0.3), v(0, 0.02, -0.42), S.gruen);
+    griff(); schaft(S.holz, 0.22);
+  } else if (id === 'saege') {   // 🪚 Kreissäge-Blatt auf einem Bügelrohr
+    kl(S.rost, 0, 0, -0.15, 0.08, 0.1, 0.32); rohr(S.blech, 0.03, -0.3, ende, 0, 0);
+    F.saegeBlatt = teil(zylGeo(0.12, 0.12, 0.01, 16), S.schraube, G, 0, 0.13, -0.22); F.saegeBlatt.rotation.x = Math.PI / 2;
+    kl(S.gelb, 0, 0.13, -0.22, 0.02, 0.04, 0.04); for (const z of [-0.12, -0.32]) kl(S.rost, 0, 0.06, z, 0.02, 0.1, 0.02);
+    kabel(v(0.04, -0.04, -0.05), v(0.03, 0.0, -0.3), S.kabelR); band(0.03, -0.45);
+    griff(S.gelb); schaft(S.blech, 0.25);
+  } else if (id === 'schiene') {   // 🧲 zwei Metallschienen mit Magneten
+    kl(S.schwarz, 0, -0.02, -0.12, 0.12, 0.16, 0.32);
+    for (const sx of [-0.045, 0.045]) kl(S.blech, sx, 0.02, -0.55, 0.02, 0.06, L - 0.15);
+    for (let k = 0; k < 5; k++) { const z = -0.32 - k * 0.15; kl(S.rot, 0, 0.065, z, 0.13, 0.03, 0.05); kl(S.leucht, 0, -0.03, z, 0.08, 0.02, 0.03); }
+    kabel(v(0.06, 0.06, -0.05), v(0.06, 0.08, -0.32), S.kabelR); kabel(v(-0.06, 0.06, -0.05), v(-0.06, 0.08, -0.62), S.kabelG);
+    rohr(S.gruen, 0.03, -0.1, -0.3, 0, 0.12, 10);
+    griff(S.schwarz); schaft(S.blech, 0.34);
   }
   F.muendung.position.set(0, 0.01, -W.len - (lang ? 0.27 : 0.02)); F.waffe.add(F.muendung);
   if (F === A) { blitzG.position.copy(F.muendung.position); F.waffe.add(blitzG); }
@@ -3810,6 +3868,7 @@ function roboterUpdate(dt) {
         const dx = pos.x - e.pos.x, dz = pos.z - e.pos.z, d = Math.hypot(dx, dz);
         if (d >= bd) return;
         if (obj === P && P.schleicht && !e.wach && d > weite * (sk('schatten') ? 0.42 : 0.55)) return;
+        if (rauchWolken.length && d > 2.5 && (imRauch(pos) || imRauch(e.pos))) return;   // 💨 Im Rauch sieht man nichts
         if (obj === P && raid.nacht && !P.lampe && !e.wach && d > weite * 0.5) return;
         if (!e.wach && d > (e.suche > 0 ? 5 : 9)) { const fx = -Math.sin(e.yaw), fz = -Math.cos(e.yaw); if ((fx * dx + fz * dz) / d < (e.suche > 0 ? -0.5 : -0.1)) return; }
         _c.set(pos.x, pos.y + 1.3, pos.z);
@@ -3843,7 +3902,9 @@ function roboterUpdate(dt) {
     e.wackel = Math.max(0, e.wackel - dt * 4);
     if (zustandEffekte(e, dt)) {   // ⚡ Gelähmt: nur zappeln
       e.g.position.x = e.pos.x; e.g.position.z = e.pos.z; if (e.T.fliegt) e.g.position.y = e.pos.y;
-      e.g.rotation.y = e.yaw + Math.sin(e.anim * 40) * 0.04; continue;
+      e.g.rotation.y = e.yaw + Math.sin(e.anim * 40) * 0.04;
+      if (e.T.boss && distP < bossD) { boss = e; bossD = distP; }
+      continue;
     }
     if (e.typ === 'drohne') drohneUpdate(e, dt, dist, dx, dz, lebt);
     if (e.typ === 'krabbler') krabblerUpdate(e, dt, dist, lebt);
@@ -3892,7 +3953,7 @@ function zustandEffekte(e, dt) {
   if (e.betaeubt > 0) {
     e.betaeubt -= dt; e.tempo = 0;
     if (Math.random() < dt * 12) funken(augePos(e, _a), 0x7ad0ff, 2, 4, 0.05, 0.25, 0, 4);
-    if (e.typ === 'rammbock' && e.klappe) e.klappe.rotation.x = -Math.min(1.4, e.klappe.rotation.x * -1 + dt * 4);
+    if (e.klappe) e.klappe.rotation.x = Math.max(-1.4, e.klappe.rotation.x - dt * 4);   // 🐂 Klappe auf – Kern frei!
     if (e.betaeubt <= 0 && e.klappe) e.klappe.rotation.x = 0;
     return true;
   }
@@ -4164,6 +4225,7 @@ function moerserUpdate(dt) {
 // Druckwelle: trifft Spieler UND Roboter in der Nähe
 function wumms(p, radius, schaden, quelle) {
   laerm(p.x, p.z, 60);
+  for (const n of minen) if (n.zuend === undefined && Math.hypot(n.pos.x - p.x, n.pos.z - p.z) < radius + 1) n.zuend = R(0.15, 0.4);   // 💥 Minen gehen mit hoch
   if (istGast()) {   // online: nur der Gastgeber verteilt Explosions-Schaden
     if (quelle === P) {
       netzSende({ t: 'wumms', p: [r1(p.x), r1(p.y), r1(p.z)], r: radius, d: schaden });
@@ -4449,8 +4511,10 @@ function minenUpdate(dt) {
     const n = minen[k]; n.t -= dt; n.scharf -= dt;
     const blink = n.scharf > 0 ? 0.5 : Math.sin(performance.now() / (n.spieler ? 300 : 150)) > 0;
     n.l.visible = !!blink;
-    let los = n.t <= 0;
-    if (!los && n.scharf <= 0) {
+    if (n.t <= 0) { scene.remove(n.m); minen.splice(k, 1); continue; }   // abgelaufen
+    if (n.zuend !== undefined) { n.zuend -= dt; n.l.visible = true; if (n.zuend <= 0) { minen.splice(k, 1); mineHoch(n); } continue; }   // 💥 Kettenreaktion
+    let los = false;
+    if (n.scharf <= 0) {
       if (n.spieler) {   // 🪤 Deine Falle: geht hoch, wenn ein Roboter drauftritt
         for (const e of roboter) if (!e.sterbend && !e.T.fliegt && !e.unten && Math.abs(e.pos.x - n.pos.x) < 2.6 && Math.abs(e.pos.z - n.pos.z) < 2.6 && Math.hypot(e.pos.x - n.pos.x, e.pos.z - n.pos.z) < e.T.r + 1.4) { los = true; break; }
       } else {   // 💥 Roboter-Mine: geht hoch bei dir, Mitspielern und Raidern
@@ -4468,7 +4532,7 @@ function mineHoch(n) {
   scene.remove(n.m);
   const p = n.pos.clone(); p.y += 0.4;
   explosion(p, 0.8);
-  if (!n.kosmetisch && n.t > 0) wumms(p, n.spieler ? 5 : 4, n.spieler ? 110 : 40, n.spieler ? n.quelle : (n.quelle && !n.quelle.sterbend ? n.quelle : null));
+  if (!n.kosmetisch) wumms(p, n.spieler ? 5 : 4, n.spieler ? 110 : 40, n.spieler ? n.quelle : (n.quelle && !n.quelle.sterbend ? n.quelle : null));
   kamWackeln = Math.max(kamWackeln, Math.max(0, 0.3 - p.distanceTo(P.pos) * 0.015));
 }
 function minenWeg() { for (const n of minen) scene.remove(n.m); minen.length = 0; }
@@ -4600,7 +4664,7 @@ function sterbeUpdate(e, dt) {
     if (t > 0.8) roboterExplodiert(e);
   } else if (['stachler', 'schildwall', 'wuehler', 'hund', 'minenleger', 'tarner', 'rammbock'].includes(e.typ)) {
     if (e.tarnMats) tarnerSichtbar(e, 1, dt);
-    if (e.typ === 'minenleger' && !e.gesprengt) { e.gesprengt = true; for (const n of minen) if (n.quelle === e && !n.spieler) n.t = Math.min(n.t, R(0.3, 1.5)); }   // 💥 Seine Minen gehen hoch!
+    if (e.typ === 'minenleger' && !e.gesprengt) { e.gesprengt = true; for (const n of minen) if (n.quelle === e && !n.spieler && n.zuend === undefined) n.zuend = R(0.3, 1.5); }   // 💥 Seine Minen gehen hoch!
     const q = Math.min(1, t / 0.9);
     if (e.typ === 'wuehler') { e.k.position.y += (0 - e.k.position.y) * Math.min(1, dt * 8); e.k.rotation.x = q * 1.4 * e.dreh; }
     else { e.k.rotation.z = q * q * 1.2 * e.dreh; e.k.position.y = -q * 0.4; }
@@ -4784,6 +4848,8 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyV') markieren();
   if (e.code === 'KeyC' || e.code === 'ControlLeft') { P.schleicht = !P.schleicht; nachricht(P.schleicht ? '🤫 Schleichen: leise und schwerer zu sehen' : '🚶 Normal laufen', '#cce'); }
   if (e.code === 'KeyG') granateWerfen();
+  const gt = ['Digit3', 'Digit4', 'Digit5', 'Digit6', 'Digit7', 'Digit8'].indexOf(e.code);
+  if (gt >= 0 && !e.repeat) gadgetNutzen(GADGETS[gt]);   // 🎒 Gadgets
   if (e.code === 'Digit1') waffeWechseln(P.slots[0]);
   if (e.code === 'Digit2') waffeWechseln(P.slots[1]);
   if (e.code === 'KeyQ') waffeWechseln(P.slots.find(w => w !== P.waffe));
@@ -4833,6 +4899,12 @@ let richtungT = 0;
 function verletzt(n, von) {
   if (P.hp <= 0 || zustand !== 'raid' || raid.flucht || P.unverwundbar > 0) return;
   n *= 1 - 0.08 * sk('fell');
+  if (P.schild > 0) {   // 🔰 Schildzelle fängt zuerst ab
+    const ab = Math.min(P.schild, n); P.schild -= ab; n -= ab;
+    funken(P.pos.clone().setY(P.pos.y + 1.2), 0x6ac8ff, 6, 4, 0.06, 0.3);
+    if (P.schild <= 0) nachricht('🔰 Dein Schild ist kaputt!', '#6ac8ff');
+    if (n <= 0) { SND.klack(); return; }
+  }
   P.hp -= n; SND.aua();
   if (P.hp <= 0 && sk('atem') && !P.atemWeg) { P.hp = 1; P.atemWeg = true; P.unverwundbar = 3; grossText('😤 LETZTER ATEM!\nSchnell in Deckung!', 2.5); }
   P.rotBlitz = Math.min(1, 0.4 + n / 25);
@@ -4943,6 +5015,8 @@ const blick = new V3(), rechts = new V3(), vorne = new V3(), kamPos = new V3(), 
 function schiessen() {
   const W = WAFFEN[P.waffe];
   P.munition--; P.cd = W.rate;
+  if (A.trommel) A.trommel.rotation.z += 0.7;   // 🌀 Rohre drehen sich
+  if (A.saegeBlatt) A.saegeBlatt.rotation.y += 1.5;
   muendung.getWorldPosition(_a);
   const start = _a.clone();
   if (W.werfer) {
@@ -4953,7 +5027,7 @@ function schiessen() {
   const streu = W.spread * (P.zielen ? 0.4 : 1) * (P.amBoden ? 1 : 2.5) + (W.auto ? P.rueckstoss * 0.02 : 0);
   for (let k = 0; k < W.pellets; k++) {
     const dir = blick.clone(); dir.x += R(-streu, streu); dir.y += R(-streu, streu); dir.z += R(-streu, streu); dir.normalize();
-    const weltT = strahlWelt(camera.position, dir, 250);
+    const weltT = strahlWelt(camera.position, dir, W.weit || 250);
     raycaster.set(camera.position, dir); raycaster.far = weltT;
     const hits = raycaster.intersectObjects(raiderMeshes.length ? roboterMeshes.concat(raiderMeshes) : roboterMeshes, false);
     let ende = null; const getroffen = new Set();
@@ -4973,18 +5047,23 @@ function schiessen() {
         const sw = h.object.userData.schwach, tl = h.object.userData.teil;
         zeigeTreffer(sw, false, !sw && e.typ === 'brummer'); funken(h.point, sw ? 0xff4040 : 0xffe0a0, sw ? 8 : 5, 5, 0.06, 0.3);
         e.blitz = 0.08; e.koerperMat.emissive.setHex(0x777777);
-        netzSende({ t: 'hit', id: e.id, d: W.dmg, s: sw ? 1 : 0, ti: tl ? e.teile.indexOf(tl) : -1, sh: 0, p: [r1(h.point.x), r1(h.point.y), r1(h.point.z)] });
+        netzSende({ t: 'hit', id: e.id, d: W.dmg, s: sw ? 1 : 0, ti: tl ? e.teile.indexOf(tl) : -1, sh: 0, p: [r1(h.point.x), r1(h.point.y), r1(h.point.z)], b: W.brand ? 1 : 0, kl: W.klebe ? 1 : 0, tm: W.teile || 1 });
       } else {
         roboterTreffer(e, W.dmg, h.object.userData.schwach, h.point);
-        if (h.object.userData.teil) teilTreffer(e, h.object.userData.teil, W.dmg, h.point);
+        if (h.object.userData.teil) teilTreffer(e, h.object.userData.teil, W.dmg * (W.teile || 1), h.point);
+        if (W.brand) { e.brennt = W.brand; e.brandVon = P; }
       }
+      if (W.klebe) kleberSpritzt(h.point, W.klebe);
+      if (W.kette && k === 0) blitzKette(e, h.point, W);
       if (getroffen.size >= (W.durch || 1)) break;
     }
     if (!ende) {
       ende = camera.position.clone().addScaledVector(dir, weltT);
       if (weltT < 250) { funken(ende, 0xd8c8a0, 3, 3, 0.04, 0.25, 12, 2); if (k === 0) staubWolke(ende, 1, 0.15); }
     }
-    spur(start, ende, W.farbe, P.waffe === 'funken' ? 0.09 : P.waffe === 'langarm' ? 0.05 : 0.03);
+    if (P.waffe === 'flamme') flammenStrahl(start, ende);
+    else if (P.waffe === 'blitz') blitzSpur(start, ende, W.farbe);
+    else spur(start, ende, W.farbe, P.waffe === 'funken' ? 0.09 : P.waffe === 'schiene' ? 0.14 : P.waffe === 'langarm' ? 0.05 : 0.03);
     if (k === 0 && online()) netzSchuss(start, ende, P.waffe);
   }
   muendungsLicht.position.copy(start); muendungsLicht.color.setHex(W.farbe); muendungsLicht.intensity = 10;
@@ -4994,18 +5073,61 @@ function schiessen() {
   P.rueckstoss = Math.min(1, P.rueckstoss + 0.2);
   A.rueck = W.kick > 0.02 ? 1 : 0.6;
   kamWackeln = Math.max(kamWackeln, W.kick > 0.03 ? 0.08 : W.kick > 0.02 ? 0.05 : 0.02);
-  if (P.waffe !== 'funken') huelse(start.clone().addScaledVector(blick, 0.3 - W.len));
+  if (!['funken', 'flamme', 'armbrust', 'blitz', 'kleber', 'saege', 'schiene'].includes(P.waffe)) huelse(start.clone().addScaledVector(blick, 0.3 - W.len));
   SND.schuss(P.waffe);
-  for (const e of roboter) if (!e.wach && e.pos.distanceTo(P.pos) < 18) wecken(e, false);
+  if (W.laut >= 10) for (const e of roboter) if (!e.wach && e.pos.distanceTo(P.pos) < 18) wecken(e, false);   // (🏹 Die Armbrust hört fast keiner)
   laerm(P.pos.x, P.pos.z, W.laut);
   for (const r of raider) if (!r.freund && !r.tot && Math.hypot(r.pos.x - P.pos.x, r.pos.z - P.pos.z) < 30) r.zielT = 0;
+}
+// 🔥 Flammen fliegen den Strahl entlang
+function flammenStrahl(a, b) {
+  const d = b.clone().sub(a), l = d.length();
+  for (let k = 0; k < 3; k++) {
+    const q = Math.random(), p = a.clone().addScaledVector(d, q);
+    funken(p, q < 0.3 ? 0xffe070 : q < 0.7 ? 0xff8a30 : 0xff4a20, 1, 1.5 + q * 2, 0.12 + q * 0.25, 0.25 + q * 0.2, -3, 4);
+  }
+  if (Math.random() < 0.3) rauch(b, 1, 0.3, 2);
+  if (l < 10.5 && Math.random() < 0.4) funken(b, 0xff6020, 2, 3, 0.15, 0.3, -2, 4);
+}
+// 🌩️ Zickzack-Blitz
+function blitzSpur(a, b, farbe) {
+  let p = a.clone(); const n = 6;
+  for (let k = 1; k <= n; k++) {
+    const q = a.clone().lerp(b, k / n); if (k < n) q.add(_c.set(R(-0.4, 0.4), R(-0.4, 0.4), R(-0.4, 0.4)));
+    spur(p, q, farbe, 0.05); p = q;
+  }
+  funken(b, farbe, 6, 4, 0.06, 0.3, 0, 5);
+}
+// 🌩️ Der Blitz springt auf die nächsten Roboter über
+function blitzKette(e0, p0, W) {
+  const schon = new Set([e0]); let von = p0.clone(), vonE = e0;
+  for (let k = 0; k < W.kette; k++) {
+    let best = null, bd = 9;
+    for (const e of roboter) {
+      if (e.sterbend || schon.has(e) || e.hp <= 0) continue;
+      const d = Math.hypot(e.pos.x - vonE.pos.x, e.pos.z - vonE.pos.z); if (d < bd) { bd = d; best = e; }
+    }
+    if (!best) break;
+    schon.add(best);
+    const ziel = augePos(best, new V3());
+    blitzSpur(von, ziel, W.farbe);
+    if (istGast()) netzSende({ t: 'hit', id: best.id, d: W.dmg * 0.7, s: 0, ti: -1, sh: 0, p: [r1(ziel.x), r1(ziel.y), r1(ziel.z)] });
+    else roboterTreffer(best, W.dmg * 0.7, false, ziel);
+    von = ziel; vonE = best;
+  }
+}
+// 🟢 Kleber spritzt: alle Roboter in der Nähe kleben fest
+function kleberSpritzt(p, dauer) {
+  funken(p, 0x7aff6a, 14, 4, 0.1, 0.6, 8, 2);
+  if (istGast()) return;   // (macht der Gastgeber, siehe 'hit')
+  for (const e of roboter) if (!e.sterbend && Math.hypot(e.pos.x - p.x, e.pos.z - p.z) < 3 + e.T.r) e.klebT = dauer;
 }
 // Geworfene Granaten (Handgranate springt, Kracher-Granate explodiert beim Aufprall)
 const wuerfe = [];
 const handgranatenMat = std(0x3a4a2a, { metalness: 0.4, roughness: 0.6 });
 const _wd = new V3();
 function wurfStart(von, dir, tempo, art) {
-  const m = new THREE.Mesh(kugelGeo, art === 'kracher' ? granatenMat : handgranatenMat);
+  const m = new THREE.Mesh(kugelGeo, art === 'kracher' ? granatenMat : art === 'emp' ? empMat : art === 'rauchgr' ? rauchGrMat : art === 'koeder' ? koederMat : handgranatenMat);
   m.scale.setScalar(art === 'kracher' ? 0.11 : 0.13); m.position.copy(von); m.castShadow = true; scene.add(m);
   const v = dir.clone().multiplyScalar(tempo); v.y += art === 'kracher' ? 2.5 : 4;
   wuerfe.push({ m, pos: von.clone(), v, t: 0, art, klack: 0 });
@@ -5032,7 +5154,8 @@ function wuerfeUpdate(dt) {
       if (e.sterbend || Math.abs(e.pos.x - w.pos.x) > e.T.r + 0.6 || Math.abs(e.pos.z - w.pos.z) > e.T.r + 0.6) continue;
       if (w.pos.y > e.pos.y - 0.5 && w.pos.y < e.pos.y + e.T.h + 0.5) { boom = true; break; }
     }
-    if (w.art !== 'kracher' && w.t >= 2.2) boom = true;
+    if (w.art !== 'kracher' && w.t >= (w.art === 'hand' ? 2.2 : 1.4)) boom = true;
+    if (boom && w.art !== 'hand' && w.art !== 'kracher') { scene.remove(w.m); wuerfe.splice(k, 1); gadgetLandet(w.art, w.pos.clone()); continue; }   // ⚡💨📻
     if (w.t > 8) boom = true;
     w.m.position.copy(w.pos); w.m.rotation.x += dt * 8;
     if (w.art === 'kracher' && Math.random() < dt * 25) rauch(w.pos, 1, 0.12, 0);
@@ -5045,6 +5168,75 @@ function wuerfeUpdate(dt) {
     }
   }
 }
+// ===== 🎒 GADGETS (Tasten 3–8) =====
+const empMat = new THREE.MeshStandardMaterial({ color: 0x2a4a6a, emissive: 0x3aa0ff, emissiveIntensity: 1.5 });
+const rauchGrMat = std(0x8a8a80, { roughness: 0.8 });
+const koederMat = std(0xc04030, { roughness: 0.5 });
+const rauchWolken = [], koeder = [];
+const rauchKugelMat = new THREE.MeshStandardMaterial({ color: 0xc8c8c0, roughness: 1, transparent: true, opacity: 0.0, depthWrite: false });
+function gadgetNutzen(id) {
+  if (P.tot || raid.flucht || P.loot || raid.ankunft < 4.2) return;
+  if (!(P.inv[id] > 0)) { nachricht(`Kein ${ITEMS[id].i} ${ITEMS[id].n} dabei!`, '#ff7a7a'); return; }
+  if (id === 'riegel') {
+    if (P.riegelCd > 0) return;
+    if (P.hp >= P.maxHp) { nachricht('Du bist schon gesund!', '#bbb'); return; }
+    P.inv.riegel--; P.riegelCd = 0.6; P.hp = Math.min(P.maxHp, P.hp + 15); SND.heilen(); nachricht('🍫 Mampf! +15 Leben', '#7aff9a'); return;
+  }
+  if (id === 'schild') {
+    if (P.schild >= 40) { nachricht('🔰 Dein Schild ist schon voll!', '#bbb'); return; }
+    P.inv.schild--; P.schild = 40; SND.heilen(); funken(P.pos.clone().setY(P.pos.y + 1), 0x6ac8ff, 20, 5, 0.06, 0.5); nachricht('🔰 Schild an! +40', '#6ac8ff'); return;
+  }
+  if (id === 'falle') {
+    P.inv.falle--;
+    const p = P.pos.clone().addScaledVector(vorne, 1.2);
+    mineLegen(p, true, P, istGast());
+    if (istGast()) netzSende({ t: 'gadget', art: 'falle', p: [r1(p.x), r1(p.y), r1(p.z)] });
+    SND.klack(); nachricht('🪤 Falle gelegt! Lock Roboter drüber!', '#7aff9a'); return;
+  }
+  if (P.wurfCd > 0) return;
+  P.inv[id]--; P.wurfCd = 0.8;
+  const von = P.pos.clone(); von.y += 1.7; von.addScaledVector(blick, 0.6);
+  wurfStart(von, blick, 16, id); SND.wurf(); A.rueck = 0.8;
+  nachricht({ emp: '⚡ EMP fliegt!', rauchgr: '💨 Rauch fliegt!', koeder: '📻 Radio fliegt – gleich wird es laut!' }[id], '#cce');
+}
+// Gadget ist gelandet: Wirkung (beim Gastgeber echt, beim Gast nur zum Anschauen + Nachricht an den Gastgeber)
+function gadgetLandet(art, p, vonNetz = null) {
+  p.y = Math.max(p.y, bodenHoehe(p.x, p.z, p.y + 1, 0.3) + 0.1);
+  if (istGast() && !vonNetz) netzSende({ t: 'gadget', art, p: [r1(p.x), r1(p.y), r1(p.z)] });
+  if (istHost()) netzAnAlle({ t: 'gadget', art, p: [r1(p.x), r1(p.y), r1(p.z)] }, vonNetz && vonNetz.g);
+  if (art === 'emp') {
+    for (let k = 0; k < 3; k++) funken(p, 0x7ad0ff, 20, 10 + k * 4, 0.07, 0.4, 0, 5);
+    explosionKlein(p); SND.emp(p.distanceTo(P.pos));
+    if (!istGast()) for (const e of roboter) if (!e.sterbend && e.pos.distanceTo(p) < 9 + e.T.r) { e.betaeubt = 5; e.salve = 0; if (e.phase2) e.phase2 = 'ruhe'; }
+  } else if (art === 'rauchgr') {
+    const g = new THREE.Group(); g.position.copy(p); scene.add(g);
+    const mat = rauchKugelMat.clone();
+    for (let k = 0; k < 9; k++) { const m = new THREE.Mesh(kugelGeoFein, mat); m.position.set(R(-3, 3), R(0.5, 2.5), R(-3, 3)); m.scale.setScalar(R(2.2, 3.4)); g.add(m); }
+    rauchWolken.push({ g, mat, p: p.clone(), t: 12, r: 6.5 }); SND.zisch(p.distanceTo(P.pos));
+  } else if (art === 'koeder') {
+    const m = new THREE.Mesh(boxGeo, koederMat); m.scale.set(0.35, 0.22, 0.12); m.position.copy(p); scene.add(m);
+    koeder.push({ m, p: p.clone(), t: 10, tick: 0 });
+  } else if (art === 'falle' && vonNetz) mineLegen(p, true, vonNetz.m, !!vonNetz.kosmetisch);
+}
+function gadgetsUpdate(dt) {
+  P.riegelCd = Math.max(0, (P.riegelCd || 0) - dt);
+  for (let k = rauchWolken.length - 1; k >= 0; k--) {
+    const w = rauchWolken[k]; w.t -= dt;
+    w.mat.opacity = Math.min(0.85, (12 - w.t) * 2, w.t / 2 * 0.85);
+    w.g.rotation.y += dt * 0.1;
+    if (Math.random() < dt * 6) rauch(w.p.clone().add(_c.set(R(-4, 4), R(0, 2), R(-4, 4))), 1, 0.9, 1);
+    if (w.t <= 0) { scene.remove(w.g); rauchWolken.splice(k, 1); }
+  }
+  for (let k = koeder.length - 1; k >= 0; k--) {
+    const q = koeder[k]; q.t -= dt; q.tick -= dt;
+    q.m.rotation.y += dt * 3; q.m.position.y = q.p.y + Math.abs(Math.sin(q.t * 12)) * 0.1;
+    if (q.tick <= 0) { q.tick = 0.9; SND.radio(q.p.distanceTo(P.pos)); if (!istGast()) laerm(q.p.x, q.p.z, 45); funken(q.p.clone().setY(q.p.y + 0.3), 0xffd060, 3, 2, 0.05, 0.3); }
+    if (q.t <= 0) { scene.remove(q.m); koeder.splice(k, 1); }
+  }
+}
+function gadgetsWeg() { for (const w of rauchWolken) scene.remove(w.g); rauchWolken.length = 0; for (const q of koeder) scene.remove(q.m); koeder.length = 0; }
+// 💨 Steht jemand im Rauch?
+function imRauch(pos) { for (const w of rauchWolken) if (w.t > 0.8 && Math.abs(pos.x - w.p.x) < w.r && Math.abs(pos.z - w.p.z) < w.r && Math.hypot(pos.x - w.p.x, pos.z - w.p.z) < w.r) return true; return false; }
 function granateWerfen() {
   if (P.tot || raid.flucht || P.loot || raid.ankunft < 4.2) return;
   if (!(P.inv.handgranate > 0)) { nachricht('Keine 💣 Handgranate dabei!', '#ff7a7a'); return; }
@@ -5149,7 +5341,7 @@ function spielerUpdate(dt) {
   P.rennt = (tasten.ShiftLeft || tasten.ShiftRight) && mz > 0 && !P.zielen && !P.suche && !gesperrtInput;
   if (P.netzT > 0) P.rennt = false;
   if (P.rennt) P.schleicht = false;
-  const tempo = (P.suche ? 0 : P.zielen ? 2.8 : P.schleicht ? (sk('schatten') ? 3.8 : 2.8) : P.rennt ? 8 : 5) * (1 + 0.05 * sk('flink')) * (nass ? 0.6 : 1) * (save.kauf.stiefel ? 1.15 : 1) * (P.adrenalin > 0 ? 1.3 : 1) * (P.netzT > 0 ? 0.35 : 1);
+  const tempo = (P.suche ? 0 : P.zielen ? 2.8 : P.schleicht ? (sk('schatten') ? 3.8 : 2.8) : P.rennt ? 8 : 5) * (1 + 0.05 * sk('flink')) * (nass ? 0.6 : 1) * (save.kauf.stiefel ? 1.15 : 1) * (P.adrenalin > 0 ? 1.3 : 1) * (P.netzT > 0 ? 0.35 : 1) * (W.langsam || 1);
   let vx = vorne.x * mz + rechts.x * mx, vz = vorne.z * mz + rechts.z * mx; const l = Math.hypot(vx, vz);
   if (l > 0) { vx = vx / l * tempo; vz = vz / l * tempo; } else { vx = 0; vz = 0; }
   if (!raid.flucht && raid.ankunft >= 4.2) {
@@ -5439,7 +5631,7 @@ function hudUpdate(dt) {
   $('lebenFuell').style.width = (P.hp / P.maxHp * 100) + '%';
   $('lebenFuell').style.background = P.hp < 35 ? 'linear-gradient(90deg,#ff4a4a,#ff8a6a)' : '';
   $('lebenText').textContent = `❤️ ${Math.ceil(P.hp)} / ${P.maxHp}`;
-  $('heilText').textContent = `🩹 ${P.inv.medkit || 0} (H) · 💉 ${P.inv.spritze || 0} (F) · 💣 ${P.inv.handgranate || 0} (G)` + (P.adrenalin > 0 ? ` · ⚡ ${Math.ceil(P.adrenalin)} s` : '');
+  $('heilText').textContent = `🩹 ${P.inv.medkit || 0} (H) · 💉 ${P.inv.spritze || 0} (F) · 💣 ${P.inv.handgranate || 0} (G)` + GADGETS.filter(id => P.inv[id] > 0).map(id => ` · ${ITEMS[id].i} ${P.inv[id]} (${ITEMS[id].taste})`).join('') + (P.schild > 0 ? ` · 🔰 ${Math.ceil(P.schild)}` : '') + (P.adrenalin > 0 ? ` · ⚡ ${Math.ceil(P.adrenalin)} s` : '');
   $('waffeName').textContent = `${W.i} ${W.n} · ${ITEMS[W.mun].i} ${ITEMS[W.mun].n}`;
   $('munition').textContent = P.laden > 0 ? 'Lädt…' : `${P.munition} / ${P.inv[W.mun] || 0}`;
   $('munition').style.color = P.munition === 0 && !(P.inv[W.mun] > 0) ? '#ff5a5a' : '';
@@ -6018,8 +6210,11 @@ function hostEmpfang(g, d) {
     const dmg = zahl(d.d, 0, 150), pu = Array.isArray(d.p) ? new V3(zahl(d.p[0], -400, 400), zahl(d.p[1], -10, 200), zahl(d.p[2], -400, 400)) : e.pos.clone();
     if (d.sh) { schildTreffer(e, dmg, pu); return; }
     roboterTreffer(e, dmg, !!d.s, pu, true, m);
-    if (d.ti >= 0 && e.teile && e.teile[d.ti]) teilTreffer(e, e.teile[d.ti], dmg, pu);
+    if (d.ti >= 0 && e.teile && e.teile[d.ti]) teilTreffer(e, e.teile[d.ti], dmg * zahl(d.tm || 1, 1, 2), pu);
+    if (d.b && !e.sterbend) { e.brennt = 3; e.brandVon = m; }   // 🔥
+    if (d.kl) for (const o of roboter) if (!o.sterbend && Math.hypot(o.pos.x - pu.x, o.pos.z - pu.z) < 3 + o.T.r) o.klebT = 6;   // 🟢
   } else if (d.t === 'rhit') { const r = raiderMap.get(d.id); if (r && !r.tot) raiderTreffer(r, zahl(d.d, 0, 100), m); }
+  else if (d.t === 'gadget' && Array.isArray(d.p) && ['emp', 'rauchgr', 'koeder', 'falle'].includes(d.art)) gadgetLandet(d.art, new V3(zahl(d.p[0], -400, 400), zahl(d.p[1], -10, 200), zahl(d.p[2], -400, 400)), { g, m });   // 🎒
   else if (d.t === 'wumms' && Array.isArray(d.p)) wumms(new V3(zahl(d.p[0], -400, 400), zahl(d.p[1], -10, 200), zahl(d.p[2], -400, 400)), zahl(d.r, 0, 6), zahl(d.d, 0, 90), m);
   else if (d.t === 'aufzug') { const a = ausgangObjekte[d.i | 0]; if (a) wachenRufen(a, m); }
   else if (d.t === 'fertig') { m.imRaid = false; m.F.root.visible = false; if (zustand === 'raid') nachricht(`🌐 ${g.name} ist ${m.hp > 0 ? 'mit dem Aufzug entkommen' : 'raus'}.`, '#7ad0ff'); if (NZ.hintergrund && ![...NZ.spieler.values()].some(x => x.imRaid)) { NZ.hintergrund = false; if (zustand === 'bunker') bunkerZeigen(); } }
@@ -6048,6 +6243,7 @@ function gastEmpfang(d) {
     for (const l of d.s || []) { const id = String(l[0]); if (id === NZ.meineId) continue; da.add(id); mitspielerZustand(mitspielerHol(id, l[1]), l[2], l[3], l[4], l[5], l[6], l[7], l[8], l[9] | 0); }
     for (const [id, m] of NZ.spieler) if (!da.has(id)) m.imRaid = false;
   }
+  else if (d.t === 'gadget' && Array.isArray(d.p) && ['emp', 'rauchgr', 'koeder', 'falle'].includes(d.art) && zustand === 'raid') gadgetLandet(d.art, new V3(zahl(d.p[0], -400, 400), zahl(d.p[1], -10, 200), zahl(d.p[2], -400, 400)), { g: null, m: null, kosmetisch: true });   // 🎒 (nur anschauen)
   else if (d.t === 'tot') { const e = roboMap.get(d.id); if (e && !e.sterbend) { e.hp = 0; roboterFaellt(e, true); } if (d.k === NZ.meineId) killGutschreiben(d.typ); }
   else if (d.t === 'teil') { const e = roboMap.get(d.id); const t = e && e.teile && e.teile[d.i]; if (t && !t.kaputt) teilTreffer(e, t, 9999, e.pos.clone().setY(e.pos.y + 1)); }
   else if (d.t === 'schildweg') { const e = roboMap.get(d.id); if (e && e.schildHp > 0) { e.schildHp = 1; schildTreffer(e, 99, e.pos.clone().setY(1.5)); } }
@@ -6086,7 +6282,7 @@ function netzUpdate(dt) {
 // Der Gastgeber ist schon fertig, aber seine Freunde spielen noch: Welt weiterrechnen
 function hintergrundSim(dt) {
   uZeit.value += dt; raid.zeit -= dt;
-  roboterUpdate(dt); raiderUpdate(dt); geschosseUpdate(dt); moerserUpdate(dt); effekteUpdate(dt);
+  roboterUpdate(dt); raiderUpdate(dt); geschosseUpdate(dt); moerserUpdate(dt); minenUpdate(dt); gadgetsUpdate(dt); effekteUpdate(dt);
   netzUpdate(dt);
 }
 
@@ -6205,9 +6401,10 @@ function raidStart(netzDaten = null) {
   P.laden = 0; P.cd = 0; P.suche = null; P.loot = null; P.schleicht = false; P.netzT = 0; raid.markiertT = 0; P.adrenalin = 0; P.wurfCd = 0; P.munWarnT = 0;
   $('lootFenster').classList.add('weg');
   for (const w of wuerfe) scene.remove(w.m); wuerfe.length = 0;
+  minenWeg(); gadgetsWeg(); P.schild = 0; P.riegelCd = 0;
   P.inv = {};
   const mit = Math.min(save.kauf.tasche ? 5 : 3, save.lager.medkit); save.lager.medkit -= mit; if (mit) P.inv.medkit = mit;
-  for (const id of ['spritze', 'handgranate']) { const n = Math.min(3, save.lager[id] || 0); save.lager[id] -= n; if (n) P.inv[id] = n; }
+  for (const id of ['spritze', 'handgranate', ...GADGETS]) { const n = Math.min(GADGETS.includes(id) ? gadgetMax(id) : 3, save.lager[id] || 0); save.lager[id] -= n; if (n) P.inv[id] = n; }
   P.slots = waffenSlots();
   P.mag = {};
   for (const w of P.slots) {
@@ -6237,8 +6434,8 @@ function raidStart(netzDaten = null) {
     }
     return null;
   };
-  for (let k = 0; k < 24; k++) { const p = platz(1); if (p) baueRoboter('drohne', p[0], p[1]); }
-  for (let k = 0; k < 34; k++) { const p = platz(1.2); if (p) baueRoboter('krabbler', p[0], p[1]); }
+  for (let k = 0; k < 20; k++) { const p = platz(1); if (p) baueRoboter('drohne', p[0], p[1]); }
+  for (let k = 0; k < 28; k++) { const p = platz(1.2); if (p) baueRoboter('krabbler', p[0], p[1]); }
   for (let k = 0; k < 16; k++) { const p = platz(1.2); if (p) baueRoboter('kugel', p[0], p[1]); }
   for (let k = 0; k < 10; k++) { const p = platz(1); if (p) baueRoboter('pfeifer', p[0], p[1]); }
   for (let k = 0; k < 6; k++) {
@@ -6260,6 +6457,16 @@ function raidStart(netzDaten = null) {
     const p = platz(1.2, zoneOk('wuehler'));
     if (p) baueRoboter('wuehler', p[0], p[1]);
   }
+  // ---- v13: neue Roboter ----
+  for (let k = 0; k < 6; k++) {   // 🐕 Rudel aus 3 Funkenhunden
+    const p = platz(1.2); if (!p) continue;
+    const rudel = [];
+    for (let n = 0; n < 3; n++) { const x = p[0] + R(-3, 3), z = p[1] + R(-3, 3); if (istFrei(x, z, 0.8)) rudel.push(baueRoboter('hund', x, z)); }
+    for (const h of rudel) h.schwarm = rudel;
+  }
+  for (let k = 0; k < 6; k++) { const p = platz(1.5); if (p) baueRoboter('minenleger', p[0], p[1]); }
+  for (let k = 0; k < 8; k++) { const p = platz(1.2); if (p) baueRoboter('tarner', p[0], p[1]); }
+  for (let k = 0; k < 3; k++) { const p = platz(3, zoneOk('rammbock')); if (p) baueRoboter('rammbock', p[0], p[1]); }
   // Andere Raider
   for (let k = 0; k < 6; k++) { const p = platz(1); if (p) baueRaider(true, p[0], p[1]); }
   for (let k = 0; k < 2; k++) {   // Banditen, die an einem Aufzug auf dich lauern
@@ -6471,14 +6678,15 @@ function bunkerZeigen() {
   }
   const fehlt = WAFFEN_REIHE.filter(id => !save.waffen.includes(id));
   if (fehlt.length) { const pz = document.createElement('p'); pz.className = 'steuerung'; pz.textContent = `🔒 Noch ${fehlt.length} Waffen zu entdecken: ${fehlt.map(id => WAFFEN[id].i).join(' ')} – bau sie an der 🔧 Werkbank oder kauf sie bei 🧑‍🚀 Jaro!`; $('waffenWahl').appendChild(pz); }
-  const mit = [`🩹 ${Math.min(save.kauf.tasche ? 5 : 3, save.lager.medkit)}`, `💉 ${Math.min(3, save.lager.spritze || 0)}`, `💣 ${Math.min(3, save.lager.handgranate || 0)}`];
+  const mit = [`🩹 ${Math.min(save.kauf.tasche ? 5 : 3, save.lager.medkit)}`, `💉 ${Math.min(3, save.lager.spritze || 0)}`, `💣 ${Math.min(3, save.lager.handgranate || 0)}`,
+    ...GADGETS.filter(id => save.lager[id] > 0).map(id => `${ITEMS[id].i} ${Math.min(gadgetMax(id), save.lager[id])}`)];
   const warn = [];
   for (const w of sl) {
     const mun = WAFFEN[w].mun, n = Math.min(save.lager[mun] || 0, munMitnahme(mun));
     if (!mit.some(t => t.startsWith(ITEMS[mun].i))) mit.push(`${ITEMS[mun].i} ${n}`);
     if (!n && w !== 'tacker') warn.push(`⚠️ Keine Munition für ${WAFFEN[w].n}! Stell welche an der Werkbank her oder kauf sie bei Jaro.`);
   }
-  $('mitnahme').innerHTML = `Du nimmst mit: ${mit.join(' · ')}<br><small>(max. 3 🩹/💉/💣, Munition max. 2 Stapel pro Sorte)</small>` + (warn.length ? '<br><b style="color:#ff7a7a">' + warn.join('<br>') + '</b>' : '');
+  $('mitnahme').innerHTML = `Du nimmst mit: ${mit.join(' · ')}<br><small>(max. 3 🩹/💉/💣 und Gadgets, 5 🍫 · Munition max. 2 Stapel pro Sorte · Gadgets im Raid: Tasten 3–8)</small>` + (warn.length ? '<br><b style="color:#ff7a7a">' + warn.join('<br>') + '</b>' : '');
   // Werkbank
   $('werkbank').innerHTML = '';
   for (const r of REZEPTE) {
@@ -6830,6 +7038,7 @@ function schleife(jetzt) {
     geschosseUpdate(dt);
     moerserUpdate(dt);
     wuerfeUpdate(dt);
+    minenUpdate(dt); gadgetsUpdate(dt);
     markierungenUpdate(dt);
     netzUpdate(dt);
     ausgangUpdate(dt);
