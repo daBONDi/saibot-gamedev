@@ -378,9 +378,9 @@ const KARTEN = {
       kiste(5, 0, 19.5, 3.5, 0.45, 0.35, '#c08040');                                                                    // Langbank
       kiste(7, 0.012, 16.5, 0.08, 0.01, 6, '#ffffff', false);                                                           // Linie
       // 📖 Bibliothek
-      kiste(17, 0, 15.6, 4, 2.2, 0.5, texMat(TEX.buecher(), 3, 2)); kiste(17, 0, 17.8, 4, 2.2, 0.5, texMat(TEX.buecher(), 3, 2));
+      kiste(16.4, 0, 15.6, 3.2, 2.2, 0.5, texMat(TEX.buecher(), 3, 2)); kiste(16.4, 0, 18.1, 3.2, 2.2, 0.5, texMat(TEX.buecher(), 3, 2));   // Regale (mit breiten Gängen)
       kiste(23.65, 0, 17, 0.5, 2.2, 5, texMat(TEX.buecher(), 4, 2));
-      kiste(21, 0, 15.5, 1.6, 0.75, 1, '#8a5a32');                                                                      // Lesetisch
+      kiste(21.8, 0, 15.3, 1.4, 0.75, 0.9, '#8a5a32');                                                                  // Lesetisch
       kiste(21.5, 0.01, 18.5, 3.4, 0.02, 2.6, texMat(TEX.teppich(['#5be37d', '#ffd166', '#ff5fa2'])), false);
       walze(21, 0, 19, 0.5, 0.5, '#ff5fa2', true); walze(22.5, 0, 19.2, 0.5, 0.5, '#6fb8ff', true);                     // Sitzsäcke
     },
@@ -926,7 +926,64 @@ function antippen(sucher, ziel) {   // Gastgeber prüft
 
 // ===================== BOTS =====================
 // Wege durch die Wohnung: Raum → Tür → Raum
+// 🧭 Wegplaner für die Bots: Die Karte wird in kleine Kästchen eingeteilt (frei oder Möbel) – dann wird der kürzeste Weg gesucht (A*)
+const GZ = 0.25, WEG_ABSTAND = 0.36;   // Kästchen-Größe und wie viel Platz ein Bot braucht
+let gitter = null;
+function gitterBauen() {
+  const nx = Math.ceil(KARTE_B / GZ), nz = Math.ceil(KARTE_T / GZ), frei = new Uint8Array(nx * nz);
+  for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) frei[j * nx + i] = kollidiert((i + 0.5) * GZ, (j + 0.5) * GZ, WEG_ABSTAND) ? 0 : 1;
+  gitter = { nx, nz, frei, karte: karteJetzt };
+}
+function naechstesFreies(i, j) {   // Steht der Punkt in einem Möbel? Das nächste freie Kästchen suchen
+  const G = gitter;
+  for (let r = 0; r < 12; r++) for (let dj = -r; dj <= r; dj++) for (let di = -r; di <= r; di++) {
+    const a = i + di, b = j + dj;
+    if (a >= 0 && b >= 0 && a < G.nx && b < G.nz && G.frei[b * G.nx + a]) return [a, b];
+  }
+  return null;
+}
+function sichtFrei(x0, z0, x1, z1) {   // Kann man geradeaus laufen?
+  const d = Math.hypot(x1 - x0, z1 - z0), n = Math.ceil(d / (GZ * 0.5));
+  for (let k = 1; k <= n; k++) { const t = k / n, i = Math.floor((x0 + (x1 - x0) * t) / GZ), j = Math.floor((z0 + (z1 - z0) * t) / GZ); if (!gitter.frei[j * gitter.nx + i]) return false; }
+  return true;
+}
+function wegSuchen(x0, z0, x1, z1) {
+  if (!gitter || gitter.karte !== karteJetzt) gitterBauen();
+  const G = gitter, s = naechstesFreies(Math.floor(x0 / GZ), Math.floor(z0 / GZ)), e = naechstesFreies(Math.floor(x1 / GZ), Math.floor(z1 / GZ));
+  if (!s || !e) return null;
+  const start = s[1] * G.nx + s[0], ziel = e[1] * G.nx + e[0], N = G.nx * G.nz;
+  const g = new Float32Array(N).fill(Infinity), von = new Int32Array(N).fill(-1), zu = new Uint8Array(N);
+  const heap = [[0, start]]; g[start] = 0;
+  const h = k => Math.hypot(k % G.nx - e[0], Math.floor(k / G.nx) - e[1]);
+  const rein = (f, k) => { heap.push([f, k]); let i = heap.length - 1; while (i > 0) { const p = (i - 1) >> 1; if (heap[p][0] <= heap[i][0]) break; [heap[p], heap[i]] = [heap[i], heap[p]]; i = p; } };
+  const raus = () => { const top = heap[0], last = heap.pop(); if (heap.length) { heap[0] = last; let i = 0; for (;;) { const l = 2 * i + 1, r = l + 1; let m = i; if (l < heap.length && heap[l][0] < heap[m][0]) m = l; if (r < heap.length && heap[r][0] < heap[m][0]) m = r; if (m === i) break; [heap[m], heap[i]] = [heap[i], heap[m]]; i = m; } } return top; };
+  while (heap.length) {
+    const [, k] = raus();
+    if (zu[k]) continue; zu[k] = 1;
+    if (k === ziel) break;
+    const i = k % G.nx, j = Math.floor(k / G.nx);
+    for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) {
+      if (!di && !dj) continue;
+      const a = i + di, b = j + dj; if (a < 0 || b < 0 || a >= G.nx || b >= G.nz) continue;
+      const n = b * G.nx + a; if (!G.frei[n] || zu[n]) continue;
+      if (di && dj && (!G.frei[j * G.nx + a] || !G.frei[b * G.nx + i])) continue;   // nicht schräg durch Ecken
+      const neu = g[k] + (di && dj ? 1.414 : 1);
+      if (neu < g[n]) { g[n] = neu; von[n] = k; rein(neu + h(n), n); }
+    }
+  }
+  if (von[ziel] < 0 && ziel !== start) return null;
+  const punkte = [];
+  for (let k = ziel; k >= 0 && k !== start; k = von[k]) punkte.push({ x: (k % G.nx + 0.5) * GZ, z: (Math.floor(k / G.nx) + 0.5) * GZ });
+  punkte.reverse();
+  // Weg glätten: Zwischenpunkte weglassen, wenn man direkt hinlaufen kann
+  const glatt = []; let px = x0, pz = z0, i = 0;
+  while (i < punkte.length) { let j = punkte.length - 1; while (j > i && !sichtFrei(px, pz, punkte[j].x, punkte[j].z)) j--; glatt.push(punkte[j]); px = punkte[j].x; pz = punkte[j].z; i = j + 1; }
+  if (glatt.length) { const L = glatt[glatt.length - 1]; if (Math.hypot(L.x - x1, L.z - z1) < 0.8 && !kollidiert(x1, z1, 0.28)) glatt[glatt.length - 1] = { x: x1, z: z1 }; }
+  return glatt;
+}
 function pfadZu(L, zx, zz) {
+  const weg = wegSuchen(L.x, L.z, zx, zz);
+  if (weg && weg.length) return weg;
   const von = raumBei(L.x, L.z).id, nach = raumBei(zx, zz).id, pfad = [];
   if (von !== nach) {   // kurze Suche über die Türen
     const q = [[von, []]], gesehen = new Set([von]);
@@ -950,8 +1007,18 @@ function botLaufen(L, dt, tempo) {
   const dx = P.x - L.x, dz = P.z - L.z, d = Math.hypot(dx, dz);
   if (d < 0.25) { L.ki.pfad.shift(); return L.ki.pfad.length === 0; }
   const altX = L.x, altZ = L.z;
-  gehen(L, dx / d, dz / d, tempo, dt);
-  L.yaw = Math.atan2(-dx, -dz); L.bewegt = true;
+  // Steht etwas im Weg? Dann ein Stück schräg daran vorbei laufen (immer zur gleichen Seite, sonst zappelt der Bot hin und her)
+  let rx = dx / d, rz = dz / d;
+  const r = 0.28 * (L.groesse || 1), vor = Math.min(0.5, d);
+  if (kollidiert(L.x + rx * vor, L.z + rz * vor, r)) {
+    const seite = L.ki.seite || (Math.random() < 0.5 ? 1 : -1);
+    for (const w of [0.5, 1.0, 1.5, 2.0, -0.5, -1.0, -1.5, -2.0]) {
+      const a = w * seite, cx = rx * Math.cos(a) - rz * Math.sin(a), cz = rx * Math.sin(a) + rz * Math.cos(a);
+      if (!kollidiert(L.x + cx * vor, L.z + cz * vor, r)) { rx = cx; rz = cz; L.ki.seite = w > 0 ? seite : -seite; break; }
+    }
+  } else L.ki.seite = 0;
+  gehen(L, rx, rz, tempo, dt);
+  L.yaw = Math.atan2(-rx, -rz); L.bewegt = true;
   if (Math.hypot(L.x - altX, L.z - altZ) < tempo * dt * 0.2) { L.ki.stecken = (L.ki.stecken || 0) + dt; if (L.ki.stecken > 1) { L.ki.pfad = []; L.ki.stecken = 0; L.ki.steckte = true; } }   // festgesteckt
   else L.ki.stecken = 0;
   return false;
