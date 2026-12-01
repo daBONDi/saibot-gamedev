@@ -126,6 +126,8 @@
       <div class="karte">
         <h2>⚙️ Einstellungen</h2>
         <div id="einst"></div>
+        <h2>🗺️ Karte</h2>
+        <div class="wahl" id="kartenWahl"></div>
         <h2>Ich will …</h2>
         <div class="wahl" id="wahlRolle">
           <button data-r="verstecker" class="an">🙈 verstecken</button><button data-r="sucher">👀 suchen</button><button data-r="zufall">🎲 egal</button>
@@ -193,7 +195,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 // ===================== EINSTELLUNGEN (hier kannst du alles ändern!) =====================
 // Die Lobby-Einstellungen (Startwerte – in der Lobby kann man sie mit + und − ändern)
-const einst = { bots: 4, sucher: 1, versteckZeit: 60, suchZeit: 150 };
+const einst = { bots: 4, sucher: 1, versteckZeit: 60, suchZeit: 150, karte: 'wohnung' };   // karte: wohnung, schule, supermarkt, schloss oder zufall
 const EINST_REGLER = [
   { k: 'bots', name: '🤖 Bots', min: 0, max: 9, schritt: 1 },
   { k: 'sucher', name: '👀 Sucher', min: 1, max: 4, schritt: 1 },
@@ -276,6 +278,9 @@ const TEX = {
   holz: (a, b) => bild(64, 64, (g, w, h) => { g.fillStyle = a; g.fillRect(0, 0, w, h); g.fillStyle = b; for (let y = 0; y < h; y += 16) g.fillRect(0, y, w, 2); for (let k = 0; k < 4; k++) g.fillRect((k * 23) % w, k * 16, 2, 16); }),
   teppich: (farben) => bild(64, 64, (g, w, h) => { farben.forEach((f, i) => { g.fillStyle = f; const r = i * 8; g.fillRect(r, r, w - 2 * r, h - 2 * r); }); }),
   flicken: (farben) => bild(64, 64, (g, w, h) => { for (let y = 0; y < 4; y++) for (let x = 0; x < 4; x++) { g.fillStyle = farben[(x + y * 3) % farben.length]; g.fillRect(x * 16, y * 16, 16, 16); } }),
+  stein: (a, b) => bild(64, 64, (g, w, h) => { g.fillStyle = b; g.fillRect(0, 0, w, h); g.fillStyle = a; for (let y = 0; y < 4; y++) for (let x = -1; x < 3; x++) g.fillRect(x * 32 + (y % 2) * 16 + 2, y * 16 + 2, 28, 12); }),
+  buecher: () => bild(64, 64, (g, w, h) => { const f = ['#e63946', '#3b6fd8', '#ffd166', '#2a9d8f', '#a347ff', '#ff8a1f', '#5be37d', '#8a5a32']; g.fillStyle = '#6b4a2b'; g.fillRect(0, 0, w, h); for (let r = 0; r < 2; r++) for (let x = 0, k = r * 3; x < w; k++) { const b = 4 + (k * 7) % 6; g.fillStyle = f[k % f.length]; g.fillRect(x, r * 32 + 4 + (k % 3) * 2, b - 1, 26 - (k % 3) * 2); x += b; } }),
+  produkte: n => bild(64, 64, (g, w, h) => { const f = ['#e63946', '#3b6fd8', '#ffd166', '#2a9d8f', '#ff5fa2', '#ff8a1f', '#5be37d', '#ffffff']; g.fillStyle = '#d8dde2'; g.fillRect(0, 0, w, h); for (let r = 0; r < 4; r++) for (let x = 0; x < 4; x++) { g.fillStyle = f[(x + r * 3 + n * 2) % f.length]; g.fillRect(x * 16 + 2, r * 16 + 3, 12, 11); } }),
   zickzack: (a, b) => bild(64, 64, (g, w, h) => { g.fillStyle = a; g.fillRect(0, 0, w, h); g.strokeStyle = b; g.lineWidth = 8; for (let y = 8; y < h; y += 32) { g.beginPath(); for (let x = 0; x <= w; x += 16) g.lineTo(x, y + (x / 16 % 2 ? 12 : 0)); g.stroke(); } }),
 };
 // Material mit Bild: die Pipette liest später die echte Farbe aus dem Bild
@@ -288,68 +293,225 @@ function texMat(canvas, rx = 1, ry = 1) {
 }
 const farbMat = farbe => new THREE.MeshStandardMaterial({ color: farbe, roughness: 0.85 });
 
-// ===================== DIE WOHNUNG =====================
+// ===================== DIE KARTEN: Wohnung, Schule, Supermarkt, Schloss =====================
 const WAND_H = 3.6, TUER_H = 3.4;   // Hohe Räume, damit auch Riesen reinpassen
 const fangbar = [];           // Alles, worauf die Pipette und das Antippen zielen kann
 const hindernisse = [];       // Rechtecke {x0, z0, x1, z1}, durch die man nicht laufen kann
-function kiste(x, y, z, w, h, d, material, sperrt = true, eltern = scene) {
+let karteGruppe = new THREE.Group(); scene.add(karteGruppe);   // Alles von der Karte hängt hier dran (zum Wechseln)
+function kiste(x, y, z, w, h, d, material, sperrt = true, eltern = karteGruppe) {
+  if (typeof material === 'string') material = farbMat(material);
   const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), material);
   m.position.set(x, y + h / 2, z); eltern.add(m); fangbar.push(m);
-  if (sperrt && h > 0.3 && eltern === scene) hindernisse.push({ x0: x - w / 2, z0: z - d / 2, x1: x + w / 2, z1: z + d / 2, oben: y + h });
+  if (sperrt && h > 0.3 && eltern === karteGruppe) hindernisse.push({ x0: x - w / 2, z0: z - d / 2, x1: x + w / 2, z1: z + d / 2, oben: y + h });
   return m;
 }
 function walze(x, y, z, r, h, material, sperrt = false) {
-  const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, 20), material); m.position.set(x, y + h / 2, z); scene.add(m); fangbar.push(m);
+  if (typeof material === 'string') material = farbMat(material);
+  const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, 20), material); m.position.set(x, y + h / 2, z); karteGruppe.add(m); fangbar.push(m);
   if (sperrt) hindernisse.push({ x0: x - r, z0: z - r, x1: x + r, z1: z + r, oben: y + h });
   return m;
 }
-// Räume: [x0, z0, x1, z1], Tapete, Boden, Türen (Lücken in den Wänden)
-const RAEUME = [
-  { id: 'wohn', name: 'Wohnzimmer', x0: 0, z0: 0, x1: 12, z1: 10, tapete: TEX.streifen('#8fc9a8', '#a8dcbc'), boden: TEX.holz('#b5814a', '#8a5a2e'),
-    tueren: [{ seite: 'z1', von: 10.3, bis: 11.7 }, { seite: 'x1', von: 6, bis: 7.4 }] },
-  { id: 'kueche', name: 'Küche', x0: 12, z0: 0, x1: 20, z1: 10, tapete: TEX.karo('#fff3a8', '#ffe066'), boden: TEX.karo('#f2f2f2', '#2b2b33'),
-    tueren: [{ seite: 'x0', von: 6, bis: 7.4 }, { seite: 'z1', von: 15, bis: 16.4 }] },
-  { id: 'kinder', name: 'Kinderzimmer', x0: 0, z0: 10, x1: 10, z1: 18, tapete: TEX.punkte('#ffb3d1', '#ffffff'), boden: TEX.holz('#d9a066', '#b07a45'),
-    tueren: [{ seite: 'x1', von: 13, bis: 14.4 }] },
-  { id: 'flur', name: 'Flur', x0: 10, z0: 10, x1: 20, z1: 18, tapete: TEX.zickzack('#ffcf8a', '#ff9f4a'), boden: TEX.holz('#9a6a3a', '#6e4520'),
-    tueren: [{ seite: 'z0', von: 10.3, bis: 11.7 }, { seite: 'z0', von: 15, bis: 16.4 }, { seite: 'x0', von: 13, bis: 14.4 }] },
-];
-// Welche Räume sind durch eine Tür verbunden (für die Bots)
-const TUER_PUNKTE = [
-  { a: 'wohn', b: 'flur', x: 11, z: 10 }, { a: 'wohn', b: 'kueche', x: 12, z: 6.7 },
-  { a: 'kueche', b: 'flur', x: 15.7, z: 10 }, { a: 'kinder', b: 'flur', x: 10, z: 13.7 },
-];
-const raumBei = (x, z) => RAEUME.find(R => x >= R.x0 && x <= R.x1 && z >= R.z0 && z <= R.z1) || RAEUME[3];
-for (const R of RAEUME) {
-  const w = R.x1 - R.x0, d = R.z1 - R.z0;
-  // Boden und Decke
-  const boden = new THREE.Mesh(new THREE.PlaneGeometry(w, d), texMat(R.boden, w / 1.2, d / 1.2)); boden.rotation.x = -Math.PI / 2; boden.position.set(R.x0 + w / 2, 0, R.z0 + d / 2); scene.add(boden); fangbar.push(boden);
-  const decke = new THREE.Mesh(new THREE.PlaneGeometry(w, d), farbMat('#fbf7ef')); decke.rotation.x = Math.PI / 2; decke.position.set(R.x0 + w / 2, WAND_H, R.z0 + d / 2); scene.add(decke); fangbar.push(decke);   // Die Decke kann man jetzt auch mit der Pipette treffen
-  const lampe = new THREE.PointLight('#fff2d8', 0.6, 14, 1.5); lampe.position.set(R.x0 + w / 2, WAND_H - 0.3, R.z0 + d / 2); scene.add(lampe);
-  // Vier Wände (jede Seite mit Lücken für Türen)
-  const seiten = { z0: [R.x0, R.z0, R.x1, R.z0], z1: [R.x0, R.z1, R.x1, R.z1], x0: [R.x0, R.z0, R.x0, R.z1], x1: [R.x1, R.z0, R.x1, R.z1] };
-  for (const [seite, [ax, az, bx, bz]] of Object.entries(seiten)) {
-    const entlangX = az === bz, von = entlangX ? ax : az, bis = entlangX ? bx : bz;
-    const luecken = R.tueren.filter(T => T.seite === seite).sort((p, q) => p.von - q.von);
-    let start = von;
-    for (const stueck of [...luecken, { von: bis, bis: bis }]) {
-      const l = stueck.von - start;
-      if (l > 0.05) {
-        const mitte = start + l / 2, innen = seite === 'z0' || seite === 'x0' ? 0.05 : -0.05;
-        const m = texMat(R.tapete, l / 1.0, WAND_H / 1.0);
-        if (entlangX) kiste(mitte, 0, az + innen, l, WAND_H, 0.1, m); else kiste(ax + innen, 0, mitte, 0.1, WAND_H, l, m);
+// Räume: [x0, z0, x1, z1], Tapete, Boden, Türen (Lücken in den Wänden – eine Tür steht bei BEIDEN Räumen!)
+// tueren (unten bei der Karte) = wo die Bots von Raum zu Raum laufen · start = wo alle am Anfang stehen
+let RAEUME = [], TUER_PUNKTE = [], STARTPLAETZE = [], KARTE_B = 20, KARTE_T = 18, karteJetzt = null;
+const raumBei = (x, z) => RAEUME.find(R => x >= R.x0 && x <= R.x1 && z >= R.z0 && z <= R.z1)
+  || RAEUME.reduce((b, R) => { const d = Math.hypot(x - Math.max(R.x0, Math.min(x, R.x1)), z - Math.max(R.z0, Math.min(z, R.z1))); return !b || d < b.d ? { R, d } : b; }, null).R;
+const KARTEN = {
+  wohnung: {
+    name: 'Wohnung', emoji: '🏠', b: 20, t: 18, menu: [10, 9, 4, 3],
+    raeume: [
+      { id: 'wohn', name: 'Wohnzimmer', x0: 0, z0: 0, x1: 12, z1: 10, tapete: TEX.streifen('#8fc9a8', '#a8dcbc'), boden: TEX.holz('#b5814a', '#8a5a2e'),
+        tueren: [{ seite: 'z1', von: 10.3, bis: 11.7 }, { seite: 'x1', von: 6, bis: 7.4 }] },
+      { id: 'kueche', name: 'Küche', x0: 12, z0: 0, x1: 20, z1: 10, tapete: TEX.karo('#fff3a8', '#ffe066'), boden: TEX.karo('#f2f2f2', '#2b2b33'),
+        tueren: [{ seite: 'x0', von: 6, bis: 7.4 }, { seite: 'z1', von: 15, bis: 16.4 }] },
+      { id: 'kinder', name: 'Kinderzimmer', x0: 0, z0: 10, x1: 10, z1: 18, tapete: TEX.punkte('#ffb3d1', '#ffffff'), boden: TEX.holz('#d9a066', '#b07a45'),
+        tueren: [{ seite: 'x1', von: 13, bis: 14.4 }] },
+      { id: 'flur', name: 'Flur', x0: 10, z0: 10, x1: 20, z1: 18, tapete: TEX.zickzack('#ffcf8a', '#ff9f4a'), boden: TEX.holz('#9a6a3a', '#6e4520'),
+        tueren: [{ seite: 'z0', von: 10.3, bis: 11.7 }, { seite: 'z0', von: 15, bis: 16.4 }, { seite: 'x0', von: 13, bis: 14.4 }] },
+    ],
+    tueren: [{ a: 'wohn', b: 'flur', x: 11, z: 10 }, { a: 'wohn', b: 'kueche', x: 12, z: 6.7 }, { a: 'kueche', b: 'flur', x: 15.7, z: 10 }, { a: 'kinder', b: 'flur', x: 10, z: 13.7 }],
+    start: [[12, 12], [13.5, 12], [15, 12], [16.5, 12], [18, 12], [12, 16], [13.5, 16], [15, 16], [16.5, 16], [18, 16]],
+    moebel: () => wohnungMoebel(),
+  },
+  schule: {
+    name: 'Schule', emoji: '🏫', b: 24, t: 20, menu: [6, 4.5, 3.5, 2.5],
+    raeume: [
+      { id: 'klasse', name: 'Klassenzimmer', x0: 0, z0: 0, x1: 12, z1: 9, tapete: TEX.streifen('#f2e6c8', '#e8d9b0'), boden: TEX.holz('#c8955a', '#a87440'),
+        tueren: [{ seite: 'z1', von: 4, bis: 5.6 }, { seite: 'x1', von: 4, bis: 5.4 }] },
+      { id: 'kunst', name: 'Kunstraum', x0: 12, z0: 0, x1: 24, z1: 9, tapete: TEX.punkte('#c8e6ff', '#ffffff'), boden: TEX.karo('#f2f2f2', '#d8d8e8'),
+        tueren: [{ seite: 'x0', von: 4, bis: 5.4 }, { seite: 'z1', von: 18, bis: 19.6 }] },
+      { id: 'gang', name: 'Gang', x0: 0, z0: 9, x1: 24, z1: 13, tapete: TEX.streifen('#9ad0c2', '#7fc0b0'), boden: TEX.karo('#d8d8d8', '#bcbcbc'),
+        tueren: [{ seite: 'z0', von: 4, bis: 5.6 }, { seite: 'z0', von: 18, bis: 19.6 }, { seite: 'z1', von: 6, bis: 7.6 }, { seite: 'z1', von: 19, bis: 20.6 }] },
+      { id: 'turnhalle', name: 'Turnhalle', x0: 0, z0: 13, x1: 14, z1: 20, tapete: TEX.streifen('#ffe2a8', '#ffd07a'), boden: TEX.holz('#e0a860', '#c08040'),
+        tueren: [{ seite: 'z0', von: 6, bis: 7.6 }] },
+      { id: 'bib', name: 'Bibliothek', x0: 14, z0: 13, x1: 24, z1: 20, tapete: TEX.holz('#8a5a32', '#6e4520'), boden: TEX.karo('#a83a3a', '#8a2a2a'),
+        tueren: [{ seite: 'z0', von: 19, bis: 20.6 }] },
+    ],
+    tueren: [{ a: 'klasse', b: 'gang', x: 4.8, z: 9 }, { a: 'kunst', b: 'gang', x: 18.8, z: 9 }, { a: 'turnhalle', b: 'gang', x: 6.8, z: 13 }, { a: 'bib', b: 'gang', x: 19.8, z: 13 }, { a: 'klasse', b: 'kunst', x: 12, z: 4.7 }],
+    start: [[2, 11], [4, 11], [6, 11], [8, 11], [10, 11], [12, 11], [14, 11], [16, 11], [20, 11], [22, 11]],
+    moebel() {
+      // 📚 Klassenzimmer
+      kiste(6, 0.9, 0.1, 4.5, 1.4, 0.06, '#2f5d3a', false); kiste(6, 0.85, 0.15, 4.5, 0.06, 0.15, '#c8c8c8', false);   // Tafel + Kreideleiste
+      kiste(6, 0, 1.8, 2, 0.8, 0.8, '#8a5a32');                                                                         // Lehrerpult
+      ['#e63946', '#3b6fd8', '#ffd166', '#5be37d', '#ff8a1f', '#a347ff'].forEach((f, i) => { const x = [2.5, 6, 9.5][i % 3], z = [4.3, 6.6][Math.floor(i / 3)]; kiste(x, 0, z, 1.5, 0.75, 0.65, '#d8b07a'); kiste(x, 0, z + 0.65, 0.45, 0.45, 0.45, f); });
+      kiste(0.35, 0, 4, 0.6, 2.2, 2.4, '#ffffff');                                                                      // Schrank
+      walze(11, 0, 1, 0.08, 1, '#555555', true); walze(11, 1, 1, 0.3, 0.5, '#3a8fd8');                                  // Globus
+      kiste(9, 1, 8.93, 2, 1.2, 0.03, texMat(TEX.flicken(['#5be37d', '#6fb8ff', '#ffd166', '#ffffff'])), false);        // Weltkarte
+      kiste(11.6, 0, 7, 0.6, 1.8, 2, texMat(TEX.buecher(), 1, 2));                                                     // Bücherregal
+      // 🎨 Kunstraum
+      kiste(18, 0, 4.5, 4, 0.8, 1.8, '#ffffff');
+      ['#e63946', '#ffd166', '#5be37d', '#3b6fd8', '#a347ff', '#ff8a1f'].forEach((f, i) => walze(16.6 + i * 0.55, 0.8, 4.5, 0.15, 0.25, f));   // Farbtöpfe
+      for (const [x, z, f] of [[14, 7.5, ['#ff5fa2', '#ffd166']], [22.5, 7.5, ['#6fb8ff', '#5be37d']], [22.5, 2, ['#a347ff', '#ff8a1f']]]) { kiste(x, 0, z, 1, 1.7, 0.12, texMat(TEX.flicken(f))); }   // Staffeleien mit Bildern
+      kiste(15, 0, 0.4, 2.4, 0.9, 0.6, '#cfd8dc');                                                                      // Waschbecken
+      kiste(18, 0.01, 7.5, 5, 0.02, 2, texMat(TEX.punkte('#ff5fa2', '#5be37d'), 3, 1), false);                          // bekleckerter Boden
+      // 🚪 Gang mit Spinden
+      for (let x = 8, k = 0; x <= 16; x += 1, k++) kiste(x, 0, 9.35, 0.95, 2, 0.5, ['#3b6fd8', '#e63946', '#ffd166'][k % 3]);
+      kiste(12, 0, 12.6, 3, 0.45, 0.45, '#c08040');                                                                     // Bank
+      kiste(2, 0, 12.6, 1.6, 1.8, 0.5, '#8fd0ff');                                                                      // Pokalschrank
+      walze(23.6, 0, 11, 0.15, 0.6, '#e63946', true);                                                                   // Feuerlöscher
+      // 🏀 Turnhalle
+      kiste(4, 0.01, 17, 3, 0.2, 2, '#3b6fd8', false);                                                                  // Matte
+      kiste(10, 0, 16.5, 1.6, 1.1, 0.9, '#c8a070'); kiste(10, 1.1, 16.5, 1.6, 0.15, 0.9, '#f2efe8', false);            // Kasten
+      kiste(0.2, 0, 16.5, 0.2, 3, 3, texMat(TEX.streifen('#d8a060', '#8a5a32'), 6, 1));                                 // Sprossenwand
+      kiste(7, 2.5, 19.9, 1.4, 0.9, 0.06, '#ffffff', false); walze(7, 2.4, 19.6, 0.25, 0.04, '#ff6a1e');                // Basketballkorb
+      walze(12.5, 0, 18.5, 0.25, 0.5, '#ff8a1f', true); walze(12, 0, 19.2, 0.25, 0.5, '#e63946', true);                 // Bälle
+      kiste(5, 0, 19.5, 3.5, 0.45, 0.35, '#c08040');                                                                    // Langbank
+      kiste(7, 0.012, 16.5, 0.08, 0.01, 6, '#ffffff', false);                                                           // Linie
+      // 📖 Bibliothek
+      kiste(17, 0, 15.6, 4, 2.2, 0.5, texMat(TEX.buecher(), 3, 2)); kiste(17, 0, 17.8, 4, 2.2, 0.5, texMat(TEX.buecher(), 3, 2));
+      kiste(23.65, 0, 17, 0.5, 2.2, 5, texMat(TEX.buecher(), 4, 2));
+      kiste(21, 0, 15.5, 1.6, 0.75, 1, '#8a5a32');                                                                      // Lesetisch
+      kiste(21.5, 0.01, 18.5, 3.4, 0.02, 2.6, texMat(TEX.teppich(['#5be37d', '#ffd166', '#ff5fa2'])), false);
+      walze(21, 0, 19, 0.5, 0.5, '#ff5fa2', true); walze(22.5, 0, 19.2, 0.5, 0.5, '#6fb8ff', true);                     // Sitzsäcke
+    },
+  },
+  supermarkt: {
+    name: 'Supermarkt', emoji: '🛒', b: 26, t: 20, menu: [9, 16, 4, 2.2],
+    raeume: [
+      { id: 'laden', name: 'Verkaufsraum', x0: 0, z0: 0, x1: 18, z1: 20, tapete: TEX.streifen('#ffffff', '#e8f4ff'), boden: TEX.karo('#f4f4f4', '#dcdcdc'),
+        tueren: [{ seite: 'x1', von: 5, bis: 6.6 }, { seite: 'x1', von: 15, bis: 16.6 }] },
+      { id: 'lager', name: 'Lager', x0: 18, z0: 0, x1: 26, z1: 12, tapete: TEX.stein('#c8c0b0', '#a89f8f'), boden: TEX.karo('#9a9a9a', '#8a8a8a'),
+        tueren: [{ seite: 'x0', von: 5, bis: 6.6 }, { seite: 'z1', von: 21, bis: 22.6 }] },
+      { id: 'baeckerei', name: 'Bäckerei', x0: 18, z0: 12, x1: 26, z1: 20, tapete: TEX.punkte('#ffe0b0', '#ffffff'), boden: TEX.holz('#c8955a', '#a87440'),
+        tueren: [{ seite: 'x0', von: 15, bis: 16.6 }, { seite: 'z0', von: 21, bis: 22.6 }] },
+    ],
+    tueren: [{ a: 'laden', b: 'lager', x: 18, z: 5.8 }, { a: 'laden', b: 'baeckerei', x: 18, z: 15.8 }, { a: 'lager', b: 'baeckerei', x: 21.8, z: 12 }],
+    start: [[1.5, 15.8], [3, 15.8], [4.5, 15.8], [6, 15.8], [7.5, 15.8], [9, 15.8], [10.5, 15.8], [12, 15.8], [13.5, 15.8], [15, 15.8]],
+    moebel() {
+      // 🛒 Regale mit bunten Sachen
+      [3, 6.5, 10, 13.5].forEach((x, i) => kiste(x, 0, 8, 1.1, 2, 10, texMat(TEX.produkte(i), 1, 4)));
+      kiste(9, 0, 0.6, 10, 1, 1.1, '#e8f4ff'); kiste(9, 1, 0.6, 10, 0.05, 1.1, '#8fd0ff', false);                      // Kühltruhe
+      kiste(16.2, 0, 3, 2, 0.9, 3, '#a8743e');                                                                          // Obst-Stand
+      for (const [x, z, f] of [[15.7, 2, '#e63946'], [16.7, 2.3, '#ffd166'], [15.8, 3.2, '#5be37d'], [16.6, 3.8, '#ff8a1f'], [15.9, 4.1, '#a347ff']]) walze(x, 0.9, z, 0.22, 0.2, f);
+      for (const x of [3, 7, 11]) { kiste(x, 0, 18, 0.9, 0.9, 1.6, '#9aa0a8'); kiste(x - 0.75, 0, 18, 0.5, 1.1, 0.5, '#2b2b33'); }   // Kassen
+      kiste(16, 0, 18.5, 0.9, 1, 1.4, '#c8ccd2');                                                                       // Einkaufswagen
+      kiste(9, 2.2, 19.93, 5, 1, 0.04, texMat(TEX.streifen('#e63946', '#ffffff'), 4, 1), false);                        // Werbeplakat
+      walze(15.5, 0, 10, 0.5, 1.2, '#5be37d', true);                                                                    // Flaschen-Turm
+      // 📦 Lager
+      for (const [x, z, hoch] of [[19.5, 1.2, 2], [20.8, 1.2, 1], [19.5, 2.5, 1], [23, 1.2, 2], [24.3, 1.2, 1]]) for (let k = 0; k < hoch; k++) kiste(x, k * 1.2, z, 1.2, 1.2, 1.2, '#b5814a', k === 0);
+      kiste(25.5, 0, 6, 0.8, 3.2, 6, texMat(TEX.streifen('#7a8088', '#9aa0a8'), 6, 4));                                 // Hochregal
+      kiste(21, 0, 8, 1.2, 1.3, 2, '#ffd166'); kiste(21, 0, 6.9, 1, 2.6, 0.15, '#333333');                              // Gabelstapler
+      kiste(23, 0, 10, 1.2, 0.15, 1.2, '#c8a070', false);                                                               // Palette
+      // 🥨 Bäckerei
+      kiste(22, 0, 16.5, 4, 1, 0.8, '#c8945a'); kiste(22, 1, 16.5, 4, 0.4, 0.8, '#cfefff', false);
+      for (let k = 0; k < 5; k++) walze(20.5 + k * 0.7, 1, 16.5, 0.18, 0.15, '#d89a4a');                                // Brote
+      kiste(25.3, 0, 18.5, 1.2, 2.2, 2.4, '#9aa0a8');                                                                   // Ofen
+      kiste(20, 0, 18.8, 1.2, 0.75, 1.2, '#ffffff'); kiste(19.2, 0, 18.8, 0.45, 0.45, 0.45, '#e63946'); kiste(20.8, 0, 18.8, 0.45, 0.45, 0.45, '#e63946');
+    },
+  },
+  schloss: {
+    name: 'Schloss', emoji: '🏰', b: 24, t: 22, licht: '#ffcf8a', decke: '#d8cfc0', menu: [12, 6, 3, 2.2],
+    raeume: [
+      { id: 'bankett', name: 'Bankettsaal', x0: 0, z0: 0, x1: 6, z1: 12, tapete: TEX.holz('#7a5030', '#5a3a1e'), boden: TEX.holz('#8a5a32', '#6e4520'),
+        tueren: [{ seite: 'x1', von: 5, bis: 6.6 }] },
+      { id: 'thron', name: 'Thronsaal', x0: 6, z0: 0, x1: 18, z1: 12, tapete: TEX.streifen('#8a1a2a', '#a8283a'), boden: TEX.karo('#e8e0d0', '#2b2b33'),
+        tueren: [{ seite: 'x0', von: 5, bis: 6.6 }, { seite: 'x1', von: 5, bis: 6.6 }, { seite: 'z1', von: 8, bis: 9.6 }, { seite: 'z1', von: 15, bis: 16.6 }] },
+      { id: 'waffen', name: 'Waffenkammer', x0: 18, z0: 0, x1: 24, z1: 12, tapete: TEX.stein('#9a9aa8', '#7a7a88'), boden: TEX.karo('#7a7a88', '#6a6a78'),
+        tueren: [{ seite: 'x0', von: 5, bis: 6.6 }] },
+      { id: 'schlaf', name: 'Schlafgemach', x0: 0, z0: 12, x1: 12, z1: 22, tapete: TEX.punkte('#c8a8ff', '#ffd166'), boden: TEX.holz('#b5814a', '#8a5a2e'),
+        tueren: [{ seite: 'z0', von: 8, bis: 9.6 }, { seite: 'x1', von: 17, bis: 18.6 }] },
+      { id: 'kerker', name: 'Kerker', x0: 12, z0: 12, x1: 24, z1: 22, tapete: TEX.stein('#5a5a66', '#44444f'), boden: TEX.karo('#4a4a55', '#3e3e48'),
+        tueren: [{ seite: 'z0', von: 15, bis: 16.6 }, { seite: 'x0', von: 17, bis: 18.6 }] },
+    ],
+    tueren: [{ a: 'bankett', b: 'thron', x: 6, z: 5.8 }, { a: 'thron', b: 'waffen', x: 18, z: 5.8 }, { a: 'thron', b: 'schlaf', x: 8.8, z: 12 }, { a: 'thron', b: 'kerker', x: 15.8, z: 12 }, { a: 'schlaf', b: 'kerker', x: 12, z: 17.8 }],
+    start: [[9, 7], [10.5, 7], [12, 7], [13.5, 7], [15, 7], [9.5, 10.5], [11, 10.5], [12.5, 10.5], [14, 10.5], [15, 10.5]],
+    moebel() {
+      const stein = texMat(TEX.stein('#c8c0b0', '#a89f8f'), 1, 3), gold = '#ffd166', eisen = '#55555f';
+      // 👑 Thronsaal
+      kiste(12, 0, 1.1, 1.6, 0.6, 1.1, gold); kiste(12, 0, 0.45, 1.6, 2.6, 0.25, gold); kiste(12, 0.6, 1.1, 1.2, 0.12, 0.9, '#c8102e', false);
+      kiste(12, 0.01, 6.5, 2.2, 0.02, 10.5, '#c8102e', false);                                                          // roter Teppich
+      for (const [x, z] of [[8, 3], [16, 3], [8, 9], [16, 9]]) walze(x, 0, z, 0.4, WAND_H, stein, true);                 // Säulen
+      for (const x of [7, 17]) { kiste(x, 0, 11, 0.6, 1.8, 0.5, '#b5b9bf'); walze(x, 1.8, 11, 0.2, 0.3, '#9aa0a8'); }   // Ritterrüstungen
+      for (const x of [9, 15]) kiste(x, 1.2, 0.08, 1, 2, 0.04, texMat(TEX.streifen('#c8102e', gold), 2, 1), false);    // Fahnen
+      // 🍗 Bankettsaal
+      kiste(3, 0, 6, 1.4, 0.8, 7, '#6b4a2b');
+      for (const z of [3, 5, 7, 9]) for (const x of [1.7, 4.3]) kiste(x, 0, z, 0.5, 0.5, 0.5, '#8a5a32');
+      for (const z of [3.5, 6, 8.5]) walze(3, 0.8, z, 0.06, 0.4, '#fff4c2');                                            // Kerzen
+      kiste(3, 0, 0.4, 2, 1.6, 0.7, stein); kiste(3, 0, 0.6, 1, 0.6, 0.3, '#ff8a1f', false);                           // Kamin mit Feuer
+      // ⚔️ Waffenkammer
+      kiste(21, 0, 0.5, 4, 1.8, 0.5, '#6b4a2b');
+      for (let k = 0; k < 6; k++) kiste(19.4 + k * 0.6, 0.4, 0.8, 0.06, 1.3, 0.06, '#cfd3d8', false);                  // Schwerter
+      for (const [x, z] of [[22.5, 10], [23.3, 9], [23.3, 11]]) walze(x, 0, z, 0.45, 1, '#8a5a32', true);              // Fässer
+      kiste(20.5, 0, 9, 1.2, 0.8, 2, '#333333');                                                                        // Kanone
+      for (const z of [4, 6.8]) kiste(23.93, 1.3, z, 0.04, 0.9, 0.9, z < 5 ? '#3b6fd8' : '#e63946', false);             // Schilde
+      // 🛏️ Schlafgemach
+      kiste(3, 0, 19.5, 3, 0.6, 3.4, '#c8102e');
+      for (const [x, z] of [[1.6, 17.9], [4.4, 17.9], [1.6, 21.1], [4.4, 21.1]]) walze(x, 0, z, 0.08, 2.4, gold, true);
+      kiste(3, 2.4, 19.5, 3.2, 0.1, 3.6, '#7a2ad8', false);                                                             // Himmel vom Bett
+      kiste(6, 0, 21.3, 1.4, 0.7, 0.8, '#8a5a32');                                                                      // Schatztruhe
+      kiste(0.4, 0, 14.5, 0.7, 2.4, 2, '#6b4a2b');                                                                      // Schrank
+      kiste(6, 0.01, 16.5, 4, 0.02, 3, texMat(TEX.teppich(['#7a2ad8', gold, '#c8102e'])), false);
+      // ⛓️ Kerker mit Gitterzelle
+      for (let x = 18.2; x < 24; x += 0.45) if (x < 20 || x > 21.2) walze(x, 0, 17, 0.04, WAND_H, eisen, true);
+      kiste(21, 0.01, 20, 4, 0.15, 2.5, '#d8c070', false);                                                              // Stroh
+      walze(23, 0, 21.3, 0.25, 0.5, '#8a5a32', true);                                                                   // Eimer
+      kiste(14, 0, 21.4, 2, 1, 1, '#6b4a2b');                                                                           // Kiste
+      for (const [x, z] of [[12.2, 14], [23.8, 14]]) { walze(x, 1.8, z, 0.06, 0.4, '#5a3a1e'); walze(x, 2.2, z, 0.1, 0.2, '#ff8a1f'); }   // Fackeln
+    },
+  },
+};
+function karteBauen(id) {   // Die Karte aufbauen (die alte vorher wegräumen)
+  if (!KARTEN[id]) id = 'wohnung';
+  if (karteJetzt === id) return;
+  karteJetzt = id;
+  const K = KARTEN[id];
+  scene.remove(karteGruppe);
+  karteGruppe.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) { if (o.material.map) o.material.map.dispose(); o.material.dispose(); } });
+  karteGruppe = new THREE.Group(); scene.add(karteGruppe);
+  fangbar.length = 0; hindernisse.length = 0;
+  RAEUME = K.raeume; TUER_PUNKTE = K.tueren; STARTPLAETZE = K.start; KARTE_B = K.b; KARTE_T = K.t;
+  for (const R of RAEUME) {
+    const w = R.x1 - R.x0, d = R.z1 - R.z0;
+    // Boden und Decke
+    const boden = new THREE.Mesh(new THREE.PlaneGeometry(w, d), texMat(R.boden, w / 1.2, d / 1.2)); boden.rotation.x = -Math.PI / 2; boden.position.set(R.x0 + w / 2, 0, R.z0 + d / 2); karteGruppe.add(boden); fangbar.push(boden);
+    const decke = new THREE.Mesh(new THREE.PlaneGeometry(w, d), farbMat(K.decke || '#fbf7ef')); decke.rotation.x = Math.PI / 2; decke.position.set(R.x0 + w / 2, WAND_H, R.z0 + d / 2); karteGruppe.add(decke); fangbar.push(decke);   // Die Decke kann man auch mit der Pipette treffen
+    const lampe = new THREE.PointLight(K.licht || '#fff2d8', 0.6, Math.max(14, Math.hypot(w, d) * 0.9), 1.5); lampe.position.set(R.x0 + w / 2, WAND_H - 0.3, R.z0 + d / 2); karteGruppe.add(lampe);
+    // Vier Wände (jede Seite mit Lücken für Türen)
+    const seiten = { z0: [R.x0, R.z0, R.x1, R.z0], z1: [R.x0, R.z1, R.x1, R.z1], x0: [R.x0, R.z0, R.x0, R.z1], x1: [R.x1, R.z0, R.x1, R.z1] };
+    for (const [seite, [ax, az, bx, bz]] of Object.entries(seiten)) {
+      const entlangX = az === bz, von = entlangX ? ax : az, bis = entlangX ? bx : bz;
+      const luecken = R.tueren.filter(T => T.seite === seite).sort((p, q) => p.von - q.von);
+      let start = von;
+      for (const stueck of [...luecken, { von: bis, bis: bis }]) {
+        const l = stueck.von - start;
+        if (l > 0.05) {
+          const mitte = start + l / 2, innen = seite === 'z0' || seite === 'x0' ? 0.05 : -0.05;
+          const m = texMat(R.tapete, l / 1.0, WAND_H / 1.0);
+          if (entlangX) kiste(mitte, 0, az + innen, l, WAND_H, 0.1, m); else kiste(ax + innen, 0, mitte, 0.1, WAND_H, l, m);
+        }
+        if (stueck.von < bis) { // Über der Tür ein Stück Wand
+          const tl = stueck.bis - stueck.von, tm = stueck.von + tl / 2, innen = seite === 'z0' || seite === 'x0' ? 0.05 : -0.05;
+          const m = texMat(R.tapete, tl, WAND_H - TUER_H);
+          if (entlangX) kiste(tm, TUER_H, az + innen, tl, WAND_H - TUER_H, 0.1, m, false); else kiste(ax + innen, TUER_H, tm, 0.1, WAND_H - TUER_H, tl, m, false);
+        }
+        start = stueck.bis;
       }
-      if (stueck.von < bis) { // Über der Tür ein Stück Wand
-        const tl = stueck.bis - stueck.von, tm = stueck.von + tl / 2, innen = seite === 'z0' || seite === 'x0' ? 0.05 : -0.05;
-        const m = texMat(R.tapete, tl, WAND_H - TUER_H);
-        if (entlangX) kiste(tm, TUER_H, az + innen, tl, WAND_H - TUER_H, 0.1, m, false); else kiste(ax + innen, TUER_H, tm, 0.1, WAND_H - TUER_H, tl, m, false);
-      }
-      start = stueck.bis;
     }
   }
+  K.moebel();
 }
-// ---------- Möbel ----------
-(function moebel() {
+// ---------- Möbel der Wohnung ----------
+function wohnungMoebel() {
   // 🛋️ Wohnzimmer
   const sofa = farbMat('#3b6fd8'), sofaHell = farbMat('#5a8cf0');
   kiste(4, 0, 1.0, 3.6, 0.45, 1.2, sofa); kiste(4, 0, 0.45, 3.6, 1.0, 0.3, sofa); kiste(2.35, 0, 1.0, 0.3, 0.7, 1.2, sofaHell); kiste(5.65, 0, 1.0, 0.3, 0.7, 1.2, sofaHell);
@@ -386,7 +548,8 @@ for (const R of RAEUME) {
   for (const [z, f] of [[13.5, '#2a9d8f'], [14.4, '#a347ff']]) kiste(19.5, 0.7, z, 0.3, 1.0, 0.5, farbMat(f), false);   // Jacken
   kiste(12.5, 0, 17.6, 2.0, 0.5, 0.6, farbMat('#ffffff'));                                                     // Schuhregal
   kiste(17, 0.9, 17.95, 1.0, 1.5, 0.03, farbMat('#cfefff'), false);                                            // Spiegel
-})();
+}
+karteBauen('wohnung');
 
 // ===================== DIE FARBLINGE (eigene Figuren) =====================
 const augenWeiss = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.3 }), augenSchwarz = new THREE.MeshStandardMaterial({ color: '#111111', roughness: 0.3 });
@@ -572,7 +735,7 @@ function neuePerson(d) {
 function alleWeg() { for (const L of leute.values()) scene.remove(L.fig.g); leute.clear(); ich = null; }
 // Laufen mit Wänden und Möbeln
 function kollidiert(x, z, r = 0.28) {
-  if (x < r || z < r || x > 20 - r || z > 18 - r) return true;
+  if (x < r || z < r || x > KARTE_B - r || z > KARTE_T - r) return true;
   for (const h of hindernisse) { const cx = Math.max(h.x0, Math.min(x, h.x1)), cz = Math.max(h.z0, Math.min(z, h.z1)); if ((x - cx) ** 2 + (z - cz) ** 2 < r * r) return true; }
   return false;
 }
@@ -593,7 +756,7 @@ const wandOben = L => Math.max(0.3, WAND_H - 1.75 * (L.groesse || 1));   // Höh
 const deckenHoehe = L => WAND_H - 0.58 * (L.groesse || 1);
 // Nur Hindernisse, die höher sind als "hoehe", stoßen an (an der Decke stören die Möbel unten nicht)
 function kollidiertAb(x, z, r, hoehe) {
-  if (x < r || z < r || x > 20 - r || z > 18 - r) return true;
+  if (x < r || z < r || x > KARTE_B - r || z > KARTE_T - r) return true;
   for (const h of hindernisse) { if ((h.oben ?? 9) <= hoehe) continue; const cx = Math.max(h.x0, Math.min(x, h.x1)), cz = Math.max(h.z0, Math.min(z, h.z1)); if ((x - cx) ** 2 + (z - cz) ** 2 < r * r) return true; }
   return false;
 }
@@ -672,7 +835,6 @@ function fallen(L, dt) {   // Losgelassen? Dann runter auf den Boden
 let phase = 'menu', zeit = 0, rundeNr = 0, meldungen = [], danebenT = 0, rolleWunsch = 'verstecker', sieger = null;
 let pipette = 0x6fb8ff, palette = [0x6fb8ff, 0xffd166, 0xff5fa2, 0x5be37d, 0xffffff, 0x2b2b33];
 function meldung(text, t = 3) { meldungen.push({ text, t }); if (meldungen.length > 4) meldungen.shift(); }
-const FLUR_START = [[12, 12], [13.5, 12], [15, 12], [16.5, 12], [18, 12], [12, 16], [13.5, 16], [15, 16], [16.5, 16], [18, 16]];
 // Gastgeber (oder allein): neue Runde mit Rollen
 // Die Einstellungen müssen zusammenpassen: höchstens 10 Spieler, mindestens 1 Verstecker
 function einstPruefen() {
@@ -692,7 +854,7 @@ function rundeAufstellen() {
   const misch = l => l.sort(() => Math.random() - 0.5);
   const reihe = [...misch(auf.filter(a => a.wunsch === 'sucher')), ...misch(auf.filter(a => a.wunsch === 'zufall')), ...misch(auf.filter(a => a.wunsch === 'verstecker'))];
   for (const a of reihe.slice(0, Math.min(einst.sucher, auf.length - 1))) a.rolle = 'sucher';
-  auf.forEach((a, i) => { const [x, z] = FLUR_START[i % FLUR_START.length]; Object.assign(a, { x, z, yaw: 0, farben: TEILE.map(() => START_FARBE[i % START_FARBE.length]) }); });
+  auf.forEach((a, i) => { const [x, z] = STARTPLAETZE[i % STARTPLAETZE.length]; Object.assign(a, { x, z, yaw: 0, farben: TEILE.map(() => START_FARBE[i % START_FARBE.length]) }); });
   return auf;
 }
 function rundeStarten(auf) {
@@ -712,6 +874,7 @@ function rundeStarten(auf) {
 function versteckBeginn() {
   phase = 'verstecken'; zeit = einst.versteckZeit;
   zeigeNur(null);
+  meldung(`🗺️ Karte: ${KARTEN[karteJetzt].emoji} ${KARTEN[karteJetzt].name}`, 5);
   meldung(ich.rolle === 'sucher' ? '👀 Du bist SUCHER! Augen zu und zählen …' : '🙈 Du bist VERSTECKER! Schnell: anmalen (Tab) und verstecken!', 5);
   ton('pfiff'); musik('verstecken');
   mausFangen();
@@ -1316,7 +1479,7 @@ function mpVomGast(id, d) {
   const L = leute.get(id);
   if (d.t === 'p' && L) {   // Position vom Freund
     const zahl = (v, lo, hi) => Number.isFinite(v) ? Math.max(lo, Math.min(hi, v)) : null;
-    const x = zahl(d.x, 0, 20), z = zahl(d.z, 0, 18);
+    const x = zahl(d.x, 0, KARTE_B), z = zahl(d.z, 0, KARTE_T);
     if (x !== null && z !== null) { L.x = x; L.z = z; }
     L.yaw = zahl(d.y, -1e4, 1e4) ?? L.yaw; L.bewegt = !!d.b; L.pose = POSEN[d.po] ? d.po : 'stehen';
     if (L.rolle === 'verstecker') haftSetzen(L, zahl(d.h, 0, WAND_H), d.hf, d.wx, d.wz); else haftSetzen(L, 0, 0, 0, 1);
@@ -1348,9 +1511,10 @@ function mpVomHost(d) {
     if (phase !== 'lobby') { alleWeg(); musik('aus'); if (document.pointerLockElement) document.exitPointerLock(); }
     phase = 'lobby';
     if (d.einst) for (const R of EINST_REGLER) if (Number.isFinite(d.einst[R.k])) einst[R.k] = d.einst[R.k];
+    if (d.einst && (KARTEN[d.einst.karte] || d.einst.karte === 'zufall')) { einst.karte = d.einst.karte; if (KARTEN[einst.karte]) karteBauen(einst.karte); }
     lobbyMalen(Array.isArray(d.liste) ? d.liste : [], d.code); zeigeNur('lobby');
   }
-  else if (d.t === 'runde' && Array.isArray(d.auf)) rundeStarten(d.auf.map(a => ({ ...a, name: String(a.name).slice(0, 16) })));
+  else if (d.t === 'runde' && Array.isArray(d.auf)) { if (KARTEN[d.karte]) karteBauen(d.karte); rundeStarten(d.auf.map(a => ({ ...a, name: String(a.name).slice(0, 16) }))); }
   else if (d.t === 's') {
     const alt = phase;
     phase = d.ph === 0 ? 'wahl' : d.ph === 1 ? 'verstecken' : d.ph === 2 ? 'suchen' : phase;
@@ -1432,6 +1596,12 @@ function lobbyMalen(liste, code) {
     z.append(was, minus, wert, plus); eb.appendChild(z);
   }
   for (const x of $('wahlRolle').querySelectorAll('button')) x.classList.toggle('an', x.dataset.r === rolleWunsch);
+  const kw = $('kartenWahl'); kw.innerHTML = '';   // 🗺️ Karte aussuchen
+  for (const [k, text] of [...Object.entries(KARTEN).map(([k, K]) => [k, `${K.emoji} ${K.name}`]), ['zufall', '🎲 Zufall']]) {
+    const b = document.createElement('button'); b.textContent = text; if (einst.karte === k) b.className = 'an'; b.disabled = !darf;
+    b.onclick = () => { einst.karte = k; if (KARTEN[k]) karteBauen(k); ton('klick'); einstMerken(); lobbyZeigen(); };
+    kw.appendChild(b);
+  }
   $('lobbyStart').classList.toggle('hidden', !darf);
 }
 
@@ -1443,9 +1613,14 @@ for (const b of $('wahlRolle').querySelectorAll('button')) b.onclick = () => {
   if (istGast()) { mpSende({ t: 'wunsch', w: rolleWunsch }); for (const x of $('wahlRolle').querySelectorAll('button')) x.classList.toggle('an', x === b); }
   else lobbyZeigen();
 };
-try { const w = localStorage.getItem('farbversteck-wunsch'); if (WUNSCH_TEXT[w]) rolleWunsch = w; const e = JSON.parse(localStorage.getItem('farbversteck-einst') || '{}'); for (const R of EINST_REGLER) if (Number.isFinite(e[R.k])) einst[R.k] = e[R.k]; } catch (e) { /* egal */ }
+try { const w = localStorage.getItem('farbversteck-wunsch'); if (WUNSCH_TEXT[w]) rolleWunsch = w; const e = JSON.parse(localStorage.getItem('farbversteck-einst') || '{}'); for (const R of EINST_REGLER) if (Number.isFinite(e[R.k])) einst[R.k] = e[R.k]; if (KARTEN[e.karte] || e.karte === 'zufall') einst.karte = e.karte; } catch (e) { /* egal */ }
 function einstMerken() { try { localStorage.setItem('farbversteck-einst', JSON.stringify(einst)); } catch (e) { /* egal */ } }
-function rundeLos() { einstMerken(); const auf = rundeAufstellen(); mpAnAlle({ t: 'runde', auf }); rundeStarten(auf); }
+function rundeLos() {
+  einstMerken();
+  const namen = Object.keys(KARTEN), karte = einst.karte === 'zufall' ? namen[Math.floor(Math.random() * namen.length)] : einst.karte;
+  karteBauen(karte);   // erst die Karte, dann die Startplätze
+  const auf = rundeAufstellen(); mpAnAlle({ t: 'runde', auf, karte: karteJetzt }); rundeStarten(auf);
+}
 try { $('name').value = localStorage.getItem('farbversteck-name') || ''; } catch (e) { /* egal */ }
 $('name').addEventListener('change', () => { try { localStorage.setItem('farbversteck-name', $('name').value); } catch (e) { /* egal */ } });
 $('solo').onclick = () => { audio(); mpBeenden(); lobbyZeigen(); };
@@ -1480,6 +1655,7 @@ $('einladungLos').onclick = () => {
 };
 addEventListener('hashchange', einladungPruefen);
 einladungPruefen();
+if (KARTEN[einst.karte]) karteBauen(einst.karte);   // Im Menü sieht man schon die Lieblings-Karte
 $('lobbyStart').onclick = rundeLos;
 $('lobbyRaus').onclick = () => { mpBeenden(); zeigeNur('start'); phase = 'menu'; mpStatus(''); };
 $('nochmal').onclick = rundeLos;
@@ -1529,8 +1705,9 @@ function zeichnen() {
   if (ich && phase !== 'menu' && phase !== 'lobby') kameraSetzen();
   else {   // Im Menü fliegt die Kamera langsam durch die Wohnung
     menuWinkel += 0.002;
-    kamera.position.set(10 + Math.cos(menuWinkel) * 4, 2.3, 9 + Math.sin(menuWinkel) * 3);
-    kamera.lookAt(10, 0.8, 9);
+    const [mx, mz, rx, rz] = KARTEN[karteJetzt].menu;
+    kamera.position.set(mx + Math.cos(menuWinkel) * rx, 2.3, mz + Math.sin(menuWinkel) * rz);
+    kamera.lookAt(mx, 0.8, mz);
   }
   renderer.render(scene, kamera);
   hudMalen();
