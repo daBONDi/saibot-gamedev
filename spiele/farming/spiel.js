@@ -5326,7 +5326,7 @@ function anhaengerLaden(liste) {
 }
 function neuesSpiel() {
   if (!confirm('Wirklich ein neues Spiel anfangen? Dein Bauernhof wird dann gelöscht!')) return;
-  try { localStorage.removeItem(SPEICHER_NAME); } catch (e) { /* egal */ }
+  try { localStorage.removeItem(SPEICHER_NAME); localStorage.removeItem(AUFTRAG_SPEICHER); } catch (e) { /* egal */ }
   location.reload();
 }
 
@@ -5465,8 +5465,9 @@ document.addEventListener('keydown', e => {
   else if (k === 'p') { const nb = nahesHofGebaeude(); if (nb && nb.werkbank) { if (aktiv) { meldung('🛠️ Steig erst aus (E)!'); sound.nein(); } else werkbankZeigen(true); } else if (nb && nb.obst) obstPfluecken(nb); else if (nb && nb.teich) angeln(nb); else if (nb && nb.fs) fahrsiloP(nb); else if (nb && nb.biene) honigErnten(nb); else if (panelGeb) panelZeigen(null); else { const b = nb; if (b) panelZeigen(b); else { meldung('🪴 Geh zu einem Gewächshaus, Tiergehege oder deiner Werkbank! (Bauen im Baumodus: B)'); sound.nein(); } } }
   if (k === 'o') ueberladen();
   if (k === 'tab') helferZeigen($('helferpanel').style.display !== 'block');
+  if (k === 'ä') auftragTaste();   // 📋 Ä = Aufträge
   if (k === 'c') albumZeigen($('album').style.display !== 'block');   // C = Fisch-Album
-  if (k === 'escape') { emoteMenuZeigen(false); emoteEnde(); helferZeigen(false); haendlerZeigen(false); saatPanelZeigen(false); panelZeigen(null); albumZeigen(false); werkbankZeigen(false); if (angel) angelEnde(angel.phase === 'kampf' ? false : null); }
+  if (k === 'escape') { auftraegeZeigen(false); emoteMenuZeigen(false); emoteEnde(); helferZeigen(false); haendlerZeigen(false); saatPanelZeigen(false); panelZeigen(null); albumZeigen(false); werkbankZeigen(false); if (angel) angelEnde(angel.phase === 'kampf' ? false : null); }
   const bauTaste = '1234567890'.indexOf(k);   // Im Baumodus: 1 bis 9 und 0 (= Nummer 10)
   if (building && k.length === 1 && bauTaste >= 0 && bauTaste < Object.keys(GEBAEUDE_ARTEN).length) { bauArt = Object.keys(GEBAEUDE_ARTEN)[bauTaste]; if (entfernen) entfernenUmschalten(false); updateHUD(); }
   if (k === 'delete') entfernenUmschalten();   // Entf-Taste
@@ -6571,15 +6572,17 @@ function animate() {
   haustierUpdate(dt);
   stadtUpdate(dt);
   helferUpdate(dt);
+  auftraegeUpdate(dt);   // 📋
   windZeit.value = spielZeit;
   for (const w of wolken) { w.position.x += dt * 1.5; if (w.position.x > 260) w.position.x = -260; }   // Wolken ziehen vorbei
   geistAktualisieren(mausPunkt);
 
   // Hinweis unten in der Mitte
-  const fn = feldInDerNaehe(), silo = nahesSilo(), wh = waldHinweis(), hh = hofHinweis();
+  const fn = feldInDerNaehe(), silo = nahesSilo(), wh = waldHinweis(), hh = hofHinweis(), ah = auftragHinweis();
   if (mitfahrt) zeigeHinweis(`🪑 Beifahrer im ${mitfahrt.typ.emoji} ${mitfahrt.typ.name} · E = aussteigen · F = Ansicht wechseln`);
   else if (building && entfernen) zeigeHinweis(entfernenZiel ? `🗑️ Klick = ${zielInfo(entfernenZiel).name} entfernen (+${euro(zielInfo(entfernenZiel).geld)} zurück)` : '🗑️ Entfernen: Zeig mit der Maus auf etwas und klick · Entf = zurück zum Bauen · B = fertig');
   else if (building) zeigeHinweis(`🏗️ ${GEBAEUDE_ARTEN[bauArt].name} (${euro(GEBAEUDE_ARTEN[bauArt].preis)}) · Klick = bauen · R = drehen · 1–9, 0 oder , . = anderes Gebäude · B = fertig`);
+  else if (ah) zeigeHinweis(ah);
   else if (wh) zeigeHinweis(wh);
   else if (hh) zeigeHinweis(hh);
   else if (anHofTankstelle()) zeigeHinweis(`⛽ Hof-Tankstelle: T = Tanken (${Math.round(aktiv.diesel)} von ${aktiv.typ.dieselMax} Liter)`);
@@ -7195,8 +7198,185 @@ function tanzMusikUpdate() {
   }
 }
 
+// =====================================================================
+// ===== 📋 Aufträge: Leute aus dem Dorf und der Stadt bestellen etwas bei dir – das bringt Extra-Geld und ⭐ Ruf! =====
+// =====================================================================
+const AUFTRAG_MAX = 3;            // So viele Aufträge kannst du gleichzeitig haben
+const AUFTRAG_BONUS = 1.8;        // Ein Auftrag bringt so viel mal mehr als normal verkaufen
+const AUFTRAG_NEU_ZEIT = 45;      // So viele Sekunden nach einem fertigen Auftrag kommt ein neuer
+const AUFTRAG_SPEICHER = 'farming-auftraege';
+const KUNDEN = [
+  { name: 'Oma Gerda', emoji: '👵' }, { name: 'Bäcker Bruno', emoji: '🥖' }, { name: 'Gasthaus „Zur Linde“', emoji: '🍺' },
+  { name: 'Bürgermeister Huber', emoji: '🎩' }, { name: 'Konditorei Zuckerl', emoji: '🧁' }, { name: 'Schulküche Sonnenfeld', emoji: '🏫' },
+  { name: 'Pizzeria Luigi', emoji: '🍕' }, { name: 'Großmarkt Großfeld', emoji: '🏬' }, { name: 'Reiterhof Hufeisen', emoji: '🐴' },
+  { name: 'Müllerin Marlene', emoji: '🌬️' }, { name: 'Ölmühle Glanz', emoji: '🫙' }, { name: 'Zuckerfabrik Süßberg', emoji: '🏭' },
+];
+// Was mag welcher Kunde gern? (Wenn er nichts davon findet, nimmt er irgendwas)
+const KUNDEN_WUNSCH = {
+  'Bäcker Bruno': ['korn', 'eier', 'milch', 'honig'], 'Konditorei Zuckerl': ['eier', 'milch', 'erdbeere', 'kirsche', 'honig', 'rueben'],
+  'Pizzeria Luigi': ['tomate', 'milch', 'korn', 'trueffel'], 'Reiterhof Hufeisen': ['stroh', 'silage', 'korn', 'karotte', 'apfel'],
+  'Müllerin Marlene': ['korn'], 'Ölmühle Glanz': ['raps', 'sonnenblumen'], 'Zuckerfabrik Süßberg': ['rueben'],
+  'Schulküche Sonnenfeld': ['kartoffeln', 'karotte', 'apfel', 'milch', 'salat', 'gurke'], 'Oma Gerda': ['wolle', 'eier', 'apfel', 'birne', 'kuerbis', 'honig'],
+};
+let auftraege = [], ruf = 0, auftragTakt = 20, auftragNr = 0;
+const rufStufe = () => 1 + Math.floor(Math.sqrt(ruf / 2));   // ⭐ 0 → Stufe 1, 2 → 2, 8 → 3, 18 → 4, 32 → 5 …
+const istFahrzeugGut = w => !!GUETER[w];   // Korn, Kartoffeln … kommen mit dem Fahrzeug, Eier, Honig … aus dem Vorrat
+function gutPreis(w) { return GUETER[w] ? (w === 'korn' ? KORN_PREIS : w === 'silage' ? SILAGE_PREIS : w === 'stroh' ? STROH_PREIS : GUETER[w].preis || 1) : PRODUKTE[w].preis; }
+function gutName(w) { const G = GUETER[w] || PRODUKTE[w]; return `${G.emoji} ${G.name}`; }
+function mengeText(w, m) { return GUETER[w] ? kg(m) : `${Math.round(m)} ${PRODUKTE[w].einheit}`; }
+
+function machbareGueter() {   // Was kannst du auf deinem Hof herstellen?
+  const liste = new Set(['korn', 'kartoffeln', 'rueben', 'sonnenblumen', 'raps', 'stroh']);
+  for (const b of gebaute) {
+    if (b.geh) liste.add(TIERE[b.geh.tier].produkt);
+    if (b.gh) for (const k of Object.keys(GEMUESE)) liste.add(k);
+    if (b.obst) liste.add(OBST[b.art].frucht);
+    if (b.biene) liste.add('honig');
+    if (b.fs || (b.silo && b.silo.gut === 'silage')) liste.add('silage');
+  }
+  for (const [k, m] of Object.entries(vorrat)) if (m >= 1 && verkaufbar(k)) liste.add(k);
+  return [...liste];
+}
+function auftragNeu() {
+  const frei = KUNDEN.filter(K => !auftraege.some(a => a.kunde === K.name));
+  if (!frei.length) return null;
+  const K = frei[Math.floor(Math.random() * frei.length)], machbar = machbareGueter();
+  const lieb = (KUNDEN_WUNSCH[K.name] || []).filter(w => machbar.includes(w) && !auftraege.some(a => a.was === w));
+  const auswahl = lieb.length ? lieb : machbar.filter(w => !auftraege.some(a => a.was === w));
+  if (!auswahl.length) return null;
+  const was = auswahl[Math.floor(Math.random() * auswahl.length)], stufe = rufStufe();
+  // Wie viel? Fahrzeug-Sachen in Tonnen, Vorrat-Sachen in Stück/kg – mit mehr ⭐ Ruf werden die Aufträge größer
+  const grund = GUETER[was] ? (was === 'stroh' ? BALLEN_KG * 4 : 1500) : Math.max(5, Math.round(150 / PRODUKTE[was].preis));
+  const menge = GUETER[was] ? Math.round(grund * zufall(1, 2.2) * (0.7 + stufe * 0.3) / 250) * 250 : Math.max(3, Math.round(grund * zufall(0.6, 1.4) * (0.7 + stufe * 0.3)));
+  const tage = 1 + Math.floor(Math.random() * 2) + (GUETER[was] && menge >= 5000 ? 1 : 0);
+  const a = { id: ++auftragNr, kunde: K.name, emoji: K.emoji, was, menge, geliefert: 0, bisTag: tagNr + tage, lohn: Math.round(menge * gutPreis(was) * AUFTRAG_BONUS * (1 + (stufe - 1) * 0.1) / 10) * 10 };
+  auftraege.push(a);
+  return a;
+}
+function auftraegeAuffuellen(leise = false) {
+  while (auftraege.length < AUFTRAG_MAX) {
+    const a = auftragNeu();
+    if (!a) break;
+    if (!leise) { meldung(`📋 Neuer Auftrag! ${a.emoji} ${a.kunde} möchte ${mengeText(a.was, a.menge)} ${gutName(a.was)} (Ä = Aufträge)`, 5); sound.klick(); }
+  }
+  auftraegeMalen();
+}
+function auftraegeNeuerTag() {   // Um Mitternacht: abgelaufene Aufträge verfallen, neue kommen dazu
+  const weg = auftraege.filter(a => tagNr > a.bisTag);
+  if (weg.length) {
+    auftraege = auftraege.filter(a => tagNr <= a.bisTag);
+    meldung(`⌛ Schade! ${weg.map(a => `${a.emoji} ${a.kunde}`).join(' und ')} ${weg.length > 1 ? 'haben' : 'hat'} nicht mehr gewartet. ${ruf > 0 ? '(−1 ⭐ Ruf)' : ''}`, 5);
+    ruf = Math.max(0, ruf - weg.length);
+  }
+  auftraegeAuffuellen(true);
+  auftraegeSpeichern();
+}
+function fristText(a) {
+  const n = a.bisTag - tagNr;
+  return n <= 0 ? '⏰ nur noch heute!' : n === 1 ? '📅 bis morgen' : `📅 noch ${n + 1} Tage`;
+}
+// Wo kannst du abliefern? Fahrzeug-Sachen beim Landhandel oder Großmarkt, Vorrat beim Dorfladen oder Großmarkt
+function abgabeOrt(was) {
+  if (beiDerFiliale()) return '🏬 Großmarkt';
+  if (istFahrzeugGut(was)) return aktiv && Math.hypot(aktiv.g.position.x - LADEN.x, aktiv.g.position.z - LADEN.z) < LADEN.r + 4 ? '🏪 Landhandel' : null;
+  return beimDorfladen() ? '🛒 Dorfladen' : null;
+}
+function hastDavon(was) {   // So viel hast du gerade dabei
+  if (istFahrzeugGut(was)) return aktiv && gutVon(aktiv) === was ? kornDrin(aktiv) : 0;
+  return Math.floor(vorrat[was] || 0);
+}
+const kannAbliefern = a => !!abgabeOrt(a.was) && hastDavon(a.was) > 0;
+function abliefern(a) {
+  if (!auftraege.includes(a)) return;
+  const ort = abgabeOrt(a.was);
+  if (!ort) { meldung(istFahrzeugGut(a.was) ? `🚜 ${gutName(a.was)} bringst du mit dem Fahrzeug zum Landhandel 🏪 oder zum Großmarkt 🏬!` : `🛒 ${gutName(a.was)} bringst du zum Dorfladen in ${DORF_NAME} oder zum Großmarkt 🏬!`, 4); sound.nein(); return; }
+  const m = Math.min(hastDavon(a.was), a.menge - a.geliefert);
+  if (m <= 0) { meldung(`🤷 Du hast keine ${gutName(a.was)} dabei!`); sound.nein(); return; }
+  if (istFahrzeugGut(a.was)) kornWeg(aktiv, m);
+  else { vorrat[a.was] -= m; if (vorrat[a.was] < 1) delete vorrat[a.was]; }
+  a.geliefert += m;
+  if (a.geliefert >= a.menge) {   // Fertig! 🎉
+    auftraege.splice(auftraege.indexOf(a), 1);
+    const alteStufe = rufStufe();
+    money += a.lohn; ruf++;
+    auftragTakt = AUFTRAG_NEU_ZEIT;
+    meldung(`🎉 Auftrag erledigt! ${a.emoji} ${a.kunde} sagt Danke und zahlt ${euro(a.lohn)}! ⭐ Ruf +1${rufStufe() > alteStufe ? ` – du bist jetzt Stufe ${rufStufe()}! Die Aufträge werden größer (und bringen mehr) 🚀` : ''}`, 6);
+    sound.kasse(); sound.kaufen();
+  } else {
+    meldung(`📦 ${mengeText(a.was, m)} ${gutName(a.was)} an ${a.emoji} ${a.kunde} geliefert – es fehlen noch ${mengeText(a.was, a.menge - a.geliefert)}.`, 4);
+    sound.korn();
+  }
+  auftraegeSpeichern(); speichern(); auftraegeMalen();
+}
+function auftragHinweis() {   // Hinweis unten, wenn du gerade etwas abliefern kannst
+  const a = auftraege.find(kannAbliefern);
+  return a ? `📋 Ä = Auftrag abliefern: ${mengeText(a.was, Math.min(hastDavon(a.was), a.menge - a.geliefert))} ${gutName(a.was)} an ${a.emoji} ${a.kunde} (${euro(a.lohn)}${a.geliefert + hastDavon(a.was) < a.menge ? ', wenn alles da ist' : ''})` : '';
+}
+function auftragTaste() {   // Ä: abliefern, wenn es geht – sonst das Menü auf- und zumachen
+  const a = auftraege.find(kannAbliefern);
+  if (a && $('auftragpanel').style.display !== 'block') abliefern(a);
+  else auftraegeZeigen($('auftragpanel').style.display !== 'block');
+}
+function auftraegeZeigen(an) {
+  $('auftragpanel').style.display = an ? 'block' : 'none';
+  if (!an) return;
+  if (document.pointerLockElement) document.exitPointerLock();
+  auftraegeMalen();
+}
+let auftragMalZustand = '';
+function auftraegeMalen(immer = true) {
+  if ($('auftragpanel').style.display !== 'block') return;
+  const zustand = JSON.stringify([auftraege, ruf, tagNr, auftraege.map(a => [kannAbliefern(a), hastDavon(a.was)])]);
+  if (!immer && zustand === auftragMalZustand) return;
+  auftragMalZustand = zustand;
+  const box = $('auftragListe');
+  box.innerHTML = '';
+  const kopf = document.createElement('div');
+  kopf.className = 'klein';
+  kopf.textContent = `⭐ Ruf: ${ruf} · Stufe ${rufStufe()} · Aufträge bringen ${Math.round(AUFTRAG_BONUS * 100 - 100)} % mehr als normal verkaufen!`;
+  box.appendChild(kopf);
+  if (!auftraege.length) { const d = document.createElement('p'); d.textContent = auftragTakt > 0 ? `⏳ Gleich kommt ein neuer Auftrag … (${Math.ceil(auftragTakt)} s)` : '🤷 Gerade will niemand etwas.'; box.appendChild(d); }
+  for (const a of auftraege) {
+    const karte = document.createElement('div');
+    karte.className = 'auftragKarte';
+    const anteil = Math.min(1, a.geliefert / a.menge);
+    karte.innerHTML = `<div class="auftragKunde">${a.emoji}</div><div style="flex:1"><b>${a.kunde}</b> möchte <b>${mengeText(a.was, a.menge)} ${gutName(a.was)}</b><br>
+      <span class="klein">💶 ${euro(a.lohn)} + ⭐ · ${fristText(a)} · ${istFahrzeugGut(a.was) ? '🚜 mit dem Fahrzeug zum Landhandel oder Großmarkt' : '🛒 zum Dorfladen oder Großmarkt'}</span>
+      <div class="balken"><div style="width:${Math.round(anteil * 100)}%;background:#7fd83a"></div></div>
+      <span class="klein">${a.geliefert ? `Schon geliefert: ${mengeText(a.was, a.geliefert)} · ` : ''}Du hast dabei: ${mengeText(a.was, hastDavon(a.was))}</span></div>`;
+    const knoepfe = document.createElement('div');
+    knopf(knoepfe, '📦 Abliefern', kannAbliefern(a), () => abliefern(a));
+    knopf(knoepfe, '✖ Ablehnen', true, () => { if (confirm(`Auftrag von ${a.kunde} wirklich ablehnen?`)) { auftraege.splice(auftraege.indexOf(a), 1); auftragTakt = AUFTRAG_NEU_ZEIT; auftraegeSpeichern(); auftraegeMalen(); } });
+    karte.querySelector('div[style]').appendChild(knoepfe);
+    box.appendChild(karte);
+  }
+}
+function auftraegeUpdate(dt) {
+  if (auftraege.some(a => tagNr > a.bisTag)) auftraegeNeuerTag();   // Ein neuer Tag: Wer zu lange warten musste, geht
+  if (auftraege.length < AUFTRAG_MAX) {
+    auftragTakt -= dt;
+    if (auftragTakt <= 0) { auftragTakt = AUFTRAG_NEU_ZEIT; auftraegeAuffuellen(); auftraegeSpeichern(); }
+  }
+  const knopfText = `📋 Aufträge${auftraege.length ? ` (${auftraege.length})` : ''}`;
+  if ($('btn-auftraege').textContent !== knopfText) $('btn-auftraege').textContent = knopfText;
+  $('btn-auftraege').classList.toggle('blinkt', auftraege.some(kannAbliefern));
+  auftraegeMalen(false);
+}
+// Jeder Bauer hat seine eigenen Aufträge (auch beim Freund im Multiplayer) – darum ein eigener Speicherplatz
+function auftraegeSpeichern() { try { localStorage.setItem(AUFTRAG_SPEICHER, JSON.stringify({ auftraege, ruf, auftragNr })); } catch (e) { /* egal */ } }
+function auftraegeLaden() {
+  try {
+    const d = JSON.parse(localStorage.getItem(AUFTRAG_SPEICHER));
+    if (d) { auftraege = (d.auftraege || []).filter(a => (GUETER[a.was] || PRODUKTE[a.was]) && typeof a.bisTag === 'number'); ruf = d.ruf || 0; auftragNr = d.auftragNr || 0; }
+  } catch (e) { /* egal */ }
+  for (const a of auftraege) if (a.bisTag < tagNr - 5 || a.bisTag > tagNr + 5) a.bisTag = tagNr + 1;   // Anderer Spielstand (neues Spiel)? Dann neu einordnen
+}
+document.getElementById('btn-auftraege').addEventListener('click', e => { tonStart(); auftraegeZeigen($('auftragpanel').style.display !== 'block'); e.currentTarget.blur(); });
+document.getElementById('auftrag-zu').addEventListener('click', () => auftraegeZeigen(false));
+
 // ===== Los geht's! =====
 const geladen = laden();
+auftraegeLaden();
 jahreszeitZeigen();
 angebotNeu();
 if (!geladen) {   // Neues Spiel: Du fängst mit einem Traktor UND einem Mähdrescher an!
