@@ -328,6 +328,7 @@ function kw(t) {
   return neu;
 }
 function text(t, x, y, groesse, farbe = '#fff', ausrichtung = 'center', rand = true) {
+  if (rwLeerFarben && RW_LEER_STUMM.includes(t)) return;   // ⏭️ Ein unsichtbares Schaf sagt nichts
   t = kw(t);
   ctx.font = `bold ${groesse}px system-ui, sans-serif`;
   ctx.textAlign = ausrichtung;
@@ -3578,6 +3579,8 @@ function weiterNachAbstimmung() {
   if (treffen.raus) {
     zustand = 'cutscene';
     cutscene = { t: 0, raus: treffen.raus, herde: schafe.filter(s => s.lebt && s !== treffen.raus) };
+  } else if (langerRauswurf()) {   // ⏭️ Übersprungen: Die Animation kommt trotzdem – nur fliegt keiner!
+    zustand = 'cutscene'; cutscene = leereCutscene();
   } else {
     treffenWeiter();
   }
@@ -3668,7 +3671,7 @@ function updateCutscene(dt) {
     const art = KARTE.rauswurf;
     if (ab(0.2)) sound.trippel();
     for (let i = 0; i < 3; i++) if (ab(RW.zu + i * (RW.auf - RW.zu) / 3)) sound.piep();
-    if (ab(RW.draussen + 0.4) && !c.raus.istWolf && c.raus.rolle !== 'ziege') sound.huuu();
+    if (ab(RW.draussen + 0.4) && !c.raus.istWolf && c.raus.rolle !== 'ziege' && !c.leer) sound.huuu();
     if (art === 'schleuse') {
       if (ab(RW.rein)) sound.schleuseZu();
       for (const z of [0, 1.2]) if (ab(RW.zu + z)) sound.klopf();
@@ -3700,12 +3703,21 @@ function updateCutscene(dt) {
   } else if (ab(0.8)) sound.trippel();
   if (ab(wann) && c.raus.istWolf) sound.knurren();
   if (ab(wann) && c.raus.rolle === 'ziege') sound.meckern();
-  if (ab(4.0 + v)) {
+  if (c.leer && ab(4.0 + v)) sound.hmm();   // ⏭️
+  else if (!c.leer && ab(4.0 + v)) {
     const gut = c.raus.rolle === 'ziege' ? c.raus.istSpieler : c.raus.rolle === 'geier' ? !c.raus.istSpieler : (spieler.rolle !== 'ziege' && c.raus.istWolf !== spielerIstWolf);
     if (gut) sound.fanfare(); else sound.traurig();
   }
   if (c.t > (lang ? RW.ende : 8)) endeCutscene();
 }
+
+// ⏭️ Übersprungen: Rauswurf-Animation mit einem "unsichtbaren" Schaf
+const LEER_FARBE = '#fe01fe';   // (Diese Farbe hat kein echtes Schaf – sie wird einfach nicht gemalt)
+function leereCutscene() {
+  return { t: 0, leer: true, raus: { name: '', farbe: LEER_FARBE, istWolf: false, rolle: 'leer', istSpieler: false }, herde: schafe.filter(s => s.lebt) };
+}
+let rwLeerFarben = null;   // Während der leeren Animation: nur diese Farben (die Herde) werden gemalt
+const RW_LEER_STUMM = ['HUST! HUST! 🔥', 'HEISS! HEISS! 🔥', 'AUA! HEISS! HEISS! 🔥', 'HILFE! Ich versinke! 😱', 'KLOPF!', 'Lasst mich rein! 😢', 'Määäh?! 😰', 'Määääääh!', '😵', 'Tschüüüss ... 👋', 'blubb ... blubb ...', 'Los, auf die Planke!', 'HAU – RUCK!'];
 
 // Wo ist das verjagte Schaf gerade?
 function cutPos(t) {
@@ -4380,7 +4392,11 @@ function zeichneCutscene() {
   if (cutscene.art === 'gefressen') { zeichneFressCutscene(); return; }
   if (cutscene.art === 'hirte') { zeichneHirtenCutscene(); return; }
   const c = cutscene, t = c.t, r = c.raus;
-  if (langerRauswurf()) { RAUSWURF_BILDER[KARTE.rauswurf](c); zeichneRauswurfText(c); return; }   // 🎬 Jede Karte hat ihre eigene Animation!
+  if (langerRauswurf()) {   // 🎬 Jede Karte hat ihre eigene Animation!
+    if (c.leer) rwLeerFarben = new Set(c.herde.map(s => s.farbe));   // ⏭️ Keiner fliegt
+    try { RAUSWURF_BILDER[KARTE.rauswurf](c); } finally { rwLeerFarben = null; }
+    zeichneRauswurfText(c); return;
+  }
   const himmel = KARTE.himmel || ['#3b2a6b', '#ff9a62'];
   const g = ctx.createLinearGradient(0, 0, 0, 360);
   g.addColorStop(0, himmel[0]); g.addColorStop(1, himmel[1]);
@@ -4624,6 +4640,7 @@ function rwCountdown(t, x, y, farbe = '#ffffff') {   // 3 … 2 … 1 … LOS!
   text(zahl, x, y, (zahl.length > 1 ? 34 : 54) * puls, farbe, 'center', false);
 }
 function rwSagt(c, x, y, satz1) {   // Das Schaf bettelt ...
+  if (c.leer) return;   // ⏭️
   const t = c.t;
   if (t > RW.zu + 0.3 && t < RW.auf) text(t < RW.zu + 1.3 ? satz1 : 'Määäh?! 😰', x, y, 17, '#fff');
 }
@@ -5054,6 +5071,16 @@ function zeichneLavaRauswurf(c) {
 
 function zeichneRauswurfText(c) {
   const t = c.t - (langerRauswurf() ? RW.text : 0), r = c.raus;   // 🎬 Bei den langen Animationen kommt der Text später
+  if (c.leer) {   // ⏭️ Übersprungen
+    if (t > 4) text([...'Keiner wurde rausgeworfen! 🤷'].slice(0, Math.floor((t - 4) * 25)).join(''), W / 2, 110, 36, '#fff');
+    if (t > 5.2) {
+      ctx.globalAlpha = Math.min(1, (t - 5.2) * 2);
+      text(spielerIstWolf ? 'Puh ... keiner hat dich erwischt! 😈' : (woelfe.filter(w => w.lebt).length > 1 ? 'Die Wölfe sind immer noch unter euch ... 🐺' : 'Der Wolf ist immer noch unter euch ... 🐺'), W / 2, 165, 22, '#ffd166');
+      ctx.globalAlpha = 1;
+    }
+    if (t > 1.5) text('Klicken zum Weiterspielen', W - 120, H - 18, 13, 'rgba(255,255,255,0.7)', 'center', false);
+    return;
+  }
   // Text, Buchstabe für Buchstabe
   if (t > 4) {
     let zeile1;
@@ -5490,6 +5517,7 @@ function update(dt) {
 
 // ===== Zeichnen =====
 function zeichneSchafKoerper(x, y, farbe, richtung, phase, laeuft, groesse = 1, geist = false, outfit = null) {   // outfit = 🛍️ Hut, Brille, Halsschmuck
+  if (rwLeerFarben && !rwLeerFarben.has(farbe)) return;   // ⏭️ Das unsichtbare Schaf beim Überspringen
   ctx.save();
   ctx.translate(x, y);
   ctx.scale(groesse, groesse);
@@ -8948,6 +8976,7 @@ function mpVomHost(d) {
     case 'weiter': {
       const raus = d.raus >= 0 ? schafe[d.raus] : null;
       if (raus) { zustand = 'cutscene'; cutscene = { t: 0, raus, herde: schafe.filter(s => s.lebt && s !== raus) }; }
+      else if (langerRauswurf()) { treffen = null; zustand = 'cutscene'; cutscene = leereCutscene(); }   // ⏭️
       else { zustand = 'spiel'; treffen = null; }
       break;
     }
