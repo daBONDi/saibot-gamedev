@@ -494,10 +494,9 @@ const sound = {
   wal() { rauschen(1.0, 1500, 3500, 0.2); },
   // 🔥 Feuer: Wuuusch – knister, knister
   feuer() { rauschen(3.0, 900, 250, 0.3); for (let i = 0; i < 14; i++) ton(1500 + Math.random() * 1500, 0.2 + i * 0.2 + Math.random() * 0.1, 0.03, 'square', 0.05); },
-  // 🌋 Lava: PLATSCH (blubb) / Vulkan grummelt / KA-WUMMS!
+  // 🌋 Lava: PLATSCH / blubb
   lavaPlatsch() { rauschen(0.8, 700, 150, 0.45); ton(160, 0, 0.4, 'sine', 0.15, 60); ton(90, 0.3, 0.3, 'sine', 0.12, 140); },
-  grollen() { wackelTon([[0, 55], [0.8, 45]], 0, 0.8, 'sawtooth', 0.14, 9, 10); rauschen(0.8, 200, 120, 0.25); },
-  ausbruch() { rauschen(2.2, 300, 2500, 0.5); ton(90, 0, 0.7, 'square', 0.2, 30); ton(140, 0.05, 0.5, 'sawtooth', 0.12, 40); },
+  blubb() { ton(180, 0, 0.18, 'sine', 0.14, 520); },
   // 🚀 Klopf-klopf an die Glastür, und PLING! (ganz weit weg im All)
   klopf() { ton(180, 0, 0.06, 'square', 0.18, 120); ton(180, 0.18, 0.06, 'square', 0.18, 120); },
   pling() { ton(2093, 0, 0.5, 'sine', 0.12); ton(2637, 0.08, 0.6, 'sine', 0.08); },
@@ -2920,10 +2919,9 @@ function updateCutscene(dt) {
     } else if (art === 'lava') {
       if (ab(RW.auf)) sound.knarz();                 // KNACKS – die Planke kippt
       if (ab(RW.auf + LAVA_FALL)) sound.lavaPlatsch();
-      if (ab(RW.draussen + 0.1)) sound.grollen();     // Der Vulkan grummelt ...
-      if (ab(RW.enttarnt)) sound.ausbruch();          // KA-WUMMS!
-      if (ab(RW.enttarnt + 0.5)) sound.feuer();
-      if (ab(RW.pling)) sound.pling();
+      if (ab(RW.draussen + 0.1)) sound.feuer();       // Zisch!
+      for (const z of [9.0, 9.8, 10.4]) if (ab(z)) sound.blubb();
+      if (ab(RW.pling)) { sound.lavaPlatsch(); sound.pling(); }   // BLUBB!
     } else if (art === 'floss') {
       if (ab(0.6)) sound.boing();          // Hau-ruck!
       if (ab(RW.rein)) sound.plumps();     // Plumps aufs Boot
@@ -4083,7 +4081,7 @@ function zeichneFlossRauswurf(c) {
 
 // ----- 🌋 Vulkaninsel: Ab in die Lava! -----
 // Das Schaf muss über eine Planke laufen ... KNACKS ... PLATSCH in die Lava!
-// Dann grummelt der Vulkan – und KA-WUMMS! spuckt es das Schaf wieder aus (ganz rußig, mit rauchendem Popo) bis zum Himmel.
+// Dann versinkt es ganz langsam (wird rußig, zappelt, winkt noch mit dem Huf) ... BLUBB!
 // (Lustig wie im Zeichentrick – es tut nicht wirklich weh.)
 const LAVA_FALL = 0.5;   // So lange fällt das Schaf, bis es in der Lava landet
 function rwLavaSee(y0) {   // Blubbernde Lava von y0 bis ganz unten
@@ -4153,54 +4151,50 @@ function zeichneLavaRauswurf(c) {
     rwHerde(c, 30, 410, 0.9, 220, 1, t < RW.rein);
     if (t > 0.1 && t < 1.2) text('Los, auf die Planke!', 160, 370, 20, '#ffd166');
   } else {
-    // ----- Teil 2: Der ganze Vulkan von draußen. Er grummelt ... und spuckt das Schaf wieder aus! -----
-    const k = t - RW.draussen, s2 = t - RW.enttarnt;
-    rwHimmel('#2a0f1f', '#ff6b3d', 520);
-    ctx.fillStyle = '#1f4f7a'; ctx.fillRect(0, 500, W, 100);   // Meer
-    ctx.strokeStyle = 'rgba(255,180,120,0.4)'; ctx.lineWidth = 2;
-    for (let i = 0; i < 8; i++) { const y = 515 + i * 11, x = (i * 170 + zeit * 25) % 960; ctx.beginPath(); ctx.moveTo(x, y); ctx.quadraticCurveTo(x + 18, y - 5, x + 36, y); ctx.stroke(); }
-    const wackeln = s2 < 0 ? 2 + k * 6 : Math.max(0, 1 - s2) * 12;   // Die Erde bebt!
-    ctx.save(); ctx.translate((Math.random() - 0.5) * wackeln, (Math.random() - 0.5) * wackeln);
-    const kx = 380, ky = 330;   // Krater
-    ctx.fillStyle = '#4a3530'; ctx.beginPath(); ctx.moveTo(20, 540); ctx.lineTo(kx - 80, ky); ctx.lineTo(kx + 80, ky); ctx.lineTo(740, 540); ctx.fill();
-    ctx.fillStyle = '#5e4640'; ctx.beginPath(); ctx.moveTo(20, 540); ctx.lineTo(kx - 80, ky); ctx.lineTo(kx - 40, ky); ctx.lineTo(200, 540); ctx.fill();
-    ctx.fillStyle = '#4e7d3a'; ctx.beginPath(); ctx.moveTo(0, 545); ctx.quadraticCurveTo(380, 470, 780, 545); ctx.lineTo(780, 600); ctx.lineTo(0, 600); ctx.fill();   // Dschungel unten
-    for (const [px, g] of [[70, 1.1], [180, 0.9], [560, 1.0], [690, 1.2]]) zeichnePalme({ x: px, y: 560, g });
-    ctx.strokeStyle = '#ff5a1f'; ctx.lineWidth = 8; ctx.lineCap = 'round'; ctx.lineJoin = 'round';   // Lava läuft runter
-    ctx.beginPath(); ctx.moveTo(kx - 40, ky + 4); ctx.lineTo(kx - 70, ky + 70); ctx.lineTo(kx - 60, ky + 120); ctx.lineTo(kx - 110, ky + 190);
-    ctx.moveTo(kx + 30, ky + 4); ctx.lineTo(kx + 70, ky + 90); ctx.lineTo(kx + 130, ky + 170); ctx.stroke();
-    const gl = ctx.createRadialGradient(kx, ky, 5, kx, ky, 140);
-    gl.addColorStop(0, `rgba(255,150,40,${s2 > 0 && s2 < 1.5 ? 0.95 : 0.55})`); gl.addColorStop(1, 'rgba(255,150,40,0)');
-    ctx.fillStyle = gl; ellipse(kx, ky, 140, 140); ctx.fill();
-    ctx.fillStyle = '#ff7a1f'; ellipse(kx, ky + 2, 80, 12); ctx.fill();
-    rwRauch(kx, ky - 10, 1.6, k);
-    if (s2 < 0) text('GRUMMEL ... GRUMMEL ...', kx, ky - 90 + Math.sin(k * 20) * 3, 24, '#ffb36b');
-    if (s2 >= 0 && s2 < 2.5) rwLavaSpritzer(kx, ky, s2, 22, 1.3);   // 💥 Ausbruch!
-    if (s2 >= 0 && s2 < 1.3) text('KA-WUMMS!', kx + 10, ky - 70 - s2 * 20, 40 + s2 * 20, '#ffd23f');
-    ctx.restore();
-    if (s2 >= 0 && s2 < 0.25) { ctx.fillStyle = `rgba(255,230,160,${0.7 * (1 - s2 / 0.25)})`; ctx.fillRect(0, 0, W, H); }   // Blitz!
-    // Das Schaf fliegt raus – ganz rußig, mit Rauch hinten dran – weit weg nach rechts oben
-    const flug = RW.pling - RW.enttarnt;
-    const bahn = s => { const f = begrenzt(s / flug, 0, 1); return { x: kx + 470 * Math.pow(f, 0.8), y: ky - 95 * Math.sin(Math.min(1, f * 1.6) * Math.PI / 2) - 10, gr: 1.4 * (1 - f) + 0.06 }; };
-    if (s2 >= 0 && t < RW.pling) {
-      for (let j = 8; j >= 1; j--) {   // Rauchspur
-        const q = bahn(s2 - j * 0.09); if (s2 - j * 0.09 < 0) continue;
-        ctx.fillStyle = `rgba(80,80,80,${0.5 * (1 - j / 9)})`; ellipse(q.x, q.y, (10 + j * 3) * q.gr, (10 + j * 3) * q.gr); ctx.fill();
-      }
-      const b = bahn(s2);
-      const russ = r.farbe.length === 7 ? mischFarbe(r.farbe, '#2b2b2b', 0.8) : r.farbe;
-      rwVerjagtes({ ...c, raus: { ...r, farbe: russ } }, b.x, b.y, 1.2 * b.gr, s2 * 7, true);
-      if (s2 < 3.6) {
-        const satz = rwBoese(c) ? 'AUA! HEISS! 🔥🐺' : (Math.floor(s2 * 2) % 2 ? 'AUA! MEIN POPO! 🔥' : 'HEISS! HEISS! 🔥');
-        text(satz, b.x + 20, b.y + 60 * Math.max(0.6, b.gr) + 10, 20, '#ffb36b');
-      }
+    // ----- Teil 2: Ganz nah dran – das Schaf versinkt langsam in der Lava ... -----
+    const k = t - RW.draussen, LY = 380, sx = 560;
+    rwHimmel('#1a0608', '#5a1a10', LY);
+    ctx.fillStyle = '#2b1a18'; ctx.beginPath(); ctx.moveTo(0, 120); ctx.lineTo(300, 70); ctx.lineTo(620, 110); ctx.lineTo(960, 60); ctx.lineTo(960, LY); ctx.lineTo(0, LY); ctx.fill();
+    const glut = ctx.createLinearGradient(0, 200, 0, LY);
+    glut.addColorStop(0, 'rgba(255,90,30,0)'); glut.addColorStop(1, 'rgba(255,90,30,0.55)');
+    ctx.fillStyle = glut; ctx.fillRect(0, 200, W, LY - 200);
+    rwRauch(820, 330, 1.2, t);
+    rwLavaSee(LY);
+    // Wie tief ist es schon? Erst zappelt es oben ... dann geht es langsam runter
+    const sinken = k < 1.2 ? 0 : Math.min(140, Math.pow(k - 1.2, 1.5) * 12);
+    const huepf = k < 1.2 ? Math.abs(Math.sin(k * 9)) * 14 : 0;
+    const sy = LY - 18 + sinken - huepf, gr = 2.0;
+    const russ = r.farbe.length === 7 ? mischFarbe(r.farbe, '#2b2b2b', begrenzt(k / 3, 0, 0.85)) : r.farbe;
+    ctx.save(); ctx.beginPath(); ctx.rect(0, 0, W, LY + 6); ctx.clip();   // (Was unter der Lava ist, sieht man nicht)
+    rwVerjagtes({ ...c, raus: { ...r, farbe: russ } }, sx + Math.sin(k * 3) * 4, sy, gr, Math.sin(k * 2) * 0.08, k < 1.2);
+    // Zum Schluss winkt nur noch ein Huf aus der Lava: Tschüss!
+    const huf = k - 4.6;
+    if (huf > 0 && t < RW.pling) {
+      const hy = LY + 4 - Math.min(1, huf * 3) * 46 + Math.max(0, huf - 0.9) * 120, wink = Math.sin(huf * 12) * 0.35;
+      ctx.save(); ctx.translate(sx + 10, LY + 6); ctx.rotate(wink); ctx.translate(-(sx + 10), -(LY + 6));
+      ctx.fillStyle = rwBoese(c) ? '#6b6b6b' : '#2b2b2b'; ctx.fillRect(sx + 4, hy, 12, LY + 6 - hy);
+      ctx.fillStyle = '#1b1b1b'; ctx.fillRect(sx + 2, hy - 6, 16, 9);
+      ctx.restore();
+      if (huf < 1.3) text('Tschüüüss ... 👋', sx + 90, LY - 70, 20, '#fff');
     }
-    const ende = bahn(flug);
-    rwPling(t, ende.x, ende.y, '#ffb36b');
-    // Die Herde schaut vom Strand zu
-    ctx.fillStyle = '#e6cc90'; ctx.beginPath(); ctx.moveTo(690, 600); ctx.quadraticCurveTo(790, 515, 960, 520); ctx.lineTo(960, 600); ctx.fill();
-    rwHerde(c, 770, 535, 0.7, 170, -1, s2 > 3);
-    if (s2 > 0.3 && s2 < 3) text('😱', 840, 480, 30, '#fff', 'center', false);
+    ctx.restore();
+    // Glühender Ring und Blasen da, wo das Schaf drin steckt
+    ctx.fillStyle = 'rgba(255,220,90,0.85)'; ellipse(sx, LY + 4, 70 + Math.sin(zeit * 6) * 6, 10); ctx.fill();
+    for (let i = 0; i < 6; i++) {
+      const p = (zeit * 1.3 + i / 6) % 1;
+      ctx.fillStyle = `rgba(255,235,140,${1 - p})`; ellipse(sx - 80 + i * 32, LY + 2 - p * 26, 5 + p * 7, 5 + p * 7); ctx.fill();
+    }
+    if (k < 3.6) {
+      const satz = rwBoese(c) ? (Math.floor(k * 2) % 2 ? 'AUA! HEISS! 🔥🐺' : 'JAUUUL! 🔥') : (Math.floor(k * 2) % 2 ? 'AUA! HEISS! HEISS! 🔥' : 'HILFE! Ich versinke! 😱');
+      text(satz, sx + 30, 260, 22, '#ffb36b');
+    } else if (t < RW.pling - 1.4) text('blubb ... blubb ...', sx + 120, LY - 40, 18, '#ffd166');
+    if (t > RW.pling - 0.1 && t < RW.pling + 1) text('BLUBB!', sx, LY - 40 - (t - RW.pling) * 30, 30, '#ffd23f');
+    rwPling(t, sx, LY - 30, '#ffb36b');
+    // Die Herde schaut vom Felsen aus zu
+    ctx.fillStyle = '#3a2a26'; ctx.beginPath(); ctx.moveTo(0, 330); ctx.lineTo(250, 330); ctx.lineTo(230, 420); ctx.lineTo(170, 600); ctx.lineTo(0, 600); ctx.fill();
+    ctx.fillStyle = '#4e3a34'; ctx.fillRect(0, 324, 252, 10);
+    rwHerde(c, 30, 305, 0.75, 200, 1, false);
+    if (k > 0.8 && k < 4) text('😱', 130, 250, 30, '#fff', 'center', false);
   }
 }
 
