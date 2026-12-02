@@ -497,6 +497,8 @@ const sound = {
   // 🌋 Lava: PLATSCH / blubb
   lavaPlatsch() { rauschen(0.8, 700, 150, 0.45); ton(160, 0, 0.4, 'sine', 0.15, 60); ton(90, 0.3, 0.3, 'sine', 0.12, 140); },
   blubb() { ton(180, 0, 0.18, 'sine', 0.14, 520); },
+  // 🤫 Pssst! (Rauschen wie ein Flüstern)
+  psst() { rauschen(1.1, 5000, 3500, 0.16); },
   // 🚀 Klopf-klopf an die Glastür, und PLING! (ganz weit weg im All)
   klopf() { ton(180, 0, 0.06, 'square', 0.18, 120); ton(180, 0.18, 0.06, 'square', 0.18, 120); },
   pling() { ton(2093, 0, 0.5, 'sine', 0.12); ton(2637, 0.08, 0.6, 'sine', 0.08); },
@@ -4542,9 +4544,11 @@ function update(dt) {
   if (zustand === 'intro') {
     const vorher = intro;
     intro += dt;
-    if (vorher < 0.2 && intro >= 0.2) sound.spannung();
-    if (vorher < 1.5 && intro >= 1.5) { if (spieler.rolle === 'ziege') sound.meckern(); else if (spielerIstWolf) sound.wolf(); else sound.schaf(); }
-    if (intro > 8) introFertig();
+    if (vorher < 0.05 && intro >= 0.05) sound.psst();
+    if (vorher < INTRO_PSST && intro >= INTRO_PSST) sound.spannung();
+    if (vorher < INTRO_PSST + 0.25 && intro >= INTRO_PSST + 0.25) { if (spieler.rolle === 'ziege') sound.meckern(); else if (spielerIstWolf) sound.wolf(); else sound.schaf(); }
+    if (vorher < INTRO_TEAM + 0.25 && intro >= INTRO_TEAM + 0.25 && introRollenBild()) sound.beweis();
+    if (intro > introEnde()) introFertig();
     return;
   }
   if (zustand === 'cutscene') { updateCutscene(dt); if (!simLaeuft()) return; }   // (Im Multiplayer läuft das Spiel beim Gastgeber weiter)
@@ -6122,102 +6126,131 @@ function zeichneEnde() {
 }
 
 // ===== Intro: Wer bist du? =====
+// ===== 🎬 Die Rollen-Vorstellung am Anfang (so ähnlich wie bei Among Us) =====
+// 1. „Pssst!“  2. Dein Team im Scheinwerferlicht  3. Deine Rolle (wenn du eine besondere hast)
+const INTRO_PSST = 1.8, INTRO_TEAM = 6.0, INTRO_ROLLE = 10.0;
+const ROLLEN_FARBE = {
+  spuernase: '#c9a0ff', flitzer: '#7df9ff', beschuetzer: '#4ade80', bastler: '#ffb347', angsthase: '#ff9ecf', schaefer: '#9be89b',
+  maehneur: '#f1c40f', beweiser: '#d9b38c', lasso: '#ff9f43', schleicher: '#9aa4b5', verkleider: '#ff6fb5', schlange: '#7bd389',
+  turbo: '#ffd23f', luegner: '#ff8a5c', schlachter: '#ff4d4d', werwolf: '#ff4d4d',
+};
+function introRollenBild() {   // Bekommst du ein eigenes Bild für deine Rolle?
+  const r = spieler.rolle;
+  return !['normal', 'wolf', 'ziege'].includes(r) && !!ROLLEN[r];
+}
+function introEnde() { return introRollenBild() ? INTRO_ROLLE : INTRO_TEAM + 1; }
+function introWeiter() {   // Klick: zum nächsten Bild springen
+  if (intro < INTRO_PSST) intro = INTRO_PSST;
+  else if (intro < INTRO_TEAM && introRollenBild()) intro = INTRO_TEAM;
+  else introFertig();
+}
+function hexRgb(h) { return [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)).join(','); }
+function introLicht(cx, boden, farbe, staerke = 1) {   // 🔦 Lichtkegel von oben + Leuchten am Boden
+  const f = hexRgb(farbe);
+  const g = ctx.createLinearGradient(0, 0, 0, boden);
+  g.addColorStop(0, `rgba(${f},${0.05 * staerke})`); g.addColorStop(1, `rgba(${f},${0.32 * staerke})`);
+  ctx.fillStyle = g;
+  ctx.beginPath(); ctx.moveTo(cx - 60, 0); ctx.lineTo(cx + 60, 0); ctx.lineTo(cx + 330, boden); ctx.lineTo(cx - 330, boden); ctx.fill();
+  const r = ctx.createRadialGradient(cx, boden, 10, cx, boden, 330);
+  r.addColorStop(0, `rgba(${f},${0.5 * staerke})`); r.addColorStop(1, `rgba(${f},0)`);
+  ctx.fillStyle = r; ellipse(cx, boden, 330, 60); ctx.fill();
+}
+function introSlam(t0, x, y, satz, groesse, farbe) {   // Text knallt groß rein und wird normal
+  const k = begrenzt((intro - t0) / 0.35, 0, 1);
+  if (k <= 0) return;
+  const gr = 1 + (1 - k) * 2.2;
+  ctx.save(); ctx.globalAlpha = k; ctx.translate(x, y); ctx.scale(gr, gr);
+  text(satz, 0, 0, groesse, farbe);
+  ctx.restore();
+}
+function introHinweis(y) {   // Der Tipp ganz unten
+  const blink = 0.6 + Math.sin(zeit * 6) * 0.4;
+  let satz, farbe = '#ff6b6b';
+  if (jagdZ) satz = spielerIstWolf ? '🌕 Zähl bis 15 – dann fang alle, bevor die Sonne aufgeht!' : '☀️ Renn weg und überlebe bis zum Sonnenaufgang!';
+  else if (spieler.rolle === 'ziege') { satz = '😏 Benimm dich verdächtig, aber nicht zu sehr!'; farbe = '#ffb347'; }
+  else if (spielerIstWolf) satz = '🤫 Friss die Schafe, wenn sie allein sind – niemand darf es sehen!';
+  else satz = '⚠️ Erledige deine Aufgaben – und finde den Wolf im Schafspelz! 🐺';
+  ctx.globalAlpha = blink; text(satz, W / 2, y, 19, farbe); ctx.globalAlpha = 1;
+}
 function zeichneIntro() {
   const t = intro;
-  // Dunkler Hintergrund mit Scheinwerfer
-  ctx.fillStyle = '#05060f';
-  ctx.fillRect(0, 0, W, H);
-  const licht = ctx.createRadialGradient(W / 2, 380, 20, W / 2, 380, 420);
-  const lf = spielerIstWolf ? '255,60,60' : (spieler.rolle === 'ziege' ? '255,170,60' : '111,227,255');
-  licht.addColorStop(0, `rgba(${lf},${Math.min(0.35, t * 0.15)})`);
-  licht.addColorStop(1, `rgba(${lf},0)`);
-  ctx.fillStyle = licht;
-  ctx.fillRect(0, 0, W, H);
-
-  // 1. "Du bist ..."
-  ctx.globalAlpha = Math.min(1, t / 0.8);
-  text('Du bist ...', W / 2, t < 1.5 ? H / 2 - 40 : 70, 34, '#c9c3ff', 'center', false);
-  ctx.globalAlpha = 1;
-
-  // 2. "EIN SCHAF!" springt rein
-  if (t > 1.5) {
-    const k = Math.min(1, (t - 1.5) / 0.4);
-    const pop = k < 1 ? k * 1.3 : 1 + Math.sin(zeit * 3) * 0.03;
-    ctx.save();
-    ctx.translate(W / 2, 140);
-    ctx.scale(pop, pop);
-    if (spieler.rolle === 'ziege') text('🐐 DIE ZIEGE! 🐐', 0, 0, 64, '#ffb347');
-    else if (jagdZ && spielerIstWolf) text('🌕 DER WERWOLF! 🌕', 0, 0, 64, '#ff4d4d');
-    else if (spielerIstWolf) text('🐺 DER WOLF! 🐺', 0, 0, 64, '#ff4d4d');
-    else text('🐑 EIN SCHAF! 🐑', 0, 0, 64, '#6fe3ff');
-    ctx.restore();
-  }
-
-  // Deine Rolle
-  if (t > 2.0) {
-    ctx.globalAlpha = Math.min(1, (t - 2.0) / 0.5);
-    const r = ROLLEN[spieler.rolle];
-    if (jagdZ && !spielerIstWolf) {
-      text('🌕 Werwolf-Jagd!', W / 2, 200, 26, '#ffd166');
-      text(`Der Werwolf ist: ${wolf ? wolf.name : '?'} – lauf weg, wenn er fertig gezählt hat!`, W / 2, 232, 16, '#ddd', 'center', false);
-    } else {
-      text(`Deine Rolle: ${r.emoji} ${r.name}`, W / 2, 200, 26, '#ffd166');
-      text(r.text, W / 2, 232, 16, '#ddd', 'center', false);
-    }
-    const freunde = woelfe.filter(w => !w.istSpieler).map(w => w.name);
-    if (spielerIstWolf && freunde.length) text(`Dein Wolf-Freund: ${freunde.join(' und ')} 🐺`, W / 2, 262, 17, '#ff6b6b', 'center', false);
+  ctx.fillStyle = '#05060f'; ctx.fillRect(0, 0, W, H);
+  // ----- 1. Pssst! -----
+  if (t < INTRO_PSST) {
+    const a = Math.min(1, t / 0.3) * Math.min(1, (INTRO_PSST - t) / 0.3);
+    ctx.globalAlpha = a;
+    introLicht(W / 2, 470, '#ffffff', 0.5);
+    const gr = 3.2, x = W / 2 - 20, y = 380;
+    zeichneSchafKoerper(x, y, spieler.farbe, 1, 0, false, gr, false, spieler.outfit);
+    // Der Huf vor dem Mund: Pssst!
+    ctx.fillStyle = '#d9d0c0'; rundesRechteck(x + 26 * gr, y - 5 * gr, 5 * gr, 14 * gr, 2.5 * gr); ctx.fill();   // (Bein hoch zum Mund)
+    ctx.fillStyle = '#1b1b1b'; rundesRechteck(x + 25.5 * gr, y - 7 * gr, 6 * gr, 4 * gr, 2 * gr); ctx.fill();
+    const buchstaben = 'Pssssst!'.slice(0, Math.max(1, Math.floor(t * 9)));
+    text(buchstaben, W / 2, 150, 80, '#ff4d4d');
     ctx.globalAlpha = 1;
+    return;
   }
-
-  // 3. Die Herde taucht auf, du stehst vorne in der Mitte
-  if (t > 2.4) {
-    const andere = schafe.filter(s => !s.istSpieler);
-    andere.forEach((s, i) => {
-      const k = Math.min(1, Math.max(0, (t - 2.4 - i * 0.12) / 0.4));
-      if (k <= 0) return;
-      ctx.globalAlpha = k * 0.85;
-      const haelfte = Math.ceil(andere.length / 2);
-      const seite = i < haelfte ? -1 : 1;
-      const nr = i < haelfte ? i : i - haelfte;
-      const abstand = Math.min(85, 300 / haelfte);
-      const gross = haelfte <= 4 ? 1.3 : 0.95;
-      const x = W / 2 + seite * (150 + nr * abstand);
-      const y = 330 + (haelfte <= 4 ? nr * 12 : (nr % 2) * 26) - (1 - k) * 20;
-      const freund = (spielerIstWolf || jagdZ) && s.istWolf;
-      zeichneSchafKoerper(x, y, s.farbe, -seite, 0, false, gross);
-      text(s.name + (freund ? (jagdZ ? ' 🌕' : ' 🐺') : ''), x, y - 45 * gross, haelfte <= 4 ? 14 : 12, freund ? '#ff6b6b' : '#fff', 'center', false);
-    });
-    ctx.globalAlpha = 1;
-    const hopp = Math.abs(Math.sin(zeit * 4)) * 8;
-    zeichneSchafKoerper(W / 2, 360 - hopp, spieler.farbe, 1, 0, false, 2.4, false, spieler.outfit);
-    text(spielerIstWolf ? 'DU 😈' : (spieler.rolle === 'ziege' ? 'DU 🐐' : 'DU'), W / 2, 290 - hopp, 22, '#ffd166');
-  }
-
-  // 4. Die Warnung
-  if (t > 3.8) {
-    ctx.globalAlpha = Math.min(1, (t - 3.8) / 0.6);
-    const blink = 0.6 + Math.sin(zeit * 6) * 0.4;
-    if (jagdZ) {
-      text(spielerIstWolf ? 'Zähl bis 15 – dann verwandelst du dich und fängst alle Schafe!' : 'Renn weg! Spring in die 🕳️ Gruben (E) – da kommt der Werwolf nicht rein!', W / 2, 455, 20, '#fff', 'center', false);
-      ctx.globalAlpha *= blink;
-      text(spielerIstWolf ? '🌕 Wenn die Sonne aufgeht, hast du verloren!' : '☀️ Überlebe bis zum Sonnenaufgang!', W / 2, 495, 20, '#ff6b6b');
-    } else if (spieler.rolle === 'ziege') {
-      text('Du gehörst zu niemandem! Lass dich beim Herden-Treffen verjagen!', W / 2, 455, 20, '#fff', 'center', false);
-      ctx.globalAlpha *= blink;
-      text('😏 Benimm dich verdächtig, aber nicht zu sehr!', W / 2, 495, 20, '#ffb347');
-    } else if (spielerIstWolf) {
-      text('Friss die Schafe, wenn sie allein sind. Psst, niemand darf es sehen!', W / 2, 455, 20, '#fff', 'center', false);
-      ctx.globalAlpha *= blink;
-      text('🤫 Lass dich beim Herden-Treffen nicht erwischen!', W / 2, 495, 20, '#ff6b6b');
-    } else {
-      text('Erledige deine Aufgaben und finde den Wolf!', W / 2, 455, 22, '#fff', 'center', false);
-      ctx.globalAlpha *= blink;
-      text('⚠️ Achtung: Einer von ihnen ist ein Wolf im Schafspelz! 🐺', W / 2, 495, 20, '#ff6b6b');
+  // ----- 2. Dein Team -----
+  if (t < INTRO_TEAM || !introRollenBild()) {
+    const s = t - INTRO_PSST;
+    const ziege = spieler.rolle === 'ziege';
+    const farbe = ziege ? '#ffb347' : (spielerIstWolf ? '#ff4d4d' : '#6fe3ff');
+    const titel = ziege ? 'ZIEGE' : (jagdZ && spielerIstWolf ? 'WERWOLF' : (spielerIstWolf ? 'WOLF' : 'SCHAF'));
+    introLicht(W / 2, 470, farbe, Math.min(1, s / 0.5));
+    // Wer gehört zu deinem Team? Schafe sehen die ganze Herde, Wölfe nur die Wölfe, die Ziege ist allein.
+    const team = ziege ? [] : (spielerIstWolf ? woelfe.filter(w => !w.istSpieler) : schafe.filter(x => !x.istSpieler));
+    const reihen = Math.ceil(team.length / 2), abstand = Math.min(100, 400 / Math.max(1, reihen));
+    const plaetze = team.map((x, i) => { const rang = Math.floor(i / 2) + 1, seite = i % 2 ? 1 : -1; return { x, rang, seite }; }).sort((p, q) => q.rang - p.rang);
+    for (const p of plaetze) {   // Hinten zuerst malen
+      const k = begrenzt((s - 0.4 - p.rang * 0.12) / 0.4, 0, 1);
+      if (k <= 0) continue;
+      const gr = Math.max(0.9, 2.0 - p.rang * 0.22), px = W / 2 + p.seite * p.rang * abstand, py = 450 - p.rang * 16 - (1 - k) * 30;
+      ctx.globalAlpha = k * Math.max(0.45, 1 - p.rang * 0.09);
+      zeichneSchafKoerper(px, py, p.x.farbe, -p.seite, 0, false, gr, false, p.x.outfit);
+      const freund = spielerIstWolf || (jagdZ && p.x.istWolf);
+      text(p.x.name + (spielerIstWolf ? ' 🐺' : ''), px, py - 40 * gr, 13, freund && spielerIstWolf ? '#ff6b6b' : '#fff', 'center', false);
     }
     ctx.globalAlpha = 1;
+    const hopp = Math.abs(Math.sin(zeit * 4)) * 6;
+    zeichneSchafKoerper(W / 2, 455 - hopp, spieler.farbe, 1, 0, false, 2.4, false, spieler.outfit);
+    text('DU', W / 2, 455 - 40 * 2.4 - hopp, 20, '#ffd166');
+    introSlam(INTRO_PSST + 0.2, W / 2, 95, titel, 84, farbe);
+    // Die Zeile darunter
+    if (s > 0.7) {
+      ctx.globalAlpha = Math.min(1, (s - 0.7) / 0.4);
+      const n = woelfe.length;
+      let satz;
+      if (jagdZ) satz = spielerIstWolf ? 'Fang sie alle!' : `Der Werwolf ist: ${wolf ? wolf.name : '?'} 🌕`;
+      else if (ziege) satz = 'Du gehörst zu niemandem – lass dich verjagen!';
+      else if (spielerIstWolf) satz = team.length ? 'Das sind deine Wolf-Freunde:' : 'Du jagst ganz allein ...';
+      else satz = n === 1 ? 'Es ist 1 Wolf unter euch 🐺' : `Es sind ${n} Wölfe unter euch 🐺`;
+      text(satz, W / 2, 165, 24, spielerIstWolf || jagdZ ? '#ffb3b3' : '#fff', 'center', false);
+      ctx.globalAlpha = 1;
+    }
+    if (!introRollenBild() && s > 1.6) introHinweis(520);
+  } else {
+    // ----- 3. Deine Rolle -----
+    const s = t - INTRO_TEAM, r = ROLLEN[spieler.rolle];
+    const farbe = ROLLEN_FARBE[spieler.rolle] || (spielerIstWolf ? '#ff4d4d' : '#6fe3ff');
+    const bg = ctx.createRadialGradient(W / 2, 300, 50, W / 2, 300, 600);
+    bg.addColorStop(0, `rgba(${hexRgb(farbe)},0.18)`); bg.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
+    introLicht(W / 2, 470, farbe, Math.min(1, s / 0.4));
+    if (s > 0.1) { ctx.globalAlpha = Math.min(1, s / 0.4); text('Deine Rolle', W / 2, 50, 20, '#bbb', 'center', false); ctx.globalAlpha = 1; }
+    introSlam(INTRO_TEAM + 0.25, W / 2, 110, `${r.emoji} ${r.name}`, 62, farbe);
+    if (s > 0.9) {
+      ctx.globalAlpha = Math.min(1, (s - 0.9) / 0.5);
+      text(spielerIstWolf ? '(Team Wolf 🐺)' : '(Team Schaf 🐑)', W / 2, 160, 16, spielerIstWolf ? '#ff9b9b' : '#9be3ff', 'center', false);
+      umbrechenMitte(r.text, W / 2, 180, 760, 26, 19, '#fff');
+      ctx.globalAlpha = 1;
+    }
+    const hopp = Math.abs(Math.sin(zeit * 4)) * 6;
+    zeichneSchafKoerper(W / 2, 455 - hopp, spieler.farbe, 1, 0, false, 2.6, false, spieler.outfit);
+    const schweb = Math.sin(zeit * 2.5) * 8;   // Das Rollen-Zeichen schwebt über dem Kopf
+    if (s > 0.6) text(r.emoji, W / 2 + 80, 300 + schweb, 48, '#fff', 'center', false);
+    if (s > 1.8) introHinweis(520);
   }
-
-  if (t > 4.8) text(touchModus ? 'Tippe zum Losspielen!' : 'Klicke oder drücke Enter zum Losspielen!', W / 2, 560, 17, '#4ade80', 'center', false);
+  if (t > INTRO_PSST + 1.5) text(touchModus ? 'Tippe zum Weiter' : 'Klicken oder Enter = weiter', W / 2, 570, 15, '#4ade80', 'center', false);
 }
 
 function titelKarten() {
@@ -7241,7 +7274,7 @@ addEventListener('keydown', e => {
   else if (zustand === 'rollen' && k === 'escape') zustand = 'einstellungen';
   else if (zustand === 'titel' && (k === 'arrowleft' || k === 'arrowright')) kartenNr = (kartenNr + (k === 'arrowright' ? 1 : KARTEN.length - 1)) % KARTEN.length;
   else if (zustand === 'titel' && (k === 'enter' || k === ' ')) starteMitKarte(kartenNr);
-  else if (zustand === 'intro' && (k === 'enter' || k === ' ') && intro > 1.5) introFertig();
+  else if (zustand === 'intro' && (k === 'enter' || k === ' ') && intro > 0.5) introWeiter();
   else if (zustand === 'cutscene' && (k === 'enter' || k === ' ') && cutscene.t > 1) endeCutscene();
   else if (zustand === 'spiel' && beweisWahl && ['1', '2', '3'].includes(k)) beweisSchicken(BEWEIS_ITEMS[Number(k) - 1].art);   // 📦
   else if (zustand === 'spiel' && beweisWahl && k === 'escape') beweisWahl = null;
@@ -7302,7 +7335,7 @@ canvas.addEventListener('pointerdown', e => {
     if (imRechteck(p, JAGD_KNOPF)) { starteJagd(); return; }
     const nr = titelKarteBei(p); if (nr !== null) starteMitKarte(nr); return;
   }
-  if (zustand === 'intro') { if (intro > 1.5) introFertig(); return; }
+  if (zustand === 'intro') { if (intro > 0.5) introWeiter(); return; }
   if (zustand === 'ende') { if (zeit - ende.seit > 1) zustand = 'titel'; return; }
   if (zustand === 'cutscene') { if (cutscene.t > 1) endeCutscene(); return; }
   if (zustand === 'treffen') { klickTreffen(p); return; }

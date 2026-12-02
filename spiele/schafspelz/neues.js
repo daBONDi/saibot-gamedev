@@ -6,6 +6,7 @@
 // ===== Die Liste: oben das Neueste =====
 // "video" = Name von einem Video unten in VIDEOS
 const NEUIGKEITEN = [
+  { v: 36, emoji: '🤫', titel: 'Neue Rollen-Vorstellung',      text: 'Pssst! Dann dein Team im Scheinwerferlicht – und deine Rolle groß in Farbe.' },
   { v: 33, emoji: '🌋', titel: 'Neue Karte: Vulkaninsel',       text: 'Lava rundherum, Höhlen statt Gruben – wer rausfliegt, versinkt in der Lava!' },
   { v: 32, emoji: '🎬', titel: 'Neue Fress-Animationen',        text: 'Riesenmaul, Nacht-Angriff und Umhauen – mit rotem Hintergrund.' },
   { v: 29, emoji: '🛍️', titel: 'Shop & Erfolge',                text: 'Sammle Wolltaler: Hüte, Brillen und Haustiere zum Streicheln!' },
@@ -36,7 +37,7 @@ function neuesOeffnen() {
   try { localStorage.setItem('schafspelz-neues', String(NEUES_VERSION)); } catch (e) { /* egal */ }
 }
 function neuesKarten() {   // Wo steht welche Neuigkeit? (2 Spalten)
-  return NEUIGKEITEN.map((n, i) => {
+  return NEUIGKEITEN.slice(0, 12).map((n, i) => {   // (Es passen 12 auf den Bildschirm – die neuesten)
     const x = i % 2 ? 490 : 30, y = 74 + Math.floor(i / 2) * 76;
     return { n, x, y, w: 440, h: 68, video: n.video ? { x: x + 440 - 100, y: y + 15, w: 88, h: 38 } : null };
   });
