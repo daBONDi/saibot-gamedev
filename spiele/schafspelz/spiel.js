@@ -1487,7 +1487,7 @@ function fressen(opfer, w) {
     if (Math.random() < 0.6) planeGrube(w, 350);
     const test = entwicklerTod();
     zustand = 'cutscene';
-    cutscene = { t: 0, art: 'gefressen', wolf: w, variante: FRESS_ARTEN.includes(test) ? test : zufall(FRESS_ARTEN) };
+    cutscene = { t: 0, art: 'gefressen', wolf: w, variante: FRESS_ARTEN.includes(test) ? test : fressArtWaehlen() };
     return;
   }
   if (!w.istSpieler && Math.random() < 0.6) planeGrube(w, 350);   // Schnell weg durch eine Grube!
@@ -2849,6 +2849,19 @@ function updateCutscene(dt) {
       if (ab(1.0)) sound.schnipp();
       MOEBEL.forEach((m, i) => { if (ab(MOEBEL_START + i * MOEBEL_ABSTAND + MOEBEL_FALL)) sound.rumms(); });
     }
+    if (v === 'riesenmaul') {
+      if (ab(0.95)) fressTon.ratsch();
+      if (ab(1.4)) fressTon.knurren();
+      for (const z of [2.65, 2.85, 3.05]) if (ab(z)) fressTon.mampf();
+      if (ab(3.4)) fressTon.ruelps();
+    }
+    if (v === 'nacht') {
+      for (const z of [0.5, 1.0, 1.4, 1.7, 1.95, 2.15]) if (ab(z)) fressTon.herz();   // Bumm-bumm ... immer schneller!
+      if (ab(1.2)) fressTon.knurren();
+      if (ab(2.2)) fressTon.sprung();
+      for (const z of [2.9, 3.15]) if (ab(z)) fressTon.mampf();
+    }
+    if (FRESS_AUFPRALL[v] !== undefined && ab(FRESS_AUFPRALL[v])) { fressTon.krunsch(); sound.haps(); }   // 💥
     if (ab(3.7)) sound.huuu();
     if (c.t > 8) endeCutscene();
     return;
@@ -2997,13 +3010,35 @@ function zeichneHirtenCutscene() {
 }
 
 // ===== 🎬 Fress-Cutscene: Der Wolf erwischt dich auf dumme Art! =====
-const FRESS_ARTEN = ['banane', 'niesen', 'kitzeln', 'klavier', 'moebel'];
+const FRESS_ARTEN = ['banane', 'niesen', 'kitzeln', 'klavier', 'moebel', 'riesenmaul', 'nacht'];
+// 😈 Die BRUTALEN (Wunsch von Tobias) kommen öfter dran als die lustigen
+const FRESS_BRUTAL = ['riesenmaul', 'nacht'];
+const FRESS_BRUTAL_CHANCE = 0.6;
+function fressArtWaehlen() {
+  return Math.random() < FRESS_BRUTAL_CHANCE ? zufall(FRESS_BRUTAL) : zufall(FRESS_ARTEN.filter(a => !FRESS_BRUTAL.includes(a)));
+}
+// 💥 Wann kracht es? Dann wackelt der Bildschirm, es blitzt rot und es KNIRSCHT
+const FRESS_AUFPRALL = { niesen: 1.3, kitzeln: 3.0, klavier: 2.3, moebel: 1.65, riesenmaul: 2.4, nacht: 2.4 };
+const FRESS_WOLLE = ['klavier', 'moebel', 'riesenmaul', 'nacht'];   // Hier explodiert die Wolle
+// Die Rote-Augen-Paare im Dunkeln (Zeit, x, y)
+const NACHT_AUGEN = [[0.6, 180, 330], [0.9, 820, 300], [1.2, 330, 440], [1.45, 760, 460], [1.7, 120, 470]];
+const fressTon = {
+  knurren() { ton(70, 0, 1.1, 'sawtooth', 0.14, 52); ton(95, 0.1, 0.9, 'square', 0.05, 70); },
+  krunsch() { rauschen(0.45, 3500, 300, 0.7); ton(130, 0, 0.25, 'square', 0.28, 35); ton(70, 0.04, 0.4, 'sawtooth', 0.25, 25); },
+  mampf() { rauschen(0.12, 1800, 500, 0.35); ton(110, 0, 0.1, 'square', 0.1, 70); },
+  ruelps() { ton(150, 0, 0.6, 'sawtooth', 0.22, 70); ton(75, 0.05, 0.6, 'square', 0.1, 40); },
+  ratsch() { rauschen(0.35, 700, 5000, 0.5); },
+  herz() { ton(58, 0, 0.13, 'sine', 0.35); ton(52, 0.17, 0.13, 'sine', 0.25); },
+  sprung() { rauschen(0.3, 400, 2500, 0.4); ton(300, 0, 0.3, 'sawtooth', 0.12, 900); },
+};
 const FRESS_TITEL = {
   banane:  'Auf der Banane ausgerutscht! 🍌',
   niesen:  'Weggeniest! 🤧',
   kitzeln: 'Kaputtgekitzelt! 🪶',
   klavier: 'Plattgemacht! 🎹',
   moebel:  'Von Möbeln zerquetscht! 🛋️',
+  riesenmaul: 'Mit Haut und Wolle verschlungen! 🦷',
+  nacht:   'Aus dem Dunkeln geschnappt! 👀',
 };
 
 // 🛋️ Möbel-Regen: Was runterfällt, wann und wohin (der Reihe nach von unten nach oben)
@@ -3019,6 +3054,83 @@ function zeichneWolfFigur(x, y, w, richtung, phase, laeuft, groesse) {
   text('🐺', x + richtung * 22 * groesse, y - 9 * groesse, 26 * groesse, '#fff', 'center', false);
 }
 
+// 💥 Wolle fliegt in alle Richtungen (k = Sekunden seit dem Aufprall)
+function fressWollExplosion(cx, cy, k, farbe) {
+  if (k > 1.6) return;
+  ctx.globalAlpha = Math.max(0, 1 - k / 1.6);
+  for (let i = 0; i < 30; i++) {
+    const a = i * 2.4, sp = 160 + (i * 37) % 170;
+    ctx.fillStyle = i % 3 ? farbe : '#ffffff';
+    ellipse(cx + Math.cos(a) * sp * k, cy + Math.sin(a) * sp * k * 0.8 + 280 * k * k, 11 - k * 4, 10 - k * 4); ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+}
+// 🦷 Ein RIESIGES Wolfsmaul (zu = 0 offen ... 1 zu)
+function zeichneRiesenMaul(cx, cy, b, h, zu) {
+  const off = (1 - zu) * h * 0.5;
+  if (zu < 0.98) {   // Innen: dunkler Schlund
+    ctx.fillStyle = '#2a0008'; ctx.fillRect(cx - b * 0.48, cy - off, b * 0.96, off * 2);
+    ctx.fillStyle = '#c2185b'; ellipse(cx, cy + off - 10, b * 0.3, Math.min(off, 30)); ctx.fill();   // Zunge
+  }
+  const zahn = b / 9;
+  for (const seite of [-1, 1]) {
+    const y = cy + seite * off;
+    ctx.fillStyle = '#3a3440'; ctx.beginPath(); ctx.ellipse(cx, y + seite * h * 0.3, b * 0.58, h * 0.3, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#d14a6a'; ctx.fillRect(cx - b * 0.5, y + (seite < 0 ? -14 : 0), b, 14);   // Zahnfleisch
+    ctx.fillStyle = '#fffbe8';
+    for (let i = 0; i < 8; i++) {
+      const x = cx - b * 0.44 + (i + 0.5) * b * 0.88 / 8, lang = (i === 1 || i === 6) ? zahn * 1.9 : zahn * 1.1;   // Zwei dicke Reißzähne!
+      ctx.beginPath(); ctx.moveTo(x - zahn * 0.42, y); ctx.lineTo(x + zahn * 0.42, y); ctx.lineTo(x, y - seite * lang); ctx.closePath(); ctx.fill();
+    }
+  }
+}
+function zeichneRiesenmaulSzene(t, SX, SY) {
+  if (t > 1.5 && t < 3.6) {
+    let zu;
+    if (t < 2.3) zu = 0;                                   // Weit offen ...
+    else if (t < 2.4) zu = (t - 2.3) / 0.1;                // ... SCHNAPP!
+    else zu = 0.86 + Math.abs(Math.sin((t - 2.4) * 10)) * 0.14;   // Kauen
+    const gr = t < 2.3 ? 0.7 + Math.min(1, (t - 1.5) / 0.8) * 0.3 : 1;
+    ctx.globalAlpha = Math.min(1, (t - 1.5) * 3) * (t > 3.3 ? Math.max(0, 1 - (t - 3.3) / 0.3) : 1);
+    zeichneRiesenMaul(SX, SY - 20, 420 * gr, 380 * gr, zu);
+    ctx.globalAlpha = 1;
+  }
+  if (t > 2.4 && t < 3.0) text('KRRRAUNCH!', SX, SY - 260, 66 * Math.min(1.2, (t - 2.4) * 8), '#ff3030');
+  if (t > 2.6 && t < 3.3) text('*mampf* *mampf*', SX + 60, SY - 200, 24, '#fff');
+}
+// 👀 Die Nacht: Alles dunkel, nur rote Augen ... dann SPRINGT er!
+function zeichneNachtSzene(t, SX, SY, w) {
+  const dunkel = t < 2.6 ? Math.min(0.93, t * 1.6) : Math.max(0.35, 0.93 - (t - 2.6) * 0.6);
+  const licht = ctx.createRadialGradient(SX, SY - 20, 50, SX, SY - 20, 260);
+  licht.addColorStop(0, `rgba(0,0,12,${dunkel * 0.25})`); licht.addColorStop(1, `rgba(0,0,12,${dunkel})`);
+  ctx.fillStyle = licht; ctx.fillRect(-30, -30, W + 60, H + 60);
+  const augenPaar = (x, y, gr, a) => {
+    ctx.save(); ctx.globalAlpha = a; ctx.shadowColor = '#ff0000'; ctx.shadowBlur = 18 * gr; ctx.fillStyle = '#ff2a2a';
+    ellipse(x - 11 * gr, y, 6 * gr, 3.5 * gr); ctx.fill(); ellipse(x + 11 * gr, y, 6 * gr, 3.5 * gr); ctx.fill();
+    ctx.restore();
+  };
+  if (t < 1.9) for (const [z, x, y] of NACHT_AUGEN) {
+    if (t < z) continue;
+    const blinzeln = Math.sin((t - z) * 9) > 0.92 ? 0.1 : 1;
+    augenPaar(x, y, 1, Math.min(1, (t - z) * 4) * blinzeln);
+  }
+  if (t > 0.8 && t < 1.9) text('W-wer ist da? 😰', SX + 40, SY - 120, 22, '#fff');
+  if (t >= 1.9 && t < 2.2) {   // Die Augen rasen heran!
+    const k = (t - 1.9) / 0.3;
+    augenPaar(120 + k * (SX - 160), 470 - k * 60, 1 + k * 4, 1);
+  }
+  if (t >= 2.2 && t < 2.45) {   // SPRUNG! Ein schwarzer Schatten mit roten Augen
+    const k = (t - 2.2) / 0.25;
+    const x = SX - 380 + k * 380, y = SY - 30 - Math.sin(k * Math.PI) * 160;
+    ctx.save(); ctx.translate(x, y); ctx.rotate(-0.4 + k * 0.5);
+    zeichneSchafKoerper(0, 0, '#0d0b12', 1, 0, false, GR_NACHT);
+    ctx.restore();
+    augenPaar(x + 36, y - 22, 0.8, 1);
+  }
+  if (t >= 2.4 && t < 3.1) text('HAPS!!!', SX, SY - 200, 90 * Math.min(1.2, (t - 2.4) * 8), '#ff3030');
+}
+const GR_NACHT = 2;
+
 function zeichneFressCutscene() {
   const c = cutscene, t = c.t, w = c.wolf, v = c.variante;
   // Himmel und Wiese
@@ -3032,6 +3144,14 @@ function zeichneFressCutscene() {
 
   const SX = 580, SY = 500, GR = 1.6;   // Wo du stehst und wie groß
   const farbe = spieler.farbe;
+  // 💥 Beim Aufprall wackelt alles!
+  const seitAufprall = FRESS_AUFPRALL[v] !== undefined ? t - FRESS_AUFPRALL[v] : -1;
+  const wackeln = seitAufprall >= 0 && seitAufprall < 0.7 ? (1 - seitAufprall / 0.7) * 20 : 0;
+  ctx.save();
+  if (wackeln) ctx.translate(Math.sin(t * 93) * wackeln, Math.cos(t * 71) * wackeln);
+  if (v === 'riesenmaul' && t > 1.3) {   // Der Himmel wird blutrot ... äh, dunkelrot
+    ctx.fillStyle = `rgba(40,0,10,${Math.min(0.6, (t - 1.3) * 0.9)})`; ctx.fillRect(-30, -30, W + 60, H + 60);
+  }
 
   // Der Wolf schleicht heran
   const wx = 130 + Math.min(1, t / 0.9) * (v === 'kitzeln' ? 330 : 250), wy = SY;
@@ -3163,8 +3283,47 @@ function zeichneFressCutscene() {
     }
   }
 
+  if (v === 'riesenmaul') {
+    if (t < 2.4) {
+      const zittern = t > 1.5 ? Math.sin(t * 60) * 3 : 0;
+      zeichneSchafKoerper(SX + zittern, SY, farbe, -1, 0, false, GR, false, spieler.outfit);
+      if (t > 1.4) text('😱', SX - 30, SY - 80, 34, '#fff', 'center', false);
+      if (t > 1.8) text('NEEEIN!', SX + 50, SY - 125, 28, '#fff');
+    } else schafWeg = true;
+  } else if (v === 'nacht') {
+    if (t < 2.4) {
+      const zittern = t > 1.0 ? Math.sin(t * 50) * (1 + (t - 1) * 2) : 0;
+      zeichneSchafKoerper(SX + zittern, SY, farbe, -1, 0, false, GR, false, spieler.outfit);
+    } else schafWeg = true;
+  }
+  if (FRESS_WOLLE.includes(v) && seitAufprall >= 0) fressWollExplosion(SX, SY - 15, seitAufprall, farbe);
+
   // ----- Der Wolf -----
-  if (v === 'niesen' && t > 0.9 && t < 1.3) {
+  if (v === 'nacht') {
+    if (t > 2.4) {   // Da steht er – und schmatzt
+      zeichneWolfFigur(SX - 60, SY, w, 1, 0, false, GR);
+      text(`${w.name} 🐺`, SX - 60, SY - 75, 18, '#ff6b6b');
+      if (t > 2.8 && t < 3.5) text('*schmatz* *schmatz*', SX - 40, SY - 110, 22, '#fff');
+    }
+  } else if (v === 'riesenmaul' && t > 0.95) {
+    // RATSCH! Der Schafspelz fliegt weg – darunter: der echte Wolf mit roten Augen
+    zeichneSchafKoerper(wx, wy, '#4b4453', 1, 0, false, GR * 1.25);
+    text('🐺', wx + 22 * GR * 1.25, wy - 11 * GR * 1.25, 34 * GR, '#fff', 'center', false);
+    ctx.save(); ctx.shadowColor = '#ff0000'; ctx.shadowBlur = 15; ctx.fillStyle = '#ff2a2a';
+    ellipse(wx + 36 * GR, wy - 20 * GR, 4, 3); ctx.fill(); ctx.restore();
+    if (t < 1.7) {
+      const k = (t - 0.95) / 0.75;
+      for (let i = 0; i < 10; i++) {
+        const a = -Math.PI / 2 + (i - 4.5) * 0.35;
+        ctx.globalAlpha = 1 - k;
+        ctx.fillStyle = w.farbe; ellipse(wx + Math.cos(a) * k * 220, wy - 20 + Math.sin(a) * k * 160 + k * k * 200, 12, 10); ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+      text('RATSCH!', wx, wy - 150, 40 * Math.min(1.2, (t - 0.95) * 8), '#ffd166');
+    }
+    text(`${w.name} 🐺`, wx, wy - 90, 18, '#ff6b6b');
+    if (t > 1.3 && t < 2.3) text('GRRRRRR ...', wx + 10, wy - 120, 26, '#ff6b6b');
+  } else if (v === 'niesen' && t > 0.9 && t < 1.3) {
     // Ha ... haaa ... (lehnt sich zurück)
     ctx.save(); ctx.translate(wx, wy); ctx.rotate(-(t - 0.9) * 0.8);
     zeichneWolfFigur(0, 0, w, 1, 0, false, GR);
@@ -3172,7 +3331,9 @@ function zeichneFressCutscene() {
   } else {
     zeichneWolfFigur(wx, wy, w, 1, t * 12, wolfLaeuft, GR);
   }
-  text(`${w.name} 🐺`, wx, wy - 75, 18, '#ff6b6b');
+  if (v !== 'nacht' && v !== 'riesenmaul') text(`${w.name} 🐺`, wx, wy - 75, 18, '#ff6b6b');
+  if (v === 'riesenmaul') zeichneRiesenmaulSzene(t, SX, SY);
+  if (v === 'nacht') zeichneNachtSzene(t, SX, SY, w);
   // Was der Wolf sagt oder macht
   if (v === 'banane' && t > 0.5 && t < 1.5) text('Hehe ... 😏', wx, wy - 105, 22, '#fff');
   if (v === 'niesen') {
@@ -3196,7 +3357,9 @@ function zeichneFressCutscene() {
       text('*SCHNIPP!*', wx + 20, wy - 115, 34 * pop, '#ffd166');
     }
   }
-  if (t > 3.5) text(v === 'klavier' ? 'Ups! 🤭' : 'Hihi! 😋', wx, wy - 105, 24, '#fff');
+  if (t > 3.5 && v === 'riesenmaul') text('BUÄRKS! 🤢 Lecker!', wx + 20, wy - 125, 26, '#9be89b');
+  else if (t > 3.5 && v === 'nacht') text('Lecker ... 😈', SX - 60, SY - 110, 24, '#fff');
+  else if (t > 3.5) text(v === 'klavier' ? 'Ups! 🤭' : 'Hihi! 😋', wx, wy - 105, 24, '#fff');
 
   // ----- Du wirst ein Geist und schwebst nach oben -----
   if (t > 3.5) {
@@ -3210,6 +3373,10 @@ function zeichneFressCutscene() {
     ctx.globalAlpha = 1;
   }
 
+  ctx.restore();   // (Wackeln vorbei)
+  if (seitAufprall >= 0 && seitAufprall < 0.4) {   // 🔴 Roter Blitz!
+    ctx.fillStyle = `rgba(255,0,0,${0.55 * (1 - seitAufprall / 0.4)})`; ctx.fillRect(0, 0, W, H);
+  }
   // Text oben
   if (t > 3.8) {
     const zeile = FRESS_TITEL[v];
@@ -6897,7 +7064,7 @@ function mpAlleTeleportieren() {
   for (const g of mp.andere.values()) if (g.schaf) mpSendeAn(g, { t: 'teleport', x: Math.round(g.schaf.x), y: Math.round(g.schaf.y) });
 }
 function mpGefressen(opfer, w) {
-  mpSendeAn(mpGastVon(opfer), { t: 'gefressen', wolf: schafe.indexOf(w), variante: zufall(FRESS_ARTEN) });
+  mpSendeAn(mpGastVon(opfer), { t: 'gefressen', wolf: schafe.indexOf(w), variante: fressArtWaehlen() });
 }
 // Herden-Treffen: jedem Gast seine eigene Sicht schicken
 function mpTreffenGestartet(melder, fund) {
@@ -7115,7 +7282,7 @@ function mpVomHost(d) {
       spieler.lebt = false;
       spieler.beweisBereit = spieler.rolle === 'beweiser' && !jagdZ;   // 📦 Gleich fliegst du als Geist los
       zustand = 'cutscene';
-      cutscene = { t: 0, art: 'gefressen', wolf: schafe[d.wolf] || spieler, variante: FRESS_ARTEN.includes(d.variante) ? d.variante : zufall(FRESS_ARTEN) };
+      cutscene = { t: 0, art: 'gefressen', wolf: schafe[d.wolf] || spieler, variante: FRESS_ARTEN.includes(d.variante) ? d.variante : fressArtWaehlen() };
       break;
     case 'beweis': if (schafe[d.s] && ORTE[d.nr]) beweisZeigen(schafe[d.s], d.nr); break;   // ✨
     case 'geschenk':   // 📦 Ein Geist schickt DIR heimlich etwas
