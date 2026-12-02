@@ -19,7 +19,7 @@ const ZIEGE_CHANCE = 0.2;             // Wie oft DU die Ziege bist, wenn du kein
 
 // 🛠️ Entwickler-Modus: Funktioniert NUR auf deinem Computer (localhost), nie auf der Webseite!
 // Rolle aussuchen mit der Adresse:  http://localhost:8080/spiele/schafspelz/?rolle=ziege
-// Möglich: schaf, wolf, ziege, spuernase, flitzer, beschuetzer, bastler, angsthase, schaefer, maehneur, beweiser, lasso, schleicher, verkleider, turbo, schlange, luegner, schlachter, hammer, geier, fotograf, tierarzt, gluecksschaf, alarm, mordschaf
+// Möglich: schaf, wolf, ziege, spuernase, flitzer, beschuetzer, bastler, angsthase, schaefer, maehneur, beweiser, lasso, schleicher, verkleider, turbo, schlange, luegner, schlachter, hammer, geier, fotograf, tierarzt, gluecksschaf, alarm, mordschaf, doppelwolf
 const ENTWICKLER = typeof location !== 'undefined' && ['localhost', '127.0.0.1'].includes(location.hostname);
 function entwicklerRolle() {
   if (!ENTWICKLER) return null;
@@ -84,6 +84,7 @@ const ROLLEN = {
   schlange:    { name: 'Schlangenwolf',     emoji: '🐍', text: 'Du spuckst SÄURE! Die Wolle deiner Opfer löst sich in 3 Stufen auf – zum Schluss bleibt nur ein Knochen 🦴, dann gar nichts mehr. Keine Spuren!' },
   turbo:       { name: 'Turbo-Wolf',        emoji: '⚡', text: 'Du kannst viel öfter fressen als andere Wölfe!' },
   luegner:     { name: 'Lügenbaron',        emoji: '🤥', text: 'Beim Herden-Treffen darfst du LÜGEN: Schwärze ein Schaf an – viele glauben dir!' },
+  doppelwolf:  { name: 'Doppelwolf',        emoji: '👥', knopf: 'Kopie', pause: 40, text: 'Drück Q: Eine KOPIE von dir (oder einem anderen Wolf) läuft zu den Schafen und tut so, als ob sie arbeitet. Alle denken, du warst bei ihnen – ALIBI! Aber wer dich zweimal sieht ...' },
   schlachter:  { name: 'Schlachter',        emoji: '🔪', text: 'Beim Herden-Treffen darfst du RATEN: Klick ein Schaf an und rate seine Rolle. Richtig? HAPS – gefressen! Falsch? Dann frisst du DICH selbst! 1-mal pro Treffen – und für jedes gefressene Schaf 1-mal mehr!' },
   hammer:      { name: 'Hammerschwinger',   emoji: '🔨', text: 'Mach 1 Aufgabe – dann bekommst du den HAMMER! Beim Herden-Treffen haust du einmal auf ein Schaf: Ist es ein Wolf, fliegt der WOLF raus! Ist es ein Schaf oder die Ziege, fliegst DU raus! Nur 1-mal pro Spiel.' },
   fotograf:    { name: 'Fotograf',          emoji: '📸', knopf: 'Foto', pause: 30, text: 'Mach mit Q ein FOTO von allem, was du gerade siehst! Beim Herden-Treffen kannst du es allen zeigen. Ist ein Wolf beim Fressen drauf – ERWISCHT!' },
@@ -126,7 +127,7 @@ const MAEHNEUR_PAUSE = 8;    // So lange muss er warten, bis er wieder rein darf
 const darfInGrube = s => (s.istWolf && !(E.sns && !jagdZ)) || (s.rolle === 'maehneur' && !gebannt(s));   // (🎭 SNS: Wölfe nicht in die Gruben!)   // (🌀 Beim Wolfsfluch nicht!)
 function maehneurWarte(s) { return s.rolle === 'maehneur' && !s.istWolf ? Math.max(0, MAEHNEUR_PAUSE - (zeit - (s.rausZeit ?? -99))) : 0; }
 const SCHAEFER_REICHWEITE = 150;   // So weit reicht der Hirtenstab
-const WOLF_ROLLEN = ['schleicher', 'verkleider', 'turbo', 'schlange', 'luegner', 'schlachter'];
+const WOLF_ROLLEN = ['schleicher', 'verkleider', 'turbo', 'schlange', 'luegner', 'schlachter', 'doppelwolf'];
 // 🔪 Schlachter (Idee von Tobias): rät beim Herden-Treffen die Rolle von einem Schaf.
 // Richtig → das Schaf wird sofort gefressen. Falsch → der Schlachter frisst sich selbst!
 const SCHLACHT_KNOPF = { x: 80, y: 450, w: 230, h: 44 };      // (Da, wo beim Lügenbaron der Lügen-Knopf ist)
@@ -182,13 +183,13 @@ const STANDARD = {
   maehneurZeit: MAEHNEUR_ZEIT,
   lassoAnzahl: 1,     // 🤠 So oft darf das Lassoschaf pro Spiel
   geierZiel: GEIER_ZIEL,   // 🦅 So viel Wolle muss der Geier fressen
-  pause_spuernase: 30, pause_beschuetzer: 30, pause_bastler: 40, pause_schaefer: 30, pause_ziege: 25, pause_fotograf: 30, pause_alarm: 40, pause_mordschaf: 20,
+  pause_spuernase: 30, pause_beschuetzer: 30, pause_bastler: 40, pause_schaefer: 30, pause_ziege: 25, pause_fotograf: 30, pause_alarm: 40, pause_mordschaf: 20, pause_doppelwolf: 40,
 };
 // 🎭 Eigenes Spiel: So viele gibt es von jeder Rolle (Idee von Tobias)
 // Gibt es mehr Rollen als Tiere, wird ausgelost. Wer keine Rolle bekommt, ist ein ganz normales Schaf (oder ein normaler Wolf).
 const ROLLEN_ANZAHL = {
   spuernase: 1, flitzer: 1, beschuetzer: 1, bastler: 1, angsthase: 0, schaefer: 1, maehneur: 0, beweiser: 1, lasso: 1, ziege: 1,
-  schleicher: 1, verkleider: 1, turbo: 1, schlange: 1, luegner: 1, schlachter: 1, hammer: 1, geier: 1, fotograf: 1, tierarzt: 1, gluecksschaf: 1, alarm: 1, mordschaf: 1,
+  schleicher: 1, verkleider: 1, turbo: 1, schlange: 1, luegner: 1, schlachter: 1, doppelwolf: 1, hammer: 1, geier: 1, fotograf: 1, tierarzt: 1, gluecksschaf: 1, alarm: 1, mordschaf: 1,
 };
 // Was man bei jeder Rolle extra einstellen kann
 const ROLLEN_MENUE = [
@@ -214,6 +215,7 @@ const ROLLEN_MENUE = [
   { r: 'schlange',    extra: { key: 'aufloesen',         name: 'Auflösen',    min: 3, max: 20, schritt: 1, einheit: ' s' }, wolf: true },
   { r: 'luegner',     wolf: true },
   { r: 'schlachter',  wolf: true },
+  { r: 'doppelwolf',  wolf: true, extra: { key: 'pause_doppelwolf', name: 'Pause', min: 5, max: 90, schritt: 5, einheit: ' s' } },
   { r: 'geier',       extra: { key: 'geierZiel',         name: 'Wolle',       min: 1, max: 6, schritt: 1, einheit: '×' }, neutral: true },   // 🦅
 ];
 // Was man im Menü einstellen kann
@@ -853,7 +855,7 @@ function neuesSpiel() {
   zielModus = false;
   ladeKarte(kartenNr);
   sabotage = null; sabotagePause = 30; sicht = SICHT;
-  schafe = []; wolle = []; effekte = []; alarmMeldung = null; verhoerAnzeige = null;
+  schafe = []; wolle = []; effekte = []; alarmMeldung = null; verhoerAnzeige = null; kopien = [];
   treffen = null; ende = null; klickZiel = null; miniSpiel = null;
   glockeGenutzt = false;
   beweisWahl = null; geschenkAnzeige = null; meinTreffenPaket = null; verkleidWahl = false;
@@ -1575,6 +1577,11 @@ function wolfLogik(w, dt) {
   // Ein Schaf suchen, das ganz allein ist ...
   const opfer = schafe.filter(s => s.lebt && !s.istWolf && s.inGrube == null && dist(s, w) < 400 && (snsMatch() || istAllein(s)) && snsDarfFressen(w, s));
   if (opfer.length) {
+    if (w.rolle === 'doppelwolf' && !(w.faehigkeit > 0) && !gebannt(w)) {   // 👥 Erst mal ein Alibi besorgen!
+      const andere = woelfe.filter(o => o.lebt && o !== w);
+      kopieMachen(w, andere.length && Math.random() < 0.3 ? zufall(andere) : w);
+      w.faehigkeit = rollenPause('doppelwolf');
+    }
     w.jagt = zufall(opfer);
     w.warte = 0; w.amOrt = null;
   }
@@ -1648,6 +1655,7 @@ function fressen(opfer, w) {
       if (s.rolle === 'fotograf' && !(s.faehigkeit > 0) && !gebannt(s)) { s.foto = { fang: taeter, t: zeit, bild: null }; s.faehigkeit = 30; effektAn(s, 'icon', 1, { text: '📸' }); }   // KLICK!
     }
   }
+  kopieAlibis(w, zeugen);   // 👥
   if (w.istSpieler || w.mensch) {
     const text = zeugen.length ? `👀 Oh nein! ${zeugen.map(z => z.name).join(', ')} hat dich gesehen!` : 'HAPS! 😋 Niemand hat dich gesehen.';
     if (w.istSpieler) zeigeNachricht(text, 3); else mpNachrichtAn(w, text);
@@ -2042,10 +2050,12 @@ function starteTreffen(melder, fund) {
   sabotage = null;
   zielModus = false;
   for (const s of schafe) { s.meldet = false; s.fundWolle = null; }
+  kopien = [];   // 👥 (Beim Treffen verschwinden die Kopien)
   if (fund) sound.wolle(); else sound.glocke();
   const lebende = schafe.filter(s => s.lebt);
   const aussagen = new Map();
   const anklaeger = [];
+  const alibiFuer = new Map();   // 👥 Wer gibt wem ein Alibi?
 
   for (const s of lebende) {
     if (s.mensch) { aussagen.set(s, '💬 Echter Mitspieler – lies den Chat!'); continue; }
@@ -2065,6 +2075,10 @@ function starteTreffen(melder, fund) {
           : `Ich hab ${v.ort.bei} gesehen: Aus ${nm(v.von)} wurde plötzlich ${v.nach.name}! Verkleiden können nur Wölfe! 🎭`);
       } else if (v.verwandlung === 'puff') {   // 💨
         teile.push(`Ich war ${v.ort.bei}, da hat es PUFF gemacht – und aus ${v.von.name} wurde ${v.wer.istSpieler && !mp.aktiv ? 'DU' : v.wer.name}! Das war eine Verkleidung! 🎭💨`);
+      } else if (v.doppelt) {   // 👥
+        teile.push(v.zweimal
+          ? `Ich hab ${nm(v.wer)} ${v.ort.bei} ZWEIMAL gleichzeitig gesehen!! Einer davon war eine Kopie – Doppelwolf! 👥😳`
+          : `Ich hab gesehen, wie sich ${nm(v.wer)} ${v.ort.bei} VERDOPPELT hat! PUFF – plötzlich waren da zwei! 👥`);
       } else if (v.grube) {
         teile.push(v.wer.istSpieler && !mp.aktiv
           ? 'Ich hab gesehen, wie DU in eine Grube gesprungen bist! Das können nur Wölfe! 🕳️'
@@ -2089,6 +2103,13 @@ function starteTreffen(melder, fund) {
       }
       anklaeger.push(s);
     }
+    // 👥 Alibi (von einer Kopie ...): „Der war doch die ganze Zeit bei mir!“
+    if (!s.istWolf && s.alibi && s.alibi.wer.lebt && !(s.verdacht && s.verdacht.wer === s.alibi.wer) && teile.length < 2) {
+      const a = s.alibi.wer;
+      teile.push(a.istSpieler && !mp.aktiv ? `DU warst die ganze Zeit bei mir ${s.alibi.ort.bei} – du kannst es nicht gewesen sein! 🛡️` : `${a.name} war die ganze Zeit bei mir ${s.alibi.ort.bei} – ${a.name} kann es nicht gewesen sein! 🛡️`);
+      alibiFuer.set(s, a);
+    }
+    s.alibi = null;
     // ✨ Wen hat es bei einer Beweis-Aufgabe gesehen?
     if (!s.istWolf) for (const [b, nr] of s.sicher) {
       if (!b.lebt || teile.length > 1) continue;
@@ -2124,7 +2145,7 @@ function starteTreffen(melder, fund) {
   else grund = `${melder.name} hat Wolle von ${fund.opfer.name} gefunden!`;
 
   wolle = [];
-  treffen = { grund, lebende, aussagen, anklaeger, phase: 'waehlen', stimmen: null, raus: null, skip: 0, ergebnis: '', luege: null,
+  treffen = { grund, lebende, aussagen, anklaeger, alibiFuer, phase: 'waehlen', stimmen: null, raus: null, skip: 0, ergebnis: '', luege: null,
     pakete: [], hinweise: [] };
   treffenGeschenke();   // 📦 Wer hat ein Geheim-Geschenk bekommen?
   for (const s of lebende) {   // Bot-Schafe erzählen von ihrem Geschenk
@@ -2289,6 +2310,8 @@ function abstimmen(wahl) {
       else ziel = zufall(andere);
     }
     if (ziel && !ziel.lebt) ziel = null;   // (🔪 Schon gefressen!)
+    if (ziel && !s.istWolf && t.alibiFuer && [...t.alibiFuer.values()].includes(ziel) && !(s.verdacht && s.verdacht.wer === ziel)
+      && (t.alibiFuer.get(s) === ziel || Math.random() < 0.6)) ziel = null;   // 👥 „Der hat doch ein Alibi!“
     if (ziel && ((s.sicher && s.sicher.has(ziel)) || ziel.lassoEcht) && !s.istWolf) ziel = null;   // (🤠 Das Lasso hat's gezeigt!)   // ✨ Das ist ein echtes Schaf – das hab ich gesehen!
     stimmen.set(s, ziel);
   }
@@ -2747,6 +2770,76 @@ function verhoerZeichnen() {
     }
   }
   ctx.restore();
+}
+
+// ===== 👥 Doppelwolf (Idee von Tobias): Eine Kopie verschafft dir ein Alibi! =====
+const KOPIE_ZEIT = 20;        // So lange läuft eine Kopie herum
+let kopien = [];              // Die Kopien (sehen aus wie ein Wolf, sind aber keine echten Tiere)
+// Wolf w macht eine Kopie von als (sich selbst oder einem anderen Wolf)
+function kopieMachen(w, als) {
+  if (!w.lebt || !als || !als.lebt || !als.istWolf) return;
+  kopien = kopien.filter(k => k.macher !== w);   // (Jeder Doppelwolf hat nur 1 Kopie)
+  const k = macheSchaf(als.name, als.farbe, false);
+  k.outfit = als.outfit; k.kopieVon = als; k.macher = w;
+  k.x = w.x + 15; k.y = w.y + 5; k.rest = KOPIE_ZEIT; k.ziel = null; k.warte = 0.6;
+  kopien.push(k);
+  funken(w.x, w.y, 30, ['#c9a0ff', '#ffffff', '#8fd3ff'], 120, 7, 0.9, -40);
+  effektAn(w, 'icon', 1.5, { text: '👥' });
+  if (w.istSpieler || dist(w, spieler) < sicht + 20) sound.plopp();
+  const t = als === w ? '👥 Deine Kopie läuft zu den Schafen – die denken jetzt, DU bist bei ihnen! Alibi! 😈' : `👥 Eine Kopie von ${als.name} läuft zu den Schafen – ${als.name} hat jetzt ein Alibi! 😈`;
+  if (w.istSpieler) zeigeNachricht(t, 3.5); else if (w.mensch) mpNachrichtAn(w, t);
+  // 👀 Hat das jemand gesehen? Dann ist es kein Alibi, sondern ein Beweis!
+  for (const b of schafe) {
+    if (b.istSpieler || b.mensch || !b.lebt || b.istWolf || dist(b, w) > 230 || !sichtOk(b, w)) continue;
+    b.verdacht = { wer: w, ort: naechsterOrt(w), doppelt: true };
+  }
+}
+function kopieWahl(als) {   // Du hast ausgesucht, wen du kopierst
+  verkleidWahl = false;
+  if (!spieler.lebt || spieler.rolle !== 'doppelwolf' || spieler.faehigkeit > 0) return;
+  if (mp.rolle === 'gast') { mpSende({ t: 'faehigkeit', z: schafe.indexOf(als) }); spieler.faehigkeitZeit = zeit; zeigeNachricht('👥 PUFF! Kopie gemacht!', 2); sound.plopp(); }
+  else kopieMachen(spieler, als);
+  spieler.faehigkeit = faehigkeitsPause();
+}
+function doppelQ() {   // Q: Nur du? Dann sofort. Gibt's noch andere Wölfe? Dann aussuchen!
+  if (woelfe.filter(w => w.lebt && w !== spieler).length) verkleidWahl = !verkleidWahl;
+  else kopieWahl(spieler);
+}
+function kopienUpdate(dt) {   // (Gastgeber / Einzelspieler)
+  for (const k of kopien) {
+    k.rest -= dt;
+    if (k.rest <= 0 || !k.kopieVon.lebt || !k.macher.lebt) {
+      k.weg = true;
+      if (dist(k, spieler) < sicht + 20) { funken(k.x, k.y, 20, RAUCH, 80, 8, 0.7, -50); sound.plopp(); }
+      continue;
+    }
+    // 👀 Zweimal gleichzeitig gesehen? Das ist verdächtig!
+    const echt = k.kopieVon;
+    if (Math.random() < dt && echt.inGrube == null && !(echt.unsichtbar > 0) && !echt.verkleidet) {
+      for (const b of schafe) {
+        if (b.istSpieler || b.mensch || !b.lebt || b.istWolf || b.verdacht) continue;
+        if (dist(b, k) < 260 && dist(b, echt) < 260 && sichtOk(b, k) && sichtOk(b, echt)) b.verdacht = { wer: echt, ort: naechsterOrt(b), doppelt: true, zweimal: true };
+      }
+    }
+    if (k.warte > 0) { k.warte -= dt; k.laeuft = false; continue; }
+    if (!k.ziel) {   // Dahin, wo die meisten Schafe sind (da hat man die besten Zeugen!)
+      const zeugen = o => schafe.filter(s => s.lebt && !s.istWolf && dist(s, o) < 260).length + Math.random();
+      const o = [...ORTE].sort((a, b) => zeugen(b) - zeugen(a))[0];
+      k.ziel = { x: o.x + (Math.random() - 0.5) * 60, y: o.y + (Math.random() - 0.5) * 40 };
+    }
+    if (laufeZu(k, k.ziel, TEMPO_SCHAF, dt)) { k.warte = 3 + Math.random() * 3; k.ziel = null; }
+  }
+  kopien = kopien.filter(k => !k.weg);
+}
+// Beim Fressen: Wer hat gerade die Kopie gesehen? Der gibt dem Wolf ein Alibi!
+function kopieAlibis(w, zeugen) {
+  for (const k of kopien) {
+    if (k.kopieVon !== w) continue;
+    for (const b of schafe) {
+      if (b.istSpieler || b.mensch || !b.lebt || b.istWolf || zeugen.includes(b)) continue;
+      if (dist(b, k) < 300 && sichtOk(b, k)) b.alibi = { wer: w, ort: naechsterOrt(k) };
+    }
+  }
 }
 
 // ===== 📸 Fotograf (Idee von Tobias) =====
@@ -3257,6 +3350,7 @@ function rollenAktion() {
     case 'fotograf': return {   // 📸
       text: spieler.foto ? 'Neues Foto' : 'Foto machen', moeglich: true,
       tun() { fotoMachen(spieler); } };
+    case 'doppelwolf': return { text: 'Kopie machen', moeglich: true };   // 👥 (Was passiert, steht in doppelQ)
     case 'verkleider': return {   // 🎭 Öffnet ein Menü mit allen Schafen
       text: 'Verkleiden', moeglich: verkleidZiele().length > 0, hinweis: 'Es gibt kein Schaf mehr, als das du dich verkleiden kannst!',
       tun() { verkleidWahl = true; } };
@@ -3331,7 +3425,8 @@ function nutzeFaehigkeit() {
   if (!a) return;
   if (spieler.faehigkeit > 0) { zeigeNachricht(`Noch ${Math.ceil(spieler.faehigkeit)} Sekunden warten ...`, 1.5); return; }
   if (!a.moeglich) { zeigeNachricht(a.hinweis, 2); return; }
-  if (spieler.rolle === 'verkleider') { verkleidWahl = !verkleidWahl; return; }   // 🎭 Menü auf/zu (die Pause kommt erst beim Aussuchen)
+  if (spieler.rolle === 'verkleider') { verkleidWahl = !verkleidWahl; return; }
+  if (spieler.rolle === 'doppelwolf') { doppelQ(); return; }   // 👥   // 🎭 Menü auf/zu (die Pause kommt erst beim Aussuchen)
   if (mp.rolle === 'gast') {   // 🌐 Mitspieler: Der Gastgeber rechnet die Fähigkeit aus – hier zeigen wir schon mal, was passiert
     mpSende({ t: 'faehigkeit', z: a.ziel ? schafe.indexOf(a.ziel) : -1 });
     spieler.faehigkeitZeit = zeit;
@@ -3373,6 +3468,7 @@ function gastFaehigkeit(s, z) {
       effektAn(s, 'meckern', 1.3);
       if (dist(s, spieler) < sicht + 20) sound.meckern();
       break;
+    case 'doppelwolf': if (!s.istWolf) return; kopieMachen(s, z && z.istWolf && z.lebt ? z : s); break;   // 👥
     case 'schleicher': if (!s.istWolf || s.laden > 0) return; s.laden = SCHLEICH_LADEN; s.ladenDauer = 0; break;
     case 'verkleider': if (!s.istWolf || !z || !z.lebt || z === s) return; verwandlungsZeugen(s, 'wechsel', s.verkleidet ? s.verkleidet.als : s, z); s.verkleidet = { als: z, t: E.verkleidung }; break;   // (Geht jetzt von überall – mit dem Menü)
     default: return;
@@ -5356,6 +5452,7 @@ function update(dt) {
   wolle = wolle.filter(w => w.aufloesen == null || w.aufloesen > 0);
 
   neueRollenBots();   // 🩺🚨
+  kopienUpdate(dt);   // 👥
   // 🦅 Computer-Geier fliegen zur Wolle und fressen sie
   for (const s of schafe) {
     if (s.istSpieler || s.mensch || !s.lebt || s.rolle !== 'geier' || !wolle.length) continue;
@@ -6657,7 +6754,7 @@ function zeichneKnopf(r, beschriftung, farbe) {
 }
 
 // 🎭 Verkleidungs-Wolf: Als wen verkleidest du dich? (Idee von Tobias)
-function verkleidZiele() { return schafe.filter(s => s.lebt && s !== spieler && !s.istWolf); }
+function verkleidZiele() { return spieler.rolle === 'doppelwolf' ? [spieler, ...woelfe.filter(w => w.lebt && w !== spieler)] : schafe.filter(s => s.lebt && s !== spieler && !s.istWolf); }   // (👥 Doppelwolf: Wen kopieren?)
 const VK = { b: 140, h: 84, abstand: 10, proReihe: 4 };
 function verkleidFenster() {
   const n = verkleidZiele().length, reihen = Math.max(1, Math.ceil(n / VK.proReihe));
@@ -6669,6 +6766,7 @@ function verkleidKarte(i) {
   return { x: f.x + 15 + (i % VK.proReihe) * (VK.b + VK.abstand), y: f.y + 50 + Math.floor(i / VK.proReihe) * (VK.h + VK.abstand), w: VK.b, h: VK.h };
 }
 function verkleidenAls(v) {
+  if (spieler.rolle === 'doppelwolf') { kopieWahl(v); return; }   // 👥
   verkleidWahl = false;
   if (!v || !v.lebt || !spieler.lebt || spieler.rolle !== 'verkleider' || spieler.faehigkeit > 0) return;
   if (mp.rolle === 'gast') { mpSende({ t: 'faehigkeit', z: schafe.indexOf(v) }); spieler.faehigkeitZeit = zeit; }
@@ -6682,13 +6780,13 @@ function verkleidenAls(v) {
 function zeichneVerkleidWahl() {
   if (!verkleidWahl) return;
   const ziele = verkleidZiele();
-  if (!spieler.lebt || spieler.rolle !== 'verkleider' || !ziele.length || miniSpiel) { verkleidWahl = false; return; }
+  if (!spieler.lebt || (spieler.rolle !== 'verkleider' && spieler.rolle !== 'doppelwolf') || !ziele.length || miniSpiel) { verkleidWahl = false; return; }
   if (typeof document !== 'undefined' && document.pointerLockElement) document.exitPointerLock();   // (3D: Maus freigeben)
   const f = verkleidFenster();
   ctx.fillStyle = 'rgba(40,25,50,0.93)';
   rundesRechteck(f.x, f.y, f.w, f.h, 16); ctx.fill();
   ctx.strokeStyle = '#c9a0ff'; ctx.lineWidth = 3; ctx.stroke();
-  text('🎭 Als wen willst du dich verkleiden?', W / 2, f.y + 26, 19, '#c9a0ff', 'center', false);
+  text(spieler.rolle === 'doppelwolf' ? '👥 Von wem willst du eine Kopie machen?' : '🎭 Als wen willst du dich verkleiden?', W / 2, f.y + 26, 19, '#c9a0ff', 'center', false);
   ziele.forEach((s, i) => {
     const k = verkleidKarte(i), hover = imRechteck(maus, k);
     ctx.fillStyle = hover ? 'rgba(255,255,255,0.25)' : 'rgba(255,255,255,0.09)';
@@ -6942,7 +7040,7 @@ const INTRO_PSST = 1.8, INTRO_TEAM = 6.0, INTRO_ROLLE = 10.0;
 const ROLLEN_FARBE = {
   spuernase: '#c9a0ff', flitzer: '#7df9ff', beschuetzer: '#4ade80', bastler: '#ffb347', angsthase: '#ff9ecf', schaefer: '#9be89b',
   maehneur: '#f1c40f', beweiser: '#d9b38c', lasso: '#ff9f43', schleicher: '#9aa4b5', verkleider: '#ff6fb5', schlange: '#7bd389',
-  turbo: '#ffd23f', luegner: '#ff8a5c', schlachter: '#ff4d4d', werwolf: '#ff4d4d', hammer: '#e8a33d', geier: '#c08457', fotograf: '#e9e4c8', tierarzt: '#ff8fa3', gluecksschaf: '#4ade80', alarm: '#ff5a5a', mordschaf: '#8a7bd8',
+  turbo: '#ffd23f', luegner: '#ff8a5c', schlachter: '#ff4d4d', werwolf: '#ff4d4d', hammer: '#e8a33d', geier: '#c08457', fotograf: '#e9e4c8', tierarzt: '#ff8fa3', gluecksschaf: '#4ade80', alarm: '#ff5a5a', mordschaf: '#8a7bd8', doppelwolf: '#b48cff',
 };
 function introRollenBild() {   // Bekommst du ein eigenes Bild für deine Rolle?
   const r = spieler.rolle;
@@ -7179,11 +7277,11 @@ function zeichneEinstellungen() {
 const ROLLEN_KNOPF = { x: 40, y: 125 + 3 * 48, w: 420, h: 40 };
 let rollenInfo = null;   // Welche Rolle wird unten erklärt?
 // 🧩 Jede Rolle ist eine eigene Kachel mit großem Icon – in 3 Spalten: Schafe, Wölfe, Neutrale (Idee von Tobias)
-const KACHEL_B = 92, KACHEL_H = 126, KACHEL_ABSTAND = 6, KACHEL_Y = 92;
+const KACHEL_B = 87, KACHEL_H = 126, KACHEL_ABSTAND = 5, KACHEL_Y = 92;
 const ROLLEN_SPALTEN = [
-  { titel: '🐑 Schaf-Rollen',    x: 20,  breit: 5, farbe: '#9be89b', grund: 'rgba(80,180,120,0.12)' },
-  { titel: '🐺 Wolf-Rollen',     x: 524, breit: 3, farbe: '#ff9a9a', grund: 'rgba(220,70,70,0.13)' },
-  { titel: '⚖️ Neutral',          x: 832, breit: 1, farbe: '#ffc98a', grund: 'rgba(230,160,70,0.14)' },
+  { titel: '🐑 Schaf-Rollen',    x: 14,  breit: 5, farbe: '#9be89b', grund: 'rgba(80,180,120,0.12)' },
+  { titel: '🐺 Wolf-Rollen',     x: 480, breit: 4, farbe: '#ff9a9a', grund: 'rgba(220,70,70,0.13)' },
+  { titel: '⚖️ Neutral',          x: 856, breit: 1, farbe: '#ffc98a', grund: 'rgba(230,160,70,0.14)' },
 ];
 function rollenSpalte(m) { return m.wolf ? 1 : m.neutral ? 2 : 0; }
 function rollenZeilen() {   // (heißen noch „Zeilen“, sind aber jetzt Kacheln)
@@ -7276,8 +7374,8 @@ function zeichneRollenMenue() {
   const sr = summe([...SCHAF_ROLLEN, 'ziege', 'geier']), wr = summe(WOLF_ROLLEN);
   const y0 = KACHEL_Y + 2 * (KACHEL_H + KACHEL_ABSTAND) + 10;   // (unter den Wolf- und Neutral-Kacheln)
   ctx.fillStyle = 'rgba(0,0,0,0.3)';
-  rundesRechteck(518, y0, 418, 506 - y0, 12); ctx.fill();
-  const zeile = (t, y, f) => text(t, 530, y, 13, f, 'left', false);
+  rundesRechteck(474, y0, 474, 506 - y0, 12); ctx.fill();
+  const zeile = (t, y, f) => text(t, 486, y, 13, f, 'left', false);
   zeile(`🐑 ${eigene.schafe} Schafe – ${sr} Schaf- & Neutral-Rollen`, y0 + 14, '#9be89b');
   zeile(sr > eigene.schafe ? '   Mehr Rollen als Schafe: Es wird ausgelost!' : `   ${eigene.schafe - sr} ${eigene.schafe - sr === 1 ? 'ist ein normales Schaf' : 'sind normale Schafe'}`, y0 + 28, '#ddd');
   zeile(`🐺 ${eigene.woelfe} ${eigene.woelfe === 1 ? 'Wolf' : 'Wölfe'} – ${wr} Wolf-Rollen`, y0 + 44, '#ff9a9a');
@@ -7285,10 +7383,10 @@ function zeichneRollenMenue() {
   if (rollenInfo) {
     const rolle = ROLLEN[rollenInfo];
     const m = ROLLEN_MENUE.find(m => m.r === rollenInfo), e = m && m.extra;
-    text(`${rolle.emoji} ${rolle.name}${m && m.neutral ? ' (neutral)' : ''}${e ? ` · ${e.name}: ${eigene[e.key]}${e.einheit}` : ''}`, 530, y0 + 78, 14, '#ffd166', 'left', false);
-    umbrechen(rolle.text, 530, y0 + 93, 396, 13, 11.5, '#fff');
-  } else text(touchModus ? 'Tippe auf eine Rolle, dann siehst du hier, was sie kann.' : 'Zeig mit der Maus auf eine Rolle!', 530, y0 + 78, 12, '#c9c3ff', 'left', false);
-  text('Tipp: Klick aufs Icon = Rolle an/aus', 262, 500, 12, '#c9c3ff', 'center', false);
+    text(`${rolle.emoji} ${rolle.name}${m && m.neutral ? ' (neutral)' : ''}${e ? ` · ${e.name}: ${eigene[e.key]}${e.einheit}` : ''}`, 486, y0 + 78, 14, '#ffd166', 'left', false);
+    umbrechen(rolle.text, 486, y0 + 93, 450, 13, 11.5, '#fff');
+  } else text(touchModus ? 'Tippe auf eine Rolle, dann siehst du hier, was sie kann.' : 'Zeig mit der Maus auf eine Rolle!', 486, y0 + 78, 12, '#c9c3ff', 'left', false);
+  text('Tipp: Klick aufs Icon = Rolle an/aus', 241, 500, 12, '#c9c3ff', 'center', false);
   zeichneKnopf(STANDARD_KNOPF, '↺ Standard', '#c9c3ff');
   zeichneKnopf(ZURUECK_KNOPF, '◀ Fertig', '#c9c3ff');
   zeichneKnopf(STARTEN_KNOPF, '▶ Starten!', '#4ade80');
@@ -7378,9 +7476,9 @@ function zeichne() {
   ctx.translate(-kamera.x, -kamera.y);
   zeichneWelt();
   for (const w of wolle) if (sichtbar(w)) zeichneWolle(w);
-  const zuSehen = schafe.filter(s => s.lebt && (s.istSpieler || sichtbar(s))).sort((a, b) => a.y - b.y);
+  const zuSehen = [...schafe.filter(s => s.lebt && (s.istSpieler || sichtbar(s))), ...kopien.filter(k => sichtbar(k))].sort((a, b) => a.y - b.y);   // (👥 Die Kopien sehen aus wie echte Tiere!)
   for (const s of schafe) if (tierZeigen(s) && (s === spieler || sichtbar(s.tier))) zeichneHaustier(s);   // 🐾 Haustiere
-  for (const s of zuSehen) zeichneSchaf(s);
+  for (const s of zuSehen) { zeichneSchaf(s); if (s.kopieVon && spielerIstWolf) text('👥', s.x, s.y - 52, 16, '#fff', 'center', false); }   // (Nur Wölfe erkennen die Kopie)
   // Partikel
   for (const p of partikel) {
     if (!sichtbar(p)) continue;
@@ -8049,8 +8147,9 @@ function d3Zeichnen() {
   D3.orte.forEach((o, i) => { o.ausrufe.visible = spieler.aufgaben.includes(i) && spieler.lebt; o.ausrufe.position.y = 2.3 + Math.sin(zeit * 4) * 0.12; });
   if (D3.schnee) { const p = D3.schnee.geometry.attributes.position, hoch = D3.schnee.funken; for (let k = 1; k < p.array.length; k += 3) { p.array[k] += hoch ? 0.012 : -0.02; if (p.array[k] < 0) p.array[k] = 10; if (p.array[k] > 10) p.array[k] = 0; } p.needsUpdate = true; D3.schnee.position.set(spieler.x * METER, 0, spieler.y * METER); }
   for (const s of schafe) d3SchafZeigen(s);
+  for (const k of kopien) d3SchafZeigen(k);   // 👥
   d3TiereZeigen();   // 🐾
-  for (const [s, m] of D3.schafe) if (!schafe.includes(s)) { D3.szene.remove(m.g); D3.schafe.delete(s); }
+  for (const [s, m] of D3.schafe) if (!schafe.includes(s) && !kopien.includes(s)) { D3.szene.remove(m.g); D3.schafe.delete(s); }
   d3WolleZeigen();
   R.render(D3.szene, D3.kam);
 }
@@ -8509,6 +8608,7 @@ function mpHostTick() {
   const z = zustand === 'cutscene' && cutscene && cutscene.art === 'gefressen' ? 'spiel' : zustand;
   const basis = {
     t: 's', z,
+    ko: kopien.map(k => [Math.round(k.x), Math.round(k.y), k.richtung, k.laeuft ? 1 : 0, schafe.indexOf(k.kopieVon), schafe.indexOf(k.macher)]),   // 👥
     sch: schafe.map(s => [Math.round(s.x), Math.round(s.y), s.richtung, s.laeuft ? 1 : 0, s.lebt ? 1 : 0, s.inGrube != null ? 1 : 0, s.unsichtbar > 0 ? 1 : 0, s.verkleidet ? schafe.indexOf(s.verkleidet.als) : -1, s.laden > 0 ? Math.round(s.laden * 10) : 0]),
     wo: wolle.map(w => [Math.round(w.x), Math.round(w.y), schafe.indexOf(w.opfer), w.angst ? 1 : 0, w.aufloesen != null ? r1(w.aufloesen) : -1]),
     sab: sabotage ? [sabotage.art, Math.ceil(sabotage.t)] : null,
@@ -8721,6 +8821,13 @@ function mpSchnappschuss(d) {
     if (s !== spieler) s.laden = (a[8] || 0) / 10;   // 👻 wird gerade durchsichtig
     if (!(geradeBenutzt && s.verkleidet && a[7] < 0)) s.verkleidet = a[7] >= 0 && schafe[a[7]] ? { als: schafe[a[7]], t: 1 } : null;
   });
+  if (Array.isArray(d.ko)) kopien = d.ko.map((a, i) => {   // 👥 Kopien vom Gastgeber
+    const von = schafe[a[4]]; if (!von) return null;
+    const k = kopien[i] && kopien[i].kopieVon === von ? kopien[i] : Object.assign(macheSchaf(von.name, von.farbe, false), { outfit: von.outfit, kopieVon: von, macher: schafe[a[5]] });
+    if (a[3]) k.phase += 0.35;
+    k.x = a[0]; k.y = a[1]; k.richtung = a[2]; k.laeuft = !!a[3];
+    return k;
+  }).filter(Boolean);
   wolle = d.wo.map(a => ({ x: a[0], y: a[1], opfer: schafe[a[2]] || spieler, angst: !!a[3], aufloesen: a[4] >= 0 ? a[4] : null, aufloeseMax: E.aufloesen, ort: naechsterOrt({ x: a[0], y: a[1] }) }));
   sabotage = d.sab ? { art: d.sab[0], t: d.sab[1] } : null;
   mp.fortschritt = d.fo;
