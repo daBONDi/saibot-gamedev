@@ -81,7 +81,7 @@ const ROLLEN = {
   angsthase:   { name: 'Angsthase',         emoji: '😱', text: 'Wenn dich ein Wolf frisst, mähst du 8-mal ganz laut – und alle sehen, wo!' },
   schaefer:    { name: 'Schäfer',           emoji: '🧑‍🌾', knopf: 'Hirtenstab', pause: 30, text: 'Keine Aufgaben! Hau den Wolf mit dem Hirtenstab raus. Triffst du ein Schaf, musst DU gehen!' },
   ziege:       { name: 'Ziege',             emoji: '🐐', knopf: 'Meckern',    pause: 25, text: 'Lass dich beim Herden-Treffen verjagen, dann gewinnst DU!' },
-  schlange:    { name: 'Schlangenwolf',     emoji: '🐍', text: 'Die Wolle deiner Opfer löst sich nach ein paar Sekunden auf!' },
+  schlange:    { name: 'Schlangenwolf',     emoji: '🐍', text: 'Du spuckst SÄURE! Die Wolle deiner Opfer löst sich in 3 Stufen auf – zum Schluss bleibt nur ein Knochen 🦴, dann gar nichts mehr. Keine Spuren!' },
   turbo:       { name: 'Turbo-Wolf',        emoji: '⚡', text: 'Du kannst viel öfter fressen als andere Wölfe!' },
   luegner:     { name: 'Lügenbaron',        emoji: '🤥', text: 'Beim Herden-Treffen darfst du LÜGEN: Schwärze ein Schaf an – viele glauben dir!' },
   schlachter:  { name: 'Schlachter',        emoji: '🔪', text: 'Beim Herden-Treffen darfst du RATEN: Klick ein Schaf an und rate seine Rolle. Richtig? HAPS – gefressen! Falsch? Dann frisst du DICH selbst! 1-mal pro Treffen – und für jedes gefressene Schaf 1-mal mehr!' },
@@ -1469,6 +1469,10 @@ function fressen(opfer, w) {
     if (andere.length) w.verkleidet = { als: zufall(andere), t: 4 };
   }
   if (w.rolle === 'turbo') funken(opfer.x, opfer.y, 20, GOLD, 170, 3, 0.6);
+  if (schlange) {   // 🐍 Grüne Säure spritzt!
+    funken(opfer.x, opfer.y, 30, ['#4ade80', '#9be89b', '#c8ffb0'], 150, 5, 0.8, 60);
+    if (w.istSpieler || dist(opfer, spieler) < sicht + 20) fressTon.zischen(1.2);
+  }
   if (!w.istSpieler && w.verkleidet && w.verkleidet.t > 3.9) funken(w.x, w.y, 25, RAUCH, 90, 10, 0.9, -60);
   // Wen sehen die anderen? Den Wolf ... oder seine Verkleidung!
   const taeter = w.verkleidet ? w.verkleidet.als : w;
@@ -1504,7 +1508,7 @@ function fressen(opfer, w) {
     if (Math.random() < 0.6) planeGrube(w, 350);
     const test = entwicklerTod();
     zustand = 'cutscene';
-    cutscene = { t: 0, art: 'gefressen', wolf: w, variante: FRESS_ARTEN.includes(test) ? test : fressArtWaehlen() };
+    cutscene = { t: 0, art: 'gefressen', wolf: w, variante: FRESS_ARTEN.includes(test) ? test : fressArtWaehlen(w) };
     return;
   }
   if (!w.istSpieler && Math.random() < 0.6) planeGrube(w, 350);   // Schnell weg durch eine Grube!
@@ -2878,6 +2882,12 @@ function updateCutscene(dt) {
       if (ab(2.2)) fressTon.sprung();
       for (const z of [2.9, 3.15]) if (ab(z)) fressTon.mampf();
     }
+    if (v === 'saeure') {
+      if (ab(0.9)) fressTon.zischen(0.5);
+      if (ab(SAEURE.spuck)) fressTon.ptui();
+      if (ab(SAEURE.treffer)) { fressTon.platsch(); fressTon.zischen(1.8); }
+      if (ab(SAEURE.knochen)) fressTon.klapper();
+    }
     if (v === 'pistole') {
       if (ab(0.55)) fressTon.knurren();
       if (ab(PISTOLE_UMHAUEN)) fressTon.umhauen();
@@ -3039,12 +3049,13 @@ function zeichneHirtenCutscene() {
 }
 
 // ===== 🎬 Fress-Cutscene: Der Wolf erwischt dich auf dumme Art! =====
-const FRESS_ARTEN = ['banane', 'niesen', 'kitzeln', 'klavier', 'moebel', 'riesenmaul', 'nacht', 'pistole'];
+const FRESS_ARTEN = ['banane', 'niesen', 'kitzeln', 'klavier', 'moebel', 'riesenmaul', 'nacht', 'pistole', 'saeure'];   // 🐍 'saeure' nur beim Schlangenwolf
 // 😈 Die BRUTALEN (Wunsch von Tobias) kommen öfter dran als die lustigen
 const FRESS_BRUTAL = ['riesenmaul', 'nacht', 'pistole'];   // 🔫 Pistole: Idee von Tobias
 const FRESS_BRUTAL_CHANCE = 0.6;
-function fressArtWaehlen() {
-  return Math.random() < FRESS_BRUTAL_CHANCE ? zufall(FRESS_BRUTAL) : zufall(FRESS_ARTEN.filter(a => !FRESS_BRUTAL.includes(a)));
+function fressArtWaehlen(w) {
+  if (w && w.rolle === 'schlange') return 'saeure';   // 🐍 Der Schlangenwolf spuckt immer Säure!
+  return Math.random() < FRESS_BRUTAL_CHANCE ? zufall(FRESS_BRUTAL) : zufall(FRESS_ARTEN.filter(a => !FRESS_BRUTAL.includes(a) && a !== 'saeure'));
 }
 // 💥 Wann kracht es? Dann wackelt der Bildschirm, es blitzt rot und es KNIRSCHT
 const FRESS_AUFPRALL = { niesen: 1.3, kitzeln: 3.0, klavier: 2.3, moebel: 1.65, riesenmaul: 2.4, nacht: 2.4, pistole: 2.5 };
@@ -3053,6 +3064,10 @@ const FRESS_WOLLE = ['klavier', 'moebel', 'riesenmaul', 'nacht', 'pistole'];   /
 // Die Rote-Augen-Paare im Dunkeln (Zeit, x, y)
 const NACHT_AUGEN = [[0.6, 180, 330], [0.9, 820, 300], [1.2, 330, 440], [1.45, 760, 460], [1.7, 120, 470]];
 const fressTon = {
+  zischen(d = 1) { rauschen(d, 6000, 3000, 0.22); },   // 🐍 Tsssss!
+  ptui() { ton(500, 0, 0.12, 'square', 0.12, 180); rauschen(0.15, 2000, 800, 0.3); },
+  platsch() { rauschen(0.35, 900, 200, 0.5); ton(200, 0, 0.2, 'sine', 0.15, 80); },
+  klapper() { for (let i = 0; i < 4; i++) ton(900 + i * 120, i * 0.08, 0.05, 'square', 0.1, 600); },
   knurren() { ton(70, 0, 1.1, 'sawtooth', 0.14, 52); ton(95, 0.1, 0.9, 'square', 0.05, 70); },
   krunsch() { rauschen(0.45, 3500, 300, 0.7); ton(130, 0, 0.25, 'square', 0.28, 35); ton(70, 0.04, 0.4, 'sawtooth', 0.25, 25); },
   mampf() { rauschen(0.12, 1800, 500, 0.35); ton(110, 0, 0.1, 'square', 0.1, 70); },
@@ -3266,6 +3281,83 @@ function zeichneFressBand(t) {
   // (Clip bleibt an – wird am Ende von zeichneFressCutscene wieder aufgehoben)
 }
 
+// ----- 🐍 Säure (Schlangenwolf, so ähnlich wie die Viper bei Among Us): Spucken → Zischen → Auflösen in 3 Stufen → nur noch ein Knochen -----
+const SAEURE = { spuck: 1.3, treffer: 1.7, stufe2: 2.3, knochen: 2.9 };
+function zeichneKnochen(x, y, gr = 1, dreh = 0) {   // 🦴
+  ctx.save(); ctx.translate(x, y); ctx.rotate(dreh); ctx.scale(gr, gr);
+  ctx.fillStyle = '#f3ecd8'; ctx.strokeStyle = '#b9ad8f'; ctx.lineWidth = 2;
+  rundesRechteck(-22, -5, 44, 10, 5); ctx.fill(); ctx.stroke();
+  for (const sx of [-1, 1]) for (const sy of [-1, 1]) { ellipse(sx * 24, sy * 6, 8, 8); ctx.fill(); ctx.stroke(); }
+  ctx.fillStyle = '#f3ecd8'; ctx.fillRect(-20, -4, 40, 8);
+  ctx.restore();
+}
+function saeurePfuetze(x, y, b, seit) {   // Grüne, blubbernde Pfütze
+  ctx.fillStyle = 'rgba(80,220,90,0.8)'; ellipse(x, y, b, b * 0.28); ctx.fill();
+  ctx.fillStyle = 'rgba(190,255,150,0.7)'; ellipse(x - b * 0.2, y - 2, b * 0.45, b * 0.1); ctx.fill();
+  for (let i = 0; i < 6; i++) {   // Blubb-Blasen und Dampf
+    const p = (seit * 1.2 + i / 6) % 1;
+    ctx.fillStyle = `rgba(160,255,140,${0.9 * (1 - p)})`; ellipse(x - b * 0.7 + i * b * 0.28, y - p * 70, 4 + p * 6, 4 + p * 6); ctx.fill();
+  }
+}
+function zeichneSaeureSchaf(t, SX, SY, farbe, GR) {   // gibt true zurück, wenn das Schaf weg ist
+  if (t < SAEURE.treffer) {
+    const zittern = t > SAEURE.spuck ? Math.sin(t * 50) * 2 : 0;
+    zeichneSchafKoerper(SX + zittern, SY, farbe, -1, 0, false, GR, false, spieler.outfit);
+    if (t > 1.0) text('😨', SX + 40, SY - 85, 30, '#fff', 'center', false);
+    return false;
+  }
+  const s = t - SAEURE.treffer;
+  const gruen = farbe.length === 7 ? mischFarbe(farbe, '#7bd389', begrenzt(s / 0.5, 0, 0.8)) : '#7bd389';
+  saeurePfuetze(SX, SY + 18, 50 + Math.min(1, s / 1.2) * 60, s);
+  if (t < SAEURE.stufe2) {   // Stufe 1: ein bisschen aufgelöst – grüne Tropfen
+    zeichneSchafKoerper(SX + Math.sin(t * 40) * 3, SY, gruen, -1, 0, false, GR);
+    ctx.fillStyle = '#4ade80';
+    for (let i = 0; i < 6; i++) { const p = (s * 2 + i / 6) % 1; ellipse(SX - 40 + i * 16, SY - 20 + p * 40, 4, 6); ctx.fill(); }
+    text('ZISCH!', SX + 20, SY - 110, 34, '#9be89b');
+  } else if (t < SAEURE.knochen) {   // Stufe 2: ganz viel aufgelöst – das Schaf schmilzt zusammen
+    const k = (t - SAEURE.stufe2) / (SAEURE.knochen - SAEURE.stufe2);
+    ctx.save(); ctx.translate(SX, SY + 18); ctx.scale(1 + k * 0.4, 1 - k * 0.7); ctx.translate(-SX, -(SY + 18));
+    zeichneSchafKoerper(SX, SY, gruen, -1, 0, false, GR * (1 - k * 0.3));
+    ctx.restore();
+    ctx.fillStyle = 'rgba(40,120,50,0.8)'; for (let i = 0; i < 5; i++) { ellipse(SX - 30 + i * 15, SY - 5 + (i % 2) * 10, 5 + k * 4, 4 + k * 3); ctx.fill(); }   // Löcher
+    text('Tssssss ...', SX + 30, SY - 100, 26, '#9be89b');
+  } else {   // Stufe 3: Nur noch ein Knochen ... dann ist alles weg
+    const k = t - SAEURE.knochen;
+    ctx.globalAlpha = Math.max(0, 1 - Math.max(0, k - 1.8) / 0.8);
+    zeichneKnochen(SX, SY + 10 - Math.min(1, k * 4) * 6, 1.6, 0.25);
+    ctx.globalAlpha = 1;
+    if (k < 1.2) text('🦴 *klapper*', SX + 50, SY - 70, 22, '#f3ecd8');
+    return true;
+  }
+  return false;
+}
+function zeichneSaeureSpucke(t, wx, wy, SX, SY) {   // Der Schlangenwolf zischt ... und spuckt!
+  const mx = wx + 40, my = wy - 25;   // Maul
+  if (t > 0.9 && t < SAEURE.treffer) {   // Gift-Zunge und grünes Glühen
+    const g = ctx.createRadialGradient(mx, my, 2, mx, my, 40);
+    g.addColorStop(0, 'rgba(120,255,120,0.8)'); g.addColorStop(1, 'rgba(120,255,120,0)');
+    ctx.fillStyle = g; ellipse(mx, my, 40, 40); ctx.fill();
+    ctx.strokeStyle = '#ff4d6d'; ctx.lineWidth = 3; ctx.lineCap = 'round';
+    const zunge = 18 + Math.sin(t * 40) * 8;
+    ctx.beginPath(); ctx.moveTo(mx, my); ctx.lineTo(mx + zunge, my); ctx.lineTo(mx + zunge + 6, my - 5); ctx.moveTo(mx + zunge, my); ctx.lineTo(mx + zunge + 6, my + 5); ctx.stroke();
+    if (t < SAEURE.spuck) text('Tssssss ... 🐍', wx, wy - 110, 24, '#9be89b');
+  }
+  if (t > SAEURE.spuck && t < SAEURE.treffer) {   // Die Säure fliegt im Bogen
+    const k = (t - SAEURE.spuck) / (SAEURE.treffer - SAEURE.spuck);
+    const x = mx + (SX - mx) * k, y = my + (SY - 20 - my) * k - Math.sin(k * Math.PI) * 80;
+    ctx.fillStyle = '#4ade80'; ellipse(x, y, 14, 11); ctx.fill();
+    ctx.fillStyle = '#c8ffb0'; ellipse(x - 4, y - 3, 5, 4); ctx.fill();
+    for (let i = 1; i < 5; i++) { ctx.fillStyle = `rgba(74,222,128,${0.6 - i * 0.12})`; ellipse(x - (SX - mx) * 0.05 * i, y + i * 3, 9 - i, 7 - i); ctx.fill(); }
+    text('PTUI!', mx + 20, my - 50, 30, '#9be89b');
+  }
+  if (t > SAEURE.treffer && t < SAEURE.treffer + 0.5) {   // SPLATSCH!
+    const k = (t - SAEURE.treffer) / 0.5;
+    ctx.fillStyle = `rgba(74,222,128,${1 - k})`;
+    for (let i = 0; i < 10; i++) { const a = i / 10 * Math.PI * 2; ellipse(SX + Math.cos(a) * k * 90, SY - 20 + Math.sin(a) * k * 60, 8, 8); ctx.fill(); }
+    text('SPLATSCH!', SX, SY - 150, 40, '#4ade80');
+  }
+}
+
 function zeichneFressCutscene() {
   const c = cutscene, t = c.t, w = c.wolf, v = c.variante;
   zeichneFressBand(t);   // 🟥 Fester Hintergrund wie bei Among Us – alles passiert im roten Streifen
@@ -3421,6 +3513,8 @@ function zeichneFressCutscene() {
     } else schafWeg = true;
   } else if (v === 'pistole') {
     zeichnePistoleSchaf(t, SX, SY, farbe);
+  } else if (v === 'saeure') {
+    schafWeg = zeichneSaeureSchaf(t, SX, SY, farbe, GR);
   } else if (v === 'nacht') {
     if (t < 2.4) {
       const zittern = t > 1.0 ? Math.sin(t * 50) * (1 + (t - 1) * 2) : 0;
@@ -3466,6 +3560,7 @@ function zeichneFressCutscene() {
   if (v === 'riesenmaul') zeichneRiesenmaulSzene(t, SX, SY);
   if (v === 'pistole') zeichnePistoleSzene(t, wx, wy, SX, SY);
   if (v === 'nacht') zeichneNachtSzene(t, SX, SY, w);
+  if (v === 'saeure') zeichneSaeureSpucke(t, wx, wy, SX, SY);
   // Was der Wolf sagt oder macht
   if (v === 'banane' && t > 0.5 && t < 1.5) text('Hehe ... 😏', wx, wy - 105, 22, '#fff');
   if (v === 'niesen') {
@@ -3492,6 +3587,7 @@ function zeichneFressCutscene() {
   if (t > 3.5 && v === 'riesenmaul') text('BUÄRKS! 🤢 Lecker!', wx + 20, wy - 125, 26, '#9be89b');
   else if (t > 3.5 && v === 'nacht') text('Lecker ... 😈', SX - 60, SY - 110, 24, '#fff');
   else if (t > 3.5 && v === 'pistole') text('Erledigt. 😎', wx, wy - 105, 24, '#fff');
+  else if (t > 3.5 && v === 'saeure') text('Keine Spuren ... 🐍', wx, wy - 105, 24, '#9be89b');
   else if (t > 3.5) text(v === 'klavier' ? 'Ups! 🤭' : 'Hihi! 😋', wx, wy - 105, 24, '#fff');
 
   // ----- Du wirst ein Geist und schwebst nach oben -----
@@ -4593,7 +4689,9 @@ function update(dt) {
   // Schlangenwolf: Wolle löst sich auf
   for (const w of wolle) {
     if (w.aufloesen == null) continue;
+    const stufeVorher = saeureStufe(w);
     w.aufloesen -= dt;
+    if (saeureStufe(w) !== stufeVorher && w.aufloesen > 0 && dist(w, spieler) < sicht) fressTon.zischen(0.6);   // Tsss! Nächste Stufe
     if (Math.random() < 0.25) {   // Blubber-Blasen
       partikel.push({ x: w.x + (Math.random() - 0.5) * 40, y: w.y, vx: 0, vy: -30 - Math.random() * 30, t: 0.8, max: 0.8, farbe: zufall(['#9be89b', '#4ade80']), groesse: 3 + Math.random() * 3, g: 0 });
     }
@@ -4898,19 +4996,32 @@ function zeichneEffekt(e, pos) {
   }
 }
 
+// 🐍 Beim Schlangenwolf löst sich die Wolle in 3 Stufen auf (wie bei der Viper):
+// 1 = ein bisschen aufgelöst, 2 = ganz viel aufgelöst, 3 = nur noch ein Knochen 🦴 … dann ist alles weg.
+function saeureStufe(w) {
+  if (w.aufloesen == null) return 0;
+  const rest = w.aufloesen / w.aufloeseMax;
+  return rest > 0.66 ? 1 : rest > 0.33 ? 2 : 3;
+}
 function zeichneWolle(w) {
-  // Beim Schlangenwolf wird die Wolle immer kleiner und grünlich
-  const rest = w.aufloesen == null ? 1 : Math.max(0, w.aufloesen / w.aufloeseMax);
-  ctx.save();
-  ctx.translate(w.x, w.y); ctx.scale(0.3 + rest * 0.7, 0.3 + rest * 0.7); ctx.translate(-w.x, -w.y);
-  ctx.globalAlpha = 0.4 + rest * 0.6;
-  zeichneWollHaufen(w);
-  if (w.aufloesen != null) {
-    ctx.fillStyle = `rgba(74,222,128,${0.5 * (1 - rest)})`;
-    ellipse(w.x, w.y + 3, 30, 14); ctx.fill();
-  }
-  ctx.restore();
-  if (w.aufloesen != null) text(`🐍 ${Math.ceil(w.aufloesen)}`, w.x, w.y + 30, 13, '#9be89b');
+  const stufe = saeureStufe(w);
+  if (stufe === 0) { zeichneWollHaufen(w); return; }
+  const rest = Math.max(0, w.aufloesen / w.aufloeseMax);
+  // Grüne Säure-Pfütze wird immer größer
+  ctx.fillStyle = 'rgba(74,222,128,0.55)'; ellipse(w.x, w.y + 5, 24 + (1 - rest) * 16, 9 + (1 - rest) * 5); ctx.fill();
+  if (stufe < 3) {
+    const gr = stufe === 1 ? 0.85 : 0.55;
+    ctx.save();
+    ctx.translate(w.x, w.y + 6); ctx.scale(gr * (stufe === 2 ? 1.25 : 1), gr * (stufe === 2 ? 0.6 : 1)); ctx.translate(-w.x, -(w.y + 6));
+    ctx.globalAlpha = stufe === 1 ? 0.9 : 0.75;
+    zeichneWollHaufen(w);
+    ctx.restore();
+    ctx.fillStyle = 'rgba(40,140,60,0.7)';   // Grüne Löcher in der Wolle
+    for (let i = 0; i < stufe * 2; i++) { ellipse(w.x - 10 + i * 7, w.y - 2 + (i % 2) * 6, 3 + stufe, 2 + stufe); ctx.fill(); }
+  } else zeichneKnochen(w.x, w.y, 0.7, 0.3);
+  ctx.fillStyle = 'rgba(190,255,150,0.8)';   // Blubb
+  for (let i = 0; i < 3; i++) { const p = (zeit * 1.4 + i / 3) % 1; ellipse(w.x - 12 + i * 12, w.y - p * 22, 2 + p * 3, 2 + p * 3); ctx.fill(); }
+  text(`🐍 ${['', '1/3', '2/3', '🦴'][stufe]} · ${Math.ceil(w.aufloesen)}`, w.x, w.y + 30, 13, '#9be89b');
 }
 
 function zeichneWollHaufen(w) {
@@ -7133,15 +7244,28 @@ function d3WolleZeigen() {   // Wollhaufen (da wurde jemand gefressen ...)
   while (D3.wolle.length < wolle.length) {
     const g = new T.Group();
     for (let k = 0; k < 7; k++) d3Teil(g, new T.SphereGeometry(0.18 + Math.random() * 0.1, 8, 6), new T.MeshLambertMaterial({ color: '#ffffff' }), (Math.random() - 0.5) * 0.8, 0.1, (Math.random() - 0.5) * 0.6);
+    // 🐍 Für den Schlangenwolf: grüne Pfütze und ein Knochen (erst unsichtbar)
+    const pf = d3Teil(g, new T.CircleGeometry(0.7, 16), new T.MeshBasicMaterial({ color: '#4ade80', transparent: true, opacity: 0.7 }), 0, 0.02, 0); pf.rotation.x = -Math.PI / 2; pf.userData.pfuetze = true; pf.visible = false;
+    const kn = new T.Group(); kn.userData.knochen = true; kn.visible = false; kn.position.y = 0.08; kn.rotation.y = 0.5; g.add(kn);
+    const bein = new T.MeshLambertMaterial({ color: '#f3ecd8' });
+    d3Teil(kn, new T.CylinderGeometry(0.05, 0.05, 0.6, 8), bein, 0, 0, 0).rotation.z = Math.PI / 2;
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) d3Teil(kn, new T.SphereGeometry(0.08, 8, 6), bein, sx * 0.3, 0, sz * 0.06);
     D3.szene.add(g); D3.wolle.push(g);
   }
   D3.wolle.forEach((g, k) => {
     const w = wolle[k];
     g.visible = !!w;
     if (!w) return;
-    const rest = w.aufloesen == null ? 1 : Math.max(0.05, w.aufloesen / w.aufloeseMax);
-    const [x, , z] = d3Pos(w.x, w.y); g.position.set(x, 0, z); g.scale.setScalar(0.4 + rest * 0.6);
-    g.children.forEach(c => c.material.color.set(w.aufloesen != null ? '#c8f5c8' : w.opfer ? w.opfer.farbe : '#ffffff'));
+    const stufe = saeureStufe(w);
+    const [x, , z] = d3Pos(w.x, w.y); g.position.set(x, 0, z);
+    g.scale.set(stufe === 2 ? 0.8 : stufe === 1 ? 0.85 : 1, stufe === 2 ? 0.45 : stufe === 1 ? 0.85 : 1, stufe === 2 ? 0.8 : stufe === 1 ? 0.85 : 1);
+    if (stufe === 3) g.scale.setScalar(1);
+    g.children.forEach(c => {
+      if (c.userData.knochen) { c.visible = stufe === 3; return; }
+      if (c.userData.pfuetze) { c.visible = stufe > 0; return; }
+      c.visible = stufe !== 3;
+      c.material.color.set(stufe ? (stufe === 1 ? '#bff0b0' : '#8fe08a') : w.opfer ? w.opfer.farbe : '#ffffff');
+    });
   });
 }
 
@@ -7530,7 +7654,7 @@ function mpAlleTeleportieren() {
   for (const g of mp.andere.values()) if (g.schaf) mpSendeAn(g, { t: 'teleport', x: Math.round(g.schaf.x), y: Math.round(g.schaf.y) });
 }
 function mpGefressen(opfer, w) {
-  mpSendeAn(mpGastVon(opfer), { t: 'gefressen', wolf: schafe.indexOf(w), variante: fressArtWaehlen() });
+  mpSendeAn(mpGastVon(opfer), { t: 'gefressen', wolf: schafe.indexOf(w), variante: fressArtWaehlen(w) });
 }
 // Herden-Treffen: jedem Gast seine eigene Sicht schicken
 function mpTreffenGestartet(melder, fund) {
@@ -7748,7 +7872,7 @@ function mpVomHost(d) {
       spieler.lebt = false;
       spieler.beweisBereit = spieler.rolle === 'beweiser' && !jagdZ;   // 📦 Gleich fliegst du als Geist los
       zustand = 'cutscene';
-      cutscene = { t: 0, art: 'gefressen', wolf: schafe[d.wolf] || spieler, variante: FRESS_ARTEN.includes(d.variante) ? d.variante : fressArtWaehlen() };
+      cutscene = { t: 0, art: 'gefressen', wolf: schafe[d.wolf] || spieler, variante: FRESS_ARTEN.includes(d.variante) ? d.variante : fressArtWaehlen(schafe[d.wolf]) };
       break;
     case 'beweis': if (schafe[d.s] && ORTE[d.nr]) beweisZeigen(schafe[d.s], d.nr); break;   // ✨
     case 'geschenk':   // 📦 Ein Geist schickt DIR heimlich etwas
