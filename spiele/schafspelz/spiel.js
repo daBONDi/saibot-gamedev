@@ -127,6 +127,7 @@ const SCHLACHT_FENSTER = { x: 170, y: 125, w: 620, h: 300 };  // Hier sucht man 
 const SCHLACHT_ZEIGEN = 1.5;   // Nach so vielen Sekunden sieht man: richtig oder falsch?
 const SCHLACHT_DAUER = 3.3;    // So lange dauert die ganze Show
 const SCHLACHT_BOT_RATEN = 0.12;   // So oft rät ein Computer-Schlachter einfach mal drauflos (meistens falsch!)
+const SCHLACHT_BOT_KENNT = 0.4;   // So oft nutzt er es aus, wenn sich ein Schaf verraten hat (z. B. Ziege, Spürnase, Schäfer)
 let schlachtWahl = null;       // null = aus · {} = Schaf aussuchen · { wer } = Rolle aussuchen
 // 🤥 Lügenbaron: erzählt beim Herden-Treffen eine Lüge über ein Schaf
 const LUEGE_GLAUBEN = 0.4;      // So oft glaubt ein Bot-Schaf die Lüge (0.4 = 4 von 10)
@@ -2277,7 +2278,7 @@ function schlachtBotPlanen(t) {
     const ziele = t.lebende.filter(o => !o.istWolf && o.lebt);
     const bekannt = ziele.filter(o => o.verraten && rollen.includes(o.rolle));   // Hat sich verraten!
     let wer = null, rolle = null;
-    if (bekannt.length && Math.random() < 0.8) { wer = zufall(bekannt); rolle = wer.rolle; }
+    if (bekannt.length && Math.random() < SCHLACHT_BOT_KENNT) { wer = zufall(bekannt); rolle = wer.rolle; }
     else if (ziele.length && Math.random() < SCHLACHT_BOT_RATEN) {   // Einfach mal raten ... (gefährlich!)
       const petzen = t.anklaeger.filter(a => a.lebt && a.verdacht && a.verdacht.wer.istWolf);   // Am liebsten den, der uns verpetzt
       wer = petzen.length && Math.random() < 0.6 ? zufall(petzen) : zufall(ziele);
@@ -5849,17 +5850,17 @@ function zeichneRollenMenue() {
   const sr = summe([...SCHAF_ROLLEN, 'ziege']), wr = summe(WOLF_ROLLEN);
   const y0 = 112 + 6 * ROLLEN_ZEILE + 14;   // (unter den 6 Wolf-Rollen)
   ctx.fillStyle = 'rgba(0,0,0,0.25)';
-  rundesRechteck(495, y0, 440, 500 - y0, 12); ctx.fill();
+  rundesRechteck(495, y0, 440, 508 - y0, 12); ctx.fill();
   const zeile = (t, y, f) => text(t, 510, y, 13, f, 'left', false);
-  zeile(`🐑 ${eigene.schafe} Schafe – ${sr} Schaf-Rollen`, y0 + 16, '#9be89b');
-  zeile(sr > eigene.schafe ? '   Mehr Rollen als Schafe: Es wird ausgelost!' : `   ${eigene.schafe - sr} ${eigene.schafe - sr === 1 ? 'ist ein normales Schaf' : 'sind normale Schafe'}`, y0 + 32, '#ddd');
-  zeile(`🐺 ${eigene.woelfe} ${eigene.woelfe === 1 ? 'Wolf' : 'Wölfe'} – ${wr} Wolf-Rollen`, y0 + 52, '#ff9a9a');
-  zeile(wr > eigene.woelfe ? '   Mehr Rollen als Wölfe: Es wird ausgelost!' : `   ${eigene.woelfe - wr} ${eigene.woelfe - wr === 1 ? 'ist ein normaler Wolf' : 'sind normale Wölfe'}`, y0 + 68, '#ddd');
+  zeile(`🐑 ${eigene.schafe} Schafe – ${sr} Schaf-Rollen`, y0 + 14, '#9be89b');
+  zeile(sr > eigene.schafe ? '   Mehr Rollen als Schafe: Es wird ausgelost!' : `   ${eigene.schafe - sr} ${eigene.schafe - sr === 1 ? 'ist ein normales Schaf' : 'sind normale Schafe'}`, y0 + 28, '#ddd');
+  zeile(`🐺 ${eigene.woelfe} ${eigene.woelfe === 1 ? 'Wolf' : 'Wölfe'} – ${wr} Wolf-Rollen`, y0 + 44, '#ff9a9a');
+  zeile(wr > eigene.woelfe ? '   Mehr Rollen als Wölfe: Es wird ausgelost!' : `   ${eigene.woelfe - wr} ${eigene.woelfe - wr === 1 ? 'ist ein normaler Wolf' : 'sind normale Wölfe'}`, y0 + 58, '#ddd');
   if (rollenInfo) {
     const rolle = ROLLEN[rollenInfo];
-    text(`${rolle.emoji} ${rolle.name}:`, 510, y0 + 92, 14, '#ffd166', 'left', false);
-    umbrechen(rolle.text, 510, y0 + 108, 410, 17, 13, '#fff');
-  } else text(touchModus ? 'Tippe auf eine Rolle, dann siehst du hier, was sie kann.' : 'Zeig mit der Maus auf eine Rolle, dann siehst du hier, was sie kann.', 510, y0 + 92, 12, '#c9c3ff', 'left', false);
+    text(`${rolle.emoji} ${rolle.name}:`, 510, y0 + 78, 14, '#ffd166', 'left', false);
+    umbrechen(rolle.text, 510, y0 + 93, 410, 15, 13, '#fff');
+  } else text(touchModus ? 'Tippe auf eine Rolle, dann siehst du hier, was sie kann.' : 'Zeig mit der Maus auf eine Rolle, dann siehst du hier, was sie kann.', 510, y0 + 78, 12, '#c9c3ff', 'left', false);
   zeichneKnopf(STANDARD_KNOPF, '↺ Standard', '#c9c3ff');
   zeichneKnopf(ZURUECK_KNOPF, '◀ Fertig', '#c9c3ff');
   zeichneKnopf(STARTEN_KNOPF, '▶ Starten!', '#4ade80');
