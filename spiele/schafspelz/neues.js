@@ -11,14 +11,14 @@ const NEUIGKEITEN = [
   { v: 33, emoji: '🌋', titel: 'Neue Karte: Vulkaninsel',       text: 'Lava rundherum, Höhlen statt Gruben – wer rausfliegt, versinkt in der Lava!' },
   { v: 32, emoji: '🎬', titel: 'Neue Fress-Animationen',        text: 'Riesenmaul, Nacht-Angriff und Umhauen – mit rotem Hintergrund.' },
   { v: 29, emoji: '🛍️', titel: 'Shop & Erfolge',                text: 'Sammle Wolltaler: Hüte, Brillen und Haustiere zum Streicheln!' },
-  { v: 27, emoji: '🔪', titel: 'Neue Rolle: Schlachter',   text: 'Wolf-Rolle: Rate beim Treffen eine Rolle. Richtig? HAPS!', video: 'schlachter' },
-  { v: 26, emoji: '🤠', titel: 'Neue Rolle: Lassoschaf',  text: 'Schaf-Rolle: Angel Rausgeworfene mit dem Lasso zurück!', video: 'lasso' },
+  { v: 27, emoji: '🔪', titel: 'Neue Rolle: Schlachter',   text: 'Wolf-Rolle: Rate beim Treffen eine Rolle. Richtig? HAPS!', video: 'schlachter', trailer: 'schlachterTrailer' },
+  { v: 26, emoji: '🤠', titel: 'Neue Rolle: Lassoschaf',  text: 'Schaf-Rolle: Angel Rausgeworfene mit dem Lasso zurück!', video: 'lasso', trailer: 'lassoTrailer' },
   { v: 24, emoji: '🌀', titel: 'Neue Sabotage: Wolfsfluch',     text: 'Keine Glocke, keine Rollen – bis einer den Fluch an der Glocke bricht.' },
   { v: 21, emoji: '🎭', titel: 'Rollen bearbeiten',             text: 'Bei „Eigenes Spiel“: Stell ein, wie oft jede Rolle vorkommt.' },
-  { v: 20, emoji: '📦', titel: 'Neue Rolle: Beweiser',    text: 'Schaf-Rolle: Gefressen? Als Geist schickst du einen Beweis.', video: 'beweiser' },
-  { v: 17, emoji: '🤥', titel: 'Neue Rolle: Lügenbaron',   text: 'Wolf-Rolle: Lüg beim Treffen und schwärze ein Schaf an!', video: 'luegner' },
+  { v: 20, emoji: '📦', titel: 'Neue Rolle: Beweiser',    text: 'Schaf-Rolle: Gefressen? Als Geist schickst du einen Beweis.', video: 'beweiser', trailer: 'beweiserTrailer' },
+  { v: 17, emoji: '🤥', titel: 'Neue Rolle: Lügenbaron',   text: 'Wolf-Rolle: Lüg beim Treffen und schwärze ein Schaf an!', video: 'luegner', trailer: 'luegnerTrailer' },
   { v: 13, emoji: '✨', titel: 'Beweis-Aufgaben',               text: 'Manche Aufgaben leuchten – dann wissen alle: echtes Schaf!' },
-  { v: 12, emoji: '🪛', titel: 'Neue Rolle: Mäh-negeur',  text: 'Schaf-Rolle: Du darfst durch die Gruben – wie ein Wolf!', video: 'maehneur' },
+  { v: 12, emoji: '🪛', titel: 'Neue Rolle: Mäh-negeur',  text: 'Schaf-Rolle: Du darfst durch die Gruben – wie ein Wolf!', video: 'maehneur', trailer: 'maehneurTrailer' },
   { v: 10, emoji: '🚀', titel: 'Neue Karte: Spaceship Mäh',     text: 'Gänge, Räume, Schächte – und raus durch die Luftschleuse!' },
 ];
 const NEUES_VERSION = NEUIGKEITEN[0].v;
@@ -32,15 +32,25 @@ try { neuesGesehen = Number(localStorage.getItem('schafspelz-neues')) || 0; } ca
 let neuesVideo = null;   // { art, t0, vorher } = Dieses Video läuft gerade
 
 function neuesOeffnen() {
-  zustand = 'neues'; neuesVideo = null; sound.klack();
+  zustand = 'neues'; neuesVideo = null; neuesSeite = 0; sound.klack();
   neuesVorher = neuesGesehen;   // (Alles danach bekommt einen gelben Rand)
   neuesGesehen = NEUES_VERSION;
   try { localStorage.setItem('schafspelz-neues', String(NEUES_VERSION)); } catch (e) { /* egal */ }
 }
-function neuesKarten() {   // Wo steht welche Neuigkeit? (2 Spalten)
-  return NEUIGKEITEN.slice(0, 12).map((n, i) => {   // (Es passen 12 auf den Bildschirm – die neuesten)
+const NEUES_PRO_SEITE = 12;
+let neuesSeite = 0;
+const NEUES_VOR = { x: 600, y: 544, w: 60, h: 44 }, NEUES_ZURUECK_SEITE = { x: 300, y: 544, w: 60, h: 44 };
+function neuesSeiten() { return Math.ceil(NEUIGKEITEN.length / NEUES_PRO_SEITE); }
+function trailerVon(n) { return n.trailer || (n.video && VIDEOS[n.video] && VIDEOS[n.video].trailer ? n.video : null); }
+function erklaerVideoVon(n) { return n.video && VIDEOS[n.video] && !VIDEOS[n.video].trailer ? n.video : null; }
+function neuesKarten() {   // Wo steht welche Neuigkeit? (2 Spalten, 12 pro Seite)
+  return NEUIGKEITEN.slice(neuesSeite * NEUES_PRO_SEITE, (neuesSeite + 1) * NEUES_PRO_SEITE).map((n, i) => {
     const x = i % 2 ? 490 : 30, y = 74 + Math.floor(i / 2) * 76;
-    return { n, x, y, w: 440, h: 68, video: n.video ? { x: x + 440 - 100, y: y + 15, w: 88, h: 38 } : null };
+    const video = erklaerVideoVon(n), trailer = trailerVon(n), beide = video && trailer;
+    const knopf = (dy, h) => ({ x: x + 440 - 104, y: y + dy, w: 94, h });
+    return { n, x, y, w: 440, h: 68,
+      video: video ? (beide ? knopf(5, 27) : knopf(15, 38)) : null,
+      trailer: trailer ? (beide ? knopf(36, 27) : knopf(15, 38)) : null };
   });
 }
 function zeichneNeuesKnopf() {   // (wird vom Titelbild aufgerufen)
@@ -62,17 +72,23 @@ function zeichneNeues() {
   text('📰 Was ist neu?', W / 2, 36, 32, '#ffd166');
   for (const k of neuesKarten()) {
     const hover = imRechteck(maus, k);
-    ctx.fillStyle = hover && k.video ? 'rgba(255,255,255,0.2)' : 'rgba(255,255,255,0.1)';
+    ctx.fillStyle = hover && (k.video || k.trailer) ? 'rgba(255,255,255,0.2)' : 'rgba(255,255,255,0.1)';
     rundesRechteck(k.x, k.y, k.w, k.h, 12); ctx.fill();
     if (k.n.v > neuesGesehenAlt()) { ctx.strokeStyle = '#ffd166'; ctx.lineWidth = 2; rundesRechteck(k.x, k.y, k.w, k.h, 12); ctx.stroke(); }
     text(k.n.emoji, k.x + 32, k.y + k.h / 2, 30, '#fff', 'center', false);
     text(k.n.titel, k.x + 62, k.y + 20, 16, '#fff', 'left', false);
-    umbrechen(k.n.text, k.x + 62, k.y + 34, k.video ? 260 : 360, 15, 13, '#cfd3ff');
-    if (k.video) {
-      ctx.fillStyle = imRechteck(maus, k.video) ? '#fff' : '#4ade80';
-      rundesRechteck(k.video.x, k.video.y, k.video.w, k.video.h, 10); ctx.fill();
-      text(VIDEOS[k.n.video].trailer ? '🎬 Trailer' : '▶ Video', k.video.x + k.video.w / 2, k.video.y + k.video.h / 2, 16, '#1b1f3a', 'center', false);
+    umbrechen(k.n.text, k.x + 62, k.y + 34, k.video || k.trailer ? 260 : 360, 15, 13, '#cfd3ff');
+    for (const [r, satz, farbe] of [[k.video, '▶ Video', '#4ade80'], [k.trailer, '🎬 Trailer', '#ff9f43']]) {
+      if (!r) continue;
+      ctx.fillStyle = imRechteck(maus, r) ? '#fff' : farbe;
+      rundesRechteck(r.x, r.y, r.w, r.h, 9); ctx.fill();
+      text(satz, r.x + r.w / 2, r.y + r.h / 2, r.h < 30 ? 13 : 15, '#1b1f3a', 'center', false);
     }
+  }
+  if (neuesSeiten() > 1) {   // Blättern
+    if (neuesSeite > 0) zeichneKnopf(NEUES_ZURUECK_SEITE, '◀', '#c9a0ff');
+    if (neuesSeite < neuesSeiten() - 1) zeichneKnopf(NEUES_VOR, '▶', '#c9a0ff');
+    text(`Seite ${neuesSeite + 1}/${neuesSeiten()}`, 720, 566, 14, '#cfd3ff', 'center', false);
   }
   zeichneKnopf(NEUES_ZURUECK, '◀ Zurück', '#ffd166');
 }
@@ -87,7 +103,12 @@ function klickNeues(p) {
     return;
   }
   if (imRechteck(p, NEUES_ZURUECK)) { zustand = 'titel'; sound.klack(); return; }
-  for (const k of neuesKarten()) if (k.n.video && imRechteck(p, k)) { if (VIDEOS[k.n.video].trailer) trailerStarten(k.n.video, 'neues'); else videoStarten(k.n.video); return; }
+  if (neuesSeiten() > 1 && neuesSeite > 0 && imRechteck(p, NEUES_ZURUECK_SEITE)) { neuesSeite--; sound.klack(); return; }
+  if (neuesSeiten() > 1 && neuesSeite < neuesSeiten() - 1 && imRechteck(p, NEUES_VOR)) { neuesSeite++; sound.klack(); return; }
+  for (const k of neuesKarten()) {
+    if (k.trailer && imRechteck(p, k.trailer)) { trailerStarten(trailerVon(k.n), 'neues'); return; }
+    if (k.video && imRechteck(p, k.video)) { videoStarten(erklaerVideoVon(k.n)); return; }
+  }
 }
 function neuesTaste(k) {
   if (neuesVideo && VIDEOS[neuesVideo.art].trailer) {
@@ -524,8 +545,8 @@ try { trailerGesehen = JSON.parse(localStorage.getItem('schafspelz-trailer') || 
 // (Pro Besuch höchstens einer, damit man nicht 5 Trailer hintereinander schauen muss.)
 let trailerSchonAutomatisch = false;
 function naechsterNeuerTrailer() {
-  const n = NEUIGKEITEN.find(n => n.video && VIDEOS[n.video] && VIDEOS[n.video].trailer && !trailerGesehen.includes(n.video));
-  return n ? n.video : null;
+  const n = NEUIGKEITEN.find(n => trailerVon(n) && !trailerGesehen.includes(trailerVon(n)));
+  return n ? trailerVon(n) : null;
 }
 function trailerStarten(art, zurueck) {
   zustand = 'neues';
@@ -697,5 +718,357 @@ VIDEOS.schlange = {
       if (s > 0.9) trailerTitel('Neue Wolf-Rolle', 335, s - 0.9, 24, '#fff');
       if (s > 1.6) trailerTitel('Jetzt in 🐺 Wolf im Schafspelz 🐑', 385, s - 1.6, 26, '#ffd166');
     } },
+  ],
+};
+
+// ===== 🎬 Noch mehr Trailer! (Reihenfolge von Tobias: Schlachter, Lassoschaf, Beweiser, Lügenbaron, Mäh-negeur) =====
+// --- Bausteine für alle Trailer ---
+const TSCHING = () => { ton(2600, 0, 0.5, 'sine', 0.12, 2400); ton(3900, 0.02, 0.35, 'sine', 0.06); };   // Messer blitzt
+const TICK = () => ton(1400, 0, 0.03, 'square', 0.08);
+const WUSCH = () => rauschen(0.5, 600, 3500, 0.3);
+const BUMMS = z => [z, () => BUMM()];
+const TRAILER_FINALE = (grund) => () => { BUMM(); ton(grund, 0.05, 2.5, 'sawtooth', 0.09); ton(grund * 1.5, 0.05, 2.5, 'sawtooth', 0.07); ton(grund * 2, 0.05, 2.5, 'sawtooth', 0.06); ton(grund * 3, 0.4, 2.2, 'square', 0.035); };
+function melodie(start, noten, dauer = 0.25, klang = 'square', laut = 0.06) {   // [[zeit, fn], ...] für eine kleine Melodie (0 = Pause)
+  return noten.map((h, i) => [start + i * dauer, () => { if (h) ton(h, 0, dauer * 0.9, klang, laut); }]);
+}
+function trRaum(oben, unten) {
+  const g = ctx.createLinearGradient(0, 0, 0, H);
+  g.addColorStop(0, oben); g.addColorStop(1, unten); ctx.fillStyle = g; ctx.fillRect(-300, -300, W + 600, H + 600);
+}
+function trSchwarz(satz, dauer = 3.2, farbe = '#ddd') {   // Szene: schwarz mit Text
+  return { dauer, malen(s) { trailerTitel(satz, 290, s, 28, farbe); } };
+}
+function trLogo(titel, farbe, unter) {   // Szene: großes Logo mit Glühen
+  return { dauer: 4.5, malen(s) {
+    const g = ctx.createRadialGradient(W / 2, 300, 10, W / 2, 300, 520);
+    g.addColorStop(0, mischFarbe(farbe, '#000000', 0.7)); g.addColorStop(1, '#000'); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+    if (s < 0.3) { ctx.fillStyle = `rgba(255,255,255,${0.8 * (1 - s / 0.3)})`; ctx.fillRect(0, 0, W, H); }
+    const k = Math.min(1, s / 0.3), gr = 1 + (1 - k) * 2;
+    ctx.save(); ctx.translate(W / 2, 260); ctx.scale(gr, gr); ctx.globalAlpha = k;
+    ctx.shadowColor = farbe; ctx.shadowBlur = 30;
+    text(titel, 0, 0, titel.length > 18 ? 54 : 62, farbe);
+    ctx.restore();
+    if (s > 0.9) trailerTitel(unter, 335, s - 0.9, 24, '#fff');
+    if (s > 1.6) trailerTitel('Jetzt in 🐺 Wolf im Schafspelz 🐑', 385, s - 1.6, 26, '#ffd166');
+  } };
+}
+function trSchaf(x, y, farbe, gr, richtung = 1, laeuft = false, geist = false) { zeichneSchafKoerper(x, y, farbe, richtung, zeit * 12, laeuft, gr, geist); }
+function trHut(x, y, gr, art) {   // 🤠 Cowboyhut / 🎩 Zylinder / ⛑️ Bauhelm
+  ctx.save(); ctx.translate(x, y); ctx.scale(gr, gr);
+  if (art === 'cowboy') {
+    ctx.fillStyle = '#8a5a2b'; ellipse(0, 0, 30, 7); ctx.fill();
+    rundesRechteck(-15, -20, 30, 21, 8); ctx.fill();
+    ctx.fillStyle = '#5e3c1c'; ctx.fillRect(-15, -6, 30, 4);
+  } else if (art === 'zylinder') {
+    ctx.fillStyle = '#1b1b24'; ellipse(0, 0, 22, 5); ctx.fill(); ctx.fillRect(-13, -30, 26, 30);
+    ctx.fillStyle = '#c0392b'; ctx.fillRect(-13, -8, 26, 5);
+  } else {
+    ctx.fillStyle = '#f1c40f'; ctx.beginPath(); ctx.arc(0, 0, 17, Math.PI, 0); ctx.fill(); ctx.fillRect(-22, -2, 44, 5);
+    ctx.fillStyle = '#d4a20b'; ctx.fillRect(-3, -17, 6, 15);
+  }
+  ctx.restore();
+}
+function trKopf(x, y, gr, richtung = 1) { return { x: x + 21 * gr * richtung, y: y - 14 * gr }; }   // Wo ungefähr der Kopf ist (für Hüte)
+
+// ----- 🔪 DER SCHLACHTER -----
+VIDEOS.schlachterTrailer = {
+  titel: '🔪 Der Schlachter – Trailer', trailer: true,
+  musik: [
+    [0.1, () => DROHN(6.5)], BUMMS(3.2),
+    ...[3.6, 4.4, 5.2, 5.9, 6.5].map(z => [z, HERZ]),
+    [7.0, () => DROHN(4)], [7.6, TSCHING], [8.6, () => fressTon.knurren()],
+    ...Array.from({ length: 22 }, (_, i) => [10.0 + 2.6 * Math.pow(i / 22, 1.6), TICK]),   // Das Glücksrad tickt immer langsamer
+    [13.0, () => BUMM()],
+    [13.4, () => { sound.fanfare(); }], [14.3, () => { sound.haps(); fressTon.krunsch(); }],
+    [15.9, () => sound.fehler()], [16.8, () => { sound.haps(); fressTon.krunsch(); }],
+    [18.3, TRAILER_FINALE(98)], [18.5, TSCHING],
+  ],
+  szenen: [
+    trSchwarz('Beim Herden-Treffen hat jeder ein Geheimnis ...'),
+    { dauer: 3.8, untertitel: 'Wer ist wer?', malen(s) {   // Die Karten, Kamera fährt drüber
+      trRaum('#1a0f0a', '#2e1c12');
+      ctx.save(); trailerKamera(s, 3.8, 1.15, 1.25, W / 2, 300, -120);
+      const namen = ['Lotte', 'Bolle', 'Wolke', 'Krümel', 'Flocke', 'Muffin'], farben = ['#ff9ecf', '#8fd3ff', '#ffe066', '#9be89b', '#ffb36b', '#7fe0d0'];
+      namen.forEach((n, i) => {
+        const x = 60 + i * 160, y = 200;
+        ctx.fillStyle = '#f4e9d8'; rundesRechteck(x, y, 140, 170, 14); ctx.fill();
+        text(n, x + 70, y + 24, 18, '#1b1f3a', 'center', false);
+        trSchaf(x + 70, y + 110, farben[i], 1.1);
+        text('?', x + 70, y + 58, 34 + Math.sin(zeit * 4 + i) * 3, '#c0392b', 'center', false);
+      });
+      ctx.restore();
+      const g = ctx.createRadialGradient(W / 2, 300, 100, W / 2, 300, 520); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,0.8)'); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+    } },
+    { dauer: 3.0, untertitel: 'Aber EINER ... rät.', malen(s) {   // Rote Augen und ein Messer
+      trRaum('#000', '#120404');
+      ctx.save(); trailerKamera(s, 3, 1.0, 1.3, W / 2, 280);
+      ctx.save(); ctx.shadowColor = '#ff2a2a'; ctx.shadowBlur = 30; ctx.fillStyle = '#ff2a2a';
+      const auf = Math.min(1, s / 0.4);
+      for (const x of [410, 550]) { ctx.beginPath(); ctx.ellipse(x, 280, 30, 12 * auf, 0, 0, Math.PI * 2); ctx.fill(); }
+      ctx.restore();
+      if (s > 0.6) {   // Das Messer blitzt
+        text('🔪', 480, 400, 70, '#fff', 'center', false);
+        const b = (s - 0.6) * 3; if (b < 1) { ctx.fillStyle = `rgba(255,255,255,${1 - b})`; ctx.save(); ctx.translate(500, 380); ctx.rotate(0.8); ctx.fillRect(-60 * b, -3, 120 * b, 6); ctx.restore(); }
+      }
+      ctx.restore();
+    } },
+    { dauer: 3.4, untertitel: 'Bolle ist ... der ...?', malen(s) {   // Das Rollen-Glücksrad
+      trRaum('#140808', '#2a0d0d');
+      const rollen = ['👃', '💨', '🛡️', '🔧', '🤠', '🪛'], n = rollen.length;
+      const k = Math.min(1, s / 2.9), e = 1 - Math.pow(1 - k, 3);
+      const ziel = 2;   // 🛡️
+      const winkel = e * (Math.PI * 2 * 4 + ((n - ziel) / n) * Math.PI * 2) - Math.PI / 2 - Math.PI / n;
+      ctx.save(); ctx.translate(W / 2, 320);
+      for (let i = 0; i < n; i++) {
+        ctx.fillStyle = i % 2 ? '#7b1f1f' : '#a52a2a';
+        ctx.beginPath(); ctx.moveTo(0, 0); ctx.arc(0, 0, 190, winkel + i * Math.PI * 2 / n, winkel + (i + 1) * Math.PI * 2 / n); ctx.fill();
+        const m = winkel + (i + 0.5) * Math.PI * 2 / n;
+        text(rollen[i], Math.cos(m) * 125, Math.sin(m) * 125, 44, '#fff', 'center', false);
+      }
+      ctx.fillStyle = '#ffd166'; ellipse(0, 0, 28, 28); ctx.fill();
+      ctx.restore();
+      ctx.fillStyle = '#ffd166'; dreieck(W / 2 - 20, 105, W / 2 + 20, 105, W / 2, 140);   // Zeiger
+    } },
+    { dauer: 2.6, harterSchnitt: true, untertitel: 'Richtig? HAPS!', malen(s) {
+      trRaum('#04140a', '#0a2a14');
+      text('✔ RICHTIG!', W / 2, 150, 60 * (1 + Math.max(0, 0.25 - s) * 2), '#4ade80');
+      if (s < 1.1) trSchaf(W / 2, 400, '#8fd3ff', 2.2);
+      if (s > 0.7 && s < 1.7) zeichneMaul(W / 2, 380, 320, 280, Math.min(1, (s - 0.7) / 0.25));
+      if (s > 1.1) text('👻', W / 2, 380, 90, '#fff', 'center', false);
+    } },
+    { dauer: 2.8, harterSchnitt: true, untertitel: 'Falsch? Dann frisst er ... SICH SELBST.', malen(s) {
+      trRaum('#1a0404', '#300808');
+      text('✖ FALSCH!', W / 2, 150, 60 * (1 + Math.max(0, 0.25 - s) * 2), '#ff4d4d');
+      if (s < 1.6) { trSchaf(W / 2, 400, '#c9a0ff', 2.2); text('🔪', W / 2 + 90, 360, 50, '#fff', 'center', false); if (s > 0.5) text('Ups ... 😳', W / 2, 290, 28, '#fff'); }
+      if (s > 1.2 && s < 2.2) zeichneMaul(W / 2, 380, 320, 280, Math.min(1, (s - 1.2) / 0.25));
+      if (s > 1.6) text('👻', W / 2, 380, 90, '#fff', 'center', false);
+    } },
+    trLogo('🔪 DER SCHLACHTER', '#ff4d4d', 'Neue Wolf-Rolle'),
+  ],
+};
+
+// ----- 🤠 DAS LASSOSCHAF -----
+const WESTERN = [392, 523, 392, 523, 392, 0, 311, 349, 392, 0, 0, 0];   // Wiu-wiu ... (eigene kleine Pfeif-Melodie)
+VIDEOS.lassoTrailer = {
+  titel: '🤠 Das Lassoschaf – Trailer', trailer: true,
+  musik: [
+    ...melodie(0.3, WESTERN, 0.26, 'sine', 0.09), ...melodie(3.6, WESTERN.map(h => h && h * 1.5), 0.26, 'sine', 0.07),
+    [6.8, () => DROHN(3)], [7.0, () => sound.trippel()],
+    ...[10.2, 10.7, 11.2, 11.7].map(z => [z, HERZ]),
+    [12.4, () => sound.lasso()], [13.2, () => sound.boing()], [13.4, WUSCH],
+    [15.4, () => { BUMM(); fressTon.knurren(); }],
+    [17.8, TRAILER_FINALE(131)], ...melodie(18.2, [523, 659, 784, 1046], 0.18, 'square', 0.06),
+  ],
+  szenen: [
+    { dauer: 3.3, untertitel: 'Auf der Weide gibt es ein Gesetz ...', malen(s) {   // Sonnenuntergang, Steppenläufer rollt
+      trRaum('#ff8a3d', '#5a1f3a');
+      ctx.save(); trailerKamera(s, 3.3, 1.0, 1.1, W / 2, 400);
+      ctx.fillStyle = '#ffd36b'; ellipse(W / 2, 360, 90, 90); ctx.fill();
+      ctx.fillStyle = '#3a1a14'; ctx.fillRect(-300, 360, W + 600, 400);
+      ctx.fillStyle = '#2a120e'; for (const x of [150, 760]) { ctx.fillRect(x, 230, 26, 140); ctx.fillRect(x - 40, 270, 40, 18); ctx.fillRect(x - 40, 240, 18, 40); ctx.fillRect(x + 26, 290, 40, 18); ctx.fillRect(x + 48, 250, 18, 50); }   // Kakteen
+      const rx = -60 + s * 330;   // Steppenläufer
+      ctx.save(); ctx.translate(rx, 380 - Math.abs(Math.sin(s * 5)) * 30); ctx.rotate(s * 6);
+      ctx.strokeStyle = '#8a5a2b'; ctx.lineWidth = 3; for (let i = 0; i < 6; i++) { ctx.beginPath(); ctx.arc(0, 0, 22, i, i + 2.5); ctx.stroke(); }
+      ctx.restore(); ctx.restore();
+    } },
+    { dauer: 3.4, untertitel: '... wer rausgewählt wird, muss gehen.', malen(s) {   // Silhouetten: einer geht zum Tor
+      trRaum('#ff8a3d', '#5a1f3a');
+      ctx.fillStyle = '#ffd36b'; ellipse(W / 2, 360, 90, 90); ctx.fill();
+      ctx.fillStyle = '#3a1a14'; ctx.fillRect(0, 360, W, 300);
+      for (let i = 0; i < 4; i++) trSchaf(120 + i * 70, 400 + (i % 2) * 14, '#1a0a08', 1.3);
+      ctx.fillStyle = '#1a0a08'; ctx.fillRect(820, 260, 14, 120); ctx.fillRect(880, 260, 14, 120); ctx.fillRect(820, 260, 74, 10);   // Tor
+      trSchaf(400 + s * 110, 400, '#1a0a08', 1.4, 1, true);
+    } },
+    { dauer: 3.4, untertitel: 'Außer ... ER ist in der Stadt.', malen(s) {   // Großaufnahme mit Hut, Augen zusammenkneifen
+      trRaum('#c25a2a', '#3a1420');
+      ctx.save(); trailerKamera(s, 3.4, 1.6, 1.9, 520, 300);
+      trSchaf(470, 380, '#ffffff', 2.4);
+      const k = trKopf(470, 380, 2.4); trHut(k.x, k.y - 6, 2.0, 'cowboy');
+      ctx.fillStyle = '#2b2b2b'; ctx.fillRect(k.x - 4, k.y + 24, 28, 6 * (1 - Math.min(1, s / 1.5)) + 3);   // Augen werden schmal
+      ctx.restore();
+      if (s > 1.6) trailerTitel('„Moment mal, Partner.“', 160, s - 1.6, 30, '#ffd166');
+    } },
+    { dauer: 3.0, untertitel: '🤠 Vote stoppen!', malen(s) {   // Lasso in Zeitlupe
+      trRaum('#ff8a3d', '#5a1f3a');
+      ctx.fillStyle = '#3a1a14'; ctx.fillRect(0, 380, W, 300);
+      trSchaf(180, 420, '#ffffff', 1.8); const k = trKopf(180, 420, 1.8); trHut(k.x, k.y - 4, 1.5, 'cowboy');
+      const zx = 760 - Math.max(0, s - 1.6) * 300, flug = Math.min(1, s / 1.4);
+      trSchaf(zx, 420, '#8fd3ff', 1.7, s > 1.6 ? -1 : 1);
+      const lx = 220 + (zx - 220) * flug, ly = 330 - Math.sin(flug * Math.PI) * 140;
+      ctx.strokeStyle = '#d9a066'; ctx.lineWidth = 5;
+      ctx.beginPath(); ctx.moveTo(220, 390); ctx.quadraticCurveTo((220 + lx) / 2, ly - 80, lx, flug < 1 ? ly : 400); ctx.stroke();
+      ctx.beginPath(); ctx.ellipse(lx, flug < 1 ? ly : 400, 40, 16, 0, 0, Math.PI * 2); ctx.stroke();
+      if (s > 1.4 && s < 2.4) text('YEE-HAW!', W / 2, 170, 50, '#ffd166');
+    } },
+    { dauer: 2.8, harterSchnitt: true, untertitel: 'Und jetzt sehen ALLE die Wahrheit.', malen(s) {   // Rot markiert!
+      trRaum('#2a0606', '#000');
+      const puls = 1 + Math.sin(zeit * 8) * 0.04;
+      trSchaf(W / 2, 400, '#8fd3ff', 2.6);
+      ctx.strokeStyle = '#ff2a2a'; ctx.lineWidth = 8; ellipse(W / 2, 390, 130 * puls, 90 * puls); ctx.stroke();
+      text('🐺 WOLF!', W / 2, 180, 70 * (1 + Math.max(0, 0.3 - s) * 2), '#ff4d4d');
+    } },
+    trLogo('🤠 DAS LASSOSCHAF', '#ff9f43', 'Neue Schaf-Rolle'),
+  ],
+};
+
+// ----- 📦 DER BEWEISER -----
+VIDEOS.beweiserTrailer = {
+  titel: '📦 Der Beweiser – Trailer', trailer: true,
+  musik: [
+    [0.1, () => DROHN(6.5)], ...melodie(0.5, [659, 0, 587, 0, 523, 0, 494, 0], 0.4, 'triangle', 0.05),
+    [5.6, () => { sound.haps(); fressTon.krunsch(); }],
+    [6.6, () => sound.huuu()], ...melodie(7.0, [784, 0, 740, 0, 698, 659], 0.35, 'sine', 0.05),
+    [9.8, WUSCH], [10.4, WUSCH], [11.0, WUSCH],
+    [12.6, () => sound.beweis()], [13.4, () => sound.beweis()], [14.2, () => sound.beweis()],
+    [15.6, () => DROHN(3)], [17.0, () => { BUMM(); fressTon.knurren(); }],
+    [18.6, TRAILER_FINALE(110)],
+  ],
+  szenen: [
+    trSchwarz('Manche Schafe verschwinden spurlos ...'),
+    { dauer: 2.6, untertitel: '... im Nebel.', malen(s) {
+      nachtWiese(0.1);
+      trSchaf(470, 420, '#ffffff', 2.0); text('📦', 470, 330, 30, '#fff', 'center', false);
+      ctx.fillStyle = 'rgba(30,30,40,0.9)'; trSchaf(200 + s * 140, 425, '#15151c', 2.0);   // Schatten kommt
+      for (let i = 0; i < 6; i++) { ctx.fillStyle = 'rgba(200,210,230,0.12)'; ellipse(((i * 210 + zeit * 30) % (W + 300)) - 150, 430 + (i % 3) * 30, 220, 40); ctx.fill(); }   // Nebel
+      if (s > 2.4) { ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H); }
+    } },
+    { dauer: 1.2, harterSchnitt: true, malen(s) { ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H); text('HAPS!', W / 2, 300, 70 * (1 + Math.max(0, 0.2 - s) * 3), '#ff4d4d'); } },
+    { dauer: 3.2, untertitel: 'Aber dieses Schaf ... gibt nicht auf.', malen(s) {   // Der Geist steigt auf
+      trRaum('#050a1a', '#0d1a3a');
+      const y = 460 - Math.min(1, s / 2) * 160 + Math.sin(zeit * 2) * 8;
+      const g = ctx.createRadialGradient(W / 2, y, 10, W / 2, y, 200); g.addColorStop(0, 'rgba(140,190,255,0.5)'); g.addColorStop(1, 'rgba(140,190,255,0)');
+      ctx.fillStyle = g; ellipse(W / 2, y, 200, 200); ctx.fill();
+      ctx.globalAlpha = 0.8; trSchaf(W / 2, y, '#e8ecff', 2.4, 1, false, true); ctx.globalAlpha = 1;
+      text('👻📦', W / 2, y - 110, 40, '#fff', 'center', false);
+    } },
+    { dauer: 2.4, untertitel: 'Durch Wände ...', malen(s) {   // Wände fliegen vorbei
+      trRaum('#050a1a', '#0d1a3a');
+      for (let i = 0; i < 4; i++) {
+        const x = ((i * 300 - s * 900) % 1200 + 1200) % 1200 - 150;
+        ctx.fillStyle = '#4a5262'; ctx.fillRect(x, 80, 60, 460);
+        ctx.strokeStyle = '#3a4150'; ctx.lineWidth = 3; for (let y = 100; y < 540; y += 30) { ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + 60, y); ctx.stroke(); }
+      }
+      ctx.globalAlpha = 0.8; trSchaf(W / 2, 320 + Math.sin(zeit * 3) * 15, '#e8ecff', 2.0, 1, false, true); ctx.globalAlpha = 1;
+      ctx.strokeStyle = 'rgba(200,220,255,0.5)'; ctx.lineWidth = 3; for (let i = 0; i < 6; i++) { ctx.beginPath(); ctx.moveTo(W / 2 - 90 - i * 30, 280 + i * 15); ctx.lineTo(W / 2 - 200 - i * 30, 280 + i * 15); ctx.stroke(); }
+    } },
+    { dauer: 3.0, untertitel: '... mit einem geheimen Beweis.', malen(s) {   // Die 3 Beweise leuchten auf
+      trRaum('#0a0a1a', '#1a1030');
+      [['🧶', 'Halbe Wolle'], ['🪶', 'Feder & Tinte'], ['🐾', 'Pfotenspur']].forEach(([e, n], i) => {
+        const a = s - 0.2 - i * 0.8; if (a < 0) return;
+        const x = 200 + i * 280, k = Math.min(1, a / 0.25);
+        const g = ctx.createRadialGradient(x, 290, 5, x, 290, 110); g.addColorStop(0, 'rgba(255,240,150,0.55)'); g.addColorStop(1, 'rgba(255,240,150,0)'); ctx.fillStyle = g; ellipse(x, 290, 110, 110); ctx.fill();
+        text(e, x, 290, 80 * (1 + (1 - k)), '#fff', 'center', false);
+        text(n, x, 380, 22, '#ffe9a0');
+      });
+    } },
+    { dauer: 3.0, untertitel: 'Die Spur führt ... zu DIR.', malen(s) {   // Pfotenspur zu roten Augen
+      nachtWiese(0.5);
+      for (let i = 0; i < 8; i++) if (s > i * 0.2) text('🐾', 120 + i * 85, 460 - (i % 2) * 20, 26, '#fff', 'center', false);
+      if (s > 1.8) { ctx.save(); ctx.shadowColor = '#ff2a2a'; ctx.shadowBlur = 25; ctx.fillStyle = '#ff2a2a'; for (const x of [830, 875]) { ellipse(x, 400, 12, 6); ctx.fill(); } ctx.restore(); }
+    } },
+    trLogo('📦 DER BEWEISER', '#d9b38c', 'Neue Schaf-Rolle'),
+  ],
+};
+
+// ----- 🤥 DER LÜGENBARON -----
+const WALZER = [262, 330, 392, 330, 294, 349, 440, 349, 262, 330, 392, 523];
+VIDEOS.luegnerTrailer = {
+  titel: '🤥 Der Lügenbaron – Trailer', trailer: true,
+  musik: [
+    [0.1, () => DROHN(3)],
+    ...melodie(3.3, WALZER, 0.3, 'triangle', 0.07), ...melodie(6.9, WALZER.map(h => h * 1.25), 0.3, 'triangle', 0.06),
+    [7.6, () => sound.hmm()], [9.0, () => ton(300, 0, 0.6, 'sine', 0.1, 900)], [9.8, () => ton(300, 0, 0.8, 'sine', 0.1, 1200)],
+    [11.0, () => sound.klack()], [11.4, () => sound.klack()], [11.8, () => sound.klack()],
+    [13.4, () => { rauschen(0.4, 4000, 300, 0.4); ton(600, 0, 0.3, 'sawtooth', 0.1, 100); }],   // Plattenkratzer!
+    [14.0, () => { BUMM(); sound.fehler(); }],
+    [16.4, TRAILER_FINALE(117)],
+  ],
+  szenen: [
+    trSchwarz('Die Wahrheit ... ist sooo langweilig.'),
+    { dauer: 3.6, untertitel: 'Meine Damen und Herren ... Schafe!', malen(s) {   // Vorhang auf!
+      trRaum('#1a0a14', '#2a1020');
+      const g = ctx.createLinearGradient(0, 0, 0, H); g.addColorStop(0, 'rgba(255,240,200,0.05)'); g.addColorStop(1, 'rgba(255,240,200,0.3)');
+      ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(W / 2 - 50, 0); ctx.lineTo(W / 2 + 50, 0); ctx.lineTo(W / 2 + 230, 520); ctx.lineTo(W / 2 - 230, 520); ctx.fill();
+      trSchaf(W / 2, 430, '#c9a0ff', 2.4); const k = trKopf(W / 2, 430, 2.4); trHut(k.x, k.y - 8, 1.6, 'zylinder');
+      const auf = Math.min(1, s / 1.4) * 380;   // Vorhang geht auf
+      ctx.fillStyle = '#9b1b2a';
+      ctx.fillRect(-10, 0, W / 2 - auf + 10, H); ctx.fillRect(W / 2 + auf, 0, W / 2, H);
+      ctx.fillStyle = '#7a1420'; for (let i = 0; i < 8; i++) { ctx.fillRect(W / 2 - auf - 30 - i * 60, 0, 10, H); ctx.fillRect(W / 2 + auf + 20 + i * 60, 0, 10, H); }
+    } },
+    { dauer: 3.6, untertitel: 'Er lügt ... und lügt ... und LÜGT.', malen(s) {   // Die Nase wächst!
+      trRaum('#1a0a14', '#2a1020');
+      ctx.save(); trailerKamera(s, 3.6, 1.3, 1.45, 420, 330);
+      trSchaf(380, 420, '#c9a0ff', 2.4); const k = trKopf(380, 420, 2.4); trHut(k.x, k.y - 8, 1.6, 'zylinder');
+      vNase(k.x + 30, k.y + 30, 10 + Math.min(1, s / 3) * 260);
+      ctx.restore();
+      if (s > 0.3) vBlase(300, 230, s < 1.7 ? 'ICH war es nicht! 😇' : 'Ich hab gesehen, wie LOTTE ...!', 20);
+    } },
+    { dauer: 2.8, untertitel: '... und alle glauben ihm.', malen(s) {   // Alle zeigen auf Lotte
+      trRaum('#140a14', '#241020');
+      trSchaf(W / 2, 420, '#ff9ecf', 2.2); text('Lotte', W / 2, 300, 24, '#fff');
+      for (let i = 0; i < 6; i++) { const x = i < 3 ? 90 + i * 90 : 600 + (i - 3) * 90; trSchaf(x, 470, '#3a2a40', 1.2, i < 3 ? 1 : -1); if (s > 0.4 + i * 0.25) text('✔', x, 400, 30, '#4ade80'); }
+      if (s > 1.8) text('😨', W / 2 + 80, 330, 40, '#fff', 'center', false);
+    } },
+    { dauer: 3.0, harterSchnitt: true, untertitel: '„Quatsch! Lotte hat geleuchtet ✨ – ER LÜGT!“', malen(s) {   // ENTLARVT!
+      trRaum('#2a0404', '#000');
+      trSchaf(W / 2, 430, '#c9a0ff', 2.4); const k = trKopf(W / 2, 430, 2.4); trHut(k.x, k.y - 8, 1.6, 'zylinder');
+      vNase(k.x + 30, k.y + 30, 270);
+      ctx.strokeStyle = '#ff2a2a'; ctx.lineWidth = 8; ellipse(W / 2, 420, 140, 95); ctx.stroke();
+      if (s > 0.5) text('ENTLARVT! 🤥', W / 2, 170, 64 * (1 + Math.max(0, 0.75 - s) * 2), '#ff4d4d');
+    } },
+    trLogo('🤥 DER LÜGENBARON', '#ff8a5c', 'Neue Wolf-Rolle'),
+  ],
+};
+
+// ----- 🪛 DER MÄH-NEGEUR -----
+const AGENT = [330, 0, 330, 392, 0, 330, 0, 294, 330, 0, 0, 0];
+VIDEOS.maehneurTrailer = {
+  titel: '🪛 Der Mäh-negeur – Trailer', trailer: true,
+  musik: [
+    [0.1, () => DROHN(3)], [3.4, () => sound.plumps()], [4.0, () => sound.plumps()],
+    [5.6, () => BUMM()], ...melodie(6.0, AGENT, 0.2, 'square', 0.06), ...melodie(8.4, AGENT, 0.2, 'square', 0.06),
+    [9.6, WUSCH], [10.0, WUSCH], [10.4, WUSCH], [10.8, WUSCH], [11.6, () => sound.boing()],
+    [12.6, () => sound.angst()],
+    ...Array.from({ length: 10 }, (_, i) => [15.0 + i * 0.25, TICK]),
+    [17.8, TRAILER_FINALE(147)],
+  ],
+  szenen: [
+    trSchwarz('Die Gruben ... gehören den Wölfen.'),
+    { dauer: 2.6, untertitel: 'Dachten sie.', malen(s) {   // Wölfe springen in Gruben
+      nachtWiese(0.3);
+      for (const [x, t0] of [[300, 0.2], [620, 0.8]]) {
+        ctx.fillStyle = '#6b4f3a'; ellipse(x, 470, 70, 24); ctx.fill(); ctx.fillStyle = '#140c06'; ellipse(x, 471, 56, 16); ctx.fill();
+        const k = (s - t0) / 0.6; if (k < 1) { ctx.save(); ctx.translate(x, 450 - (k > 0 ? Math.sin(k * Math.PI) * 80 : 0) + (k > 0.7 ? (k - 0.7) * 120 : 0)); ctx.rotate(Math.max(0, k) * 4); text('🐺', 0, 0, 60, '#fff', 'center', false); ctx.restore(); }
+      }
+    } },
+    { dauer: 3.4, untertitel: 'Zeit für eine Abkürzung.', malen(s) {   // Agent mit Helm und Schraubenzieher
+      trRaum('#0a1420', '#14283a');
+      ctx.save(); trailerKamera(s, 3.4, 1.3, 1.5, 480, 330);
+      trSchaf(460, 420, '#ffffff', 2.4); const k = trKopf(460, 420, 2.4); trHut(k.x, k.y - 4, 1.8, 'helm');
+      ctx.save(); ctx.translate(560, 420); ctx.rotate(-0.6 + Math.sin(zeit * 3) * 0.1); text('🪛', 0, 0, 60, '#fff', 'center', false); ctx.restore();
+      ctx.restore();
+      ctx.strokeStyle = 'rgba(125,249,255,0.25)'; ctx.lineWidth = 1; for (let y = 70; y < 540; y += 6) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); }   // Agenten-Bildschirm
+      text('MISSION: GRUBE', 160, 110, 22, '#7df9ff', 'center', false);
+    } },
+    { dauer: 2.6, untertitel: 'Rein ... und WUSCH!', malen(s) {   // Unterirdisch durch die Röhre
+      trRaum('#2a1a10', '#140c06');
+      ctx.fillStyle = '#3a2618'; ctx.fillRect(0, 230, W, 200);
+      ctx.strokeStyle = '#5a3c26'; ctx.lineWidth = 6; ctx.strokeRect(-10, 230, W + 20, 200);
+      for (let i = 0; i < 10; i++) { const x = ((i * 120 - s * 1400) % 1200 + 1200) % 1200 - 120; ctx.strokeStyle = 'rgba(255,220,160,0.35)'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(x, 260 + (i * 37) % 140); ctx.lineTo(x + 80, 260 + (i * 37) % 140); ctx.stroke(); }
+      ctx.save(); ctx.translate(W / 2 + Math.sin(zeit * 20) * 4, 330); ctx.rotate(-0.15); trSchaf(0, 0, '#ffffff', 1.8); const k = trKopf(0, 0, 1.8); trHut(k.x, k.y - 4, 1.4, 'helm'); ctx.restore();
+      if (s > 1.9) text('HOPP!', W / 2, 160, 50, '#ffd166');
+    } },
+    { dauer: 2.8, untertitel: 'Aber Vorsicht: Wer dich sieht, hält DICH für den Wolf!', malen(s) {
+      nachtWiese(0.2);
+      ctx.fillStyle = '#6b4f3a'; ellipse(320, 470, 70, 24); ctx.fill(); ctx.fillStyle = '#140c06'; ellipse(320, 471, 56, 16); ctx.fill();
+      trSchaf(320, 440, '#ffffff', 1.8); const k = trKopf(320, 440, 1.8); trHut(k.x, k.y - 4, 1.4, 'helm');
+      trSchaf(700, 450, '#ffe066', 1.8, -1);
+      if (s > 0.4) vBlase(700, 380, 'WOLF!!! 😱', 26);
+    } },
+    { dauer: 2.6, untertitel: 'Nur 10 Sekunden. Dann musst du raus.', malen(s) {
+      trRaum('#140606', '#000');
+      text('⏱️ ' + Math.max(0, 10 - Math.floor(s * 4)), W / 2, 300, 110, s > 1.8 ? '#ff4d4d' : '#fff');
+    } },
+    trLogo('🪛 DER MÄH-NEGEUR', '#f1c40f', 'Neue Schaf-Rolle'),
   ],
 };
