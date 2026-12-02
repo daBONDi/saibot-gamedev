@@ -123,7 +123,7 @@ const SCHLEICH_LADEN = 1.5;  // 👻 So lange braucht der Schleich-Wolf, bis er 
 let verkleidWahl = false;    // 🎭 true = Du suchst gerade aus, als wen du dich verkleidest
 const MAEHNEUR_PAUSE = 8;    // So lange muss er warten, bis er wieder rein darf
 // Darf s in die Gruben? (Wölfe und der Mäh-negeur)
-const darfInGrube = s => s.istWolf || (s.rolle === 'maehneur' && !gebannt(s));   // (🌀 Beim Wolfsfluch nicht!)
+const darfInGrube = s => (s.istWolf && !(E.sns && !jagdZ)) || (s.rolle === 'maehneur' && !gebannt(s));   // (🎭 SNS: Wölfe nicht in die Gruben!)   // (🌀 Beim Wolfsfluch nicht!)
 function maehneurWarte(s) { return s.rolle === 'maehneur' && !s.istWolf ? Math.max(0, MAEHNEUR_PAUSE - (zeit - (s.rausZeit ?? -99))) : 0; }
 const SCHAEFER_REICHWEITE = 150;   // So weit reicht der Hirtenstab
 const WOLF_ROLLEN = ['schleicher', 'verkleider', 'turbo', 'schlange', 'luegner', 'schlachter'];
@@ -1873,6 +1873,7 @@ function naechsteGrube(p, max) {
 
 // Computer-Wolf plant einen Weg durch die Gruben
 function planeGrube(w, max) {
+  if (w.istWolf && !darfInGrube(w)) return;   // 🎭
   const von = naechsteGrube(w, max);
   if (von === null) return;
   const andere = KARTE.gruben.map((g, i) => i).filter(i => i !== von);
