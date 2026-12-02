@@ -994,7 +994,8 @@ function snsQ() {   // Spieler-Gestaltwandler drückt Q
   if (mp.rolle === 'gast') { mpSende({ t: 'snsWandeln' }); spieler.snsPause = SNS_Q_PAUSE; return; }
   snsWandeln(spieler);
 }
-const SNS_VERWANDLUNG = 20;   // 🎭 So lange hält eine Verwandlung im SNS-Match (dann PUFF!)
+const SNS_VERWANDLUNG = 20;
+const SNS_COOLDOWN = 5;       // 🎭 So lange musst du im SNS-Match warten, bis du dich neu verwandeln kannst   // 🎭 So lange hält eine Verwandlung im SNS-Match (dann PUFF!)
 // 🎭 SNS-Match: Ist das hier erlaubt? (Nur fressen, wen du gerade spielst!)
 const snsMatch = () => !!(E.sns && !jagdZ);
 const snsDarfFressen = (w, o) => !snsMatch() || !!(w.verkleidet && w.verkleidet.als === o);
@@ -1020,7 +1021,7 @@ function snsHinweis() {   // Oben in der Mitte: Wen darfst du gerade fressen?
   text(t, W / 2, 75, 14, v ? '#ffb3e6' : '#ffd166', 'center', false);
 }
 function starteSNS() {
-  E = { ...STANDARD, sns: true, verkleidung: SNS_VERWANDLUNG };   // (Gedrosselt: Die Verwandlung hält nur kurz!)
+  E = { ...STANDARD, sns: true, verkleidung: SNS_VERWANDLUNG, pause_verkleider: SNS_COOLDOWN };   // (Gedrosselt: Die Verwandlung hält nur kurz!)
   try { localStorage.setItem('schafspelz-karte', String(kartenNr)); } catch (e) { /* egal */ }
   neuesSpiel();
 }
