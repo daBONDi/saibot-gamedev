@@ -6465,7 +6465,7 @@ function zeichneTitel() {
   zeichneTonKnopf();
   if (ENTWICKLER) {
     const test = entwicklerRolle();
-    text(`🛠️ Entwickler-Modus${test ? ' • Rolle: ' + test : ''}`, 12, 68, 13, '#ffb347', 'left', false);
+    text(`🛠️ Entwickler-Modus${test ? ' • Rolle: ' + test : ''}`, 14, 531, 13, '#ffb347', 'left', false);
   }
 }
 

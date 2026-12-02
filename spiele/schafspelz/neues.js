@@ -20,7 +20,7 @@ const NEUIGKEITEN = [
   { v: 10, emoji: '🚀', titel: 'Neue Karte: Spaceship Mäh',     text: 'Gänge, Räume, Schächte – und raus durch die Luftschleuse!' },
 ];
 const NEUES_VERSION = NEUIGKEITEN[0].v;
-const NEUES_KNOPF = { x: W - 192, y: 12, w: 178, h: 42 };   // Auf dem Titelbild oben rechts
+const NEUES_KNOPF = { x: 14, y: 60, w: 220, h: 36 };   // Auf dem Titelbild links, unter dem Shop (oben rechts ist das Online-Spiel)
 const NEUES_ZURUECK = { x: 380, y: 544, w: 200, h: 44 };
 const VIDEO_NOCHMAL = { x: 250, y: 534, w: 210, h: 48 };
 const VIDEO_ZURUECK = { x: 500, y: 534, w: 210, h: 48 };
