@@ -1557,7 +1557,7 @@ function wolfLogik(w, dt) {
   if (w.jagt) {
     const z = w.jagt;
     // Aufgeben, wenn jemand anderes in der Nähe ist
-    if (!z.lebt || !istAllein(z) || dist(w, z) > 450 || !snsDarfFressen(w, z)) {
+    if (!z.lebt || z.inGrube != null || !istAllein(z) || dist(w, z) > 450 || !snsDarfFressen(w, z)) {
       w.jagt = null; w.ziel = null;
       return;
     }
@@ -1568,11 +1568,11 @@ function wolfLogik(w, dt) {
 
   // 🎭 SNS: Erst in ein Schaf verwandeln, das allein ist – nur DAS darf er fressen!
   if (snsMatch() && (!w.verkleidet || !w.verkleidet.als.lebt) && !(w.faehigkeit > 0)) {
-    const z = schafe.filter(s => s.lebt && !s.istWolf && dist(s, w) < 500 && istAllein(s)).sort((a, b) => dist(a, w) - dist(b, w))[0];
+    const z = schafe.filter(s => s.lebt && !s.istWolf && s.inGrube == null && dist(s, w) < 500 && istAllein(s)).sort((a, b) => dist(a, w) - dist(b, w))[0];
     if (z) { verwandlungsZeugen(w, 'wechsel', w.verkleidet ? w.verkleidet.als : w, z); w.verkleidet = { als: z, t: E.verkleidung }; w.faehigkeit = rollenPause('verkleider'); if (dist(w, spieler) < sicht + 20) { funken(w.x, w.y, 25, RAUCH, 90, 10, 0.8, -60); sound.plopp(); } }
   }
   // Ein Schaf suchen, das ganz allein ist ...
-  const opfer = schafe.filter(s => s.lebt && !s.istWolf && dist(s, w) < 400 && istAllein(s) && snsDarfFressen(w, s));
+  const opfer = schafe.filter(s => s.lebt && !s.istWolf && s.inGrube == null && dist(s, w) < 400 && istAllein(s) && snsDarfFressen(w, s));
   if (opfer.length) {
     w.jagt = zufall(opfer);
     w.warte = 0; w.amOrt = null;
@@ -1581,6 +1581,7 @@ function wolfLogik(w, dt) {
 
 // Wolf w frisst das Schaf opfer
 function fressen(opfer, w) {
+  if (opfer.inGrube != null || w.inGrube != null) return;   // 🕳️ In der Grube bist du sicher!
   if (!jagdZ && gluecksRettung(opfer, w)) return;   // 🍀 Daneben!
   // Beschützt? Dann klappt es nicht!
   if (opfer.geschuetzt && !fluchAktiv()) {   // (🌀 Beim Wolfsfluch hilft kein Schutzschild!)
@@ -1995,7 +1996,7 @@ function alleAktionen() {
     aktionDazu(L, 'benutzen', { text: reparierText(), tun: () => repariert(spieler) }, '🛠️');
   }
   if (spielerIstWolf && spieler.cooldown <= 0) {
-    const opfer = schafe.find(s => s.lebt && !s.istSpieler && !s.istWolf && dist(s, spieler) < 50 && snsDarfFressen(spieler, s));
+    const opfer = schafe.find(s => s.lebt && !s.istSpieler && !s.istWolf && s.inGrube == null && dist(s, spieler) < 50 && snsDarfFressen(spieler, s));
     if (opfer) aktionDazu(L, 'fressen', { text: 'Fressen!', tun: () => fressen(opfer, spieler) });
   }
   if (darfInGrube(spieler)) {   // 🕳️ Wölfe und der Mäh-negeur 🪛
@@ -8742,7 +8743,7 @@ function alleAktionenGast() {
     aktionDazu(L, 'benutzen', { text: reparierText(), tun: () => mpSende({ t: 'reparieren' }) }, '🛠️');
   }
   if (spielerIstWolf && spieler.cooldown <= 0) {
-    const opfer = schafe.find(s => s.lebt && s !== spieler && !s.istWolf && dist(s, spieler) < 50 && snsDarfFressen(spieler, s));
+    const opfer = schafe.find(s => s.lebt && s !== spieler && !s.istWolf && s.inGrube == null && dist(s, spieler) < 50 && snsDarfFressen(spieler, s));
     if (opfer) aktionDazu(L, 'fressen', { text: 'Fressen!', tun: () => { mpSende({ t: 'fressen', z: schafe.indexOf(opfer) }); spieler.cooldown = 2; } });
   }
   if (darfInGrube(spieler)) {   // 🕳️ Durch die Gruben schleichen (Wolf und Mäh-negeur)
