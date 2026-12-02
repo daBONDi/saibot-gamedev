@@ -19,7 +19,7 @@ const ZIEGE_CHANCE = 0.2;             // Wie oft DU die Ziege bist, wenn du kein
 
 // 🛠️ Entwickler-Modus: Funktioniert NUR auf deinem Computer (localhost), nie auf der Webseite!
 // Rolle aussuchen mit der Adresse:  http://localhost:8080/spiele/schafspelz/?rolle=ziege
-// Möglich: schaf, wolf, ziege, spuernase, flitzer, beschuetzer, bastler, angsthase, schaefer, maehneur, beweiser, lasso, schleicher, verkleider, turbo, schlange, luegner, schlachter
+// Möglich: schaf, wolf, ziege, spuernase, flitzer, beschuetzer, bastler, angsthase, schaefer, maehneur, beweiser, lasso, schleicher, verkleider, turbo, schlange, luegner, schlachter, hammer
 const ENTWICKLER = typeof location !== 'undefined' && ['localhost', '127.0.0.1'].includes(location.hostname);
 function entwicklerRolle() {
   if (!ENTWICKLER) return null;
@@ -85,9 +85,10 @@ const ROLLEN = {
   turbo:       { name: 'Turbo-Wolf',        emoji: '⚡', text: 'Du kannst viel öfter fressen als andere Wölfe!' },
   luegner:     { name: 'Lügenbaron',        emoji: '🤥', text: 'Beim Herden-Treffen darfst du LÜGEN: Schwärze ein Schaf an – viele glauben dir!' },
   schlachter:  { name: 'Schlachter',        emoji: '🔪', text: 'Beim Herden-Treffen darfst du RATEN: Klick ein Schaf an und rate seine Rolle. Richtig? HAPS – gefressen! Falsch? Dann frisst du DICH selbst! 1-mal pro Treffen – und für jedes gefressene Schaf 1-mal mehr!' },
+  hammer:      { name: 'Hammerschwinger',   emoji: '🔨', text: 'Mach 1 Aufgabe – dann bekommst du den HAMMER! Beim Herden-Treffen haust du einmal auf ein Schaf: Ist es ein Wolf, fliegt der WOLF raus! Ist es ein Schaf oder die Ziege, fliegst DU raus! Nur 1-mal pro Spiel.' },
   werwolf:     { name: 'Schafs-Werwolf',    emoji: '🌕', text: 'Zähl bis 15, dann fang alle Schafe! In die Gruben kommst du nicht rein.' },
 };
-const SCHAF_ROLLEN = ['spuernase', 'flitzer', 'beschuetzer', 'bastler', 'angsthase', 'schaefer', 'maehneur', 'beweiser', 'lasso'];
+const SCHAF_ROLLEN = ['spuernase', 'flitzer', 'beschuetzer', 'bastler', 'angsthase', 'schaefer', 'maehneur', 'beweiser', 'lasso', 'hammer'];
 // 📦 Beweiser (Idee von Tobias): Wenn er gefressen wird, fliegt er als Geist herum und schickt EINEM Schaf heimlich ein Item.
 // Es verrät den Wolf nicht ganz – aber fast!
 const BEWEIS_ITEMS = [
@@ -129,6 +130,12 @@ const SCHLACHT_DAUER = 3.3;    // So lange dauert die ganze Show
 const SCHLACHT_BOT_RATEN = 0.12;   // So oft rät ein Computer-Schlachter einfach mal drauflos (meistens falsch!)
 const SCHLACHT_BOT_KENNT = 0.4;   // So oft nutzt er es aus, wenn sich ein Schaf verraten hat (z. B. Ziege, Spürnase, Schäfer)
 let schlachtWahl = null;       // null = aus · {} = Schaf aussuchen · { wer } = Rolle aussuchen
+// 🔨 Hammerschwinger (Idee von Tobias, wie der Richter bei Among Us): Nach 1 Aufgabe darf er beim Treffen 1-mal pro Spiel zuhauen.
+// Wolf getroffen → der Wolf fliegt raus. Schaf oder Ziege getroffen → der Hammerschwinger fliegt selbst raus!
+const HAMMER_KNOPF = { x: 80, y: 450, w: 230, h: 44 };   // (Da, wo bei Wölfen der Lügen-/Rate-Knopf ist)
+const HAMMER_AUFGABEN = 1;     // So viele Aufgaben muss er vorher schaffen
+const HAMMER_BOT = 0.35;       // So oft haut ein Computer-Hammerschwinger zu, wenn er jemanden verdächtigt
+let hammerWahl = false;        // true = Du suchst gerade aus, wen du hämmerst
 // 🤥 Lügenbaron: erzählt beim Herden-Treffen eine Lüge über ein Schaf
 const LUEGE_GLAUBEN = 0.4;      // So oft glaubt ein Bot-Schaf die Lüge (0.4 = 4 von 10)
 const LUEGE_ENTLARVT = 0.5;     // Hat jemand "Quatsch!" gerufen? Dann stimmen so viele gegen den Lügner
@@ -168,7 +175,7 @@ const STANDARD = {
 // Gibt es mehr Rollen als Tiere, wird ausgelost. Wer keine Rolle bekommt, ist ein ganz normales Schaf (oder ein normaler Wolf).
 const ROLLEN_ANZAHL = {
   spuernase: 1, flitzer: 1, beschuetzer: 1, bastler: 1, angsthase: 0, schaefer: 1, maehneur: 0, beweiser: 1, lasso: 1, ziege: 1,
-  schleicher: 1, verkleider: 1, turbo: 1, schlange: 1, luegner: 1, schlachter: 1,
+  schleicher: 1, verkleider: 1, turbo: 1, schlange: 1, luegner: 1, schlachter: 1, hammer: 1,
 };
 // Was man bei jeder Rolle extra einstellen kann
 const ROLLEN_MENUE = [
@@ -180,6 +187,7 @@ const ROLLEN_MENUE = [
   { r: 'schaefer',    extra: { key: 'pause_schaefer',    name: 'Pause',       min: 5, max: 90, schritt: 5, einheit: ' s' } },
   { r: 'maehneur',    extra: { key: 'maehneurZeit',      name: 'In Grube',    min: 3, max: 30, schritt: 1, einheit: ' s' } },
   { r: 'beweiser' },
+  { r: 'hammer' },
   { r: 'lasso',       extra: { key: 'lassoAnzahl',       name: 'Lassos',      min: 1, max: 5, schritt: 1, einheit: '×' } },
   { r: 'ziege',       extra: { key: 'pause_ziege',       name: 'Pause',       min: 5, max: 90, schritt: 5, einheit: ' s' } },
   { r: 'schleicher',  extra: { key: 'unsichtbar',        name: 'Unsichtbar',  min: 1, max: 15, schritt: 1, einheit: ' s' }, wolf: true },
@@ -1991,7 +1999,7 @@ function starteTreffen(melder, fund) {
     }
   }
   for (const s of lebende) s.erzaehlt = false;
-  luegeWahl = false; schlachtWahl = null;
+  luegeWahl = false; schlachtWahl = null; hammerWahl = false;
 
   // 🤥 Ein Computer-Lügenbaron schwindelt die Herde an
   for (const w of lebende) {
@@ -2324,6 +2332,13 @@ function schlachtBotPlanen(t) {
     }
     if (wer) { t.schlachtBot = { w, wer, rolle, wann: zeit + 1.5 + Math.random() * 2 }; return; }
   }
+  // 🔨 Haut ein Computer-Hammerschwinger zu? (Nur wenn er jemanden verdächtigt – und manchmal liegt er falsch!)
+  for (const h of mischen(t.lebende.filter(x => kannHammern(x) && !x.istSpieler && !x.mensch))) {
+    const v = h.verdacht && h.verdacht.wer;
+    if (!v || v === h || !v.lebt || !t.lebende.includes(v) || Math.random() > (h.verdacht.nase ? 0.9 : HAMMER_BOT)) continue;
+    t.schlachtBot = { w: h, wer: v, hammer: true, wann: zeit + 2 + Math.random() * 3 };
+    return;
+  }
 }
 // Jedes Bild: Computer-Schlachter raten lassen + Show beenden (Gastgeber / Einzelspieler)
 function schlachtUpdate() {
@@ -2332,11 +2347,12 @@ function schlachtUpdate() {
   if (t.schlachtBot && t.phase === 'waehlen' && !schlachtLaeuft() && zeit >= t.schlachtBot.wann) {
     const b = t.schlachtBot;
     t.schlachtBot = null;
-    schlachten(b.w, b.wer, b.rolle);
+    if (b.hammer) hammern(b.w, b.wer); else schlachten(b.w, b.wer, b.rolle);
   }
   const s = t.schlacht;
   if (!s || s.fertig || zeit - s.t0 < SCHLACHT_DAUER) return;
   s.fertig = true;
+  if (s.art === 'hammer') { hammerFertig(t, s); return; }
   t.grund = schlachtText(s);
   t.lebende = t.lebende.filter(o => o.lebt);   // Die Karte verschwindet
   const opfer = s.richtig ? s.wer : s.von;
@@ -2396,6 +2412,144 @@ function zeichneSchlachtFenster() {
   }
   text('Daneben klicken = doch nicht raten', W / 2, f.y + f.h - 14, 12, '#c9c3ff', 'center', false);
 }
+// ===== 🔨 Hammerschwinger =====
+function hammerSpaeter(s) {   // Hat er den Hammer noch nicht, weil die Aufgabe fehlt?
+  return !!(treffen && treffen.phase === 'waehlen' && !jagdZ && s.lebt && !s.istWolf && s.rolle === 'hammer' && !s.hammerBenutzt && s.erledigt < HAMMER_AUFGABEN);
+}
+function kannHammern(s) {
+  const t = treffen;
+  if (!t || t.phase !== 'waehlen' || jagdZ || !s || !s.lebt || s.istWolf || s.rolle !== 'hammer' || s.hammerBenutzt) return false;
+  if (s.erledigt < HAMMER_AUFGABEN || schlachtLaeuft()) return false;
+  if (s === spieler) return !(zeit - (t.schlachtGesendet ?? -99) < 2) && !(mp.aktiv && mp.gewaehlt);
+  return true;
+}
+// Der Hammerschwinger "von" haut auf "wer" (nur Gastgeber / Einzelspieler)
+function hammern(von, wer) {
+  const t = treffen;
+  if (!kannHammern(von) || !wer || wer === von || !wer.lebt || !t.lebende.includes(wer)) return false;
+  von.hammerBenutzt = true;
+  const richtig = !!wer.istWolf;
+  const opfer = richtig ? wer : von;
+  opfer.lebt = false;
+  opfer.erledigt = opfer.gesamt;
+  opfer.aufgaben = [];
+  opfer.aufgabeAktiv = null;
+  if (opfer === spieler) beweisWahl = null;
+  if (mp.stimmen) mp.stimmen.delete(opfer);
+  t.schlachtNr = (t.schlachtNr || 0) + 1;
+  t.schlacht = { art: 'hammer', von, wer, rolle: 'hammer', richtig, t0: zeit, nr: t.schlachtNr };
+  t.schlachtBot = null;
+  hammerWahl = false; schlachtWahl = null;
+  sound.trommel();
+  if (mp.rolle === 'host') mpTreffenSenden();
+  return true;
+}
+function hammerText(s) {
+  const name = x => x && x.istSpieler && !mp.aktiv ? 'DU' : (x ? x.name : 'Ein Hammerschwinger');
+  if (s.richtig) return `🔨 BONK! Ein Hammerschwinger hat zugehauen: ${name(s.wer)} war ein WOLF und fliegt raus! 🐺💥`;
+  if (name(s.von) === 'DU') return `🔨 BONK! Du hast ${name(s.wer)} gehauen – aber das ist kein Wolf! Du fliegst selbst raus! 😵`;
+  return `🔨 BONK! ${name(s.von)} hat ${name(s.wer)} gehauen – aber das ist kein Wolf! ${name(s.von)} fliegt selbst raus! 😵`;
+}
+// Die Hammer-Show ist vorbei: Was passiert jetzt?
+function hammerFertig(t, s) {
+  t.grund = hammerText(s);
+  t.lebende = t.lebende.filter(o => o.lebt);
+  const opfer = s.richtig ? s.wer : s.von;
+  if (s.richtig) {
+    if (opfer.istSpieler && !mp.aktiv) { beende('schafe', 'BONK! Der Hammerschwinger hat dich erwischt! 🔨'); return; }
+    if (!woelfe.some(w => w.lebt)) { beende('schafe', woelfe.length > 1 ? 'BONK! Der Hammerschwinger hat den letzten Wolf rausgehauen! 🔨' : 'BONK! Der Hammerschwinger hat den Wolf rausgehauen! 🔨'); return; }
+  } else if (pruefeWolfSieg()) return;
+  const text2 = s.richtig ? '🔨 BONK! Der Hammerschwinger hat dich erwischt! 👻 Jetzt bist du ein Geist.'
+    : '🔨 Das war kein Wolf ... du bist selbst rausgeflogen! 👻 Jetzt bist du ein Geist.';
+  if (opfer === spieler) zeigeNachricht(text2, 4);
+  if (opfer.mensch) mpNachrichtAn(opfer, text2);
+  schlachtBotPlanen(t);
+  if (mp.rolle === 'host') { mpTreffenSenden(); mpAbstimmungPruefen(); }
+}
+// Klicks für den Hammerschwinger. true = Klick wurde benutzt
+function hammerKlick(p) {
+  if (!kannHammern(spieler)) { hammerWahl = false; return false; }
+  if (imRechteck(p, HAMMER_KNOPF)) { hammerWahl = !hammerWahl; ton(hammerWahl ? 520 : 380, 0, 0.08, 'triangle', 0.1); return true; }
+  if (!hammerWahl) return false;
+  for (const k of kartenRechtecke()) {
+    if (!imRechteck(p, k)) continue;
+    if (k.s.istSpieler || !k.s.lebt) { ton(200, 0, 0.15, 'square', 0.06); return true; }   // (Nicht dich selbst!)
+    hammerWahl = false;
+    if (mp.rolle === 'gast') { treffen.schlachtGesendet = zeit; mpSende({ t: 'hammer', z: schafe.indexOf(k.s) }); sound.trommel(); }
+    else hammern(spieler, k.s);
+    return true;
+  }
+  return true;   // Daneben geklickt: Hammer-Modus bleibt an
+}
+// Ein großer Holzhammer. winkel 0 = Kopf zeigt nach oben, Drehpunkt = Griff-Ende (x, y)
+function zeichneHammerDing(x, y, winkel, gr = 1) {
+  ctx.save(); ctx.translate(x, y); ctx.rotate(winkel); ctx.scale(gr, gr);
+  ctx.fillStyle = '#8a5a2b'; rundesRechteck(-6, -110, 12, 115, 5); ctx.fill();
+  ctx.fillStyle = '#5e3c1c'; ctx.fillRect(-7, -30, 14, 26);
+  ctx.fillStyle = '#7a7f8c'; rundesRechteck(-38, -140, 76, 40, 8); ctx.fill();
+  ctx.fillStyle = '#9aa0ad'; rundesRechteck(-38, -140, 76, 12, 6); ctx.fill();
+  ctx.strokeStyle = '#3c3f48'; ctx.lineWidth = 3; rundesRechteck(-38, -140, 76, 40, 8); ctx.stroke();
+  ctx.restore();
+}
+// Die Hammer-Show: Hammer holt aus → BONK! → Wolf fliegt (oder der Hammerschwinger selbst)
+function zeichneHammerShow() {
+  const t = treffen, s = t.schlacht, w = zeit - s.t0;
+  if (w >= SCHLACHT_DAUER) return;
+  const karten = kartenRechtecke();
+  const kw = karten.find(k => k.s === s.wer);
+  const opfer = s.richtig ? s.wer : s.von;
+  const ko = opfer && karten.find(k => k.s === opfer);
+  const zeigen = w >= SCHLACHT_ZEIGEN;
+  if (zeigen && !s.tonGespielt) {
+    s.tonGespielt = true;
+    ton(90, 0, 0.35, 'square', 0.25, 40); rauschen(0.25, 200, 1500, 0.4);   // BONK!
+    setTimeout(() => { sound.boing(); if (!s.richtig) sound.traurig(); }, 350);
+  }
+  if (kw) {   // Der Hammer
+    const cx = kw.x + kw.w / 2, cy = kw.y + kw.h / 2;
+    let winkel;
+    if (w < 1.1) winkel = -0.3 - Math.min(1, w / 0.8) * 1.2 + Math.sin(zeit * 14) * 0.04;   // ausholen ... zittern
+    else if (w < SCHLACHT_ZEIGEN) winkel = -1.5 + ((w - 1.1) / (SCHLACHT_ZEIGEN - 1.1)) * 2.9;   // ZACK!
+    else winkel = 1.4 - Math.min(0.5, (w - SCHLACHT_ZEIGEN) * 2) * (s.richtig ? 0.3 : 1);
+    if (!zeigen) {
+      ctx.strokeStyle = `rgba(255,179,71,${0.6 + Math.sin(zeit * 12) * 0.4})`; ctx.lineWidth = 5;
+      rundesRechteck(kw.x - 3, kw.y - 3, kw.w + 6, kw.h + 6, 14); ctx.stroke();
+    }
+    if (zeigen && !s.richtig) {   // Kein Wolf!
+      ctx.fillStyle = 'rgba(74,222,128,0.3)'; rundesRechteck(kw.x, kw.y, kw.w, kw.h, 12); ctx.fill();
+      text(s.wer.rolle === 'ziege' ? '🐐' : '🐑', cx, cy, 44, '#fff', 'center', false);
+    }
+    zeichneHammerDing(cx - 160, cy + 40, winkel, Math.min(1.2, kw.h / 110));
+    if (zeigen && w < SCHLACHT_ZEIGEN + 0.5) {   // Sterne + BONK
+      const k = (w - SCHLACHT_ZEIGEN) / 0.5;
+      for (let i = 0; i < 8; i++) { const a = i * 0.785; text('⭐', cx + Math.cos(a) * 30 * (1 + k * 2), cy + Math.sin(a) * 20 * (1 + k * 2), 18, '#fff', 'center', false); }
+      text('BONK!', cx, kw.y - 10, 34 * (1 + (1 - k) * 0.6), '#ffd166');
+    }
+  }
+  if (ko && zeigen) {   // Wer rausfliegt, fliegt weg!
+    const p = Math.min(1, (w - SCHLACHT_ZEIGEN - 0.25) / 1.4);
+    if (p > 0) {
+      ctx.fillStyle = 'rgba(20,20,30,0.75)'; rundesRechteck(ko.x, ko.y, ko.w, ko.h, 12); ctx.fill();
+      text('💨', ko.x + ko.w / 2, ko.y + ko.h / 2, 30, '#fff', 'center', false);
+      ctx.save();
+      ctx.translate(ko.x + ko.w / 2 + p * 520, ko.y + ko.h / 2 - Math.sin(p * Math.PI) * 220 - p * 120);
+      ctx.rotate(p * 9); ctx.scale(1 - p * 0.5, 1 - p * 0.5);
+      if (s.richtig) { ctx.fillStyle = 'rgba(255,60,60,0.5)'; ellipse(0, 0, 60, 60); ctx.fill(); }
+      zeichneSchafKoerper(0, 10, opfer.farbe, 1, 0, false, 1);
+      if (s.richtig) text('🐺', 0, -40, 34, '#fff', 'center', false);
+      ctx.restore();
+    }
+  }
+  // Unten: Was passiert gerade?
+  ctx.fillStyle = 'rgba(20,10,30,0.88)'; rundesRechteck(W / 2 - 330, 426, 660, 84, 14); ctx.fill();
+  ctx.strokeStyle = zeigen ? (s.richtig ? '#4ade80' : '#ff4d4d') : '#ffb347'; ctx.lineWidth = 3; ctx.stroke();
+  const ich = s.von === spieler;
+  const werName = s.wer === spieler && !mp.aktiv ? 'DICH' : s.wer.name;
+  text(`${ich ? '🔨 Du holst aus' : '🔨 Ein Hammerschwinger holt aus'} ... auf ${werName}!`, W / 2, 452, 18, '#ffb347', 'center', false);
+  if (!zeigen) text('Wolf oder nicht? ' + '.'.repeat(1 + Math.floor(w * 3) % 3) + ' 🥁', W / 2, 484, 20, '#fff', 'center', false);
+  else if (s.richtig) text('BONK! WOLF ERWISCHT – er fliegt raus! 🐺💥', W / 2, 484, 21, '#4ade80');
+  else text(`BONK! Kein Wolf ... ${ich ? 'DU fliegst' : (s.von ? s.von.name + ' fliegt' : 'Der Hammerschwinger fliegt')} selbst raus! 😵`, W / 2, 484, 20, '#ff6b6b');
+}
 // Wolfsmaul: zu = 0 (offen) ... 1 (zu)
 function zeichneMaul(cx, cy, b, h, zu) {
   const off = (1 - zu) * h * 0.55;
@@ -2416,6 +2570,7 @@ function zeichneMaul(cx, cy, b, h, zu) {
 function zeichneSchlacht() {
   const t = treffen, s = t.schlacht;
   if (!s) return;
+  if (s.art === 'hammer') { zeichneHammerShow(); return; }
   const w = zeit - s.t0;
   if (w >= SCHLACHT_DAUER) return;
   const karten = kartenRechtecke();
@@ -2537,6 +2692,7 @@ function klickTreffen(p) {
   } else if (treffen.phase === 'waehlen') {
     if (schlachtKlick(p)) return;
     if (luegeKlick(p)) return;
+    if (hammerKlick(p)) return;
     for (const k of kartenRechtecke()) {
       if (!k.s.istSpieler && imRechteck(p, k)) { abstimmen(k.s); return; }
     }
@@ -4380,6 +4536,7 @@ function aufgabeErledigt(nr) {
   zeigeNachricht('✅ ' + ORTE[nr].aufgabe + ' geschafft!' + (jagdZ ? ` Sonnenaufgang ${JAGD_AUFGABE_ZEIT} s früher! ☀️` : ''), 2.5);
   if (jagdZ && mp.rolle !== 'gast') jagdAufgabeGeschafft(spieler);
   if (mp.rolle !== 'gast') beweisAufgabe(spieler, nr);   // ✨ (Beim Gast rechnet das der Gastgeber)
+  if (spieler.rolle === 'hammer' && !jagdZ && spieler.erledigt === HAMMER_AUFGABEN) setTimeout(() => { zeigeNachricht('🔨 Dein HAMMER ist bereit! Beim nächsten Herden-Treffen darfst du 1-mal zuhauen.', 4); sound.beweis(); }, 2600);
   miniSpiel = null;
 }
 
@@ -6183,12 +6340,17 @@ function zeichneTreffen() {
     text(schlachtWahl.wer ? '🔪 Welche Rolle hat es?' : '🔪 Wessen Rolle willst du raten? Klick auf ein Schaf!', W / 2, 432, 16, '#ff6b6b', 'center', false);
     zeichneKnopf(SCHLACHT_KNOPF, 'Doch nicht ✖', '#ff9a9a');
     if (schlachtWahl.wer) zeichneSchlachtFenster();
+  } else if (treffen.phase === 'waehlen' && hammerWahl && kannHammern(spieler)) {
+    text('🔨 Wen haust du? Wolf = er fliegt · Schaf/Ziege = DU fliegst!', W / 2, 432, 16, '#ffb347', 'center', false);
+    zeichneKnopf(HAMMER_KNOPF, 'Doch nicht ✖', '#ffb347');
   } else if (treffen.phase === 'waehlen' && luegeWahl && kannLuegen()) {
     text('🤥 Wen willst du anschwärzen? Klick auf ein Schaf!', W / 2, 432, 16, '#ff9ecf', 'center', false);
     zeichneKnopf(LUEGE_KNOPF, 'Doch nicht ✖', '#ff9ecf');
   } else if (treffen.phase === 'waehlen') {
     if (kannLuegen()) zeichneKnopf(LUEGE_KNOPF, '🤥 Lügen!', '#ff9ecf');
     if (kannSchlachten()) zeichneKnopf(SCHLACHT_KNOPF, `🔪 Rolle raten! (${schlachtUebrig(spieler)}×)`, '#ff9a9a');
+    if (kannHammern(spieler)) zeichneKnopf(HAMMER_KNOPF, '🔨 Hammer! (1×)', '#ffb347');
+    else if (hammerSpaeter(spieler)) { ctx.globalAlpha = 0.5; zeichneKnopf(HAMMER_KNOPF, '🔨 Erst 1 Aufgabe!', '#aaa'); ctx.globalAlpha = 1; }
     text(mp.aktiv ? `Wähle, wer der Wolf ist! (⏳ ${Math.max(0, Math.ceil(60 - (zeit - mp.treffenStart)))} s · 💬 Chat mit T)` : 'Wähle das Schaf, das du für den Wolf hältst!', W / 2, 432, 15, '#ffd166', 'center', false);
     zeichneKnopf(SKIP_KNOPF, 'Überspringen ⏭', '#c9c3ff');
   } else {
@@ -6244,7 +6406,7 @@ const INTRO_PSST = 1.8, INTRO_TEAM = 6.0, INTRO_ROLLE = 10.0;
 const ROLLEN_FARBE = {
   spuernase: '#c9a0ff', flitzer: '#7df9ff', beschuetzer: '#4ade80', bastler: '#ffb347', angsthase: '#ff9ecf', schaefer: '#9be89b',
   maehneur: '#f1c40f', beweiser: '#d9b38c', lasso: '#ff9f43', schleicher: '#9aa4b5', verkleider: '#ff6fb5', schlange: '#7bd389',
-  turbo: '#ffd23f', luegner: '#ff8a5c', schlachter: '#ff4d4d', werwolf: '#ff4d4d',
+  turbo: '#ffd23f', luegner: '#ff8a5c', schlachter: '#ff4d4d', werwolf: '#ff4d4d', hammer: '#e8a33d',
 };
 function introRollenBild() {   // Bekommst du ein eigenes Bild für deine Rolle?
   const r = spieler.rolle;
@@ -6475,15 +6637,15 @@ function zeichneEinstellungen() {
 // ===== 🎭 Menü: Rollen bearbeiten (wie viele von jeder Rolle + ihre Extra-Einstellung) =====
 const ROLLEN_KNOPF = { x: 40, y: 125 + 3 * 48, w: 420, h: 40 };
 let rollenInfo = null;   // Welche Rolle wird unten erklärt?
-const ROLLEN_ZEILE = 39;   // Abstand der Zeilen (10 Schaf-Rollen müssen reinpassen!)
+const ROLLEN_ZEILE = 33;   // Abstand der Zeilen (12 Schaf-Rollen müssen reinpassen!)
 function rollenZeilen() {
   const zaehler = [0, 0];
   return ROLLEN_MENUE.map(m => {
     const sp = m.wolf ? 1 : 0, x = sp ? 495 : 25, y = 112 + zaehler[sp]++ * ROLLEN_ZEILE, w = 440;
     return {
-      m, x, y, w, h: 35,
-      aMinus: { x: x + 152, y: y + 2.5, w: 30, h: 30 }, aPlus: { x: x + 222, y: y + 2.5, w: 30, h: 30 },
-      eMinus: { x: x + 266, y: y + 2.5, w: 30, h: 30 }, ePlus: { x: x + 404, y: y + 2.5, w: 30, h: 30 },
+      m, x, y, w, h: 30,
+      aMinus: { x: x + 156, y: y + 2, w: 26, h: 26 }, aPlus: { x: x + 222, y: y + 2, w: 26, h: 26 },
+      eMinus: { x: x + 266, y: y + 2, w: 26, h: 26 }, ePlus: { x: x + 408, y: y + 2, w: 26, h: 26 },
     };
   });
 }
@@ -6526,7 +6688,7 @@ function zeichneRollenMenue() {
     ctx.fillStyle = r === rollenInfo ? 'rgba(255,255,255,0.16)' : 'rgba(255,255,255,0.07)';
     rundesRechteck(z.x, z.y, z.w, z.h, 9); ctx.fill();
     ctx.globalAlpha = n ? 1 : 0.45;   // Gibt's diesmal nicht? Dann blasser
-    text(`${rolle.emoji} ${rolle.name}`, z.x + 10, z.y + z.h / 2, 14, '#fff', 'left', false);
+    text(`${rolle.emoji} ${rolle.name}`, z.x + 10, z.y + z.h / 2, rolle.name.length > 13 ? 11 : 14, '#fff', 'left', false);
     ctx.globalAlpha = 1;
     const knopf = (k, zeichen) => {
       ctx.fillStyle = imRechteck(maus, k) ? '#fff' : '#ffd166';
@@ -7682,7 +7844,7 @@ function mpTreffenSenden() {
       lg: treffen.luege ? schafe.indexOf(treffen.luege.von) : -1,
       sr: ich.rolle === 'schlachter' ? schlachtUebrig(ich) : 0,   // 🔪 So oft darfst du noch raten
       sl: treffen.schlacht ? [treffen.schlacht.richtig && treffen.schlacht.von !== ich ? -1 : schafe.indexOf(treffen.schlacht.von),   // 🔪 (Wer richtig geraten hat, bleibt geheim!)
-        schafe.indexOf(treffen.schlacht.wer), treffen.schlacht.rolle, treffen.schlacht.richtig ? 1 : 0, zeit - treffen.schlacht.t0, treffen.schlacht.nr] : null,
+        schafe.indexOf(treffen.schlacht.wer), treffen.schlacht.rolle, treffen.schlacht.richtig ? 1 : 0, zeit - treffen.schlacht.t0, treffen.schlacht.nr, treffen.schlacht.art === 'hammer' ? 1 : 0] : null,
       ls: treffen.lasso ? [schafe.indexOf(treffen.lasso.von), schafe.indexOf(treffen.lasso.wer), treffen.lasso.wolf ? 1 : 0, treffen.lasso.ziege ? 1 : 0, zeit - treffen.lasso.t0] : null,
     });
   }
@@ -7693,6 +7855,7 @@ function mpKlickTreffen(p) {
     if (!spieler.lebt || mp.gewaehlt || schlachtLaeuft()) return;
     if (schlachtKlick(p)) return;
     if (luegeKlick(p)) return;
+    if (hammerKlick(p)) return;
     let wahl;
     for (const k of kartenRechtecke()) if (!k.s.istSpieler && imRechteck(p, k)) wahl = k.s;
     if (wahl === undefined && imRechteck(p, SKIP_KNOPF)) wahl = null;
@@ -7751,6 +7914,7 @@ function mpVomGast(g, d) {
     case 'grubeWechsel': { const g = KARTE.gruben[d.i]; if (s.inGrube != null && g) { s.inGrube = d.i; s.x = g.x; s.y = g.y; } break; }
     case 'raus': if (s.inGrube != null && KARTE.gruben[d.i]) kletterRaus(s, d.i); break;
     case 'lasso': if (zustand === 'treffen' && kannLasso(s)) lassoWerfen(s); break;   // 🤠
+    case 'hammer': if (zustand === 'treffen' && treffen && !mp.stimmen.has(s)) hammern(s, schafe[d.z]); break;   // 🔨 (hammern prüft alles)
     case 'schlacht': if (zustand === 'treffen' && treffen && !mp.stimmen.has(s)) schlachten(s, schafe[d.z], String(d.r)); break;   // 🔪 (schlachten prüft alles)
     case 'stimme': if (treffen && treffen.phase === 'waehlen' && s.lebt && !mp.stimmen.has(s)) { mp.stimmen.set(s, d.z >= 0 ? schafe[d.z] : null); mpAbstimmungPruefen(); } break;
   }
@@ -7901,9 +8065,10 @@ function mpVomHost(d) {
       if (d.sl && schafe[d.sl[1]] && ROLLEN[d.sl[2]]) {   // 🔪 Ein Schlachter rät!
         if (altSchlacht && altSchlacht.nr === d.sl[5]) treffen.schlacht = altSchlacht;
         else {
-          treffen.schlacht = { von: d.sl[0] >= 0 ? schafe[d.sl[0]] : null, wer: schafe[d.sl[1]], rolle: d.sl[2], richtig: !!d.sl[3], t0: zeit - (d.sl[4] || 0), nr: d.sl[5] };
-          if (treffen.schlacht.von === spieler) { treffen.schlachtGesendet = undefined; if (treffen.schlacht.richtig) kosmetikPunkt('geraten'); }
-          schlachtWahl = null;
+          treffen.schlacht = { von: d.sl[0] >= 0 ? schafe[d.sl[0]] : null, wer: schafe[d.sl[1]], rolle: d.sl[2], richtig: !!d.sl[3], t0: zeit - (d.sl[4] || 0), nr: d.sl[5], art: d.sl[6] ? 'hammer' : undefined };
+          if (treffen.schlacht.art === 'hammer' && treffen.schlacht.von === spieler) spieler.hammerBenutzt = true;   // 🔨
+          if (treffen.schlacht.von === spieler) { treffen.schlachtGesendet = undefined; if (treffen.schlacht.richtig && !treffen.schlacht.art) kosmetikPunkt('geraten'); }
+          schlachtWahl = null; hammerWahl = false;
           if (zeit - treffen.schlacht.t0 < SCHLACHT_ZEIGEN) sound.trommel();
           else treffen.schlacht.tonGespielt = true;
         }
@@ -7914,7 +8079,7 @@ function mpVomHost(d) {
         if (treffen.lasso.wolf) treffen.lasso.wer.entlarvt = true;
       }
       if (neu) {
-        mp.gewaehlt = false; luegeWahl = false; schlachtWahl = null;
+        mp.gewaehlt = false; luegeWahl = false; schlachtWahl = null; hammerWahl = false;
         treffenGeschenke(); mp.treffenStart = zeit - (d.start || 0);
         miniSpiel = null; zielModus = false;
         if (zustand !== 'cutscene') zustand = 'treffen';
