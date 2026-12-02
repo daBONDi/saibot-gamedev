@@ -19,7 +19,7 @@ const ZIEGE_CHANCE = 0.2;             // Wie oft DU die Ziege bist, wenn du kein
 
 // 🛠️ Entwickler-Modus: Funktioniert NUR auf deinem Computer (localhost), nie auf der Webseite!
 // Rolle aussuchen mit der Adresse:  http://localhost:8080/spiele/schafspelz/?rolle=ziege
-// Möglich: schaf, wolf, ziege, spuernase, flitzer, beschuetzer, bastler, angsthase, schaefer, maehneur, beweiser, lasso, schleicher, verkleider, turbo, schlange, luegner, schlachter, hammer
+// Möglich: schaf, wolf, ziege, spuernase, flitzer, beschuetzer, bastler, angsthase, schaefer, maehneur, beweiser, lasso, schleicher, verkleider, turbo, schlange, luegner, schlachter, hammer, geier
 const ENTWICKLER = typeof location !== 'undefined' && ['localhost', '127.0.0.1'].includes(location.hostname);
 function entwicklerRolle() {
   if (!ENTWICKLER) return null;
@@ -86,6 +86,7 @@ const ROLLEN = {
   luegner:     { name: 'Lügenbaron',        emoji: '🤥', text: 'Beim Herden-Treffen darfst du LÜGEN: Schwärze ein Schaf an – viele glauben dir!' },
   schlachter:  { name: 'Schlachter',        emoji: '🔪', text: 'Beim Herden-Treffen darfst du RATEN: Klick ein Schaf an und rate seine Rolle. Richtig? HAPS – gefressen! Falsch? Dann frisst du DICH selbst! 1-mal pro Treffen – und für jedes gefressene Schaf 1-mal mehr!' },
   hammer:      { name: 'Hammerschwinger',   emoji: '🔨', text: 'Mach 1 Aufgabe – dann bekommst du den HAMMER! Beim Herden-Treffen haust du einmal auf ein Schaf: Ist es ein Wolf, fliegt der WOLF raus! Ist es ein Schaf oder die Ziege, fliegst DU raus! Nur 1-mal pro Spiel.' },
+  geier:       { name: 'Geier',             emoji: '🦅', text: 'Du gehörst zu NIEMANDEM! Friss die Wolle von gefressenen Tieren (Taste E), bevor sie jemand meldet. Schaffst du 3, gewinnst DU ganz allein! Aber pass auf: Wer dich dabei sieht, hält dich für den Wolf ...' },
   werwolf:     { name: 'Schafs-Werwolf',    emoji: '🌕', text: 'Zähl bis 15, dann fang alle Schafe! In die Gruben kommst du nicht rein.' },
 };
 const SCHAF_ROLLEN = ['spuernase', 'flitzer', 'beschuetzer', 'bastler', 'angsthase', 'schaefer', 'maehneur', 'beweiser', 'lasso', 'hammer'];
@@ -136,6 +137,12 @@ const HAMMER_KNOPF = { x: 80, y: 450, w: 230, h: 44 };   // (Da, wo bei Wölfen 
 const HAMMER_AUFGABEN = 1;     // So viele Aufgaben muss er vorher schaffen
 const HAMMER_BOT = 0.35;       // So oft haut ein Computer-Hammerschwinger zu, wenn er jemanden verdächtigt
 let hammerWahl = false;        // true = Du suchst gerade aus, wen du hämmerst
+// 🦅 Geier (Idee von Tobias): neutral wie die Ziege. Frisst Wolle von gefressenen Tieren – bei 3 gewinnt er allein!
+const GEIER_ZIEL = 3;          // So viel Wolle muss er fressen
+const GEIER_CHANCE = 0.3;      // So oft gibt es (im normalen Spiel) einen Geier
+const GEIER_DU_CHANCE = 0.12;  // So oft bist DU der Geier (wenn du kein Wolf und keine Ziege bist)
+const GEIER_SICHT = 230;       // So weit sehen Schafe, wie der Geier Wolle frisst
+const geierZiel = () => E.geierZiel ?? GEIER_ZIEL;
 // 🤥 Lügenbaron: erzählt beim Herden-Treffen eine Lüge über ein Schaf
 const LUEGE_GLAUBEN = 0.4;      // So oft glaubt ein Bot-Schaf die Lüge (0.4 = 4 von 10)
 const LUEGE_ENTLARVT = 0.5;     // Hat jemand "Quatsch!" gerufen? Dann stimmen so viele gegen den Lügner
@@ -169,13 +176,14 @@ const STANDARD = {
   sabotagePause: SABOTAGE_PAUSE,
   maehneurZeit: MAEHNEUR_ZEIT,
   lassoAnzahl: 1,     // 🤠 So oft darf das Lassoschaf pro Spiel
+  geierZiel: GEIER_ZIEL,   // 🦅 So viel Wolle muss der Geier fressen
   pause_spuernase: 30, pause_beschuetzer: 30, pause_bastler: 40, pause_schaefer: 30, pause_ziege: 25,
 };
 // 🎭 Eigenes Spiel: So viele gibt es von jeder Rolle (Idee von Tobias)
 // Gibt es mehr Rollen als Tiere, wird ausgelost. Wer keine Rolle bekommt, ist ein ganz normales Schaf (oder ein normaler Wolf).
 const ROLLEN_ANZAHL = {
   spuernase: 1, flitzer: 1, beschuetzer: 1, bastler: 1, angsthase: 0, schaefer: 1, maehneur: 0, beweiser: 1, lasso: 1, ziege: 1,
-  schleicher: 1, verkleider: 1, turbo: 1, schlange: 1, luegner: 1, schlachter: 1, hammer: 1,
+  schleicher: 1, verkleider: 1, turbo: 1, schlange: 1, luegner: 1, schlachter: 1, hammer: 1, geier: 1,
 };
 // Was man bei jeder Rolle extra einstellen kann
 const ROLLEN_MENUE = [
@@ -196,6 +204,7 @@ const ROLLEN_MENUE = [
   { r: 'schlange',    extra: { key: 'aufloesen',         name: 'Auflösen',    min: 3, max: 20, schritt: 1, einheit: ' s' }, wolf: true },
   { r: 'luegner',     wolf: true },
   { r: 'schlachter',  wolf: true },
+  { r: 'geier',       extra: { key: 'geierZiel',         name: 'Wolle',       min: 1, max: 6, schritt: 1, einheit: '×' }, rechts: true },   // 🦅 neutral
 ];
 // Was man im Menü einstellen kann
 const EINSTELLUNGEN_LISTE = [
@@ -863,10 +872,19 @@ function neuesSpiel() {
     if (ziegeFrei) { s.rolle = 'ziege'; ziegeFrei = false; }
     else if (rollenUebrig > 0) { s.rolle = vorrat.pop(); rollenUebrig--; }
   }
+  // 🦅 Manchmal gibt es einen Geier (neutral, wie die Ziege)
+  const herdeGross = schafe.filter(x => !x.istWolf).length >= 5;
+  if (test === 'geier' && !spielerIstWolf) spieler.rolle = 'geier';
+  else if (E.ziege && herdeGross && !test && !spielerIstWolf && spieler.rolle !== 'ziege' && Math.random() < GEIER_DU_CHANCE) spieler.rolle = 'geier';
+  if (spieler.rolle !== 'geier' && E.ziege && herdeGross && Math.random() < GEIER_CHANCE) {
+    const kandidat = zufall(schafe.filter(x => !x.istSpieler && !x.istWolf && x.rolle !== 'ziege'));
+    if (kandidat) kandidat.rolle = 'geier';
+  }
   }
   // Ziege und Schäfer haben keine Aufgaben
   for (const s of schafe) {
-    if (s.rolle === 'ziege' || s.rolle === 'schaefer') { s.aufgaben = []; s.alleAufgaben = []; s.gesamt = 0; }
+    if (s.rolle === 'ziege' || s.rolle === 'schaefer' || s.rolle === 'geier') { s.aufgaben = []; s.alleAufgaben = []; s.gesamt = 0; }
+    s.geierWolle = 0;
   }
   botsBeschuetzen();
   jagdZ = null;
@@ -888,11 +906,11 @@ function rollenGenauVerteilen(test) {
   const wr = topf(WOLF_ROLLEN, woelfe.length);
   mischen([...woelfe]).forEach((w, i) => { w.rolle = wr[i] || 'wolf'; });
   const herde = mischen(schafe.filter(s => !s.istWolf));
-  const sr = topf([...SCHAF_ROLLEN, 'ziege'], herde.length);
+  const sr = topf([...SCHAF_ROLLEN, 'ziege', 'geier'], herde.length);
   herde.forEach((s, i) => { s.rolle = sr[i] || 'normal'; });
   // 🛠️ Entwickler-Modus: deine Rolle trotzdem fest
   if (test && spielerIstWolf && WOLF_ROLLEN.includes(test)) spieler.rolle = test;
-  if (test && !spielerIstWolf && (SCHAF_ROLLEN.includes(test) || test === 'ziege')) spieler.rolle = test;
+  if (test && !spielerIstWolf && (SCHAF_ROLLEN.includes(test) || test === 'ziege' || test === 'geier')) spieler.rolle = test;
   if (test === 'schaf') spieler.rolle = 'normal';
 }
 
@@ -1228,18 +1246,18 @@ function fortschritt() {
   return e / g;
 }
 
-function beende(sieger, grund) {   // sieger: 'schafe', 'wolf' oder 'ziege'
+function beende(sieger, grund) {   // sieger: 'schafe', 'wolf', 'ziege' oder 'geier'
   if (mp.rolle === 'host') mpAnAlle({ t: 'ende', sieger });
   zustand = 'ende';
   miniSpiel = null;
   zielModus = false;
-  const gewonnen = spieler.rolle === 'ziege'
-    ? sieger === 'ziege'
-    : sieger !== 'ziege' && (sieger === 'wolf') === spielerIstWolf;
+  const gewonnen = spieler.rolle === 'ziege' || spieler.rolle === 'geier'
+    ? sieger === spieler.rolle
+    : sieger !== 'ziege' && sieger !== 'geier' && (sieger === 'wolf') === spielerIstWolf;
   ende = { gewonnen, sieger, grund, seit: zeit };
   ende.belohnung = kosmetikSpielEnde(gewonnen);   // 🪙 Wolltaler + 🏆 Erfolge
   // Sieger-Musik vom Team, das gewonnen hat
-  if (sieger === 'ziege') sound.siegZiege();
+  if (sieger === 'ziege' || sieger === 'geier') sound.siegZiege();
   else if (sieger === 'wolf') sound.siegWolf();
   else sound.siegSchafe();
 }
@@ -1848,6 +1866,7 @@ function moeglicheAktion() {
     if (g !== null && warte > 0) return { text: `Grube in ${Math.ceil(warte)}`, tun: () => sound.fehler() };
     if (g !== null) return { text: 'In die Grube', tun: () => springeInGrube(spieler, g) };
   }
+  if (spieler.rolle === 'geier') { const w = wolle.find(w => dist(spieler, w) < 80); if (w) return { text: 'Wolle fressen! 🦅', tun: () => geierFrisst(spieler, w) }; }
   for (const w of wolle) if (dist(spieler, w) < 80) return fluchAktiv() ? fluchSperre() : { text: 'Wolle melden!', tun: () => starteTreffen(spieler, w) };
   for (const i of spieler.aufgaben) {
     if (dist(spieler, ORTE[i]) < 55) {
@@ -2266,7 +2285,7 @@ function schlachtUebrig(s) {
 }
 // Welche Rollen kann man raten? (Nur die, die es in diesem Spiel geben kann)
 function schlachtRollen() {
-  return ['normal', ...SCHAF_ROLLEN, 'ziege'].filter(r => r === 'normal' || (E.anzahl ? (E.anzahl[r] || 0) > 0 : r !== 'ziege' || E.ziege));
+  return ['normal', ...SCHAF_ROLLEN, 'ziege', 'geier'].filter(r => r === 'normal' || (E.anzahl ? (E.anzahl[r] || 0) > 0 : (r !== 'ziege' && r !== 'geier') || E.ziege));
 }
 // Läuft gerade die Rate-Show?
 function schlachtLaeuft() {
@@ -2412,6 +2431,31 @@ function zeichneSchlachtFenster() {
   }
   text('Daneben klicken = doch nicht raten', W / 2, f.y + f.h - 14, 12, '#c9c3ff', 'center', false);
 }
+// ===== 🦅 Geier =====
+// Der Geier g frisst die Wolle w. Wer es sieht, hält ihn für den Wolf! (nur Gastgeber / Einzelspieler)
+function geierFrisst(g, w) {
+  if (!g.lebt || g.rolle !== 'geier' || !wolle.includes(w)) return;
+  wolle = wolle.filter(x => x !== w);
+  g.geierWolle = (g.geierWolle || 0) + 1;
+  funken(w.x, w.y, 26, [w.opfer ? w.opfer.farbe : '#fff', '#ffffff', '#8a5a2b'], 140, 6, 0.8, -40);
+  effektAn(g, 'icon', 1.2, { text: '🦅' });
+  if (g.istSpieler || dist(g, spieler) < sicht + 20) fressTon.mampf ? fressTon.mampf() : sound.haps();
+  // Wer hat es gesehen?
+  const zeugen = [];
+  for (const s of schafe) {
+    if (s === g || !s.lebt || s.istWolf || s.mensch) continue;
+    if (!sichtOk(s, g) || dist(s, g) > GEIER_SICHT) continue;
+    if (s.istSpieler) { zeigeNachricht(`😨 Hast du das gesehen?! ${g.name} hat die Wolle aufgefressen!`, 3.5); continue; }
+    s.verdacht = { wer: g, ort: naechsterOrt(g) };
+    zeugen.push(s);
+  }
+  const n = g.geierWolle, ziel = geierZiel();
+  const satz = n >= ziel ? '' : `🦅 MAMPF! Wolle ${n}/${ziel}` + (zeugen.length ? ` – 👀 ${zeugen.map(z => z.name).join(', ')} hat dich gesehen!` : ' – niemand hat dich gesehen.');
+  if (g.istSpieler && satz) zeigeNachricht(satz, 3);
+  if (g.mensch) { mpSendeAn(mpGastVon(g), { t: 'geier', n }); if (satz) mpNachrichtAn(g, satz); }
+  if (n >= ziel) beende('geier', g.istSpieler && !mp.aktiv ? `Du hast ${ziel} Wolle gefressen – und gewinnst ganz allein! 🦅` : `${g.name} war der Geier und hat ${ziel} Wolle gefressen! 🦅`);
+}
+
 // ===== 🔨 Hammerschwinger =====
 function hammerSpaeter(s) {   // Hat er den Hammer noch nicht, weil die Aufgabe fehlt?
   return !!(treffen && treffen.phase === 'waehlen' && !jagdZ && s.lebt && !s.istWolf && s.rolle === 'hammer' && !s.hammerBenutzt && s.erledigt < HAMMER_AUFGABEN);
@@ -2517,7 +2561,7 @@ function zeichneHammerShow() {
     }
     if (zeigen && !s.richtig) {   // Kein Wolf!
       ctx.fillStyle = 'rgba(74,222,128,0.3)'; rundesRechteck(kw.x, kw.y, kw.w, kw.h, 12); ctx.fill();
-      text(s.wer.rolle === 'ziege' ? '🐐' : '🐑', cx, cy, 44, '#fff', 'center', false);
+      text(s.wer.rolle === 'ziege' ? '🐐' : s.wer.rolle === 'geier' ? '🦅' : '🐑', cx, cy, 44, '#fff', 'center', false);
     }
     zeichneHammerDing(cx - 160, cy + 40, winkel, Math.min(1.2, kw.h / 110));
     if (zeigen && w < SCHLACHT_ZEIGEN + 0.5) {   // Sterne + BONK
@@ -3102,7 +3146,7 @@ function updateCutscene(dt) {
   if (ab(wann) && c.raus.istWolf) sound.knurren();
   if (ab(wann) && c.raus.rolle === 'ziege') sound.meckern();
   if (ab(4.0 + v)) {
-    const gut = c.raus.rolle === 'ziege' ? c.raus.istSpieler : (spieler.rolle !== 'ziege' && c.raus.istWolf !== spielerIstWolf);
+    const gut = c.raus.rolle === 'ziege' ? c.raus.istSpieler : c.raus.rolle === 'geier' ? !c.raus.istSpieler : (spieler.rolle !== 'ziege' && c.raus.istWolf !== spielerIstWolf);
     if (gut) sound.fanfare(); else sound.traurig();
   }
   if (c.t > (lang ? RW.ende : 8)) endeCutscene();
@@ -4459,6 +4503,7 @@ function zeichneRauswurfText(c) {
   if (t > 4) {
     let zeile1;
     if (r.rolle === 'ziege') zeile1 = r.istSpieler ? 'Du warst die ZIEGE! 🐐' : `${r.name} war die ZIEGE! 🐐`;
+    else if (r.rolle === 'geier') zeile1 = r.istSpieler ? 'Du warst der GEIER! 🦅' : `${r.name} war der GEIER! 🦅`;
     else if (r.istSpieler && r.istWolf) zeile1 = 'Du warst der Wolf ... und wurdest erwischt! 🐺';
     else if (r.istSpieler) zeile1 = 'Du warst KEIN Wolf ... 😢';
     else if (r.istWolf) zeile1 = `${r.name} war der Wolf! 🐺`;
@@ -4470,6 +4515,7 @@ function zeichneRauswurfText(c) {
     ctx.globalAlpha = Math.min(1, (t - 5.2) * 2);
     let zeile2;
     if (r.rolle === 'ziege') zeile2 = r.istSpieler ? 'Du wolltest verjagt werden ... DU GEWINNST! 🎉' : 'Sie wollte verjagt werden ... Die Ziege gewinnt! 😱';
+    else if (r.rolle === 'geier') zeile2 = r.istSpieler ? 'Keine Wolle mehr für dich ... 😢' : 'Kein Wolf – aber den Wolle-Fresser sind wir los! 🦅';
     else if (r.istWolf) {
       const rest = woelfe.filter(w => w.lebt && w !== r).length;
       if (r.istSpieler) zeile2 = 'Die Schafe haben dich durchschaut!';
@@ -4860,9 +4906,16 @@ function update(dt) {
   }
   wolle = wolle.filter(w => w.aufloesen == null || w.aufloesen > 0);
 
+  // 🦅 Computer-Geier fliegen zur Wolle und fressen sie
+  for (const s of schafe) {
+    if (s.istSpieler || s.mensch || !s.lebt || s.rolle !== 'geier' || !wolle.length) continue;
+    const w = wolle.reduce((a, b) => dist(s, a) < dist(s, b) ? a : b);
+    if (dist(s, w) < 45) { geierFrisst(s, w); if (!simLaeuft()) return; continue; }
+    if (dist(s, w) < 650 && s.geierZiel !== w) { s.geierZiel = w; s.ziel = { x: w.x, y: w.y, ort: null }; s.warte = 0; s.amOrt = null; }
+  }
   // Andere Schafe finden Wolle und rufen ein Treffen ein
   for (const s of schafe) {
-    if (s.istSpieler || s.mensch || !s.lebt || s.istWolf) continue;
+    if (s.istSpieler || s.mensch || !s.lebt || s.istWolf || s.rolle === 'geier') continue;
     for (const w of wolle) {
       if (dist(s, w) >= 70) continue;
       if (fluchAktiv()) {   // 🌀 Melden geht nicht – also erst zur Glocke und den Fluch brechen!
@@ -4964,6 +5017,7 @@ function zeichneSchaf(s) {
   if (s.istSpieler && s.laden > 0) symbol += '⏳';
   if (s.istSpieler && s.sprint > 0) symbol += '💨';
   if (s.istSpieler && s.rolle === 'ziege') symbol += '🐐';
+  if (s.istSpieler && s.rolle === 'geier') symbol += '🦅';
   if (freund || s.entlarvt) symbol += '🐺';
   if (s.entlarvt) symbol += '🤠';
   if (spieler.rolle === 'spuernase' && s.geruch) symbol += s.geruch === 'wolf' ? '🐺' : '✅';
@@ -5944,6 +5998,14 @@ function zeichneHUD() {
     text('Keine Aufgaben: Finde den Wolf!', 26, 122, 13, '#fff', 'left', false);
     text('Triffst du ein Schaf, musst DU gehen!', 26, 150, 13, '#ffd166', 'left', false);
     zeichneHirtenstab(290, 130, 0.8, 0.2);
+  } else if (spieler.rolle === 'geier') {
+    ctx.fillStyle = 'rgba(90,55,30,0.88)';
+    rundesRechteck(14, 80, 300, 96, 10); ctx.fill();
+    text('🦅 Du bist der Geier!', 26, 98, 16, '#e0b48a', 'left', false);
+    text('Friss Wolle (E), bevor sie jemand meldet!', 26, 122, 13, '#fff', 'left', false);
+    const n = spieler.geierWolle || 0, ziel = geierZiel();
+    for (let i = 0; i < ziel; i++) text(i < n ? '🧶' : '⬜', 30 + i * 28, 152, 18, '#fff', 'left', false);
+    text(`${n} / ${ziel}`, 40 + ziel * 28, 152, 15, '#ffd166', 'left', false);
   } else if (spieler.rolle === 'ziege') {
     ctx.fillStyle = 'rgba(120,70,10,0.85)';
     rundesRechteck(14, 80, 300, 96, 10); ctx.fill();
@@ -6374,6 +6436,8 @@ function zeichneEnde() {
   let titel;
   if (ende.sieger === 'ziege') titel = spieler.rolle === 'ziege' ? '🐐 Du hast gewonnen, Ziege! 🐐' : '🐐 Die Ziege gewinnt! 🐐';
   else if (spieler.rolle === 'ziege') titel = '🐐 Schade, Ziege!';
+  else if (ende.sieger === 'geier') titel = spieler.rolle === 'geier' ? '🦅 Du hast gewonnen, Geier! 🦅' : '🦅 Der Geier gewinnt! 🦅';
+  else if (spieler.rolle === 'geier') titel = '🦅 Schade, Geier!';
   else if (spielerIstWolf) titel = ende.gewonnen ? '😈 Du hast gewonnen, Wolf! 😈' : '🐑 Die Schafe haben gewonnen!';
   else titel = ende.gewonnen ? '🎉 Die Schafe gewinnen! 🎉' : '🐺 Der Wolf gewinnt! 🐺';
   text(titel, W / 2, 150, 44, ende.gewonnen ? '#4ade80' : '#ff6b6b');
@@ -6406,7 +6470,7 @@ const INTRO_PSST = 1.8, INTRO_TEAM = 6.0, INTRO_ROLLE = 10.0;
 const ROLLEN_FARBE = {
   spuernase: '#c9a0ff', flitzer: '#7df9ff', beschuetzer: '#4ade80', bastler: '#ffb347', angsthase: '#ff9ecf', schaefer: '#9be89b',
   maehneur: '#f1c40f', beweiser: '#d9b38c', lasso: '#ff9f43', schleicher: '#9aa4b5', verkleider: '#ff6fb5', schlange: '#7bd389',
-  turbo: '#ffd23f', luegner: '#ff8a5c', schlachter: '#ff4d4d', werwolf: '#ff4d4d', hammer: '#e8a33d',
+  turbo: '#ffd23f', luegner: '#ff8a5c', schlachter: '#ff4d4d', werwolf: '#ff4d4d', hammer: '#e8a33d', geier: '#c08457',
 };
 function introRollenBild() {   // Bekommst du ein eigenes Bild für deine Rolle?
   const r = spieler.rolle;
@@ -6442,6 +6506,7 @@ function introHinweis(y) {   // Der Tipp ganz unten
   let satz, farbe = '#ff6b6b';
   if (jagdZ) satz = spielerIstWolf ? '🌕 Zähl bis 15 – dann fang alle, bevor die Sonne aufgeht!' : '☀️ Renn weg und überlebe bis zum Sonnenaufgang!';
   else if (spieler.rolle === 'ziege') { satz = '😏 Benimm dich verdächtig, aber nicht zu sehr!'; farbe = '#ffb347'; }
+  else if (spieler.rolle === 'geier') { satz = `🦅 Friss ${geierZiel()} Wolle, bevor jemand sie meldet – lass dich nicht sehen!`; farbe = '#e0b48a'; }
   else if (spielerIstWolf) satz = '🤫 Friss die Schafe, wenn sie allein sind – niemand darf es sehen!';
   else satz = '⚠️ Erledige deine Aufgaben – und finde den Wolf im Schafspelz! 🐺';
   ctx.globalAlpha = blink; text(satz, W / 2, y, 19, farbe); ctx.globalAlpha = 1;
@@ -6467,9 +6532,9 @@ function zeichneIntro() {
   // ----- 2. Dein Team -----
   if (t < INTRO_TEAM || !introRollenBild()) {
     const s = t - INTRO_PSST;
-    const ziege = spieler.rolle === 'ziege';
-    const farbe = ziege ? '#ffb347' : (spielerIstWolf ? '#ff4d4d' : '#6fe3ff');
-    const titel = ziege ? 'ZIEGE' : (jagdZ && spielerIstWolf ? 'WERWOLF' : (spielerIstWolf ? 'WOLF' : 'SCHAF'));
+    const geier = spieler.rolle === 'geier', ziege = spieler.rolle === 'ziege' || geier;
+    const farbe = geier ? '#c08457' : ziege ? '#ffb347' : (spielerIstWolf ? '#ff4d4d' : '#6fe3ff');
+    const titel = geier ? 'GEIER' : ziege ? 'ZIEGE' : (jagdZ && spielerIstWolf ? 'WERWOLF' : (spielerIstWolf ? 'WOLF' : 'SCHAF'));
     introLicht(W / 2, 470, farbe, Math.min(1, s / 0.5));
     // Wer gehört zu deinem Team? Schafe sehen die ganze Herde, Wölfe nur die Wölfe, die Ziege ist allein.
     const team = ziege ? [] : (spielerIstWolf ? woelfe.filter(w => !w.istSpieler) : schafe.filter(x => !x.istSpieler));
@@ -6495,6 +6560,7 @@ function zeichneIntro() {
       const n = woelfe.length;
       let satz;
       if (jagdZ) satz = spielerIstWolf ? 'Fang sie alle!' : `Der Werwolf ist: ${wolf ? wolf.name : '?'} 🌕`;
+      else if (geier) satz = 'Du gehörst zu niemandem – friss die Wolle! 🦅';
       else if (ziege) satz = 'Du gehörst zu niemandem – lass dich verjagen!';
       else if (spielerIstWolf) satz = team.length ? 'Das sind deine Wolf-Freunde:' : 'Du jagst ganz allein ...';
       else satz = n === 1 ? 'Es ist 1 Wolf unter euch 🐺' : `Es sind ${n} Wölfe unter euch 🐺`;
@@ -6514,7 +6580,7 @@ function zeichneIntro() {
     introSlam(INTRO_TEAM + 0.25, W / 2, 110, `${r.emoji} ${r.name}`, 62, farbe);
     if (s > 0.9) {
       ctx.globalAlpha = Math.min(1, (s - 0.9) / 0.5);
-      text(spielerIstWolf ? '(Team Wolf 🐺)' : '(Team Schaf 🐑)', W / 2, 160, 16, spielerIstWolf ? '#ff9b9b' : '#9be3ff', 'center', false);
+      text(spieler.rolle === 'geier' ? '(Kein Team – du spielst allein 🦅)' : spielerIstWolf ? '(Team Wolf 🐺)' : '(Team Schaf 🐑)', W / 2, 160, 16, spieler.rolle === 'geier' ? '#e0b48a' : spielerIstWolf ? '#ff9b9b' : '#9be3ff', 'center', false);
       umbrechenMitte(r.text, W / 2, 180, 760, 26, 19, '#fff');
       ctx.globalAlpha = 1;
     }
@@ -6641,7 +6707,7 @@ const ROLLEN_ZEILE = 33;   // Abstand der Zeilen (12 Schaf-Rollen müssen reinpa
 function rollenZeilen() {
   const zaehler = [0, 0];
   return ROLLEN_MENUE.map(m => {
-    const sp = m.wolf ? 1 : 0, x = sp ? 495 : 25, y = 112 + zaehler[sp]++ * ROLLEN_ZEILE, w = 440;
+    const sp = m.wolf || m.rechts ? 1 : 0, x = sp ? 495 : 25, y = 112 + zaehler[sp]++ * ROLLEN_ZEILE, w = 440;
     return {
       m, x, y, w, h: 30,
       aMinus: { x: x + 156, y: y + 2, w: 26, h: 26 }, aPlus: { x: x + 222, y: y + 2, w: 26, h: 26 },
@@ -6705,8 +6771,8 @@ function zeichneRollenMenue() {
   }
   // Rechts unten: Wie geht das auf? + Erklärung der Rolle
   const summe = liste => liste.reduce((a, r) => a + (eigene.anzahl[r] || 0), 0);
-  const sr = summe([...SCHAF_ROLLEN, 'ziege']), wr = summe(WOLF_ROLLEN);
-  const y0 = 112 + 6 * ROLLEN_ZEILE + 14;   // (unter den 6 Wolf-Rollen)
+  const sr = summe([...SCHAF_ROLLEN, 'ziege', 'geier']), wr = summe(WOLF_ROLLEN);
+  const y0 = 112 + 7 * ROLLEN_ZEILE + 14;   // (unter den 6 Wolf-Rollen + Geier)
   ctx.fillStyle = 'rgba(0,0,0,0.25)';
   rundesRechteck(495, y0, 440, 508 - y0, 12); ctx.fill();
   const zeile = (t, y, f) => text(t, 510, y, 13, f, 'left', false);
@@ -7796,7 +7862,7 @@ function mpSpielStart() {
     s.ziel = null; s.jagt = null; s.grubenPlan = null;
     s.faehigkeit = 0; s.geschuetzt = false; s.verdacht = null; s.meldet = false;
     if (s.istWolf) s.cooldown = 12;
-    else if (!jagdZ && !s.gesamt && s.rolle !== 'ziege' && s.rolle !== 'schaefer') { s.aufgaben = mischen([0, 1, 2, 3, 4, 5]).slice(0, 4); s.gesamt = 4; s.erledigt = 0; }
+    else if (!jagdZ && !s.gesamt && s.rolle !== 'ziege' && s.rolle !== 'schaefer' && s.rolle !== 'geier') { s.aufgaben = mischen([0, 1, 2, 3, 4, 5]).slice(0, 4); s.gesamt = 4; s.erledigt = 0; }
     s.alleAufgaben = [...s.aufgaben];
   }
   for (const g of mp.andere.values()) if (g.schaf) g.schaf.outfit = outfitPruefen(g.outfit);   // 🛍️ Mitspieler tragen ihre eigenen Sachen
@@ -7914,6 +7980,7 @@ function mpVomGast(g, d) {
     case 'grubeWechsel': { const g = KARTE.gruben[d.i]; if (s.inGrube != null && g) { s.inGrube = d.i; s.x = g.x; s.y = g.y; } break; }
     case 'raus': if (s.inGrube != null && KARTE.gruben[d.i]) kletterRaus(s, d.i); break;
     case 'lasso': if (zustand === 'treffen' && kannLasso(s)) lassoWerfen(s); break;   // 🤠
+    case 'geierFrisst': { const w = wolle[d.w]; if (zustand === 'spiel' && s.lebt && s.rolle === 'geier' && w && dist(s, w) < 130) geierFrisst(s, w); break; }   // 🦅
     case 'hammer': if (zustand === 'treffen' && treffen && !mp.stimmen.has(s)) hammern(s, schafe[d.z]); break;   // 🔨 (hammern prüft alles)
     case 'schlacht': if (zustand === 'treffen' && treffen && !mp.stimmen.has(s)) schlachten(s, schafe[d.z], String(d.r)); break;   // 🔪 (schlachten prüft alles)
     case 'stimme': if (treffen && treffen.phase === 'waehlen' && s.lebt && !mp.stimmen.has(s)) { mp.stimmen.set(s, d.z >= 0 ? schafe[d.z] : null); mpAbstimmungPruefen(); } break;
@@ -8011,6 +8078,7 @@ function mpVomHost(d) {
     case 'start': mpGastStart(d); return;
     case 'kill': kosmetikPunkt('gefressen'); return;   // 🪙 HAPS!
     case 'nachricht': zeigeNachricht(d.text, 3); return;
+    case 'geier': if (spieler) spieler.geierWolle = Number(d.n) || 0; return;   // 🦅 So viel Wolle hast du gefressen
   }
   if (!schafe.length || !spieler) return;
   switch (d.t) {
@@ -8095,7 +8163,7 @@ function mpVomHost(d) {
       break;
     }
     case 'ende': {
-      const grund = jagdZ ? (d.sieger === 'wolf' ? 'Der Werwolf hat alle Schafe gefangen! 🌕' : 'Die Sonne geht auf – die Schafe haben überlebt! ☀️') : d.sieger === 'wolf' ? 'Die Wölfe haben gewonnen! 🐺' : d.sieger === 'ziege' ? 'Die Ziege hat gewonnen! 🐐' : 'Die Schafe haben gewonnen! 🐑';
+      const grund = jagdZ ? (d.sieger === 'wolf' ? 'Der Werwolf hat alle Schafe gefangen! 🌕' : 'Die Sonne geht auf – die Schafe haben überlebt! ☀️') : d.sieger === 'wolf' ? 'Die Wölfe haben gewonnen! 🐺' : d.sieger === 'ziege' ? 'Die Ziege hat gewonnen! 🐐' : d.sieger === 'geier' ? 'Der Geier hat genug Wolle gefressen! 🦅' : 'Die Schafe haben gewonnen! 🐑';
       beende(d.sieger, grund);
       break;
     }
@@ -8155,6 +8223,7 @@ function moeglicheAktionGast() {
     if (g !== null && warte > 0) return { text: `Grube in ${Math.ceil(warte)}`, tun: () => sound.fehler() };
     if (g !== null) return { text: 'In die Grube', tun: () => springeInGrube(spieler, g) };
   }
+  if (spieler.rolle === 'geier') { const i = wolle.findIndex(w => dist(spieler, w) < 80); if (i >= 0) return { text: 'Wolle fressen! 🦅', tun: () => mpSende({ t: 'geierFrisst', w: i }) }; }
   for (let i = 0; i < wolle.length; i++) if (dist(spieler, wolle[i]) < 80) return fluchAktiv() ? fluchSperre() : { text: 'Wolle melden!', tun: () => mpSende({ t: 'melden', w: i }) };
   for (const i of spieler.aufgaben) {
     if (dist(spieler, ORTE[i]) < 55) return { text: ORTE[i].aufgabe, tun: () => { miniSpiel = neuesMiniSpiel(i); klickZiel = null; } };
