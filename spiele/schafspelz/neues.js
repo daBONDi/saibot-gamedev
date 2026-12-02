@@ -6,6 +6,7 @@
 // ===== Die Liste: oben das Neueste =====
 // "video" = Name von einem Video unten in VIDEOS
 const NEUIGKEITEN = [
+  { v: 44, emoji: '🕵️', titel: 'Neue Rolle: Mordschaf', text: 'Detektiv! Spur bei der Wolle, dann Verhör: Wo warst du beim HAPS?', video: 'mordschaf', trailer: 'mordschafTrailer' },
   { v: 43, emoji: '🚨', titel: 'Neue Rolle: Alarm-Schaf', text: 'Versteck eine Alarm-Glocke – frisst dort ein Wolf, sehen ALLE wo!', video: 'alarm', trailer: 'alarmTrailer' },
   { v: 43, emoji: '🍀', titel: 'Neue Rolle: Glücksschaf', text: 'Der erste Biss geht daneben – und du weißt, wer der Wolf ist!', video: 'gluecksschaf', trailer: 'gluecksschafTrailer' },
   { v: 43, emoji: '🩺', titel: 'Neue Rolle: Tierarzt', text: 'Schaf-Rolle: Beleb 1 gefressenes Tier wieder – es weiß, wer es war!', video: 'tierarzt', trailer: 'tierarztTrailer' },
@@ -1682,5 +1683,98 @@ VIDEOS.alarmTrailer = {
       ['#ff9ecf', '#ffe066', '#9be89b', '#c9a0ff'].forEach((f, i) => trSchaf(i < 2 ? 80 + i * 90 + s * 80 : 880 - (i - 2) * 90 - s * 80, 470, f, 1.3, i < 2 ? 1 : -1, true));
     } },
     trLogo('🚨 DAS ALARM-SCHAF', '#ff5a5a', 'Neue Schaf-Rolle'),
+  ],
+};
+
+
+// ===== 🕵️ Mordschaf (Idee von Tobias) =====
+function vLupe(x, y, gr = 1) {
+  ctx.save(); ctx.translate(x, y); ctx.scale(gr, gr); ctx.rotate(0.6);
+  ctx.fillStyle = '#7a4a22'; ctx.fillRect(-5, 22, 10, 34);
+  ctx.strokeStyle = '#c9a24a'; ctx.lineWidth = 6; ellipse(0, 0, 22, 22); ctx.stroke();
+  ctx.fillStyle = 'rgba(180,220,255,0.35)'; ellipse(0, 0, 19, 19); ctx.fill();
+  ctx.restore();
+}
+function vDetektivHut(x, y, gr = 1) {
+  ctx.fillStyle = '#6b5a3a'; ctx.beginPath(); ctx.ellipse(x, y, 30 * gr, 8 * gr, 0, 0, 7); ctx.fill();
+  ctx.beginPath(); ctx.ellipse(x, y - 9 * gr, 18 * gr, 14 * gr, 0, Math.PI, 0); ctx.fill();
+  ctx.fillStyle = '#3a2f1e'; ctx.fillRect(x - 18 * gr, y - 6 * gr, 36 * gr, 4 * gr);
+}
+function vMiniKarte(x, y, b, h, tat, p, name, nah) {
+  ctx.fillStyle = '#5a9a40'; ctx.fillRect(x, y, b, h);
+  ctx.strokeStyle = '#c8a46a'; ctx.lineWidth = 3;
+  for (const [ax, ay] of [[0.15, 0.2], [0.85, 0.2], [0.15, 0.8], [0.85, 0.8]]) { ctx.beginPath(); ctx.moveTo(x + b / 2, y + h / 2); ctx.lineTo(x + ax * b, y + ay * h); ctx.stroke(); }
+  ctx.strokeStyle = '#ff4d4d'; ctx.lineWidth = 3; const tx = x + tat[0] * b, ty = y + tat[1] * h;
+  ctx.beginPath(); ctx.moveTo(tx - 7, ty - 7); ctx.lineTo(tx + 7, ty + 7); ctx.moveTo(tx + 7, ty - 7); ctx.lineTo(tx - 7, ty + 7); ctx.stroke();
+  if (p) { ctx.fillStyle = nah ? '#ff4d4d' : '#4ade80'; ellipse(x + p[0] * b, y + p[1] * h, 7, 7); ctx.fill(); text(name, x + p[0] * b, y + p[1] * h - 15, 12, '#fff', 'center', false); }
+}
+VIDEOS.mordschaf = {
+  titel: '🕵️ Das Mordschaf',
+  szenen: [
+    { dauer: 4.5, text: 'Das Mordschaf ist ein Schaf-Detektiv 🕵️ – es findet heraus, WER gefressen hat!',
+      malen(s) { vWiese(); vSchaf(420, 270, '#ffffff', 2.2); vDetektivHut(450, 200, 1.1); vLupe(520, 250 + Math.sin(zeit * 3) * 4, 1.2); } },
+    { dauer: 5, text: 'Schritt 1: Geh zur Wolle von einem gefressenen Tier und drück Q. Du nimmst die SPUR auf 🔎',
+      toene: [[2.2, () => sound.schnuppern()]],
+      malen(s) { vWiese(); vWolleHaufen(560, 290, VFARBEN.lotte, 1.4);
+        vSchaf(vMisch(180, 440, vPhase(s, 0.2, 1.8)), 280, '#ffffff', 1.5, 1, s > 0.2 && s < 1.8);
+        if (s > 2.2) { vLupe(540, 240, 1); text('🔎 Spur: Lotte', 560, 170, 22, '#ffd166'); } } },
+    { dauer: 5.5, text: 'Schritt 2: Geh zu einem Schaf und drück Q: VERHÖR! „Wo warst du, als Lotte gefressen wurde?“',
+      toene: [[1.4, () => sound.klack()], [3.2, () => sound.pling()]],
+      malen(s) { vWiese(); vSchaf(250, 290, '#ffffff', 1.5); vSchaf(420, 290, VFARBEN.wolke, 1.5, -1);
+        if (s > 1.4) { vBlase(250, 220, 'Wo warst du?! 🕵️'); }
+        if (s > 2) { ctx.fillStyle = 'rgba(20,16,36,0.92)'; rundesRechteck(520, 70, 300, 230, 12); ctx.fill();
+          text('VERHÖR: Wolke', 670, 95, 18, '#ffd166');
+          vMiniKarte(540, 115, 260, 130, [0.8, 0.75], s > 3.2 ? [0.2, 0.25] : null, 'Wolke', false);
+          if (s > 3.2) text('✅ Weit weg – Alibi!', 670, 275, 16, '#4ade80'); } } },
+    { dauer: 5.5, text: 'War das Schaf GENAU am Tatort? Dann ist es verdächtig – bestimmt der Wolf! 🐺',
+      toene: [[2.4, () => sound.alarm()]],
+      malen(s) { vWiese(); vSchaf(250, 290, '#ffffff', 1.5); vSchaf(420, 290, VFARBEN.bolle, 1.5, -1);
+        ctx.fillStyle = 'rgba(20,16,36,0.92)'; rundesRechteck(520, 70, 300, 230, 12); ctx.fill();
+        if (s > 2.4) { ctx.strokeStyle = '#ff4d4d'; ctx.lineWidth = 3; ctx.stroke(); }
+        text('VERHÖR: Bolle', 670, 95, 18, '#ffd166');
+        const k = vPhase(s, 0.8, 2.4);
+        vMiniKarte(540, 115, 260, 130, [0.8, 0.75], s > 0.8 ? [0.5 + 0.3 * k, 0.5 + 0.25 * k] : null, 'Bolle', s > 2.4);
+        if (s > 2.4) { text('😱 GENAU AM TATORT!', 670, 275, 16, '#ff6b6b'); ctx.strokeStyle = '#ff4d4d'; ctx.lineWidth = 5; ellipse(420, 280, 70, 55); ctx.stroke(); } } },
+  ],
+};
+VIDEOS.mordschafTrailer = {
+  titel: '🕵️ Das Mordschaf – Trailer', trailer: true,
+  musik: [
+    [0.1, () => DROHN(7)], ...melodie(0.4, [220, 0, 262, 0, 247, 0, 196, 0, 220, 0, 0, 0], 0.35, 'triangle', 0.05),
+    [3.6, () => sound.schnuppern()], [5.0, () => sound.schnuppern()],
+    [7.0, () => BUMM()], ...[7.6, 8.2, 8.8, 9.4].map(z => [z, TICK]),
+    [10.4, () => sound.klack()], ...[11.0, 11.5, 11.9, 12.2, 12.5].map(z => [z, HERZ]),
+    [13.2, () => BUMM()], [13.3, () => sound.alarm()],
+    [15.6, TRAILER_FINALE(98)],
+  ],
+  szenen: [
+    trSchwarz('Ein Schaf wurde gefressen. Keiner hat etwas gesehen ...'),
+    { dauer: 3.6, untertitel: 'Aber jede Wolle erzählt eine Geschichte.', malen(s) {   // Lupe über Wolle im Lichtkegel
+      nachtWiese(0.6);
+      const g = ctx.createRadialGradient(W / 2, 450, 10, W / 2, 450, 220); g.addColorStop(0, 'rgba(255,240,180,0.35)'); g.addColorStop(1, 'rgba(255,240,180,0)'); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+      vWolleHaufen(W / 2, 460, '#ff9ecf', 2.2);
+      vLupe(W / 2 - 120 + Math.min(1, s / 2.5) * 160, 400, 2.2);
+    } },
+    { dauer: 3.4, untertitel: 'Hier kommt ... das MORDSCHAF.', malen(s) {
+      trRaum('#1a1424', '#0a0810');
+      trSchaf(W / 2, 450, '#ffffff', 2.4);
+      vDetektivHut(W / 2 + 40, 345 - Math.max(0, 1 - s * 2) * 200, 1.8);
+    } },
+    { dauer: 3.2, harterSchnitt: true, untertitel: '„Wo warst du ... als es passiert ist?“', malen(s) {   // Verhörraum mit Lampe
+      trRaum('#0c0a08', '#000');
+      ctx.fillStyle = 'rgba(255,230,150,0.25)'; ctx.beginPath(); ctx.moveTo(W / 2 - 20, 60); ctx.lineTo(W / 2 + 20, 60); ctx.lineTo(W / 2 + 220, 520); ctx.lineTo(W / 2 - 220, 520); ctx.fill();
+      ctx.fillStyle = '#ffe9a0'; ellipse(W / 2, 64, 26, 10); ctx.fill();
+      trSchaf(W / 2, 470, '#9be89b', 2.2);
+      if (s > 1.2) text('💧', W / 2 + 70, 360 + (s - 1.2) * 30, 30, '#fff', 'center', false);
+    } },
+    { dauer: 3.0, untertitel: 'GENAU AM TATORT.', malen(s) {
+      trRaum('#2a0404', '#000');
+      ctx.fillStyle = 'rgba(20,16,36,0.9)'; rundesRechteck(W / 2 - 220, 120, 440, 260, 14); ctx.fill();
+      ctx.strokeStyle = '#ff4d4d'; ctx.lineWidth = 4; ctx.stroke();
+      const k = Math.min(1, s / 1.2);
+      vMiniKarte(W / 2 - 200, 140, 400, 220, [0.7, 0.6], [0.25 + 0.45 * k, 0.3 + 0.3 * k], '???', k >= 1);
+      if (s > 1.3) text('🐺 ERWISCHT!', W / 2, 450, 56 * (1 + Math.max(0, 1.6 - s) * 0.6), '#ff4d4d');
+    } },
+    trLogo('🕵️ DAS MORDSCHAF', '#8a7bd8', 'Neue Schaf-Rolle'),
   ],
 };
