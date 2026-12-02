@@ -6,6 +6,8 @@
 // ===== Die Liste: oben das Neueste =====
 // "video" = Name von einem Video unten in VIDEOS
 const NEUIGKEITEN = [
+  { v: 41, emoji: '🎮', titel: 'Eigene Knöpfe für alles', text: '✋ Benutzen [E], 📢 Melden [R], 🐺 Fressen [F], 🕳️ Grube [G] – jeder mit Icon!' },
+  { v: 40, emoji: '🧩', titel: 'Rollen-Kacheln + Neutral-Spalte', text: 'Rollen bearbeiten: Jede Rolle hat jetzt eine Kachel mit großem Icon.' },
   { v: 39, emoji: '🦅', titel: 'Neue Rolle: Geier (neutral)', text: 'Gehört zu niemandem! Friss 3 Wolle von gefressenen Tieren – dann gewinnst DU allein.', video: 'geier', trailer: 'geierTrailer' },
   { v: 38, emoji: '🔨', titel: 'Neue Rolle: Hammerschwinger', text: 'Schaf-Rolle: 1 Aufgabe, dann 1 Hammer-Schlag. Wolf? Er fliegt! Schaf? DU fliegst!', video: 'hammer', trailer: 'hammerTrailer' },
   { v: 37, emoji: '🐍', titel: 'Schlangenwolf wie die Viper', text: 'Wolf-Rolle: Er spuckt Säure! Wolle löst sich auf – bis nur ein Knochen bleibt.', video: 'schlange' },

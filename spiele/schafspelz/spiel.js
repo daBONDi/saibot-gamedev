@@ -224,13 +224,42 @@ try {
 } catch (e) { /* egal */ }
 let E = { ...STANDARD };        // Die Einstellungen für das laufende Spiel
 
+// ===== 🎮 Aktions-Knöpfe (Idee von Tobias): Jede Aktion hat ihren eigenen Knopf mit Icon – wie bei Among Us =====
+const AKTIONS_ARTEN = {
+  benutzen: { icon: '✋', name: 'Benutzen', farbe: '#ffd166', taste: 'E', x: 960 - 64,  y: 600 - 64 },
+  melden:   { icon: '📢', name: 'Melden',   farbe: '#ff8a3d', taste: 'R', x: 960 - 64,  y: 600 - 168 },
+  geier:    { icon: '🦅', name: 'Wolle fressen', farbe: '#c08457', taste: 'R', x: 960 - 64, y: 600 - 168 },
+  fressen:  { icon: '🐺', name: 'Fressen',  farbe: '#ff4d4d', taste: 'F', x: 960 - 168, y: 600 - 64 },
+  grube:    { icon: '🕳️', name: 'Grube',    farbe: '#b98a5a', taste: 'G', x: 960 - 168, y: 600 - 168 },
+};
+const AKTIONS_R = 44;
+// Welche Knöpfe hast DU? (Die anderen gibt es für dich gar nicht)
+function meineAktionsArten() {
+  if (!spieler || zustand !== 'spiel' || miniSpiel || spieler.inGrube != null) return [];
+  if (!spieler.lebt) return alleAktionen().length ? ['benutzen'] : [];
+  if (jagdZ) return spielerIstWolf ? [] : ['benutzen', 'grube'];
+  const arten = ['benutzen', spieler.rolle === 'geier' ? 'geier' : 'melden'];
+  if (spielerIstWolf) arten.push('fressen');
+  if (darfInGrube(spieler)) arten.push('grube');
+  return arten;
+}
+function aktionsKnoepfe() {
+  const L = alleAktionen();
+  return meineAktionsArten().map(art => ({ art, ...AKTIONS_ARTEN[art], aktion: L.find(a => a.art === art) || null }));
+}
+function aktionMitArt(art) {   // Taste oder Klick auf einen bestimmten Knopf
+  if (zustand !== 'spiel' || miniSpiel) return;
+  const a = alleAktionen().find(a => a.art === art);
+  if (a) a.tun(); else if (meineAktionsArten().includes(art)) ton(200, 0, 0.12, 'square', 0.05);
+}
+
 // ===== Handy-Steuerung =====
 let touchModus = false;   // Wird automatisch an, wenn man den Bildschirm antippt
 try { touchModus = matchMedia('(pointer: coarse)').matches; } catch (e) { /* egal */ }
 const JOY = { x: 115, y: H - 115, r: 70 };                 // Joystick unten links
 const joystick = { id: null, dx: 0, dy: 0 };
 const AKTION_KNOPF = { x: W - 75, y: H - 75, r: 58 };      // Gelber Knopf unten rechts
-const FAEHIGKEIT_RUND = { x: W - 192, y: H - 58, r: 44 };  // Runder Fähigkeits-Knopf
+const FAEHIGKEIT_RUND = { x: W - 282, y: H - 62, r: 44 };  // Runder Fähigkeits-Knopf (links neben den Aktions-Knöpfen)
 const TON_KNOPF = { x: W - 244, y: 12, w: 42, h: 36 };
 
 function joystickSetzen(p) {
@@ -1849,35 +1878,37 @@ function grubenKlick(p) {
 }
 
 // ===== Aktion (E / Leertaste / Knopf) =====
-function moeglicheAktion() {
-  if (mp.rolle === 'gast') return moeglicheAktionGast();
-  if (!spieler.lebt) return beweisGeistAktion();   // Geister können nichts anfassen (außer der Beweiser 📦)
-  if (spieler.inGrube != null) return null;
-  if (jagdZ) return jagdAktion(springeInGrube);
+// 🎮 Alle Aktionen, die du gerade machen kannst – jede gehört zu einem eigenen Knopf (art):
+// benutzen ✋ · melden 📢 · fressen 🐺 · grube 🕳️ · geier 🦅   (E macht immer die erste)
+function aktionDazu(L, art, a, icon) { if (a) L.push({ ...a, art: a.art || art, icon: a.icon || icon }); }
+function moeglicheAktion() { return alleAktionen()[0] || null; }
+function alleAktionen() {
+  if (mp.rolle === 'gast') return alleAktionenGast();
+  const L = [];
+  if (!spieler.lebt) { aktionDazu(L, 'benutzen', beweisGeistAktion(), '📦'); return L; }   // Geister können nichts anfassen (außer der Beweiser 📦)
+  if (spieler.inGrube != null) return L;
+  if (jagdZ) { aktionDazu(L, 'benutzen', jagdAktion(springeInGrube), '🔧'); return L; }
   if (sabotage && !spielerIstWolf && dist(spieler, sabotagePunkt()) < 60) {
-    return { text: reparierText(), tun: () => repariert(spieler) };
+    aktionDazu(L, 'benutzen', { text: reparierText(), tun: () => repariert(spieler) }, '🛠️');
   }
   if (spielerIstWolf && spieler.cooldown <= 0) {
     const opfer = schafe.find(s => s.lebt && !s.istSpieler && !s.istWolf && dist(s, spieler) < 50);
-    if (opfer) return { text: 'Fressen!', tun: () => fressen(opfer, spieler) };
+    if (opfer) aktionDazu(L, 'fressen', { text: 'Fressen!', tun: () => fressen(opfer, spieler) });
   }
   if (darfInGrube(spieler)) {   // 🕳️ Wölfe und der Mäh-negeur 🪛
     const g = naechsteGrube(spieler, 50), warte = maehneurWarte(spieler);
-    if (g !== null && warte > 0) return { text: `Grube in ${Math.ceil(warte)}`, tun: () => sound.fehler() };
-    if (g !== null) return { text: 'In die Grube', tun: () => springeInGrube(spieler, g) };
+    if (g !== null && warte > 0) aktionDazu(L, 'grube', { text: `Grube in ${Math.ceil(warte)}`, tun: () => sound.fehler() });
+    else if (g !== null) aktionDazu(L, 'grube', { text: 'In die Grube', tun: () => springeInGrube(spieler, g) });
   }
-  if (spieler.rolle === 'geier') { const w = wolle.find(w => dist(spieler, w) < 80); if (w) return { text: 'Wolle fressen! 🦅', tun: () => geierFrisst(spieler, w) }; }
-  for (const w of wolle) if (dist(spieler, w) < 80) return fluchAktiv() ? fluchSperre() : { text: 'Wolle melden!', tun: () => starteTreffen(spieler, w) };
-  for (const i of spieler.aufgaben) {
-    if (dist(spieler, ORTE[i]) < 55) {
-      return { text: ORTE[i].aufgabe, tun: () => { miniSpiel = neuesMiniSpiel(i); klickZiel = null; } };
-    }
-  }
+  if (spieler.rolle === 'geier') { const w = wolle.find(w => dist(spieler, w) < 80); if (w) aktionDazu(L, 'geier', { text: 'Wolle fressen! 🦅', tun: () => geierFrisst(spieler, w) }); }
+  else { const w = wolle.find(w => dist(spieler, w) < 80); if (w) aktionDazu(L, 'melden', fluchAktiv() ? fluchSperre() : { text: 'Wolle melden!', tun: () => starteTreffen(spieler, w) }); }
+  const i = spieler.aufgaben.find(i => dist(spieler, ORTE[i]) < 55);
+  if (i !== undefined) aktionDazu(L, 'benutzen', { text: ORTE[i].aufgabe, tun: () => { miniSpiel = neuesMiniSpiel(i); klickZiel = null; } }, '🔧');
   if (dist(spieler, GLOCKE) < 70 && !glockeGenutzt) {
-    if (fluchAktiv()) return fluchSperre();
-    return { text: 'Glocke läuten', tun: () => { glockeGenutzt = true; starteTreffen(spieler, null); } };
+    aktionDazu(L, 'benutzen', fluchAktiv() ? fluchSperre() : { text: 'Glocke läuten', tun: () => { glockeGenutzt = true; starteTreffen(spieler, null); } }, '🔔');
   }
-  return streichelAktion();   // 🐾
+  aktionDazu(L, 'benutzen', streichelAktion(), '🐾');   // 🐾
+  return L;
 }
 
 function jagdAktion(rein) {   // 🌕 Werwolf-Jagd: Schafe können in die Gruben springen (der Werwolf nicht!) und Aufgaben machen
@@ -1887,10 +1918,10 @@ function jagdAktion(rein) {   // 🌕 Werwolf-Jagd: Schafe können in die Gruben
   }
   const g = naechsteGrube(spieler, 50);
   if (g === null) return null;
-  if (!(spieler.grubenUebrig > 0)) return { text: 'Keine Sprünge mehr', tun: () => sound.fehler() };
+  if (!(spieler.grubenUebrig > 0)) return { text: 'Keine Sprünge mehr', tun: () => sound.fehler(), art: 'grube' };
   const warte = JAGD_GRUBE_SPERRE - (zeit - (spieler.rausZeit ?? -99));
-  if (warte > 0) return { text: `Grube in ${Math.ceil(warte)}`, tun: () => sound.fehler() };
-  return { text: 'In die Grube', tun: () => rein(spieler, g) };
+  if (warte > 0) return { text: `Grube in ${Math.ceil(warte)}`, tun: () => sound.fehler(), art: 'grube' };
+  return { text: 'In die Grube', tun: () => rein(spieler, g), art: 'grube' };
 }
 
 function aktion() {
@@ -6093,31 +6124,45 @@ function zeichneHUD() {
   if (handyKnoepfe && spieler.inGrube == null) zeichneJoystick();
   if (handyKnoepfe && !jagdZ) zeichneFaehigkeitRund();
 
-  // Aktions-Knopf
-  const a = zustand === 'spiel' && !miniSpiel ? moeglicheAktion() : null;
-  if (!a && handyKnoepfe && spieler.inGrube == null) {
-    ctx.fillStyle = 'rgba(255,255,255,0.15)';
-    ellipse(AKTION_KNOPF.x, AKTION_KNOPF.y, AKTION_KNOPF.r, AKTION_KNOPF.r); ctx.fill();
-    ctx.strokeStyle = 'rgba(255,255,255,0.4)'; ctx.lineWidth = 3; ctx.stroke();
-    text('Aktion', AKTION_KNOPF.x, AKTION_KNOPF.y, 15, 'rgba(255,255,255,0.6)', 'center', false);
-  }
-  if (a) {
-    ctx.fillStyle = 'rgba(255,209,102,0.9)';
-    ellipse(W - 75, H - 75, 58, 58); ctx.fill();
-    ctx.strokeStyle = '#fff'; ctx.lineWidth = 4; ctx.stroke();
-    ctx.font = 'bold 14px system-ui, sans-serif';
-    ctx.fillStyle = '#1b1f3a'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    const worte = a.text.split(' ');
-    worte.forEach((w, i) => ctx.fillText(w, W - 75, H - 85 + i * 18 - (worte.length - 1) * 4));
-    if (!touchModus) text('[E]', W - 75, H - 40, 12, '#1b1f3a', 'center', false);
-  }
+  // 🎮 Aktions-Knöpfe – jeder mit eigenem Icon
+  zeichneAktionsKnoepfe();
 
   if (nachricht) {
     ctx.font = 'bold 18px system-ui, sans-serif';
     const b = ctx.measureText(nachricht.text).width + 40;
+    const mx = zustand === 'spiel' ? Math.min(W / 2, 735 - b / 2) : W / 2;   // (nicht über die Aktions-Knöpfe)
     ctx.fillStyle = 'rgba(20,20,50,0.9)';
-    rundesRechteck(W / 2 - b / 2, H - 130, b, 44, 12); ctx.fill();
-    text(nachricht.text, W / 2, H - 108, 18, '#fff', 'center', false);
+    rundesRechteck(mx - b / 2, H - 130, b, 44, 12); ctx.fill();
+    text(nachricht.text, mx, H - 108, 18, '#fff', 'center', false);
+  }
+}
+
+function zeichneAktionsKnoepfe() {
+  for (const k of aktionsKnoepfe()) {
+    const a = k.aktion, an = !!a, hover = dist(maus, k) < AKTIONS_R;
+    const cd = k.art === 'fressen' && spieler.cooldown > 0 ? Math.ceil(spieler.cooldown) : 0;
+    const puls = an ? 1 + Math.sin(zeit * 5) * 0.03 : 1, r = AKTIONS_R * puls;
+    ctx.save();
+    ctx.globalAlpha = an ? 1 : 0.55;
+    if (an) { ctx.shadowColor = k.farbe; ctx.shadowBlur = 18; }
+    ctx.fillStyle = an ? (hover ? '#ffffff' : k.farbe) : 'rgba(40,40,60,0.85)';
+    ellipse(k.x, k.y, r, r); ctx.fill();
+    ctx.shadowBlur = 0;
+    ctx.strokeStyle = an ? '#fff' : 'rgba(255,255,255,0.35)'; ctx.lineWidth = 3; ctx.stroke();
+    ctx.globalAlpha = an ? 1 : 0.4;
+    text(a && a.icon && k.art === 'benutzen' ? a.icon : k.icon, k.x, k.y - 8, 30, '#fff', 'center', false);
+    ctx.globalAlpha = an ? 1 : 0.7;
+    text(k.name, k.x, k.y + 24, k.name.length > 9 ? 9 : 11, an ? '#1b1f3a' : '#ddd', 'center', false);
+    ctx.restore();
+    if (cd) { ctx.fillStyle = 'rgba(0,0,0,0.55)'; ellipse(k.x, k.y, AKTIONS_R, AKTIONS_R); ctx.fill(); text(String(cd), k.x, k.y, 30, '#fff'); }
+    if (!touchModus) text(`[${k.taste}]`, k.x, k.y - 33, 10, an ? '#1b1f3a' : '#aaa', 'center', false);
+    if (an && k.art === 'benutzen') {   // Was genau? (z. B. „Glocke läuten“)
+      ctx.font = 'bold 13px system-ui, sans-serif';
+      const b = ctx.measureText(a.text).width + 18;
+      const links = k.x - AKTIONS_R - 8 - (spielerIstWolf ? 104 : 0);   // (links neben den Knöpfen)
+      ctx.fillStyle = 'rgba(20,20,50,0.9)'; rundesRechteck(links - b, k.y - 12, b, 24, 8); ctx.fill();
+      text(a.text, links - b / 2, k.y, 13, '#ffd166', 'center', false);
+    }
   }
 }
 
@@ -7668,6 +7713,9 @@ addEventListener('keydown', e => {
   else if (zustand === 'spiel' && spieler.inGrube != null && ['arrowleft', 'a', 'arrowright', 'd', 'e', ' '].includes(k)) grubenTaste(k);
   else if (zustand === 'spiel' && miniSpiel) miniTaste(k);
   else if (zustand === 'spiel' && (k === 'e' || k === ' ')) aktion();
+  else if (zustand === 'spiel' && k === 'r') aktionMitArt(spieler.rolle === 'geier' ? 'geier' : 'melden');   // 📢
+  else if (zustand === 'spiel' && k === 'f') aktionMitArt('fressen');   // 🐺
+  else if (zustand === 'spiel' && k === 'g') aktionMitArt('grube');   // 🕳️
   else if (zustand === 'spiel' && spielerIstWolf && ['1', '2', '3'].includes(k)) wolfSabotage({ 1: 'nebel', 2: 'gatter', 3: 'fluch' }[k]);
 });
 addEventListener('keyup', e => {
@@ -7732,9 +7780,8 @@ canvas.addEventListener('pointerdown', e => {
     if (spielerIstWolf && imRechteck(p, SAB_GATTER)) { wolfSabotage('gatter'); return; }
     if (spielerIstWolf && imRechteck(p, SAB_FLUCH)) { wolfSabotage('fluch'); return; }
     if (spieler.inGrube != null) { grubenKlick(p); return; }
-    const aufAktion = dist(p, AKTION_KNOPF) < AKTION_KNOPF.r + 4;
-    if (aufAktion && moeglicheAktion()) { aktion(); return; }
-    if (aufAktion && touchModus) return;
+    const knopf = aktionsKnoepfe().find(k => dist(p, k) < AKTIONS_R + 4);   // 🎮
+    if (knopf) { aktionMitArt(knopf.art); return; }
     if (d3Aktiv()) {   // 🎮 3D: Maus fangen (zum Umschauen) – am Handy: mit dem Finger wischen
       if (touchModus) { D3.blickFinger = e.pointerId; D3.blickX = p.x; D3.blickY = p.y; try { canvas.setPointerCapture(e.pointerId); } catch (err) { /* egal */ } }
       else { try { const r = canvas.requestPointerLock(); if (r && r.catch) r.catch(() => {}); } catch (err) { /* egal */ } }
@@ -8236,29 +8283,31 @@ function mpSchnappschuss(d) {
   if (d.z === 'spiel' && zustand === 'treffen') { zustand = 'spiel'; treffen = null; }
   if (d.z === 'treffen' && zustand === 'spiel' && treffen) zustand = 'treffen';   // (z. B. nach der eigenen Fress-Animation)
 }
-function moeglicheAktionGast() {
-  if (!spieler.lebt) return beweisGeistAktion();   // 📦
-  if (spieler.inGrube != null) return null;
-  if (jagdZ) return jagdAktion(springeInGrube);
+function alleAktionenGast() {
+  const L = [];
+  if (!spieler.lebt) { aktionDazu(L, 'benutzen', beweisGeistAktion(), '📦'); return L; }   // 📦
+  if (spieler.inGrube != null) return L;
+  if (jagdZ) { aktionDazu(L, 'benutzen', jagdAktion(springeInGrube), '🔧'); return L; }
   if (sabotage && !spielerIstWolf && dist(spieler, sabotagePunkt()) < 60) {
-    return { text: reparierText(), tun: () => mpSende({ t: 'reparieren' }) };
+    aktionDazu(L, 'benutzen', { text: reparierText(), tun: () => mpSende({ t: 'reparieren' }) }, '🛠️');
   }
   if (spielerIstWolf && spieler.cooldown <= 0) {
     const opfer = schafe.find(s => s.lebt && s !== spieler && !s.istWolf && dist(s, spieler) < 50);
-    if (opfer) return { text: 'Fressen!', tun: () => { mpSende({ t: 'fressen', z: schafe.indexOf(opfer) }); spieler.cooldown = 2; } };
+    if (opfer) aktionDazu(L, 'fressen', { text: 'Fressen!', tun: () => { mpSende({ t: 'fressen', z: schafe.indexOf(opfer) }); spieler.cooldown = 2; } });
   }
   if (darfInGrube(spieler)) {   // 🕳️ Durch die Gruben schleichen (Wolf und Mäh-negeur)
     const g = naechsteGrube(spieler, 50), warte = maehneurWarte(spieler);
-    if (g !== null && warte > 0) return { text: `Grube in ${Math.ceil(warte)}`, tun: () => sound.fehler() };
-    if (g !== null) return { text: 'In die Grube', tun: () => springeInGrube(spieler, g) };
+    if (g !== null && warte > 0) aktionDazu(L, 'grube', { text: `Grube in ${Math.ceil(warte)}`, tun: () => sound.fehler() });
+    else if (g !== null) aktionDazu(L, 'grube', { text: 'In die Grube', tun: () => springeInGrube(spieler, g) });
   }
-  if (spieler.rolle === 'geier') { const i = wolle.findIndex(w => dist(spieler, w) < 80); if (i >= 0) return { text: 'Wolle fressen! 🦅', tun: () => mpSende({ t: 'geierFrisst', w: i }) }; }
-  for (let i = 0; i < wolle.length; i++) if (dist(spieler, wolle[i]) < 80) return fluchAktiv() ? fluchSperre() : { text: 'Wolle melden!', tun: () => mpSende({ t: 'melden', w: i }) };
-  for (const i of spieler.aufgaben) {
-    if (dist(spieler, ORTE[i]) < 55) return { text: ORTE[i].aufgabe, tun: () => { miniSpiel = neuesMiniSpiel(i); klickZiel = null; } };
-  }
-  if (dist(spieler, GLOCKE) < 70 && !glockeGenutzt) return fluchAktiv() ? fluchSperre() : { text: 'Glocke läuten', tun: () => { glockeGenutzt = true; mpSende({ t: 'glocke' }); } };
-  return streichelAktion();   // 🐾
+  const wi = wolle.findIndex(w => dist(spieler, w) < 80);
+  if (wi >= 0 && spieler.rolle === 'geier') aktionDazu(L, 'geier', { text: 'Wolle fressen! 🦅', tun: () => mpSende({ t: 'geierFrisst', w: wi }) });
+  else if (wi >= 0) aktionDazu(L, 'melden', fluchAktiv() ? fluchSperre() : { text: 'Wolle melden!', tun: () => mpSende({ t: 'melden', w: wi }) });
+  const i = spieler.aufgaben.find(i => dist(spieler, ORTE[i]) < 55);
+  if (i !== undefined) aktionDazu(L, 'benutzen', { text: ORTE[i].aufgabe, tun: () => { miniSpiel = neuesMiniSpiel(i); klickZiel = null; } }, '🔧');
+  if (dist(spieler, GLOCKE) < 70 && !glockeGenutzt) aktionDazu(L, 'benutzen', fluchAktiv() ? fluchSperre() : { text: 'Glocke läuten', tun: () => { glockeGenutzt = true; mpSende({ t: 'glocke' }); } }, '🔔');
+  aktionDazu(L, 'benutzen', streichelAktion(), '🐾');   // 🐾
+  return L;
 }
 function mpGastUpdate(dt) {
   if (miniSpiel) miniUpdate(dt);
