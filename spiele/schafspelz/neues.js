@@ -6,6 +6,7 @@
 // ===== Die Liste: oben das Neueste =====
 // "video" = Name von einem Video unten in VIDEOS
 const NEUIGKEITEN = [
+  { v: 42, emoji: '📸', titel: 'Neue Rolle: Fotograf', text: 'Schaf-Rolle: Q = echtes Foto! Beim Treffen allen zeigen – Wolf beim Fressen? ERWISCHT!', video: 'fotograf', trailer: 'fotografTrailer' },
   { v: 41, emoji: '🎮', titel: 'Eigene Knöpfe für alles', text: '✋ Benutzen [E], 📢 Melden [R], 🐺 Fressen [F], 🕳️ Grube [G] – jeder mit Icon!' },
   { v: 40, emoji: '🧩', titel: 'Rollen-Kacheln + Neutral-Spalte', text: 'Rollen bearbeiten: Jede Rolle hat jetzt eine Kachel mit großem Icon.' },
   { v: 39, emoji: '🦅', titel: 'Neue Rolle: Geier (neutral)', text: 'Gehört zu niemandem! Friss 3 Wolle von gefressenen Tieren – dann gewinnst DU allein.', video: 'geier', trailer: 'geierTrailer' },
@@ -1364,5 +1365,126 @@ VIDEOS.geierTrailer = {
       if (s > 1.6) { ctx.strokeStyle = '#ff4d4d'; ctx.lineWidth = 6; ellipse(380, 440, 90, 70); ctx.stroke(); }
     } },
     trLogo('🦅 DER GEIER', '#e0a060', 'Neue NEUTRALE Rolle – kein Team, nur Hunger'),
+  ],
+};
+
+
+// ===== 📸 Fotograf (Idee von Tobias) =====
+function vKamera(x, y, gr = 1) {   // Eine kleine Fotokamera
+  ctx.save(); ctx.translate(x, y); ctx.scale(gr, gr);
+  ctx.fillStyle = '#2b2b33'; rundesRechteck(-26, -16, 52, 34, 6); ctx.fill();
+  ctx.fillRect(-10, -22, 20, 8);
+  ctx.fillStyle = '#9aa4b5'; ellipse(0, 1, 12, 12); ctx.fill();
+  ctx.fillStyle = '#1b1f3a'; ellipse(0, 1, 7, 7); ctx.fill();
+  ctx.fillStyle = '#ffd166'; ellipse(18, -10, 3, 3); ctx.fill();
+  ctx.restore();
+}
+function vPolaroid(x, y, b, h, dreh, inhalt) {
+  ctx.save(); ctx.translate(x, y); ctx.rotate(dreh);
+  ctx.fillStyle = '#fbf8ee'; rundesRechteck(-b / 2 - 10, -h / 2 - 10, b + 20, h + 46, 4); ctx.fill();
+  ctx.save(); ctx.beginPath(); ctx.rect(-b / 2, -h / 2, b, h); ctx.clip(); inhalt(-b / 2, -h / 2); ctx.restore();
+  ctx.restore();
+}
+VIDEOS.fotograf = {
+  titel: '📸 Der Fotograf',
+  szenen: [
+    { dauer: 4.5, text: 'Der Fotograf ist ein Schaf 🐑 mit einer Kamera! 📸',
+      malen(s) {
+        vWiese();
+        vSchaf(420, 270, '#ffffff', 2.2);
+        vKamera(500, 260 + Math.sin(zeit * 3) * 3, 1.3);
+        if (s > 1.5) vBlase(380, 190, 'Bitte lächeln! 😁');
+      } },
+    { dauer: 5, text: 'Drück Q – KLICK! Er macht ein echtes Foto von allem, was er gerade sieht.',
+      toene: [[1.8, () => sound.foto()]],
+      malen(s) {
+        vWiese();
+        vSchaf(200, 280, '#ffffff', 1.6); vKamera(255, 270, 1);
+        vSchaf(600, 270, VFARBEN.lotte, 1.4, -1); vSchaf(680, 290, VFARBEN.bolle, 1.4, -1);
+        if (s > 1.8) {
+          const k = vPhase(s, 1.8, 2.1);
+          if (k < 1) { ctx.fillStyle = `rgba(255,255,255,${1 - k})`; ctx.fillRect(0, 0, VB, VH); }
+          vPolaroid(420, 120, 130, 80, -0.08, (x, y) => { ctx.fillStyle = '#6abf4b'; ctx.fillRect(x, y, 130, 80); vSchaf(x + 50, y + 55, VFARBEN.lotte, 0.6, -1); vSchaf(x + 85, y + 60, VFARBEN.bolle, 0.6, -1); });
+          text('KLICK! 📸', 420, 50, 24, '#ffd166');
+        }
+      } },
+    { dauer: 5.5, text: 'Frisst auf dem Foto gerade ein Wolf? Dann ist er ERWISCHT! Beim Herden-Treffen drückst du „📸 Foto zeigen“.',
+      toene: [[1.0, () => sound.foto()], [2.2, () => sound.klack()]],
+      malen(s) {
+        vTreffen();
+        for (let i = 0; i < 5; i++) vKarte(i, { extra: i === 4 ? ' 📸' : '', rot: i === 1 && s > 3 });
+        const k = { x: 40, y: 300, w: 200, h: 44 };
+        ctx.fillStyle = s > 2.2 && s < 2.6 ? '#fff' : '#e9e4c8'; rundesRechteck(k.x, k.y, k.w, k.h, 12); ctx.fill();
+        text('📸 Foto zeigen!', k.x + k.w / 2, k.y + k.h / 2, 18, '#1b1f3a', 'center', false);
+        const m = vMausWeg(s, [[0, 420, 200], [1.6, 140, 320], [9, 140, 320]]); vMaus(m.x, m.y, s > 2.2 && s < 2.6);
+        if (s > 2.6) vPolaroid(560, 230, 180, 100, -0.05, (x, y) => {
+          ctx.fillStyle = '#5a9a40'; ctx.fillRect(x, y, 180, 100);
+          vSchaf(x + 70, y + 70, VFARBEN.bolle, 0.8); vSchaf(x + 125, y + 75, '#ddd', 0.6, -1);
+          text('HAPS!', x + 95, y + 25, 20, '#ff4d4d');
+        });
+        if (s > 3) text('🐺 ERWISCHT: Bolle!', 560, 345, 18, '#ff6b6b');
+      } },
+    { dauer: 5, text: 'Aber Achtung: Ein verkleideter Wolf 🎭 sieht auf dem Foto aus wie ein anderes Schaf … und Unsichtbare 👻 sind gar nicht drauf!',
+      malen(s) {
+        vWiese();
+        vPolaroid(420, 170, 260, 150, 0.04, (x, y) => {
+          ctx.fillStyle = '#6abf4b'; ctx.fillRect(x, y, 260, 150);
+          vSchaf(x + 110, y + 105, VFARBEN.wolke, 1.0); text('🎭', x + 110, y + 45, 26, '#fff', 'center', false);
+          vSchaf(x + 190, y + 112, '#ddd', 0.8, -1);
+        });
+        if (s > 1.5) text('Wolke?! Aber Wolke war doch bei mir … 🤔', 420, 340, 18, '#fff');
+      } },
+  ],
+};
+
+// ----- 🎬 Trailer: DER FOTOGRAF (Paparazzi-Krimi) -----
+const KLICK = () => sound.foto();
+VIDEOS.fotografTrailer = {
+  titel: '📸 Der Fotograf – Trailer', trailer: true,
+  musik: [
+    [0.1, () => DROHN(6)], ...melodie(0.4, [330, 0, 311, 0, 294, 0, 277, 0], 0.4, 'triangle', 0.05),
+    [3.6, KLICK], [4.1, KLICK], [4.5, KLICK],
+    BUMMS(6.6), [7.0, () => DROHN(4)], ...[8.0, 8.6, 9.2, 9.7, 10.1].map(z => [z, HERZ]),
+    [10.6, KLICK], [10.7, () => BUMM()],
+    [12.6, () => sound.klack()], [13.6, KLICK], [14.0, () => fressTon.knurren()],
+    [16.0, () => sound.trommel()], [17.4, () => BUMM()],
+    [19.0, TRAILER_FINALE(117)], [19.2, KLICK], [19.4, KLICK],
+  ],
+  szenen: [
+    trSchwarz('Ein Bild sagt mehr als tausend Mähs ...'),
+    { dauer: 3.4, untertitel: 'Er sieht alles.', malen(s) {   // Blitzlichter in der Nacht
+      nachtWiese(0.2);
+      trSchaf(W / 2, 450, '#ffffff', 2.0); vKamera(W / 2 + 70, 430, 1.4);
+      for (const z of [0.4, 0.9, 1.3]) { const k = (s - z) / 0.25; if (k > 0 && k < 1) { ctx.fillStyle = `rgba(255,255,255,${0.9 * (1 - k)})`; ctx.fillRect(0, 0, W, H); } }
+    } },
+    { dauer: 4.0, untertitel: 'Auch das, was er NICHT sehen sollte.', malen(s) {   // Schatten pirscht sich an
+      nachtWiese(0.4);
+      trSchaf(700, 460, '#ff9ecf', 1.6, -1);
+      trSchaf(200 + Math.min(1, s / 3) * 400, 470, '#20202a', 1.7, 1, s < 3);
+      if (s > 2.6) { ctx.save(); ctx.shadowColor = '#ff2a2a'; ctx.shadowBlur = 20; ctx.fillStyle = '#ff2a2a'; ellipse(640, 440, 6, 4); ctx.fill(); ctx.restore(); }
+      if (s > 3.6) { ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, W, H); }
+    } },
+    { dauer: 3.0, harterSchnitt: true, untertitel: 'KLICK.', malen(s) {   // Das Foto fällt
+      trRaum('#140c08', '#000');
+      const y = -200 + Math.min(1, s / 0.8) * 520;
+      vPolaroid(W / 2, y, 360, 220, -0.08 + Math.min(1, s / 0.8) * 0.05, (x, yy) => {
+        ctx.fillStyle = '#1a2a1a'; ctx.fillRect(x, yy, 360, 220);
+        trSchaf(x + 150, yy + 160, '#9be89b', 1.6); trSchaf(x + 260, yy + 170, '#ff9ecf', 1.2, -1);
+        text('HAPS!', x + 200, yy + 50, 40, '#ff4d4d');
+      });
+    } },
+    { dauer: 3.2, untertitel: 'Beim Herden-Treffen ... kommt alles ans Licht.', malen(s) {
+      trRaum('#2a1c40', '#140c24');
+      for (let i = 0; i < 5; i++) trSchaf(160 + i * 160, 470, ['#ffe066', '#8fd3ff', '#9be89b', '#c9a0ff', '#ffffff'][i], 1.3);
+      vPolaroid(W / 2, 250, 260, 150, 0.03, (x, yy) => { ctx.fillStyle = '#1a2a1a'; ctx.fillRect(x, yy, 260, 150); trSchaf(x + 120, yy + 110, '#9be89b', 1.1); text('HAPS!', x + 140, yy + 35, 28, '#ff4d4d'); });
+      if (s > 1.2) for (let i = 0; i < 4; i++) text('😱', 160 + (i < 2 ? i : i + 1) * 160, 400, 30, '#fff', 'center', false);
+    } },
+    { dauer: 2.8, harterSchnitt: true, untertitel: 'ERWISCHT.', malen(s) {
+      trRaum('#2a0404', '#000');
+      trSchaf(W / 2, 430, '#9be89b', 2.6);
+      ctx.strokeStyle = '#ff2a2a'; ctx.lineWidth = 8; ellipse(W / 2, 420, 140, 95); ctx.stroke();
+      text('🐺 WOLF!', W / 2, 180, 70 * (1 + Math.max(0, 0.3 - s) * 2), '#ff4d4d');
+    } },
+    trLogo('📸 DER FOTOGRAF', '#e9e4c8', 'Neue Schaf-Rolle'),
   ],
 };
