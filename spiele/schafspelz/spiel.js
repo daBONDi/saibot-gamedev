@@ -1557,7 +1557,8 @@ function wolfLogik(w, dt) {
   if (w.jagt) {
     const z = w.jagt;
     // Aufgeben, wenn jemand anderes in der Nähe ist
-    if (!z.lebt || z.inGrube != null || !istAllein(z) || dist(w, z) > 450 || !snsDarfFressen(w, z)) {
+    if (!z.lebt || z.inGrube != null || !(snsMatch() || istAllein(z)) ||   // (🎭 SNS: Zuschauer sind egal – es gibt ja keine Treffen!)
+        dist(w, z) > 450 || !snsDarfFressen(w, z)) {
       w.jagt = null; w.ziel = null;
       return;
     }
@@ -1568,11 +1569,11 @@ function wolfLogik(w, dt) {
 
   // 🎭 SNS: Erst in ein Schaf verwandeln, das allein ist – nur DAS darf er fressen!
   if (snsMatch() && (!w.verkleidet || !w.verkleidet.als.lebt) && !(w.faehigkeit > 0)) {
-    const z = schafe.filter(s => s.lebt && !s.istWolf && s.inGrube == null && dist(s, w) < 500 && istAllein(s)).sort((a, b) => dist(a, w) - dist(b, w))[0];
+    const z = schafe.filter(s => s.lebt && !s.istWolf && s.inGrube == null && dist(s, w) < 500).sort((a, b) => dist(a, w) - dist(b, w))[0];
     if (z) { verwandlungsZeugen(w, 'wechsel', w.verkleidet ? w.verkleidet.als : w, z); w.verkleidet = { als: z, t: E.verkleidung }; w.faehigkeit = rollenPause('verkleider'); if (dist(w, spieler) < sicht + 20) { funken(w.x, w.y, 25, RAUCH, 90, 10, 0.8, -60); sound.plopp(); } }
   }
   // Ein Schaf suchen, das ganz allein ist ...
-  const opfer = schafe.filter(s => s.lebt && !s.istWolf && s.inGrube == null && dist(s, w) < 400 && istAllein(s) && snsDarfFressen(w, s));
+  const opfer = schafe.filter(s => s.lebt && !s.istWolf && s.inGrube == null && dist(s, w) < 400 && (snsMatch() || istAllein(s)) && snsDarfFressen(w, s));
   if (opfer.length) {
     w.jagt = zufall(opfer);
     w.warte = 0; w.amOrt = null;
