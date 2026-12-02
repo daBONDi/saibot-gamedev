@@ -516,10 +516,17 @@ const VIDEOS = {
 };
 
 // ===== 🎬 TRAILER (wie die Rollen-Trailer bei Among Us – ein kleiner Kinofilm mit Musik) =====
-// Ein Trailer läuft beim ersten Mal von selbst (auf dem Titelbild) und steht danach in den Neuigkeiten.
+// Jeder Trailer läuft beim ersten Mal von selbst (auf dem Titelbild) und steht danach in den Neuigkeiten.
+// NEUER TRAILER: In VIDEOS eintragen (trailer: true) und in NEUIGKEITEN mit video: '<name>' – fertig!
 let trailerGesehen = [];
 try { trailerGesehen = JSON.parse(localStorage.getItem('schafspelz-trailer') || '[]'); } catch (e) { /* egal */ }
-const TRAILER_AUTOMATISCH = 'schlange';   // Dieser Trailer kommt beim ersten Mal von selbst
+// 🎬 JEDER Trailer läuft beim ersten Mal von selbst – der neueste zuerst.
+// (Pro Besuch höchstens einer, damit man nicht 5 Trailer hintereinander schauen muss.)
+let trailerSchonAutomatisch = false;
+function naechsterNeuerTrailer() {
+  const n = NEUIGKEITEN.find(n => n.video && VIDEOS[n.video] && VIDEOS[n.video].trailer && !trailerGesehen.includes(n.video));
+  return n ? n.video : null;
+}
 function trailerStarten(art, zurueck) {
   zustand = 'neues';
   neuesVideo = { art, t0: zeit, vorher: -1, zurueck };
@@ -529,8 +536,11 @@ function trailerStarten(art, zurueck) {
   }
 }
 function trailerAutomatisch() {   // (vom Titelbild aufgerufen)
-  if (trailerGesehen.includes(TRAILER_AUTOMATISCH) || zeit < 1.2 || (typeof mp !== 'undefined' && mp.aktiv)) return;
-  trailerStarten(TRAILER_AUTOMATISCH, 'titel');
+  if (trailerSchonAutomatisch || zeit < 1.2 || (typeof mp !== 'undefined' && mp.aktiv)) return;
+  const art = naechsterNeuerTrailer();
+  if (!art) return;
+  trailerSchonAutomatisch = true;
+  trailerStarten(art, 'titel');
 }
 function trailerZu() {
   const zurueck = neuesVideo && neuesVideo.zurueck;
