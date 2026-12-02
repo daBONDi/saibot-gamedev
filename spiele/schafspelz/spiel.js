@@ -494,6 +494,10 @@ const sound = {
   wal() { rauschen(1.0, 1500, 3500, 0.2); },
   // 🔥 Feuer: Wuuusch – knister, knister
   feuer() { rauschen(3.0, 900, 250, 0.3); for (let i = 0; i < 14; i++) ton(1500 + Math.random() * 1500, 0.2 + i * 0.2 + Math.random() * 0.1, 0.03, 'square', 0.05); },
+  // 🌋 Lava: PLATSCH (blubb) / Vulkan grummelt / KA-WUMMS!
+  lavaPlatsch() { rauschen(0.8, 700, 150, 0.45); ton(160, 0, 0.4, 'sine', 0.15, 60); ton(90, 0.3, 0.3, 'sine', 0.12, 140); },
+  grollen() { wackelTon([[0, 55], [0.8, 45]], 0, 0.8, 'sawtooth', 0.14, 9, 10); rauschen(0.8, 200, 120, 0.25); },
+  ausbruch() { rauschen(2.2, 300, 2500, 0.5); ton(90, 0, 0.7, 'square', 0.2, 30); ton(140, 0.05, 0.5, 'sawtooth', 0.12, 40); },
   // 🚀 Klopf-klopf an die Glastür, und PLING! (ganz weit weg im All)
   klopf() { ton(180, 0, 0.06, 'square', 0.18, 120); ton(180, 0.18, 0.06, 'square', 0.18, 120); },
   pling() { ton(2093, 0, 0.5, 'sine', 0.12); ton(2637, 0.08, 0.6, 'sine', 0.08); },
@@ -2913,6 +2917,13 @@ function updateCutscene(dt) {
       if (ab(RW.auf)) sound.schnee();
       if (ab(RW.draussen + 1.8)) sound.boing();   // Sprungschanze!
       if (ab(RW.pling)) sound.poff();
+    } else if (art === 'lava') {
+      if (ab(RW.auf)) sound.knarz();                 // KNACKS – die Planke kippt
+      if (ab(RW.auf + LAVA_FALL)) sound.lavaPlatsch();
+      if (ab(RW.draussen + 0.1)) sound.grollen();     // Der Vulkan grummelt ...
+      if (ab(RW.enttarnt)) sound.ausbruch();          // KA-WUMMS!
+      if (ab(RW.enttarnt + 0.5)) sound.feuer();
+      if (ab(RW.pling)) sound.pling();
     } else if (art === 'floss') {
       if (ab(0.6)) sound.boing();          // Hau-ruck!
       if (ab(RW.rein)) sound.plumps();     // Plumps aufs Boot
@@ -3729,7 +3740,7 @@ function zeichneLuftschleusenRauswurf(c) {
 
 // ===== 🎬 Lange Rauswurf-Animationen: jede Karte hat ihre eigene! =====
 // Alle laufen nach dem gleichen Plan ab (siehe RW oben): reinlaufen → Countdown → Abflug → weit weg → PLING
-const RAUSWURF_BILDER = { schleuse: zeichneLuftschleusenRauswurf, katapult: zeichneKatapultRauswurf, schlitten: zeichneSchlittenRauswurf, floss: zeichneFlossRauswurf };
+const RAUSWURF_BILDER = { schleuse: zeichneLuftschleusenRauswurf, katapult: zeichneKatapultRauswurf, schlitten: zeichneSchlittenRauswurf, floss: zeichneFlossRauswurf, lava: zeichneLavaRauswurf };
 function langerRauswurf() { return !!(KARTE && KARTE.rauswurf && RAUSWURF_BILDER[KARTE.rauswurf]); }
 
 // --- Helfer, die alle Animationen benutzen ---
@@ -4067,6 +4078,129 @@ function zeichneFlossRauswurf(c) {
     zeichnePalme({ x: 40, y: 580, g: 1.2 });
     rwHerde(c, 70, 560, 0.75, 220, 1, brennt < 0);
     if (brennt > 0.5 && brennt < 3) text('😱', 170, 500, 30, '#fff', 'center', false);
+  }
+}
+
+// ----- 🌋 Vulkaninsel: Ab in die Lava! -----
+// Das Schaf muss über eine Planke laufen ... KNACKS ... PLATSCH in die Lava!
+// Dann grummelt der Vulkan – und KA-WUMMS! spuckt es das Schaf wieder aus (ganz rußig, mit rauchendem Popo) bis zum Himmel.
+// (Lustig wie im Zeichentrick – es tut nicht wirklich weh.)
+const LAVA_FALL = 0.5;   // So lange fällt das Schaf, bis es in der Lava landet
+function rwLavaSee(y0) {   // Blubbernde Lava von y0 bis ganz unten
+  const g = ctx.createLinearGradient(0, y0, 0, H);
+  g.addColorStop(0, '#ffb02e'); g.addColorStop(0.3, '#ff5a1f'); g.addColorStop(1, '#a3120b');
+  ctx.fillStyle = g; ctx.fillRect(0, y0, W, H - y0);
+  ctx.fillStyle = 'rgba(90,25,10,0.5)';   // Dunkle Krusten treiben herum
+  for (let i = 0; i < 9; i++) { const x = (i * 137 + zeit * 12) % (W + 120) - 60, y = y0 + 22 + (i * 53) % Math.max(10, H - y0 - 30); ellipse(x, y, 40, 8); ctx.fill(); }
+  for (let i = 0; i < 7; i++) {   // Blubb!
+    const p = (zeit * 0.8 + i * 0.37) % 1, x = (i * 173 + 60) % W;
+    ctx.fillStyle = `rgba(255,225,100,${0.9 * (1 - p)})`; ellipse(x, y0 + 6 - p * 6, 5 + p * 14, 3 + p * 8); ctx.fill();
+  }
+}
+function rwLavaSpritzer(x, y, s2, anzahl = 14, kraft = 1) {   // Lava-Tropfen fliegen im Bogen
+  for (let i = 0; i < anzahl; i++) {
+    const vx = (i - anzahl / 2) * 22 * kraft, vy = (-260 - (i * 37) % 120) * kraft;
+    const px = x + vx * s2, py = y + vy * s2 + 450 * s2 * s2;
+    if (py > y + 30) continue;
+    ctx.fillStyle = i % 3 ? '#ff7a1f' : '#ffd23f'; ellipse(px, py, 6 * kraft, 6 * kraft); ctx.fill();
+  }
+}
+function zeichneLavaRauswurf(c) {
+  const t = c.t, r = c.raus;
+  if (t < RW.draussen) {
+    // ----- Teil 1: Im Krater, auf der Planke -----
+    rwHimmel('#1a0608', '#5a1a10', 460);
+    ctx.fillStyle = '#2b1a18';   // Kraterwand hinten
+    ctx.beginPath(); ctx.moveTo(0, 170); ctx.lineTo(160, 110); ctx.lineTo(380, 150); ctx.lineTo(620, 95); ctx.lineTo(820, 140); ctx.lineTo(960, 120); ctx.lineTo(960, 480); ctx.lineTo(0, 480); ctx.fill();
+    ctx.fillStyle = '#3d2622';
+    ctx.beginPath(); ctx.moveTo(0, 290); ctx.lineTo(240, 250); ctx.lineTo(520, 280); ctx.lineTo(760, 240); ctx.lineTo(960, 270); ctx.lineTo(960, 480); ctx.lineTo(0, 480); ctx.fill();
+    const glut = ctx.createLinearGradient(0, 300, 0, 470);
+    glut.addColorStop(0, 'rgba(255,90,30,0)'); glut.addColorStop(1, 'rgba(255,90,30,0.5)');
+    ctx.fillStyle = glut; ctx.fillRect(0, 300, W, 170);
+    rwRauch(700, 300, 1.2, t); rwRauch(860, 320, 0.9, t + 0.5);
+    rwLavaSee(470);
+    // Felsvorsprung links – da steht die Herde
+    ctx.fillStyle = '#3a2a26'; ctx.beginPath(); ctx.moveTo(0, 440); ctx.lineTo(320, 440); ctx.lineTo(300, 520); ctx.lineTo(240, 600); ctx.lineTo(0, 600); ctx.fill();
+    ctx.fillStyle = '#4e3a34'; ctx.fillRect(0, 432, 322, 12);
+    // Die Planke (wackelt beim Countdown ... und kippt bei LOS!)
+    const kipp = t > RW.auf ? begrenzt((t - RW.auf) / 0.3, 0, 1) * 0.55 : 0;
+    const wackel = t > RW.zu && t < RW.auf ? Math.sin(t * 18) * 0.025 : 0, dreh = kipp + wackel;
+    ctx.save(); ctx.translate(300, 436); ctx.rotate(dreh);
+    ctx.fillStyle = '#8a5a2b'; ctx.fillRect(0, -7, 240, 14);
+    ctx.strokeStyle = '#5e3c1c'; ctx.lineWidth = 2; for (let i = 40; i < 240; i += 50) { ctx.beginPath(); ctx.moveTo(i, -7); ctx.lineTo(i, 7); ctx.stroke(); }
+    ctx.restore();
+    // Das Schaf: läuft auf die Planke, zittert am Ende ... und fällt!
+    const d = t < RW.rein ? 30 + begrenzt((t - 0.3) / (RW.rein - 0.3), 0, 1) * 185 : 215;
+    let sx = 300 + Math.cos(dreh) * d, sy = 436 + Math.sin(dreh) * d - 26, sDreh = dreh;
+    const fall = t - RW.auf - 0.15;
+    if (fall > 0) { sx += fall * 140; sy += -120 * fall + 900 * fall * fall; sDreh = fall * 6; }
+    const zittern = t > RW.rein && t < RW.auf ? Math.sin(t * 40) * 2 : 0;
+    if (sy < 490) rwVerjagtes(c, sx + zittern, sy, 1.3, sDreh, t < RW.rein);
+    const platsch = t - RW.auf - LAVA_FALL;
+    if (platsch > 0) {   // PLATSCH! Lava spritzt hoch
+      const px = 300 + Math.cos(0.55) * 215 + (LAVA_FALL - 0.15) * 140;
+      rwLavaSpritzer(px, 480, platsch, 14, 1);
+      ctx.fillStyle = '#ffd23f'; ellipse(px, 478, 30 + platsch * 80, 6 + platsch * 10); ctx.fill();
+      text('PLATSCH!', px, 370 - platsch * 30, 34 + platsch * 20, '#ffd166');
+    }
+    if (t > RW.auf && t < RW.auf + 0.8) text('KNACKS!', 470, 380, 26, '#fff');
+    if (t > RW.rein && t < RW.auf) text(r.name, sx, sy - 70, 18, r.istSpieler ? '#ffd166' : '#fff');
+    rwSagt(c, sx, sy - 105, 'Ich will nicht in die Lava! 😢');
+    // Steinschild mit dem Countdown
+    ctx.fillStyle = '#5a4a44'; ctx.fillRect(105, 345, 10, 90);
+    ctx.fillStyle = '#6e5c54'; rundesRechteck(55, 312, 110, 64, 10); ctx.fill();
+    if (t < RW.zu) text('🌋', 110, 344, 30, '#fff', 'center', false); else rwCountdown(t, 110, 346, '#ffd23f');
+    rwHerde(c, 30, 410, 0.9, 220, 1, t < RW.rein);
+    if (t > 0.1 && t < 1.2) text('Los, auf die Planke!', 160, 370, 20, '#ffd166');
+  } else {
+    // ----- Teil 2: Der ganze Vulkan von draußen. Er grummelt ... und spuckt das Schaf wieder aus! -----
+    const k = t - RW.draussen, s2 = t - RW.enttarnt;
+    rwHimmel('#2a0f1f', '#ff6b3d', 520);
+    ctx.fillStyle = '#1f4f7a'; ctx.fillRect(0, 500, W, 100);   // Meer
+    ctx.strokeStyle = 'rgba(255,180,120,0.4)'; ctx.lineWidth = 2;
+    for (let i = 0; i < 8; i++) { const y = 515 + i * 11, x = (i * 170 + zeit * 25) % 960; ctx.beginPath(); ctx.moveTo(x, y); ctx.quadraticCurveTo(x + 18, y - 5, x + 36, y); ctx.stroke(); }
+    const wackeln = s2 < 0 ? 2 + k * 6 : Math.max(0, 1 - s2) * 12;   // Die Erde bebt!
+    ctx.save(); ctx.translate((Math.random() - 0.5) * wackeln, (Math.random() - 0.5) * wackeln);
+    const kx = 380, ky = 330;   // Krater
+    ctx.fillStyle = '#4a3530'; ctx.beginPath(); ctx.moveTo(20, 540); ctx.lineTo(kx - 80, ky); ctx.lineTo(kx + 80, ky); ctx.lineTo(740, 540); ctx.fill();
+    ctx.fillStyle = '#5e4640'; ctx.beginPath(); ctx.moveTo(20, 540); ctx.lineTo(kx - 80, ky); ctx.lineTo(kx - 40, ky); ctx.lineTo(200, 540); ctx.fill();
+    ctx.fillStyle = '#4e7d3a'; ctx.beginPath(); ctx.moveTo(0, 545); ctx.quadraticCurveTo(380, 470, 780, 545); ctx.lineTo(780, 600); ctx.lineTo(0, 600); ctx.fill();   // Dschungel unten
+    for (const [px, g] of [[70, 1.1], [180, 0.9], [560, 1.0], [690, 1.2]]) zeichnePalme({ x: px, y: 560, g });
+    ctx.strokeStyle = '#ff5a1f'; ctx.lineWidth = 8; ctx.lineCap = 'round'; ctx.lineJoin = 'round';   // Lava läuft runter
+    ctx.beginPath(); ctx.moveTo(kx - 40, ky + 4); ctx.lineTo(kx - 70, ky + 70); ctx.lineTo(kx - 60, ky + 120); ctx.lineTo(kx - 110, ky + 190);
+    ctx.moveTo(kx + 30, ky + 4); ctx.lineTo(kx + 70, ky + 90); ctx.lineTo(kx + 130, ky + 170); ctx.stroke();
+    const gl = ctx.createRadialGradient(kx, ky, 5, kx, ky, 140);
+    gl.addColorStop(0, `rgba(255,150,40,${s2 > 0 && s2 < 1.5 ? 0.95 : 0.55})`); gl.addColorStop(1, 'rgba(255,150,40,0)');
+    ctx.fillStyle = gl; ellipse(kx, ky, 140, 140); ctx.fill();
+    ctx.fillStyle = '#ff7a1f'; ellipse(kx, ky + 2, 80, 12); ctx.fill();
+    rwRauch(kx, ky - 10, 1.6, k);
+    if (s2 < 0) text('GRUMMEL ... GRUMMEL ...', kx, ky - 90 + Math.sin(k * 20) * 3, 24, '#ffb36b');
+    if (s2 >= 0 && s2 < 2.5) rwLavaSpritzer(kx, ky, s2, 22, 1.3);   // 💥 Ausbruch!
+    if (s2 >= 0 && s2 < 1.3) text('KA-WUMMS!', kx + 10, ky - 70 - s2 * 20, 40 + s2 * 20, '#ffd23f');
+    ctx.restore();
+    if (s2 >= 0 && s2 < 0.25) { ctx.fillStyle = `rgba(255,230,160,${0.7 * (1 - s2 / 0.25)})`; ctx.fillRect(0, 0, W, H); }   // Blitz!
+    // Das Schaf fliegt raus – ganz rußig, mit Rauch hinten dran – weit weg nach rechts oben
+    const flug = RW.pling - RW.enttarnt;
+    const bahn = s => { const f = begrenzt(s / flug, 0, 1); return { x: kx + 470 * Math.pow(f, 0.8), y: ky - 95 * Math.sin(Math.min(1, f * 1.6) * Math.PI / 2) - 10, gr: 1.4 * (1 - f) + 0.06 }; };
+    if (s2 >= 0 && t < RW.pling) {
+      for (let j = 8; j >= 1; j--) {   // Rauchspur
+        const q = bahn(s2 - j * 0.09); if (s2 - j * 0.09 < 0) continue;
+        ctx.fillStyle = `rgba(80,80,80,${0.5 * (1 - j / 9)})`; ellipse(q.x, q.y, (10 + j * 3) * q.gr, (10 + j * 3) * q.gr); ctx.fill();
+      }
+      const b = bahn(s2);
+      const russ = r.farbe.length === 7 ? mischFarbe(r.farbe, '#2b2b2b', 0.8) : r.farbe;
+      rwVerjagtes({ ...c, raus: { ...r, farbe: russ } }, b.x, b.y, 1.2 * b.gr, s2 * 7, true);
+      if (s2 < 3.6) {
+        const satz = rwBoese(c) ? 'AUA! HEISS! 🔥🐺' : (Math.floor(s2 * 2) % 2 ? 'AUA! MEIN POPO! 🔥' : 'HEISS! HEISS! 🔥');
+        text(satz, b.x + 20, b.y + 60 * Math.max(0.6, b.gr) + 10, 20, '#ffb36b');
+      }
+    }
+    const ende = bahn(flug);
+    rwPling(t, ende.x, ende.y, '#ffb36b');
+    // Die Herde schaut vom Strand zu
+    ctx.fillStyle = '#e6cc90'; ctx.beginPath(); ctx.moveTo(700, 600); ctx.quadraticCurveTo(820, 545, 960, 550); ctx.lineTo(960, 600); ctx.fill();
+    rwHerde(c, 760, 570, 0.7, 190, -1, s2 > 3);
+    if (s2 > 0.3 && s2 < 3) text('😱', 840, 515, 30, '#fff', 'center', false);
   }
 }
 
@@ -6324,7 +6458,7 @@ function zeichneTitel() {
     ctx.lineWidth = gewaehlt ? 6 : 3; ctx.stroke();
     const hopp = gewaehlt ? Math.sin(zeit * 5) * 4 : 0;
     text(k.emoji, r.x + r.w / 2, r.y + 45 + hopp, 44, '#fff', 'center', false);
-    text(k.name, r.x + r.w / 2, r.y + 95, 22, '#fff');
+    text(k.name, r.x + r.w / 2, r.y + 95, Math.min(22, r.w / 8), '#fff');
   }
   const puls = 1 + Math.sin(zeit * 4) * 0.04;
   ctx.save(); ctx.translate(W / 2, 562); ctx.scale(puls, puls);
@@ -6526,7 +6660,7 @@ function d3WeltBauen() {
   const mond = new T.DirectionalLight('#c8d4ff', 0.9); mond.position.set(B * 0.3, 30, Hh * 0.2); mond.target.position.set(B / 2, 0, Hh / 2); G.add(mond, mond.target);
   D3.mond = mond;
   D3.amb = new T.AmbientLight('#ffffff', 0.25); G.add(D3.amb);
-  const himmelFarbe = KARTE.weltall ? '#05060f' : '#141a3a';
+  const himmelFarbe = KARTE.weltall ? '#05060f' : (KARTE.rand === 'lava' ? '#2a0f14' : '#141a3a');
   S.fog = new T.Fog(himmelFarbe, 3, 12); S.background = new T.Color(himmelFarbe);
   const sterne = [];
   for (let k = 0; k < 400; k++) { const w = Math.random() * Math.PI * 2, h = 0.15 + Math.random() * 0.8, r = 90; sterne.push(B / 2 + Math.cos(w) * r * Math.cos(h), Math.sin(h) * r, Hh / 2 + Math.sin(w) * r * Math.cos(h)); }
@@ -6561,7 +6695,7 @@ function d3WeltBauen() {
   }
   const bt = new T.CanvasTexture(bc); bt.colorSpace = T.SRGBColorSpace; bt.anisotropy = 8;
   const boden = d3Teil(G, new T.PlaneGeometry(B, Hh), new T.MeshLambertMaterial({ map: bt }), B / 2, 0, Hh / 2); boden.rotation.x = -Math.PI / 2;
-  if (KARTE.rand !== 'all') { const aussen = d3Teil(G, new T.PlaneGeometry(400, 400), d3Mat(KARTE.rand === 'meer' ? '#2a7fb8' : new T.Color(KARTE.boden).multiplyScalar(0.7)), B / 2, -0.03, Hh / 2); aussen.rotation.x = -Math.PI / 2; }
+  if (KARTE.rand !== 'all') { const aussen = d3Teil(G, new T.PlaneGeometry(400, 400), KARTE.rand === 'lava' ? new T.MeshBasicMaterial({ color: '#e0461a' }) : d3Mat(KARTE.rand === 'meer' ? '#2a7fb8' : new T.Color(KARTE.boden).multiplyScalar(0.7)), B / 2, -0.03, Hh / 2); aussen.rotation.x = -Math.PI / 2; }
   // Der Rand: Zaun ... oder das Meer ... oder die Wand vom Raumschiff
   if (KARTE.rand === 'all') {
     const wand = d3Mat('#4a5262'), d = 1.6, h = 3.2;
@@ -6574,6 +6708,9 @@ function d3WeltBauen() {
       if (z > Hh / 2) f.rotation.y = Math.PI;
       const ring = d3Teil(G, new T.TorusGeometry(0.58, 0.07, 6, 20), d3Mat('#ccd3dd'), x, 2.0, z);
     }
+  } else if (KARTE.rand === 'lava') {   // 🌋 Glühende Lava-Kante und schwarzer Fels
+    for (const [x, z, b, t] of [[B / 2, 0.5, B, 1], [B / 2, Hh - 0.5, B, 1], [0.5, Hh / 2, 1, Hh], [B - 0.5, Hh / 2, 1, Hh]]) d3Teil(G, new T.BoxGeometry(b, 0.05, t), new T.MeshBasicMaterial({ color: '#ffb02e' }), x, 0.01, z);
+    for (const [x, z, b, t] of [[B / 2, 1.15, B - 2, 0.3], [B / 2, Hh - 1.15, B - 2, 0.3], [1.15, Hh / 2, 0.3, Hh - 2], [B - 1.15, Hh / 2, 0.3, Hh - 2]]) d3Teil(G, new T.BoxGeometry(b, 0.25, t), d3Mat('#3a2a26'), x, 0.12, z);
   } else if (KARTE.rand === 'meer') {
     for (const [x, z, b, t] of [[B / 2, 0.5, B, 1], [B / 2, Hh - 0.5, B, 1], [0.5, Hh / 2, 1, Hh], [B - 0.5, Hh / 2, 1, Hh]]) d3Teil(G, new T.BoxGeometry(b, 0.06, t), d3Mat('#bfe8ff', { transparent: true, opacity: 0.7 }), x, 0.02, z);   // Schaumkrone
   } else {
@@ -6607,6 +6744,12 @@ function d3WeltBauen() {
       const t = new T.Group(); t.position.set(x, 0, z); t.scale.setScalar(d.g); G.add(t);
       const st = d3Teil(t, new T.CylinderGeometry(0.1, 0.16, 3.2, 7), d3Mat('#8a6a43'), 0.15, 1.6, 0); st.rotation.z = -0.1;
       for (let k = 0; k < 6; k++) { const bl = d3Teil(t, new T.ConeGeometry(0.35, 1.8, 4), d3Mat('#2f9e44'), 0.32, 3.15, 0); bl.rotation.set(0, k * Math.PI / 3, 1.9); bl.scale.set(1, 1, 0.25); bl.position.x = 0.32 + Math.cos(k * Math.PI / 3) * 0.6; bl.position.z = Math.sin(k * Math.PI / 3) * 0.6; }
+    } else if (d.art === 'lavastein') {   // 🌋 Schwarzer Stein mit glühenden Rissen
+      const st = d3Teil(G, new T.DodecahedronGeometry(0.5 * d.g, 0), d3Mat('#3b2f2c'), x, 0.3 * d.g, z); st.scale.y = 0.75;
+      const gl = d3Teil(G, new T.DodecahedronGeometry(0.51 * d.g, 0), new T.MeshBasicMaterial({ color: '#ff6a1f', wireframe: true }), x, 0.3 * d.g, z); gl.scale.y = 0.75;
+    } else if (d.art === 'spalte') {   // 🌋 Lava-Spalte im Boden
+      const r = d3Teil(G, new T.PlaneGeometry(d.l * METER + 0.3, 0.55), d3Mat('#2b1a18'), x, 0.012, z); r.rotation.set(-Math.PI / 2, 0, -d.w);
+      const l = d3Teil(G, new T.PlaneGeometry(d.l * METER, 0.28), new T.MeshBasicMaterial({ color: '#ff6a1f' }), x, 0.018, z); l.rotation.set(-Math.PI / 2, 0, -d.w);
     } else if (d.art === 'kiste') {   // 🚀 Frachtkisten
       const b = 1.1 * d.g, k = d3Teil(G, new T.BoxGeometry(b, b, b), d3Mat(d.f), x, b / 2, z - b / 2);
       k.rotation.y = (d.x * 7) % 1;
@@ -6661,8 +6804,18 @@ function d3WeltBauen() {
   D3.torSchild = d3Schild('🚪 Gatter', '#ffffff', 2.4); D3.torSchild.position.set(tx, KARTE.weltall ? 3.9 : 2.4, tz); G.add(D3.torSchild);
   // Gruben: ein paar Steine drumherum (im Raumschiff nicht – da sind es Schächte)
   if (!KARTE.weltall) for (const gr of KARTE.gruben) { const [x, , z] = d3Pos(gr.x, gr.y); for (const [dx, dz, r] of [[-1.0, 0.2, 0.18], [0.95, -0.15, 0.15], [0.3, 0.6, 0.12]]) d3Teil(G, new T.DodecahedronGeometry(r, 0), d3Mat('#8a8a8a'), x + dx, r * 0.5, z + dz); }
+  if (KARTE.rand === 'lava') for (const gr of KARTE.gruben) {   // 🕳️ Höhlen: ein Felsbrocken hinter dem Loch
+    const [x, , z] = d3Pos(gr.x, gr.y);
+    const fels = d3Teil(G, new T.DodecahedronGeometry(1.0, 0), d3Mat('#4e403b'), x, 0.35, z - 1.1); fels.scale.set(1.3, 0.8, 0.6);
+    d3Teil(G, new T.SphereGeometry(0.25, 6, 4), d3Mat('#6fa84a'), x - 0.5, 0.95, z - 1.1).scale.y = 0.4;   // Moos
+  }
   // Schneeflocken (im Winterdorf)
   D3.schnee = null;
+  if (KARTE.rand === 'lava') {   // 🌋 Glühende Funken steigen auf
+    const p = []; for (let k = 0; k < 500; k++) p.push((Math.random() - 0.5) * 30, Math.random() * 10, (Math.random() - 0.5) * 30);
+    const sg2 = new T.BufferGeometry(); sg2.setAttribute('position', new T.Float32BufferAttribute(p, 3));
+    D3.schnee = new T.Points(sg2, new T.PointsMaterial({ color: '#ff9a3a', size: 0.05 })); D3.schnee.funken = true; G.add(D3.schnee);
+  }
   if (KARTE.schnee) {
     const p = []; for (let k = 0; k < 900; k++) p.push((Math.random() - 0.5) * 30, Math.random() * 10, (Math.random() - 0.5) * 30);
     const sg2 = new T.BufferGeometry(); sg2.setAttribute('position', new T.Float32BufferAttribute(p, 3));
@@ -6818,6 +6971,53 @@ function d3Ort(o) {
       for (let k = 0; k < 12; k++) d3Teil(g, new T.PlaneGeometry(0.04, 0.04), new T.MeshBasicMaterial({ color: '#ffffff' }), -1.8 + Math.random() * 3.6, 1.5 + Math.random() * 1.4, -0.18);
       hoehe = 3.4; break;
     }
+    // ===== 🌋 Vulkaninsel-Orte =====
+    case 'vulkan': {
+      d3Teil(g, new T.CylinderGeometry(0.9, 2.6, 3.2, 18, 1, true), d3Mat('#4a3530', { side: T.DoubleSide }), 0, 1.6, -0.3);
+      const see = d3Teil(g, new T.CircleGeometry(0.9, 18), new T.MeshBasicMaterial({ color: '#ff7a1f' }), 0, 2.95, -0.3); see.rotation.x = -Math.PI / 2;
+      const licht = new T.PointLight('#ff6a2a', 5, 9, 1); licht.position.set(0, 3.8, -0.3); g.add(licht);
+      for (const w of [0.35, -0.6, 2.4]) {   // Lava läuft an der Seite runter
+        const st = d3Teil(g, new T.BoxGeometry(0.28, 3.4, 0.06), new T.MeshBasicMaterial({ color: '#ff5a1f' }), Math.sin(w) * 1.8, 1.55, -0.3 + Math.cos(w) * 1.8);
+        st.rotation.order = 'YXZ'; st.rotation.y = w; st.rotation.x = -0.49;
+      }
+      d3Teil(g, new T.CylinderGeometry(0.07, 0.07, 1.0, 8), d3Mat('#7a7a7a'), 0, 0.5, 1.9);   // Das Lava-Ventil
+      const rad = d3Teil(g, new T.TorusGeometry(0.35, 0.06, 6, 18), d3Mat('#c0392b'), 0, 1.05, 1.95);
+      for (let k = 0; k < 2; k++) d3Teil(rad, new T.BoxGeometry(0.7, 0.05, 0.05), d3Mat('#c0392b'), 0, 0, 0).rotation.z = k * Math.PI / 2;
+      D3.drehen.push({ obj: rad, achse: 'z', tempo: 0.6 });
+      hoehe = 4.0; break;
+    }
+    case 'quelle': {
+      const ring = d3Teil(g, new T.TorusGeometry(1.95, 0.3, 6, 22), d3Mat('#6e625c'), 0, 0.08, 0.9); ring.rotation.x = Math.PI / 2;
+      const w = d3Teil(g, new T.CircleGeometry(1.95, 24), new T.MeshLambertMaterial({ color: '#3cc6c0', emissive: '#0a3a3a' }), 0, 0.05, 0.9); w.rotation.x = -Math.PI / 2;
+      const dampf = new T.Group(); dampf.position.set(0, 0, 0.9); g.add(dampf);
+      for (let k = 0; k < 7; k++) d3Teil(dampf, new T.SphereGeometry(0.35 + k * 0.05, 8, 6), new T.MeshLambertMaterial({ color: '#ffffff', transparent: true, opacity: 0.25, depthWrite: false }), Math.cos(k * 2.1) * 0.9, 0.5 + k * 0.28, Math.sin(k * 2.1) * 0.7);
+      D3.drehen.push({ obj: dampf, achse: 'y', tempo: 0.3 });
+      hoehe = 2.6; break;
+    }
+    case 'tempel': {
+      for (let k = 0; k < 4; k++) d3Teil(g, new T.BoxGeometry(4.4 - k * 1.0, 0.7, 3.4 - k * 0.7), d3Mat(k % 2 ? '#8a8f6a' : '#7a7f5c'), 0, 0.35 + k * 0.7, -0.2);
+      d3Teil(g, new T.BoxGeometry(0.9, 2.8, 1.0), d3Mat('#a3a882'), 0, 1.0, 1.2).rotation.x = -0.75;   // Treppe
+      d3Teil(g, new T.BoxGeometry(1.2, 1.0, 1.0), d3Mat('#6b6f4e'), 0, 3.3, -0.2);
+      d3Teil(g, new T.BoxGeometry(0.5, 0.7, 0.05), new T.MeshBasicMaterial({ color: '#140c08' }), 0, 3.15, 0.31);
+      for (const s2 of [-1, 1]) {   // Fackeln
+        d3Teil(g, new T.CylinderGeometry(0.05, 0.06, 1.2, 6), d3Mat('#6e4b2a'), s2 * 2.5, 0.6, 1.6);
+        d3Teil(g, new T.ConeGeometry(0.13, 0.4, 8), new T.MeshBasicMaterial({ color: '#ff8a2a' }), s2 * 2.5, 1.38, 1.6);
+      }
+      for (const [x2, z2] of [[1.5, 2.0], [1.9, 2.3]]) d3Teil(g, new T.SphereGeometry(0.25, 10, 8), d3Mat('#ffffff'), x2, 0.25, z2);   // Wollknäuel
+      hoehe = 4.2; break;
+    }
+    case 'bruecke': {
+      const spalt = d3Teil(g, new T.PlaneGeometry(6.2, 1.6), d3Mat('#2b1a18'), 0, 0.012, 0.6); spalt.rotation.x = -Math.PI / 2;
+      const lava = d3Teil(g, new T.PlaneGeometry(5.8, 1.0), new T.MeshBasicMaterial({ color: '#ff5a1f' }), 0, 0.02, 0.6); lava.rotation.x = -Math.PI / 2;
+      const holz = d3Mat('#8a5a2b');
+      for (let k = 0; k < 8; k++) if (k !== 4) d3Teil(g, new T.BoxGeometry(1.3, 0.08, 0.24), holz, 0, 0.14, -0.45 + k * 0.3);   // Bretter (eins fehlt!)
+      for (const s2 of [-1, 1]) {
+        for (const z2 of [-0.6, 1.8]) d3Teil(g, new T.CylinderGeometry(0.06, 0.06, 1.0, 6), d3Mat('#6e4b2a'), s2 * 0.72, 0.5, z2);
+        d3Teil(g, new T.BoxGeometry(0.04, 0.04, 2.4), d3Mat('#d9b77a'), s2 * 0.72, 0.85, 0.6);   // Seil
+      }
+      const licht = new T.PointLight('#ff6a2a', 2.5, 5, 1); licht.position.set(0, 0.6, 0.6); g.add(licht);
+      hoehe = 1.8; break;
+    }
   }
   const schild = d3Schild(`${o.name}`, '#ffffff', 3.2); schild.position.set(0, hoehe + 0.5, 0); g.add(schild);
   return g;
@@ -6960,7 +7160,7 @@ function d3Zeichnen() {
   if (D3.torSchild.userData.text !== torText) { D3.torSchild.userData.text = torText; D3.torSchild.userData.malen(torText, offen ? '#ff6b6b' : '#ffffff'); }
   for (const d of D3.drehen) d.obj.rotation[d.achse] += d.tempo / 60;
   D3.orte.forEach((o, i) => { o.ausrufe.visible = spieler.aufgaben.includes(i) && spieler.lebt; o.ausrufe.position.y = 2.3 + Math.sin(zeit * 4) * 0.12; });
-  if (D3.schnee) { const p = D3.schnee.geometry.attributes.position; for (let k = 1; k < p.array.length; k += 3) { p.array[k] -= 0.02; if (p.array[k] < 0) p.array[k] = 10; } p.needsUpdate = true; D3.schnee.position.set(spieler.x * METER, 0, spieler.y * METER); }
+  if (D3.schnee) { const p = D3.schnee.geometry.attributes.position, hoch = D3.schnee.funken; for (let k = 1; k < p.array.length; k += 3) { p.array[k] += hoch ? 0.012 : -0.02; if (p.array[k] < 0) p.array[k] = 10; if (p.array[k] > 10) p.array[k] = 0; } p.needsUpdate = true; D3.schnee.position.set(spieler.x * METER, 0, spieler.y * METER); }
   for (const s of schafe) d3SchafZeigen(s);
   d3TiereZeigen();   // 🐾
   for (const [s, m] of D3.schafe) if (!schafe.includes(s)) { D3.szene.remove(m.g); D3.schafe.delete(s); }
