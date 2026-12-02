@@ -249,6 +249,7 @@ function meineAktionsArten() {
   if (!spieler.lebt) return alleAktionen().length ? ['benutzen'] : [];
   if (jagdZ) return spielerIstWolf ? [] : ['benutzen', 'grube'];
   const arten = ['benutzen', spieler.rolle === 'geier' ? 'geier' : 'melden'];
+  if (snsMatch() && spieler.rolle !== 'geier') arten.pop();   // 🎭 SNS: kein Melden!
   if (spielerIstWolf) arten.push('fressen');
   if (darfInGrube(spieler)) arten.push('grube');
   return arten;
@@ -929,6 +930,7 @@ function neuesSpiel() {
   botsBeschuetzen();
   jagdZ = null;
   if (E.jagd) jagdVorbereiten(test);
+  else if (E.sns) snsVorbereiten();   // 🎭
 
   alleZurGlocke();
   if (mp.rolle === 'host') mpSpielStart();   // Multiplayer: Gäste übernehmen Schafe
@@ -992,8 +994,30 @@ function snsQ() {   // Spieler-Gestaltwandler drückt Q
   if (mp.rolle === 'gast') { mpSende({ t: 'snsWandeln' }); spieler.snsPause = SNS_Q_PAUSE; return; }
   snsWandeln(spieler);
 }
+const SNS_GLOCKE_PAUSE = 25;   // 🔔 Im SNS-Match darf man die Glocke so lange nach einem Treffen wieder läuten
+let snsGlockeT = 0;
+// 🎭 SNS-Match: Ist das hier erlaubt? (Nur fressen, wen du gerade spielst!)
+const snsMatch = () => !!(E.sns && !jagdZ);
+const snsDarfFressen = (w, o) => !snsMatch() || !!(w.verkleidet && w.verkleidet.als === o);
+function snsVorbereiten() {   // Alle Wölfe sind Gestaltwandler, kein Bastler (keine Sabotage!)
+  for (const w of woelfe) w.rolle = 'verkleider';
+  for (const x of schafe) if (x.rolle === 'bastler') x.rolle = 'normal';
+  sabotage = null; sabotagePause = 1e9; snsGlockeT = 0;
+}
+function snsMatchUpdate(dt) {   // 🔔 Glocke wieder frei? (Gastgeber / Einzelspieler)
+  if (!snsMatch() || mp.rolle === 'gast') return;
+  if (zustand !== 'spiel') { snsGlockeT = SNS_GLOCKE_PAUSE; return; }
+  if (glockeGenutzt && (snsGlockeT -= dt) <= 0) { glockeGenutzt = false; zeigeNachricht('🔔 Die Glocke kann wieder geläutet werden!', 2); }
+}
+function snsHinweis() {   // Oben in der Mitte: Wen darfst du gerade fressen?
+  if (!snsMatch() || zustand !== 'spiel' || !spielerIstWolf || !spieler.lebt || miniSpiel) return;
+  const v = spieler.verkleidet && spieler.verkleidet.als.lebt ? spieler.verkleidet.als : null;
+  const t = v ? `🎭 Du bist ${v.name} – nur ${v.name} kannst du fressen!` : '🎭 Drück Q und verwandle dich – dann kannst du das Schaf fressen!';
+  ctx.fillStyle = 'rgba(40,10,50,0.85)'; rundesRechteck(W / 2 - 230, 60, 460, 30, 10); ctx.fill();
+  text(t, W / 2, 75, 14, v ? '#ffb3e6' : '#ffd166', 'center', false);
+}
 function starteSNS() {
-  E = { ...STANDARD, jagd: true, sns: true };
+  E = { ...STANDARD, sns: true, verkleidung: 9999 };   // (Die Verwandlung hält, bis du dich neu verwandelst)
   try { localStorage.setItem('schafspelz-karte', String(kartenNr)); } catch (e) { /* egal */ }
   neuesSpiel();
 }
@@ -1529,7 +1553,7 @@ function wolfLogik(w, dt) {
   if (w.jagt) {
     const z = w.jagt;
     // Aufgeben, wenn jemand anderes in der Nähe ist
-    if (!z.lebt || !istAllein(z) || dist(w, z) > 450) {
+    if (!z.lebt || !istAllein(z) || dist(w, z) > 450 || !snsDarfFressen(w, z)) {
       w.jagt = null; w.ziel = null;
       return;
     }
@@ -1538,8 +1562,13 @@ function wolfLogik(w, dt) {
     return;
   }
 
+  // 🎭 SNS: Erst in ein Schaf verwandeln, das allein ist – nur DAS darf er fressen!
+  if (snsMatch() && (!w.verkleidet || !w.verkleidet.als.lebt) && !(w.faehigkeit > 0)) {
+    const z = schafe.filter(s => s.lebt && !s.istWolf && dist(s, w) < 500 && istAllein(s)).sort((a, b) => dist(a, w) - dist(b, w))[0];
+    if (z) { verwandlungsZeugen(w, 'wechsel', w.verkleidet ? w.verkleidet.als : w, z); w.verkleidet = { als: z, t: E.verkleidung }; w.faehigkeit = rollenPause('verkleider'); if (dist(w, spieler) < sicht + 20) { funken(w.x, w.y, 25, RAUCH, 90, 10, 0.8, -60); sound.plopp(); } }
+  }
   // Ein Schaf suchen, das ganz allein ist ...
-  const opfer = schafe.filter(s => s.lebt && !s.istWolf && dist(s, w) < 400 && istAllein(s));
+  const opfer = schafe.filter(s => s.lebt && !s.istWolf && dist(s, w) < 400 && istAllein(s) && snsDarfFressen(w, s));
   if (opfer.length) {
     w.jagt = zufall(opfer);
     w.warte = 0; w.amOrt = null;
@@ -1745,7 +1774,7 @@ function sabotagePunkt() {
 }
 
 function starteSabotage(art) {
-  if (sabotage || sabotagePause > 0 || zustand !== 'spiel') return;
+  if (sabotage || sabotagePause > 0 || zustand !== 'spiel' || E.sns) return;   // (🎭 SNS: keine Sabotage!)
   sabotage = {
     art,
     t: art === 'gatter' ? GATTER_ZEIT : art === 'fluch' ? FLUCH_ZEIT : 40,
@@ -1766,6 +1795,7 @@ function starteSabotage(art) {
 
 function wolfSabotage(art) {
   if (miniSpiel || jagdZ) return;
+  if (E.sns) { zeigeNachricht('🎭 Im SNS-Modus gibt es keine Sabotage!', 2); return; }
   if (mp.rolle === 'gast') { mpSende({ t: 'sabotage', art }); return; }
   if (sabotage) { zeigeNachricht('Es läuft schon eine Sabotage!', 2); return; }
   if (sabotagePause > 0) { zeigeNachricht(`Sabotage geht erst in ${Math.ceil(sabotagePause)} Sekunden wieder`, 2); return; }
@@ -1960,7 +1990,7 @@ function alleAktionen() {
     aktionDazu(L, 'benutzen', { text: reparierText(), tun: () => repariert(spieler) }, '🛠️');
   }
   if (spielerIstWolf && spieler.cooldown <= 0) {
-    const opfer = schafe.find(s => s.lebt && !s.istSpieler && !s.istWolf && dist(s, spieler) < 50);
+    const opfer = schafe.find(s => s.lebt && !s.istSpieler && !s.istWolf && dist(s, spieler) < 50 && snsDarfFressen(spieler, s));
     if (opfer) aktionDazu(L, 'fressen', { text: 'Fressen!', tun: () => fressen(opfer, spieler) });
   }
   if (darfInGrube(spieler)) {   // 🕳️ Wölfe und der Mäh-negeur 🪛
@@ -1969,7 +1999,7 @@ function alleAktionen() {
     else if (g !== null) aktionDazu(L, 'grube', { text: 'In die Grube', tun: () => springeInGrube(spieler, g) });
   }
   if (spieler.rolle === 'geier') { const w = wolle.find(w => dist(spieler, w) < 80); if (w) aktionDazu(L, 'geier', { text: 'Wolle fressen! 🦅', tun: () => geierFrisst(spieler, w) }); }
-  else { const w = wolle.find(w => dist(spieler, w) < 80); if (w) aktionDazu(L, 'melden', fluchAktiv() ? fluchSperre() : { text: 'Wolle melden!', tun: () => starteTreffen(spieler, w) }); }
+  else if (!snsMatch()) { const w = wolle.find(w => dist(spieler, w) < 80); if (w) aktionDazu(L, 'melden', fluchAktiv() ? fluchSperre() : { text: 'Wolle melden!', tun: () => starteTreffen(spieler, w) }); }
   const i = spieler.aufgaben.find(i => dist(spieler, ORTE[i]) < 55);
   if (i !== undefined) aktionDazu(L, 'benutzen', { text: ORTE[i].aufgabe, tun: () => { miniSpiel = neuesMiniSpiel(i); klickZiel = null; } }, '🔧');
   if (dist(spieler, GLOCKE) < 70 && !glockeGenutzt) {
@@ -5297,6 +5327,7 @@ function update(dt) {
   // Ein Schaf hat den Wolf in einer Grube gesehen und läutet die Glocke
   for (const s of schafe) {
     if (!s.istSpieler && !s.mensch && s.lebt && s.meldet && dist(s, GLOCKE) < 60 && !fluchAktiv()) {
+      if (snsMatch()) { if (glockeGenutzt) { s.meldet = false; continue; } glockeGenutzt = true; sound.glocke(); starteTreffen(s, null); return; }   // 🎭
       sound.glocke(); starteTreffen(s, s.fundWolle && wolle.includes(s.fundWolle) ? s.fundWolle : null); return;
     }
   }
@@ -5330,7 +5361,7 @@ function update(dt) {
     if (s.istSpieler || s.mensch || !s.lebt || s.istWolf || s.rolle === 'geier') continue;
     for (const w of wolle) {
       if (dist(s, w) >= 70) continue;
-      if (fluchAktiv()) {   // 🌀 Melden geht nicht – also erst zur Glocke und den Fluch brechen!
+      if (fluchAktiv() || snsMatch()) {   // 🌀 Melden geht nicht – also erst zur Glocke (🎭 SNS: Melden gibt's gar nicht!)
         if (!s.meldet) { s.meldet = true; s.fundWolle = w; s.ziel = { x: GLOCKE.x, y: GLOCKE.y, ort: null }; s.warte = 0; s.amOrt = null; effektAn(s, 'icon', 1.6, { text: '😱' }); }
         continue;
       }
@@ -6447,7 +6478,7 @@ function zeichneHUD() {
   text(`🐑 Noch ${lebend} Schafe`, W - 104, 30, 15, '#fff', 'center', false);
 
   // Sabotage-Knöpfe für den Wolf
-  if (spielerIstWolf && zustand === 'spiel' && !miniSpiel && !jagdZ) {
+  if (spielerIstWolf && zustand === 'spiel' && !miniSpiel && !jagdZ && !E.sns) {
     const bereit = !sabotage && sabotagePause <= 0;
     [[SAB_NEBEL, '🌫️ Nebel [1]'], [SAB_GATTER, '🚪 Gatter [2]'], [SAB_FLUCH, '🌀 Fluch [3]']].forEach(([r, t]) => {
       ctx.fillStyle = bereit ? (imRechteck(maus, r) ? '#ff8a8a' : 'rgba(200,40,60,0.9)') : 'rgba(80,60,70,0.8)';
@@ -6992,7 +7023,8 @@ function zeichneIntro() {
       ctx.globalAlpha = Math.min(1, (s - 0.7) / 0.4);
       const n = woelfe.length;
       let satz;
-      if (jagdZ && jagdZ.sns) satz = spielerIstWolf ? 'Du bist der Gestaltwandler! 🎭' : `${wolf ? wolf.name : '?'} zählt – dann verwandelt er sich! 🎭`;
+      if (snsMatch()) satz = spielerIstWolf ? 'Verwandle dich (Q) – fressen kannst du nur, wen du spielst! 🎭' : `${n === 1 ? 'Ein Gestaltwandler ist' : n + ' Gestaltwandler sind'} unter euch! 🎭 (Kein Melden, keine Sabotage)`;
+      else if (jagdZ && jagdZ.sns) satz = spielerIstWolf ? 'Du bist der Gestaltwandler! 🎭' : `${wolf ? wolf.name : '?'} zählt – dann verwandelt er sich! 🎭`;
       else if (jagdZ) satz = spielerIstWolf ? 'Fang sie alle!' : `Der Werwolf ist: ${wolf ? wolf.name : '?'} 🌕`;
       else if (geier) satz = 'Du gehörst zu niemandem – friss die Wolle! 🦅';
       else if (ziege) satz = 'Du gehörst zu niemandem – lass dich verjagen!';
@@ -8420,9 +8452,9 @@ function mpVomGast(g, d) {
       if (jagdZ && s.istWolf && jagdZ.phase === 'zaehlen') break;   // 🙈 Der Werwolf zählt noch!
       s.x = begrenzt(d.x, 50, WELT_B - 50); s.y = begrenzt(d.y, 60, WELT_H - 50); s.richtung = d.r; s.laeuft = !!d.l; if (s.laeuft) s.phase += 0.8; break;
     case 'aufgabe': if (s.lebt && s.aufgaben.includes(d.nr)) { s.aufgaben = s.aufgaben.filter(i => i !== d.nr); s.erledigt++; if (jagdZ) jagdAufgabeGeschafft(s); else beweisAufgabe(s, d.nr); } break;
-    case 'melden': { const w = wolle[d.w]; if (zustand === 'spiel' && s.lebt && w && dist(s, w) < 130 && !fluchAktiv()) starteTreffen(s, w); break; }
+    case 'melden': { const w = wolle[d.w]; if (zustand === 'spiel' && !snsMatch() && s.lebt && w && dist(s, w) < 130 && !fluchAktiv()) starteTreffen(s, w); break; }
     case 'glocke': if (zustand === 'spiel' && s.lebt && !glockeGenutzt && dist(s, GLOCKE) < 120 && !fluchAktiv()) { glockeGenutzt = true; starteTreffen(s, null); } break;
-    case 'fressen': { const o = schafe[d.z]; if (zustand === 'spiel' && s.istWolf && s.lebt && s.cooldown <= 0 && o && o.lebt && !o.istWolf && dist(s, o) < 80) fressen(o, s); break; }
+    case 'fressen': { const o = schafe[d.z]; if (zustand === 'spiel' && s.istWolf && s.lebt && s.cooldown <= 0 && o && o.lebt && !o.istWolf && dist(s, o) < 80 && snsDarfFressen(s, o)) fressen(o, s); break; }
     case 'beweisItem':   // 📦 Ein gefressener Gast-Beweiser schickt sein Item
       if (!s.lebt && s.rolle === 'beweiser' && typeof d.art === 'string') geschenkMachen(s, schafe[d.an], d.art);
       break;
@@ -8704,7 +8736,7 @@ function alleAktionenGast() {
     aktionDazu(L, 'benutzen', { text: reparierText(), tun: () => mpSende({ t: 'reparieren' }) }, '🛠️');
   }
   if (spielerIstWolf && spieler.cooldown <= 0) {
-    const opfer = schafe.find(s => s.lebt && s !== spieler && !s.istWolf && dist(s, spieler) < 50);
+    const opfer = schafe.find(s => s.lebt && s !== spieler && !s.istWolf && dist(s, spieler) < 50 && snsDarfFressen(spieler, s));
     if (opfer) aktionDazu(L, 'fressen', { text: 'Fressen!', tun: () => { mpSende({ t: 'fressen', z: schafe.indexOf(opfer) }); spieler.cooldown = 2; } });
   }
   if (darfInGrube(spieler)) {   // 🕳️ Durch die Gruben schleichen (Wolf und Mäh-negeur)
@@ -8714,7 +8746,7 @@ function alleAktionenGast() {
   }
   const wi = wolle.findIndex(w => dist(spieler, w) < 80);
   if (wi >= 0 && spieler.rolle === 'geier') aktionDazu(L, 'geier', { text: 'Wolle fressen! 🦅', tun: () => mpSende({ t: 'geierFrisst', w: wi }) });
-  else if (wi >= 0) aktionDazu(L, 'melden', fluchAktiv() ? fluchSperre() : { text: 'Wolle melden!', tun: () => mpSende({ t: 'melden', w: wi }) });
+  else if (wi >= 0 && !snsMatch()) aktionDazu(L, 'melden', fluchAktiv() ? fluchSperre() : { text: 'Wolle melden!', tun: () => mpSende({ t: 'melden', w: wi }) });
   const i = spieler.aufgaben.find(i => dist(spieler, ORTE[i]) < 55);
   if (i !== undefined) aktionDazu(L, 'benutzen', { text: ORTE[i].aufgabe, tun: () => { miniSpiel = neuesMiniSpiel(i); klickZiel = null; } }, '🔧');
   if (dist(spieler, GLOCKE) < 70 && !glockeGenutzt) aktionDazu(L, 'benutzen', fluchAktiv() ? fluchSperre() : { text: 'Glocke läuten', tun: () => { glockeGenutzt = true; mpSende({ t: 'glocke' }); } }, '🔔');
@@ -8844,11 +8876,11 @@ function schleife(jetzt) {
   letzte = jetzt;
   zeit += dt;
   update(dt);
-  finaleUpdate(dt); musikUpdate(); detektorUpdate(dt); lassoUpdate(); schlachtUpdate(); tiereUpdate(dt);
+  finaleUpdate(dt); snsMatchUpdate(dt); musikUpdate(); detektorUpdate(dt); lassoUpdate(); schlachtUpdate(); tiereUpdate(dt);
   mpTick(dt);
   zeichne();
   if (fotoAnfrage) fotoAufnehmen();   // 📸 (gleich nach dem Malen – dann ist auch das 3D-Bild noch da)
-  fotoBlitzZeichnen(); verhoerZeichnen();
+  fotoBlitzZeichnen(); verhoerZeichnen(); snsHinweis();
   requestAnimationFrame(schleife);
 }
 requestAnimationFrame(schleife);

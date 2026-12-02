@@ -6,7 +6,7 @@
 // ===== Die Liste: oben das Neueste =====
 // "video" = Name von einem Video unten in VIDEOS
 const NEUIGKEITEN = [
-  { v: 45, emoji: '🎭', titel: 'Neuer Modus: SNS (Shift & Seek)', text: 'Der Fänger sieht aus wie ein Schaf und wechselt die Gestalt! Wer ist der Doppelgänger?', video: 'sns', trailer: 'snsTrailer' },
+  { v: 45, emoji: '🎭', titel: 'Neuer Modus: SNS (Shift & Seek)', text: 'Wölfe verwandeln sich – fressen nur, wen sie spielen! Kein Melden, keine Sabotage.', video: 'sns', trailer: 'snsTrailer' },
   { v: 44, emoji: '🕵️', titel: 'Neue Rolle: Mordschaf', text: 'Detektiv! Spur bei der Wolle, dann Verhör: Wo warst du beim HAPS?', video: 'mordschaf', trailer: 'mordschafTrailer' },
   { v: 43, emoji: '🚨', titel: 'Neue Rolle: Alarm-Schaf', text: 'Versteck eine Alarm-Glocke – frisst dort ein Wolf, sehen ALLE wo!', video: 'alarm', trailer: 'alarmTrailer' },
   { v: 43, emoji: '🍀', titel: 'Neue Rolle: Glücksschaf', text: 'Der erste Biss geht daneben – und du weißt, wer der Wolf ist!', video: 'gluecksschaf', trailer: 'gluecksschafTrailer' },
@@ -1785,27 +1785,26 @@ VIDEOS.mordschafTrailer = {
 VIDEOS.sns = {
   titel: '🎭 SNS – Shift & Seek',
   szenen: [
-    { dauer: 5, text: 'Neuer Modus! Ein Schaf zählt bis 15 – alle anderen laufen weg! 🏃💨',
-      toene: [[0.5, () => sound.piep()], [1.5, () => sound.piep()], [2.5, () => sound.piep()]],
-      malen(s) { vWiese(); vSchaf(420, 280, VFARBEN.bolle, 1.8); text('🙈 ' + Math.max(1, 15 - Math.floor(s * 3)), 420, 180, 34, '#ff6b6b');
-        [VFARBEN.lotte, VFARBEN.wolke, '#ffffff', VFARBEN.socke].forEach((f, i) => vSchaf(420 + (i % 2 ? 1 : -1) * (120 + s * 70), 230 + i * 40, f, 1.1, i % 2 ? 1 : -1, true)); } },
-    { dauer: 5.5, text: 'Dann: PUFF! 💨 Der Fänger verwandelt sich in eins von euch – er ist jetzt ein GESTALTWANDLER! 🎭',
-      toene: [[1.2, () => sound.plopp()]],
-      malen(s) { vWiese(); const k = s > 1.2;
-        vSchaf(300, 280, VFARBEN.lotte, 1.5); text('Lotte', 300, 200, 18, '#fff');
-        vSchaf(560, 280, k ? VFARBEN.lotte : VFARBEN.bolle, 1.5, -1); text(k ? 'Lotte' : 'Bolle', 560, 200, 18, '#fff');
-        if (s > 1.2 && s < 2.2) { ctx.fillStyle = 'rgba(200,200,210,0.8)'; for (let i = 0; i < 8; i++) { ellipse(560 + Math.cos(i) * 50 * (s - 1.2 + 0.4), 270 + Math.sin(i * 2) * 30, 22, 18); ctx.fill(); } }
-        if (s > 2.4) text('ZWEI Lottes?! 😱', 430, 110, 30, '#ffd166'); } },
-    { dauer: 5.5, text: 'Er schleicht sich an … und alle 12 Sekunden sieht er wieder anders aus! Achte auf Doppelgänger und den Wolf-Detektor 📡',
-      toene: [[1.5, () => sound.plopp()], [3.5, () => sound.plopp()]],
-      malen(s) { vWiese(); const f = s < 1.5 ? VFARBEN.lotte : s < 3.5 ? VFARBEN.wolke : VFARBEN.kruemel;
-        vSchaf(vMisch(650, 450, vPhase(s, 0, 5)), 285, f, 1.4, -1, true); vSchaf(250, 285, '#ffffff', 1.4);
-        const n = Math.min(10, Math.floor(s * 2)); for (let i = 0; i < 10; i++) { ctx.fillStyle = i < n ? `rgb(${80 + i * 19},${220 - i * 17},60)` : 'rgba(255,255,255,0.2)'; rundesRechteck(290 + i * 28, 80, 24, 18, 4); ctx.fill(); }
-        text('📡 Wolf-Detektor', 430, 60, 16, '#fff'); } },
-    { dauer: 5.5, text: 'In den letzten 30 Sekunden ist FINALE 🔥: Er zeigt sein wahres Gesicht als Werwolf! Überlebt bis zum Sonnenaufgang ☀️',
-      toene: [[1.0, () => sound.wolf()]],
-      malen(s) { vWiese(); if (s < 1) vSchaf(420, 280, VFARBEN.wolke, 1.6); else { vSchaf(420, 280, '#4b4453', 1.9); ctx.fillStyle = '#ff2a2a'; ellipse(455, 262, 5, 4); ctx.fill(); text('🔥 FINALE 🔥', 420, 120, 34, '#ff4d4d'); }
-        if (s > 2.5) text('☀️', 760, 110, 50, '#fff', 'center', false); } },
+    { dauer: 5, text: 'SNS ist ein normales Spiel – aber alle Wölfe sind GESTALTWANDLER! 🎭',
+      malen(s) { vWiese(); vSchaf(420, 280, '#4b4453', 1.9); ctx.fillStyle = '#ff2a2a'; ellipse(455, 262, 5, 4); ctx.fill(); if (s > 1.2) vBlase(420, 200, 'Ich kann aussehen wie JEDER! 😈'); } },
+    { dauer: 5.5, text: 'Der Wolf drückt Q und verwandelt sich in ein Schaf – zum Beispiel in Lotte. PUFF! 💨',
+      toene: [[1.4, () => sound.plopp()]],
+      malen(s) { vWiese(); const k = s > 1.4;
+        vSchaf(260, 280, VFARBEN.lotte, 1.5); text('Lotte', 260, 200, 18, '#fff');
+        vSchaf(580, 280, k ? VFARBEN.lotte : '#4b4453', 1.5, -1); text(k ? 'Lotte' : 'Wolf', 580, 200, 18, '#fff');
+        if (s > 1.4 && s < 2.4) { ctx.fillStyle = 'rgba(200,200,210,0.8)'; for (let i = 0; i < 8; i++) { ellipse(580 + Math.cos(i) * 50 * (s - 1.4 + 0.4), 270 + Math.sin(i * 2) * 30, 22, 18); ctx.fill(); } }
+        if (s > 2.6) text('ZWEI Lottes?! 😱', 420, 110, 30, '#ffd166'); } },
+    { dauer: 6, text: 'Jetzt darf er NUR Lotte fressen – genau das Schaf, das er spielt! Alle anderen sind sicher vor ihm.',
+      toene: [[3.2, () => sound.haps()]],
+      malen(s) { vWiese();
+        vSchaf(200, 290, VFARBEN.wolke, 1.3); text('🛡️ sicher', 200, 220, 16, '#4ade80');
+        if (s < 3.2) vSchaf(560, 290, VFARBEN.lotte, 1.4, -1); else { vWolleHaufen(560, 300, VFARBEN.lotte, 1.3); text('HAPS!', 560, 210, 30, '#ff4d4d'); }
+        vSchaf(vMisch(360, 520, vPhase(s, 0.5, 3.1)), 290, VFARBEN.lotte, 1.4, 1, s > 0.5 && s < 3.1); } },
+    { dauer: 6, text: 'Und: Wolle MELDEN geht nicht, Sabotage gibt es nicht! Nur die Glocke 🔔 – sie geht 25 Sekunden nach jedem Treffen wieder.',
+      toene: [[1.5, () => sound.glocke()]],
+      malen(s) { vWiese(); vWolleHaufen(300, 300, VFARBEN.socke, 1.2); text('📢 ❌', 300, 220, 34, '#fff', 'center', false); text('🛠️ ❌', 300, 120, 26, '#fff', 'center', false);
+        ctx.fillStyle = '#7a4a22'; ctx.fillRect(600, 160, 8, 140); ctx.fillStyle = '#f1c40f'; ctx.beginPath(); ctx.arc(604, 160, 30, Math.PI, 0); ctx.fill(); ctx.fillRect(574, 158, 60, 12);
+        if (s > 1.5) text('🔔 DING DONG!', 604, 100, 26, '#ffd166'); } },
   ],
 };
 VIDEOS.snsTrailer = {
