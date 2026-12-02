@@ -97,6 +97,8 @@ let neuesVorher = NEUES_VERSION;   // (Was war beim letzten Öffnen schon bekann
 function neuesGesehenAlt() { return neuesVorher; }
 
 function klickNeues(p) {
+  if (neuesVideo && neuesVideo.warten) { trailerStarten(neuesVideo.art, 'titel'); return; }   // 🔗 Von einem Link: Jetzt geht's los!
+  if (neuesVideo && VIDEOS[neuesVideo.art].trailer && imRechteck(p, TRAILER_TEILEN)) { trailerTeilen(neuesVideo.art); return; }
   if (neuesVideo && VIDEOS[neuesVideo.art].trailer) { trailerZu(); return; }   // 🎬 Klick = überspringen / fertig
   if (neuesVideo) {
     if (imRechteck(p, VIDEO_NOCHMAL)) { videoStarten(neuesVideo.art); return; }
@@ -112,6 +114,7 @@ function klickNeues(p) {
   }
 }
 function neuesTaste(k) {
+  if (neuesVideo && neuesVideo.warten) { if (k === 'escape') trailerZu(); else if (k === 'enter' || k === ' ') trailerStarten(neuesVideo.art, 'titel'); return; }
   if (neuesVideo && VIDEOS[neuesVideo.art].trailer) {
     const fertig = zeit - neuesVideo.t0 >= videoLaenge(VIDEOS[neuesVideo.art]);
     if (k === 'escape' || (k === 'enter' && (!fertig || neuesVideo.zurueck === 'titel'))) trailerZu();
@@ -557,7 +560,32 @@ function trailerStarten(art, zurueck) {
     try { localStorage.setItem('schafspelz-trailer', JSON.stringify(trailerGesehen)); } catch (e) { /* egal */ }
   }
 }
+// 🔗 TRAILER TEILEN (Idee von Tobias): Jeder Trailer hat einen Link, z. B. .../spiele/schafspelz/?trailer=hammerTrailer
+// Wer den Link öffnet, sieht zuerst ein Kino-Plakat – Klick = Trailer läuft (mit Ton!), danach ist man im Spiel.
+const TRAILER_TEILEN = { x: 12, y: 12, w: 196, h: 38 };
+const ONLINE_ADRESSE = 'https://dabondi.github.io/saibot-gamedev/spiele/schafspelz/';   // (Auf dem eigenen Computer: trotzdem den Online-Link teilen)
+let teilenMeldung = null;   // { t, text }
+let linkTrailerGeprueft = false;
+function trailerLink(art) {
+  let basis = ONLINE_ADRESSE;
+  try { if (!['localhost', '127.0.0.1'].includes(location.hostname) && location.protocol.startsWith('http')) basis = location.origin + location.pathname; } catch (e) { /* egal */ }
+  return basis + '?trailer=' + encodeURIComponent(art);
+}
+function trailerTeilen(art) {
+  const link = trailerLink(art);
+  const geklappt = () => { teilenMeldung = { t: zeit, text: '✅ Link kopiert! Schick ihn deinen Freunden 📨' }; sound.klack(); };
+  const zeigen = () => { teilenMeldung = { t: zeit, text: link }; try { window.prompt('Kopier diesen Link für deine Freunde:', link); } catch (e) { /* egal */ } };
+  try { navigator.clipboard.writeText(link).then(geklappt, zeigen); } catch (e) { zeigen(); }
+}
+function linkTrailer() {   // Wurde das Spiel über einen Trailer-Link geöffnet?
+  try { const a = new URLSearchParams(location.search).get('trailer'); return a && VIDEOS[a] && VIDEOS[a].trailer ? a : null; } catch (e) { return null; }
+}
 function trailerAutomatisch() {   // (vom Titelbild aufgerufen)
+  if (!linkTrailerGeprueft) {
+    linkTrailerGeprueft = true;
+    const a = linkTrailer();
+    if (a) { trailerSchonAutomatisch = true; zustand = 'neues'; neuesVideo = { art: a, t0: zeit, vorher: -1, zurueck: 'titel', warten: true }; return; }
+  }
   if (trailerSchonAutomatisch || zeit < 1.2 || (typeof mp !== 'undefined' && mp.aktiv)) return;
   const art = naechsterNeuerTrailer();
   if (!art) return;
@@ -570,8 +598,21 @@ function trailerZu() {
   if (zurueck === 'titel') zustand = 'titel';
 }
 const TRAILER_BALKEN = 62;   // Schwarze Kino-Balken oben und unten
+function zeichneTrailerPlakat(v) {   // 🔗 Kino-Plakat, bevor ein geteilter Trailer startet
+  ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
+  const g = ctx.createRadialGradient(W / 2, 280, 10, W / 2, 280, 460); g.addColorStop(0, '#3a2a1a'); g.addColorStop(1, '#000');
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  text('🎬 Jemand hat dir einen Trailer geschickt!', W / 2, 120, 22, '#ffd166');
+  text(v.titel.replace(' – Trailer', ''), W / 2, 210, 46, '#fff');
+  const puls = 1 + Math.sin(zeit * 4) * 0.06;
+  ctx.fillStyle = '#ff4d4d'; ellipse(W / 2, 330, 52 * puls, 52 * puls); ctx.fill();
+  ctx.fillStyle = '#fff'; dreieck(W / 2 - 16, 304, W / 2 - 16, 356, W / 2 + 26, 330);
+  text('Klick zum Abspielen (mit Ton 🔊)', W / 2, 418, 20, '#fff', 'center', false);
+  text('aus 🐺 Wolf im Schafspelz 🐑', W / 2, 520, 16, '#cfd3ff', 'center', false);
+}
 function zeichneTrailer() {
   const v = VIDEOS[neuesVideo.art], gesamt = videoLaenge(v);
+  if (neuesVideo.warten) { zeichneTrailerPlakat(v); return; }
   const t = Math.min(gesamt, zeit - neuesVideo.t0);
   // Musik und Geräusche genau einmal
   if (neuesVideo.vorher >= 0) for (const [wann, ton] of v.musik) if (neuesVideo.vorher < wann && t >= wann) ton();
@@ -590,8 +631,13 @@ function zeichneTrailer() {
   ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, TRAILER_BALKEN); ctx.fillRect(0, H - TRAILER_BALKEN, W, TRAILER_BALKEN);
   if (szene.untertitel && s > 0.3) { ctx.globalAlpha = Math.min(1, (s - 0.3) / 0.5); text(szene.untertitel, W / 2, H - TRAILER_BALKEN / 2, 22, '#fff', 'center', false); ctx.globalAlpha = 1; }
   const fertig = t >= gesamt;
-  text(fertig ? 'Klicken = weiter' : 'Klicken = überspringen', W - 110, 30, 13, fertig ? '#4ade80' : 'rgba(255,255,255,0.5)', 'center', false);
-  if (fertig && neuesVideo.zurueck !== 'titel') text('Enter = nochmal', 90, 30, 13, '#9be89b', 'center', false);
+  text(fertig ? 'Klicken = weiter' : 'Klicken = überspringen', W - 110, 26, 13, fertig ? '#4ade80' : 'rgba(255,255,255,0.5)', 'center', false);
+  if (fertig && neuesVideo.zurueck !== 'titel') text('Enter = nochmal', W - 110, 46, 12, '#9be89b', 'center', false);
+  // 🔗 Link zum Teilen
+  ctx.fillStyle = imRechteck(maus, TRAILER_TEILEN) ? '#fff' : '#7df9ff';
+  rundesRechteck(TRAILER_TEILEN.x, TRAILER_TEILEN.y, TRAILER_TEILEN.w, TRAILER_TEILEN.h, 10); ctx.fill();
+  text('🔗 Link kopieren', TRAILER_TEILEN.x + TRAILER_TEILEN.w / 2, TRAILER_TEILEN.y + TRAILER_TEILEN.h / 2, 15, '#1b1f3a', 'center', false);
+  if (teilenMeldung && zeit - teilenMeldung.t < 3) text(teilenMeldung.text, TRAILER_TEILEN.x + TRAILER_TEILEN.w + 14, 31, teilenMeldung.text.length > 50 ? 11 : 15, '#4ade80', 'left', false);
 }
 // Kamera: langsam reinzoomen (z) und schwenken (dx)
 function trailerKamera(s, dauer, z0, z1, cx = W / 2, cy = H / 2, dx = 0) {
