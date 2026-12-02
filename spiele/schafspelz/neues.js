@@ -6,6 +6,7 @@
 // ===== Die Liste: oben das Neueste =====
 // "video" = Name von einem Video unten in VIDEOS
 const NEUIGKEITEN = [
+  { v: 37, emoji: '🐍', titel: 'Schlangenwolf wie die Viper', text: 'Wolf-Rolle: Er spuckt Säure! Wolle löst sich auf – bis nur ein Knochen bleibt.', video: 'schlange' },
   { v: 36, emoji: '🤫', titel: 'Neue Rollen-Vorstellung',      text: 'Pssst! Dann dein Team im Scheinwerferlicht – und deine Rolle groß in Farbe.' },
   { v: 33, emoji: '🌋', titel: 'Neue Karte: Vulkaninsel',       text: 'Lava rundherum, Höhlen statt Gruben – wer rausfliegt, versinkt in der Lava!' },
   { v: 32, emoji: '🎬', titel: 'Neue Fress-Animationen',        text: 'Riesenmaul, Nacht-Angriff und Umhauen – mit rotem Hintergrund.' },
@@ -43,6 +44,7 @@ function neuesKarten() {   // Wo steht welche Neuigkeit? (2 Spalten)
   });
 }
 function zeichneNeuesKnopf() {   // (wird vom Titelbild aufgerufen)
+  trailerAutomatisch();   // 🎬 Neuer Trailer? Beim ersten Mal läuft er von selbst!
   zeichneKnopf(NEUES_KNOPF, '📰 Neuigkeiten', '#7df9ff');
   if (neuesGesehen < NEUES_VERSION) {   // Roter „NEU!“-Punkt, bis man reingeschaut hat
     const puls = 1 + Math.sin(zeit * 6) * 0.1;
@@ -55,6 +57,7 @@ function zeichneNeues() {
   const g = ctx.createLinearGradient(0, 0, 0, H);
   g.addColorStop(0, '#1b1f3a'); g.addColorStop(1, '#2e2552');
   ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  if (neuesVideo && VIDEOS[neuesVideo.art].trailer) { zeichneTrailer(); return; }   // 🎬
   if (neuesVideo) { zeichneVideo(); return; }
   text('📰 Was ist neu?', W / 2, 36, 32, '#ffd166');
   for (const k of neuesKarten()) {
@@ -68,7 +71,7 @@ function zeichneNeues() {
     if (k.video) {
       ctx.fillStyle = imRechteck(maus, k.video) ? '#fff' : '#4ade80';
       rundesRechteck(k.video.x, k.video.y, k.video.w, k.video.h, 10); ctx.fill();
-      text('▶ Video', k.video.x + k.video.w / 2, k.video.y + k.video.h / 2, 16, '#1b1f3a', 'center', false);
+      text(VIDEOS[k.n.video].trailer ? '🎬 Trailer' : '▶ Video', k.video.x + k.video.w / 2, k.video.y + k.video.h / 2, 16, '#1b1f3a', 'center', false);
     }
   }
   zeichneKnopf(NEUES_ZURUECK, '◀ Zurück', '#ffd166');
@@ -77,15 +80,22 @@ let neuesVorher = NEUES_VERSION;   // (Was war beim letzten Öffnen schon bekann
 function neuesGesehenAlt() { return neuesVorher; }
 
 function klickNeues(p) {
+  if (neuesVideo && VIDEOS[neuesVideo.art].trailer) { trailerZu(); return; }   // 🎬 Klick = überspringen / fertig
   if (neuesVideo) {
     if (imRechteck(p, VIDEO_NOCHMAL)) { videoStarten(neuesVideo.art); return; }
     if (imRechteck(p, VIDEO_ZURUECK)) { neuesVideo = null; sound.klack(); }
     return;
   }
   if (imRechteck(p, NEUES_ZURUECK)) { zustand = 'titel'; sound.klack(); return; }
-  for (const k of neuesKarten()) if (k.n.video && imRechteck(p, k)) { videoStarten(k.n.video); return; }
+  for (const k of neuesKarten()) if (k.n.video && imRechteck(p, k)) { if (VIDEOS[k.n.video].trailer) trailerStarten(k.n.video, 'neues'); else videoStarten(k.n.video); return; }
 }
 function neuesTaste(k) {
+  if (neuesVideo && VIDEOS[neuesVideo.art].trailer) {
+    const fertig = zeit - neuesVideo.t0 >= videoLaenge(VIDEOS[neuesVideo.art]);
+    if (k === 'escape' || (k === 'enter' && (!fertig || neuesVideo.zurueck === 'titel'))) trailerZu();
+    else if (k === 'enter' || k === ' ') trailerStarten(neuesVideo.art, neuesVideo.zurueck);
+    return;
+  }
   if (k === 'escape') { if (neuesVideo) neuesVideo = null; else zustand = 'titel'; }
   else if (neuesVideo && (k === 'enter' || k === ' ')) videoStarten(neuesVideo.art);
 }
@@ -503,4 +513,179 @@ const VIDEOS = {
         } },
     ],
   },
+};
+
+// ===== 🎬 TRAILER (wie die Rollen-Trailer bei Among Us – ein kleiner Kinofilm mit Musik) =====
+// Ein Trailer läuft beim ersten Mal von selbst (auf dem Titelbild) und steht danach in den Neuigkeiten.
+let trailerGesehen = [];
+try { trailerGesehen = JSON.parse(localStorage.getItem('schafspelz-trailer') || '[]'); } catch (e) { /* egal */ }
+const TRAILER_AUTOMATISCH = 'schlange';   // Dieser Trailer kommt beim ersten Mal von selbst
+function trailerStarten(art, zurueck) {
+  zustand = 'neues';
+  neuesVideo = { art, t0: zeit, vorher: -1, zurueck };
+  if (!trailerGesehen.includes(art)) {
+    trailerGesehen.push(art);
+    try { localStorage.setItem('schafspelz-trailer', JSON.stringify(trailerGesehen)); } catch (e) { /* egal */ }
+  }
+}
+function trailerAutomatisch() {   // (vom Titelbild aufgerufen)
+  if (trailerGesehen.includes(TRAILER_AUTOMATISCH) || zeit < 1.2 || (typeof mp !== 'undefined' && mp.aktiv)) return;
+  trailerStarten(TRAILER_AUTOMATISCH, 'titel');
+}
+function trailerZu() {
+  const zurueck = neuesVideo && neuesVideo.zurueck;
+  neuesVideo = null;
+  if (zurueck === 'titel') zustand = 'titel';
+}
+const TRAILER_BALKEN = 62;   // Schwarze Kino-Balken oben und unten
+function zeichneTrailer() {
+  const v = VIDEOS[neuesVideo.art], gesamt = videoLaenge(v);
+  const t = Math.min(gesamt, zeit - neuesVideo.t0);
+  // Musik und Geräusche genau einmal
+  if (neuesVideo.vorher >= 0) for (const [wann, ton] of v.musik) if (neuesVideo.vorher < wann && t >= wann) ton();
+  neuesVideo.vorher = t;
+  let start = 0, szene = v.szenen[v.szenen.length - 1];
+  for (const s of v.szenen) { if (t < start + s.dauer) { szene = s; break; } start += s.dauer; }
+  const s = Math.min(szene.dauer, t - start);
+  ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
+  ctx.save();
+  ctx.beginPath(); ctx.rect(0, TRAILER_BALKEN, W, H - 2 * TRAILER_BALKEN); ctx.clip();
+  szene.malen(s, s / szene.dauer);
+  ctx.restore();
+  // Ein- und Ausblenden zwischen den Szenen (wie im Kino)
+  const rand = Math.min(s, szene.dauer - s);
+  if (rand < 0.25 && !szene.harterSchnitt) { ctx.fillStyle = `rgba(0,0,0,${1 - rand / 0.25})`; ctx.fillRect(0, 0, W, H); }
+  ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, TRAILER_BALKEN); ctx.fillRect(0, H - TRAILER_BALKEN, W, TRAILER_BALKEN);
+  if (szene.untertitel && s > 0.3) { ctx.globalAlpha = Math.min(1, (s - 0.3) / 0.5); text(szene.untertitel, W / 2, H - TRAILER_BALKEN / 2, 22, '#fff', 'center', false); ctx.globalAlpha = 1; }
+  const fertig = t >= gesamt;
+  text(fertig ? 'Klicken = weiter' : 'Klicken = überspringen', W - 110, 30, 13, fertig ? '#4ade80' : 'rgba(255,255,255,0.5)', 'center', false);
+  if (fertig && neuesVideo.zurueck !== 'titel') text('Enter = nochmal', 90, 30, 13, '#9be89b', 'center', false);
+}
+// Kamera: langsam reinzoomen (z) und schwenken (dx)
+function trailerKamera(s, dauer, z0, z1, cx = W / 2, cy = H / 2, dx = 0) {
+  const k = s / dauer, z = z0 + (z1 - z0) * k;
+  ctx.translate(cx + dx * k, cy); ctx.scale(z, z); ctx.translate(-cx, -cy);
+}
+function nachtWiese(dunkel = 0) {
+  const g = ctx.createLinearGradient(0, 0, 0, H);
+  g.addColorStop(0, '#060a1f'); g.addColorStop(0.55, '#16224a'); g.addColorStop(0.56, '#1c3b2a'); g.addColorStop(1, '#0d1f15');
+  ctx.fillStyle = g; ctx.fillRect(-200, -200, W + 400, H + 400);
+  ctx.fillStyle = '#fff'; for (let i = 0; i < 50; i++) ctx.fillRect((i * 173) % W, 70 + (i * 61) % 230, 2, 2);
+  ctx.fillStyle = '#f5f0c8'; ellipse(780, 130, 34, 34); ctx.fill();
+  ctx.fillStyle = '#16224a'; ellipse(795, 122, 30, 30); ctx.fill();   // Mondsichel
+  if (dunkel) { ctx.fillStyle = `rgba(0,0,0,${dunkel})`; ctx.fillRect(-200, -200, W + 400, H + 400); }
+}
+function trailerTitel(satz, y, s, groesse = 30, farbe = '#fff') {   // Text blendet langsam ein
+  ctx.globalAlpha = Math.min(1, s / 0.8); text(satz, W / 2, y, groesse, farbe, 'center', false); ctx.globalAlpha = 1;
+}
+const SCHLANGEN_LILA = '#c9a0ff';
+const BUMM = () => { ton(48, 0, 1.4, 'sine', 0.4, 28); rauschen(0.7, 400, 60, 0.35); };
+const HERZ = () => { ton(62, 0, 0.12, 'sine', 0.35, 40); ton(58, 0.22, 0.12, 'sine', 0.3, 38); };
+const DROHN = d => { ton(55, 0, d, 'sawtooth', 0.045, 52); ton(82, 0, d, 'sine', 0.05, 80); };
+VIDEOS.schlange = {
+  titel: '🐍 Der Schlangenwolf – Trailer',
+  trailer: true,
+  musik: [
+    [0.1, () => DROHN(7)], [3.6, () => BUMM()],
+    ...[4.5, 5.5, 6.5, 7.3, 8.0, 8.6, 9.1, 9.6].map(z => [z, HERZ]),
+    [7.2, () => DROHN(6)], [7.6, () => fressTon.zischen(1.5)],
+    [10.0, () => BUMM()], [11.0, () => fressTon.ptui()], [12.0, () => { fressTon.platsch(); fressTon.zischen(1.2); }],
+    [13.6, () => { BUMM(); fressTon.zischen(0.8); }], [14.8, () => { BUMM(); fressTon.zischen(0.8); }], [16.0, () => { BUMM(); fressTon.klapper(); }],
+    [17.6, () => DROHN(3)], [19.2, () => sound.hmm()],
+    [20.6, () => { BUMM(); ton(110, 0.05, 2.5, 'sawtooth', 0.09); ton(165, 0.05, 2.5, 'sawtooth', 0.07); ton(220, 0.05, 2.5, 'sawtooth', 0.06); ton(330, 0.4, 2.2, 'square', 0.04); }],
+    [21.4, () => fressTon.zischen(2)],
+  ],
+  szenen: [
+    { dauer: 3.5, malen(s) {   // 1. Schwarz – Text
+      trailerTitel('Auf dem Bauernhof war alles friedlich ...', 280, s, 28, '#ddd');
+    } },
+    { dauer: 3.7, untertitel: '... bis ER kam.', malen(s) {   // 2. Nacht, die Herde schläft
+      trailerKamera(s, 3.7, 1.0, 1.18, W / 2, 380);
+      nachtWiese();
+      [['#ff9ecf', 220, 400], ['#8fd3ff', 330, 430], ['#ffe066', 470, 405], ['#9be89b', 600, 440], ['#ffb36b', 720, 410]].forEach(([f, x, y], i) => {
+        zeichneSchafKoerper(x, y + Math.sin(zeit * 2 + i) * 1.5, f, i % 2 ? -1 : 1, 0, false, 1.3);
+        if (i % 2 === 0) text('z', x + 20 + Math.sin(zeit + i) * 4, y - 50 - ((zeit * 15 + i * 9) % 30), 16, '#cfe3ff', 'center', false);
+      });
+      ctx.fillStyle = `rgba(240,255,120,${0.5 + Math.sin(zeit * 5) * 0.4})`; ellipse(400 + Math.sin(zeit) * 80, 330 + Math.cos(zeit * 1.3) * 30, 3, 3); ctx.fill();   // Glühwürmchen
+    } },
+    { dauer: 3.0, harterSchnitt: false, malen(s) {   // 3. Im Gebüsch: grüne Augen ... Tssss
+      trailerKamera(s, 3, 1.25, 1.45, W / 2, 300);
+      nachtWiese(0.55);
+      ctx.fillStyle = '#0b2416';
+      for (let i = 0; i < 9; i++) { ellipse(300 + i * 45, 330 + (i % 2) * 18, 70, 55); ctx.fill(); }   // Busch
+      if (s > 0.6) {
+        const blinzel = Math.abs(Math.sin(s * 2.2)) > 0.12 ? 1 : 0.15;
+        ctx.save(); ctx.shadowColor = '#4ade80'; ctx.shadowBlur = 25; ctx.fillStyle = '#4ade80';
+        for (const ex of [450, 510]) { ctx.beginPath(); ctx.ellipse(ex, 315, 15, 9 * blinzel, 0, 0, Math.PI * 2); ctx.fill(); }
+        ctx.fillStyle = '#000'; for (const ex of [450, 510]) { ctx.fillRect(ex - 2, 307, 4, 16 * blinzel); }   // Schlangen-Pupillen
+        ctx.restore();
+      }
+      if (s > 1.4) {   // Die Zunge
+        ctx.strokeStyle = '#ff4d6d'; ctx.lineWidth = 4; ctx.lineCap = 'round';
+        const l = 20 + Math.abs(Math.sin(s * 14)) * 22;
+        ctx.beginPath(); ctx.moveTo(480, 345); ctx.lineTo(480, 345 + l); ctx.lineTo(472, 353 + l); ctx.moveTo(480, 345 + l); ctx.lineTo(488, 353 + l); ctx.stroke();
+        trailerTitel('Tssssssss ...', 200, s - 1.4, 30, '#9be89b');
+      }
+    } },
+    { dauer: 3.6, untertitel: 'Er frisst nicht wie die anderen Wölfe ...', malen(s) {   // 4. PTUI! in Zeitlupe
+      trailerKamera(s, 3.6, 1.05, 1.2, 480, 400, -40);
+      nachtWiese(0.2);
+      zeichneSchafKoerper(250, 420, SCHLANGEN_LILA, 1, 0, false, 2.0);
+      text('🐍', 250, 330, 34, '#fff', 'center', false);
+      const SX = 690, SY = 425;
+      if (s < 2.0) zeichneSchafKoerper(SX + (s > 1.0 ? Math.sin(s * 50) * 2 : 0), SY, '#ff9ecf', -1, 0, false, 2.0);
+      const mx = 310, my = 395;
+      if (s > 0.6 && s < 1.0) { const g = ctx.createRadialGradient(mx, my, 2, mx, my, 45); g.addColorStop(0, 'rgba(120,255,120,0.9)'); g.addColorStop(1, 'rgba(120,255,120,0)'); ctx.fillStyle = g; ellipse(mx, my, 45, 45); ctx.fill(); }
+      if (s > 1.0 && s < 2.0) {   // Säure fliegt – in ZEITLUPE
+        const k = (s - 1.0) / 1.0, x = mx + (SX - mx) * k, y = my + (SY - 20 - my) * k - Math.sin(k * Math.PI) * 120;
+        ctx.save(); ctx.shadowColor = '#4ade80'; ctx.shadowBlur = 20;
+        ctx.fillStyle = '#4ade80'; ellipse(x, y, 20, 15); ctx.fill(); ctx.restore();
+        for (let i = 1; i < 7; i++) { ctx.fillStyle = `rgba(74,222,128,${0.5 - i * 0.07})`; ellipse(x - i * 22, y + Math.sin(k * Math.PI) * i * 6, 14 - i, 11 - i); ctx.fill(); }
+        text('PTUI!', mx + 30, my - 70, 40, '#9be89b');
+        text('⏱️ Zeitlupe', 150, 130, 18, 'rgba(255,255,255,0.6)', 'center', false);
+      }
+      if (s > 2.0) {
+        saeurePfuetze(SX, SY + 18, 90, s);
+        zeichneSchafKoerper(SX, SY, mischFarbe('#ff9ecf', '#7bd389', Math.min(0.8, (s - 2) * 1.5)), -1, 0, false, 2.0);
+        if (s < 2.6) { ctx.fillStyle = `rgba(160,255,160,${1 - (s - 2) / 0.6})`; ctx.fillRect(-200, -200, W + 400, H + 400); }   // Grüner Blitz
+        text('SPLATSCH!', SX, SY - 140, 44, '#4ade80');
+      }
+    } },
+    ...[1, 2, 3].map(stufe => ({ dauer: 1.2, harterSchnitt: true, malen(s) {   // 5. Schnell geschnitten: Stufe 1 – 2 – 3
+      const g = ctx.createRadialGradient(W / 2, 330, 20, W / 2, 330, 500);
+      g.addColorStop(0, '#163d22'); g.addColorStop(1, '#020805'); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+      ctx.save(); trailerKamera(s, 1.2, 1.3, 1.5, W / 2, 380);
+      saeurePfuetze(W / 2, 410, 70 + stufe * 30, s + stufe);
+      const gruen = ['#bff0b0', '#8fe08a'][stufe - 1];
+      if (stufe === 1) zeichneSchafKoerper(W / 2 + Math.sin(s * 40) * 3, 392, gruen, -1, 0, false, 2.0);
+      else if (stufe === 2) { ctx.save(); ctx.translate(W / 2, 410); ctx.scale(1.4, 0.4); ctx.translate(-W / 2, -410); zeichneSchafKoerper(W / 2, 392, gruen, -1, 0, false, 1.8); ctx.restore(); }
+      else zeichneKnochen(W / 2, 400, 1.8, 0.2);
+      ctx.restore(); ctx.save();   // (Zahl ohne Zoom)
+      text(String(stufe), 140, 170, 110 * (1 + Math.max(0, 0.3 - s)), '#4ade80');
+      text(['ein bisschen aufgelöst', 'ganz viel aufgelöst', 'nur noch ein Knochen 🦴'][stufe - 1], 140, 250, 18, '#c8ffb0');
+      ctx.restore();
+    } })),
+    { dauer: 3.0, untertitel: 'Keine Wolle. Keine Spuren. Kein Beweis.', malen(s) {   // 6. Ein Schaf kommt vorbei ... nichts mehr da!
+      trailerKamera(s, 3, 1.0, 1.08, W / 2, 400);
+      nachtWiese(0.1);
+      const k = Math.min(1, s / 1.2);
+      zeichneSchafKoerper(150 + k * 330, 430, '#8fd3ff', 1, zeit * 12, k < 1, 1.8);
+      ctx.fillStyle = 'rgba(74,222,128,0.18)'; ellipse(640, 450, 50, 12); ctx.fill();   // Nur ein ganz kleiner grüner Fleck ...
+      if (s > 1.3) vBlase(480, 360, 'Hä? Hier war doch eben noch ... ? 🤔', 18);
+    } },
+    { dauer: 4.5, malen(s) {   // 7. Das Logo!
+      const g = ctx.createRadialGradient(W / 2, 300, 10, W / 2, 300, 520);
+      g.addColorStop(0, '#1d4a2a'); g.addColorStop(1, '#000'); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+      if (s < 0.3) { ctx.fillStyle = `rgba(200,255,200,${1 - s / 0.3})`; ctx.fillRect(0, 0, W, H); }
+      const k = Math.min(1, s / 0.3), gr = 1 + (1 - k) * 2;
+      ctx.save(); ctx.translate(W / 2, 260); ctx.scale(gr, gr); ctx.globalAlpha = k;
+      ctx.shadowColor = '#4ade80'; ctx.shadowBlur = 30;
+      text('🐍 DER SCHLANGENWOLF', 0, 0, 58, '#4ade80');
+      ctx.restore();
+      ctx.fillStyle = '#4ade80';   // Säure tropft von der Schrift
+      for (let i = 0; i < 9; i++) { const p = ((s * 0.7 + i * 0.37) % 1), x = 230 + i * 62; if (s > 0.5) { ellipse(x, 292 + p * 160, 4, 6); ctx.fill(); } }
+      if (s > 0.9) trailerTitel('Neue Wolf-Rolle', 335, s - 0.9, 24, '#fff');
+      if (s > 1.6) trailerTitel('Jetzt in 🐺 Wolf im Schafspelz 🐑', 385, s - 1.6, 26, '#ffd166');
+    } },
+  ],
 };

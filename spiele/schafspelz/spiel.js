@@ -3089,6 +3089,7 @@ const FRESS_TITEL = {
   riesenmaul: 'Mit Haut und Wolle verschlungen! 🦷',
   nacht:   'Aus dem Dunkeln geschnappt! 👀',
   pistole: 'Umgehauen und abgeknallt! 🔫',
+  saeure:  'Von Säure aufgelöst! 🐍🦴',
 };
 
 // 🛋️ Möbel-Regen: Was runterfällt, wann und wohin (der Reihe nach von unten nach oben)
