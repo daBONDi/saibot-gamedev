@@ -735,6 +735,18 @@ function macheDeko() {
   if (KARTE.deko === 'blumen') punkte(220, ['#fff', '#ffe066', '#ff9ecf', '#c9a0ff']);
   if (KARTE.deko === 'tannen') punkte(80, ['#cfe0ee', '#b9cfe2']);
   if (KARTE.deko === 'palmen') punkte(100, ['#fff5e6', '#f7c6c6', '#fde2b8']);
+  if (KARTE.deko === 'dschungel') {   // 🌋 Dschungel mit Palmen, glühenden Lavasteinen und Lava-Spalten im Boden
+    punkte(160, ['#2f5f28', '#6fa84a', '#ffd23f', '#ff7a1f']);
+    const sachen = [];
+    for (let v = 0; v < 3000 && sachen.length < 34; v++) {
+      const p = { x: 90 + Math.random() * (WELT_B - 180), y: 140 + Math.random() * (WELT_H - 220) };
+      if (!freierPlatz(p) || !sachen.every(b => dist(b, p) > 75)) continue;
+      const art = sachen.length < 8 ? 'spalte' : (sachen.length % 3 === 0 ? 'lavastein' : 'palmen');
+      sachen.push({ art, x: p.x, y: p.y, g: 0.8 + Math.random() * 0.5, w: Math.random() * Math.PI, l: 70 + Math.random() * 50 });
+    }
+    sachen.sort((a, b) => (a.art === 'spalte' ? -1e5 : a.y) - (b.art === 'spalte' ? -1e5 : b.y));   // Spalten zuerst (die liegen flach am Boden)
+    d.push(...sachen);
+  }
   if (KARTE.deko === 'raumschiff') {   // 🚀 Nieten im Metallboden und ein paar Kisten
     for (let x = 30; x < WELT_B; x += 60) for (let y = 30; y < WELT_H; y += 60) d.push({ art: 'punkt', x: x - 1, y: y - 1, f: '#8a93a3' });
     const kisten = [];
@@ -4975,6 +4987,67 @@ function zeichneOrt(o) {
       ctx.strokeStyle = '#ddd'; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(x, y - 72, 14, Math.PI, 0); ctx.stroke();   // Steuerrad
       break;
     }
+    // ===== 🌋 Vulkaninsel-Orte =====
+    case 'vulkan': {
+      ctx.fillStyle = '#4a3530'; ctx.beginPath(); ctx.moveTo(x - 130, y - 50); ctx.lineTo(x - 35, y - 215); ctx.lineTo(x + 35, y - 215); ctx.lineTo(x + 130, y - 50); ctx.fill();
+      ctx.fillStyle = '#5e4640'; ctx.beginPath(); ctx.moveTo(x - 130, y - 50); ctx.lineTo(x - 35, y - 215); ctx.lineTo(x - 12, y - 215); ctx.lineTo(x - 60, y - 50); ctx.fill();
+      const puls = 0.55 + Math.sin(zeit * 3) * 0.3;
+      const gl = ctx.createRadialGradient(x, y - 218, 5, x, y - 218, 80);
+      gl.addColorStop(0, `rgba(255,140,40,${puls})`); gl.addColorStop(1, 'rgba(255,140,40,0)');
+      ctx.fillStyle = gl; ellipse(x, y - 218, 80, 80); ctx.fill();
+      ctx.fillStyle = '#ff7a1f'; ellipse(x, y - 214, 34, 8); ctx.fill();
+      ctx.fillStyle = '#ffd23f'; ellipse(x - 6, y - 215, 16, 4); ctx.fill();
+      ctx.strokeStyle = '#ff5a1f'; ctx.lineWidth = 7; ctx.lineCap = 'round'; ctx.lineJoin = 'round';   // Lava läuft runter
+      ctx.beginPath(); ctx.moveTo(x - 14, y - 210); ctx.lineTo(x - 30, y - 160); ctx.lineTo(x - 26, y - 120); ctx.lineTo(x - 52, y - 66);
+      ctx.moveTo(x + 18, y - 210); ctx.lineTo(x + 38, y - 140); ctx.lineTo(x + 70, y - 80); ctx.stroke();
+      rwRauch(x + 10, y - 225, 0.8, zeit);
+      ctx.fillStyle = '#7a7a7a'; ctx.fillRect(x - 6, y - 72, 12, 24);   // Das Lava-Ventil
+      ctx.save(); ctx.translate(x, y - 78); ctx.rotate(zeit * 0.6);
+      ctx.strokeStyle = '#c0392b'; ctx.lineWidth = 5; ctx.beginPath(); ctx.arc(0, 0, 17, 0, Math.PI * 2); ctx.stroke();
+      ctx.lineWidth = 3; ctx.beginPath(); for (let i = 0; i < 4; i++) { ctx.moveTo(0, 0); ctx.lineTo(Math.cos(i * Math.PI / 2) * 17, Math.sin(i * Math.PI / 2) * 17); } ctx.stroke();
+      ctx.restore();
+      break;
+    }
+    case 'quelle': {
+      ctx.fillStyle = '#6e625c'; ellipse(x, y - 100, 145, 64); ctx.fill();
+      ctx.fillStyle = '#3cc6c0'; ellipse(x, y - 102, 122, 50); ctx.fill();
+      ctx.fillStyle = '#8ff0e6'; ellipse(x - 24, y - 112, 70, 22); ctx.fill();
+      ctx.fillStyle = 'rgba(255,255,255,0.7)';
+      for (let i = 0; i < 4; i++) { ellipse(x - 50 + i * 35, y - 90 - ((zeit * 30 + i * 23) % 30) * 0.3, 4, 4); ctx.fill(); }   // Blubb
+      for (let i = 0; i < 6; i++) {   // Dampf
+        const p = (zeit * 0.35 + i / 6) % 1;
+        ctx.fillStyle = `rgba(255,255,255,${0.45 * (1 - p)})`; ellipse(x - 75 + i * 30 + Math.sin(zeit + i) * 8, y - 115 - p * 100, 14 + p * 18, 10 + p * 10); ctx.fill();
+      }
+      break;
+    }
+    case 'tempel': {
+      for (let i = 0; i < 4; i++) { const b = 230 - i * 50; ctx.fillStyle = i % 2 ? '#8a8f6a' : '#7a7f5c'; ctx.fillRect(x - b / 2, y - 50 - (i + 1) * 36, b, 36); }
+      ctx.fillStyle = '#a3a882'; ctx.fillRect(x - 18, y - 194, 36, 144);   // Treppe
+      ctx.strokeStyle = '#7a7f5c'; ctx.lineWidth = 2; for (let k = 0; k < 12; k++) { ctx.beginPath(); ctx.moveTo(x - 18, y - 62 - k * 12); ctx.lineTo(x + 18, y - 62 - k * 12); ctx.stroke(); }
+      ctx.fillStyle = '#6b6f4e'; ctx.fillRect(x - 32, y - 240, 64, 46);
+      ctx.fillStyle = '#140c08'; ctx.fillRect(x - 12, y - 228, 24, 34);
+      ctx.fillStyle = '#4caf50'; for (const [dx, dy] of [[-100, -60], [80, -95], [-60, -130], [50, -160], [-28, -236]]) { ellipse(x + dx, y + dy, 14, 6); ctx.fill(); }   // Moos
+      for (const s of [-1, 1]) {   // Fackeln
+        ctx.fillStyle = '#6e4b2a'; ctx.fillRect(x + s * 135 - 3, y - 90, 6, 40);
+        ctx.fillStyle = '#ff7a1f'; dreieck(x + s * 135 - 8, y - 88, x + s * 135 + 8, y - 88, x + s * 135 + Math.sin(zeit * 12 + s) * 3, y - 112);
+        ctx.fillStyle = '#ffd23f'; dreieck(x + s * 135 - 4, y - 88, x + s * 135 + 4, y - 88, x + s * 135, y - 102);
+      }
+      ctx.fillStyle = '#fff'; ellipse(x + 70, y - 62, 14, 11); ctx.fill(); ellipse(x + 88, y - 58, 11, 9); ctx.fill();   // Wollknäuel
+      break;
+    }
+    case 'bruecke': {
+      ctx.fillStyle = '#2b1a18'; rundesRechteck(x - 165, y - 142, 330, 68, 24); ctx.fill();
+      ctx.fillStyle = '#ff5a1f'; rundesRechteck(x - 152, y - 132, 304, 48, 18); ctx.fill();
+      ctx.fillStyle = `rgba(255,220,90,${0.6 + Math.sin(zeit * 3) * 0.3})`; for (let i = 0; i < 5; i++) { ellipse(x - 120 + i * 60, y - 108 + Math.sin(zeit * 2 + i) * 6, 14, 4); ctx.fill(); }
+      for (let k = 0; k < 9; k++) {   // Bretter (eins fehlt – darum muss man sie reparieren!)
+        if (k === 5) continue;
+        ctx.fillStyle = k % 2 ? '#a0703c' : '#8a5a2b'; ctx.fillRect(x - 28, y - 168 + k * 14, 56, 10);
+      }
+      ctx.strokeStyle = '#d9b77a'; ctx.lineWidth = 3;
+      for (const s of [-1, 1]) { ctx.beginPath(); ctx.moveTo(x + s * 30, y - 172); ctx.quadraticCurveTo(x + s * 34, y - 108, x + s * 30, y - 42); ctx.stroke(); }
+      ctx.fillStyle = '#6e4b2a'; for (const s of [-1, 1]) for (const yy of [-180, -48]) ctx.fillRect(x + s * 30 - 4, y + yy - 6, 8, 18);
+      break;
+    }
   }
   // Etwas Schnee auf Dächern im Winter
   if (KARTE.schnee && (o.bild === 'muehle')) { ctx.fillStyle = '#fff'; ctx.fillRect(x - 27, y - 194, 54, 8); }
@@ -5015,6 +5088,33 @@ function zeichnePalme(p) {
   ctx.fillStyle = '#6b4226';
   ellipse(x + 2 * g, y - 94 * g, 6 * g, 6 * g); ctx.fill();
   ellipse(x + 12 * g, y - 92 * g, 6 * g, 6 * g); ctx.fill();
+}
+
+// ----- 🌋 Vulkaninsel: Lava-Spalten, Lavasteine, Höhlen -----
+function zeichneLavaSpalte(d) {
+  const dx = Math.cos(d.w), dy = Math.sin(d.w), punkte = [];
+  for (let i = 0; i <= 6; i++) { const k = i / 6 - 0.5, quer = (i % 2 ? 1 : -1) * 8 * (i > 0 && i < 6 ? 1 : 0); punkte.push([d.x + dx * k * d.l - dy * quer, d.y + dy * k * d.l + dx * quer]); }
+  const linie = () => { ctx.beginPath(); punkte.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)); ctx.stroke(); };
+  ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  ctx.strokeStyle = '#2b1a18'; ctx.lineWidth = 16; linie();
+  ctx.strokeStyle = '#ff5a1f'; ctx.lineWidth = 8; linie();
+  ctx.strokeStyle = `rgba(255,220,90,${0.5 + Math.sin(zeit * 3 + d.x) * 0.4})`; ctx.lineWidth = 3; linie();
+}
+function zeichneLavastein(d) {
+  const { x, y, g } = d;
+  ctx.fillStyle = 'rgba(0,0,0,0.15)'; ellipse(x, y + 3, 26 * g, 8 * g); ctx.fill();
+  ctx.fillStyle = '#3b2f2c';
+  ctx.beginPath(); ctx.moveTo(x - 24 * g, y); ctx.lineTo(x - 16 * g, y - 22 * g); ctx.lineTo(x + 2 * g, y - 32 * g); ctx.lineTo(x + 20 * g, y - 18 * g); ctx.lineTo(x + 25 * g, y); ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = `rgba(255,${130 + Math.floor(Math.sin(zeit * 2 + x) * 60)},40,0.9)`; ctx.lineWidth = 2.5 * g; ctx.lineCap = 'round';   // Glühende Risse
+  ctx.beginPath(); ctx.moveTo(x - 12 * g, y - 4 * g); ctx.lineTo(x - 4 * g, y - 14 * g); ctx.lineTo(x + 2 * g, y - 10 * g); ctx.lineTo(x + 10 * g, y - 22 * g);
+  ctx.moveTo(x + 2 * g, y - 10 * g); ctx.lineTo(x + 14 * g, y - 4 * g); ctx.stroke();
+}
+function zeichneHoehle(x, y) {   // 🕳️ Eine dunkle Höhle im Felsen
+  ctx.fillStyle = '#4e403b'; ellipse(x, y - 6, 52, 30); ctx.fill();
+  ctx.fillStyle = '#655550'; ellipse(x - 18, y - 20, 24, 15); ctx.fill(); ellipse(x + 20, y - 16, 20, 13); ctx.fill();
+  ctx.fillStyle = '#6fa84a'; ellipse(x - 30, y - 30, 10, 5); ctx.fill(); ellipse(x + 8, y - 33, 8, 4); ctx.fill();   // Moos
+  ctx.fillStyle = '#120a08'; ctx.beginPath(); ctx.ellipse(x, y + 4, 30, 24, 0, Math.PI, 0); ctx.fill();
+  ellipse(x, y + 4, 30, 9); ctx.fill();
 }
 
 // ----- 🧱 Wände (von oben gesehen, mit Vorderseite – damit sie dick aussehen) -----
@@ -5147,6 +5247,18 @@ function zeichneWelt() {
     for (let x = 150; x < WELT_B - 100; x += 300) zeichneBullauge(x, WELT_H - 17);
     ctx.fillStyle = `rgba(125,249,255,${0.5 + Math.sin(zeit * 3) * 0.3})`;   // Blaue Lichtleisten
     ctx.fillRect(35, 100, 4, WELT_H - 200); ctx.fillRect(WELT_B - 39, 100, 4, WELT_H - 200);
+  } else if (KARTE.rand === 'lava') {   // 🌋 Rundherum blubbert Lava!
+    ctx.strokeStyle = '#d9381e'; ctx.lineWidth = 80;
+    ctx.strokeRect(0, 0, WELT_B, WELT_H);
+    ctx.strokeStyle = '#ff8a2a'; ctx.lineWidth = 22; ctx.strokeRect(-4, -4, WELT_B + 8, WELT_H + 8);
+    ctx.strokeStyle = `rgba(255,200,70,${0.6 + Math.sin(zeit * 3) * 0.3})`; ctx.lineWidth = 6;   // Glühende Kante
+    ctx.strokeRect(38, 38, WELT_B - 76, WELT_H - 76);
+    ctx.strokeStyle = '#3a2a26'; ctx.lineWidth = 8; ctx.strokeRect(45, 45, WELT_B - 90, WELT_H - 90);   // Schwarzer Fels am Ufer
+    for (let i = 0; i < 48; i++) {   // Blubberblasen
+      const u = (i * 0.618) % 1, seite = i % 4, r = 4 + Math.max(0, Math.sin(zeit * 2.5 + i * 1.7)) * 9;
+      const x = seite < 2 ? u * WELT_B : (seite === 2 ? 18 : WELT_B - 18), y = seite < 2 ? (seite === 0 ? 18 : WELT_H - 18) : u * WELT_H;
+      ctx.fillStyle = '#ffd23f'; ellipse(x, y, r, r * 0.7); ctx.fill();
+    }
   } else if (KARTE.rand === 'meer') {
     ctx.strokeStyle = '#3a9ad9'; ctx.lineWidth = 80;
     ctx.strokeRect(0, 0, WELT_B, WELT_H);
@@ -5162,9 +5274,12 @@ function zeichneWelt() {
     if (d.art === 'tannen') zeichneTanne(d);
     if (d.art === 'palmen') zeichnePalme(d);
     if (d.art === 'kiste') zeichneKiste(d);
+    if (d.art === 'spalte') zeichneLavaSpalte(d);
+    if (d.art === 'lavastein') zeichneLavastein(d);
   }
   // Gruben (im Raumschiff: Lüftungsschächte)
   if (KARTE.weltall) for (const g of KARTE.gruben) zeichneSchacht(g.x, g.y);
+  else if (KARTE.rand === 'lava') for (const g of KARTE.gruben) zeichneHoehle(g.x, g.y);
   else for (const g of KARTE.gruben) {
     ctx.fillStyle = '#6b4f3a'; ellipse(g.x, g.y, 40, 19); ctx.fill();
     ctx.fillStyle = '#140c06'; ellipse(g.x, g.y + 1, 32, 13); ctx.fill();
@@ -5273,6 +5388,14 @@ function zeichneDunkel() {
 
 // Schnee, Pfeil zur Sabotage und roter Rand
 function zeichneExtras() {
+  if (KARTE.rand === 'lava') {   // 🌋 Glühende Funken steigen auf
+    for (let i = 0; i < 40; i++) {
+      const x = (i * 97.3 + Math.sin(zeit * 0.7 + i) * 30 + W * 5) % W;
+      const y = H - ((zeit * (25 + (i * 13) % 30) + i * 61) % (H + 20));
+      ctx.fillStyle = `rgba(255,${140 + (i * 37) % 100},40,${0.5 + 0.4 * Math.sin(zeit * 5 + i)})`;
+      ctx.fillRect(x, y, 3, 3);
+    }
+  }
   if (KARTE.schnee) {
     ctx.fillStyle = 'rgba(255,255,255,0.85)';
     for (const f of schneeflocken) {

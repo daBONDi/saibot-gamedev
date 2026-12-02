@@ -15,6 +15,7 @@
 //   'stall', 'muehle', 'teich', 'scheune', 'wiese', 'garten',
 //   'krippe', 'iglu', 'glashaus', 'brunnen', 'leuchtturm', 'boot',
 //   Raumschiff: 'kantine', 'reaktor', 'tank', 'fracht', 'kuppel', 'cockpit'
+//   Vulkaninsel: 'vulkan', 'quelle', 'tempel', 'bruecke'
 // Mit "farben" kannst du bei manchen Bildern die Farben ändern.
 //
 // "gruben" sind die Löcher, durch die nur Wölfe schleichen können.
@@ -23,7 +24,8 @@
 // "weltall: true" = Raumschiff! Gruben sind dann Lüftungsschächte und
 // wer rausgewählt wird, fliegt durch die Luftschleuse ins All.
 // "rauswurf" = So wird ein Schaf beim Herden-Treffen rausgeworfen:
-//   'katapult', 'schlitten', 'floss' oder 'schleuse' (ohne: einfach durchs Gatter weg)
+//   'katapult', 'schlitten', 'floss', 'schleuse' oder 'lava' (ohne: einfach durchs Gatter weg)
+// rand: 'zaun', 'meer', 'all' (Raumschiff-Wand) oder 'lava' (ein Lava-Meer rundherum!)
 // "woerter" tauscht Wörter im Spiel aus (z. B. 'Grube' → 'Schacht').
 // "waende" sind Rechtecke, durch die keiner durchlaufen kann: { x, y, b (Breite), h (Höhe) }.
 //   Damit baut man Räume und Gänge! (Die Computer-Schafe finden den Weg dann selbst.)
@@ -117,6 +119,24 @@ const KARTEN = [
       { name: 'Frachtraum',      bei: 'im Frachtraum',        x: 320,  y: 1080, aufgabe: 'Wolle verladen',       labelY: -215, spiel: 'wolle',  bild: 'fracht' },
       { name: 'Weltraumgarten',  bei: 'im Weltraumgarten',    x: 900,  y: 1110, aufgabe: 'Blumen gießen',        labelY: -205, spiel: 'blumen', bild: 'kuppel' },
       { name: 'Cockpit',         bei: 'im Cockpit',           x: 1480, y: 1080, aufgabe: 'Steuerpult reparieren', labelY: -215, spiel: 'zaun',  bild: 'cockpit' },
+    ],
+  },
+  {
+    name: 'Vulkaninsel', himmel: ['#2a0f1f', '#ff6b3d'], emoji: '🌋', rauswurf: 'lava',
+    boden: '#4e7d3a', weg: '#7a6a5c', platz: '#8a7a6a', rand: 'lava', deko: 'dschungel',
+    treffpunkt: { x: 900, y: 670 },
+    laterne: { x: 1560, y: 670 },
+    gatter: { x: 230, y: 670 },
+    // 🕳️ Hier sind die Gruben dunkle Höhlen im Fels
+    gruben: [{ x: 610, y: 480 }, { x: 1210, y: 470 }, { x: 1220, y: 890 }, { x: 590, y: 900 }],
+    woerter: [['Gruben', 'Höhlen'], ['Grube', 'Höhle'], ['Der Hof ist sicher', 'Die Insel ist sicher'], ['vom Hof gejagt', 'in die Lava geworfen']],
+    orte: [
+      { name: 'Bananenhütte', bei: 'bei der Bananenhütte',  x: 320,  y: 300,  aufgabe: 'Bananen fressen',    labelY: -225, spiel: 'heu',    bild: 'stall', farben: ['#b07a3a', '#6b8e23'] },
+      { name: 'Vulkan',       bei: 'beim Vulkan',           x: 900,  y: 300,  aufgabe: 'Lava-Ventil drehen', labelY: -270, spiel: 'kurbel', bild: 'vulkan', beweis: true },
+      { name: 'Heiße Quelle', bei: 'bei der Heißen Quelle', x: 1480, y: 320,  aufgabe: 'Wasser holen',       labelY: -210, spiel: 'eimer',  bild: 'quelle' },
+      { name: 'Tempel',       bei: 'beim Tempel',           x: 320,  y: 1080, aufgabe: 'Wolle abgeben',      labelY: -260, spiel: 'wolle',  bild: 'tempel' },
+      { name: 'Dschungelgarten', bei: 'im Dschungelgarten', x: 900,  y: 1110, aufgabe: 'Blumen gießen',      labelY: -145, spiel: 'blumen', bild: 'wiese' },
+      { name: 'Hängebrücke',  bei: 'bei der Hängebrücke',   x: 1480, y: 1070, aufgabe: 'Brücke reparieren',  labelY: -210, spiel: 'zaun',   bild: 'bruecke' },
     ],
   },
 ];
