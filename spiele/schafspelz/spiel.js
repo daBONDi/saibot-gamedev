@@ -19,7 +19,7 @@ const ZIEGE_CHANCE = 0.2;             // Wie oft DU die Ziege bist, wenn du kein
 
 // 🛠️ Entwickler-Modus: Funktioniert NUR auf deinem Computer (localhost), nie auf der Webseite!
 // Rolle aussuchen mit der Adresse:  http://localhost:8080/spiele/schafspelz/?rolle=ziege
-// Möglich: schaf, wolf, ziege, spuernase, flitzer, beschuetzer, bastler, angsthase, schaefer, maehneur, beweiser, lasso, schleicher, verkleider, turbo, schlange, luegner, schlachter, hammer, geier
+// Möglich: schaf, wolf, ziege, spuernase, flitzer, beschuetzer, bastler, angsthase, schaefer, maehneur, beweiser, lasso, schleicher, verkleider, turbo, schlange, luegner, schlachter, hammer, geier, fotograf
 const ENTWICKLER = typeof location !== 'undefined' && ['localhost', '127.0.0.1'].includes(location.hostname);
 function entwicklerRolle() {
   if (!ENTWICKLER) return null;
@@ -86,10 +86,11 @@ const ROLLEN = {
   luegner:     { name: 'Lügenbaron',        emoji: '🤥', text: 'Beim Herden-Treffen darfst du LÜGEN: Schwärze ein Schaf an – viele glauben dir!' },
   schlachter:  { name: 'Schlachter',        emoji: '🔪', text: 'Beim Herden-Treffen darfst du RATEN: Klick ein Schaf an und rate seine Rolle. Richtig? HAPS – gefressen! Falsch? Dann frisst du DICH selbst! 1-mal pro Treffen – und für jedes gefressene Schaf 1-mal mehr!' },
   hammer:      { name: 'Hammerschwinger',   emoji: '🔨', text: 'Mach 1 Aufgabe – dann bekommst du den HAMMER! Beim Herden-Treffen haust du einmal auf ein Schaf: Ist es ein Wolf, fliegt der WOLF raus! Ist es ein Schaf oder die Ziege, fliegst DU raus! Nur 1-mal pro Spiel.' },
+  fotograf:    { name: 'Fotograf',          emoji: '📸', knopf: 'Foto', pause: 30, text: 'Mach mit Q ein FOTO von allem, was du gerade siehst! Beim Herden-Treffen kannst du es allen zeigen. Ist ein Wolf beim Fressen drauf – ERWISCHT!' },
   geier:       { name: 'Geier',             emoji: '🦅', text: 'Du gehörst zu NIEMANDEM! Friss die Wolle von gefressenen Tieren (Taste E), bevor sie jemand meldet. Schaffst du 3, gewinnst DU ganz allein! Aber pass auf: Wer dich dabei sieht, hält dich für den Wolf ...' },
   werwolf:     { name: 'Schafs-Werwolf',    emoji: '🌕', text: 'Zähl bis 15, dann fang alle Schafe! In die Gruben kommst du nicht rein.' },
 };
-const SCHAF_ROLLEN = ['spuernase', 'flitzer', 'beschuetzer', 'bastler', 'angsthase', 'schaefer', 'maehneur', 'beweiser', 'lasso', 'hammer'];
+const SCHAF_ROLLEN = ['spuernase', 'flitzer', 'beschuetzer', 'bastler', 'angsthase', 'schaefer', 'maehneur', 'beweiser', 'lasso', 'hammer', 'fotograf'];
 // 📦 Beweiser (Idee von Tobias): Wenn er gefressen wird, fliegt er als Geist herum und schickt EINEM Schaf heimlich ein Item.
 // Es verrät den Wolf nicht ganz – aber fast!
 const BEWEIS_ITEMS = [
@@ -177,13 +178,13 @@ const STANDARD = {
   maehneurZeit: MAEHNEUR_ZEIT,
   lassoAnzahl: 1,     // 🤠 So oft darf das Lassoschaf pro Spiel
   geierZiel: GEIER_ZIEL,   // 🦅 So viel Wolle muss der Geier fressen
-  pause_spuernase: 30, pause_beschuetzer: 30, pause_bastler: 40, pause_schaefer: 30, pause_ziege: 25,
+  pause_spuernase: 30, pause_beschuetzer: 30, pause_bastler: 40, pause_schaefer: 30, pause_ziege: 25, pause_fotograf: 30,
 };
 // 🎭 Eigenes Spiel: So viele gibt es von jeder Rolle (Idee von Tobias)
 // Gibt es mehr Rollen als Tiere, wird ausgelost. Wer keine Rolle bekommt, ist ein ganz normales Schaf (oder ein normaler Wolf).
 const ROLLEN_ANZAHL = {
   spuernase: 1, flitzer: 1, beschuetzer: 1, bastler: 1, angsthase: 0, schaefer: 1, maehneur: 0, beweiser: 1, lasso: 1, ziege: 1,
-  schleicher: 1, verkleider: 1, turbo: 1, schlange: 1, luegner: 1, schlachter: 1, hammer: 1, geier: 1,
+  schleicher: 1, verkleider: 1, turbo: 1, schlange: 1, luegner: 1, schlachter: 1, hammer: 1, geier: 1, fotograf: 1,
 };
 // Was man bei jeder Rolle extra einstellen kann
 const ROLLEN_MENUE = [
@@ -196,6 +197,7 @@ const ROLLEN_MENUE = [
   { r: 'maehneur',    extra: { key: 'maehneurZeit',      name: 'In Grube',    min: 3, max: 30, schritt: 1, einheit: ' s' } },
   { r: 'beweiser' },
   { r: 'hammer' },
+  { r: 'fotograf',    extra: { key: 'pause_fotograf',    name: 'Pause',       min: 5, max: 90, schritt: 5, einheit: ' s' } },
   { r: 'lasso',       extra: { key: 'lassoAnzahl',       name: 'Lassos',      min: 1, max: 5, schritt: 1, einheit: '×' } },
   { r: 'ziege',       extra: { key: 'pause_ziege',       name: 'Pause',       min: 5, max: 90, schritt: 5, einheit: ' s' }, neutral: true },
   { r: 'schleicher',  extra: { key: 'unsichtbar',        name: 'Unsichtbar',  min: 1, max: 15, schritt: 1, einheit: ' s' }, wolf: true },
@@ -533,6 +535,7 @@ const sound = {
   zisch() { rauschen(1.4, 3000, 400, 0.35); },
   // 🌾 Katapult: Holz knarzt ... BOING!
   knarz() { wackelTon([[0, 95], [0.7, 75]], 0, 0.7, 'sawtooth', 0.07, 30, 12); },
+  foto() { rauschen(0.08, 3000, 6000, 0.25); ton(1200, 0.02, 0.05, 'square', 0.08); ton(2400, 0.12, 0.25, 'sine', 0.05, 900); },   // 📸 KLICK – sssst
   boing() { ton(140, 0, 0.45, 'square', 0.1, 650); ton(700, 0.12, 0.35, 'sine', 0.12, 250); },
   // ❄️ Schlitten: Wuiiii (Schnee rauscht) / 🏝️ Welle: Platsch!
   schnee() { rauschen(1.6, 5000, 2000, 0.18); },
@@ -1505,6 +1508,7 @@ function fressen(opfer, w) {
   w.jagt = null; w.ziel = null;
   const turbo = w.rolle === 'turbo' ? 0.6 : 1;
   w.kills = (w.kills || 0) + 1;   // 🔪 (Der Schlachter darf dann öfter raten)
+  w.frassZeit = zeit;   // 📸 (Für den Fotografen: Wer frisst gerade?)
   if (w === spieler) kosmetikPunkt('gefressen');   // 🪙
   if (w.mensch) mpSendeAn(mpGastVon(w), { t: 'kill' });   // (Der Mitspieler-Wolf bekommt auch seine Wolltaler)
   w.cooldown = (w.istSpieler ? SPIELER_WOLF_PAUSE : WOLF_PAUSE + Math.random() * 8) * turbo * STUFEN[E.fressPause].w;
@@ -1543,6 +1547,7 @@ function fressen(opfer, w) {
     if (d < (nebel ? 120 : 230) || (d < (nebel ? 200 : 420) && Math.random() < 0.6)) {
       s.verdacht = { wer: taeter, ort };
       zeugen.push(s);
+      if (s.rolle === 'fotograf' && !(s.faehigkeit > 0) && !gebannt(s)) { s.foto = { fang: taeter, t: zeit, bild: null }; s.faehigkeit = 30; effektAn(s, 'icon', 1, { text: '📸' }); }   // KLICK!
     }
   }
   if (w.istSpieler || w.mensch) {
@@ -2061,6 +2066,10 @@ function starteTreffen(melder, fund) {
   }
   schlachtBotPlanen(treffen);   // 🔪 Rät ein Computer-Schlachter?
   if (mp.rolle === 'host') mpTreffenGestartet(melder, fund);
+  for (const s of lebende) {   // 📸 Ein Computer-Fotograf hat jemanden erwischt!
+    if (s.istSpieler || s.mensch || s.rolle !== 'fotograf' || !s.foto || !s.foto.fang || treffen.foto) continue;
+    fotoZeigen(s, null);
+  }
 }
 
 // 🤥 Der Lügenbaron "von" erzählt eine Lüge über "wer"
@@ -2155,6 +2164,7 @@ function abstimmen(wahl) {
     let ziel;
     if (s.istWolf) {
       const gegenUns = t.anklaeger.filter(a => a.verdacht.wer.istWolf);   // Wer verpetzt einen Wolf?
+      if (t.foto && t.foto.fang && t.foto.fang.istWolf && t.foto.von.lebt) gegenUns.push(t.foto.von);   // 📸 Der Fotograf muss weg!
       const beschuldigt = t.anklaeger.map(a => a.verdacht.wer).filter(b => !b.istWolf && b.lebt);
       if (gegenUns.length) ziel = zufall(gegenUns);
       else if (t.luege && t.luege.wer.lebt) ziel = t.luege.wer;   // 🤥 Wölfe halten zusammen
@@ -2162,6 +2172,8 @@ function abstimmen(wahl) {
       else if (beschuldigt.length) ziel = zufall(beschuldigt);
       else if (wahl && !wahl.istWolf) ziel = wahl;
       else ziel = zufall(andere.filter(o => !o.istWolf));
+    } else if (t.foto && t.foto.fang && t.foto.fang.lebt && t.foto.fang !== s) {
+      ziel = t.foto.fang;   // 📸 Auf dem Foto sieht man's doch!
     } else if (t.lebende.some(o => o.entlarvt && o.istWolf)) {
       ziel = t.lebende.find(o => o.entlarvt && o.istWolf);   // 🤠 Der ROTE da – das ist der Wolf!
     } else if (s.verdacht && s.verdacht.wer.lebt) {
@@ -2462,6 +2474,104 @@ function zeichneSchlachtFenster() {
   }
   text('Daneben klicken = doch nicht raten', W / 2, f.y + f.h - 14, 12, '#c9c3ff', 'center', false);
 }
+// ===== 📸 Fotograf (Idee von Tobias) =====
+// Q = KLICK! Ein echtes Foto vom Bildschirm. Beim Treffen zeigt er es allen. Frisst darauf gerade ein Wolf: ERWISCHT!
+const FOTO_KNOPF = { x: 80, y: 450, w: 230, h: 44 };   // (Da, wo bei anderen der Hammer-/Lügen-Knopf ist)
+const FOTO_FRISCH = 2.5;    // So kurz nach dem Fressen sieht man den Wolf auf dem Foto noch „beim Fressen“
+const FOTO_ZEIGEN = 6;      // So lange ist das Foto beim Treffen groß zu sehen
+const FOTO_B = 320, FOTO_H = 200;
+let fotoAnfrage = false, fotoBlitz = -99;
+// Wer frisst auf dem Foto? (Ein verkleideter Wolf sieht aus wie das Schaf, als das er verkleidet ist!)
+function fotoAnalyse(s) {
+  for (const w of woelfe) {
+    if (!w.lebt || w.unsichtbar > 0 || zeit - (w.frassZeit ?? -99) > FOTO_FRISCH) continue;
+    if (Math.abs(w.x - s.x) > 420 || Math.abs(w.y - s.y) > 270 || !sichtOk(s, w)) continue;
+    return w.verkleidet ? w.verkleidet.als : w;
+  }
+  return null;
+}
+function fotoMachen(s) {
+  s.foto = { fang: mp.rolle === 'gast' ? null : fotoAnalyse(s), t: zeit, bild: null };
+  if (s.istSpieler) { fotoAnfrage = true; zeigeNachricht('📸 KLICK! Foto gemacht. Zeig es beim nächsten Herden-Treffen!', 2.5); }
+  if (s.istSpieler || dist(s, spieler) < sicht) sound.foto();
+  effektAn(s, 'icon', 1, { text: '📸' });
+}
+function fotoAufnehmen() {   // Das echte Bild: die Mitte vom Bildschirm (ohne die Ränder mit den Anzeigen)
+  fotoAnfrage = false;
+  fotoBlitz = zeit;
+  if (!spieler.foto) return;
+  try {
+    const ganz = document.createElement('canvas'); ganz.width = W; ganz.height = H;
+    const g = ganz.getContext('2d');
+    if (D3.an && D3.renderer) g.drawImage(D3.renderer.domElement, 0, 0, W, H);
+    g.drawImage(canvas, 0, 0, W, H);
+    const bild = document.createElement('canvas'); bild.width = FOTO_B; bild.height = FOTO_H;
+    bild.getContext('2d').drawImage(ganz, 200, 125, 560, 350, 0, 0, FOTO_B, FOTO_H);
+    spieler.foto.bild = bild;
+  } catch (e) { /* Dann eben ohne Bild */ }
+}
+function fotoBlitzZeichnen() {
+  const k = (zeit - fotoBlitz) / 0.35;
+  if (k < 0 || k > 1) return;
+  ctx.fillStyle = `rgba(255,255,255,${0.85 * (1 - k)})`; ctx.fillRect(0, 0, W, H);
+}
+function fotoOffen() { return !!(treffen && treffen.foto && !treffen.foto.zu && zeit - treffen.foto.t0 < FOTO_ZEIGEN && zeit >= treffen.foto.t0); }
+function kannFotoZeigen() {
+  return !!(treffen && treffen.phase === 'waehlen' && !treffen.foto && spieler.lebt && spieler.rolle === 'fotograf' && spieler.foto && !(mp.aktiv && mp.gewaehlt) && !schlachtLaeuft());
+}
+function fotoKlick(p) {
+  if (!kannFotoZeigen() || !imRechteck(p, FOTO_KNOPF)) return false;
+  let daten = null;
+  try { if (spieler.foto.bild) daten = spieler.foto.bild.toDataURL('image/jpeg', 0.6); } catch (e) { /* egal */ }
+  if (mp.rolle === 'gast') { mpSende({ t: 'fotoZeigen', bild: daten }); treffen.foto = { von: spieler, fang: null, bild: spieler.foto.bild, t0: zeit, warte: true }; spieler.foto = null; sound.foto(); }
+  else fotoZeigen(spieler, daten);
+  return true;
+}
+// s zeigt sein Foto beim Treffen (nur Gastgeber / Einzelspieler)
+function fotoZeigen(s, daten) {
+  const t = treffen;
+  if (!t || t.foto || !s.foto) return;
+  const fang = s.foto.fang && s.foto.fang.lebt ? s.foto.fang : null;
+  let bild = s.istSpieler ? s.foto.bild : null;
+  if (!bild && daten && typeof Image !== 'undefined') { bild = new Image(); bild.src = daten; }   // (Das Foto vom Mitspieler)
+  t.foto = { von: s, fang, bild, t0: zeit + (s.istSpieler || s.mensch ? 0 : 0.8) };
+  s.foto = null;
+  const name = x => x.istSpieler && !mp.aktiv ? 'DU' : x.name;
+  if (fang) {
+    t.aussagen.set(s, `📸 Ich hab ein FOTO! Da sieht man ${name(fang)} beim Fressen! 😱`);
+    for (const o of t.lebende) if (!o.istWolf && o !== fang && !o.istSpieler && !o.mensch) o.verdacht = { wer: fang, ort: naechsterOrt(fang), foto: true };
+  } else t.aussagen.set(s, '📸 Hier ist mein Foto ... aber da ist nichts Verdächtiges drauf. 🤷');
+  sound.foto();
+  if (mp.rolle === 'host') { mpAnAlle({ t: 'foto', von: schafe.indexOf(s), fang: fang ? schafe.indexOf(fang) : -1, bild: daten }); mpTreffenSenden(); }
+}
+// Das Foto groß in der Mitte – wie ein Polaroid
+function zeichneFotoShow() {
+  const f = treffen.foto, k = Math.min(1, (zeit - f.t0) / 0.35);
+  ctx.fillStyle = `rgba(0,0,0,${0.6 * k})`; ctx.fillRect(0, 0, W, H);
+  const b = 480, h = 300, x = W / 2 - b / 2, y = 120;
+  ctx.save(); ctx.translate(W / 2, y + h / 2 + 40); ctx.rotate(-0.04 + (1 - k) * 0.4); ctx.scale(0.6 + 0.4 * k, 0.6 + 0.4 * k); ctx.translate(-W / 2, -(y + h / 2 + 40));
+  ctx.fillStyle = '#fbf8ee'; rundesRechteck(x - 16, y - 16, b + 32, h + 92, 6); ctx.fill();
+  if (f.bild && (f.bild.width || f.bild.naturalWidth)) { try { ctx.drawImage(f.bild, x, y, b, h); } catch (e) { /* egal */ } }
+  else {   // Kein echtes Bild (Computer-Fotograf): gemaltes Foto
+    ctx.fillStyle = '#5a9a40'; ctx.fillRect(x, y, b, h);
+    ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.fillRect(x, y, b, 70);
+    if (f.fang) {
+      zeichneSchafKoerper(x + 200, y + 190, f.fang.farbe, 1, 0, false, 2.2);
+      zeichneSchafKoerper(x + 330, y + 205, '#dddddd', -1, 0, false, 1.6);
+      text('HAPS! 😋', x + 260, y + 90, 34, '#ff4d4d');
+    } else zeichneSchafKoerper(x + b / 2, y + 200, '#ffffff', 1, 0, false, 2);
+  }
+  ctx.strokeStyle = '#ccc'; ctx.lineWidth = 2; ctx.strokeRect(x, y, b, h);
+  const name = s => s.istSpieler && !mp.aktiv ? 'DU' : s.name;
+  if (f.fang) {
+    text(`🐺 ERWISCHT: ${name(f.fang)} beim Fressen!`, W / 2, y + h + 34, 24, '#c0392b');
+    ctx.strokeStyle = `rgba(255,40,40,${0.6 + Math.sin(zeit * 8) * 0.4})`; ctx.lineWidth = 6; ctx.strokeRect(x - 6, y - 6, b + 12, h + 12);
+  } else text(f.warte ? '📸 Dein Foto ...' : '📸 Nichts Verdächtiges drauf ...', W / 2, y + h + 34, 22, '#555');
+  text(`Foto von ${name(f.von)}`, W / 2, y + h + 62, 14, '#888', 'center', false);
+  ctx.restore();
+  text('Klicken = weiter', W / 2, 580, 13, '#c9c3ff', 'center', false);
+}
+
 // ===== 🦅 Geier =====
 // Der Geier g frisst die Wolle w. Wer es sieht, hält ihn für den Wolf! (nur Gastgeber / Einzelspieler)
 function geierFrisst(g, w) {
@@ -2760,6 +2870,8 @@ function luegeKlick(p) {
 }
 
 function klickTreffen(p) {
+  if (fotoOffen()) { treffen.foto.zu = true; return; }   // 📸 Foto weg
+  if (fotoKlick(p)) return;
   if (mp.aktiv) { mpKlickTreffen(p); return; }   // Multiplayer: Stimme an den Gastgeber
   if (treffen.phase === 'waehlen' && schlachtLaeuft()) return;   // 🔪 Erst die Rate-Show!
   if (treffen.phase === 'waehlen' && !spieler.lebt) {   // Geist: nur zuschauen
@@ -2849,6 +2961,9 @@ function rollenAktion() {
         zeigeNachricht('👻 Du machst dich unsichtbar ...', SCHLEICH_LADEN);
         sound.plopp();
       } };
+    case 'fotograf': return {   // 📸
+      text: spieler.foto ? 'Neues Foto' : 'Foto machen', moeglich: true,
+      tun() { fotoMachen(spieler); } };
     case 'verkleider': return {   // 🎭 Öffnet ein Menü mit allen Schafen
       text: 'Verkleiden', moeglich: verkleidZiele().length > 0, hinweis: 'Es gibt kein Schaf mehr, als das du dich verkleiden kannst!',
       tun() { verkleidWahl = true; } };
@@ -2951,6 +3066,7 @@ function gastFaehigkeit(s, z) {
       z.geschuetzt = true; z.beschuetztVon = s;
       break;
     case 'bastler': if (!sabotage) return; repariert(s); break;
+    case 'fotograf': s.foto = { fang: fotoAnalyse(s), t: zeit, bild: null }; break;   // 📸 Was ist auf dem Foto? (weiß nur der Gastgeber)
     case 'ziege':
       for (const h of schafe) if (h.lebt && !h.istSpieler && !h.mensch && !h.istWolf && h !== s && !h.verdacht && dist(h, s) < 220) h.verdacht = { wer: s, ort: naechsterOrt(s), komisch: true };
       effektAn(s, 'meckern', 1.3);
@@ -6447,6 +6563,8 @@ function zeichneTreffen() {
     text(schlachtWahl.wer ? '🔪 Welche Rolle hat es?' : '🔪 Wessen Rolle willst du raten? Klick auf ein Schaf!', W / 2, 432, 16, '#ff6b6b', 'center', false);
     zeichneKnopf(SCHLACHT_KNOPF, 'Doch nicht ✖', '#ff9a9a');
     if (schlachtWahl.wer) zeichneSchlachtFenster();
+  } else if (fotoOffen()) {
+    zeichneFotoShow();   // 📸
   } else if (treffen.phase === 'waehlen' && hammerWahl && kannHammern(spieler)) {
     text('🔨 Wen haust du? Wolf = er fliegt · Schaf/Ziege = DU fliegst!', W / 2, 432, 16, '#ffb347', 'center', false);
     zeichneKnopf(HAMMER_KNOPF, 'Doch nicht ✖', '#ffb347');
@@ -6457,6 +6575,7 @@ function zeichneTreffen() {
     if (kannLuegen()) zeichneKnopf(LUEGE_KNOPF, '🤥 Lügen!', '#ff9ecf');
     if (kannSchlachten()) zeichneKnopf(SCHLACHT_KNOPF, `🔪 Rolle raten! (${schlachtUebrig(spieler)}×)`, '#ff9a9a');
     if (kannHammern(spieler)) zeichneKnopf(HAMMER_KNOPF, '🔨 Hammer! (1×)', '#ffb347');
+    if (kannFotoZeigen()) zeichneKnopf(FOTO_KNOPF, '📸 Foto zeigen!', '#e9e4c8');
     else if (hammerSpaeter(spieler)) { ctx.globalAlpha = 0.5; zeichneKnopf(HAMMER_KNOPF, '🔨 Erst 1 Aufgabe!', '#aaa'); ctx.globalAlpha = 1; }
     text(mp.aktiv ? `Wähle, wer der Wolf ist! (⏳ ${Math.max(0, Math.ceil(60 - (zeit - mp.treffenStart)))} s · 💬 Chat mit T)` : 'Wähle das Schaf, das du für den Wolf hältst!', W / 2, 432, 15, '#ffd166', 'center', false);
     zeichneKnopf(SKIP_KNOPF, 'Überspringen ⏭', '#c9c3ff');
@@ -6515,7 +6634,7 @@ const INTRO_PSST = 1.8, INTRO_TEAM = 6.0, INTRO_ROLLE = 10.0;
 const ROLLEN_FARBE = {
   spuernase: '#c9a0ff', flitzer: '#7df9ff', beschuetzer: '#4ade80', bastler: '#ffb347', angsthase: '#ff9ecf', schaefer: '#9be89b',
   maehneur: '#f1c40f', beweiser: '#d9b38c', lasso: '#ff9f43', schleicher: '#9aa4b5', verkleider: '#ff6fb5', schlange: '#7bd389',
-  turbo: '#ffd23f', luegner: '#ff8a5c', schlachter: '#ff4d4d', werwolf: '#ff4d4d', hammer: '#e8a33d', geier: '#c08457',
+  turbo: '#ffd23f', luegner: '#ff8a5c', schlachter: '#ff4d4d', werwolf: '#ff4d4d', hammer: '#e8a33d', geier: '#c08457', fotograf: '#e9e4c8',
 };
 function introRollenBild() {   // Bekommst du ein eigenes Bild für deine Rolle?
   const r = spieler.rolle;
@@ -8057,6 +8176,7 @@ function mpVomGast(g, d) {
     case 'raus': if (s.inGrube != null && KARTE.gruben[d.i]) kletterRaus(s, d.i); break;
     case 'lasso': if (zustand === 'treffen' && kannLasso(s)) lassoWerfen(s); break;   // 🤠
     case 'geierFrisst': { const w = wolle[d.w]; if (zustand === 'spiel' && s.lebt && s.rolle === 'geier' && w && dist(s, w) < 130) geierFrisst(s, w); break; }   // 🦅
+    case 'fotoZeigen': if (zustand === 'treffen' && treffen && treffen.phase === 'waehlen' && s.lebt && s.rolle === 'fotograf' && s.foto && !treffen.foto) fotoZeigen(s, typeof d.bild === 'string' && d.bild.length < 300000 && d.bild.startsWith('data:image/') ? d.bild : null); break;   // 📸
     case 'hammer': if (zustand === 'treffen' && treffen && !mp.stimmen.has(s)) hammern(s, schafe[d.z]); break;   // 🔨 (hammern prüft alles)
     case 'schlacht': if (zustand === 'treffen' && treffen && !mp.stimmen.has(s)) schlachten(s, schafe[d.z], String(d.r)); break;   // 🔪 (schlachten prüft alles)
     case 'stimme': if (treffen && treffen.phase === 'waehlen' && s.lebt && !mp.stimmen.has(s)) { mp.stimmen.set(s, d.z >= 0 ? schafe[d.z] : null); mpAbstimmungPruefen(); } break;
@@ -8189,10 +8309,20 @@ function mpVomHost(d) {
         art: d.art, von: String(d.von || '?'), farben: Array.isArray(d.farben) ? d.farben.slice(0, 2).map(String) : [],
         ortNr: Number(d.ort) | 0, wolfNr: Number(d.wolf) | 0, kandidaten: [] });
       break;
+    case 'foto': {   // 📸 Jemand zeigt sein Foto!
+      if (!treffen || !schafe[d.von]) break;
+      let bild = null;
+      if (typeof d.bild === 'string' && d.bild.startsWith('data:image/') && typeof Image !== 'undefined') { bild = new Image(); bild.src = d.bild; }
+      treffen.foto = { von: schafe[d.von], fang: d.fang >= 0 ? schafe[d.fang] : null, bild, t0: zeit };
+      if (treffen.foto.von === spieler) spieler.foto = null;
+      sound.foto();
+      break;
+    }
     case 'treffen': {
       const neu = !treffen || zustand !== 'treffen';
       const altLasso = treffen && treffen.lasso, altGesendet = treffen && treffen.lassoGesendet;
       const altSchlacht = !neu && treffen.schlacht, altSchlachtGesendet = !neu ? treffen.schlachtGesendet : undefined;
+      const altFoto = !neu && treffen.foto;   // 📸
       const lebende = d.leb.map(i => schafe[i]).filter(Boolean);
       const aussagen = new Map();
       d.leb.forEach((i, k) => { if (schafe[i]) aussagen.set(schafe[i], d.aus[k]); });
@@ -8206,6 +8336,7 @@ function mpVomHost(d) {
         schlachtGesendet: altSchlachtGesendet,
         schlachtRest: Number(d.sr) || 0,
       };
+      if (altFoto) treffen.foto = altFoto;
       if (d.sl && schafe[d.sl[1]] && ROLLEN[d.sl[2]]) {   // 🔪 Ein Schlachter rät!
         if (altSchlacht && altSchlacht.nr === d.sl[5]) treffen.schlacht = altSchlacht;
         else {
@@ -8435,6 +8566,8 @@ function schleife(jetzt) {
   finaleUpdate(dt); musikUpdate(); detektorUpdate(dt); lassoUpdate(); schlachtUpdate(); tiereUpdate(dt);
   mpTick(dt);
   zeichne();
+  if (fotoAnfrage) fotoAufnehmen();   // 📸 (gleich nach dem Malen – dann ist auch das 3D-Bild noch da)
+  fotoBlitzZeichnen();
   requestAnimationFrame(schleife);
 }
 requestAnimationFrame(schleife);
