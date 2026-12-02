@@ -6,6 +6,8 @@
 // ===== Die Liste: oben das Neueste =====
 // "video" = Name von einem Video unten in VIDEOS
 const NEUIGKEITEN = [
+  { v: 56, emoji: '🎮', titel: '18 neue Aufgaben – jede Karte hat eigene!', text: 'Enten füttern, Kabel verbinden, Lava kühlen, Fanfare blasen ... 3 neue Mini-Spiele auf jeder Karte!' },
+  { v: 56, emoji: '⏭️', titel: 'Überspringen mit Animation', text: 'Keiner wird rausgeworfen? Die Rauswurf-Show kommt trotzdem – nur fliegt keiner!' },
   { v: 55, emoji: '🏰', titel: 'Neue Karte: Schafsburg (RIESIG!)', text: '9 Bereiche, Steinmauern mit Toren, Thronsaal, Burgturm, Schmiede – 8 Aufgaben-Orte & 6 Geheimgänge!' },
   { v: 54, emoji: '👥', titel: 'Neue Rolle: Doppelwolf', text: 'Wolf-Rolle: Q = eine Kopie läuft zu den Schafen. Alle denken, du warst bei ihnen – ALIBI!', video: 'doppelwolf', trailer: 'doppelwolfTrailer' },
   { v: 45, emoji: '🎭', titel: 'Neuer Modus: SNS (Shift & Seek)', text: 'Wölfe verwandeln sich – fressen nur, wen sie spielen! Keine Treffen, alle sind Mäh-negeure 🪛', video: 'sns', trailer: 'snsTrailer2' },

@@ -171,11 +171,11 @@ const MINI = {
   },
 
   schneemann: {   // ⛄ Iglu
-    anleitung: 'Bau den Schneemann: erst die GROSSE Kugel, dann die mittlere, dann die kleine! ⛄',
+    anleitung: 'Zieh die Kugeln auf den Platz: GROSS, dann mittel, dann klein! ⛄',
     neu(m) {
       const reihe = mischen([0, 1, 2]);
-      m.kugeln = [54, 40, 28].map((r, i) => { const y = PY + 165 + reihe[i] * 110; return { r, x: PX + 120, y, sx: PX + 120, sy: y, drauf: false }; });
-      m.n = 0; m.greift = null; m.platz = { x: PX + 400, y: PY + 410 }; m.stapel = m.platz.y;
+      m.kugeln = [54, 40, 28].map((r, i) => { const y = PY + 150 + reihe[i] * 100; return { r, x: PX + 120, y, sx: PX + 120, sy: y, drauf: false }; });
+      m.n = 0; m.greift = null; m.platz = { x: PX + 400, y: PY + 400 }; m.stapel = m.platz.y;
     },
     druck(m, p) { m.greift = m.kugeln.find(k => !k.drauf && dist(p, k) < k.r + 6) || null; },
     bewegt(m, p) { if (m.greift) { m.greift.x = p.x; m.greift.y = p.y; } },
@@ -194,7 +194,7 @@ const MINI = {
     },
     zeichne(m) {
       miniHintergrund('#cfe6ff');
-      ctx.fillStyle = '#ffffff'; ctx.fillRect(PX + 24, PY + 400, PB - 48, MU - PY - 420);
+      ctx.fillStyle = '#ffffff'; ctx.fillRect(PX + 24, PY + 390, PB - 48, MU - PY - 404);
       if (m.n === 0) { ctx.strokeStyle = 'rgba(30,60,120,0.4)'; ctx.lineWidth = 3; ctx.setLineDash([8, 6]); ellipse(m.platz.x, m.platz.y - 54, 56, 56); ctx.stroke(); ctx.setLineDash([]); text('Hier!', m.platz.x, m.platz.y - 54, 18, 'rgba(30,60,120,0.6)', 'center', false); }
       const kugel = k => { ctx.fillStyle = '#ffffff'; ellipse(k.x, k.y, k.r, k.r); ctx.fill(); ctx.strokeStyle = '#b9cfe2'; ctx.lineWidth = 3; ctx.stroke(); ctx.fillStyle = 'rgba(185,207,226,0.6)'; ellipse(k.x + k.r * 0.3, k.y + k.r * 0.35, k.r * 0.5, k.r * 0.3); ctx.fill(); };
       for (const k of m.kugeln) if (k.drauf) kugel(k);
@@ -211,13 +211,13 @@ const MINI = {
   },
 
   schaufeln: {   // ❄️ Schlittenschuppen
-    anleitung: 'Halt die Maus gedrückt und wisch den ganzen Schnee vom Schlitten! ❄️',
+    anleitung: 'Maus gedrückt halten und den Schnee wegwischen! ❄️',
     neu(m) { m.felder = []; for (let r = 0; r < 4; r++) for (let c = 0; c < 8; c++) m.felder.push({ x: PX + 60 + c * 60, y: PY + 120 + r * 70, d: 1 }); },
     update(m, dt) {
       if (!m.halten) return;
       for (const f of m.felder) {
         if (f.d <= 0 || dist(maus, { x: f.x + 30, y: f.y + 35 }) > 55) continue;
-        f.d -= dt * 3.5;
+        f.d -= dt * 5;
         if (f.d <= 0) { f.d = 0; ton(1200, 0, 0.05, 'sine', 0.03, 600); }
       }
       if (m.felder.filter(f => f.d <= 0).length >= m.felder.length * 0.92) { for (const f of m.felder) f.d = 0; miniGeschafft(); }
@@ -326,7 +326,7 @@ const MINI = {
   },
 
   schoepfen: {   // 🪣 Bootssteg
-    anleitung: 'Das Boot läuft voll! Klick ganz schnell ins Boot und schöpf das Wasser raus! 🪣',
+    anleitung: 'Das Boot läuft voll! Klick schnell ins Boot zum Schöpfen! 🪣',
     neu(m) { m.wasser = 0.75; m.spritzer = []; },
     druck(m, p) {
       if (!imKasten(p, PX + 90, PY + 160, PB - 180, 250)) return;
@@ -361,8 +361,8 @@ const MINI = {
     anleitung: 'Zieh jede Kiste auf das Feld mit der GLEICHEN Farbe! 📦',
     farben: ['#e74c3c', '#3498db', '#f1c40f'],
     neu(m) {
-      m.zonen = MINI.sortieren.farben.map((f, i) => ({ f, x: PX + PB - 210, y: PY + 105 + i * 110, b: 170, h: 100, n: 0 }));
-      m.kisten = mischen([0, 0, 1, 1, 2, 2]).map((fi, i) => { const x = PX + 110 + (i % 2) * 120, y = PY + 160 + Math.floor(i / 2) * 110; return { fi, x, y, sx: x, sy: y, drin: false }; });
+      m.zonen = MINI.sortieren.farben.map((f, i) => ({ f, x: PX + PB - 210, y: PY + 100 + i * 105, b: 170, h: 95, n: 0 }));
+      m.kisten = mischen([0, 0, 1, 1, 2, 2]).map((fi, i) => { const x = PX + 110 + (i % 2) * 120, y = PY + 150 + Math.floor(i / 2) * 100; return { fi, x, y, sx: x, sy: y, drin: false }; });
       m.greift = null;
     },
     druck(m, p) { m.greift = m.kisten.find(k => !k.drin && Math.abs(p.x - k.x) < 38 && Math.abs(p.y - k.y) < 38) || null; },
@@ -534,8 +534,10 @@ const MINI = {
     update(m, dt) { for (const s of m.steine) s.w += (s.ziel - s.w) * Math.min(1, dt * 12); },
     zeichne(m) {
       miniHintergrund('#c9a66b');
+      ctx.save(); rundesRechteck(PX + 24, MO - 8, PB - 48, MU - MO - 14, 16); ctx.clip();
       ctx.strokeStyle = 'rgba(90,60,30,0.3)'; ctx.lineWidth = 2;   // Tempel-Mauer
-      for (let y = MO; y < MU - 20; y += 32) for (let x = PX + 24 + ((y / 32) % 2) * 30; x < PX + PB - 24; x += 60) ctx.strokeRect(x, y, 60, 32);
+      for (let r = 0, y = MO - 8; y < MU; r++, y += 32) for (let x = PX + 24 - (r % 2) * 30; x < PX + PB - 24; x += 60) ctx.strokeRect(x, y, 60, 32);
+      ctx.restore();
       for (const s of m.steine) {
         const richtig = s.r === 0;
         ctx.fillStyle = richtig ? '#7a9a5a' : '#7d7f73'; rundesRechteck(s.x - 55, s.y - 55, 110, 110, 14); ctx.fill();
@@ -550,7 +552,7 @@ const MINI = {
   },
 
   fangen: {   // 🍌 Bananenhütte
-    anleitung: 'Beweg den Korb mit der Maus: Fang 5 Bananen – aber KEINE Kokosnüsse! 🍌',
+    anleitung: 'Fang 5 Bananen mit dem Korb – KEINE Kokosnüsse! 🍌',
     neu(m) { m.korbX = MX; m.dinge = []; m.n = 0; m.ziel = 5; m.uhr = 0.4; },
     update(m, dt) {
       m.korbX = begrenzt(maus.x, PX + 75, PX + PB - 75);
@@ -558,23 +560,23 @@ const MINI = {
       if (m.uhr <= 0) { m.dinge.push({ x: mz(PX + 70, PX + PB - 70), y: PY + 100, v: mz(150, 210), nuss: Math.random() < 0.3, dreh: Math.random() * 6 }); m.uhr = mz(0.55, 0.9); }
       for (const d of m.dinge) { d.y += d.v * dt; d.dreh += dt * 3; }
       for (const d of m.dinge) {
-        if (d.weg || d.y < PY + 375 || d.y > PY + 410 || Math.abs(d.x - m.korbX) > 60) continue;
+        if (d.weg || d.y < PY + 360 || d.y > PY + 395 || Math.abs(d.x - m.korbX) > 60) continue;
         d.weg = true;
         if (d.nuss) { m.n = Math.max(0, m.n - 1); miniFehler(m, 'AUA! Eine Kokosnuss! 🥥'); }
         else { m.n++; sound.plopp(); if (m.n >= m.ziel) miniGeschafft(); }
       }
-      m.dinge = m.dinge.filter(d => !d.weg && d.y < PY + 440);
+      m.dinge = m.dinge.filter(d => !d.weg && d.y < PY + 405);
     },
     zeichne(m) {
       miniHintergrund('#2f6f3a');
-      ctx.fillStyle = '#3f8f4a'; for (let i = 0; i < 7; i++) { ellipse(PX + 60 + i * 80, MO + 5, 60, 22); ctx.fill(); }   // Blätter oben
+      ctx.fillStyle = '#3f8f4a'; for (let i = 0; i < 6; i++) { ellipse(PX + 80 + i * 88, MO + 8, 52, 20); ctx.fill(); }   // Blätter oben
       for (const d of m.dinge) {
         ctx.save(); ctx.translate(d.x, d.y); ctx.rotate(d.dreh);
         if (d.nuss) { ctx.fillStyle = '#6b4226'; ellipse(0, 0, 20, 20); ctx.fill(); ctx.fillStyle = '#3a2414'; for (const [a, b] of [[-6, -5], [6, -5], [0, 5]]) { ellipse(a, b, 3, 3); ctx.fill(); } }
         else { ctx.strokeStyle = '#ffd43b'; ctx.lineWidth = 12; ctx.lineCap = 'round'; ctx.beginPath(); ctx.arc(0, -14, 24, 0.5, Math.PI - 0.5); ctx.stroke(); ctx.lineCap = 'butt'; ctx.fillStyle = '#5a3d22'; ellipse(-20, -2, 3, 3); ctx.fill(); }
         ctx.restore();
       }
-      const kx = m.korbX, ky = PY + 395;   // Der Korb
+      const kx = m.korbX, ky = PY + 380;   // Der Korb
       ctx.fillStyle = '#a0703c'; ctx.beginPath(); ctx.moveTo(kx - 60, ky - 20); ctx.lineTo(kx + 60, ky - 20); ctx.lineTo(kx + 45, ky + 25); ctx.lineTo(kx - 45, ky + 25); ctx.fill();
       ctx.strokeStyle = '#7a5230'; ctx.lineWidth = 3; for (let i = 0; i < 3; i++) { ctx.beginPath(); ctx.moveTo(kx - 55 + i * 3, ky - 8 + i * 12); ctx.lineTo(kx + 55 - i * 3, ky - 8 + i * 12); ctx.stroke(); }
       miniInfo(m, `${m.n} / ${m.ziel} Bananen`);
@@ -589,7 +591,7 @@ const MINI = {
     druck(m, p) {
       if (Math.abs(MINI.schmieden.pos(m) - m.zone) < 0.085) {
         m.n++; m.schlag = 0.25; sound.hammer();
-        for (let i = 0; i < 14; i++) m.funken.push({ x: MX, y: PY + 320, vx: mz(-260, 260), vy: mz(-300, -80), t: 0.6 });
+        for (let i = 0; i < 14; i++) m.funken.push({ x: MX, y: PY + 290, vx: mz(-260, 260), vy: mz(-300, -80), t: 0.6 });
         m.zone = mz(0.15, 0.85); m.tempo += 0.25;
         if (m.n >= m.ziel) miniGeschafft();
       } else { m.schlag = 0.25; miniFehler(m, 'Daneben! Warte aufs grüne Feld 💥'); }
@@ -610,12 +612,12 @@ const MINI = {
       ctx.fillStyle = '#4ade80'; ctx.fillRect(bx + bb * (m.zone - 0.085), by, bb * 0.17, 30);
       const zx = bx + bb * MINI.schmieden.pos(m);
       ctx.fillStyle = '#1b1f3a'; dreieck(zx - 10, by - 14, zx + 10, by - 14, zx, by + 4); ctx.fillRect(zx - 2, by, 4, 30);
-      ctx.fillStyle = '#2b2b33'; ctx.fillRect(MX - 90, PY + 330, 180, 30); ctx.fillRect(MX - 40, PY + 360, 80, 50); ctx.fillRect(MX - 70, PY + 405, 140, 14);   // Amboss
+      ctx.fillStyle = '#2b2b33'; ctx.fillRect(MX - 90, PY + 300, 180, 30); ctx.fillRect(MX - 40, PY + 330, 80, 50); ctx.fillRect(MX - 70, PY + 375, 140, 14);   // Amboss
       const biegen = m.n / m.ziel, heiss = `rgb(255,${150 + Math.sin(zeit * 6) * 30},60)`;   // Das Hufeisen wird immer runder
       ctx.strokeStyle = heiss; ctx.lineWidth = 14; ctx.lineCap = 'round';
-      ctx.beginPath(); ctx.arc(MX, PY + 330 + 70 - biegen * 30, 70 - biegen * 30, -Math.PI / 2 - (0.5 + biegen * 2.2), -Math.PI / 2 + (0.5 + biegen * 2.2)); ctx.stroke(); ctx.lineCap = 'butt';
+      ctx.beginPath(); ctx.arc(MX, PY + 300 + 70 - biegen * 30, 70 - biegen * 30, -Math.PI / 2 - (0.5 + biegen * 2.2), -Math.PI / 2 + (0.5 + biegen * 2.2)); ctx.stroke(); ctx.lineCap = 'butt';
       ctx.fillStyle = '#ffd166'; for (const f of m.funken) { ctx.globalAlpha = f.t / 0.6; ctx.fillRect(f.x, f.y, 4, 4); } ctx.globalAlpha = 1;
-      ctx.save(); ctx.translate(MX + 70, PY + 250); ctx.rotate(m.schlag > 0 ? 0.6 : -0.3); text('🔨', 0, 0, 56, '#fff', 'center', false); ctx.restore();
+      ctx.save(); ctx.translate(MX + 70, PY + 225); ctx.rotate(m.schlag > 0 ? 0.6 : -0.3); text('🔨', 0, 0, 56, '#fff', 'center', false); ctx.restore();
       miniInfo(m, `${m.n} / ${m.ziel} Schläge`);
     },
   },
@@ -623,7 +625,7 @@ const MINI = {
   rezept: {   // 🍲 Burgküche
     anleitung: 'Wirf die Zutaten genau in der Reihenfolge vom Rezept in den Topf! 🍲',
     zutaten: [['🥕', 'Karotte', '#f4a261'], ['🥔', 'Kartoffel', '#d4b483'], ['🧅', 'Zwiebel', '#e0c3ff'], ['🍄', 'Pilz', '#ff8f8f'], ['🧂', 'Salz', '#e9eef2'], ['🥬', 'Kohl', '#8fdc8f']],
-    knopf(i) { return { x: PX + 52 + i * 84, y: PY + 345, b: 76, h: 76 }; },
+    knopf(i) { return { x: PX + 52 + i * 84, y: PY + 330, b: 76, h: 72 }; },
     neu(m) { m.rezept = mischen([0, 1, 2, 3, 4, 5]).slice(0, 4); m.ein = 0; m.fallen = []; },
     druck(m, p) {
       const i = [0, 1, 2, 3, 4, 5].find(i => { const k = MINI.rezept.knopf(i); return imKasten(p, k.x, k.y, k.b, k.h); });
@@ -637,7 +639,7 @@ const MINI = {
     zeichne(m) {
       miniHintergrund('#7a6450');
       const Z = MINI.rezept.zutaten;
-      ctx.fillStyle = '#f5e6c4'; rundesRechteck(PX + 45, PY + 100, 200, 225, 10); ctx.fill();   // Rezept-Zettel
+      ctx.fillStyle = '#f5e6c4'; rundesRechteck(PX + 45, PY + 95, 200, 220, 10); ctx.fill();   // Rezept-Zettel
       text('📜 Rezept', PX + 145, PY + 125, 18, '#5a3d22', 'center', false);
       m.rezept.forEach((zi, k) => {
         const y = PY + 165 + k * 42, fertig = k < m.ein;
@@ -654,15 +656,15 @@ const MINI = {
         const k = MINI.rezept.knopf(i);
         ctx.fillStyle = Z[i][2]; rundesRechteck(k.x, k.y, k.b, k.h, 12); ctx.fill();
         ctx.strokeStyle = imKasten(maus, k.x, k.y, k.b, k.h) ? '#ffd166' : 'rgba(0,0,0,0.3)'; ctx.lineWidth = 3; rundesRechteck(k.x, k.y, k.b, k.h, 12); ctx.stroke();
-        text(Z[i][0], k.x + k.b / 2, k.y + 32, 32, '#fff', 'center', false);
-        text(Z[i][1], k.x + k.b / 2, k.y + 64, 11, '#1b1f3a', 'center', false);
+        text(Z[i][0], k.x + k.b / 2, k.y + 30, 30, '#fff', 'center', false);
+        text(Z[i][1], k.x + k.b / 2, k.y + 61, 11, '#1b1f3a', 'center', false);
       }
       miniInfo(m, '');
     },
   },
 
   fanfare: {   // 🎺 Thronsaal
-    anleitung: 'Klick auf die Spur, wenn die Note auf der goldenen Linie ist! (Tasten 1 2 3 gehen auch) 🎺',
+    anleitung: 'Klick die Spur, wenn die Note auf der Goldlinie ist! (oder 1 2 3) 🎺',
     spurX(s) { return MX - 120 + s * 120; },
     neu(m) { m.noten = []; m.n = 0; m.ziel = 8; m.uhr = 0.5; m.linie = PY + 370; m.blitz = [0, 0, 0]; },
     spielen(m, s) {
@@ -681,14 +683,14 @@ const MINI = {
       m.uhr -= dt;
       if (m.uhr <= 0) { m.noten.push({ s: Math.floor(Math.random() * 3), y: PY + 105 }); m.uhr = mz(0.6, 0.95); }
       for (const n of m.noten) n.y += 150 * dt;
-      m.noten = m.noten.filter(n => n.y < m.linie + 45);
+      m.noten = m.noten.filter(n => n.y < m.linie + 36);
     },
     zeichne(m) {
       miniHintergrund('#5a1a22');
       for (let s = 0; s < 3; s++) {
         const x = MINI.fanfare.spurX(s);
         ctx.fillStyle = m.blitz[s] > 0 ? 'rgba(255,209,102,0.35)' : 'rgba(0,0,0,0.25)'; rundesRechteck(x - 50, MO, 100, MU - MO - 20, 12); ctx.fill();
-        text(String(s + 1), x, m.linie + 45, 20, '#ffd166', 'center', false);
+        text(String(s + 1), x, m.linie + 25, 18, '#ffd166', 'center', false);
       }
       ctx.fillStyle = '#ffd166'; ctx.fillRect(MX - 175, m.linie - 3, 350, 6);
       for (const n of m.noten) {
