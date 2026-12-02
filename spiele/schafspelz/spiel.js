@@ -19,7 +19,7 @@ const ZIEGE_CHANCE = 0.2;             // Wie oft DU die Ziege bist, wenn du kein
 
 // 🛠️ Entwickler-Modus: Funktioniert NUR auf deinem Computer (localhost), nie auf der Webseite!
 // Rolle aussuchen mit der Adresse:  http://localhost:8080/spiele/schafspelz/?rolle=ziege
-// Möglich: schaf, wolf, ziege, spuernase, flitzer, beschuetzer, bastler, angsthase, schaefer, maehneur, beweiser, lasso, schleicher, verkleider, turbo, schlange, luegner, schlachter, hammer, geier, fotograf
+// Möglich: schaf, wolf, ziege, spuernase, flitzer, beschuetzer, bastler, angsthase, schaefer, maehneur, beweiser, lasso, schleicher, verkleider, turbo, schlange, luegner, schlachter, hammer, geier, fotograf, tierarzt, gluecksschaf, alarm
 const ENTWICKLER = typeof location !== 'undefined' && ['localhost', '127.0.0.1'].includes(location.hostname);
 function entwicklerRolle() {
   if (!ENTWICKLER) return null;
@@ -87,10 +87,13 @@ const ROLLEN = {
   schlachter:  { name: 'Schlachter',        emoji: '🔪', text: 'Beim Herden-Treffen darfst du RATEN: Klick ein Schaf an und rate seine Rolle. Richtig? HAPS – gefressen! Falsch? Dann frisst du DICH selbst! 1-mal pro Treffen – und für jedes gefressene Schaf 1-mal mehr!' },
   hammer:      { name: 'Hammerschwinger',   emoji: '🔨', text: 'Mach 1 Aufgabe – dann bekommst du den HAMMER! Beim Herden-Treffen haust du einmal auf ein Schaf: Ist es ein Wolf, fliegt der WOLF raus! Ist es ein Schaf oder die Ziege, fliegst DU raus! Nur 1-mal pro Spiel.' },
   fotograf:    { name: 'Fotograf',          emoji: '📸', knopf: 'Foto', pause: 30, text: 'Mach mit Q ein FOTO von allem, was du gerade siehst! Beim Herden-Treffen kannst du es allen zeigen. Ist ein Wolf beim Fressen drauf – ERWISCHT!' },
+  tierarzt:    { name: 'Tierarzt',          emoji: '🩺', knopf: 'Beleben', text: 'Findest du Wolle von einem gefressenen Tier? Drück Q – und es lebt WIEDER! 💖 Es weiß dann, wer es gefressen hat. Nur 1-mal pro Spiel!' },
+  gluecksschaf: { name: 'Glücksschaf',      emoji: '🍀', text: 'Will dich ein Wolf zum ersten Mal fressen, beißt er DANEBEN! Du springst weg – und weißt jetzt, wer der Wolf ist. (Nur 1-mal Glück!)' },
+  alarm:       { name: 'Alarm-Schaf',       emoji: '🚨', knopf: 'Alarm', pause: 40, text: 'Versteck mit Q eine Alarm-Glocke! Frisst ein Wolf in der Nähe, schrillt sie – und ALLE sehen, wo es passiert ist!' },
   geier:       { name: 'Geier',             emoji: '🦅', text: 'Du gehörst zu NIEMANDEM! Friss die Wolle von gefressenen Tieren (Taste E), bevor sie jemand meldet. Schaffst du 3, gewinnst DU ganz allein! Aber pass auf: Wer dich dabei sieht, hält dich für den Wolf ...' },
   werwolf:     { name: 'Schafs-Werwolf',    emoji: '🌕', text: 'Zähl bis 15, dann fang alle Schafe! In die Gruben kommst du nicht rein.' },
 };
-const SCHAF_ROLLEN = ['spuernase', 'flitzer', 'beschuetzer', 'bastler', 'angsthase', 'schaefer', 'maehneur', 'beweiser', 'lasso', 'hammer', 'fotograf'];
+const SCHAF_ROLLEN = ['spuernase', 'flitzer', 'beschuetzer', 'bastler', 'angsthase', 'schaefer', 'maehneur', 'beweiser', 'lasso', 'hammer', 'fotograf', 'tierarzt', 'gluecksschaf', 'alarm'];
 // 📦 Beweiser (Idee von Tobias): Wenn er gefressen wird, fliegt er als Geist herum und schickt EINEM Schaf heimlich ein Item.
 // Es verrät den Wolf nicht ganz – aber fast!
 const BEWEIS_ITEMS = [
@@ -178,13 +181,13 @@ const STANDARD = {
   maehneurZeit: MAEHNEUR_ZEIT,
   lassoAnzahl: 1,     // 🤠 So oft darf das Lassoschaf pro Spiel
   geierZiel: GEIER_ZIEL,   // 🦅 So viel Wolle muss der Geier fressen
-  pause_spuernase: 30, pause_beschuetzer: 30, pause_bastler: 40, pause_schaefer: 30, pause_ziege: 25, pause_fotograf: 30,
+  pause_spuernase: 30, pause_beschuetzer: 30, pause_bastler: 40, pause_schaefer: 30, pause_ziege: 25, pause_fotograf: 30, pause_alarm: 40,
 };
 // 🎭 Eigenes Spiel: So viele gibt es von jeder Rolle (Idee von Tobias)
 // Gibt es mehr Rollen als Tiere, wird ausgelost. Wer keine Rolle bekommt, ist ein ganz normales Schaf (oder ein normaler Wolf).
 const ROLLEN_ANZAHL = {
   spuernase: 1, flitzer: 1, beschuetzer: 1, bastler: 1, angsthase: 0, schaefer: 1, maehneur: 0, beweiser: 1, lasso: 1, ziege: 1,
-  schleicher: 1, verkleider: 1, turbo: 1, schlange: 1, luegner: 1, schlachter: 1, hammer: 1, geier: 1, fotograf: 1,
+  schleicher: 1, verkleider: 1, turbo: 1, schlange: 1, luegner: 1, schlachter: 1, hammer: 1, geier: 1, fotograf: 1, tierarzt: 1, gluecksschaf: 1, alarm: 1,
 };
 // Was man bei jeder Rolle extra einstellen kann
 const ROLLEN_MENUE = [
@@ -198,6 +201,9 @@ const ROLLEN_MENUE = [
   { r: 'beweiser' },
   { r: 'hammer' },
   { r: 'fotograf',    extra: { key: 'pause_fotograf',    name: 'Pause',       min: 5, max: 90, schritt: 5, einheit: ' s' } },
+  { r: 'tierarzt' },
+  { r: 'gluecksschaf' },
+  { r: 'alarm',       extra: { key: 'pause_alarm',       name: 'Pause',       min: 5, max: 90, schritt: 5, einheit: ' s' } },
   { r: 'lasso',       extra: { key: 'lassoAnzahl',       name: 'Lassos',      min: 1, max: 5, schritt: 1, einheit: '×' } },
   { r: 'ziege',       extra: { key: 'pause_ziege',       name: 'Pause',       min: 5, max: 90, schritt: 5, einheit: ' s' }, neutral: true },
   { r: 'schleicher',  extra: { key: 'unsichtbar',        name: 'Unsichtbar',  min: 1, max: 15, schritt: 1, einheit: ' s' }, wolf: true },
@@ -844,7 +850,7 @@ function neuesSpiel() {
   zielModus = false;
   ladeKarte(kartenNr);
   sabotage = null; sabotagePause = 30; sicht = SICHT;
-  schafe = []; wolle = []; effekte = [];
+  schafe = []; wolle = []; effekte = []; alarmMeldung = null;
   treffen = null; ende = null; klickZiel = null; miniSpiel = null;
   glockeGenutzt = false;
   beweisWahl = null; geschenkAnzeige = null; meinTreffenPaket = null; verkleidWahl = false;
@@ -1489,6 +1495,7 @@ function wolfLogik(w, dt) {
 
 // Wolf w frisst das Schaf opfer
 function fressen(opfer, w) {
+  if (!jagdZ && gluecksRettung(opfer, w)) return;   // 🍀 Daneben!
   // Beschützt? Dann klappt es nicht!
   if (opfer.geschuetzt && !fluchAktiv()) {   // (🌀 Beim Wolfsfluch hilft kein Schutzschild!)
     opfer.geschuetzt = false;
@@ -1516,7 +1523,9 @@ function fressen(opfer, w) {
   const ort = naechsterOrt(opfer);
   const schlange = w.rolle === 'schlange';
   const haufen = { x: opfer.x, y: opfer.y, opfer, ort, aufloesen: schlange ? E.aufloesen : null, aufloeseMax: E.aufloesen };
+  haufen.wolf = w;   // 🩺 (Wer's war, weiß das Opfer, wenn es wiederbelebt wird)
   wolle.push(haufen);
+  if (!jagdZ) alarmPruefen(haufen);   // 🚨
   effekte.push({ x: opfer.x, y: opfer.y, t: 1.2, max: 1.2 });
   funken(opfer.x, opfer.y, 25, [opfer.farbe, '#ffffff'], 140, 6, 0.9, 120);   // Wolle fliegt!
   if (w.istSpieler || dist(opfer, spieler) < sicht + 20) sound.haps();
@@ -2474,6 +2483,104 @@ function zeichneSchlachtFenster() {
   }
   text('Daneben klicken = doch nicht raten', W / 2, f.y + f.h - 14, 12, '#c9c3ff', 'center', false);
 }
+// ===== 🩺 Tierarzt, 🍀 Glücksschaf, 🚨 Alarm-Schaf (Ideen von Tobias) =====
+const ALARM_RADIUS = 260;    // 🚨 So nah muss ein Wolf an der Alarm-Glocke fressen
+const ALARM_ZEIGEN = 10;     // So lange sehen alle, wo es war
+let alarmMeldung = null;     // { x, y, t, ort } = Hier hat's geschrillt!
+// 🩺 Der Tierarzt t belebt das Tier wieder, dessen Wolle w ist (nur Gastgeber / Einzelspieler)
+function wiederbeleben(t, w) {
+  if (!t.lebt || t.rolle !== 'tierarzt' || t.tierarztBenutzt || !wolle.includes(w) || !w.opfer || w.opfer.lebt) return false;
+  const o = w.opfer;
+  t.tierarztBenutzt = true;
+  wolle = wolle.filter(x => x !== w);
+  o.lebt = true; o.x = w.x; o.y = w.y; o.inGrube = null;
+  o.beweisBereit = false; o.beweisFlug = undefined; o.geschenk = null;
+  if (o === spieler) beweisWahl = null;
+  funken(w.x, w.y, 35, ['#ffffff', '#ff6b6b', '#9be89b'], 160, 6, 1, -60);
+  effektAn(o, 'icon', 2, { text: '💖' }); effektAn(t, 'icon', 1.5, { text: '🩺' });
+  if (dist(w, spieler) < sicht + 40 || t.istSpieler || o.istSpieler) sound.geschafft();
+  const wolf = w.wolf, wn = wolf ? (wolf.istSpieler && !mp.aktiv ? 'DU' : wolf.name) : '?';
+  if (wolf && !o.istSpieler && !o.mensch) o.verdacht = { wer: wolf, ort: naechsterOrt(o), nase: true };   // Ich weiß, wer's war!
+  const anO = wolf ? `🩺 Der Tierarzt hat dich wiederbelebt! 💖 Du weißt: ${wn} hat dich gefressen – ${wn} ist ein WOLF! 🐺` : '🩺 Der Tierarzt hat dich wiederbelebt! 💖';
+  if (o.istSpieler) { zeigeNachricht(anO, 5); if (wolf) spieler.kenntWolf = wolf; }
+  if (o.mensch) { mpNachrichtAn(o, anO); if (wolf) mpSendeAn(mpGastVon(o), { t: 'kenntWolf', z: schafe.indexOf(wolf) }); }
+  const anT = `🩺 Du hast ${o.istSpieler && !mp.aktiv ? 'dich' : o.name} wiederbelebt! 💖`;
+  if (t.istSpieler) zeigeNachricht(anT, 3); else if (t.mensch) mpNachrichtAn(t, anT);
+  if (wolf && wolf.istSpieler) zeigeNachricht(`😱 ${o.name} lebt wieder – und weiß, dass DU es warst!`, 3.5);
+  else if (wolf && wolf.mensch) mpNachrichtAn(wolf, `😱 ${o.name} lebt wieder – und weiß, dass DU es warst!`);
+  return true;
+}
+// 🍀 Glück gehabt? (wird ganz am Anfang von fressen() gefragt) – true = Der Wolf hat daneben gebissen!
+function gluecksRettung(opfer, w) {
+  if (opfer.rolle !== 'gluecksschaf' || opfer.glueckWeg) return false;
+  opfer.glueckWeg = true;
+  w.jagt = null; w.ziel = null; w.cooldown = 10;
+  const weg = Math.atan2(opfer.y - w.y, opfer.x - w.x) || 0;   // Weg vom Wolf!
+  opfer.x = begrenzt(opfer.x + Math.cos(weg) * 120, 60, WELT_B - 60); opfer.y = begrenzt(opfer.y + Math.sin(weg) * 120, 70, WELT_H - 60);
+  if (KARTE.waende && inWand(opfer.x, opfer.y)) { opfer.x = w.x; opfer.y = w.y; }
+  funken(opfer.x, opfer.y, 30, ['#4ade80', '#9be89b', '#ffd166'], 150, 6, 0.9, -40);
+  effektAn(opfer, 'icon', 1.8, { text: '🍀' });
+  if (w.istSpieler || opfer.istSpieler || dist(opfer, spieler) < sicht + 20) sound.boing();
+  const wn = w.istSpieler && !mp.aktiv ? 'DU' : w.name;
+  if (opfer.istSpieler) { zeigeNachricht(`🍀 GLÜCK GEHABT! ${wn} hat daneben gebissen – ${wn} ist der WOLF! 🐺`, 5); spieler.kenntWolf = w; }
+  else if (opfer.mensch) { mpNachrichtAn(opfer, `🍀 GLÜCK GEHABT! ${w.name} hat daneben gebissen – ${w.name} ist der WOLF! 🐺`); mpSendeAn(mpGastVon(opfer), { t: 'kenntWolf', z: schafe.indexOf(w) }); }
+  else opfer.verdacht = { wer: w, ort: naechsterOrt(opfer), nase: true };
+  if (w.istSpieler) zeigeNachricht(`🍀 Daneben! ${opfer.name} hatte Glück – und weiß jetzt, wer du bist! 😱`, 3.5);
+  else if (w.mensch) mpNachrichtAn(w, `🍀 Daneben! ${opfer.name} hatte Glück – und weiß jetzt, wer du bist! 😱`);
+  return true;
+}
+// 🚨 Frisst ein Wolf in der Nähe einer Alarm-Glocke? (wird nach dem Fressen gefragt)
+function alarmPruefen(haufen) {
+  for (const s of schafe) {
+    if (!s.alarm || dist(s.alarm, haufen) > ALARM_RADIUS) continue;
+    s.alarm = null;
+    alarmAusloesen(haufen.x, haufen.y, haufen.ort);
+    return;
+  }
+}
+function alarmAusloesen(x, y, ort) {
+  alarmMeldung = { x, y, t: zeit, ort };
+  sound.alarm();
+  zeigeNachricht(`🚨 ALARM! ${ort ? 'Bei ' + ort.name : 'Irgendwo'} hat ein Wolf zugeschlagen!`, 4);
+  for (const s of schafe) {   // Die Computer-Schafe rennen hin!
+    if (s.istSpieler || s.mensch || !s.lebt || s.istWolf || s.rolle === 'geier') continue;
+    s.ziel = { x: x + (Math.random() - 0.5) * 60, y: y + (Math.random() - 0.5) * 60, ort: null }; s.warte = 0; s.amOrt = null;
+  }
+  if (mp.rolle === 'host') mpAnAlle({ t: 'alarm', x, y, ort: ORTE.indexOf(ort) });
+}
+function alarmLegen(s) {
+  s.alarm = { x: s.x, y: s.y };
+  if (s.istSpieler) { zeigeNachricht('🚨 Alarm-Glocke versteckt! Frisst hier ein Wolf, schrillt sie.', 3); sound.klack(); }
+}
+// Computer-Tierärzte und Alarm-Schafe
+function neueRollenBots() {
+  for (const s of schafe) {
+    if (s.istSpieler || s.mensch || !s.lebt || s.istWolf || gebannt(s)) continue;
+    if (s.rolle === 'alarm' && !s.alarm && !(s.faehigkeit > 0) && Math.random() < 0.01) { alarmLegen(s); s.faehigkeit = 40; }
+    if (s.rolle === 'tierarzt' && !s.tierarztBenutzt) {
+      const w = wolle.find(w => dist(s, w) < 70 && w.opfer && !w.opfer.lebt);
+      if (w) wiederbeleben(s, w);
+    }
+  }
+}
+// 🚨 Wo hat's geschrillt? Und wo liegt meine eigene Glocke?
+function zeichneAlarm() {
+  if (zustand !== 'spiel' || d3Aktiv()) return;
+  const punkt = (p, icon, farbe) => {
+    let x = p.x - kamera.x, y = p.y - kamera.y;
+    const drin = x > 20 && x < W - 20 && y > 20 && y < H - 20;
+    x = begrenzt(x, 30, W - 30); y = begrenzt(y, 70, H - 30);
+    if (!drin) { ctx.fillStyle = farbe; ellipse(x, y, 20, 20); ctx.fill(); }
+    text(icon, x, y, drin ? 30 : 20, '#fff', 'center', false);
+    return drin;
+  };
+  if (spieler.alarm && spieler.lebt) { const p = spieler.alarm; if (punkt(p, '🔔', 'rgba(255,209,102,0.7)')) { ctx.strokeStyle = 'rgba(255,209,102,0.35)'; ctx.setLineDash([8, 8]); ctx.lineWidth = 2; ellipse(p.x - kamera.x, p.y - kamera.y, ALARM_RADIUS, ALARM_RADIUS); ctx.stroke(); ctx.setLineDash([]); } }
+  if (alarmMeldung && zeit - alarmMeldung.t < ALARM_ZEIGEN) {
+    const p = alarmMeldung, blink = 0.5 + Math.sin(zeit * 10) * 0.5;
+    if (punkt(p, '🚨', `rgba(255,40,40,${0.5 + blink * 0.4})`)) { ctx.strokeStyle = `rgba(255,40,40,${blink})`; ctx.lineWidth = 5; ellipse(p.x - kamera.x, p.y - kamera.y, 60 + blink * 15, 60 + blink * 15); ctx.stroke(); }
+  }
+}
+
 // ===== 📸 Fotograf (Idee von Tobias) =====
 // Q = KLICK! Ein echtes Foto vom Bildschirm. Beim Treffen zeigt er es allen. Frisst darauf gerade ein Wolf: ERWISCHT!
 const FOTO_KNOPF = { x: 80, y: 450, w: 230, h: 44 };   // (Da, wo bei anderen der Hammer-/Lügen-Knopf ist)
@@ -2961,6 +3068,17 @@ function rollenAktion() {
         zeigeNachricht('👻 Du machst dich unsichtbar ...', SCHLEICH_LADEN);
         sound.plopp();
       } };
+    case 'tierarzt': {   // 🩺
+      const w = wolle.find(w => dist(spieler, w) < 80 && w.opfer && !w.opfer.lebt);
+      return {
+        text: spieler.tierarztBenutzt ? 'Schon benutzt' : (w ? `Beleben (${w.opfer.istSpieler ? 'dich' : w.opfer.name})` : 'Beleben'),
+        moeglich: !!w && !spieler.tierarztBenutzt, ziel: w ? w.opfer : null,
+        hinweis: spieler.tierarztBenutzt ? 'Du hast schon jemanden wiederbelebt (nur 1-mal pro Spiel).' : 'Geh zur Wolle von einem gefressenen Tier!',
+        tun() { if (mp.rolle === 'gast') { spieler.tierarztBenutzt = true; effektAn(spieler, 'icon', 1.5, { text: '🩺' }); } else wiederbeleben(spieler, w); } };
+    }
+    case 'alarm': return {   // 🚨
+      text: spieler.alarm ? 'Glocke umsetzen' : 'Alarm verstecken', moeglich: true,
+      tun() { alarmLegen(spieler); } };
     case 'fotograf': return {   // 📸
       text: spieler.foto ? 'Neues Foto' : 'Foto machen', moeglich: true,
       tun() { fotoMachen(spieler); } };
@@ -3066,7 +3184,9 @@ function gastFaehigkeit(s, z) {
       z.geschuetzt = true; z.beschuetztVon = s;
       break;
     case 'bastler': if (!sabotage) return; repariert(s); break;
-    case 'fotograf': s.foto = { fang: fotoAnalyse(s), t: zeit, bild: null }; break;   // 📸 Was ist auf dem Foto? (weiß nur der Gastgeber)
+    case 'fotograf': s.foto = { fang: fotoAnalyse(s), t: zeit, bild: null }; break;
+    case 'alarm': s.alarm = { x: s.x, y: s.y }; break;   // 🚨
+    case 'tierarzt': { const w = wolle.find(w => dist(s, w) < 130 && w.opfer && !w.opfer.lebt); if (w) wiederbeleben(s, w); break; }   // 🩺   // 📸 Was ist auf dem Foto? (weiß nur der Gastgeber)
     case 'ziege':
       for (const h of schafe) if (h.lebt && !h.istSpieler && !h.mensch && !h.istWolf && h !== s && !h.verdacht && dist(h, s) < 220) h.verdacht = { wer: s, ort: naechsterOrt(s), komisch: true };
       effektAn(s, 'meckern', 1.3);
@@ -5053,6 +5173,7 @@ function update(dt) {
   }
   wolle = wolle.filter(w => w.aufloesen == null || w.aufloesen > 0);
 
+  neueRollenBots();   // 🩺🚨
   // 🦅 Computer-Geier fliegen zur Wolle und fressen sie
   for (const s of schafe) {
     if (s.istSpieler || s.mensch || !s.lebt || s.rolle !== 'geier' || !wolle.length) continue;
@@ -5165,6 +5286,7 @@ function zeichneSchaf(s) {
   if (s.istSpieler && s.sprint > 0) symbol += '💨';
   if (s.istSpieler && s.rolle === 'ziege') symbol += '🐐';
   if (s.istSpieler && s.rolle === 'geier') symbol += '🦅';
+  if (spieler.kenntWolf === s && s.lebt) symbol += '🐺❗';   // 🍀🩺 Den hast du erkannt!
   if (freund || s.entlarvt) symbol += '🐺';
   if (s.entlarvt) symbol += '🤠';
   if (spieler.rolle === 'spuernase' && s.geruch) symbol += s.geruch === 'wolf' ? '🐺' : '✅';
@@ -5990,6 +6112,7 @@ function zeichneDunkel() {
 
 // Schnee, Pfeil zur Sabotage und roter Rand
 function zeichneExtras() {
+  zeichneAlarm();   // 🚨
   if (KARTE.rand === 'lava') {   // 🌋 Glühende Funken steigen auf
     for (let i = 0; i < 40; i++) {
       const x = (i * 97.3 + Math.sin(zeit * 0.7 + i) * 30 + W * 5) % W;
@@ -6246,7 +6369,7 @@ function zeichneHUD() {
   if (nachricht) {
     ctx.font = 'bold 18px system-ui, sans-serif';
     const b = ctx.measureText(nachricht.text).width + 40;
-    const mx = zustand === 'spiel' ? Math.min(W / 2, 735 - b / 2) : W / 2;   // (nicht über die Aktions-Knöpfe)
+    const mx = zustand === 'spiel' ? Math.max(b / 2 + 8, Math.min(W / 2, 735 - b / 2)) : W / 2;   // (nicht über die Aktions-Knöpfe)
     ctx.fillStyle = 'rgba(20,20,50,0.9)';
     rundesRechteck(mx - b / 2, H - 130, b, 44, 12); ctx.fill();
     text(nachricht.text, mx, H - 108, 18, '#fff', 'center', false);
@@ -6634,7 +6757,7 @@ const INTRO_PSST = 1.8, INTRO_TEAM = 6.0, INTRO_ROLLE = 10.0;
 const ROLLEN_FARBE = {
   spuernase: '#c9a0ff', flitzer: '#7df9ff', beschuetzer: '#4ade80', bastler: '#ffb347', angsthase: '#ff9ecf', schaefer: '#9be89b',
   maehneur: '#f1c40f', beweiser: '#d9b38c', lasso: '#ff9f43', schleicher: '#9aa4b5', verkleider: '#ff6fb5', schlange: '#7bd389',
-  turbo: '#ffd23f', luegner: '#ff8a5c', schlachter: '#ff4d4d', werwolf: '#ff4d4d', hammer: '#e8a33d', geier: '#c08457', fotograf: '#e9e4c8',
+  turbo: '#ffd23f', luegner: '#ff8a5c', schlachter: '#ff4d4d', werwolf: '#ff4d4d', hammer: '#e8a33d', geier: '#c08457', fotograf: '#e9e4c8', tierarzt: '#ff8fa3', gluecksschaf: '#4ade80', alarm: '#ff5a5a',
 };
 function introRollenBild() {   // Bekommst du ein eigenes Bild für deine Rolle?
   const r = spieler.rolle;
@@ -6868,11 +6991,11 @@ function zeichneEinstellungen() {
 const ROLLEN_KNOPF = { x: 40, y: 125 + 3 * 48, w: 420, h: 40 };
 let rollenInfo = null;   // Welche Rolle wird unten erklärt?
 // 🧩 Jede Rolle ist eine eigene Kachel mit großem Icon – in 3 Spalten: Schafe, Wölfe, Neutrale (Idee von Tobias)
-const KACHEL_B = 104, KACHEL_H = 126, KACHEL_ABSTAND = 6, KACHEL_Y = 92;
+const KACHEL_B = 92, KACHEL_H = 126, KACHEL_ABSTAND = 6, KACHEL_Y = 92;
 const ROLLEN_SPALTEN = [
-  { titel: '🐑 Schaf-Rollen',    x: 20,  breit: 4, farbe: '#9be89b', grund: 'rgba(80,180,120,0.12)' },
-  { titel: '🐺 Wolf-Rollen',     x: 478, breit: 3, farbe: '#ff9a9a', grund: 'rgba(220,70,70,0.13)' },
-  { titel: '⚖️ Neutral',          x: 826, breit: 1, farbe: '#ffc98a', grund: 'rgba(230,160,70,0.14)' },
+  { titel: '🐑 Schaf-Rollen',    x: 20,  breit: 5, farbe: '#9be89b', grund: 'rgba(80,180,120,0.12)' },
+  { titel: '🐺 Wolf-Rollen',     x: 524, breit: 3, farbe: '#ff9a9a', grund: 'rgba(220,70,70,0.13)' },
+  { titel: '⚖️ Neutral',          x: 832, breit: 1, farbe: '#ffc98a', grund: 'rgba(230,160,70,0.14)' },
 ];
 function rollenSpalte(m) { return m.wolf ? 1 : m.neutral ? 2 : 0; }
 function rollenZeilen() {   // (heißen noch „Zeilen“, sind aber jetzt Kacheln)
@@ -6883,8 +7006,8 @@ function rollenZeilen() {   // (heißen noch „Zeilen“, sind aber jetzt Kache
     return {
       m, x, y, w: KACHEL_B, h: KACHEL_H, sp,
       icon: { x, y, w: KACHEL_B, h: 74 },   // Klick aufs Icon = an/aus
-      aMinus: { x: x + 6, y: y + 76, w: 28, h: 24 }, aPlus: { x: x + 70, y: y + 76, w: 28, h: 24 },
-      eMinus: { x: x + 6, y: y + 103, w: 22, h: 18 }, ePlus: { x: x + 76, y: y + 103, w: 22, h: 18 },
+      aMinus: { x: x + 6, y: y + 76, w: 26, h: 24 }, aPlus: { x: x + KACHEL_B - 32, y: y + 76, w: 26, h: 24 },
+      eMinus: { x: x + 6, y: y + 103, w: 22, h: 18 }, ePlus: { x: x + KACHEL_B - 28, y: y + 103, w: 22, h: 18 },
     };
   });
 }
@@ -6965,8 +7088,8 @@ function zeichneRollenMenue() {
   const sr = summe([...SCHAF_ROLLEN, 'ziege', 'geier']), wr = summe(WOLF_ROLLEN);
   const y0 = KACHEL_Y + 2 * (KACHEL_H + KACHEL_ABSTAND) + 10;   // (unter den Wolf- und Neutral-Kacheln)
   ctx.fillStyle = 'rgba(0,0,0,0.3)';
-  rundesRechteck(472, y0, 464, 506 - y0, 12); ctx.fill();
-  const zeile = (t, y, f) => text(t, 486, y, 13, f, 'left', false);
+  rundesRechteck(518, y0, 418, 506 - y0, 12); ctx.fill();
+  const zeile = (t, y, f) => text(t, 530, y, 13, f, 'left', false);
   zeile(`🐑 ${eigene.schafe} Schafe – ${sr} Schaf- & Neutral-Rollen`, y0 + 14, '#9be89b');
   zeile(sr > eigene.schafe ? '   Mehr Rollen als Schafe: Es wird ausgelost!' : `   ${eigene.schafe - sr} ${eigene.schafe - sr === 1 ? 'ist ein normales Schaf' : 'sind normale Schafe'}`, y0 + 28, '#ddd');
   zeile(`🐺 ${eigene.woelfe} ${eigene.woelfe === 1 ? 'Wolf' : 'Wölfe'} – ${wr} Wolf-Rollen`, y0 + 44, '#ff9a9a');
@@ -6974,10 +7097,10 @@ function zeichneRollenMenue() {
   if (rollenInfo) {
     const rolle = ROLLEN[rollenInfo];
     const m = ROLLEN_MENUE.find(m => m.r === rollenInfo), e = m && m.extra;
-    text(`${rolle.emoji} ${rolle.name}${m && m.neutral ? ' (neutral)' : ''}${e ? ` · ${e.name}: ${eigene[e.key]}${e.einheit}` : ''}`, 486, y0 + 78, 14, '#ffd166', 'left', false);
-    umbrechen(rolle.text, 486, y0 + 93, 440, 14, 12, '#fff');
-  } else text(touchModus ? 'Tippe auf eine Rolle, dann siehst du hier, was sie kann.' : 'Zeig mit der Maus auf eine Rolle, dann siehst du hier, was sie kann.', 486, y0 + 78, 12, '#c9c3ff', 'left', false);
-  text('Tipp: Klick aufs Icon = Rolle an/aus', 237, 500, 12, '#c9c3ff', 'center', false);
+    text(`${rolle.emoji} ${rolle.name}${m && m.neutral ? ' (neutral)' : ''}${e ? ` · ${e.name}: ${eigene[e.key]}${e.einheit}` : ''}`, 530, y0 + 78, 14, '#ffd166', 'left', false);
+    umbrechen(rolle.text, 530, y0 + 93, 396, 13, 11.5, '#fff');
+  } else text(touchModus ? 'Tippe auf eine Rolle, dann siehst du hier, was sie kann.' : 'Zeig mit der Maus auf eine Rolle!', 530, y0 + 78, 12, '#c9c3ff', 'left', false);
+  text('Tipp: Klick aufs Icon = Rolle an/aus', 262, 500, 12, '#c9c3ff', 'center', false);
   zeichneKnopf(STANDARD_KNOPF, '↺ Standard', '#c9c3ff');
   zeichneKnopf(ZURUECK_KNOPF, '◀ Fertig', '#c9c3ff');
   zeichneKnopf(STARTEN_KNOPF, '▶ Starten!', '#4ade80');
@@ -8274,7 +8397,9 @@ function mpVomHost(d) {
     case 'start': mpGastStart(d); return;
     case 'kill': kosmetikPunkt('gefressen'); return;   // 🪙 HAPS!
     case 'nachricht': zeigeNachricht(d.text, 3); return;
-    case 'geier': if (spieler) spieler.geierWolle = Number(d.n) || 0; return;   // 🦅 So viel Wolle hast du gefressen
+    case 'geier': if (spieler) spieler.geierWolle = Number(d.n) || 0; return;
+    case 'kenntWolf': if (schafe[d.z]) spieler.kenntWolf = schafe[d.z]; return;   // 🍀🩺
+    case 'alarm': alarmMeldung = { x: Number(d.x) || 0, y: Number(d.y) || 0, t: zeit, ort: ORTE[d.ort] || null }; sound.alarm(); zeigeNachricht(`🚨 ALARM! ${ORTE[d.ort] ? 'Bei ' + ORTE[d.ort].name : 'Irgendwo'} hat ein Wolf zugeschlagen!`, 4); return;   // 🦅 So viel Wolle hast du gefressen
   }
   if (!schafe.length || !spieler) return;
   switch (d.t) {
