@@ -4141,9 +4141,9 @@ function zeichneLavaRauswurf(c) {
       const px = 300 + Math.cos(0.55) * 215 + (LAVA_FALL - 0.15) * 140;
       rwLavaSpritzer(px, 480, platsch, 14, 1);
       ctx.fillStyle = '#ffd23f'; ellipse(px, 478, 30 + platsch * 80, 6 + platsch * 10); ctx.fill();
-      text('PLATSCH!', px, 370 - platsch * 30, 34 + platsch * 20, '#ffd166');
+      text('PLATSCH!', px + 40, 400 - platsch * 30, 34 + platsch * 20, '#ffd166');
     }
-    if (t > RW.auf && t < RW.auf + 0.8) text('KNACKS!', 470, 380, 26, '#fff');
+    if (t > RW.auf && t < RW.auf + LAVA_FALL) text('KNACKS!', 420, 390, 26, '#fff');
     if (t > RW.rein && t < RW.auf) text(r.name, sx, sy - 70, 18, r.istSpieler ? '#ffd166' : '#fff');
     rwSagt(c, sx, sy - 105, 'Ich will nicht in die Lava! 😢');
     // Steinschild mit dem Countdown
@@ -4198,9 +4198,9 @@ function zeichneLavaRauswurf(c) {
     const ende = bahn(flug);
     rwPling(t, ende.x, ende.y, '#ffb36b');
     // Die Herde schaut vom Strand zu
-    ctx.fillStyle = '#e6cc90'; ctx.beginPath(); ctx.moveTo(700, 600); ctx.quadraticCurveTo(820, 545, 960, 550); ctx.lineTo(960, 600); ctx.fill();
-    rwHerde(c, 760, 570, 0.7, 190, -1, s2 > 3);
-    if (s2 > 0.3 && s2 < 3) text('😱', 840, 515, 30, '#fff', 'center', false);
+    ctx.fillStyle = '#e6cc90'; ctx.beginPath(); ctx.moveTo(690, 600); ctx.quadraticCurveTo(790, 515, 960, 520); ctx.lineTo(960, 600); ctx.fill();
+    rwHerde(c, 770, 535, 0.7, 170, -1, s2 > 3);
+    if (s2 > 0.3 && s2 < 3) text('😱', 840, 480, 30, '#fff', 'center', false);
   }
 }
 
