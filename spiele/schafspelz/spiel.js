@@ -7,7 +7,7 @@ const ctx = canvas.getContext('2d');
 const W = canvas.width, H = canvas.height;
 
 // ===== Einstellungen (hier kannst du rumprobieren!) =====
-const WELT_B = 1800, WELT_H = 1300;   // Größe vom Bauernhof
+let WELT_B = 1800, WELT_H = 1300;   // Größe der Welt (🏰 große Karten sagen es selbst)
 const SICHT = 290;                    // Wie weit du sehen kannst
 const SICHT_WOLF = 420;               // Wie weit du siehst, wenn du der Wolf bist 🐺
 const TEMPO_SPIELER = 170;            // Wie schnell du läufst
@@ -658,6 +658,7 @@ function effektAn(ziel, art, dauer, extra = {}) {
 // ===== Karte laden =====
 function ladeKarte(nr) {
   KARTE = KARTEN[nr];
+  WELT_B = KARTE.breite || 1800; WELT_H = KARTE.hoehe || 1300;   // 🏰
   ORTE = KARTE.orte;
   GLOCKE = { name: 'Glocke', bei: 'bei der Glocke', x: KARTE.treffpunkt.x, y: KARTE.treffpunkt.y };
   baueNav();
@@ -823,6 +824,16 @@ function macheDeko() {
     kisten.sort((a, b) => a.y - b.y);
     d.push(...kisten);
   }
+  if (KARTE.deko === 'burg') {   // 🏰 Steinchen, Gänseblümchen und Fässer
+    punkte(500, ['#7a7466', '#a59e8e', '#ffffff', '#ffe066']);
+    const faesser = [];
+    for (let v = 0; v < 4000 && faesser.length < 22; v++) {
+      const p = { x: 120 + Math.random() * (WELT_B - 240), y: 160 + Math.random() * (WELT_H - 260) };
+      if (freierPlatz(p) && faesser.every(b => dist(b, p) > 110)) faesser.push({ art: 'fass', x: p.x, y: p.y, g: 0.8 + Math.random() * 0.35 });
+    }
+    faesser.sort((a, b) => a.y - b.y);
+    d.push(...faesser);
+  }
   if (KARTE.deko === 'tannen' || KARTE.deko === 'palmen') {
     const baeume = [];
     for (let v = 0; v < 3000 && baeume.length < (KARTE.deko === 'tannen' ? 40 : 26); v++) {
@@ -867,7 +878,7 @@ function neuesSpiel() {
 
   spieler = macheSchaf(mp.aktiv ? MP_HOST_NAME : 'Du', '#ffffff', true);   // Im Multiplayer brauchst du einen echten Namen
   if (!spielerIstWolf) {
-    spieler.aufgaben = mischen([0, 1, 2, 3, 4, 5]).slice(0, 5);
+    spieler.aufgaben = mischen(ORTE.map((o, i) => i)).slice(0, 5);
     spieler.alleAufgaben = [...spieler.aufgaben];
     spieler.gesamt = 5;
   }
@@ -877,7 +888,7 @@ function neuesSpiel() {
   for (let i = 0; i < anzahlTiere - 1; i++) {
     const s = macheSchaf(NAMEN[i], FARBEN[i], false);
     const anzahl = spielerIstWolf ? 5 : 4;   // Gegen dich als Wolf haben die Schafe mehr zu tun
-    s.aufgaben = mischen([0, 1, 2, 3, 4, 5]).slice(0, anzahl);
+    s.aufgaben = mischen(ORTE.map((o, i) => i)).slice(0, anzahl);
     s.gesamt = anzahl;
     schafe.push(s);
   }
@@ -1006,7 +1017,7 @@ function snsVorbereiten() {   // Alle Wölfe sind Gestaltwandler – und ALLE Sc
   for (const x of schafe) {
     if (x.istWolf) continue;
     x.rolle = 'maehneur';
-    if (!x.gesamt) { x.aufgaben = mischen([0, 1, 2, 3, 4, 5]).slice(0, 5); x.alleAufgaben = [...x.aufgaben]; x.gesamt = 5; x.erledigt = 0; }   // (Ziege/Geier hatten keine Aufgaben)
+    if (!x.gesamt) { x.aufgaben = mischen(ORTE.map((o, i) => i)).slice(0, 5); x.alleAufgaben = [...x.aufgaben]; x.gesamt = 5; x.erledigt = 0; }   // (Ziege/Geier hatten keine Aufgaben)
   }
   sabotage = null; sabotagePause = 1e9;
   glockeGenutzt = true;   // 🔔 Keine Glocke – im SNS-Match gibt es gar keine Treffen!
@@ -1033,7 +1044,7 @@ function jagdVorbereiten(test) {
   // Keine Aufgaben, keine Rollen, keine Sabotage – nur Wegrennen!
   for (const s of schafe) {
     s.istWolf = false; s.rolle = 'normal'; s.cooldown = 0; s.grubenUebrig = JAGD_GRUBEN_SPRUENGE;
-    s.aufgaben = mischen([0, 1, 2, 3, 4, 5]).slice(0, JAGD_AUFGABEN); s.alleAufgaben = [...s.aufgaben]; s.gesamt = JAGD_AUFGABEN; s.erledigt = 0;
+    s.aufgaben = mischen(ORTE.map((o, i) => i)).slice(0, JAGD_AUFGABEN); s.alleAufgaben = [...s.aufgaben]; s.gesamt = JAGD_AUFGABEN; s.erledigt = 0;
   }
   // Wer ist der Werwolf? Am liebsten ein echter Spieler (du oder ein Mitspieler)
   const menschen = [0, ...[...mp.andere.values()].map(g => g.nr).filter(n => n > 0 && n < schafe.length)];
@@ -6052,6 +6063,52 @@ function zeichneOrt(o) {
       ctx.fillStyle = '#6e4b2a'; for (const s of [-1, 1]) for (const yy of [-180, -48]) ctx.fillRect(x + s * 30 - 4, y + yy - 6, 8, 18);
       break;
     }
+    case 'thron': {   // 🏰 Goldener Thron mit Krone
+      ctx.fillStyle = '#5a1a22'; ctx.fillRect(x - 70, y - 70, 140, 20);   // Stufe
+      ctx.fillStyle = '#f1c40f'; rundesRechteck(x - 48, y - 230, 96, 170, 14); ctx.fill();
+      ctx.fillStyle = '#b7950b'; rundesRechteck(x - 38, y - 220, 76, 120, 10); ctx.fill();
+      ctx.fillStyle = '#8e44ad'; rundesRechteck(x - 40, y - 110, 80, 40, 8); ctx.fill();   // Kissen
+      ctx.fillStyle = '#f1c40f'; ctx.fillRect(x - 62, y - 120, 16, 60); ctx.fillRect(x + 46, y - 120, 16, 60);   // Armlehnen
+      ctx.fillStyle = '#ffd84d'; ctx.beginPath(); ctx.moveTo(x - 24, y - 236); ctx.lineTo(x - 24, y - 262); ctx.lineTo(x - 12, y - 248); ctx.lineTo(x, y - 268); ctx.lineTo(x + 12, y - 248); ctx.lineTo(x + 24, y - 262); ctx.lineTo(x + 24, y - 236); ctx.fill();   // Krone
+      ctx.fillStyle = '#e74c3c'; ellipse(x, y - 250, 4, 4); ctx.fill();
+      for (const sx of [-110, 110]) { ctx.fillStyle = '#6e4b2a'; ctx.fillRect(x + sx - 3, y - 230, 6, 180); ctx.fillStyle = '#8e44ad'; ctx.beginPath(); ctx.moveTo(x + sx + 3, y - 226); ctx.lineTo(x + sx + 3 + 50 * Math.sign(sx) * 0 + 40, y - 226); ctx.lineTo(x + sx + 3 + 40, y - 160); ctx.lineTo(x + sx + 23, y - 175); ctx.lineTo(x + sx + 3, y - 160); ctx.fill(); }   // Banner
+      break;
+    }
+    case 'burgturm': {   // 🏰 Runder Steinturm mit Zinnen und Fahne
+      const w = Math.sin(zeit * 4) * 6;
+      ctx.fillStyle = '#857d70'; ctx.fillRect(x - 55, y - 270, 110, 220);
+      ctx.fillStyle = '#9b9384'; ctx.fillRect(x - 55, y - 270, 30, 220);
+      ctx.strokeStyle = 'rgba(0,0,0,0.18)'; ctx.lineWidth = 2;
+      for (let k = 0; k < 9; k++) { const yy = y - 250 + k * 24; ctx.beginPath(); ctx.moveTo(x - 55, yy); ctx.lineTo(x + 55, yy); ctx.stroke(); }
+      ctx.fillStyle = '#857d70'; for (let k = 0; k < 5; k++) ctx.fillRect(x - 60 + k * 26, y - 292, 16, 24);   // Zinnen
+      ctx.fillStyle = '#2b2118'; rundesRechteck(x - 12, y - 210, 24, 36, 10); ctx.fill();   // Fenster
+      ctx.fillStyle = '#4a3526'; rundesRechteck(x - 20, y - 100, 40, 50, 18); ctx.fill();   // Tür
+      ctx.fillStyle = '#5a4030'; ctx.fillRect(x - 2, y - 360, 4, 72);   // Fahnenstange
+      ctx.fillStyle = '#c77dff'; ctx.beginPath(); ctx.moveTo(x + 2, y - 358); ctx.quadraticCurveTo(x + 30, y - 352 + w, x + 56, y - 345); ctx.lineTo(x + 2, y - 322); ctx.fill();
+      break;
+    }
+    case 'schmiede': {   // 🏰 Esse mit Feuer und Amboss
+      const flacker = 0.7 + Math.sin(zeit * 12) * 0.15 + Math.sin(zeit * 7) * 0.1;
+      ctx.fillStyle = '#6a6156'; ctx.fillRect(x - 100, y - 190, 110, 140);   // Esse
+      ctx.fillStyle = '#4a433b'; ctx.fillRect(x - 70, y - 250, 50, 60);       // Kamin
+      ctx.fillStyle = `rgba(255,${120 + flacker * 80},40,${flacker})`; ellipse(x - 45, y - 95, 38, 22); ctx.fill();
+      ctx.fillStyle = `rgba(255,230,120,${flacker})`; ellipse(x - 45, y - 98, 20, 10); ctx.fill();
+      ctx.fillStyle = '#2b2b33'; ctx.fillRect(x + 40, y - 95, 70, 18); ctx.fillRect(x + 60, y - 77, 30, 28); ctx.fillRect(x + 50, y - 52, 50, 8);   // Amboss
+      ctx.fillStyle = '#c0c0c8'; ctx.fillRect(x + 70, y - 108, 6, 14);   // Hufeisen drauf
+      ctx.fillStyle = 'rgba(160,160,160,0.35)'; for (let i = 0; i < 3; i++) { const p = (zeit * 0.5 + i / 3) % 1; ellipse(x - 45 + Math.sin(p * 6 + i) * 10, y - 260 - p * 80, 12 + p * 14, 10 + p * 12); ctx.fill(); }
+      break;
+    }
+    case 'kueche': {   // 🏰 Großer Suppenkessel über dem Feuer
+      const flacker = 0.7 + Math.sin(zeit * 11) * 0.2;
+      ctx.fillStyle = '#5a4030'; ctx.fillRect(x - 90, y - 210, 10, 160); ctx.fillRect(x + 80, y - 210, 10, 160); ctx.fillRect(x - 90, y - 214, 180, 10);   // Gestell
+      ctx.fillStyle = `rgba(255,${120 + flacker * 90},40,${flacker})`; ellipse(x, y - 60, 60, 16); ctx.fill();
+      ctx.fillStyle = '#222'; ctx.beginPath(); ctx.ellipse(x, y - 120, 75, 60, 0, 0, Math.PI); ctx.fill(); ctx.fillRect(x - 75, y - 150, 150, 30);
+      ctx.fillStyle = '#7bd389'; ellipse(x, y - 150, 72, 14); ctx.fill();   // Suppe
+      ctx.fillStyle = '#9be89b'; for (let i = 0; i < 4; i++) { const p = (zeit * 1.5 + i * 0.3) % 1; ellipse(x - 40 + i * 26, y - 152, 6 * (1 - p) + 2, 4 * (1 - p) + 2); ctx.fill(); }
+      ctx.strokeStyle = '#8a5a2b'; ctx.lineWidth = 6; ctx.beginPath(); ctx.moveTo(x + 20 + Math.sin(zeit * 3) * 15, y - 150); ctx.lineTo(x + 50 + Math.sin(zeit * 3) * 15, y - 210); ctx.stroke();   // Kochlöffel
+      ctx.fillStyle = 'rgba(255,255,255,0.3)'; for (let i = 0; i < 3; i++) { const p = (zeit * 0.4 + i / 3) % 1; ellipse(x - 20 + i * 20, y - 170 - p * 70, 10 + p * 12, 8 + p * 10); ctx.fill(); }
+      break;
+    }
   }
   // Etwas Schnee auf Dächern im Winter
   if (KARTE.schnee && (o.bild === 'muehle')) { ctx.fillStyle = '#fff'; ctx.fillRect(x - 27, y - 194, 54, 8); }
@@ -6123,6 +6180,7 @@ function zeichneHoehle(x, y) {   // 🕳️ Eine dunkle Höhle im Felsen
 
 // ----- 🧱 Wände (von oben gesehen, mit Vorderseite – damit sie dick aussehen) -----
 function zeichneWaende() {
+  if (KARTE.wandStil === 'burg') { zeichneBurgMauern(); return; }   // 🏰
   for (const w of KARTE.waende) {
     ctx.fillStyle = '#262c3a'; ctx.fillRect(w.x, w.y, w.b, w.h);
     ctx.fillStyle = '#3a4150'; ctx.fillRect(w.x + 6, w.y + 6, w.b - 12, w.h - 38);   // Oben drauf
@@ -6131,6 +6189,47 @@ function zeichneWaende() {
     ctx.fillRect(w.x + 4, w.y + w.h - 15, w.b - 8, 3);                                // Leuchtstreifen
     ctx.strokeStyle = '#161a24'; ctx.lineWidth = 3; ctx.strokeRect(w.x, w.y, w.b, w.h);
   }
+}
+
+// ----- 🏰 Burg-Sachen -----
+function zeichneBurgMauern() {
+  for (const w of KARTE.waende) {
+    ctx.fillStyle = '#5e574d'; ctx.fillRect(w.x, w.y, w.b, w.h);
+    ctx.fillStyle = '#8a8274'; ctx.fillRect(w.x + 4, w.y + 4, w.b - 8, Math.max(4, w.h - 34));   // Oben drauf (Wehrgang)
+    ctx.fillStyle = '#756d60'; ctx.fillRect(w.x, w.y + w.h - 30, w.b, 30);                       // Vorderseite
+    ctx.strokeStyle = 'rgba(0,0,0,0.25)'; ctx.lineWidth = 1.5; ctx.beginPath();                  // Steine
+    for (let yy = w.y + w.h - 30; yy < w.y + w.h; yy += 10) { ctx.moveTo(w.x, yy); ctx.lineTo(w.x + w.b, yy); }
+    for (let xx = w.x; xx < w.x + w.b; xx += 22) for (let k = 0; k < 3; k++) { const yy = w.y + w.h - 30 + k * 10, sx = xx + (k % 2) * 11; if (sx < w.x + w.b) { ctx.moveTo(sx, yy); ctx.lineTo(sx, yy + 10); } }
+    ctx.stroke();
+    ctx.fillStyle = '#9a9284';   // Zinnen
+    if (w.b >= w.h) for (let xx = w.x + 4; xx < w.x + w.b - 10; xx += 24) ctx.fillRect(xx, w.y - 8, 12, 10);
+    else for (let yy = w.y + 4; yy < w.y + w.h - 40; yy += 24) { ctx.fillRect(w.x - 6, yy, 8, 12); ctx.fillRect(w.x + w.b - 2, yy, 8, 12); }
+    ctx.strokeStyle = '#3e3832'; ctx.lineWidth = 3; ctx.strokeRect(w.x, w.y, w.b, w.h);
+  }
+  // 🔥 Fackeln an den Toren
+  for (const w of KARTE.waende) {
+    if (w.b < 200 && w.h < 200) continue;
+    const enden = w.b >= w.h ? [[w.x + 10, w.y + w.h - 18], [w.x + w.b - 10, w.y + w.h - 18]] : [[w.x + w.b / 2, w.y + 14], [w.x + w.b / 2, w.y + w.h - 40]];
+    for (const [fx, fy] of enden) {
+      const f = 0.7 + Math.sin(zeit * 13 + fx) * 0.2;
+      ctx.fillStyle = '#5a4030'; ctx.fillRect(fx - 2, fy - 4, 4, 12);
+      ctx.fillStyle = `rgba(255,${150 + f * 70},50,${f})`; ellipse(fx, fy - 10, 5, 9); ctx.fill();
+    }
+  }
+}
+function zeichneFalltuer(x, y) {   // 🕳️ Holz-Falltür mit Eisenbändern
+  ctx.fillStyle = 'rgba(0,0,0,0.3)'; ctx.fillRect(x - 36, y - 20, 76, 46);
+  ctx.fillStyle = '#7a5230'; ctx.fillRect(x - 38, y - 24, 76, 46);
+  ctx.strokeStyle = '#5a3a20'; ctx.lineWidth = 2; for (let k = -26; k <= 26; k += 13) { ctx.beginPath(); ctx.moveTo(x + k, y - 24); ctx.lineTo(x + k, y + 22); ctx.stroke(); }
+  ctx.fillStyle = '#3a3a40'; ctx.fillRect(x - 38, y - 14, 76, 5); ctx.fillRect(x - 38, y + 8, 76, 5);
+  ctx.strokeStyle = '#c0c0c8'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(x + 22, y, 6, 0, Math.PI * 2); ctx.stroke();   // Ring zum Aufziehen
+}
+function zeichneFass(d) {
+  const { x, y, g } = d;
+  ctx.fillStyle = 'rgba(0,0,0,0.22)'; ellipse(x, y + 3, 20 * g, 7 * g); ctx.fill();
+  ctx.fillStyle = '#8a5a2b'; rundesRechteck(x - 17 * g, y - 44 * g, 34 * g, 44 * g, 8 * g); ctx.fill();
+  ctx.fillStyle = '#3a3a40'; ctx.fillRect(x - 17 * g, y - 36 * g, 34 * g, 4 * g); ctx.fillRect(x - 17 * g, y - 12 * g, 34 * g, 4 * g);
+  ctx.fillStyle = '#a0703c'; ellipse(x, y - 44 * g, 16 * g, 5 * g); ctx.fill();
 }
 
 // ----- 🚀 Raumschiff-Sachen -----
@@ -6228,6 +6327,7 @@ function zeichneWelt() {
   // Boden
   ctx.fillStyle = KARTE.boden;
   ctx.fillRect(0, 0, WELT_B, WELT_H);
+  for (const b of KARTE.boeden || []) { ctx.fillStyle = b.f; ctx.fillRect(b.x, b.y, b.b, b.h); }   // 🏰 Rasen, Stroh, Teppich
   for (const d of deko) if (d.art === 'punkt') { ctx.fillStyle = d.f; ctx.fillRect(d.x, d.y, 3, 3); }
   // Wege (mit Wänden gibt es stattdessen Bodenplatten)
   if (KARTE.waende) {
@@ -6280,10 +6380,12 @@ function zeichneWelt() {
     if (d.art === 'kiste') zeichneKiste(d);
     if (d.art === 'spalte') zeichneLavaSpalte(d);
     if (d.art === 'lavastein') zeichneLavastein(d);
+    if (d.art === 'fass') zeichneFass(d);   // 🏰
   }
   // Gruben (im Raumschiff: Lüftungsschächte)
   if (KARTE.weltall) for (const g of KARTE.gruben) zeichneSchacht(g.x, g.y);
   else if (KARTE.rand === 'lava') for (const g of KARTE.gruben) zeichneHoehle(g.x, g.y);
+  else if (KARTE.wandStil === 'burg') for (const g of KARTE.gruben) zeichneFalltuer(g.x, g.y);   // 🏰
   else for (const g of KARTE.gruben) {
     ctx.fillStyle = '#6b4f3a'; ellipse(g.x, g.y, 40, 19); ctx.fill();
     ctx.fillStyle = '#140c06'; ellipse(g.x, g.y + 1, 32, 13); ctx.fill();
@@ -7639,9 +7741,10 @@ function d3WeltBauen() {
   const sg = new T.BufferGeometry(); sg.setAttribute('position', new T.Float32BufferAttribute(sterne, 3));
   G.add(new T.Points(sg, new T.PointsMaterial({ color: '#ffffff', size: 0.35, fog: false })));
   // Boden: genau wie im 2D-Bild (Wege, Platz, Blümchen, Gruben) – als Bild auf eine große Fläche gemalt
-  const bc = document.createElement('canvas'); bc.width = 1350; bc.height = 975;
+  const bc = document.createElement('canvas'); bc.width = Math.round(1350 * Math.min(1.6, WELT_B / 1800)); bc.height = Math.round(975 * Math.min(1.6, WELT_H / 1300));   // (🏰 Große Karten: mehr Pixel)
   const g = bc.getContext('2d'); g.scale(bc.width / WELT_B, bc.height / WELT_H);
   g.fillStyle = KARTE.boden; g.fillRect(0, 0, WELT_B, WELT_H);
+  for (const b of KARTE.boeden || []) { g.fillStyle = b.f; g.fillRect(b.x, b.y, b.b, b.h); }   // 🏰
   for (const d of deko) if (d.art === 'punkt') { g.fillStyle = d.f; g.fillRect(d.x, d.y, 5, 5); }
   if (KARTE.waende) {   // Bodenplatten statt Wege
     g.strokeStyle = 'rgba(0,0,0,0.15)'; g.lineWidth = 3; g.beginPath();
@@ -7661,6 +7764,9 @@ function d3WeltBauen() {
       for (let i = -26; i <= 26; i += 13) { g.beginPath(); g.moveTo(gr.x + i, gr.y - 22); g.lineTo(gr.x + i, gr.y + 22); g.stroke(); }
     }
     g.strokeStyle = '#f1c40f'; g.lineWidth = 10; g.setLineDash([24, 18]); g.strokeRect(85, 85, WELT_B - 170, WELT_H - 170); g.setLineDash([]);
+  } else if (KARTE.wandStil === 'burg') for (const gr of KARTE.gruben) {   // 🏰 Falltüren
+    g.fillStyle = '#7a5230'; g.fillRect(gr.x - 40, gr.y - 28, 80, 56);
+    g.fillStyle = '#3a3a40'; g.fillRect(gr.x - 40, gr.y - 16, 80, 6); g.fillRect(gr.x + 0, gr.y - 28, 4, 56); g.fillRect(gr.x - 40, gr.y + 10, 80, 6);
   } else for (const gr of KARTE.gruben) {
     g.fillStyle = '#6b4f3a'; g.beginPath(); g.ellipse(gr.x, gr.y, 42, 26, 0, 0, 7); g.fill();
     g.fillStyle = '#140c06'; g.beginPath(); g.ellipse(gr.x, gr.y, 33, 19, 0, 0, 7); g.fill();
@@ -7695,7 +7801,19 @@ function d3WeltBauen() {
     for (const y of [0.45, 0.85]) for (const [x, z, b, t] of [[B / 2, r, B - 2 * r, 0.06], [B / 2, Hh - r, B - 2 * r, 0.06], [r, Hh / 2, 0.06, Hh - 2 * r], [B - r, Hh / 2, 0.06, Hh - 2 * r]]) d3Teil(G, new T.BoxGeometry(b, 0.1, t), holz, x, y, z);
   }
   // 🧱 Wände (so hoch wie die Außenwand, mit Leuchtstreifen)
-  if (KARTE.waende) {
+  if (KARTE.waende && KARTE.wandStil === 'burg') {   // 🏰 Steinmauern mit Zinnen
+    const stein = d3Mat('#8a8274'), oben = d3Mat('#6e675b'), zinnen = [];
+    for (const w of KARTE.waende) {
+      const b = w.b * METER, t = w.h * METER, x = (w.x + w.b / 2) * METER, z = (w.y + w.h / 2) * METER;
+      d3Teil(G, new T.BoxGeometry(b, 3.4, t), stein, x, 1.7, z);
+      d3Teil(G, new T.BoxGeometry(b + 0.02, 0.08, t + 0.02), oben, x, 3.4, z);
+      const lang = Math.max(b, t);
+      for (let k = 0.3; k < lang - 0.2; k += 0.9) for (const seite of [-1, 1]) zinnen.push(b >= t ? [w.x * METER + k, 3.7, z + seite * (t / 2 - 0.15)] : [x + seite * (b / 2 - 0.15), 3.7, w.y * METER + k]);
+    }
+    const im = new T.InstancedMesh(new T.BoxGeometry(0.45, 0.6, 0.3), stein, zinnen.length), hilf = new T.Object3D();
+    zinnen.forEach(([x, y, z], k) => { hilf.position.set(x, y, z); hilf.updateMatrix(); im.setMatrixAt(k, hilf.matrix); });
+    G.add(im);
+  } else if (KARTE.waende) {
     const wandMat = d3Mat('#4a5262'), deckel = d3Mat('#2b3242'), leucht = new T.MeshBasicMaterial({ color: '#7df9ff' });
     for (const w of KARTE.waende) {
       const b = w.b * METER, t = w.h * METER, x = (w.x + w.b / 2) * METER, z = (w.y + w.h / 2) * METER;
@@ -7716,6 +7834,9 @@ function d3WeltBauen() {
       const t = new T.Group(); t.position.set(x, 0, z); t.scale.setScalar(d.g); G.add(t);
       const st = d3Teil(t, new T.CylinderGeometry(0.1, 0.16, 3.2, 7), d3Mat('#8a6a43'), 0.15, 1.6, 0); st.rotation.z = -0.1;
       for (let k = 0; k < 6; k++) { const bl = d3Teil(t, new T.ConeGeometry(0.35, 1.8, 4), d3Mat('#2f9e44'), 0.32, 3.15, 0); bl.rotation.set(0, k * Math.PI / 3, 1.9); bl.scale.set(1, 1, 0.25); bl.position.x = 0.32 + Math.cos(k * Math.PI / 3) * 0.6; bl.position.z = Math.sin(k * Math.PI / 3) * 0.6; }
+    } else if (d.art === 'fass') {   // 🏰
+      d3Teil(G, new T.CylinderGeometry(0.4 * d.g, 0.4 * d.g, 1.0 * d.g, 12), d3Mat('#8a5a2b'), x, 0.5 * d.g, z);
+      for (const yy of [0.2, 0.8]) d3Teil(G, new T.CylinderGeometry(0.42 * d.g, 0.42 * d.g, 0.08, 12), d3Mat('#3a3a40'), x, yy * d.g, z);
     } else if (d.art === 'lavastein') {   // 🌋 Schwarzer Stein mit glühenden Rissen
       const st = d3Teil(G, new T.DodecahedronGeometry(0.5 * d.g, 0), d3Mat('#3b2f2c'), x, 0.3 * d.g, z); st.scale.y = 0.75;
       const gl = d3Teil(G, new T.DodecahedronGeometry(0.51 * d.g, 0), new T.MeshBasicMaterial({ color: '#ff6a1f', wireframe: true }), x, 0.3 * d.g, z); gl.scale.y = 0.75;
@@ -7989,6 +8110,46 @@ function d3Ort(o) {
       }
       const licht = new T.PointLight('#ff6a2a', 2.5, 5, 1); licht.position.set(0, 0.6, 0.6); g.add(licht);
       hoehe = 1.8; break;
+    }
+    case 'thron': {   // 🏰
+      const gold = d3Mat('#f1c40f');
+      d3Teil(g, new T.BoxGeometry(3, 0.3, 2), d3Mat('#5a1a22'), 0, 0.15, 0.3);
+      d3Teil(g, new T.BoxGeometry(1.6, 3.2, 0.3), gold, 0, 1.9, -0.5);
+      d3Teil(g, new T.BoxGeometry(1.6, 0.5, 1.3), gold, 0, 0.55, 0.1);
+      d3Teil(g, new T.BoxGeometry(1.4, 0.25, 1.1), d3Mat('#8e44ad'), 0, 0.92, 0.15);
+      for (const sx of [-0.85, 0.85]) d3Teil(g, new T.BoxGeometry(0.2, 0.9, 1.2), gold, sx, 1.1, 0.1);
+      d3Teil(g, new T.CylinderGeometry(0.35, 0.35, 0.35, 8, 1, true), new T.MeshLambertMaterial({ color: '#ffd84d', side: T.DoubleSide }), 0, 3.7, -0.5);   // Krone
+      for (const sx of [-2.2, 2.2]) { d3Teil(g, new T.CylinderGeometry(0.05, 0.05, 3.5, 6), d3Mat('#6e4b2a'), sx, 1.75, -0.5); d3Teil(g, new T.BoxGeometry(0.8, 1.6, 0.04), d3Mat('#8e44ad'), sx + 0.42 * Math.sign(-sx), 2.6, -0.5); }
+      hoehe = 4.2; break;
+    }
+    case 'burgturm': {   // 🏰
+      const stein = d3Mat('#857d70');
+      d3Teil(g, new T.CylinderGeometry(1.5, 1.6, 7, 16), stein, 0, 3.5, 0);
+      for (let k = 0; k < 10; k++) { const w = k / 10 * Math.PI * 2; d3Teil(g, new T.BoxGeometry(0.45, 0.6, 0.35), stein, Math.cos(w) * 1.4, 7.3, Math.sin(w) * 1.4).rotation.y = -w; }
+      d3Teil(g, new T.BoxGeometry(0.9, 1.4, 0.1), d3Mat('#4a3526'), 0, 0.7, 1.58);
+      d3Teil(g, new T.CylinderGeometry(0.05, 0.05, 2.4, 6), d3Mat('#5a4030'), 0, 8.2, 0);
+      const fahne = d3Teil(g, new T.BoxGeometry(1.2, 0.7, 0.04), d3Mat('#c77dff'), 0.62, 8.9, 0);
+      D3.drehen.push({ obj: fahne, achse: 'y', tempo: 0.4 });
+      hoehe = 9.6; break;
+    }
+    case 'schmiede': {   // 🏰
+      d3Teil(g, new T.BoxGeometry(2.6, 2.2, 2), d3Mat('#6a6156'), -1, 1.1, 0);
+      d3Teil(g, new T.BoxGeometry(1, 2.2, 1), d3Mat('#4a433b'), -1, 3.3, -0.3);
+      d3Teil(g, new T.BoxGeometry(1.2, 0.5, 0.2), new T.MeshBasicMaterial({ color: '#ff8a2a' }), -1, 0.9, 1.02);
+      d3Teil(g, new T.BoxGeometry(1.0, 0.35, 0.45), d3Mat('#2b2b33'), 1.4, 0.95, 0.6);
+      d3Teil(g, new T.BoxGeometry(0.45, 0.75, 0.35), d3Mat('#2b2b33'), 1.4, 0.4, 0.6);
+      const licht = new T.PointLight('#ff7a2a', 2.2, 6, 1); licht.position.set(-1, 1.2, 1.4); g.add(licht);
+      hoehe = 4.6; break;
+    }
+    case 'kueche': {   // 🏰
+      const holz = d3Mat('#5a4030');
+      for (const sx of [-1.4, 1.4]) d3Teil(g, new T.BoxGeometry(0.2, 2.6, 0.2), holz, sx, 1.3, 0.6);
+      d3Teil(g, new T.BoxGeometry(3, 0.2, 0.2), holz, 0, 2.6, 0.6);
+      const kessel = d3Teil(g, new T.SphereGeometry(1.0, 16, 10, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), d3Mat('#222222', { side: T.DoubleSide }), 0, 1.4, 0.6);
+      const suppe = d3Teil(g, new T.CircleGeometry(0.95, 16), new T.MeshBasicMaterial({ color: '#7bd389' }), 0, 1.3, 0.6); suppe.rotation.x = -Math.PI / 2;
+      d3Teil(g, new T.ConeGeometry(0.6, 0.6, 8), new T.MeshBasicMaterial({ color: '#ff8a2a' }), 0, 0.3, 0.6);
+      const licht = new T.PointLight('#ff8a2a', 1.8, 5, 1); licht.position.set(0, 0.5, 1.2); g.add(licht);
+      hoehe = 3.2; break;
     }
   }
   const schild = d3Schild(`${o.name}`, '#ffffff', 3.2); schild.position.set(0, hoehe + 0.5, 0); g.add(schild);
@@ -8469,7 +8630,7 @@ function mpSpielStart() {
     s.ziel = null; s.jagt = null; s.grubenPlan = null;
     s.faehigkeit = 0; s.geschuetzt = false; s.verdacht = null; s.meldet = false;
     if (s.istWolf) s.cooldown = 12;
-    else if (!jagdZ && !s.gesamt && s.rolle !== 'ziege' && s.rolle !== 'schaefer' && s.rolle !== 'geier') { s.aufgaben = mischen([0, 1, 2, 3, 4, 5]).slice(0, 4); s.gesamt = 4; s.erledigt = 0; }
+    else if (!jagdZ && !s.gesamt && s.rolle !== 'ziege' && s.rolle !== 'schaefer' && s.rolle !== 'geier') { s.aufgaben = mischen(ORTE.map((o, i) => i)).slice(0, 4); s.gesamt = 4; s.erledigt = 0; }
     s.alleAufgaben = [...s.aufgaben];
   }
   for (const g of mp.andere.values()) if (g.schaf) g.schaf.outfit = outfitPruefen(g.outfit);   // 🛍️ Mitspieler tragen ihre eigenen Sachen
