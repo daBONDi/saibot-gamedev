@@ -197,14 +197,14 @@ const ROLLEN_MENUE = [
   { r: 'beweiser' },
   { r: 'hammer' },
   { r: 'lasso',       extra: { key: 'lassoAnzahl',       name: 'Lassos',      min: 1, max: 5, schritt: 1, einheit: '×' } },
-  { r: 'ziege',       extra: { key: 'pause_ziege',       name: 'Pause',       min: 5, max: 90, schritt: 5, einheit: ' s' } },
+  { r: 'ziege',       extra: { key: 'pause_ziege',       name: 'Pause',       min: 5, max: 90, schritt: 5, einheit: ' s' }, neutral: true },
   { r: 'schleicher',  extra: { key: 'unsichtbar',        name: 'Unsichtbar',  min: 1, max: 15, schritt: 1, einheit: ' s' }, wolf: true },
   { r: 'verkleider',  extra: { key: 'verkleidung',       name: 'Verkleidung', min: 3, max: 30, schritt: 3, einheit: ' s' }, wolf: true },
   { r: 'turbo',       wolf: true },
   { r: 'schlange',    extra: { key: 'aufloesen',         name: 'Auflösen',    min: 3, max: 20, schritt: 1, einheit: ' s' }, wolf: true },
   { r: 'luegner',     wolf: true },
   { r: 'schlachter',  wolf: true },
-  { r: 'geier',       extra: { key: 'geierZiel',         name: 'Wolle',       min: 1, max: 6, schritt: 1, einheit: '×' }, rechts: true },   // 🦅 neutral
+  { r: 'geier',       extra: { key: 'geierZiel',         name: 'Wolle',       min: 1, max: 6, schritt: 1, einheit: '×' }, neutral: true },   // 🦅
 ];
 // Was man im Menü einstellen kann
 const EINSTELLUNGEN_LISTE = [
@@ -6703,16 +6703,33 @@ function zeichneEinstellungen() {
 // ===== 🎭 Menü: Rollen bearbeiten (wie viele von jeder Rolle + ihre Extra-Einstellung) =====
 const ROLLEN_KNOPF = { x: 40, y: 125 + 3 * 48, w: 420, h: 40 };
 let rollenInfo = null;   // Welche Rolle wird unten erklärt?
-const ROLLEN_ZEILE = 33;   // Abstand der Zeilen (12 Schaf-Rollen müssen reinpassen!)
-function rollenZeilen() {
-  const zaehler = [0, 0];
+// 🧩 Jede Rolle ist eine eigene Kachel mit großem Icon – in 3 Spalten: Schafe, Wölfe, Neutrale (Idee von Tobias)
+const KACHEL_B = 104, KACHEL_H = 126, KACHEL_ABSTAND = 6, KACHEL_Y = 92;
+const ROLLEN_SPALTEN = [
+  { titel: '🐑 Schaf-Rollen',    x: 20,  breit: 4, farbe: '#9be89b', grund: 'rgba(80,180,120,0.12)' },
+  { titel: '🐺 Wolf-Rollen',     x: 478, breit: 3, farbe: '#ff9a9a', grund: 'rgba(220,70,70,0.13)' },
+  { titel: '⚖️ Neutral',          x: 826, breit: 1, farbe: '#ffc98a', grund: 'rgba(230,160,70,0.14)' },
+];
+function rollenSpalte(m) { return m.wolf ? 1 : m.neutral ? 2 : 0; }
+function rollenZeilen() {   // (heißen noch „Zeilen“, sind aber jetzt Kacheln)
+  const zaehler = [0, 0, 0];
   return ROLLEN_MENUE.map(m => {
-    const sp = m.wolf || m.rechts ? 1 : 0, x = sp ? 495 : 25, y = 112 + zaehler[sp]++ * ROLLEN_ZEILE, w = 440;
+    const sp = rollenSpalte(m), i = zaehler[sp]++, S = ROLLEN_SPALTEN[sp];
+    const x = S.x + (i % S.breit) * (KACHEL_B + KACHEL_ABSTAND), y = KACHEL_Y + Math.floor(i / S.breit) * (KACHEL_H + KACHEL_ABSTAND);
     return {
-      m, x, y, w, h: 30,
-      aMinus: { x: x + 156, y: y + 2, w: 26, h: 26 }, aPlus: { x: x + 222, y: y + 2, w: 26, h: 26 },
-      eMinus: { x: x + 266, y: y + 2, w: 26, h: 26 }, ePlus: { x: x + 408, y: y + 2, w: 26, h: 26 },
+      m, x, y, w: KACHEL_B, h: KACHEL_H, sp,
+      icon: { x, y, w: KACHEL_B, h: 74 },   // Klick aufs Icon = an/aus
+      aMinus: { x: x + 6, y: y + 76, w: 28, h: 24 }, aPlus: { x: x + 70, y: y + 76, w: 28, h: 24 },
+      eMinus: { x: x + 6, y: y + 103, w: 22, h: 18 }, ePlus: { x: x + 76, y: y + 103, w: 22, h: 18 },
     };
+  });
+}
+function rollenSpaltenRahmen() {   // Wie groß ist jede Spalte?
+  const anzahl = [0, 0, 0];
+  for (const m of ROLLEN_MENUE) anzahl[rollenSpalte(m)]++;
+  return ROLLEN_SPALTEN.map((S, sp) => {
+    const reihen = Math.ceil(anzahl[sp] / S.breit);
+    return { ...S, w: S.breit * KACHEL_B + (S.breit - 1) * KACHEL_ABSTAND, h: reihen * KACHEL_H + (reihen - 1) * KACHEL_ABSTAND };
   });
 }
 function rollenMax(m) { return m.max ?? (m.wolf ? 3 : 11); }   // Schaf-Rollen bis 11 (so viele Schafe gibt es höchstens)
@@ -6721,7 +6738,8 @@ function klickRollenMenue(p) {
     const r = z.m.r, e = z.m.extra;
     if (imRechteck(p, z)) rollenInfo = r;
     let geaendert = true;
-    if (imRechteck(p, z.aMinus)) eigene.anzahl[r] = Math.max(0, (eigene.anzahl[r] || 0) - 1);
+    if (imRechteck(p, z.icon)) eigene.anzahl[r] = (eigene.anzahl[r] || 0) > 0 ? 0 : 1;   // An / aus
+    else if (imRechteck(p, z.aMinus)) eigene.anzahl[r] = Math.max(0, (eigene.anzahl[r] || 0) - 1);
     else if (imRechteck(p, z.aPlus)) eigene.anzahl[r] = Math.min(rollenMax(z.m), (eigene.anzahl[r] || 0) + 1);
     else if (e && imRechteck(p, z.eMinus)) eigene[e.key] = begrenzt(eigene[e.key] - e.schritt, e.min, e.max);
     else if (e && imRechteck(p, z.ePlus)) eigene[e.key] = begrenzt(eigene[e.key] + e.schritt, e.min, e.max);
@@ -6741,50 +6759,61 @@ function zeichneRollenMenue() {
   g.addColorStop(0, '#1b1f3a'); g.addColorStop(1, '#3a1f5c');
   ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
   text('🎭 Rollen bearbeiten', W / 2, 38, 32, '#ffd166');
-  text('🐑 Schaf-Rollen', 245, 76, 16, '#9be89b', 'center', false);
-  text('🐺 Wolf-Rollen', 715, 76, 16, '#ff9a9a', 'center', false);
-  for (const x of [25, 495]) {
-    text('Wie viele?', x + 202, 98, 12, '#c9c3ff', 'center', false);
-    text('Extra', x + 350, 98, 12, '#c9c3ff', 'center', false);
+  for (const S of rollenSpaltenRahmen()) {   // Die 3 Spalten
+    ctx.fillStyle = S.grund; rundesRechteck(S.x - 6, KACHEL_Y - 8, S.w + 12, S.h + 14, 14); ctx.fill();
+    text(S.titel, S.x + S.w / 2, 72, S.breit > 1 ? 17 : 14, S.farbe, 'center', false);
   }
   const hover = rollenZeilen().find(z => imRechteck(maus, z));
   if (hover) rollenInfo = hover.m.r;
   for (const z of rollenZeilen()) {
     const r = z.m.r, rolle = ROLLEN[r], n = eigene.anzahl[r] || 0;
-    ctx.fillStyle = r === rollenInfo ? 'rgba(255,255,255,0.16)' : 'rgba(255,255,255,0.07)';
-    rundesRechteck(z.x, z.y, z.w, z.h, 9); ctx.fill();
-    ctx.globalAlpha = n ? 1 : 0.45;   // Gibt's diesmal nicht? Dann blasser
-    text(`${rolle.emoji} ${rolle.name}${z.m.rechts ? ' (neutral)' : ''}`, z.x + 10, z.y + z.h / 2, rolle.name.length > 13 ? 11 : 14, z.m.rechts ? '#e0b48a' : '#fff', 'left', false);
+    const farbe = ROLLEN_FARBE[r] || (r === 'ziege' ? '#ffb347' : '#cfd3ff');
+    const an = r === rollenInfo, iconHover = imRechteck(maus, z.icon);
+    // Die Kachel
+    ctx.fillStyle = an ? 'rgba(255,255,255,0.2)' : 'rgba(20,16,40,0.65)';
+    rundesRechteck(z.x, z.y, z.w, z.h, 12); ctx.fill();
+    ctx.strokeStyle = n ? farbe : 'rgba(255,255,255,0.15)'; ctx.lineWidth = an ? 3 : 2;
+    rundesRechteck(z.x, z.y, z.w, z.h, 12); ctx.stroke();
+    // Das Icon in einem bunten Kreis
+    ctx.globalAlpha = n ? 1 : 0.35;
+    const puls = iconHover ? 1.08 : 1;
+    ctx.fillStyle = farbe; ellipse(z.x + z.w / 2, z.y + 31, 24 * puls, 24 * puls); ctx.fill();
+    ctx.fillStyle = 'rgba(0,0,0,0.25)'; ellipse(z.x + z.w / 2, z.y + 34, 20 * puls, 18 * puls); ctx.fill();
+    text(rolle.emoji, z.x + z.w / 2, z.y + 32, 26 * puls, '#fff', 'center', false);
+    text(rolle.name, z.x + z.w / 2, z.y + 64, rolle.name.length > 12 ? 9.5 : rolle.name.length > 9 ? 11 : 13, '#fff', 'center', false);
     ctx.globalAlpha = 1;
-    const knopf = (k, zeichen) => {
+    if (!n) text('AUS', z.x + z.w - 18, z.y + 12, 10, '#ff8a8a', 'center', false);
+    const knopf = (k, zeichen, gross) => {
       ctx.fillStyle = imRechteck(maus, k) ? '#fff' : '#ffd166';
-      rundesRechteck(k.x, k.y, k.w, k.h, 7); ctx.fill();
-      text(zeichen, k.x + k.w / 2, k.y + k.h / 2 + 1, 20, '#1b1f3a', 'center', false);
+      rundesRechteck(k.x, k.y, k.w, k.h, 6); ctx.fill();
+      text(zeichen, k.x + k.w / 2, k.y + k.h / 2 + 1, gross, '#1b1f3a', 'center', false);
     };
-    knopf(z.aMinus, '−'); knopf(z.aPlus, '+');
-    text(String(n), z.x + 202, z.y + z.h / 2, 18, n ? '#4ade80' : '#888', 'center', false);
+    knopf(z.aMinus, '−', 18); knopf(z.aPlus, '+', 18);
+    text(String(n), z.x + z.w / 2, z.y + 88, 18, n ? '#4ade80' : '#888', 'center', false);
     const e = z.m.extra;
     if (e) {
-      knopf(z.eMinus, '−'); knopf(z.ePlus, '+');
-      text(`${e.name} ${eigene[e.key]}${e.einheit}`, z.x + 350, z.y + z.h / 2, 12, '#fff', 'center', false);
+      knopf(z.eMinus, '−', 13); knopf(z.ePlus, '+', 13);
+      text(`${eigene[e.key]}${e.einheit}`, z.x + z.w / 2, z.y + 112, 11, '#ffe9a0', 'center', false);
     }
   }
   // Rechts unten: Wie geht das auf? + Erklärung der Rolle
   const summe = liste => liste.reduce((a, r) => a + (eigene.anzahl[r] || 0), 0);
   const sr = summe([...SCHAF_ROLLEN, 'ziege', 'geier']), wr = summe(WOLF_ROLLEN);
-  const y0 = 112 + 7 * ROLLEN_ZEILE + 14;   // (unter den 6 Wolf-Rollen + Geier)
-  ctx.fillStyle = 'rgba(0,0,0,0.25)';
-  rundesRechteck(495, y0, 440, 508 - y0, 12); ctx.fill();
-  const zeile = (t, y, f) => text(t, 510, y, 13, f, 'left', false);
-  zeile(`🐑 ${eigene.schafe} Schafe – ${sr} Schaf-Rollen`, y0 + 14, '#9be89b');
+  const y0 = KACHEL_Y + 2 * (KACHEL_H + KACHEL_ABSTAND) + 10;   // (unter den Wolf- und Neutral-Kacheln)
+  ctx.fillStyle = 'rgba(0,0,0,0.3)';
+  rundesRechteck(472, y0, 464, 506 - y0, 12); ctx.fill();
+  const zeile = (t, y, f) => text(t, 486, y, 13, f, 'left', false);
+  zeile(`🐑 ${eigene.schafe} Schafe – ${sr} Schaf- & Neutral-Rollen`, y0 + 14, '#9be89b');
   zeile(sr > eigene.schafe ? '   Mehr Rollen als Schafe: Es wird ausgelost!' : `   ${eigene.schafe - sr} ${eigene.schafe - sr === 1 ? 'ist ein normales Schaf' : 'sind normale Schafe'}`, y0 + 28, '#ddd');
   zeile(`🐺 ${eigene.woelfe} ${eigene.woelfe === 1 ? 'Wolf' : 'Wölfe'} – ${wr} Wolf-Rollen`, y0 + 44, '#ff9a9a');
   zeile(wr > eigene.woelfe ? '   Mehr Rollen als Wölfe: Es wird ausgelost!' : `   ${eigene.woelfe - wr} ${eigene.woelfe - wr === 1 ? 'ist ein normaler Wolf' : 'sind normale Wölfe'}`, y0 + 58, '#ddd');
   if (rollenInfo) {
     const rolle = ROLLEN[rollenInfo];
-    text(`${rolle.emoji} ${rolle.name}:`, 510, y0 + 78, 14, '#ffd166', 'left', false);
-    umbrechen(rolle.text, 510, y0 + 93, 410, 15, 13, '#fff');
-  } else text(touchModus ? 'Tippe auf eine Rolle, dann siehst du hier, was sie kann.' : 'Zeig mit der Maus auf eine Rolle, dann siehst du hier, was sie kann.', 510, y0 + 78, 12, '#c9c3ff', 'left', false);
+    const m = ROLLEN_MENUE.find(m => m.r === rollenInfo), e = m && m.extra;
+    text(`${rolle.emoji} ${rolle.name}${m && m.neutral ? ' (neutral)' : ''}${e ? ` · ${e.name}: ${eigene[e.key]}${e.einheit}` : ''}`, 486, y0 + 78, 14, '#ffd166', 'left', false);
+    umbrechen(rolle.text, 486, y0 + 93, 440, 14, 12, '#fff');
+  } else text(touchModus ? 'Tippe auf eine Rolle, dann siehst du hier, was sie kann.' : 'Zeig mit der Maus auf eine Rolle, dann siehst du hier, was sie kann.', 486, y0 + 78, 12, '#c9c3ff', 'left', false);
+  text('Tipp: Klick aufs Icon = Rolle an/aus', 237, 500, 12, '#c9c3ff', 'center', false);
   zeichneKnopf(STANDARD_KNOPF, '↺ Standard', '#c9c3ff');
   zeichneKnopf(ZURUECK_KNOPF, '◀ Fertig', '#c9c3ff');
   zeichneKnopf(STARTEN_KNOPF, '▶ Starten!', '#4ade80');
