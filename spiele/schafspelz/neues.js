@@ -6,7 +6,7 @@
 // ===== Die Liste: oben das Neueste =====
 // "video" = Name von einem Video unten in VIDEOS
 const NEUIGKEITEN = [
-  { v: 45, emoji: '🎭', titel: 'Neuer Modus: SNS (Shift & Seek)', text: 'Wölfe verwandeln sich – fressen nur, wen sie spielen! Kein Melden, keine Sabotage.', video: 'sns', trailer: 'snsTrailer' },
+  { v: 45, emoji: '🎭', titel: 'Neuer Modus: SNS (Shift & Seek)', text: 'Wölfe verwandeln sich – fressen nur, wen sie spielen! Keine Treffen, alle sind Mäh-negeure 🪛', video: 'sns', trailer: 'snsTrailer2' },
   { v: 44, emoji: '🕵️', titel: 'Neue Rolle: Mordschaf', text: 'Detektiv! Spur bei der Wolle, dann Verhör: Wo warst du beim HAPS?', video: 'mordschaf', trailer: 'mordschafTrailer' },
   { v: 43, emoji: '🚨', titel: 'Neue Rolle: Alarm-Schaf', text: 'Versteck eine Alarm-Glocke – frisst dort ein Wolf, sehen ALLE wo!', video: 'alarm', trailer: 'alarmTrailer' },
   { v: 43, emoji: '🍀', titel: 'Neue Rolle: Glücksschaf', text: 'Der erste Biss geht daneben – und du weißt, wer der Wolf ist!', video: 'gluecksschaf', trailer: 'gluecksschafTrailer' },
@@ -1800,50 +1800,70 @@ VIDEOS.sns = {
         vSchaf(200, 290, VFARBEN.wolke, 1.3); text('🛡️ sicher', 200, 220, 16, '#4ade80');
         if (s < 3.2) vSchaf(560, 290, VFARBEN.lotte, 1.4, -1); else { vWolleHaufen(560, 300, VFARBEN.lotte, 1.3); text('HAPS!', 560, 210, 30, '#ff4d4d'); }
         vSchaf(vMisch(360, 520, vPhase(s, 0.5, 3.1)), 290, VFARBEN.lotte, 1.4, 1, s > 0.5 && s < 3.1); } },
-    { dauer: 6, text: 'Und: Wolle MELDEN geht nicht, Sabotage gibt es nicht! Nur die Glocke 🔔 – sie geht 25 Sekunden nach jedem Treffen wieder.',
+    { dauer: 6.5, text: 'Eine Verwandlung hält nur 20 Sekunden! Alle Schafe sind Mäh-negeure 🪛 (Gruben!), der Wolf nicht. Kein Melden, keine Sabotage, KEINE Glocke!',
       toene: [[1.5, () => sound.glocke()]],
       malen(s) { vWiese(); vWolleHaufen(300, 300, VFARBEN.socke, 1.2); text('📢 ❌', 300, 220, 34, '#fff', 'center', false); text('🛠️ ❌', 300, 120, 26, '#fff', 'center', false);
         ctx.fillStyle = '#7a4a22'; ctx.fillRect(600, 160, 8, 140); ctx.fillStyle = '#f1c40f'; ctx.beginPath(); ctx.arc(604, 160, 30, Math.PI, 0); ctx.fill(); ctx.fillRect(574, 158, 60, 12);
-        if (s > 1.5) text('🔔 DING DONG!', 604, 100, 26, '#ffd166'); } },
+        if (s > 1.5) text('🔔 ❌', 604, 100, 34, '#fff', 'center', false); } },
   ],
 };
-VIDEOS.snsTrailer = {
+VIDEOS.snsTrailer2 = {
   titel: '🎭 SNS – Trailer', trailer: true,
   musik: [
-    [0.1, () => DROHN(7)], ...Array.from({ length: 10 }, (_, i) => [3.4 + i * 0.32, TICK]),
-    [6.6, () => sound.plopp()], [6.7, () => BUMM()],
-    ...melodie(7.2, [330, 0, 349, 0, 330, 0, 311, 0], 0.3, 'triangle', 0.05),
-    [9.6, () => sound.plopp()], [10.4, () => sound.plopp()], [11.0, () => sound.plopp()],
-    ...[11.6, 12.0, 12.3, 12.6, 12.8].map(z => [z, HERZ]),
-    [13.4, () => BUMM()], [13.5, () => fressTon.knurren()],
-    [15.6, TRAILER_FINALE(104)],
+    [0.1, () => DROHN(8)], ...melodie(0.5, [196, 0, 0, 208, 0, 0, 196, 0, 185, 0, 0, 0], 0.3, 'triangle', 0.05),
+    [4.2, () => sound.plopp()], [4.3, () => BUMM()],
+    ...[5.4, 6.0, 6.6, 7.2].map(z => [z, TICK]),
+    [7.9, () => sound.haps()], [8.0, () => BUMM()],
+    [9.4, () => sound.plopp()], [9.9, () => sound.plopp()], [10.3, () => sound.plopp()], [10.6, () => sound.plopp()],
+    [12.0, () => sound.glocke()], [12.7, () => BUMM()],
+    ...[13.8, 14.3, 14.7, 15.0, 15.3, 15.5].map(z => [z, HERZ]),
+    [16.0, () => sound.boing()], [16.6, () => fressTon.knurren()],
+    [18.6, TRAILER_FINALE(100)], [18.8, () => sound.plopp()],
   ],
   szenen: [
-    trSchwarz('Ihr kennt eure Herde ...'),
-    { dauer: 3.4, untertitel: '... oder?', malen(s) {   // Alle in einer Reihe
-      trRaum('#141a2a', '#070a14');
-      ['#ff9ecf', '#8fd3ff', '#ffe066', '#9be89b', '#c9a0ff'].forEach((f, i) => trSchaf(160 + i * 160, 450, f, 1.5));
-    } },
-    { dauer: 3.0, harterSchnitt: true, untertitel: 'PUFF.', malen(s) {
-      trRaum('#141a2a', '#070a14');
-      const r = ['#ff9ecf', '#8fd3ff', '#ffe066', '#9be89b', '#c9a0ff', '#8fd3ff'];
-      r.forEach((f, i) => trSchaf(110 + i * 150, 450, f, 1.4));
-      if (s < 0.6) { ctx.fillStyle = `rgba(220,220,230,${0.9 - s})`; for (let i = 0; i < 9; i++) { ellipse(860 + Math.cos(i) * 60 * (s + 0.3), 430 + Math.sin(i * 2) * 40, 30, 26); ctx.fill(); } }
-      if (s > 1) text('?', 860, 330, 60, '#ffd166');
-    } },
-    { dauer: 3.4, untertitel: 'Einer von ihnen ... ist nicht echt.', malen(s) {   // Gestalt wechselt immer schneller
+    trSchwarz('Auf dem Hof gibt es ein Monster, das aussehen kann wie ... DU.'),
+    { dauer: 3.6, harterSchnitt: true, untertitel: 'PUFF.', malen(s) {   // Der Wolf verwandelt sich in Lotte
       trRaum('#1a0a20', '#070a14');
-      const farben = ['#ff9ecf', '#8fd3ff', '#ffe066', '#9be89b', '#c9a0ff'];
-      const k = Math.floor(s * (1 + s * 2)) % farben.length;
-      trSchaf(W / 2, 440, farben[k], 2.6);
-      ctx.save(); ctx.globalAlpha = 0.25; trSchaf(W / 2 + 6, 444, '#4b4453', 2.6); ctx.restore();
+      const k = s > 0.7;
+      trSchaf(300, 450, '#ff9ecf', 1.9);
+      trSchaf(660, 450, k ? '#ff9ecf' : '#4b4453', 1.9, -1);
+      if (!k) { ctx.save(); ctx.shadowColor = '#ff2a2a'; ctx.shadowBlur = 15; ctx.fillStyle = '#ff2a2a'; ellipse(612, 432, 6, 5); ctx.fill(); ctx.restore(); }
+      if (s > 0.7 && s < 1.6) { ctx.fillStyle = `rgba(220,220,230,${0.9 - (s - 0.7)})`; for (let i = 0; i < 10; i++) { ellipse(660 + Math.cos(i) * 80 * (s - 0.5), 430 + Math.sin(i * 2) * 50, 34, 30); ctx.fill(); } }
+      if (s > 1.8) { text('Lotte', 300, 340, 24, '#fff'); text('Lotte', 660, 340, 24, '#fff'); }
     } },
-    { dauer: 3.0, harterSchnitt: true, untertitel: 'Und er ist DIREKT HINTER DIR.', malen(s) {
-      trRaum('#2a0404', '#000');
-      trSchaf(330, 460, '#ffffff', 1.8);
-      trSchaf(560, 460, '#ffe066', 2.2, -1);
-      if (s > 1.2) { ctx.save(); ctx.shadowColor = '#ff2a2a'; ctx.shadowBlur = 20; ctx.fillStyle = '#ff2a2a'; ellipse(503, 438, 7, 6); ctx.fill(); ctx.restore(); }
+    { dauer: 3.8, untertitel: 'Er will nur EINE ... die, die er spielt.', malen(s) {   // Er schleicht zur echten Lotte
+      nachtWiese(0.4);
+      const k = Math.min(1, s / 3.2);
+      trSchaf(700, 460, '#ff9ecf', 1.7, -1);
+      trSchaf(160 + k * 430, 470, '#ff9ecf', 1.7, 1, s < 3.2);
+      text('🎯', 700, 350, 34, '#fff', 'center', false);
     } },
-    trLogo('🎭 SNS: SHIFT & SEEK', '#c98bff', 'Neuer Fan-Modus'),
+    { dauer: 1.6, harterSchnitt: true, untertitel: 'HAPS.', malen(s) {
+      trRaum('#3a0404', '#000');
+      zeichneMaul(W / 2, 330, 460, 340, Math.min(1, s / 0.3));
+    } },
+    { dauer: 2.6, untertitel: 'Und dann ist er jemand anderes.', malen(s) {   // Gestalt wechselt immer schneller
+      trRaum('#141a2a', '#070a14');
+      const farben = ['#8fd3ff', '#ffe066', '#9be89b', '#c9a0ff', '#ffffff'];
+      trSchaf(W / 2, 450, farben[Math.floor(s * (1 + s * 2.5)) % farben.length], 2.6);
+      ctx.save(); ctx.globalAlpha = 0.2; trSchaf(W / 2 + 6, 454, '#4b4453', 2.6); ctx.restore();
+    } },
+    { dauer: 2.6, harterSchnitt: true, untertitel: 'Keine Glocke. Keine Treffen. Keine Hilfe.', malen(s) {   // Glocke durchgestrichen
+      trRaum('#0c0c14', '#000');
+      ctx.fillStyle = '#5a3a1a'; ctx.fillRect(W / 2 - 5, 260, 10, 190);
+      ctx.fillStyle = '#8a8a7a'; ctx.beginPath(); ctx.arc(W / 2, 260, 50, Math.PI, 0); ctx.fill(); ctx.fillRect(W / 2 - 55, 256, 110, 16);
+      if (s > 0.6) { ctx.strokeStyle = '#ff2a2a'; ctx.lineWidth = 14; ctx.beginPath(); ctx.moveTo(W / 2 - 110, 160); ctx.lineTo(W / 2 + 110, 380); ctx.stroke(); }
+    } },
+    { dauer: 3.4, untertitel: 'Nur die Gruben können dich retten.', malen(s) {   // Schaf springt in die Grube, Wolf kommt nicht rein
+      nachtWiese(0.3);
+      ctx.fillStyle = '#140c06'; ctx.beginPath(); ctx.ellipse(560, 490, 80, 26, 0, 0, 7); ctx.fill();
+      const sprung = Math.min(1, s / 1.2);
+      if (s < 1.4) trSchaf(320 + sprung * 240, 470 - Math.sin(sprung * Math.PI) * 90 + (s > 1.2 ? (s - 1.2) * 200 : 0), '#ffffff', 1.6);
+      else text('👀', 560, 482, 26, '#fff', 'center', false);
+      trSchaf(Math.min(400, 120 + s * 160), 470, '#ffe066', 1.8, 1, true);
+      if (s > 2.2) text('🚫🕳️', 330, 360, 34, '#fff', 'center', false);
+    } },
+    trLogo('🎭 SNS: SHIFT & SEEK', '#c98bff', 'Wer bist DU wirklich?'),
   ],
 };
+VIDEOS.snsTrailer = VIDEOS.snsTrailer2;   // (Alte Teilen-Links gehen weiter)

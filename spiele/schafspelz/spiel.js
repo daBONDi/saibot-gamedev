@@ -995,8 +995,6 @@ function snsQ() {   // Spieler-Gestaltwandler drückt Q
   snsWandeln(spieler);
 }
 const SNS_VERWANDLUNG = 20;   // 🎭 So lange hält eine Verwandlung im SNS-Match (dann PUFF!)
-const SNS_GLOCKE_PAUSE = 25;   // 🔔 Im SNS-Match darf man die Glocke so lange nach einem Treffen wieder läuten
-let snsGlockeT = 0;
 // 🎭 SNS-Match: Ist das hier erlaubt? (Nur fressen, wen du gerade spielst!)
 const snsMatch = () => !!(E.sns && !jagdZ);
 const snsDarfFressen = (w, o) => !snsMatch() || !!(w.verkleidet && w.verkleidet.als === o);
@@ -1007,12 +1005,12 @@ function snsVorbereiten() {   // Alle Wölfe sind Gestaltwandler – und ALLE Sc
     x.rolle = 'maehneur';
     if (!x.gesamt) { x.aufgaben = mischen([0, 1, 2, 3, 4, 5]).slice(0, 5); x.alleAufgaben = [...x.aufgaben]; x.gesamt = 5; x.erledigt = 0; }   // (Ziege/Geier hatten keine Aufgaben)
   }
-  sabotage = null; sabotagePause = 1e9; snsGlockeT = 0;
+  sabotage = null; sabotagePause = 1e9;
+  glockeGenutzt = true;   // 🔔 Keine Glocke – im SNS-Match gibt es gar keine Treffen!
 }
-function snsMatchUpdate(dt) {   // 🔔 Glocke wieder frei? (Gastgeber / Einzelspieler)
+function snsMatchUpdate(dt) {   // 🔔 Die Glocke bleibt im SNS-Match immer aus (Gastgeber / Einzelspieler)
   if (!snsMatch() || mp.rolle === 'gast') return;
-  if (zustand !== 'spiel') { snsGlockeT = SNS_GLOCKE_PAUSE; return; }
-  if (glockeGenutzt && (snsGlockeT -= dt) <= 0) { glockeGenutzt = false; zeigeNachricht('🔔 Die Glocke kann wieder geläutet werden!', 2); }
+  glockeGenutzt = true;   // (Bleibt aus!)
 }
 function snsHinweis() {   // Oben in der Mitte: Wen darfst du gerade fressen?
   if (!snsMatch() || zustand !== 'spiel' || !spielerIstWolf || !spieler.lebt || miniSpiel) return;
@@ -5367,7 +5365,8 @@ function update(dt) {
     if (s.istSpieler || s.mensch || !s.lebt || s.istWolf || s.rolle === 'geier') continue;
     for (const w of wolle) {
       if (dist(s, w) >= 70) continue;
-      if (fluchAktiv() || snsMatch()) {   // 🌀 Melden geht nicht – also erst zur Glocke (🎭 SNS: Melden gibt's gar nicht!)
+      if (snsMatch()) continue;   // 🎭 SNS: Kein Melden, keine Glocke – weiter geht's!
+      if (fluchAktiv()) {   // 🌀 Melden geht nicht – also erst zur Glocke und den Fluch brechen!
         if (!s.meldet) { s.meldet = true; s.fundWolle = w; s.ziel = { x: GLOCKE.x, y: GLOCKE.y, ort: null }; s.warte = 0; s.amOrt = null; effektAn(s, 'icon', 1.6, { text: '😱' }); }
         continue;
       }
@@ -7029,7 +7028,7 @@ function zeichneIntro() {
       ctx.globalAlpha = Math.min(1, (s - 0.7) / 0.4);
       const n = woelfe.length;
       let satz;
-      if (snsMatch()) satz = spielerIstWolf ? 'Verwandle dich (Q) – fressen kannst du nur, wen du spielst! 🎭' : `${n === 1 ? 'Ein Gestaltwandler ist' : n + ' Gestaltwandler sind'} unter euch! 🎭 (Kein Melden, keine Sabotage)`;
+      if (snsMatch()) satz = spielerIstWolf ? 'Verwandle dich (Q) – fressen kannst du nur, wen du spielst! 🎭' : `${n === 1 ? 'Ein Gestaltwandler ist' : n + ' Gestaltwandler sind'} unter euch! 🎭 (Keine Treffen – nur Aufgaben!)`;
       else if (jagdZ && jagdZ.sns) satz = spielerIstWolf ? 'Du bist der Gestaltwandler! 🎭' : `${wolf ? wolf.name : '?'} zählt – dann verwandelt er sich! 🎭`;
       else if (jagdZ) satz = spielerIstWolf ? 'Fang sie alle!' : `Der Werwolf ist: ${wolf ? wolf.name : '?'} 🌕`;
       else if (geier) satz = 'Du gehörst zu niemandem – friss die Wolle! 🦅';
@@ -8459,7 +8458,7 @@ function mpVomGast(g, d) {
       s.x = begrenzt(d.x, 50, WELT_B - 50); s.y = begrenzt(d.y, 60, WELT_H - 50); s.richtung = d.r; s.laeuft = !!d.l; if (s.laeuft) s.phase += 0.8; break;
     case 'aufgabe': if (s.lebt && s.aufgaben.includes(d.nr)) { s.aufgaben = s.aufgaben.filter(i => i !== d.nr); s.erledigt++; if (jagdZ) jagdAufgabeGeschafft(s); else beweisAufgabe(s, d.nr); } break;
     case 'melden': { const w = wolle[d.w]; if (zustand === 'spiel' && !snsMatch() && s.lebt && w && dist(s, w) < 130 && !fluchAktiv()) starteTreffen(s, w); break; }
-    case 'glocke': if (zustand === 'spiel' && s.lebt && !glockeGenutzt && dist(s, GLOCKE) < 120 && !fluchAktiv()) { glockeGenutzt = true; starteTreffen(s, null); } break;
+    case 'glocke': if (zustand === 'spiel' && !snsMatch() && s.lebt && !glockeGenutzt && dist(s, GLOCKE) < 120 && !fluchAktiv()) { glockeGenutzt = true; starteTreffen(s, null); } break;
     case 'fressen': { const o = schafe[d.z]; if (zustand === 'spiel' && s.istWolf && s.lebt && s.cooldown <= 0 && o && o.lebt && !o.istWolf && dist(s, o) < 80 && snsDarfFressen(s, o)) fressen(o, s); break; }
     case 'beweisItem':   // 📦 Ein gefressener Gast-Beweiser schickt sein Item
       if (!s.lebt && s.rolle === 'beweiser' && typeof d.art === 'string') geschenkMachen(s, schafe[d.an], d.art);
