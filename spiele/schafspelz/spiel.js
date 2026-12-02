@@ -6460,6 +6460,7 @@ function zeichneTitel() {
   ctx.restore();
   zeichneKnopf(EIGENES_KNOPF, '⚙️ Eigenes Spiel', '#c9a0ff');
   zeichneKnopf(SHOP_KNOPF, `🛍️ Shop · 🪙 ${kosmo.taler}`, '#ffe066');   // 🛍️
+  zeichneNeuesKnopf();   // 📰 (neues.js)
   zeichneKnopf(JAGD_KNOPF, '🌕 Werwolf-Jagd', '#ff9f43');
   zeichneTonKnopf();
   if (ENTWICKLER) {
@@ -6476,6 +6477,7 @@ function zeichne() {
   if (zustand === 'einstellungen') { zeichneEinstellungen(); return; }
   if (zustand === 'rollen') { zeichneRollenMenue(); return; }
   if (zustand === 'shop') { zeichneShop(); return; }   // 🛍️
+  if (zustand === 'neues') { zeichneNeues(); return; }   // 📰
   if (zustand === 'intro') { zeichneIntro(); return; }
   if (zustand === 'cutscene') { zeichneCutscene(); return; }
   if (in3d) {   // 🎮 In 3D: Welt in 3D – darüber die normalen Anzeigen
@@ -7234,6 +7236,7 @@ addEventListener('keydown', e => {
   if (mp.aktiv && !miniSpiel && (k === 't' || (k === 'enter' && (zustand === 'spiel' || zustand === 'treffen')))) { e.preventDefault(); chatOeffnen(); return; }
   if (k === 'v' && ['spiel', 'treffen', 'ende', 'titel'].includes(zustand)) { d3Umschalten(); return; }   // 🎮 V = 3D an/aus
   if (mp.rolle === 'gast' && (zustand === 'titel' || zustand === 'ende')) return;   // Der Gastgeber startet das Spiel
+  if (zustand === 'neues') { neuesTaste(k); return; }   // 📰
   if (zustand === 'einstellungen' && k === 'escape') zustand = 'titel';
   else if (zustand === 'rollen' && k === 'escape') zustand = 'einstellungen';
   else if (zustand === 'titel' && (k === 'arrowleft' || k === 'arrowright')) kartenNr = (kartenNr + (k === 'arrowright' ? 1 : KARTEN.length - 1)) % KARTEN.length;
@@ -7290,10 +7293,12 @@ canvas.addEventListener('pointerdown', e => {
   if (zustand === 'einstellungen') { klickEinstellungen(p); return; }
   if (zustand === 'rollen') { klickRollenMenue(p); return; }
   if (zustand === 'shop') { klickShop(p); return; }   // 🛍️
+  if (zustand === 'neues') { klickNeues(p); return; }   // 📰
   if (mp.rolle === 'gast' && (zustand === 'titel' || zustand === 'ende')) return;   // Der Gastgeber startet das Spiel
   if (zustand === 'titel') {
     if (imRechteck(p, EIGENES_KNOPF)) { zustand = 'einstellungen'; return; }
     if (imRechteck(p, SHOP_KNOPF)) { zustand = 'shop'; sound.klack(); return; }   // 🛍️
+    if (imRechteck(p, NEUES_KNOPF)) { neuesOeffnen(); return; }   // 📰
     if (imRechteck(p, JAGD_KNOPF)) { starteJagd(); return; }
     const nr = titelKarteBei(p); if (nr !== null) starteMitKarte(nr); return;
   }
@@ -7601,7 +7606,7 @@ function mpHostTick() {
     if (treffen && treffen.phase === 'waehlen') mpAbstimmungPruefen();
     else if (treffen && treffen.phase === 'ergebnis' && zeit - mp.ergebnisZeit > 8) weiterNachAbstimmung();   // Automatisch weiter
   }
-  if (zustand === 'titel' || zustand === 'einstellungen' || zustand === 'rollen' || !schafe.length) return;
+  if (zustand === 'titel' || zustand === 'einstellungen' || zustand === 'rollen' || zustand === 'shop' || zustand === 'neues' || !schafe.length) return;
   const z = zustand === 'cutscene' && cutscene && cutscene.art === 'gefressen' ? 'spiel' : zustand;
   const basis = {
     t: 's', z,
