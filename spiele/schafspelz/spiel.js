@@ -19,7 +19,7 @@ const ZIEGE_CHANCE = 0.2;             // Wie oft DU die Ziege bist, wenn du kein
 
 // 🛠️ Entwickler-Modus: Funktioniert NUR auf deinem Computer (localhost), nie auf der Webseite!
 // Rolle aussuchen mit der Adresse:  http://localhost:8080/spiele/schafspelz/?rolle=ziege
-// Möglich: schaf, wolf, ziege, spuernase, flitzer, beschuetzer, bastler, angsthase, schaefer, maehneur, beweiser, lasso, schleicher, verkleider, turbo, schlange, luegner
+// Möglich: schaf, wolf, ziege, spuernase, flitzer, beschuetzer, bastler, angsthase, schaefer, maehneur, beweiser, lasso, schleicher, verkleider, turbo, schlange, luegner, schlachter
 const ENTWICKLER = typeof location !== 'undefined' && ['localhost', '127.0.0.1'].includes(location.hostname);
 function entwicklerRolle() {
   if (!ENTWICKLER) return null;
@@ -84,6 +84,7 @@ const ROLLEN = {
   schlange:    { name: 'Schlangenwolf',     emoji: '🐍', text: 'Die Wolle deiner Opfer löst sich nach ein paar Sekunden auf!' },
   turbo:       { name: 'Turbo-Wolf',        emoji: '⚡', text: 'Du kannst viel öfter fressen als andere Wölfe!' },
   luegner:     { name: 'Lügenbaron',        emoji: '🤥', text: 'Beim Herden-Treffen darfst du LÜGEN: Schwärze ein Schaf an – viele glauben dir!' },
+  schlachter:  { name: 'Schlachter',        emoji: '🔪', text: 'Beim Herden-Treffen darfst du RATEN: Klick ein Schaf an und rate seine Rolle. Richtig? HAPS – gefressen! Falsch? Dann frisst du DICH selbst!' },
   werwolf:     { name: 'Schafs-Werwolf',    emoji: '🌕', text: 'Zähl bis 15, dann fang alle Schafe! In die Gruben kommst du nicht rein.' },
 };
 const SCHAF_ROLLEN = ['spuernase', 'flitzer', 'beschuetzer', 'bastler', 'angsthase', 'schaefer', 'maehneur', 'beweiser', 'lasso'];
@@ -118,7 +119,15 @@ const MAEHNEUR_PAUSE = 8;    // So lange muss er warten, bis er wieder rein darf
 const darfInGrube = s => s.istWolf || (s.rolle === 'maehneur' && !gebannt(s));   // (🌀 Beim Wolfsfluch nicht!)
 function maehneurWarte(s) { return s.rolle === 'maehneur' && !s.istWolf ? Math.max(0, MAEHNEUR_PAUSE - (zeit - (s.rausZeit ?? -99))) : 0; }
 const SCHAEFER_REICHWEITE = 150;   // So weit reicht der Hirtenstab
-const WOLF_ROLLEN = ['schleicher', 'verkleider', 'turbo', 'schlange', 'luegner'];
+const WOLF_ROLLEN = ['schleicher', 'verkleider', 'turbo', 'schlange', 'luegner', 'schlachter'];
+// 🔪 Schlachter (Idee von Tobias): rät beim Herden-Treffen die Rolle von einem Schaf.
+// Richtig → das Schaf wird sofort gefressen. Falsch → der Schlachter frisst sich selbst!
+const SCHLACHT_KNOPF = { x: 80, y: 450, w: 230, h: 44 };      // (Da, wo beim Lügenbaron der Lügen-Knopf ist)
+const SCHLACHT_FENSTER = { x: 170, y: 125, w: 620, h: 300 };  // Hier sucht man die Rolle aus
+const SCHLACHT_ZEIGEN = 1.5;   // Nach so vielen Sekunden sieht man: richtig oder falsch?
+const SCHLACHT_DAUER = 3.3;    // So lange dauert die ganze Show
+const SCHLACHT_BOT_RATEN = 0.12;   // So oft rät ein Computer-Schlachter einfach mal drauflos (meistens falsch!)
+let schlachtWahl = null;       // null = aus · {} = Schaf aussuchen · { wer } = Rolle aussuchen
 // 🤥 Lügenbaron: erzählt beim Herden-Treffen eine Lüge über ein Schaf
 const LUEGE_GLAUBEN = 0.4;      // So oft glaubt ein Bot-Schaf die Lüge (0.4 = 4 von 10)
 const LUEGE_ENTLARVT = 0.5;     // Hat jemand "Quatsch!" gerufen? Dann stimmen so viele gegen den Lügner
@@ -152,13 +161,14 @@ const STANDARD = {
   sabotagePause: SABOTAGE_PAUSE,
   maehneurZeit: MAEHNEUR_ZEIT,
   lassoAnzahl: 1,     // 🤠 So oft darf das Lassoschaf pro Spiel
+  schlachtAnzahl: 2,  // 🔪 So oft darf der Schlachter pro Spiel raten
   pause_spuernase: 30, pause_beschuetzer: 30, pause_bastler: 40, pause_schaefer: 30, pause_ziege: 25,
 };
 // 🎭 Eigenes Spiel: So viele gibt es von jeder Rolle (Idee von Tobias)
 // Gibt es mehr Rollen als Tiere, wird ausgelost. Wer keine Rolle bekommt, ist ein ganz normales Schaf (oder ein normaler Wolf).
 const ROLLEN_ANZAHL = {
   spuernase: 1, flitzer: 1, beschuetzer: 1, bastler: 1, angsthase: 0, schaefer: 1, maehneur: 0, beweiser: 1, lasso: 1, ziege: 1,
-  schleicher: 1, verkleider: 1, turbo: 1, schlange: 1, luegner: 1,
+  schleicher: 1, verkleider: 1, turbo: 1, schlange: 1, luegner: 1, schlachter: 1,
 };
 // Was man bei jeder Rolle extra einstellen kann
 const ROLLEN_MENUE = [
@@ -177,6 +187,7 @@ const ROLLEN_MENUE = [
   { r: 'turbo',       wolf: true },
   { r: 'schlange',    extra: { key: 'aufloesen',         name: 'Auflösen',    min: 3, max: 20, schritt: 1, einheit: ' s' }, wolf: true },
   { r: 'luegner',     wolf: true },
+  { r: 'schlachter',  extra: { key: 'schlachtAnzahl',    name: 'Raten',       min: 1, max: 5, schritt: 1, einheit: '×' }, wolf: true },
 ];
 // Was man im Menü einstellen kann
 const EINSTELLUNGEN_LISTE = [
@@ -1877,6 +1888,7 @@ function starteTreffen(melder, fund) {
           ? `DU hast dich ${v.ort.bei} total komisch benommen! Verdächtig! 🤨`
           : `${v.wer.name} hat sich ${v.ort.bei} total komisch benommen! Verdächtig! 🤨`);
       } else if (v.nase) {
+        s.verraten = true;   // 🔪 (Jetzt weiß jeder: Das ist die Spürnase!)
         teile.push(v.wer.istSpieler && !mp.aktiv
           ? 'Ich hab an DIR geschnuppert: Du riechst nach WOLF! 👃'
           : `Ich hab an ${v.wer.name} geschnuppert: riecht nach WOLF! 👃`);
@@ -1894,6 +1906,7 @@ function starteTreffen(melder, fund) {
       break;
     }
     if (!teile.length && s.rolle === 'ziege') {
+      s.verraten = true;   // 🔪 (Die Ziege verrät sich selbst ...)
       teile.push(zufall(['Hihi, vielleicht war ich\'s ja ... 😏', 'Ich sag nicht, wo ich war! 🙊', 'Määäck ... äh, ich meine: Mäh! 🐑']));
     }
     if (!teile.length) {
@@ -1951,7 +1964,7 @@ function starteTreffen(melder, fund) {
     }
   }
   for (const s of lebende) s.erzaehlt = false;
-  luegeWahl = false;
+  luegeWahl = false; schlachtWahl = null;
 
   // 🤥 Ein Computer-Lügenbaron schwindelt die Herde an
   for (const w of lebende) {
@@ -1961,6 +1974,7 @@ function starteTreffen(melder, fund) {
     const ziel = raecher.length ? zufall(raecher) : zufall(opfer);
     if (ziel) luegen(w, ziel, (w === melder && fund) || anklaeger.some(a => a.verdacht.wer === w));
   }
+  schlachtBotPlanen(treffen);   // 🔪 Rät ein Computer-Schlachter?
   if (mp.rolle === 'host') mpTreffenGestartet(melder, fund);
 }
 
@@ -2077,6 +2091,7 @@ function abstimmen(wahl) {
       else if (r < 0.8) ziel = null;                     // Überspringen
       else ziel = zufall(andere);
     }
+    if (ziel && !ziel.lebt) ziel = null;   // (🔪 Schon gefressen!)
     if (ziel && ((s.sicher && s.sicher.has(ziel)) || ziel.lassoEcht) && !s.istWolf) ziel = null;   // (🤠 Das Lasso hat's gezeigt!)   // ✨ Das ist ein echtes Schaf – das hab ich gesehen!
     stimmen.set(s, ziel);
   }
@@ -2115,6 +2130,7 @@ function kannLasso(s) {
 function lassoWerfen(von) {
   const t = treffen, wer = t.raus;
   von.lassoBenutzt = (von.lassoBenutzt || 0) + 1;
+  von.verraten = true;   // 🔪 (Jetzt weiß jeder: Das ist das Lassoschaf!)
   t.lasso = { von, wer, t0: zeit, wolf: wer.istWolf, ziege: wer.rolle === 'ziege' };
   t.lassoBot = null;
   t.raus = null;   // Keiner fliegt raus!
@@ -2201,6 +2217,210 @@ function zeichneLasso() {
   }
 }
 
+// ===== 🔪 Schlachter =====
+function schlachtUebrig(s) { return (E.schlachtAnzahl ?? 2) - (s.schlachtBenutzt || 0); }
+// Welche Rollen kann man raten? (Nur die, die es in diesem Spiel geben kann)
+function schlachtRollen() {
+  return ['normal', ...SCHAF_ROLLEN, 'ziege'].filter(r => r === 'normal' || (E.anzahl ? (E.anzahl[r] || 0) > 0 : r !== 'ziege' || E.ziege));
+}
+// Läuft gerade die Rate-Show?
+function schlachtLaeuft() {
+  const s = treffen && treffen.schlacht;
+  return !!(s && (zeit - s.t0 < SCHLACHT_DAUER || (mp.rolle !== 'gast' && !s.fertig)));
+}
+// Darfst DU gerade raten?
+function kannSchlachten() {
+  const t = treffen;
+  return !!(t && t.phase === 'waehlen' && !jagdZ && spieler.lebt && spieler.istWolf && spieler.rolle === 'schlachter'
+    && schlachtUebrig(spieler) > 0 && !schlachtLaeuft() && !(zeit - (t.schlachtGesendet ?? -99) < 2) && !(mp.aktiv && mp.gewaehlt));
+}
+// Der Schlachter "von" rät: "wer" ist "rolle" (nur Gastgeber / Einzelspieler)
+function schlachten(von, wer, rolle) {
+  const t = treffen;
+  if (!t || t.phase !== 'waehlen' || schlachtLaeuft() || !von || !von.lebt || !von.istWolf || von.rolle !== 'schlachter' || schlachtUebrig(von) <= 0) return false;
+  if (!wer || wer === von || !wer.lebt || wer.istWolf || !t.lebende.includes(wer) || !schlachtRollen().includes(rolle)) return false;
+  von.schlachtBenutzt = (von.schlachtBenutzt || 0) + 1;
+  const richtig = wer.rolle === rolle;
+  const opfer = richtig ? wer : von;
+  opfer.lebt = false;
+  opfer.erledigt = opfer.gesamt;
+  opfer.aufgaben = [];
+  opfer.aufgabeAktiv = null;
+  if (richtig && opfer.rolle === 'beweiser') {   // 📦 Der Beweiser weiß jetzt, wer der Schlachter ist!
+    opfer.beweisWolf = von;
+    if (opfer.istSpieler) opfer.beweisBereit = true;
+    else if (!opfer.mensch) opfer.beweisFlug = 3 + Math.random() * 6;
+  }
+  if (opfer === spieler) beweisWahl = null;
+  if (mp.stimmen) mp.stimmen.delete(opfer);   // (Gefressene stimmen nicht mehr ab)
+  t.schlachtNr = (t.schlachtNr || 0) + 1;
+  t.schlacht = { von, wer, rolle, richtig, t0: zeit, nr: t.schlachtNr };
+  t.schlachtBot = null;
+  schlachtWahl = null;
+  sound.trommel();
+  if (mp.rolle === 'host') mpTreffenSenden();
+  return true;
+}
+// Was steht nach der Show oben im Treffen?
+function schlachtText(s) {
+  const r = ROLLEN[s.rolle];
+  const name = x => x && x.istSpieler && !mp.aktiv ? 'DU' : (x ? x.name : '?');
+  if (s.richtig) return `🔪 Ein Schlachter hat richtig geraten: ${name(s.wer)} war ${r.emoji} ${r.name} – HAPS! 😱`;
+  return `🔪 ${name(s.von)} hat falsch geraten (${name(s.wer)} ist kein ${r.emoji} ${r.name}) und sich selbst gefressen! 🐺`;
+}
+// Computer-Schlachter überlegen: Wen kenne ich? Wo rate ich?
+function schlachtBotPlanen(t) {
+  if (!t || jagdZ || mp.rolle === 'gast') return;
+  t.schlachtBot = null;
+  const rollen = schlachtRollen();
+  for (const w of mischen(t.lebende.filter(x => x.istWolf && x.rolle === 'schlachter' && !x.istSpieler && !x.mensch && schlachtUebrig(x) > 0))) {
+    const ziele = t.lebende.filter(o => !o.istWolf && o.lebt);
+    const bekannt = ziele.filter(o => o.verraten && rollen.includes(o.rolle));   // Hat sich verraten!
+    let wer = null, rolle = null;
+    if (bekannt.length && Math.random() < 0.8) { wer = zufall(bekannt); rolle = wer.rolle; }
+    else if (ziele.length && Math.random() < SCHLACHT_BOT_RATEN) {   // Einfach mal raten ... (gefährlich!)
+      const petzen = t.anklaeger.filter(a => a.lebt && a.verdacht && a.verdacht.wer.istWolf);   // Am liebsten den, der uns verpetzt
+      wer = petzen.length && Math.random() < 0.6 ? zufall(petzen) : zufall(ziele);
+      rolle = zufall(rollen);
+    }
+    if (wer) { t.schlachtBot = { w, wer, rolle, wann: zeit + 1.5 + Math.random() * 2 }; return; }
+  }
+}
+// Jedes Bild: Computer-Schlachter raten lassen + Show beenden (Gastgeber / Einzelspieler)
+function schlachtUpdate() {
+  const t = treffen;
+  if (!t || zustand !== 'treffen' || mp.rolle === 'gast') return;
+  if (t.schlachtBot && t.phase === 'waehlen' && !schlachtLaeuft() && zeit >= t.schlachtBot.wann) {
+    const b = t.schlachtBot;
+    t.schlachtBot = null;
+    schlachten(b.w, b.wer, b.rolle);
+  }
+  const s = t.schlacht;
+  if (!s || s.fertig || zeit - s.t0 < SCHLACHT_DAUER) return;
+  s.fertig = true;
+  t.grund = schlachtText(s);
+  t.lebende = t.lebende.filter(o => o.lebt);   // Die Karte verschwindet
+  const opfer = s.richtig ? s.wer : s.von;
+  if (!s.richtig && opfer.istSpieler && !mp.aktiv) { beende('schafe', 'Du hast falsch geraten ... und dich selbst gefressen! 🔪😵'); return; }
+  if (!s.richtig && !woelfe.some(w => w.lebt)) { beende('schafe', woelfe.length > 1 ? 'Der letzte Wolf hat falsch geraten und sich selbst gefressen! 🔪' : 'Der Wolf hat falsch geraten und sich selbst gefressen! 🔪'); return; }
+  if (s.richtig && pruefeWolfSieg()) return;
+  const text2 = s.richtig
+    ? (opfer.rolle === 'beweiser' ? '🔪 Der Schlachter hat dich erraten! 👻📦 Nach dem Treffen fliegst du als Geist los!' : '🔪 Der Schlachter hat deine Rolle erraten! 👻 Jetzt bist du ein Geist.')
+    : '🔪 Falsch geraten! Du hast dich selbst gefressen ... 👻 Jetzt bist du ein Geist.';
+  if (opfer === spieler) zeigeNachricht(text2, 4);
+  if (opfer.mensch) mpNachrichtAn(opfer, text2);
+  if (mp.rolle === 'host') { mpTreffenSenden(); mpAbstimmungPruefen(); }
+}
+// Klicks für den Schlachter. true = Klick wurde benutzt
+function schlachtKnoepfe() {
+  return schlachtRollen().map((r, i) => ({ r, x: 185 + (i % 4) * 150, y: 200 + Math.floor(i / 4) * 66, w: 140, h: 56 }));
+}
+function schlachtKlick(p) {
+  if (!kannSchlachten()) { schlachtWahl = null; return false; }
+  if (schlachtWahl && schlachtWahl.wer) {   // Rolle aussuchen
+    const k = schlachtKnoepfe().find(k => imRechteck(p, k));
+    if (k) {
+      const wer = schlachtWahl.wer;
+      schlachtWahl = null;
+      if (mp.rolle === 'gast') { treffen.schlachtGesendet = zeit; mpSende({ t: 'schlacht', z: schafe.indexOf(wer), r: k.r }); sound.trommel(); }
+      else schlachten(spieler, wer, k.r);
+    } else if (!imRechteck(p, SCHLACHT_FENSTER)) schlachtWahl = null;   // Daneben = abbrechen
+    return true;
+  }
+  if (imRechteck(p, SCHLACHT_KNOPF)) { schlachtWahl = schlachtWahl ? null : {}; ton(schlachtWahl ? 520 : 380, 0, 0.08, 'triangle', 0.1); return true; }
+  if (!schlachtWahl) return false;
+  for (const k of kartenRechtecke()) {
+    if (!imRechteck(p, k)) continue;
+    if (k.s.istSpieler || k.s.istWolf || !k.s.lebt || k.s.entlarvt) { ton(200, 0, 0.15, 'square', 0.06); return true; }   // (Nicht dich und keinen Wolf!)
+    schlachtWahl = { wer: k.s };
+    ton(600, 0, 0.08, 'triangle', 0.1);
+    return true;
+  }
+  return true;   // Daneben geklickt: Rate-Modus bleibt an
+}
+// Das Fenster: Welche Rolle hat das Schaf?
+function zeichneSchlachtFenster() {
+  const f = SCHLACHT_FENSTER, wer = schlachtWahl.wer;
+  ctx.fillStyle = 'rgba(0,0,0,0.5)'; ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = '#2b1a2e'; rundesRechteck(f.x, f.y, f.w, f.h, 16); ctx.fill();
+  ctx.strokeStyle = '#ff6b6b'; ctx.lineWidth = 3; ctx.stroke();
+  zeichneSchafKoerper(f.x + 40, f.y + 42, wer.farbe, 1, 0, false, 0.7);
+  text(`🔪 Was ist ${wer.name}?`, W / 2, f.y + 34, 24, '#ffd166');
+  text('Richtig = HAPS, gefressen! · Falsch = du frisst DICH selbst!', W / 2, f.y + 62, 13, '#ffb3b3', 'center', false);
+  for (const k of schlachtKnoepfe()) {
+    const r = ROLLEN[k.r], hover = imRechteck(maus, k);
+    ctx.fillStyle = hover ? '#ffd166' : '#4a2f50';
+    rundesRechteck(k.x, k.y, k.w, k.h, 10); ctx.fill();
+    text(r.emoji, k.x + k.w / 2, k.y + 18, 22, '#fff', 'center', false);
+    text(r.name, k.x + k.w / 2, k.y + 42, 13, hover ? '#2b1a2e' : '#fff', 'center', false);
+  }
+  text('Daneben klicken = doch nicht raten', W / 2, f.y + f.h - 14, 12, '#c9c3ff', 'center', false);
+}
+// Wolfsmaul: zu = 0 (offen) ... 1 (zu)
+function zeichneMaul(cx, cy, b, h, zu) {
+  const off = (1 - zu) * h * 0.55;
+  for (const seite of [-1, 1]) {
+    const y = cy + seite * off;
+    ctx.fillStyle = '#5a5566';
+    ctx.beginPath(); ctx.ellipse(cx, y + seite * h * 0.32, b * 0.55, h * 0.32, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#2a2633'; ctx.lineWidth = 2; ctx.stroke();
+    ctx.fillStyle = '#fff';
+    const n = 6;
+    for (let i = 0; i < n; i++) {
+      const x = cx - b * 0.42 + (i + 0.5) * b * 0.84 / n;
+      ctx.beginPath(); ctx.moveTo(x - b * 0.06, y); ctx.lineTo(x + b * 0.06, y); ctx.lineTo(x, y - seite * 16); ctx.closePath(); ctx.fill();
+    }
+  }
+}
+// Die Rate-Show: Frage → RICHTIG/FALSCH → Maul schnappt zu → Geist
+function zeichneSchlacht() {
+  const t = treffen, s = t.schlacht;
+  if (!s) return;
+  const w = zeit - s.t0;
+  if (w >= SCHLACHT_DAUER) return;
+  const karten = kartenRechtecke();
+  const opfer = s.richtig ? s.wer : s.von;
+  const kw = karten.find(k => k.s === s.wer), ko = opfer && karten.find(k => k.s === opfer);
+  const r = ROLLEN[s.rolle];
+  const zeigen = w >= SCHLACHT_ZEIGEN;
+  if (zeigen && !s.tonGespielt) { s.tonGespielt = true; sound.haps(); if (!s.richtig) sound.traurig(); }
+  // Das Schaf, um das es geht, blinkt
+  if (kw && !zeigen) {
+    ctx.strokeStyle = `rgba(255,209,102,${0.6 + Math.sin(zeit * 12) * 0.4})`; ctx.lineWidth = 5;
+    rundesRechteck(kw.x - 3, kw.y - 3, kw.w + 6, kw.h + 6, 14); ctx.stroke();
+    text(`${r.emoji}?`, kw.x + kw.w / 2, kw.y + kw.h / 2, 40 + Math.sin(zeit * 8) * 4, '#fff', 'center', false);
+  }
+  // Maul schnappt zu
+  if (ko && zeigen) {
+    const p = (w - SCHLACHT_ZEIGEN) / (SCHLACHT_DAUER - SCHLACHT_ZEIGEN);
+    const cx = ko.x + ko.w / 2, cy = ko.y + ko.h / 2;
+    if (p > 0.45) {   // Jetzt ist es ein Geist
+      ctx.fillStyle = 'rgba(20,20,30,0.7)'; rundesRechteck(ko.x, ko.y, ko.w, ko.h, 12); ctx.fill();
+      text('👻', cx, cy - (p - 0.45) * 60, 40, '#fff', 'center', false);
+      for (let i = 0; i < 12; i++) {   // Wolle fliegt!
+        const a = i * 0.52, d = (p - 0.45) * 160;
+        ctx.globalAlpha = Math.max(0, 1 - (p - 0.45) * 1.8);
+        ctx.fillStyle = i % 2 ? '#ffffff' : opfer.farbe;
+        ellipse(cx + Math.cos(a) * d, cy + Math.sin(a) * d * 0.7, 7, 6); ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+    } else {
+      zeichneMaul(cx, cy, Math.min(ko.w, 200), Math.min(ko.h, 130), Math.min(1, p * 3.5));
+    }
+    if (p > 0.25 && p < 0.8) text('HAPS!', cx, ko.y - 4, 22, '#ff4d4d');
+  }
+  // Unten: Was passiert gerade?
+  ctx.fillStyle = 'rgba(20,10,30,0.88)'; rundesRechteck(W / 2 - 330, 426, 660, 84, 14); ctx.fill();
+  ctx.strokeStyle = zeigen ? (s.richtig ? '#ff4d4d' : '#4ade80') : '#ffd166'; ctx.lineWidth = 3; ctx.stroke();
+  const ich = s.von === spieler;
+  const werName = s.wer === spieler && !mp.aktiv ? 'DU' : s.wer.name;
+  const ist = werName === 'DU' ? 'bist' : 'ist';
+  text(`${ich ? '🔪 Du rätst' : '🔪 Ein Schlachter rät'}: ${ist[0].toUpperCase() + ist.slice(1)} ${werName} ${r.emoji} ${r.name}?`, W / 2, 452, 18, '#ffd166', 'center', false);
+  if (!zeigen) text('.'.repeat(1 + Math.floor(w * 3) % 3) + ' 🥁', W / 2, 484, 20, '#fff', 'center', false);
+  else if (s.richtig) text(ich ? 'RICHTIG! HAPS! 😋' : 'RICHTIG! HAPS! 😱', W / 2, 484, 22, '#ff4d4d');
+  else text(`FALSCH! ${ich ? 'Du frisst' : (s.von ? s.von.name + ' frisst' : 'Der Schlachter frisst')} sich selbst! 🐺`.replace('Du frisst sich', 'Du frisst dich'), W / 2, 484, 20, '#4ade80');
+}
+
 function treffenWeiter() {
   const raus = treffen.raus;
   treffen = null;
@@ -2271,9 +2491,11 @@ function luegeKlick(p) {
 
 function klickTreffen(p) {
   if (mp.aktiv) { mpKlickTreffen(p); return; }   // Multiplayer: Stimme an den Gastgeber
+  if (treffen.phase === 'waehlen' && schlachtLaeuft()) return;   // 🔪 Erst die Rate-Show!
   if (treffen.phase === 'waehlen' && !spieler.lebt) {   // Geist: nur zuschauen
     if (imRechteck(p, SKIP_KNOPF)) abstimmen(null);
   } else if (treffen.phase === 'waehlen') {
+    if (schlachtKlick(p)) return;
     if (luegeKlick(p)) return;
     for (const k of kartenRechtecke()) {
       if (!k.s.istSpieler && imRechteck(p, k)) { abstimmen(k.s); return; }
@@ -2376,6 +2598,7 @@ function stabZiele(sch) {
 
 // 🧑‍🌾 Der Schäfer schlägt mit dem Hirtenstab zu!
 function hirtenstab(sch, ziel) {
+  sch.verraten = true;   // 🔪 (Jetzt weiß jeder: Das ist der Schäfer!)
   sch.faehigkeit = sch.istSpieler ? faehigkeitsPause() : sch.mensch ? Math.max(1, Math.round(rollenPause('schaefer') * STUFEN[E.faehigkeitPause].w)) : 30;
   if (sch.istSpieler) zielModus = false;
   sound.bonk();
@@ -5280,18 +5503,25 @@ function zeichneTreffen() {
   }
   if (treffen.phase === 'ergebnis') zeichneLasso();   // 🤠
 
-  if (mp.aktiv && treffen.phase === 'waehlen' && (mp.gewaehlt || !spieler.lebt)) {   // Multiplayer: warten
+  if (treffen.phase === 'waehlen' && schlachtLaeuft()) {
+    zeichneSchlacht();   // 🔪 Die Rate-Show
+  } else if (mp.aktiv && treffen.phase === 'waehlen' && (mp.gewaehlt || !spieler.lebt)) {   // Multiplayer: warten
     const rest = Math.max(0, Math.ceil(60 - (zeit - mp.treffenStart)));
     text(spieler.lebt ? '✅ Du hast abgestimmt! Warte auf die anderen ...' : '👻 Du bist ein Geist und schaust zu.', W / 2, 432, 15, '#c9c3ff', 'center', false);
     text(`⏳ noch ${rest} s · 💬 Redet im Chat (T)!`, W / 2, 470, 14, '#ffd166', 'center', false);
   } else if (treffen.phase === 'waehlen' && !spieler.lebt) {
     text('👻 Du bist ein Geist und darfst nicht abstimmen.', W / 2, 432, 15, '#c9c3ff', 'center', false);
     zeichneKnopf(SKIP_KNOPF, 'Zuschauen ▶', '#c9c3ff');
+  } else if (treffen.phase === 'waehlen' && schlachtWahl && kannSchlachten()) {
+    text(schlachtWahl.wer ? '🔪 Welche Rolle hat es?' : '🔪 Wessen Rolle willst du raten? Klick auf ein Schaf!', W / 2, 432, 16, '#ff6b6b', 'center', false);
+    zeichneKnopf(SCHLACHT_KNOPF, 'Doch nicht ✖', '#ff9a9a');
+    if (schlachtWahl.wer) zeichneSchlachtFenster();
   } else if (treffen.phase === 'waehlen' && luegeWahl && kannLuegen()) {
     text('🤥 Wen willst du anschwärzen? Klick auf ein Schaf!', W / 2, 432, 16, '#ff9ecf', 'center', false);
     zeichneKnopf(LUEGE_KNOPF, 'Doch nicht ✖', '#ff9ecf');
   } else if (treffen.phase === 'waehlen') {
     if (kannLuegen()) zeichneKnopf(LUEGE_KNOPF, '🤥 Lügen!', '#ff9ecf');
+    if (kannSchlachten()) zeichneKnopf(SCHLACHT_KNOPF, `🔪 Rolle raten! (${schlachtUebrig(spieler)}×)`, '#ff9a9a');
     text(mp.aktiv ? `Wähle, wer der Wolf ist! (⏳ ${Math.max(0, Math.ceil(60 - (zeit - mp.treffenStart)))} s · 💬 Chat mit T)` : 'Wähle das Schaf, das du für den Wolf hältst!', W / 2, 432, 15, '#ffd166', 'center', false);
     zeichneKnopf(SKIP_KNOPF, 'Überspringen ⏭', '#c9c3ff');
   } else {
@@ -5617,7 +5847,7 @@ function zeichneRollenMenue() {
   // Rechts unten: Wie geht das auf? + Erklärung der Rolle
   const summe = liste => liste.reduce((a, r) => a + (eigene.anzahl[r] || 0), 0);
   const sr = summe([...SCHAF_ROLLEN, 'ziege']), wr = summe(WOLF_ROLLEN);
-  const y0 = 112 + 5 * ROLLEN_ZEILE + 14;
+  const y0 = 112 + 6 * ROLLEN_ZEILE + 14;   // (unter den 6 Wolf-Rollen)
   ctx.fillStyle = 'rgba(0,0,0,0.25)';
   rundesRechteck(495, y0, 440, 500 - y0, 12); ctx.fill();
   const zeile = (t, y, f) => text(t, 510, y, 13, f, 'left', false);
@@ -6660,6 +6890,8 @@ function mpTreffenSenden() {
       st: treffen.stimmen ? [...treffen.stimmen].map(([w, z]) => [schafe.indexOf(w), z ? schafe.indexOf(z) : -1]) : null,
       raus: treffen.raus ? schafe.indexOf(treffen.raus) : -1, skip: treffen.skip, erg: treffen.ergebnis, start: zeit - mp.treffenStart,
       lg: treffen.luege ? schafe.indexOf(treffen.luege.von) : -1,
+      sl: treffen.schlacht ? [treffen.schlacht.richtig && treffen.schlacht.von !== ich ? -1 : schafe.indexOf(treffen.schlacht.von),   // 🔪 (Wer richtig geraten hat, bleibt geheim!)
+        schafe.indexOf(treffen.schlacht.wer), treffen.schlacht.rolle, treffen.schlacht.richtig ? 1 : 0, zeit - treffen.schlacht.t0, treffen.schlacht.nr] : null,
       ls: treffen.lasso ? [schafe.indexOf(treffen.lasso.von), schafe.indexOf(treffen.lasso.wer), treffen.lasso.wolf ? 1 : 0, treffen.lasso.ziege ? 1 : 0, zeit - treffen.lasso.t0] : null,
     });
   }
@@ -6667,7 +6899,8 @@ function mpTreffenSenden() {
 function mpErgebnis() { mp.ergebnisZeit = zeit; mpTreffenSenden(); }
 function mpKlickTreffen(p) {
   if (treffen.phase === 'waehlen') {
-    if (!spieler.lebt || mp.gewaehlt) return;
+    if (!spieler.lebt || mp.gewaehlt || schlachtLaeuft()) return;
+    if (schlachtKlick(p)) return;
     if (luegeKlick(p)) return;
     let wahl;
     for (const k of kartenRechtecke()) if (!k.s.istSpieler && imRechteck(p, k)) wahl = k.s;
@@ -6682,7 +6915,7 @@ function mpKlickTreffen(p) {
   } else if (mp.rolle === 'host' && imRechteck(p, WEITER_KNOPF)) weiterNachAbstimmung();
 }
 function mpAbstimmungPruefen() {
-  if (!treffen || treffen.phase !== 'waehlen') return;
+  if (!treffen || treffen.phase !== 'waehlen' || schlachtLaeuft()) return;   // (🔪 Erst die Rate-Show)
   const menschen = treffen.lebende.filter(s => s.istSpieler || (s.mensch && mp.andere.has(s.mensch)));
   const alle = menschen.every(s => mp.stimmen.has(s));
   if (alle || zeit - mp.treffenStart > MP_ABSTIMM_ZEIT) abstimmen(null);
@@ -6726,6 +6959,7 @@ function mpVomGast(g, d) {
     case 'grubeWechsel': { const g = KARTE.gruben[d.i]; if (s.inGrube != null && g) { s.inGrube = d.i; s.x = g.x; s.y = g.y; } break; }
     case 'raus': if (s.inGrube != null && KARTE.gruben[d.i]) kletterRaus(s, d.i); break;
     case 'lasso': if (zustand === 'treffen' && kannLasso(s)) lassoWerfen(s); break;   // 🤠
+    case 'schlacht': if (zustand === 'treffen' && treffen && !mp.stimmen.has(s)) schlachten(s, schafe[d.z], String(d.r)); break;   // 🔪 (schlachten prüft alles)
     case 'stimme': if (treffen && treffen.phase === 'waehlen' && s.lebt && !mp.stimmen.has(s)) { mp.stimmen.set(s, d.z >= 0 ? schafe[d.z] : null); mpAbstimmungPruefen(); } break;
   }
 }
@@ -6855,6 +7089,7 @@ function mpVomHost(d) {
     case 'treffen': {
       const neu = !treffen || zustand !== 'treffen';
       const altLasso = treffen && treffen.lasso, altGesendet = treffen && treffen.lassoGesendet;
+      const altSchlacht = !neu && treffen.schlacht, altSchlachtGesendet = !neu ? treffen.schlachtGesendet : undefined;
       const lebende = d.leb.map(i => schafe[i]).filter(Boolean);
       const aussagen = new Map();
       d.leb.forEach((i, k) => { if (schafe[i]) aussagen.set(schafe[i], d.aus[k]); });
@@ -6865,14 +7100,25 @@ function mpVomHost(d) {
         luege: d.lg >= 0 && schafe[d.lg] ? { von: schafe[d.lg], wer: null, satz: '' } : null,   // (Hat schon jemand gelogen?)
         pakete: meinTreffenPaket ? [meinTreffenPaket] : [],   // 📦 (nur deins)
         lassoGesendet: !neu && altGesendet,
+        schlachtGesendet: altSchlachtGesendet,
       };
+      if (d.sl && schafe[d.sl[1]] && ROLLEN[d.sl[2]]) {   // 🔪 Ein Schlachter rät!
+        if (altSchlacht && altSchlacht.nr === d.sl[5]) treffen.schlacht = altSchlacht;
+        else {
+          treffen.schlacht = { von: d.sl[0] >= 0 ? schafe[d.sl[0]] : null, wer: schafe[d.sl[1]], rolle: d.sl[2], richtig: !!d.sl[3], t0: zeit - (d.sl[4] || 0), nr: d.sl[5] };
+          if (treffen.schlacht.von === spieler) { spieler.schlachtBenutzt = (spieler.schlachtBenutzt || 0) + 1; treffen.schlachtGesendet = undefined; }
+          schlachtWahl = null;
+          if (zeit - treffen.schlacht.t0 < SCHLACHT_ZEIGEN) sound.trommel();
+          else treffen.schlacht.tonGespielt = true;
+        }
+      }
       if (d.ls && schafe[d.ls[0]] && schafe[d.ls[1]]) {   // 🤠 Jemand hat das Lasso geworfen!
         treffen.lasso = altLasso || { von: schafe[d.ls[0]], wer: schafe[d.ls[1]], wolf: !!d.ls[2], ziege: !!d.ls[3], t0: zeit - (d.ls[4] || 0) };
         if (!altLasso) { sound.lasso(); if (treffen.lasso.von === spieler) spieler.lassoBenutzt = (spieler.lassoBenutzt || 0) + 1; }
         if (treffen.lasso.wolf) treffen.lasso.wer.entlarvt = true;
       }
       if (neu) {
-        mp.gewaehlt = false; luegeWahl = false;
+        mp.gewaehlt = false; luegeWahl = false; schlachtWahl = null;
         treffenGeschenke(); mp.treffenStart = zeit - (d.start || 0);
         miniSpiel = null; zielModus = false;
         if (zustand !== 'cutscene') zustand = 'treffen';
@@ -7078,7 +7324,7 @@ function schleife(jetzt) {
   letzte = jetzt;
   zeit += dt;
   update(dt);
-  finaleUpdate(dt); musikUpdate(); detektorUpdate(dt); lassoUpdate();
+  finaleUpdate(dt); musikUpdate(); detektorUpdate(dt); lassoUpdate(); schlachtUpdate();
   mpTick(dt);
   zeichne();
   requestAnimationFrame(schleife);
