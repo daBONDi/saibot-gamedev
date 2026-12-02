@@ -84,7 +84,7 @@ const ROLLEN = {
   schlange:    { name: 'Schlangenwolf',     emoji: '🐍', text: 'Die Wolle deiner Opfer löst sich nach ein paar Sekunden auf!' },
   turbo:       { name: 'Turbo-Wolf',        emoji: '⚡', text: 'Du kannst viel öfter fressen als andere Wölfe!' },
   luegner:     { name: 'Lügenbaron',        emoji: '🤥', text: 'Beim Herden-Treffen darfst du LÜGEN: Schwärze ein Schaf an – viele glauben dir!' },
-  schlachter:  { name: 'Schlachter',        emoji: '🔪', text: 'Beim Herden-Treffen darfst du RATEN: Klick ein Schaf an und rate seine Rolle. Richtig? HAPS – gefressen! Falsch? Dann frisst du DICH selbst!' },
+  schlachter:  { name: 'Schlachter',        emoji: '🔪', text: 'Beim Herden-Treffen darfst du RATEN: Klick ein Schaf an und rate seine Rolle. Richtig? HAPS – gefressen! Falsch? Dann frisst du DICH selbst! 1-mal pro Treffen – und für jedes gefressene Schaf 1-mal mehr!' },
   werwolf:     { name: 'Schafs-Werwolf',    emoji: '🌕', text: 'Zähl bis 15, dann fang alle Schafe! In die Gruben kommst du nicht rein.' },
 };
 const SCHAF_ROLLEN = ['spuernase', 'flitzer', 'beschuetzer', 'bastler', 'angsthase', 'schaefer', 'maehneur', 'beweiser', 'lasso'];
@@ -162,7 +162,6 @@ const STANDARD = {
   sabotagePause: SABOTAGE_PAUSE,
   maehneurZeit: MAEHNEUR_ZEIT,
   lassoAnzahl: 1,     // 🤠 So oft darf das Lassoschaf pro Spiel
-  schlachtAnzahl: 2,  // 🔪 So oft darf der Schlachter pro Spiel raten
   pause_spuernase: 30, pause_beschuetzer: 30, pause_bastler: 40, pause_schaefer: 30, pause_ziege: 25,
 };
 // 🎭 Eigenes Spiel: So viele gibt es von jeder Rolle (Idee von Tobias)
@@ -188,7 +187,7 @@ const ROLLEN_MENUE = [
   { r: 'turbo',       wolf: true },
   { r: 'schlange',    extra: { key: 'aufloesen',         name: 'Auflösen',    min: 3, max: 20, schritt: 1, einheit: ' s' }, wolf: true },
   { r: 'luegner',     wolf: true },
-  { r: 'schlachter',  extra: { key: 'schlachtAnzahl',    name: 'Raten',       min: 1, max: 5, schritt: 1, einheit: '×' }, wolf: true },
+  { r: 'schlachter',  wolf: true },
 ];
 // Was man im Menü einstellen kann
 const EINSTELLUNGEN_LISTE = [
@@ -1430,6 +1429,7 @@ function fressen(opfer, w) {
   opfer.aufgabeAktiv = null;
   w.jagt = null; w.ziel = null;
   const turbo = w.rolle === 'turbo' ? 0.6 : 1;
+  w.kills = (w.kills || 0) + 1;   // 🔪 (Der Schlachter darf dann öfter raten)
   w.cooldown = (w.istSpieler ? SPIELER_WOLF_PAUSE : WOLF_PAUSE + Math.random() * 8) * turbo * STUFEN[E.fressPause].w;
 
   const ort = naechsterOrt(opfer);
@@ -2219,7 +2219,15 @@ function zeichneLasso() {
 }
 
 // ===== 🔪 Schlachter =====
-function schlachtUebrig(s) { return (E.schlachtAnzahl ?? 2) - (s.schlachtBenutzt || 0); }
+// Wie oft darf s bei DIESEM Treffen noch raten? (Idee von Tobias: unendlich oft im Spiel,
+// aber pro Treffen nur 1-mal – und für jedes gefressene Schaf 1-mal mehr: 1 Kill = 2-mal)
+function schlachtProTreffen(s) { return 1 + (s.kills || 0); }
+function schlachtUebrig(s) {
+  const t = treffen;
+  if (!t) return 0;
+  if (mp.rolle === 'gast' && s === spieler) return t.schlachtRest ?? 1;   // (Das weiß der Gastgeber)
+  return schlachtProTreffen(s) - ((t.geraten && t.geraten.get(s)) || 0);
+}
 // Welche Rollen kann man raten? (Nur die, die es in diesem Spiel geben kann)
 function schlachtRollen() {
   return ['normal', ...SCHAF_ROLLEN, 'ziege'].filter(r => r === 'normal' || (E.anzahl ? (E.anzahl[r] || 0) > 0 : r !== 'ziege' || E.ziege));
@@ -2240,7 +2248,8 @@ function schlachten(von, wer, rolle) {
   const t = treffen;
   if (!t || t.phase !== 'waehlen' || schlachtLaeuft() || !von || !von.lebt || !von.istWolf || von.rolle !== 'schlachter' || schlachtUebrig(von) <= 0) return false;
   if (!wer || wer === von || !wer.lebt || wer.istWolf || !t.lebende.includes(wer) || !schlachtRollen().includes(rolle)) return false;
-  von.schlachtBenutzt = (von.schlachtBenutzt || 0) + 1;
+  if (!t.geraten) t.geraten = new Map();
+  t.geraten.set(von, (t.geraten.get(von) || 0) + 1);
   const richtig = wer.rolle === rolle;
   const opfer = richtig ? wer : von;
   opfer.lebt = false;
@@ -2310,6 +2319,7 @@ function schlachtUpdate() {
     : '🔪 Falsch geraten! Du hast dich selbst gefressen ... 👻 Jetzt bist du ein Geist.';
   if (opfer === spieler) zeigeNachricht(text2, 4);
   if (opfer.mensch) mpNachrichtAn(opfer, text2);
+  schlachtBotPlanen(t);   // Darf ein Computer-Schlachter nochmal?
   if (mp.rolle === 'host') { mpTreffenSenden(); mpAbstimmungPruefen(); }
 }
 // Klicks für den Schlachter. true = Klick wurde benutzt
@@ -6891,6 +6901,7 @@ function mpTreffenSenden() {
       st: treffen.stimmen ? [...treffen.stimmen].map(([w, z]) => [schafe.indexOf(w), z ? schafe.indexOf(z) : -1]) : null,
       raus: treffen.raus ? schafe.indexOf(treffen.raus) : -1, skip: treffen.skip, erg: treffen.ergebnis, start: zeit - mp.treffenStart,
       lg: treffen.luege ? schafe.indexOf(treffen.luege.von) : -1,
+      sr: ich.rolle === 'schlachter' ? schlachtUebrig(ich) : 0,   // 🔪 So oft darfst du noch raten
       sl: treffen.schlacht ? [treffen.schlacht.richtig && treffen.schlacht.von !== ich ? -1 : schafe.indexOf(treffen.schlacht.von),   // 🔪 (Wer richtig geraten hat, bleibt geheim!)
         schafe.indexOf(treffen.schlacht.wer), treffen.schlacht.rolle, treffen.schlacht.richtig ? 1 : 0, zeit - treffen.schlacht.t0, treffen.schlacht.nr] : null,
       ls: treffen.lasso ? [schafe.indexOf(treffen.lasso.von), schafe.indexOf(treffen.lasso.wer), treffen.lasso.wolf ? 1 : 0, treffen.lasso.ziege ? 1 : 0, zeit - treffen.lasso.t0] : null,
@@ -7102,12 +7113,13 @@ function mpVomHost(d) {
         pakete: meinTreffenPaket ? [meinTreffenPaket] : [],   // 📦 (nur deins)
         lassoGesendet: !neu && altGesendet,
         schlachtGesendet: altSchlachtGesendet,
+        schlachtRest: Number(d.sr) || 0,
       };
       if (d.sl && schafe[d.sl[1]] && ROLLEN[d.sl[2]]) {   // 🔪 Ein Schlachter rät!
         if (altSchlacht && altSchlacht.nr === d.sl[5]) treffen.schlacht = altSchlacht;
         else {
           treffen.schlacht = { von: d.sl[0] >= 0 ? schafe[d.sl[0]] : null, wer: schafe[d.sl[1]], rolle: d.sl[2], richtig: !!d.sl[3], t0: zeit - (d.sl[4] || 0), nr: d.sl[5] };
-          if (treffen.schlacht.von === spieler) { spieler.schlachtBenutzt = (spieler.schlachtBenutzt || 0) + 1; treffen.schlachtGesendet = undefined; }
+          if (treffen.schlacht.von === spieler) treffen.schlachtGesendet = undefined;
           schlachtWahl = null;
           if (zeit - treffen.schlacht.t0 < SCHLACHT_ZEIGEN) sound.trommel();
           else treffen.schlacht.tonGespielt = true;
