@@ -994,14 +994,19 @@ function snsQ() {   // Spieler-Gestaltwandler drückt Q
   if (mp.rolle === 'gast') { mpSende({ t: 'snsWandeln' }); spieler.snsPause = SNS_Q_PAUSE; return; }
   snsWandeln(spieler);
 }
+const SNS_VERWANDLUNG = 20;   // 🎭 So lange hält eine Verwandlung im SNS-Match (dann PUFF!)
 const SNS_GLOCKE_PAUSE = 25;   // 🔔 Im SNS-Match darf man die Glocke so lange nach einem Treffen wieder läuten
 let snsGlockeT = 0;
 // 🎭 SNS-Match: Ist das hier erlaubt? (Nur fressen, wen du gerade spielst!)
 const snsMatch = () => !!(E.sns && !jagdZ);
 const snsDarfFressen = (w, o) => !snsMatch() || !!(w.verkleidet && w.verkleidet.als === o);
-function snsVorbereiten() {   // Alle Wölfe sind Gestaltwandler, kein Bastler (keine Sabotage!)
+function snsVorbereiten() {   // Alle Wölfe sind Gestaltwandler – und ALLE Schafe sind Mäh-negeure 🪛
   for (const w of woelfe) w.rolle = 'verkleider';
-  for (const x of schafe) if (x.rolle === 'bastler') x.rolle = 'normal';
+  for (const x of schafe) {
+    if (x.istWolf) continue;
+    x.rolle = 'maehneur';
+    if (!x.gesamt) { x.aufgaben = mischen([0, 1, 2, 3, 4, 5]).slice(0, 5); x.alleAufgaben = [...x.aufgaben]; x.gesamt = 5; x.erledigt = 0; }   // (Ziege/Geier hatten keine Aufgaben)
+  }
   sabotage = null; sabotagePause = 1e9; snsGlockeT = 0;
 }
 function snsMatchUpdate(dt) {   // 🔔 Glocke wieder frei? (Gastgeber / Einzelspieler)
@@ -1012,12 +1017,12 @@ function snsMatchUpdate(dt) {   // 🔔 Glocke wieder frei? (Gastgeber / Einzels
 function snsHinweis() {   // Oben in der Mitte: Wen darfst du gerade fressen?
   if (!snsMatch() || zustand !== 'spiel' || !spielerIstWolf || !spieler.lebt || miniSpiel) return;
   const v = spieler.verkleidet && spieler.verkleidet.als.lebt ? spieler.verkleidet.als : null;
-  const t = v ? `🎭 Du bist ${v.name} – nur ${v.name} kannst du fressen!` : '🎭 Drück Q und verwandle dich – dann kannst du das Schaf fressen!';
+  const t = v ? `🎭 Du bist ${v.name} (noch ${Math.max(0, Math.ceil(spieler.verkleidet.t))} s) – nur ${v.name} kannst du fressen!` : '🎭 Drück Q und verwandle dich – dann kannst du das Schaf fressen!';
   ctx.fillStyle = 'rgba(40,10,50,0.85)'; rundesRechteck(W / 2 - 230, 60, 460, 30, 10); ctx.fill();
   text(t, W / 2, 75, 14, v ? '#ffb3e6' : '#ffd166', 'center', false);
 }
 function starteSNS() {
-  E = { ...STANDARD, sns: true, verkleidung: 9999 };   // (Die Verwandlung hält, bis du dich neu verwandelst)
+  E = { ...STANDARD, sns: true, verkleidung: SNS_VERWANDLUNG };   // (Gedrosselt: Die Verwandlung hält nur kurz!)
   try { localStorage.setItem('schafspelz-karte', String(kartenNr)); } catch (e) { /* egal */ }
   neuesSpiel();
 }
@@ -1459,8 +1464,8 @@ function bewegeBot(s, dt) {
     s.ziel = { x: o.x + (Math.random() - 0.5) * 60, y: o.y + (Math.random() - 0.5) * 40, ort: ortNr };
     // 🪛 Mäh-negeur: Ist der Weg durch die Gruben kürzer? Dann ab in den Schacht!
     if (s.rolle === 'maehneur' && !s.istWolf && maehneurWarte(s) <= 0 && Math.random() < 0.7) {
-      const von = naechsteGrube(s, 260), nach = naechsteGrube(s.ziel, 400);
-      if (von !== null && nach !== null && von !== nach && dist(s, KARTE.gruben[von]) + dist(KARTE.gruben[nach], s.ziel) + 250 < dist(s, s.ziel))
+      const von = naechsteGrube(s, E.sns ? 500 : 260), nach = naechsteGrube(s.ziel, 400);
+      if (von !== null && nach !== null && von !== nach && (E.sns ? Math.random() < 0.4 : dist(s, KARTE.gruben[von]) + dist(KARTE.gruben[nach], s.ziel) + 250 < dist(s, s.ziel)))   // (🎭 SNS: Alle sind Mäh-negeure – sie springen viel öfter, auch zum Verstecken!)
         s.grubenPlan = { phase: 'hin', von, nach, ziel: s.ziel };
     }
   }
