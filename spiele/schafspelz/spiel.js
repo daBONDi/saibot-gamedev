@@ -2861,7 +2861,13 @@ function updateCutscene(dt) {
       if (ab(2.2)) fressTon.sprung();
       for (const z of [2.9, 3.15]) if (ab(z)) fressTon.mampf();
     }
-    if (FRESS_AUFPRALL[v] !== undefined && ab(FRESS_AUFPRALL[v])) { fressTon.krunsch(); sound.haps(); }   // 💥
+    if (v === 'pistole') {
+      if (ab(0.55)) fressTon.knurren();
+      if (ab(PISTOLE_UMHAUEN)) fressTon.umhauen();
+      if (ab(1.9)) fressTon.klick();
+      if (ab(3.0)) fressTon.puh();
+    }
+    if (FRESS_AUFPRALL[v] !== undefined && ab(FRESS_AUFPRALL[v])) { if (v === 'pistole') fressTon.peng(); else { fressTon.krunsch(); sound.haps(); } }   // 💥
     if (ab(3.7)) sound.huuu();
     if (c.t > 8) endeCutscene();
     return;
@@ -3010,16 +3016,17 @@ function zeichneHirtenCutscene() {
 }
 
 // ===== 🎬 Fress-Cutscene: Der Wolf erwischt dich auf dumme Art! =====
-const FRESS_ARTEN = ['banane', 'niesen', 'kitzeln', 'klavier', 'moebel', 'riesenmaul', 'nacht'];
+const FRESS_ARTEN = ['banane', 'niesen', 'kitzeln', 'klavier', 'moebel', 'riesenmaul', 'nacht', 'pistole'];
 // 😈 Die BRUTALEN (Wunsch von Tobias) kommen öfter dran als die lustigen
-const FRESS_BRUTAL = ['riesenmaul', 'nacht'];
+const FRESS_BRUTAL = ['riesenmaul', 'nacht', 'pistole'];   // 🔫 Pistole: Idee von Tobias
 const FRESS_BRUTAL_CHANCE = 0.6;
 function fressArtWaehlen() {
   return Math.random() < FRESS_BRUTAL_CHANCE ? zufall(FRESS_BRUTAL) : zufall(FRESS_ARTEN.filter(a => !FRESS_BRUTAL.includes(a)));
 }
 // 💥 Wann kracht es? Dann wackelt der Bildschirm, es blitzt rot und es KNIRSCHT
-const FRESS_AUFPRALL = { niesen: 1.3, kitzeln: 3.0, klavier: 2.3, moebel: 1.65, riesenmaul: 2.4, nacht: 2.4 };
-const FRESS_WOLLE = ['klavier', 'moebel', 'riesenmaul', 'nacht'];   // Hier explodiert die Wolle
+const FRESS_AUFPRALL = { niesen: 1.3, kitzeln: 3.0, klavier: 2.3, moebel: 1.65, riesenmaul: 2.4, nacht: 2.4, pistole: 2.5 };
+const PISTOLE_UMHAUEN = 1.1;   // 🔫 Da rennt dich der Wolf um
+const FRESS_WOLLE = ['klavier', 'moebel', 'riesenmaul', 'nacht', 'pistole'];   // Hier explodiert die Wolle
 // Die Rote-Augen-Paare im Dunkeln (Zeit, x, y)
 const NACHT_AUGEN = [[0.6, 180, 330], [0.9, 820, 300], [1.2, 330, 440], [1.45, 760, 460], [1.7, 120, 470]];
 const fressTon = {
@@ -3030,6 +3037,10 @@ const fressTon = {
   ratsch() { rauschen(0.35, 700, 5000, 0.5); },
   herz() { ton(58, 0, 0.13, 'sine', 0.35); ton(52, 0.17, 0.13, 'sine', 0.25); },
   sprung() { rauschen(0.3, 400, 2500, 0.4); ton(300, 0, 0.3, 'sawtooth', 0.12, 900); },
+  peng() { rauschen(0.6, 2500, 120, 1); ton(160, 0, 0.35, 'square', 0.3, 35); ton(60, 0.02, 0.5, 'sine', 0.35, 30); },
+  klick() { ton(2200, 0, 0.03, 'square', 0.12); ton(1500, 0.09, 0.04, 'square', 0.12); },
+  umhauen() { ton(110, 0, 0.3, 'square', 0.25, 40); rauschen(0.25, 1500, 300, 0.5); },
+  puh() { rauschen(0.5, 600, 300, 0.25); },
 };
 const FRESS_TITEL = {
   banane:  'Auf der Banane ausgerutscht! 🍌',
@@ -3039,6 +3050,7 @@ const FRESS_TITEL = {
   moebel:  'Von Möbeln zerquetscht! 🛋️',
   riesenmaul: 'Mit Haut und Wolle verschlungen! 🦷',
   nacht:   'Aus dem Dunkeln geschnappt! 👀',
+  pistole: 'Umgehauen und abgeknallt! 🔫',
 };
 
 // 🛋️ Möbel-Regen: Was runterfällt, wann und wohin (der Reihe nach von unten nach oben)
@@ -3131,6 +3143,78 @@ function zeichneNachtSzene(t, SX, SY, w) {
 }
 const GR_NACHT = 2;
 
+// ===== 🔫 Pistole (Idee von Tobias): Der Wolf rennt dich um – und dann: PENG! =====
+function pistoleWolfX(t, SX) {
+  if (t < 0.5) return 130 + t / 0.5 * 60;                                     // schleicht ...
+  if (t < PISTOLE_UMHAUEN) return 190 + (t - 0.5) / (PISTOLE_UMHAUEN - 0.5) * (SX - 110 - 190);   // ... und RENNT los!
+  return SX - 110 - Math.min(1, (t - PISTOLE_UMHAUEN) / 0.3) * 20;            // prallt ein bisschen zurück
+}
+function zeichnePistoleSchaf(t, SX, SY, farbe) {
+  const GR = 1.6;
+  if (t < PISTOLE_UMHAUEN) {
+    zeichneSchafKoerper(SX, SY, farbe, -1, 0, false, GR, false, spieler.outfit);
+    if (t > 0.55) text('❗', SX - 20, SY - 80, 34, '#fff', 'center', false);
+    return;
+  }
+  // Umgehauen! Du fliegst ein Stück und landest auf dem Rücken
+  const k = Math.min(1, (t - PISTOLE_UMHAUEN) / 0.35);
+  const x = SX + k * 60, y = SY + 10 - Math.sin(k * Math.PI) * 70;
+  ctx.save(); ctx.translate(x, y); ctx.rotate(k * Math.PI);
+  const zappeln = t < 2.5 ? Math.sin(t * 30) * 0.6 : 0;   // Zappelt noch ...
+  zeichneSchafKoerper(0, 0, farbe, -1, t * 20 * (t < 2.5 ? 1 : 0), t < 2.5, GR, false, spieler.outfit);
+  ctx.restore();
+  if (k >= 1 && t < 2.5) {   // 💫 Sterne drehen sich über dir
+    for (let i = 0; i < 3; i++) {
+      const a = t * 5 + i * 2.1;
+      text('⭐', x + Math.cos(a) * 40, y - 45 + Math.sin(a) * 10, 18, '#fff', 'center', false);
+    }
+    if (zappeln > 0.3) text('Uff!', x + 50, y - 70, 20, '#fff');
+  }
+  if (t >= 2.5) text('😵', x - 35, y - 5, 30, '#fff', 'center', false);   // X-Augen
+  if (t >= PISTOLE_UMHAUEN && t < PISTOLE_UMHAUEN + 0.5) text('BUMM!', SX - 40, SY - 140, 52 * Math.min(1.2, (t - PISTOLE_UMHAUEN) * 8), '#ffd166');
+}
+// Comic-Pistole (zeigt nach rechts, Griff unten)
+function zeichnePistole(x, y, winkel) {
+  ctx.save(); ctx.translate(x, y); ctx.rotate(winkel);
+  ctx.fillStyle = '#2b2b33'; rundesRechteck(-6, -9, 46, 13, 3); ctx.fill();          // Lauf
+  ctx.fillStyle = '#44444f'; ctx.fillRect(-6, -9, 46, 4);                              // Glanz
+  ctx.fillStyle = '#5a3a22'; ctx.beginPath(); ctx.moveTo(-4, 2); ctx.lineTo(10, 2); ctx.lineTo(6, 22); ctx.lineTo(-8, 22); ctx.closePath(); ctx.fill();   // Griff
+  ctx.strokeStyle = '#2b2b33'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(17, 6, 6, 0, Math.PI); ctx.stroke();   // Abzug-Bügel
+  ctx.fillStyle = '#111'; ctx.fillRect(38, -6, 3, 6);                                  // Mündung
+  ctx.restore();
+}
+function zeichnePistoleSzene(t, wx, wy, SX, SY) {
+  if (t < 1.4) return;
+  // Pistole raus ... zielen ... PENG!
+  const hoch = Math.min(1, (t - 1.4) / 0.4);
+  const rueckstoss = t > 2.5 && t < 2.8 ? Math.sin((t - 2.5) / 0.3 * Math.PI) * 0.6 : 0;
+  const px = wx + 48, py = wy - 10 - hoch * 12;
+  const winkel = (1 - hoch) * 1.2 + 0.25 - rueckstoss;
+  zeichnePistole(px, py, winkel);
+  const mx = px + Math.cos(winkel) * 42, my = py + Math.sin(winkel) * 42;   // Mündung
+  if (t > 1.5 && t < 2.5) text('Hehe ... 😈', wx, wy - 110, 22, '#fff');
+  if (t > 1.9 && t < 2.3) text('*klick*', px + 30, py - 30, 18, '#c9c3ff', 'center', false);
+  if (t >= 2.5 && t < 2.65) {   // Mündungsfeuer!
+    const g = 1 + (t - 2.5) * 6;
+    ctx.fillStyle = '#ffd166';
+    ctx.beginPath();
+    for (let i = 0; i < 16; i++) { const a = winkel + i * Math.PI / 8, r = (i % 2 ? 12 : 34) * g; ctx.lineTo(mx + Math.cos(a) * r, my + Math.sin(a) * r); }
+    ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#fff'; ellipse(mx, my, 9 * g, 9 * g); ctx.fill();
+  }
+  if (t >= 2.5 && t < 3.2) text('PENG!!!', (mx + SX) / 2 + 40, SY - 190, 80 * Math.min(1.2, (t - 2.5) * 8), '#ff3030');
+  if (t >= 2.6 && t < 4.6) {   // Rauch aus dem Lauf (ab 3.0 pustet er ihn weg)
+    for (let i = 0; i < 6; i++) {
+      const k = ((t - 2.6) * 0.8 + i * 0.17) % 1;
+      const weg = t > 3.0 ? (t - 3.0) * 40 : 0;
+      ctx.globalAlpha = (1 - k) * 0.6 * Math.max(0, 1 - (t - 3.8));
+      ctx.fillStyle = '#bbbbbb'; ellipse(mx + Math.sin(k * 6 + i) * 6 + weg * k, my - k * 60, 6 + k * 10, 6 + k * 10); ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+  }
+  if (t > 3.0 && t < 3.6) text('*puh*', mx + 20, my - 40, 18, '#fff', 'center', false);
+}
+
 function zeichneFressCutscene() {
   const c = cutscene, t = c.t, w = c.wolf, v = c.variante;
   // Himmel und Wiese
@@ -3146,7 +3230,8 @@ function zeichneFressCutscene() {
   const farbe = spieler.farbe;
   // 💥 Beim Aufprall wackelt alles!
   const seitAufprall = FRESS_AUFPRALL[v] !== undefined ? t - FRESS_AUFPRALL[v] : -1;
-  const wackeln = seitAufprall >= 0 && seitAufprall < 0.7 ? (1 - seitAufprall / 0.7) * 20 : 0;
+  let wackeln = seitAufprall >= 0 && seitAufprall < 0.7 ? (1 - seitAufprall / 0.7) * 20 : 0;
+  if (v === 'pistole' && t >= PISTOLE_UMHAUEN && t < PISTOLE_UMHAUEN + 0.4) wackeln = (1 - (t - PISTOLE_UMHAUEN) / 0.4) * 12;   // BUMM!
   ctx.save();
   if (wackeln) ctx.translate(Math.sin(t * 93) * wackeln, Math.cos(t * 71) * wackeln);
   if (v === 'riesenmaul' && t > 1.3) {   // Der Himmel wird blutrot ... äh, dunkelrot
@@ -3154,8 +3239,8 @@ function zeichneFressCutscene() {
   }
 
   // Der Wolf schleicht heran
-  const wx = 130 + Math.min(1, t / 0.9) * (v === 'kitzeln' ? 330 : 250), wy = SY;
-  const wolfLaeuft = t < 0.9;
+  const wx = v === 'pistole' ? pistoleWolfX(t, SX) : 130 + Math.min(1, t / 0.9) * (v === 'kitzeln' ? 330 : 250), wy = SY;
+  const wolfLaeuft = v === 'pistole' ? t < PISTOLE_UMHAUEN : t < 0.9;
 
   // ----- Du (das Schaf) -----
   let schafWeg = false;   // Ist das Schaf schon weg?
@@ -3290,6 +3375,8 @@ function zeichneFressCutscene() {
       if (t > 1.4) text('😱', SX - 30, SY - 80, 34, '#fff', 'center', false);
       if (t > 1.8) text('NEEEIN!', SX + 50, SY - 125, 28, '#fff');
     } else schafWeg = true;
+  } else if (v === 'pistole') {
+    zeichnePistoleSchaf(t, SX, SY, farbe);
   } else if (v === 'nacht') {
     if (t < 2.4) {
       const zittern = t > 1.0 ? Math.sin(t * 50) * (1 + (t - 1) * 2) : 0;
@@ -3333,6 +3420,7 @@ function zeichneFressCutscene() {
   }
   if (v !== 'nacht' && v !== 'riesenmaul') text(`${w.name} 🐺`, wx, wy - 75, 18, '#ff6b6b');
   if (v === 'riesenmaul') zeichneRiesenmaulSzene(t, SX, SY);
+  if (v === 'pistole') zeichnePistoleSzene(t, wx, wy, SX, SY);
   if (v === 'nacht') zeichneNachtSzene(t, SX, SY, w);
   // Was der Wolf sagt oder macht
   if (v === 'banane' && t > 0.5 && t < 1.5) text('Hehe ... 😏', wx, wy - 105, 22, '#fff');
@@ -3359,6 +3447,7 @@ function zeichneFressCutscene() {
   }
   if (t > 3.5 && v === 'riesenmaul') text('BUÄRKS! 🤢 Lecker!', wx + 20, wy - 125, 26, '#9be89b');
   else if (t > 3.5 && v === 'nacht') text('Lecker ... 😈', SX - 60, SY - 110, 24, '#fff');
+  else if (t > 3.5 && v === 'pistole') text('Erledigt. 😎', wx, wy - 105, 24, '#fff');
   else if (t > 3.5) text(v === 'klavier' ? 'Ups! 🤭' : 'Hihi! 😋', wx, wy - 105, 24, '#fff');
 
   // ----- Du wirst ein Geist und schwebst nach oben -----
