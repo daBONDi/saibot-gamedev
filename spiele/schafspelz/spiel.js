@@ -3215,16 +3215,37 @@ function zeichnePistoleSzene(t, wx, wy, SX, SY) {
   if (t > 3.0 && t < 3.6) text('*puh*', mx + 20, my - 40, 18, '#fff', 'center', false);
 }
 
+// 🟥 Fress-Hintergrund (Wunsch von Tobias, wie bei Among Us): Alles schwarz, in der Mitte ein roter Streifen.
+// Der Streifen geht am Anfang von der Mitte aus auf. Danach wird nur noch IM Streifen gezeichnet (clip).
+const FRESS_BAND = { oben: 150, unten: 562 };
+function zeichneFressBand(t) {
+  ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
+  const mitte = (FRESS_BAND.oben + FRESS_BAND.unten) / 2, halb = (FRESS_BAND.unten - FRESS_BAND.oben) / 2;
+  const auf = Math.min(1, t / 0.25), k = 1 - Math.pow(1 - auf, 3);   // Schnell auf, dann sanft
+  const o = mitte - halb * k, u = mitte + halb * k;
+  // Roter Verlauf (oben und unten dunkler)
+  const g = ctx.createLinearGradient(0, o, 0, u);
+  g.addColorStop(0, '#3d0508'); g.addColorStop(0.35, '#a3161c'); g.addColorStop(0.65, '#a3161c'); g.addColorStop(1, '#3d0508');
+  ctx.fillStyle = g; ctx.fillRect(0, o, W, u - o);
+  ctx.save();
+  ctx.beginPath(); ctx.rect(0, o, W, u - o); ctx.clip();
+  // Schräge helle Streifen, die langsam nach links ziehen
+  ctx.fillStyle = 'rgba(255,90,70,0.13)';
+  const verschub = (t * 60) % 120;
+  for (let x = -200 - verschub; x < W + 200; x += 120) {
+    ctx.beginPath(); ctx.moveTo(x, u); ctx.lineTo(x + 50, u); ctx.lineTo(x + 50 + 160, o); ctx.lineTo(x + 160, o); ctx.closePath(); ctx.fill();
+  }
+  // Boden: ein dunkler Streifen zum Draufstehen
+  ctx.fillStyle = 'rgba(0,0,0,0.3)'; ctx.fillRect(0, 528, W, 40);
+  ctx.fillStyle = 'rgba(255,120,100,0.25)'; ctx.fillRect(0, 528, W, 2);
+  // Ränder vom Streifen
+  ctx.fillStyle = '#ff4d4d'; ctx.fillRect(0, o, W, 3); ctx.fillRect(0, u - 3, W, 3);
+  // (Clip bleibt an – wird am Ende von zeichneFressCutscene wieder aufgehoben)
+}
+
 function zeichneFressCutscene() {
   const c = cutscene, t = c.t, w = c.wolf, v = c.variante;
-  // Himmel und Wiese
-  const himmel = KARTE.himmel || ['#3b2a6b', '#ff9a62'];
-  const g = ctx.createLinearGradient(0, 0, 0, 380);
-  g.addColorStop(0, himmel[0]); g.addColorStop(1, himmel[1]);
-  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
-  ctx.fillStyle = 'rgba(255,220,120,0.8)'; ellipse(820, 120, 45, 45); ctx.fill();
-  ctx.fillStyle = KARTE.boden;
-  ctx.beginPath(); ctx.moveTo(0, 380); ctx.quadraticCurveTo(480, 330, 960, 370); ctx.lineTo(960, 600); ctx.lineTo(0, 600); ctx.fill();
+  zeichneFressBand(t);   // 🟥 Fester Hintergrund wie bei Among Us – alles passiert im roten Streifen
 
   const SX = 580, SY = 500, GR = 1.6;   // Wo du stehst und wie groß
   const farbe = spieler.farbe;
@@ -3463,6 +3484,7 @@ function zeichneFressCutscene() {
   }
 
   ctx.restore();   // (Wackeln vorbei)
+  ctx.restore();   // (Streifen-Rand vorbei)
   if (seitAufprall >= 0 && seitAufprall < 0.4) {   // 🔴 Roter Blitz!
     ctx.fillStyle = `rgba(255,0,0,${0.55 * (1 - seitAufprall / 0.4)})`; ctx.fillRect(0, 0, W, H);
   }
