@@ -30,7 +30,21 @@
 // "waende" sind Rechtecke, durch die keiner durchlaufen kann: { x, y, b (Breite), h (Höhe) }.
 //   Damit baut man Räume und Gänge! (Die Computer-Schafe finden den Weg dann selbst.)
 //
-// Die Welt ist 1800 breit und 1300 hoch.
+// Die Welt ist 1800 breit und 1300 hoch – außer die Karte sagt mit "breite" und "hoehe" etwas anderes!
+// "wandStil: 'burg'" = Steinmauern mit Zinnen (sonst Raumschiff-Wände).
+// "boeden" = andersfarbige Bodenstücke (Rasen im Burghof usw.): { x, y, b, h, f }.
+// Mehr als 6 Orte gehen auch – jedes Schaf bekommt trotzdem nur 5 Aufgaben.
+
+// 🧱 Eine lange Mauer mit Toren (Lücken). senkrecht = von oben nach unten.
+function mauerMitToren(senkrecht, pos, dicke, von, bis, tore) {
+  const teile = [];
+  let start = von;
+  for (const [a, b] of [...tore, [bis, bis]]) {
+    if (a > start) teile.push(senkrecht ? { x: pos, y: start, b: dicke, h: a - start } : { x: start, y: pos, b: a - start, h: dicke });
+    start = b;
+  }
+  return teile;
+}
 
 const KARTEN = [
   {
@@ -137,6 +151,48 @@ const KARTEN = [
       { name: 'Tempel',       bei: 'beim Tempel',           x: 320,  y: 1080, aufgabe: 'Wolle abgeben',      labelY: -260, spiel: 'wolle',  bild: 'tempel' },
       { name: 'Dschungelgarten', bei: 'im Dschungelgarten', x: 900,  y: 1110, aufgabe: 'Blumen gießen',      labelY: -145, spiel: 'blumen', bild: 'wiese' },
       { name: 'Hängebrücke',  bei: 'bei der Hängebrücke',   x: 1480, y: 1070, aufgabe: 'Brücke reparieren',  labelY: -210, spiel: 'zaun',   bild: 'bruecke' },
+    ],
+  },
+  {
+    // 🏰 Die riesige Schafsburg: 9 Bereiche, Steinmauern mit Toren, rundherum der Burggraben
+    name: 'Schafsburg', himmel: ['#1c1f3a', '#c77dff'], emoji: '🏰', rauswurf: 'katapult',
+    boden: '#8f897c', weg: '#a39b8a', platz: '#b8ad94', rand: 'meer', deko: 'burg', wandStil: 'burg',
+    breite: 2700, hoehe: 2000,
+    treffpunkt: { x: 1350, y: 1010 },
+    laterne: { x: 1690, y: 820 },
+    gatter: { x: 95, y: 1190 },
+    boeden: [
+      { x: 885, y: 685, b: 930, h: 630, f: '#6f9e4e' },    // Burghof (Rasen)
+      { x: 0, y: 1385, b: 815, h: 615, f: '#62a84a' },     // Burggarten
+      { x: 0, y: 0, b: 815, h: 615, f: '#a8936a' },        // Stall (Stroh)
+      { x: 1260, y: 140, b: 180, h: 475, f: '#9c2a35' },   // Roter Teppich im Thronsaal
+    ],
+    // 🕳️ Geheimgänge mit Falltüren (der Reihe nach verbunden)
+    gruben: [{ x: 650, y: 520 }, { x: 1180, y: 520 }, { x: 2560, y: 190 }, { x: 2560, y: 1210 }, { x: 1660, y: 1560 }, { x: 160, y: 1520 }],
+    waende: [
+      ...mauerMitToren(true, 815, 70, 0, 2000, [[240, 410], [900, 1080], [1600, 1770]]),     // Mauer links
+      ...mauerMitToren(true, 1815, 70, 0, 2000, [[380, 550], [880, 1060], [1500, 1670]]),    // Mauer rechts
+      ...mauerMitToren(false, 615, 70, 0, 2700, [[300, 470], [1260, 1440], [2120, 2290]]),   // Mauer oben
+      ...mauerMitToren(false, 1315, 70, 0, 2700, [[560, 730], [1260, 1440], [1980, 2150]]),  // Mauer unten
+      // Säulen im Thronsaal
+      { x: 1000, y: 110, b: 50, h: 50 }, { x: 1000, y: 400, b: 50, h: 50 }, { x: 1650, y: 110, b: 50, h: 50 }, { x: 1650, y: 400, b: 50, h: 50 },
+    ],
+    woerter: [
+      ['vom Hof gejagt', 'von der Burg katapultiert'], ['den Hof verlassen', 'die Burg verlassen'], ['Der Hof ist sicher', 'Die Burg ist sicher'],
+      ['in die Grube', 'in den Geheimgang'], ['In die Grube', 'In den Geheimgang'], ['in eine Grube', 'in einen Geheimgang'],
+      ['in der Grube', 'im Geheimgang'], ['In der Grube', 'Im Geheimgang'], ['In Gruben', 'In Geheimgänge'], ['in die 🕳️ Gruben', 'in die 🕳️ Geheimgänge'],
+      ['Grubensprünge', 'Geheimgang-Sprünge'], ['Gruben', 'Geheimgänge'], ['Grube', 'Geheimgang'],
+      ['Das Gatter ist offen', 'Das Burgtor ist offen'], ['das Gatter', 'das Burgtor'], ['Gatter', 'Burgtor'],
+    ],
+    orte: [
+      { name: 'Pferdestall',  bei: 'im Pferdestall',      x: 400,  y: 380,  aufgabe: 'Heu fressen',         labelY: -225, spiel: 'heu',    bild: 'stall', farben: ['#8d6e4c', '#4a3526'] },
+      { name: 'Thronsaal',    bei: 'im Thronsaal',        x: 1350, y: 400,  aufgabe: 'Wolle für den König', labelY: -255, spiel: 'wolle',  bild: 'thron' },
+      { name: 'Burgturm',     bei: 'beim Burgturm',       x: 2280, y: 420,  aufgabe: 'Fahne hochkurbeln',   labelY: -300, spiel: 'kurbel', bild: 'burgturm', beweis: true },
+      { name: 'Schmiede',     bei: 'in der Schmiede',     x: 430,  y: 1060, aufgabe: 'Hufeisen schmieden',  labelY: -200, spiel: 'zaun',   bild: 'schmiede' },
+      { name: 'Burgküche',    bei: 'in der Burgküche',    x: 2280, y: 1060, aufgabe: 'Suppe umrühren',      labelY: -190, spiel: 'kurbel', bild: 'kueche' },
+      { name: 'Burggarten',   bei: 'im Burggarten',       x: 430,  y: 1730, aufgabe: 'Rosen gießen',        labelY: -200, spiel: 'blumen', bild: 'garten' },
+      { name: 'Webstube',     bei: 'in der Webstube',     x: 1350, y: 1730, aufgabe: 'Wolle spinnen',       labelY: -255, spiel: 'wolle',  bild: 'scheune', farben: ['#7d6b5a', '#4a3b2e'] },
+      { name: 'Brunnenhof',   bei: 'im Brunnenhof',       x: 2280, y: 1730, aufgabe: 'Wasser holen',        labelY: -205, spiel: 'eimer',  bild: 'brunnen' },
     ],
   },
 ];
