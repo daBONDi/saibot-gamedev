@@ -6,11 +6,14 @@
 // ===== Die Liste: oben das Neueste =====
 // "video" = Name von einem Video unten in VIDEOS
 const NEUIGKEITEN = [
-  { v: 42, emoji: '📸', titel: 'Neue Rolle: Fotograf', text: 'Schaf-Rolle: Q = echtes Foto! Beim Treffen allen zeigen – Wolf beim Fressen? ERWISCHT!', video: 'fotograf', trailer: 'fotografTrailer' },
+  { v: 43, emoji: '🚨', titel: 'Neue Rolle: Alarm-Schaf', text: 'Versteck eine Alarm-Glocke – frisst dort ein Wolf, sehen ALLE wo!', video: 'alarm', trailer: 'alarmTrailer' },
+  { v: 43, emoji: '🍀', titel: 'Neue Rolle: Glücksschaf', text: 'Der erste Biss geht daneben – und du weißt, wer der Wolf ist!', video: 'gluecksschaf', trailer: 'gluecksschafTrailer' },
+  { v: 43, emoji: '🩺', titel: 'Neue Rolle: Tierarzt', text: 'Schaf-Rolle: Beleb 1 gefressenes Tier wieder – es weiß, wer es war!', video: 'tierarzt', trailer: 'tierarztTrailer' },
+  { v: 42, emoji: '📸', titel: 'Neue Rolle: Fotograf', text: 'Q = echtes Foto! Beim Treffen zeigen: Wolf beim Fressen? ERWISCHT!', video: 'fotograf', trailer: 'fotografTrailer' },
   { v: 41, emoji: '🎮', titel: 'Eigene Knöpfe für alles', text: '✋ Benutzen [E], 📢 Melden [R], 🐺 Fressen [F], 🕳️ Grube [G] – jeder mit Icon!' },
   { v: 40, emoji: '🧩', titel: 'Rollen-Kacheln + Neutral-Spalte', text: 'Rollen bearbeiten: Jede Rolle hat jetzt eine Kachel mit großem Icon.' },
-  { v: 39, emoji: '🦅', titel: 'Neue Rolle: Geier (neutral)', text: 'Gehört zu niemandem! Friss 3 Wolle von gefressenen Tieren – dann gewinnst DU allein.', video: 'geier', trailer: 'geierTrailer' },
-  { v: 38, emoji: '🔨', titel: 'Neue Rolle: Hammerschwinger', text: 'Schaf-Rolle: 1 Aufgabe, dann 1 Hammer-Schlag. Wolf? Er fliegt! Schaf? DU fliegst!', video: 'hammer', trailer: 'hammerTrailer' },
+  { v: 39, emoji: '🦅', titel: 'Neue Rolle: Geier (neutral)', text: 'Gehört zu niemandem! Friss 3 Wolle – dann gewinnst DU allein.', video: 'geier', trailer: 'geierTrailer' },
+  { v: 38, emoji: '🔨', titel: 'Neue Rolle: Hammerschwinger', text: '1 Aufgabe, dann Hammer-Schlag: Wolf? Er fliegt! Schaf? DU!', video: 'hammer', trailer: 'hammerTrailer' },
   { v: 37, emoji: '🐍', titel: 'Schlangenwolf wie die Viper', text: 'Wolf-Rolle: Er spuckt Säure! Wolle löst sich auf – bis nur ein Knochen bleibt.', video: 'schlange' },
   { v: 36, emoji: '🤫', titel: 'Neue Rollen-Vorstellung',      text: 'Pssst! Dann dein Team im Scheinwerferlicht – und deine Rolle groß in Farbe.' },
   { v: 33, emoji: '🌋', titel: 'Neue Karte: Vulkaninsel',       text: 'Lava rundherum, Höhlen statt Gruben – wer rausfliegt, versinkt in der Lava!' },
@@ -1486,5 +1489,198 @@ VIDEOS.fotografTrailer = {
       text('🐺 WOLF!', W / 2, 180, 70 * (1 + Math.max(0, 0.3 - s) * 2), '#ff4d4d');
     } },
     trLogo('📸 DER FOTOGRAF', '#e9e4c8', 'Neue Schaf-Rolle'),
+  ],
+};
+
+
+// ===== 🩺 Tierarzt, 🍀 Glücksschaf, 🚨 Alarm-Schaf (Ideen von Tobias) =====
+function vKreuz(x, y, gr = 1) { ctx.fillStyle = '#ff4d6d'; ctx.fillRect(x - 6 * gr, y - 18 * gr, 12 * gr, 36 * gr); ctx.fillRect(x - 18 * gr, y - 6 * gr, 36 * gr, 12 * gr); }
+function vKlee(x, y, gr = 1) {
+  ctx.fillStyle = '#3fbf5f';
+  for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2 + zeit * 0.5; ellipse(x + Math.cos(a) * 12 * gr, y + Math.sin(a) * 12 * gr, 11 * gr, 11 * gr); ctx.fill(); }
+  ctx.fillStyle = '#2a8a40'; ctx.fillRect(x - 2 * gr, y, 4 * gr, 26 * gr);
+}
+function vAlarmGlocke(x, y, gr = 1, schrillt = false) {
+  const w = schrillt ? Math.sin(zeit * 40) * 0.3 : 0;
+  ctx.save(); ctx.translate(x, y); ctx.rotate(w); ctx.scale(gr, gr);
+  ctx.fillStyle = '#ffd166'; ctx.beginPath(); ctx.moveTo(-18, 10); ctx.quadraticCurveTo(-16, -22, 0, -22); ctx.quadraticCurveTo(16, -22, 18, 10); ctx.fill();
+  ctx.fillStyle = '#c99a2e'; ctx.fillRect(-20, 8, 40, 5); ellipse(0, 16, 5, 5); ctx.fill();
+  ctx.restore();
+  if (schrillt) { ctx.strokeStyle = 'rgba(255,60,60,0.8)'; ctx.lineWidth = 3; for (let i = 1; i <= 3; i++) { ctx.beginPath(); ctx.arc(x, y, 20 * gr + i * 12 + (zeit * 40) % 12, -0.8, 0.8); ctx.stroke(); ctx.beginPath(); ctx.arc(x, y, 20 * gr + i * 12 + (zeit * 40) % 12, Math.PI - 0.8, Math.PI + 0.8); ctx.stroke(); } }
+}
+VIDEOS.tierarzt = {
+  titel: '🩺 Der Tierarzt',
+  szenen: [
+    { dauer: 4.5, text: 'Der Tierarzt ist ein Schaf 🐑 – und kann Tiere RETTEN! 🩺',
+      malen(s) { vWiese(); vSchaf(420, 270, '#ffffff', 2.2); vKreuz(470, 180, 1.2); if (s > 1.5) vBlase(380, 170, 'Keine Sorge, ich helfe! 💪'); } },
+    { dauer: 5.5, text: 'Liegt irgendwo Wolle von einem gefressenen Tier? Geh hin und drück Q – es lebt WIEDER! 💖',
+      toene: [[2.4, () => sound.geschafft()]],
+      malen(s) {
+        vWiese();
+        const lebt = s > 2.4;
+        if (!lebt) vWolleHaufen(560, 290, VFARBEN.lotte, 1.4); else vSchaf(560, 280, VFARBEN.lotte, 1.5, -1);
+        if (lebt && s < 4) text('💖', 560, 200 - (s - 2.4) * 20, 36, '#fff', 'center', false);
+        vSchaf(vMisch(200, 470, vPhase(s, 0.2, 1.8)), 280, '#ffffff', 1.5, 1, s > 0.2 && s < 1.8);
+        if (s > 1.9 && s < 2.4) text('[Q]', 560, 220, 26, '#ffd166');
+      } },
+    { dauer: 5, text: 'Und das gerettete Tier weiß, WER es gefressen hat! Aber Achtung: Nur 1-mal pro Spiel.',
+      malen(s) { vWiese(); vSchaf(300, 280, VFARBEN.lotte, 1.6); vSchaf(620, 280, VFARBEN.bolle, 1.6, -1); if (s > 1) vBlase(300, 210, 'BOLLE hat mich gefressen! 😤🐺'); if (s > 2.2) { ctx.strokeStyle = '#ff4d4d'; ctx.lineWidth = 5; ellipse(620, 270, 70, 55); ctx.stroke(); } } },
+  ],
+};
+VIDEOS.gluecksschaf = {
+  titel: '🍀 Das Glücksschaf',
+  szenen: [
+    { dauer: 4.5, text: 'Das Glücksschaf ist ein Schaf 🐑 mit ganz viel GLÜCK! 🍀',
+      malen(s) { vWiese(); vSchaf(420, 270, '#ffffff', 2.2); vKlee(480, 170, 1.3); } },
+    { dauer: 5.5, text: 'Will ein Wolf es fressen, beißt er beim ersten Mal DANEBEN! Das Glücksschaf springt weg.',
+      toene: [[2.0, () => sound.boing()]],
+      malen(s) {
+        vWiese();
+        const sprung = vPhase(s, 2.0, 2.6);
+        vSchaf(vMisch(460, 680, sprung), 280 - Math.sin(sprung * Math.PI) * 70, '#ffffff', 1.5);
+        vSchaf(vMisch(150, 400, vPhase(s, 0, 1.9)), 285, VFARBEN.bolle, 1.5, 1, s < 1.9);
+        if (s > 1.9 && s < 2.6) text('HAPS ... ?!', 420, 180, 28, '#ff6b6b');
+        if (s > 2.6) { text('DANEBEN! 🍀', 560, 120, 34, '#4ade80'); }
+      } },
+    { dauer: 5, text: 'Jetzt weiß das Glücksschaf, wer der Wolf ist! Aber das Glück gibt es nur 1-mal …',
+      malen(s) { vWiese(); vSchaf(620, 280, '#ffffff', 1.6, -1); vSchaf(300, 285, VFARBEN.bolle, 1.6); if (s > 0.8) { text('🐺❗', 300, 190, 30, '#fff', 'center', false); vBlase(620, 210, 'Bolle ist der WOLF! 🍀'); } } },
+  ],
+};
+VIDEOS.alarm = {
+  titel: '🚨 Das Alarm-Schaf',
+  szenen: [
+    { dauer: 5, text: 'Das Alarm-Schaf versteckt mit Q eine Alarm-Glocke 🔔 – zum Beispiel bei der Scheune.',
+      toene: [[1.8, () => sound.klack()]],
+      malen(s) { vWiese(); ctx.fillStyle = '#a33'; ctx.fillRect(560, 140, 160, 110); ctx.fillStyle = '#7a2222'; ctx.beginPath(); ctx.moveTo(550, 140); ctx.lineTo(640, 90); ctx.lineTo(730, 140); ctx.fill();
+        vSchaf(vMisch(200, 460, vPhase(s, 0, 1.6)), 290, '#ffffff', 1.5, 1, s < 1.6);
+        if (s > 1.8) { vAlarmGlocke(520, 300, 0.8); text('versteckt! 🤫', 520, 340, 16, '#fff'); } } },
+    { dauer: 5.5, text: 'Frisst ein Wolf in der Nähe … RIIING! Die Glocke schrillt – und ALLE sehen, wo es war!',
+      toene: [[1.6, () => sound.haps()], [1.9, () => sound.alarm()]],
+      malen(s) { vWiese(); vAlarmGlocke(300, 290, 0.9, s > 1.9);
+        vSchaf(560, 285, VFARBEN.bolle, 1.5, -1); if (s < 1.6) vSchaf(620, 285, VFARBEN.lotte, 1.3, -1);
+        if (s > 1.6 && s < 2.4) text('HAPS!', 600, 210, 30, '#ff4d4d');
+        if (s > 1.9) { const b = 0.5 + Math.sin(zeit * 10) * 0.5; ctx.strokeStyle = `rgba(255,40,40,${b})`; ctx.lineWidth = 6; ellipse(590, 280, 90, 70); ctx.stroke(); text('🚨 ALARM!', 420, 80, 40, '#ff4d4d'); } } },
+    { dauer: 5, text: 'Alle Schafe rennen hin und finden die Wolle sofort! Danach kannst du die Glocke neu verstecken.',
+      malen(s) { vWiese(); vWolleHaufen(600, 290, VFARBEN.lotte, 1.2); text('🚨', 600, 220, 34, '#fff', 'center', false);
+        [VFARBEN.wolke, VFARBEN.kruemel, VFARBEN.socke, '#ffffff'].forEach((f, i) => vSchaf(vMisch(80 + i * 60, 460 + (i % 2) * 60, vPhase(s, 0.2, 3)), 250 + i * 25, f, 1.1, 1, s < 3)); } },
+  ],
+};
+
+// ----- 🎬 Trailer -----
+VIDEOS.tierarztTrailer = {
+  titel: '🩺 Der Tierarzt – Trailer', trailer: true,
+  musik: [
+    [0.1, () => DROHN(6)], ...melodie(0.4, [262, 0, 247, 0, 220, 0, 196, 0], 0.4, 'triangle', 0.05),
+    ...[3.6, 4.6, 5.6].map(z => [z, () => ton(880, 0, 0.12, 'sine', 0.07)]),   // Piep ... Piep ...
+    [6.6, () => ton(880, 0, 1.6, 'sine', 0.07)],   // Piiiiiep
+    [8.4, () => BUMM()], [8.6, () => sound.geschafft()],
+    ...melodie(9.0, [523, 659, 784, 1046, 0, 784, 1046], 0.2, 'sine', 0.06),
+    [12.4, () => fressTon.knurren()], [14.6, () => BUMM()],
+    [16.2, TRAILER_FINALE(131)],
+  ],
+  szenen: [
+    trSchwarz('Manche Geschichten enden mit HAPS ...'),
+    { dauer: 4.4, untertitel: '... aber nicht heute.', malen(s) {   // Herzlinie
+      trRaum('#050a10', '#0a1420');
+      vWolleHaufen(W / 2, 430, '#ff9ecf', 2.4);
+      ctx.strokeStyle = '#4ade80'; ctx.lineWidth = 3; ctx.beginPath();
+      for (let x = 0; x < W; x += 4) { const t = x / 160 - s * 2, p = t % 1, y = 220 + (s < 3.2 && p > 0.45 && p < 0.55 ? -Math.sin((p - 0.45) * 31) * 60 : 0); if (x === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y); }
+      ctx.stroke();
+    } },
+    { dauer: 3.4, untertitel: 'Hier kommt ... der TIERARZT.', malen(s) {
+      nachtWiese(0.3);
+      vWolleHaufen(600, 460, '#ff9ecf', 1.6);
+      trSchaf(200 + Math.min(1, s / 1.8) * 280, 450, '#ffffff', 1.9, 1, s < 1.8);
+      vKreuz(200 + Math.min(1, s / 1.8) * 280, 330, 1.2);
+    } },
+    { dauer: 3.6, harterSchnitt: true, untertitel: 'Steh auf!', malen(s) {   // Wiederbelebung
+      trRaum('#1a1030', '#2a1a40');
+      const k = Math.min(1, s / 1.2);
+      const g = ctx.createRadialGradient(W / 2, 400, 10, W / 2, 400, 300); g.addColorStop(0, `rgba(255,200,220,${0.6 * k})`); g.addColorStop(1, 'rgba(255,200,220,0)'); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+      if (s < 1.2) vWolleHaufen(W / 2, 440, '#ff9ecf', 2.2); else trSchaf(W / 2, 430 - Math.sin(Math.min(1, (s - 1.2) / 0.5) * Math.PI) * 60, '#ff9ecf', 2.4);
+      if (s > 1.4) text('💖', W / 2, 260, 60, '#fff', 'center', false);
+    } },
+    { dauer: 3.0, untertitel: '„Ich weiß, wer es war.“', malen(s) {
+      trRaum('#140606', '#000');
+      trSchaf(300, 450, '#ff9ecf', 2.0);
+      trSchaf(680, 450, '#9be89b', 2.0, -1);
+      if (s > 0.8) { ctx.strokeStyle = '#ff2a2a'; ctx.lineWidth = 6; ellipse(680, 440, 90, 70); ctx.stroke(); text('🐺', 680, 330, 50, '#fff', 'center', false); }
+    } },
+    trLogo('🩺 DER TIERARZT', '#ff8fa3', 'Neue Schaf-Rolle'),
+  ],
+};
+VIDEOS.gluecksschafTrailer = {
+  titel: '🍀 Das Glücksschaf – Trailer', trailer: true,
+  musik: [
+    [0.1, () => DROHN(5)], ...[3.4, 4.0, 4.5, 4.9, 5.2].map(z => [z, HERZ]),
+    [5.6, () => fressTon.knurren()], [6.4, () => BUMM()],
+    [6.9, () => sound.boing()], ...melodie(7.2, [784, 988, 1175, 1568], 0.12, 'square', 0.05),
+    ...melodie(9.0, [392, 494, 587, 494, 392, 0, 523, 0], 0.22, 'triangle', 0.06),
+    [12.2, () => sound.trommel()], [13.6, () => BUMM()],
+    [15.6, TRAILER_FINALE(147)],
+  ],
+  szenen: [
+    trSchwarz('Jeder hat mal Pech ...'),
+    { dauer: 3.4, untertitel: 'Ein dunkler Wald. Ein einsames Schaf.', malen(s) {
+      nachtWiese(0.5);
+      trSchaf(560, 460, '#ffffff', 1.8, -1);
+      trSchaf(150 + Math.min(1, s / 3) * 300, 470, '#20202a', 1.8, 1, true);
+      ctx.save(); ctx.shadowColor = '#ff2a2a'; ctx.shadowBlur = 15; ctx.fillStyle = '#ff2a2a'; ellipse(150 + Math.min(1, s / 3) * 300 + 40, 440, 5, 4); ctx.fill(); ctx.restore();
+    } },
+    { dauer: 2.8, harterSchnitt: true, untertitel: 'HAPS ...', malen(s) {
+      trRaum('#1a0404', '#000');
+      zeichneMaul(W / 2, 330, 420, 320, Math.min(1, s / 0.5));
+      if (s > 0.6) { text('... DANEBEN?!', W / 2, 140, 54, '#4ade80'); vKlee(W / 2, 470, 2); }
+    } },
+    { dauer: 3.4, untertitel: '... aber DIESES Schaf hat GLÜCK.', malen(s) {   // Kleeblätter regnen
+      trRaum('#0a2a14', '#04140a');
+      for (let i = 0; i < 14; i++) vKlee((i * 137) % W, ((s * 160 + i * 90) % (H + 100)) - 50, 0.7);
+      trSchaf(W / 2, 430 - Math.abs(Math.sin(s * 4)) * 40, '#ffffff', 2.2);
+    } },
+    { dauer: 3.0, untertitel: 'Und jetzt weiß es, wer du bist.', malen(s) {
+      trRaum('#140606', '#000');
+      trSchaf(W / 2, 440, '#20202a', 2.4);
+      if (s > 0.5) { text('🐺❗', W / 2, 270, 70 * (1 + Math.max(0, 0.8 - s)), '#fff', 'center', false); }
+    } },
+    trLogo('🍀 DAS GLÜCKSSCHAF', '#4ade80', 'Neue Schaf-Rolle'),
+  ],
+};
+VIDEOS.alarmTrailer = {
+  titel: '🚨 Das Alarm-Schaf – Trailer', trailer: true,
+  musik: [
+    [0.1, () => DROHN(6)], ...Array.from({ length: 12 }, (_, i) => [3.4 + i * 0.3, TICK]),
+    [7.2, () => fressTon.knurren()], [7.8, () => sound.haps()],
+    [8.0, () => sound.alarm()], [9.2, () => sound.alarm()], [8.0, () => BUMM()],
+    [11.0, () => sound.trippel()], [12.4, () => sound.trippel()],
+    [14.0, () => BUMM()], [15.6, TRAILER_FINALE(110)], [15.8, () => sound.alarm()],
+  ],
+  szenen: [
+    trSchwarz('Die Wölfe dachten, keiner passt auf ...'),
+    { dauer: 3.8, untertitel: 'Falsch gedacht.', malen(s) {   // Glocke wird versteckt, Uhr tickt
+      nachtWiese(0.3);
+      ctx.fillStyle = '#2a5a2a'; for (let i = 0; i < 5; i++) { ellipse(380 + i * 50, 470, 40, 30); ctx.fill(); }
+      vAlarmGlocke(480, 460, 0.8);
+      trSchaf(260, 460, '#ffffff', 1.7);
+      if (s > 1) text('🤫', 300, 360, 40, '#fff', 'center', false);
+    } },
+    { dauer: 3.2, untertitel: 'Ein Wolf schleicht sich an ...', malen(s) {
+      nachtWiese(0.5);
+      vAlarmGlocke(300, 470, 0.7);
+      trSchaf(700, 460, '#8fd3ff', 1.6, -1);
+      trSchaf(900 - Math.min(1, s / 2.4) * 140, 470, '#20202a', 1.7, -1, s < 2.4);
+    } },
+    { dauer: 3.4, harterSchnitt: true, untertitel: 'RIIIIIIING!', malen(s) {   // ALARM!
+      const b = 0.5 + Math.sin(zeit * 14) * 0.5;
+      trRaum(`rgb(${120 + b * 100},10,10)`, '#000');
+      vAlarmGlocke(W / 2, 330, 3, true);
+      text('🚨 ALARM! 🚨', W / 2, 140, 64 * (1 + b * 0.08), '#fff');
+    } },
+    { dauer: 3.0, untertitel: 'Und ALLE wissen, wo du bist.', malen(s) {
+      nachtWiese(0.2);
+      trSchaf(W / 2, 450, '#20202a', 2.0);
+      const b = 0.5 + Math.sin(zeit * 10) * 0.5; ctx.strokeStyle = `rgba(255,40,40,${b})`; ctx.lineWidth = 6; ellipse(W / 2, 440, 120, 90); ctx.stroke();
+      ['#ff9ecf', '#ffe066', '#9be89b', '#c9a0ff'].forEach((f, i) => trSchaf(i < 2 ? 80 + i * 90 + s * 80 : 880 - (i - 2) * 90 - s * 80, 470, f, 1.3, i < 2 ? 1 : -1, true));
+    } },
+    trLogo('🚨 DAS ALARM-SCHAF', '#ff5a5a', 'Neue Schaf-Rolle'),
   ],
 };
