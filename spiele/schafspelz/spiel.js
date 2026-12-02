@@ -5147,6 +5147,7 @@ function neuesMiniSpiel(ortNr) {
   }
   if (art === 'blumen') m.blumen = [0, 1, 2, 3].map(i => ({ x: PX + 120 + i * 120, wasser: 0, f: FARBEN[i] }));
   if (art === 'zaun') m.naegel = [0, 1, 2, 3].map(i => ({ x: PX + 130 + i * 115, schlaege: 0 }));
+  if (MINI[art]) { m.textT = 0; MINI[art].neu(m); }   // 🎮 Eigene Mini-Spiele der Karte (minispiele.js)
   return m;
 }
 
@@ -5186,6 +5187,7 @@ function miniDruck(p) {
   if (imRechteck(p, X_KNOPF)) { miniSpiel = null; return; }
   if (m.fertig) return;
   m.halten = true;
+  if (MINI[m.art]) { MINI[m.art].druck?.(m, p); return; }   // 🎮
   if (m.art === 'heu') {
     const h = m.heu.find(h => !h.weg && dist(p, h) < 40);
     if (h) { h.weg = true; sound.mampf(); }
@@ -5203,6 +5205,7 @@ function miniDruck(p) {
 function miniBewegt(p) {
   const m = miniSpiel;
   if (!m || m.fertig) return;
+  if (MINI[m.art]) { MINI[m.art].bewegt?.(m, p); return; }   // 🎮
   if (m.art === 'kurbel' && m.halten && m.letzterWinkel !== null) {
     const w = Math.atan2(p.y - KURBEL.y, p.x - KURBEL.x);
     let d = w - m.letzterWinkel;
@@ -5221,6 +5224,7 @@ function miniLos() {
   m.halten = false;
   m.letzterWinkel = null;
   if (m.fertig) return;
+  if (MINI[m.art]) { MINI[m.art].los?.(m); return; }   // 🎮
   if (m.art === 'eimer' && warGehalten) eimerLos(m);
   if (m.art === 'wolle' && m.greift) {
     const b = m.greift;
@@ -5241,6 +5245,7 @@ function miniTaste(k) {
   const m = miniSpiel;
   if (k === 'escape') { miniSpiel = null; return; }
   if (m.fertig) return;
+  if (MINI[m.art]) { MINI[m.art].taste?.(m, k); return; }   // 🎮
   if (m.art === 'kurbel' && (k === ' ' || k === 'e')) kurbeln(m, 0.5);
   if (m.art === 'eimer' && (k === ' ' || k === 'e')) m.halten = true;
 }
@@ -5252,6 +5257,7 @@ function miniUpdate(dt) {
     if (m.fertigT > 0.9) aufgabeErledigt(m.ortNr);
     return;
   }
+  if (MINI[m.art]) { if (m.textT > 0) m.textT -= dt; MINI[m.art].update?.(m, dt); return; }   // 🎮
   if (m.art === 'eimer' && m.halten) {
     m.wasser += dt * 0.4;
     m.text = '';
@@ -5272,12 +5278,12 @@ function zeichneMiniSpiel() {
   const m = miniSpiel;
   ctx.fillStyle = 'rgba(0,0,0,0.5)';
   ctx.fillRect(0, 0, W, H);
-  ctx.fillStyle = '#fdf6e3';
+  ctx.fillStyle = KARTE.miniFarbe || '#fdf6e3';   // (Jede Karte hat ihre Fenster-Farbe)
   rundesRechteck(PX, PY, PB, PH, 20); ctx.fill();
   ctx.strokeStyle = '#ffd166'; ctx.lineWidth = 4; ctx.stroke();
 
   text(ORTE[m.ortNr].aufgabe, MX, PY + 32, 26, '#1b1f3a', 'center', false);
-  text(ANLEITUNG[m.art], MX, PY + 66, 15, '#555', 'center', false);
+  text(ANLEITUNG[m.art] || MINI[m.art]?.anleitung || '', MX, PY + 66, 15, '#555', 'center', false);
   ctx.fillStyle = imRechteck(maus, X_KNOPF) ? '#ff6b6b' : '#e0c9a6';
   rundesRechteck(X_KNOPF.x, X_KNOPF.y, X_KNOPF.w, X_KNOPF.h, 8); ctx.fill();
   text('✕', X_KNOPF.x + 17, X_KNOPF.y + 18, 20, '#1b1f3a', 'center', false);
@@ -5316,7 +5322,7 @@ function zeichneMiniSpiel() {
     ctx.fillStyle = '#ddd'; rundesRechteck(PX + 100, PY + 400, PB - 200, 22, 8); ctx.fill();
     ctx.fillStyle = '#fff3c4'; rundesRechteck(PX + 100, PY + 400, (PB - 200) * anteil, 22, 8); ctx.fill();
     ctx.strokeStyle = '#c9a227'; ctx.lineWidth = 2; rundesRechteck(PX + 100, PY + 400, PB - 200, 22, 8); ctx.stroke();
-    text('Mehl 🌾', PX + 60, PY + 411, 14, '#1b1f3a', 'center', false);
+    text(ORTE[m.ortNr].balken || 'Mehl 🌾', PX + 60, PY + 411, 14, '#1b1f3a', 'center', false);
   }
 
   if (m.art === 'eimer') {
@@ -5389,6 +5395,7 @@ function zeichneMiniSpiel() {
     }
   }
 
+  if (MINI[m.art]) MINI[m.art].zeichne(m);   // 🎮
   if (m.art === 'zaun') {
     const brett = PY + 280;
     ctx.fillStyle = '#c69c6d'; ctx.fillRect(PX + 60, brett, PB - 120, 60);
