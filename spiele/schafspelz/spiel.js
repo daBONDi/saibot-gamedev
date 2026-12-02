@@ -805,6 +805,8 @@ function neuesSpiel() {
     schafe.push(s);
   }
 
+  for (const s of schafe) s.outfit = s.istSpieler ? meinOutfit() : zufallsOutfit();   // 🛍️ Wer trägt was?
+  kosmetikRundeNeu();
   // Wölfe auslosen
   const bots = mischen(schafe.filter(s => !s.istSpieler));
   woelfe = spielerIstWolf ? [spieler, ...bots.slice(0, E.woelfe - 1)] : bots.slice(0, E.woelfe);
@@ -1210,6 +1212,7 @@ function beende(sieger, grund) {   // sieger: 'schafe', 'wolf' oder 'ziege'
     ? sieger === 'ziege'
     : sieger !== 'ziege' && (sieger === 'wolf') === spielerIstWolf;
   ende = { gewonnen, sieger, grund, seit: zeit };
+  ende.belohnung = kosmetikSpielEnde(gewonnen);   // 🪙 Wolltaler + 🏆 Erfolge
   // Sieger-Musik vom Team, das gewonnen hat
   if (sieger === 'ziege') sound.siegZiege();
   else if (sieger === 'wolf') sound.siegWolf();
@@ -1430,6 +1433,8 @@ function fressen(opfer, w) {
   w.jagt = null; w.ziel = null;
   const turbo = w.rolle === 'turbo' ? 0.6 : 1;
   w.kills = (w.kills || 0) + 1;   // 🔪 (Der Schlachter darf dann öfter raten)
+  if (w === spieler) kosmetikPunkt('gefressen');   // 🪙
+  if (w.mensch) mpSendeAn(mpGastVon(w), { t: 'kill' });   // (Der Mitspieler-Wolf bekommt auch seine Wolltaler)
   w.cooldown = (w.istSpieler ? SPIELER_WOLF_PAUSE : WOLF_PAUSE + Math.random() * 8) * turbo * STUFEN[E.fressPause].w;
 
   const ort = naechsterOrt(opfer);
@@ -1824,7 +1829,7 @@ function moeglicheAktion() {
     if (fluchAktiv()) return fluchSperre();
     return { text: 'Glocke läuten', tun: () => { glockeGenutzt = true; starteTreffen(spieler, null); } };
   }
-  return null;
+  return streichelAktion();   // 🐾
 }
 
 function jagdAktion(rein) {   // 🌕 Werwolf-Jagd: Schafe können in die Gruben springen (der Werwolf nicht!) und Aufgaben machen
@@ -2111,6 +2116,7 @@ function abstimmen(wahl) {
   if (gleich || max <= skip) raus = null;
 
   t.stimmen = stimmen; t.raus = raus; t.skip = skip; t.phase = 'ergebnis';
+  if (raus && raus.istWolf && stimmen.get(spieler) === raus) kosmetikPunkt('wolfErwischt');   // 🪙 🕵️
   if (!raus) sound.hmm(); else sound.trommel();
   if (!raus) t.ergebnis = 'Niemand wurde vom Hof gejagt. 🤷';
   else if (raus.istSpieler && !mp.aktiv) t.ergebnis = 'Die Herde jagt DICH vom Hof ... 😱';
@@ -2145,6 +2151,7 @@ function lassoErgebnis(t) {
   const hat = von.istSpieler && !mp.aktiv ? 'Du hast' : `${von.name} hat`;
   if (t.lasso.wolf) {
     wer.entlarvt = true;   // Ab jetzt sehen ihn ALLE rot!
+    if (von === spieler) kosmetikPunkt('lassoWolf');   // 🪙
     t.ergebnis = `🤠 ${hat} ${wer.name} geangelt – ES IST EIN WOLF! 🐺`;
   } else {
     wer.lassoEcht = true;  // Die Bots wissen jetzt: echt!
@@ -2251,6 +2258,7 @@ function schlachten(von, wer, rolle) {
   if (!t.geraten) t.geraten = new Map();
   t.geraten.set(von, (t.geraten.get(von) || 0) + 1);
   const richtig = wer.rolle === rolle;
+  if (richtig && von === spieler) kosmetikPunkt('geraten');   // 🪙
   const opfer = richtig ? wer : von;
   opfer.lebt = false;
   opfer.erledigt = opfer.gesamt;
@@ -3850,6 +3858,7 @@ function miniGeschafft() {
 function aufgabeErledigt(nr) {
   spieler.aufgaben = spieler.aufgaben.filter(i => i !== nr);
   spieler.erledigt++;
+  kosmetikPunkt('aufgaben');   // 🪙
   if (mp.rolle === 'gast') mpSende({ t: 'aufgabe', nr });
   zeigeNachricht('✅ ' + ORTE[nr].aufgabe + ' geschafft!' + (jagdZ ? ` Sonnenaufgang ${JAGD_AUFGABE_ZEIT} s früher! ☀️` : ''), 2.5);
   if (jagdZ && mp.rolle !== 'gast') jagdAufgabeGeschafft(spieler);
@@ -4190,7 +4199,7 @@ function update(dt) {
 }
 
 // ===== Zeichnen =====
-function zeichneSchafKoerper(x, y, farbe, richtung, phase, laeuft, groesse = 1, geist = false) {
+function zeichneSchafKoerper(x, y, farbe, richtung, phase, laeuft, groesse = 1, geist = false, outfit = null) {   // outfit = 🛍️ Hut, Brille, Halsschmuck
   ctx.save();
   ctx.translate(x, y);
   ctx.scale(groesse, groesse);
@@ -4206,6 +4215,7 @@ function zeichneSchafKoerper(x, y, farbe, richtung, phase, laeuft, groesse = 1, 
   // Wollkörper
   ctx.translate(0, laeuft ? -Math.abs(Math.sin(phase)) * 3 : 0);
   const wolken = [[-13, 0, 12], [0, -5, 14], [13, 0, 12], [-7, 6, 11], [7, 6, 11]];
+  if (outfit) zeichneOutfit(outfit, richtung, 'hinten');   // 🦸 (Der Umhang ist hinter dem Schaf)
   ctx.fillStyle = 'rgba(0,0,0,0.3)';
   for (const [wx, wy, r] of wolken) { ellipse(wx, wy, r + 2, r + 2); ctx.fill(); }
   ctx.fillStyle = farbe;
@@ -4219,6 +4229,7 @@ function zeichneSchafKoerper(x, y, farbe, richtung, phase, laeuft, groesse = 1, 
   ellipse(richtung * 25, -10, 3.2, 3.2); ctx.fill();
   ctx.fillStyle = '#000';
   ellipse(richtung * 26, -10, 1.6, 1.6); ctx.fill();
+  if (outfit) zeichneOutfit(outfit, richtung, 'vorne');   // 🛍️
   ctx.restore();
 }
 
@@ -4250,7 +4261,7 @@ function zeichneSchaf(s) {
     ctx.strokeStyle = `rgba(255,60,60,${0.55 + Math.sin(zeit * 6) * 0.3})`; ctx.lineWidth = 4;
     ellipse(s.x, s.y + 20, 30, 9); ctx.stroke();
   }
-  zeichneSchafKoerper(s.x, s.y, farbe, s.richtung, s.phase, s.laeuft);
+  zeichneSchafKoerper(s.x, s.y, farbe, s.richtung, s.phase, s.laeuft, 1, false, (s.verkleidet ? s.verkleidet.als : s).outfit);   // (🎭 Verkleidet? Dann auch mit den Sachen vom anderen!)
   if (s.entlarvt) {
     ctx.strokeStyle = '#c8954a'; ctx.lineWidth = 3;
     ellipse(s.x + s.richtung * 16, s.y - 8, 7, 11); ctx.stroke();
@@ -4316,7 +4327,7 @@ function zeichneGeist(s) {
   ctx.fillStyle = 'rgba(0,0,0,0.15)';
   ellipse(s.x, s.y + 21, 20 - schweben, 5); ctx.fill();
   ctx.globalAlpha = 0.45;
-  zeichneSchafKoerper(s.x, s.y - 12 + schweben, '#e8ecff', s.richtung, s.phase, false, 1, true);   // true = ohne Beine
+  zeichneSchafKoerper(s.x, s.y - 12 + schweben, '#e8ecff', s.richtung, s.phase, false, 1, true, s.outfit);   // true = ohne Beine
   ctx.globalAlpha = 1;
   text('👻', s.x, s.y - 58 + schweben, 22, '#fff', 'center', false);
   text('Du', s.x, s.y - 40 + schweben, 13, '#e0e0ff');
@@ -5491,7 +5502,7 @@ function zeichneTreffen() {
 
     const klein = k.h < 120;
     const freund = (spielerIstWolf && s.istWolf && !s.istSpieler) || !!s.entlarvt;   // (🤠 Geangelte Wölfe sind für alle rot)
-    zeichneSchafKoerper(k.x + (klein ? 24 : 32), k.y + (klein ? 26 : 34), s.farbe, 1, 0, false, klein ? 0.6 : 0.8);
+    zeichneSchafKoerper(k.x + (klein ? 24 : 32), k.y + (klein ? 26 : 34), s.farbe, 1, 0, false, klein ? 0.6 : 0.8, false, s.outfit);
     text(s.name + (freund ? ' 🐺' : ''), k.x + (klein ? 46 : 62), k.y + (klein ? 24 : 30), klein ? 14 : 17, s.istSpieler ? '#ffd166' : (freund ? '#ff6b6b' : '#fff'), 'left', false);
     ctx.save();
     rundesRechteck(k.x, k.y, k.w, k.h, 12); ctx.clip();   // Text bleibt in der Karte
@@ -5567,9 +5578,10 @@ function zeichneEnde() {
   text(wer, W / 2, 300, 24, '#ffd166');
   woelfe.forEach((w, i) => {
     const x = W / 2 + (i - (woelfe.length - 1) / 2) * 170;
-    zeichneSchafKoerper(x - 30, 375, w.farbe, 1, 0, false, 1.3);
+    zeichneSchafKoerper(x - 30, 375, w.farbe, 1, 0, false, 1.3, false, w.outfit);
     text('🐺', x + 42, 365, 44, '#fff', 'center', false);
   });
+  zeichneBelohnung(ende.belohnung);   // 🪙
   if (zeit - ende.seit > 1) {
     if (touchModus) {
       text('Tippen: Zurück zur Karten-Auswahl', W / 2, 480, 20, '#c9c3ff', 'center', false);
@@ -5648,7 +5660,7 @@ function zeichneIntro() {
     });
     ctx.globalAlpha = 1;
     const hopp = Math.abs(Math.sin(zeit * 4)) * 8;
-    zeichneSchafKoerper(W / 2, 360 - hopp, spieler.farbe, 1, 0, false, 2.4);
+    zeichneSchafKoerper(W / 2, 360 - hopp, spieler.farbe, 1, 0, false, 2.4, false, spieler.outfit);
     text(spielerIstWolf ? 'DU 😈' : (spieler.rolle === 'ziege' ? 'DU 🐐' : 'DU'), W / 2, 290 - hopp, 22, '#ffd166');
   }
 
@@ -5886,7 +5898,7 @@ function zeichneTitel() {
   text('🐺 Wolf im Schafspelz 🐑', W / 2, 50, 44, '#ffd166');
   for (let i = 0; i < 7; i++) {
     const x = 180 + i * 100, y = 118 + Math.sin(zeit * 3 + i) * 6;
-    zeichneSchafKoerper(x, y, FARBEN[i], i % 2 ? -1 : 1, zeit * 6 + i, true);
+    zeichneSchafKoerper(x, y, i === 3 ? '#ffffff' : FARBEN[i], i % 2 ? -1 : 1, zeit * 6 + i, true, 1, false, i === 3 ? meinOutfit() : null);   // (Das in der Mitte bist DU – mit deinen Sachen!)
   }
   const zeilen = [
     'Eines der Schafe ist ein Wolf! Und manchmal ... bist DU der Wolf! 😈',
@@ -5918,11 +5930,12 @@ function zeichneTitel() {
   text(touchModus ? 'Tippe auf eine Karte!' : 'Klicke auf eine Karte!  (oder ← → und Enter)', 0, 0, 20, '#4ade80');
   ctx.restore();
   zeichneKnopf(EIGENES_KNOPF, '⚙️ Eigenes Spiel', '#c9a0ff');
+  zeichneKnopf(SHOP_KNOPF, `🛍️ Shop · 🪙 ${kosmo.taler}`, '#ffe066');   // 🛍️
   zeichneKnopf(JAGD_KNOPF, '🌕 Werwolf-Jagd', '#ff9f43');
   zeichneTonKnopf();
   if (ENTWICKLER) {
     const test = entwicklerRolle();
-    text(`🛠️ Entwickler-Modus${test ? ' • Rolle: ' + test : ''}`, 12, 14, 13, '#ffb347', 'left', false);
+    text(`🛠️ Entwickler-Modus${test ? ' • Rolle: ' + test : ''}`, 12, 68, 13, '#ffb347', 'left', false);
   }
 }
 
@@ -5933,6 +5946,7 @@ function zeichne() {
   if (zustand === 'titel') { zeichneTitel(); return; }
   if (zustand === 'einstellungen') { zeichneEinstellungen(); return; }
   if (zustand === 'rollen') { zeichneRollenMenue(); return; }
+  if (zustand === 'shop') { zeichneShop(); return; }   // 🛍️
   if (zustand === 'intro') { zeichneIntro(); return; }
   if (zustand === 'cutscene') { zeichneCutscene(); return; }
   if (in3d) {   // 🎮 In 3D: Welt in 3D – darüber die normalen Anzeigen
@@ -5956,6 +5970,7 @@ function zeichne() {
   zeichneWelt();
   for (const w of wolle) if (sichtbar(w)) zeichneWolle(w);
   const zuSehen = schafe.filter(s => s.lebt && (s.istSpieler || sichtbar(s))).sort((a, b) => a.y - b.y);
+  for (const s of schafe) if (tierZeigen(s) && (s === spieler || sichtbar(s.tier))) zeichneHaustier(s);   // 🐾 Haustiere
   for (const s of zuSehen) zeichneSchaf(s);
   // Partikel
   for (const p of partikel) {
@@ -6101,6 +6116,7 @@ function d3WeltBauen() {
   if (D3.welt) S.remove(D3.welt);
   for (const m of D3.schafe.values()) S.remove(m.g);
   D3.schafe.clear(); D3.wolle.forEach(w => S.remove(w)); D3.wolle = []; D3.drehen = []; D3.orte = [];
+  d3TiereWeg();   // 🐾
   const G = D3.welt = new T.Group(); S.add(G);
   D3.dekoRef = deko;
   const B = WELT_B * METER, Hh = WELT_H * METER;
@@ -6468,6 +6484,7 @@ function d3SchafZeigen(s) {
   m.woll.color.set(werwolf ? '#4b4453' : als.farbe);
   m.auge.color.set(werwolf ? '#ff2a2a' : '#ffffff'); m.auge.emissive.set(werwolf ? '#ff0000' : '#000000');
   m.wolfTeile.visible = werwolf;
+  d3OutfitZeigen(m, als, werwolf);   // 🛍️
   m.g.scale.setScalar(werwolf ? 1.4 : 1);
   const freund = ((spielerIstWolf || jagdZ) && s.istWolf) || !!s.entlarvt;   // Wölfe erkennen sich! (Den Werwolf kennen alle, 🤠 den Geangelten auch)
   let symbol = '';
@@ -6544,6 +6561,7 @@ function d3Zeichnen() {
   D3.orte.forEach((o, i) => { o.ausrufe.visible = spieler.aufgaben.includes(i) && spieler.lebt; o.ausrufe.position.y = 2.3 + Math.sin(zeit * 4) * 0.12; });
   if (D3.schnee) { const p = D3.schnee.geometry.attributes.position; for (let k = 1; k < p.array.length; k += 3) { p.array[k] -= 0.02; if (p.array[k] < 0) p.array[k] = 10; } p.needsUpdate = true; D3.schnee.position.set(spieler.x * METER, 0, spieler.y * METER); }
   for (const s of schafe) d3SchafZeigen(s);
+  d3TiereZeigen();   // 🐾
   for (const [s, m] of D3.schafe) if (!schafe.includes(s)) { D3.szene.remove(m.g); D3.schafe.delete(s); }
   d3WolleZeigen();
   R.render(D3.szene, D3.kam);
@@ -6676,9 +6694,11 @@ canvas.addEventListener('pointerdown', e => {
   maus = p;
   if (zustand === 'einstellungen') { klickEinstellungen(p); return; }
   if (zustand === 'rollen') { klickRollenMenue(p); return; }
+  if (zustand === 'shop') { klickShop(p); return; }   // 🛍️
   if (mp.rolle === 'gast' && (zustand === 'titel' || zustand === 'ende')) return;   // Der Gastgeber startet das Spiel
   if (zustand === 'titel') {
     if (imRechteck(p, EIGENES_KNOPF)) { zustand = 'einstellungen'; return; }
+    if (imRechteck(p, SHOP_KNOPF)) { zustand = 'shop'; sound.klack(); return; }   // 🛍️
     if (imRechteck(p, JAGD_KNOPF)) { starteJagd(); return; }
     const nr = titelKarteBei(p); if (nr !== null) starteMitKarte(nr); return;
   }
@@ -6859,12 +6879,13 @@ function mpSpielStart() {
     else if (!jagdZ && !s.gesamt && s.rolle !== 'ziege' && s.rolle !== 'schaefer') { s.aufgaben = mischen([0, 1, 2, 3, 4, 5]).slice(0, 4); s.gesamt = 4; s.erledigt = 0; }
     s.alleAufgaben = [...s.aufgaben];
   }
+  for (const g of mp.andere.values()) if (g.schaf) g.schaf.outfit = outfitPruefen(g.outfit);   // 🛍️ Mitspieler tragen ihre eigenen Sachen
   const namen = schafe.map(s => [s.istSpieler ? MP_HOST_NAME : s.name, s.farbe]);
   for (const g of mp.andere.values()) {
     if (!g.schaf) continue;
     const s = g.schaf;
     mpSendeAn(g, {
-      t: 'start', karte: kartenNr, E, nr: schafe.indexOf(s), namen,
+      t: 'start', karte: kartenNr, E, nr: schafe.indexOf(s), namen, outfits: schafe.map(x => x.outfit || {}),
       istWolf: s.istWolf, woelfe: s.istWolf || jagdZ ? woelfe.map(w => schafe.indexOf(w)) : [], rolle: s.rolle,   // (Bei der Werwolf-Jagd wissen alle, wer der Werwolf ist)
       aufgaben: s.istWolf ? [] : s.aufgaben,
       pos: schafe.map(x => [Math.round(x.x), Math.round(x.y)]),
@@ -6937,6 +6958,7 @@ function mpVomGast(g, d) {
   if (!d || !d.t) return;
   const s = g.schaf;
   if (d.t === 'chat') { mpChatVerteilen(g, d.text); return; }
+  if (d.t === 'outfit') { g.outfit = outfitPruefen(d.o); return; }   // 🛍️
   if (!s) return;
   switch (d.t) {
     case 'pos': if (s.inGrube != null) break;   // (In der Grube bestimmt der Gastgeber, wo du bist)
@@ -7010,7 +7032,7 @@ async function mpBeitreten() {
     mp.ich = id;
     const conn = peer.connect(MP_VORSILBE + code, { serialization: 'json', reliable: true });
     mp.conn = conn;
-    conn.on('open', () => { Object.assign(mp, { aktiv: true, rolle: 'gast', code }); mpLobbyZeigen(); chatZeigen(); });
+    conn.on('open', () => { Object.assign(mp, { aktiv: true, rolle: 'gast', code }); mpLobbyZeigen(); chatZeigen(); mpSende({ t: 'outfit', o: meinOutfit() }); });   // 🛍️ Meine Sachen!
     conn.on('data', d => mpVomHost(d));
     conn.on('close', () => { if (mp.conn === conn) mpVerbindungWeg('Die Verbindung zum Gastgeber ist weg.'); });
   });
@@ -7038,6 +7060,8 @@ function mpGastStart(d) {
   schafe.forEach((s, i) => { s.x = s.zx = d.pos[i][0]; s.y = s.zy = d.pos[i][1]; });
   spieler = schafe[d.nr];
   spielerIstWolf = d.istWolf;
+  schafe.forEach((s, i) => { s.outfit = outfitPruefen(Array.isArray(d.outfits) ? d.outfits[i] : null); });   // 🛍️
+  kosmetikRundeNeu();
   for (const i of d.woelfe) { schafe[i].istWolf = true; schafe[i].rolle = E.jagd ? 'werwolf' : 'wolf'; }   // Nur Wölfe kennen die anderen Wölfe!
   jagdZ = E.jagd ? { phase: 'zaehlen', t: JAGD_ZAEHLEN, rest: JAGD_ZEIT } : null;
   for (const x of schafe) x.grubenUebrig = JAGD_GRUBEN_SPRUENGE;
@@ -7063,6 +7087,7 @@ function mpVomHost(d) {
       return;
     case 'chat': chatZeigeNachricht(d); return;
     case 'start': mpGastStart(d); return;
+    case 'kill': kosmetikPunkt('gefressen'); return;   // 🪙 HAPS!
     case 'nachricht': zeigeNachricht(d.text, 3); return;
   }
   if (!schafe.length || !spieler) return;
@@ -7119,7 +7144,7 @@ function mpVomHost(d) {
         if (altSchlacht && altSchlacht.nr === d.sl[5]) treffen.schlacht = altSchlacht;
         else {
           treffen.schlacht = { von: d.sl[0] >= 0 ? schafe[d.sl[0]] : null, wer: schafe[d.sl[1]], rolle: d.sl[2], richtig: !!d.sl[3], t0: zeit - (d.sl[4] || 0), nr: d.sl[5] };
-          if (treffen.schlacht.von === spieler) treffen.schlachtGesendet = undefined;
+          if (treffen.schlacht.von === spieler) { treffen.schlachtGesendet = undefined; if (treffen.schlacht.richtig) kosmetikPunkt('geraten'); }
           schlachtWahl = null;
           if (zeit - treffen.schlacht.t0 < SCHLACHT_ZEIGEN) sound.trommel();
           else treffen.schlacht.tonGespielt = true;
@@ -7127,7 +7152,7 @@ function mpVomHost(d) {
       }
       if (d.ls && schafe[d.ls[0]] && schafe[d.ls[1]]) {   // 🤠 Jemand hat das Lasso geworfen!
         treffen.lasso = altLasso || { von: schafe[d.ls[0]], wer: schafe[d.ls[1]], wolf: !!d.ls[2], ziege: !!d.ls[3], t0: zeit - (d.ls[4] || 0) };
-        if (!altLasso) { sound.lasso(); if (treffen.lasso.von === spieler) spieler.lassoBenutzt = (spieler.lassoBenutzt || 0) + 1; }
+        if (!altLasso) { sound.lasso(); if (treffen.lasso.von === spieler) { spieler.lassoBenutzt = (spieler.lassoBenutzt || 0) + 1; if (treffen.lasso.wolf) kosmetikPunkt('lassoWolf'); } }
         if (treffen.lasso.wolf) treffen.lasso.wer.entlarvt = true;
       }
       if (neu) {
@@ -7212,7 +7237,7 @@ function moeglicheAktionGast() {
     if (dist(spieler, ORTE[i]) < 55) return { text: ORTE[i].aufgabe, tun: () => { miniSpiel = neuesMiniSpiel(i); klickZiel = null; } };
   }
   if (dist(spieler, GLOCKE) < 70 && !glockeGenutzt) return fluchAktiv() ? fluchSperre() : { text: 'Glocke läuten', tun: () => { glockeGenutzt = true; mpSende({ t: 'glocke' }); } };
-  return null;
+  return streichelAktion();   // 🐾
 }
 function mpGastUpdate(dt) {
   if (miniSpiel) miniUpdate(dt);
@@ -7337,7 +7362,7 @@ function schleife(jetzt) {
   letzte = jetzt;
   zeit += dt;
   update(dt);
-  finaleUpdate(dt); musikUpdate(); detektorUpdate(dt); lassoUpdate(); schlachtUpdate();
+  finaleUpdate(dt); musikUpdate(); detektorUpdate(dt); lassoUpdate(); schlachtUpdate(); tiereUpdate(dt);
   mpTick(dt);
   zeichne();
   requestAnimationFrame(schleife);
