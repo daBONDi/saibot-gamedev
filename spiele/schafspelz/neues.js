@@ -6,6 +6,7 @@
 // ===== Die Liste: oben das Neueste =====
 // "video" = Name von einem Video unten in VIDEOS
 const NEUIGKEITEN = [
+  { v: 54, emoji: '👥', titel: 'Neue Rolle: Doppelwolf', text: 'Wolf-Rolle: Q = eine Kopie läuft zu den Schafen. Alle denken, du warst bei ihnen – ALIBI!', video: 'doppelwolf', trailer: 'doppelwolfTrailer' },
   { v: 45, emoji: '🎭', titel: 'Neuer Modus: SNS (Shift & Seek)', text: 'Wölfe verwandeln sich – fressen nur, wen sie spielen! Keine Treffen, alle sind Mäh-negeure 🪛', video: 'sns', trailer: 'snsTrailer2' },
   { v: 44, emoji: '🕵️', titel: 'Neue Rolle: Mordschaf', text: 'Detektiv! Spur bei der Wolle, dann Verhör: Wo warst du beim HAPS?', video: 'mordschaf', trailer: 'mordschafTrailer' },
   { v: 43, emoji: '🚨', titel: 'Neue Rolle: Alarm-Schaf', text: 'Versteck eine Alarm-Glocke – frisst dort ein Wolf, sehen ALLE wo!', video: 'alarm', trailer: 'alarmTrailer' },
@@ -1867,3 +1868,68 @@ VIDEOS.snsTrailer2 = {
   ],
 };
 VIDEOS.snsTrailer = VIDEOS.snsTrailer2;   // (Alte Teilen-Links gehen weiter)
+
+
+// ===== 👥 Doppelwolf (Idee von Tobias) =====
+VIDEOS.doppelwolf = {
+  titel: '👥 Der Doppelwolf',
+  szenen: [
+    { dauer: 5, text: 'Der Doppelwolf ist ein Wolf 🐺, der sich VERDOPPELN kann! Drück Q – PUFF! 👥',
+      toene: [[1.6, () => sound.plopp()]],
+      malen(s) { vWiese(); vSchaf(380, 280, VFARBEN.bolle, 1.7);
+        if (s > 1.6) { vSchaf(vMisch(380, 520, vPhase(s, 1.6, 2.4)), 285, VFARBEN.bolle, 1.7, 1, s < 2.4); text('👥', 450, 170, 40, '#fff', 'center', false); } } },
+    { dauer: 6, text: 'Die Kopie läuft zu den anderen Schafen und tut so, als ob sie arbeitet. Der echte Wolf schleicht woanders hin …',
+      malen(s) { vWiese();
+        [VFARBEN.lotte, VFARBEN.wolke, VFARBEN.kruemel].forEach((f, i) => vSchaf(560 + i * 80, 250 + (i % 2) * 50, f, 1.1, -1));
+        vSchaf(vMisch(300, 520, vPhase(s, 0, 2.5)), 290, VFARBEN.bolle, 1.2, 1, s < 2.5); text('Kopie', vMisch(300, 520, vPhase(s, 0, 2.5)), 230, 14, '#c9a0ff');
+        vSchaf(vMisch(300, 100, vPhase(s, 0.5, 3)), 330, VFARBEN.bolle, 1.2, -1, s > 0.5 && s < 3); text('echt 😈', vMisch(300, 100, vPhase(s, 0.5, 3)), 270, 14, '#ff6b6b'); } },
+    { dauer: 6, text: 'Beim Treffen sagen die Schafe: „Bolle war die ganze Zeit bei uns!“ 🛡️ – das ist sein ALIBI! Du kannst auch einen anderen Wolf kopieren.',
+      malen(s) { vTreffen(); for (let i = 0; i < 5; i++) vKarte(i, {});
+        if (s > 0.8) { ctx.fillStyle = 'rgba(20,16,36,0.92)'; rundesRechteck(120, 250, 600, 70, 12); ctx.fill(); text('„Bolle war die ganze Zeit bei mir an der Mühle! 🛡️“', 420, 285, 18, '#9be89b'); } } },
+    { dauer: 5.5, text: 'Aber Vorsicht! Wer sieht, wie du dich verdoppelst – oder dich ZWEIMAL gleichzeitig sieht –, weiß sofort: WOLF! 😳',
+      malen(s) { vWiese(); vSchaf(300, 290, VFARBEN.bolle, 1.4); vSchaf(560, 290, VFARBEN.bolle, 1.4, -1); vSchaf(430, 200, VFARBEN.socke, 1.1);
+        if (s > 1.2) vBlase(430, 130, 'ZWEI Bolles?! 😳👥'); } },
+  ],
+};
+VIDEOS.doppelwolfTrailer = {
+  titel: '👥 Der Doppelwolf – Trailer', trailer: true,
+  musik: [
+    [0.1, () => DROHN(7)], ...melodie(0.4, [247, 0, 262, 0, 247, 0, 233, 0], 0.4, 'triangle', 0.05),
+    [3.8, () => sound.plopp()], [3.9, () => BUMM()],
+    ...melodie(4.6, [523, 0, 523, 0], 0.25, 'sine', 0.05),
+    [7.6, () => sound.haps()], [7.7, () => BUMM()],
+    ...melodie(9.0, [392, 440, 494, 440], 0.3, 'triangle', 0.05),
+    [11.4, () => BUMM()], ...[12.0, 12.5, 12.9, 13.2].map(z => [z, HERZ]),
+    [13.8, () => fressTon.knurren()],
+    [15.8, TRAILER_FINALE(108)],
+  ],
+  szenen: [
+    trSchwarz('Ein Wolf kann nicht an zwei Orten gleichzeitig sein ...'),
+    { dauer: 3.4, harterSchnitt: true, untertitel: '... oder?', malen(s) {   // PUFF – zwei!
+      trRaum('#1a0a20', '#070a14');
+      const k = Math.min(1, Math.max(0, s - 0.3) / 0.8);
+      trSchaf(W / 2 - k * 150, 450, '#9be89b', 2.2); trSchaf(W / 2 + k * 150, 450, '#9be89b', 2.2, -1);
+      if (s > 0.3 && s < 1.1) { ctx.fillStyle = `rgba(200,180,255,${0.9 - (s - 0.3)})`; for (let i = 0; i < 10; i++) { ellipse(W / 2 + Math.cos(i) * 100 * (s - 0.1), 430 + Math.sin(i * 2) * 50, 34, 30); ctx.fill(); } }
+    } },
+    { dauer: 3.6, untertitel: 'Einer arbeitet brav mit den anderen ...', malen(s) {
+      trRaum('#1a2a1a', '#0a140a');
+      ['#ff9ecf', '#8fd3ff', '#ffe066'].forEach((f, i) => trSchaf(200 + i * 180, 460, f, 1.4));
+      trSchaf(740, 460, '#9be89b', 1.5, -1);
+      text('🛠️', 740, 340, 34 + Math.sin(zeit * 8) * 3, '#fff', 'center', false);
+    } },
+    { dauer: 2.6, harterSchnitt: true, untertitel: '... der andere geht auf die Jagd.', malen(s) {
+      trRaum('#2a0404', '#000');
+      trSchaf(200 + Math.min(1, s / 1.8) * 360, 470, '#9be89b', 2.0, 1, s < 1.8);
+      trSchaf(700, 470, '#c9a0ff', 1.6, -1);
+      if (s > 1.8) text('HAPS!', 640, 300, 60, '#ff4d4d');
+    } },
+    { dauer: 3.4, untertitel: '„Er war doch die ganze Zeit bei uns!“', malen(s) {   // Das Alibi
+      trRaum('#2a1c40', '#140c24');
+      ['#ff9ecf', '#8fd3ff', '#ffe066'].forEach((f, i) => trSchaf(180 + i * 160, 470, f, 1.3));
+      trSchaf(720, 460, '#9be89b', 1.9, -1);
+      if (s > 0.8) { ctx.strokeStyle = '#4ade80'; ctx.lineWidth = 6; ellipse(720, 450, 100, 80); ctx.stroke(); text('🛡️ ALIBI', 720, 330, 34, '#4ade80'); }
+      if (s > 2.2) text('😏', 760, 400, 34, '#fff', 'center', false);
+    } },
+    trLogo('👥 DER DOPPELWOLF', '#b48cff', 'Neue Wolf-Rolle'),
+  ],
+};
