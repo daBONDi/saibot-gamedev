@@ -6,6 +6,7 @@
 // ===== Die Liste: oben das Neueste =====
 // "video" = Name von einem Video unten in VIDEOS
 const NEUIGKEITEN = [
+  { v: 38, emoji: '🔨', titel: 'Neue Rolle: Hammerschwinger', text: 'Schaf-Rolle: 1 Aufgabe, dann 1 Hammer-Schlag. Wolf? Er fliegt! Schaf? DU fliegst!', video: 'hammer', trailer: 'hammerTrailer' },
   { v: 37, emoji: '🐍', titel: 'Schlangenwolf wie die Viper', text: 'Wolf-Rolle: Er spuckt Säure! Wolle löst sich auf – bis nur ein Knochen bleibt.', video: 'schlange' },
   { v: 36, emoji: '🤫', titel: 'Neue Rollen-Vorstellung',      text: 'Pssst! Dann dein Team im Scheinwerferlicht – und deine Rolle groß in Farbe.' },
   { v: 33, emoji: '🌋', titel: 'Neue Karte: Vulkaninsel',       text: 'Lava rundherum, Höhlen statt Gruben – wer rausfliegt, versinkt in der Lava!' },
@@ -1070,5 +1071,138 @@ VIDEOS.maehneurTrailer = {
       text('⏱️ ' + Math.max(0, 10 - Math.floor(s * 4)), W / 2, 300, 110, s > 1.8 ? '#ff4d4d' : '#fff');
     } },
     trLogo('🪛 DER MÄH-NEGEUR', '#f1c40f', 'Neue Schaf-Rolle'),
+  ],
+};
+
+
+// ===== 🔨 Hammerschwinger (Idee von Tobias, wie der Richter bei Among Us) =====
+function vHammer(x, y, winkel, gr = 1) { zeichneHammerDing(x, y, winkel, gr); }
+VIDEOS.hammer = {
+  titel: '🔨 Der Hammerschwinger',
+  szenen: [
+    { dauer: 4.5, text: 'Der Hammerschwinger ist ein Schaf 🐑 – mit einem RIESEN-Hammer! 🔨',
+      toene: [[1.2, () => sound.klack()]],
+      malen(s) {
+        vWiese();
+        vSchaf(420, 270, '#ffffff', 2.4);
+        vHammer(500, 300, -0.4 + Math.sin(zeit * 3) * 0.15, 1.0);
+        if (s > 1.5) vBlase(330, 200, 'Ich warte auf meinen Moment ... 😎');
+      } },
+    { dauer: 4.5, text: 'Aber zuerst muss er 1 AUFGABE schaffen. Dann ist der Hammer bereit!',
+      toene: [[2.6, () => sound.geschafft()], [3.2, () => sound.beweis()]],
+      malen(s) {
+        vWiese();
+        ctx.fillStyle = '#8d6e4c'; ctx.fillRect(560, 200, 140, 16); ctx.fillRect(570, 216, 10, 50); ctx.fillRect(680, 216, 10, 50);   // Zaun reparieren
+        vSchaf(vMisch(250, 520, vPhase(s, 0, 1.6)), 260, '#ffffff', 1.6, 1, s < 1.6);
+        if (s > 1.6 && s < 2.6) text('🔧 klopf klopf', 620, 170, 20, '#fff');
+        if (s > 2.6) { text('✅ Aufgabe geschafft!', 420, 90, 28, '#4ade80'); }
+        if (s > 3.2) { const k = vPhase(s, 3.2, 3.6); ctx.globalAlpha = k; text('🔨 HAMMER BEREIT!', 420, 140, 30 * (1 + (1 - k)), '#ffb347'); ctx.globalAlpha = 1; }
+      } },
+    { dauer: 5.5, text: 'Beim Herden-Treffen drückt er „🔨 Hammer!“ und haut auf ein Schaf. Ist es ein WOLF? BONK – der Wolf fliegt raus!',
+      toene: [[1.0, () => sound.klack()], [2.2, () => sound.trommel()], [3.3, () => { ton(90, 0, 0.35, 'square', 0.25, 40); rauschen(0.25, 200, 1500, 0.4); }], [3.7, () => sound.boing()]],
+      malen(s) {
+        vTreffen();
+        const flieg = vPhase(s, 3.6, 5.0);
+        for (let i = 0; i < 5; i++) if (i !== 1 || flieg === 0) vKarte(i, { leuchten: i === 1 && s > 1.8 && s < 3.3, rot: i === 1 && s > 3.3, extra: i === 4 ? ' 🔨' : '' });
+        if (flieg > 0) {   // Bolle fliegt raus!
+          const m = vMitte(1);
+          ctx.save(); ctx.translate(m.x + flieg * 700, m.y + 40 - Math.sin(flieg * Math.PI) * 50); ctx.rotate(flieg * 8);
+          vSchaf(0, 0, VFARBEN.bolle, 1.0); text('🐺', 0, -40, 30, '#fff', 'center', false); ctx.restore();
+        }
+        const m = vMitte(1);
+        let w = -1.4; if (s > 2.2) w = -1.4 + vPhase(s, 2.9, 3.3) * 2.8;
+        if (s > 2.2) vHammer(m.x - 120, m.y + 60, w, 0.8);
+        if (s > 3.3 && s < 4.3) text('BONK! 🐺 WOLF!', 420, 220, 36, '#4ade80');
+        const k = { x: 40, y: 300, w: 170, h: 44 };
+        ctx.fillStyle = s > 1.0 && s < 1.4 ? '#fff' : '#ffb347'; rundesRechteck(k.x, k.y, k.w, k.h, 12); ctx.fill();
+        text('🔨 Hammer!', k.x + k.w / 2, k.y + k.h / 2, 18, '#1b1f3a', 'center', false);
+        const mz = vMausWeg(s, [[0, 420, 200], [0.9, 120, 320], [1.6, 120, 320], [2.1, m.x, m.y], [9, m.x, m.y]]);
+        vMaus(mz.x, mz.y, (s > 1.0 && s < 1.4) || (s > 2.0 && s < 2.3));
+      } },
+    { dauer: 6, text: 'Aber Vorsicht! Haust du ein SCHAF oder die ZIEGE, dann fliegst DU selbst raus! Und du hast nur 1 Schlag pro Spiel.',
+      toene: [[1.2, () => sound.trommel()], [2.2, () => { ton(90, 0, 0.35, 'square', 0.25, 40); rauschen(0.25, 200, 1500, 0.4); }], [2.6, () => sound.traurig()], [3.2, () => sound.boing()]],
+      malen(s) {
+        vTreffen();
+        const flieg = vPhase(s, 3.2, 4.6);
+        for (let i = 0; i < 5; i++) if (i !== 4 || flieg === 0) vKarte(i, { leuchten: i === 2 && s < 2.2, extra: i === 4 ? ' 🔨' : '' });
+        const m = vMitte(2), ich = vMitte(4);
+        if (s > 2.2) { ctx.fillStyle = 'rgba(74,222,128,0.35)'; const k = vKartenPos(2); rundesRechteck(k.x, k.y, k.w, k.h, 12); ctx.fill(); text('🐑 Kein Wolf!', m.x, m.y + 70, 18, '#4ade80'); }
+        vHammer(m.x - 120, m.y + 60, s < 1.8 ? -1.4 : -1.4 + vPhase(s, 1.8, 2.2) * 2.8, 0.8);
+        if (flieg > 0) {
+          ctx.save(); ctx.translate(ich.x - flieg * 900, ich.y + 60 - Math.sin(flieg * Math.PI) * 50); ctx.rotate(-flieg * 8);
+          vSchaf(0, 0, VFARBEN.socke, 1.0); ctx.restore();
+        }
+        if (s > 2.4) text('UPS! 😵 DU fliegst raus!', 420, 230, 30, '#ff6b6b');
+      } },
+  ],
+};
+
+// ----- 🎬 Trailer: DER HAMMERSCHWINGER (Gerichts-Film) -----
+const BONK = () => { ton(80, 0, 0.5, 'square', 0.3, 35); ton(160, 0, 0.2, 'sawtooth', 0.15, 60); rauschen(0.3, 150, 1200, 0.5); };
+VIDEOS.hammerTrailer = {
+  titel: '🔨 Der Hammerschwinger – Trailer', trailer: true,
+  musik: [
+    [0.1, () => DROHN(6.5)],
+    ...[3.4, 4.2, 5.0].map(z => [z, () => sound.klack()]),
+    BUMMS(6.6), [7.0, () => DROHN(3.5)],
+    [9.8, () => sound.geschafft()], [10.4, BONK],
+    ...[11.6, 12.1, 12.6, 13.0, 13.3, 13.55].map(z => [z, HERZ]),
+    [14.0, BONK], [14.5, () => sound.boing()], [14.6, () => fressTon.knurren()],
+    [16.7, BONK], [17.0, () => sound.traurig()], [17.6, () => sound.boing()],
+    [19.6, TRAILER_FINALE(110)], [19.8, BONK],
+  ],
+  szenen: [
+    trSchwarz('Auf dem Bauernhof gibt es kein Gericht ...'),
+    { dauer: 3.4, untertitel: '... nur die Herde. Und die irrt sich.', malen(s) {   // Die Herde zeigt auf ein falsches Schaf
+      trRaum('#1a1424', '#2a1e34');
+      for (let i = 0; i < 5; i++) trSchaf(140 + i * 90, 470 + (i % 2) * 14, '#3a3050', 1.2);
+      trSchaf(720, 440, '#ff9ecf', 1.9, -1);
+      if (s > 0.4) for (let i = 0; i < 3; i++) if (s > 0.4 + i * 0.8) text('👉', 330 + i * 40, 400 - i * 16, 30, '#fff', 'center', false);
+      if (s > 2.2) vBlase(720, 360, 'Aber ich war es nicht! 😢', 20);
+    } },
+    { dauer: 3.3, untertitel: 'Zeit für ... GERECHTIGKEIT.', malen(s) {   // Hammer wird aus dem Schatten gezogen
+      trRaum('#060408', '#140c10');
+      const g = ctx.createRadialGradient(W / 2, 320, 10, W / 2, 320, 260); g.addColorStop(0, 'rgba(255,200,120,0.35)'); g.addColorStop(1, 'rgba(255,200,120,0)');
+      ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+      ctx.save(); trailerKamera(s, 3.3, 1.0, 1.4, W / 2, 330);
+      zeichneHammerDing(W / 2, 500 - Math.min(1, s / 1.6) * 60, Math.sin(zeit * 1.5) * 0.05, 2.0);
+      ctx.restore();
+      if (s > 2.4) { ctx.fillStyle = `rgba(255,255,255,${Math.max(0, 1 - (s - 2.4) * 4)})`; ctx.fillRect(0, 0, W, H); }
+    } },
+    { dauer: 3.4, untertitel: 'Erst die Arbeit ... dann der Hammer.', malen(s) {
+      nachtWiese(0.4);
+      trSchaf(380, 440, '#ffffff', 2.0); const k = trKopf(380, 440, 2.0);
+      zeichneHammerDing(470, 470, -0.5 + (s > 2.6 ? Math.min(1, (s - 2.6) * 6) * 1.6 : 0), 0.9);
+      ctx.fillStyle = '#8d6e4c'; ctx.fillRect(560, 420, 220, 18); ctx.fillRect(580, 438, 12, 60); ctx.fillRect(760, 438, 12, 60);
+      if (s > 2.7) text('✅ AUFGABE GESCHAFFT', W / 2, 200, 40, '#4ade80');
+      if (s > 0.3 && s < 2.5) text('🔧', k.x + 120, k.y, 30, '#fff', 'center', false);
+    } },
+    { dauer: 3.6, harterSchnitt: true, untertitel: 'Ein Schlag. Auf den WOLF ...', malen(s) {   // Treffer!
+      trRaum('#0a1a10', '#04140a');
+      if (s < 1.0) trSchaf(W / 2 + 60, 430, '#9be89b', 2.2);
+      const w = s < 0.7 ? -1.5 + Math.sin(zeit * 20) * 0.05 : -1.5 + Math.min(1, (s - 0.7) / 0.18) * 2.9;
+      zeichneHammerDing(W / 2 - 200, 480, w, 1.6);
+      if (s > 0.9) {
+        const p = Math.min(1, (s - 0.9) / 1.6);
+        ctx.save(); ctx.translate(W / 2 + 60 + p * 600, 430 - Math.sin(p * Math.PI) * 300); ctx.rotate(p * 10);
+        trSchaf(0, 0, '#9be89b', 2.2 * (1 - p * 0.5)); text('🐺', 0, -60, 50, '#fff', 'center', false); ctx.restore();
+        text('BONK!', W / 2, 180, 80 * (1 + Math.max(0, 0.25 - (s - 0.9)) * 3), '#ffd166');
+      }
+      if (s > 2.0) text('🐺 WOLF – RAUS!', W / 2, 270, 40, '#4ade80');
+    } },
+    { dauer: 3.2, harterSchnitt: true, untertitel: '... aber triffst du ein Schaf, fliegst DU.', malen(s) {
+      trRaum('#1a0606', '#300808');
+      trSchaf(W / 2 + 80, 430, '#ff9ecf', 2.2, -1);
+      const w = s < 0.4 ? -1.5 : -1.5 + Math.min(1, (s - 0.4) / 0.18) * 2.9;
+      if (s < 1.4) { trSchaf(W / 2 - 220, 430, '#ffffff', 2.0); zeichneHammerDing(W / 2 - 120, 480, w, 1.4); }
+      if (s > 0.6) text('🐑 KEIN WOLF!', W / 2, 180, 50, '#ff6b6b');
+      if (s > 1.4) {
+        const p = Math.min(1, (s - 1.4) / 1.4);
+        ctx.save(); ctx.translate(W / 2 - 220 - p * 500, 430 - Math.sin(p * Math.PI) * 280); ctx.rotate(-p * 10);
+        trSchaf(0, 0, '#ffffff', 2.0 * (1 - p * 0.5)); ctx.restore();
+        text('UPS! 😵', W / 2 - 200, 280, 40, '#fff');
+      }
+    } },
+    trLogo('🔨 DER HAMMERSCHWINGER', '#ffb347', 'Neue Schaf-Rolle'),
   ],
 };
