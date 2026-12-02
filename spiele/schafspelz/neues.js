@@ -6,6 +6,7 @@
 // ===== Die Liste: oben das Neueste =====
 // "video" = Name von einem Video unten in VIDEOS
 const NEUIGKEITEN = [
+  { v: 39, emoji: '🦅', titel: 'Neue Rolle: Geier (neutral)', text: 'Gehört zu niemandem! Friss 3 Wolle von gefressenen Tieren – dann gewinnst DU allein.', video: 'geier', trailer: 'geierTrailer' },
   { v: 38, emoji: '🔨', titel: 'Neue Rolle: Hammerschwinger', text: 'Schaf-Rolle: 1 Aufgabe, dann 1 Hammer-Schlag. Wolf? Er fliegt! Schaf? DU fliegst!', video: 'hammer', trailer: 'hammerTrailer' },
   { v: 37, emoji: '🐍', titel: 'Schlangenwolf wie die Viper', text: 'Wolf-Rolle: Er spuckt Säure! Wolle löst sich auf – bis nur ein Knochen bleibt.', video: 'schlange' },
   { v: 36, emoji: '🤫', titel: 'Neue Rollen-Vorstellung',      text: 'Pssst! Dann dein Team im Scheinwerferlicht – und deine Rolle groß in Farbe.' },
@@ -1250,5 +1251,116 @@ VIDEOS.hammerTrailer = {
       }
     } },
     trLogo('🔨 DER HAMMERSCHWINGER', '#ffb347', 'Neue Schaf-Rolle'),
+  ],
+};
+
+
+// ===== 🦅 Geier (Idee von Tobias): neutral wie die Ziege =====
+function vGeierSchatten(x, y, gr = 1) {   // Ein Geier kreist (nur als Schatten am Himmel)
+  ctx.save(); ctx.translate(x, y); ctx.scale(gr, gr);
+  ctx.fillStyle = '#2a1c14';
+  ctx.beginPath(); ctx.moveTo(0, 0); ctx.quadraticCurveTo(-30, -18 - Math.sin(zeit * 6) * 8, -60, 4); ctx.quadraticCurveTo(-30, -4, 0, 6);
+  ctx.quadraticCurveTo(30, -4, 60, 4); ctx.quadraticCurveTo(30, -18 - Math.sin(zeit * 6) * 8, 0, 0); ctx.fill();
+  ellipse(0, 3, 8, 6); ctx.fill();
+  ctx.restore();
+}
+function vWolleHaufen(x, y, farbe, gr = 1) {
+  ctx.fillStyle = farbe;
+  for (const [dx, dy, r] of [[-14, 0, 11], [0, -6, 13], [14, 0, 11], [0, 6, 10]]) { ellipse(x + dx * gr, y + dy * gr, r * gr, r * gr * 0.8); ctx.fill(); }
+}
+VIDEOS.geier = {
+  titel: '🦅 Der Geier',
+  szenen: [
+    { dauer: 4.5, text: 'Der Geier sieht aus wie ein Schaf 🐑 – aber er gehört zu NIEMANDEM. Nicht zu den Schafen, nicht zu den Wölfen!',
+      malen(s) {
+        vWiese();
+        vSchaf(220, 280, VFARBEN.lotte, 1.3); vSchaf(320, 290, VFARBEN.bolle, 1.3);
+        vSchaf(620, 280, VFARBEN.kruemel, 1.3); text('🐺', 620, 220, 26, '#fff', 'center', false);
+        vSchaf(450, 250, '#ffffff', 2.0); text('🦅', 450, 160, 40, '#fff', 'center', false);
+        if (s > 1.5) vBlase(450, 140, 'Ich spiel für mich allein! 😎');
+        vGeierSchatten(150 + s * 120, 70, 0.8);
+      } },
+    { dauer: 5, text: 'Wenn ein Wolf ein Tier frisst, bleibt Wolle liegen. Der Geier läuft hin und drückt E: MAMPF – die Wolle ist weg!',
+      toene: [[2.6, () => fressTon.mampf()], [2.9, () => fressTon.mampf()]],
+      malen(s) {
+        vWiese();
+        const weg = s > 2.6;
+        if (!weg) vWolleHaufen(560, 290, VFARBEN.wolke, 1.4);
+        vSchaf(vMisch(200, 500, vPhase(s, 0.3, 2.2)), 280, '#ffffff', 1.6, 1, s > 0.3 && s < 2.2);
+        if (s > 2.3 && s < 2.6) text('[E]', 560, 230, 26, '#ffd166');
+        if (weg && s < 4) text('MAMPF! 🦅', 560, 200, 34, '#ffb347');
+        if (weg) { text('🧶 1 / 3', 420, 80, 30, '#fff'); }
+      } },
+    { dauer: 5, text: 'Hat er 3 Wolle gefressen, gewinnt der GEIER – ganz allein! Schafe UND Wölfe haben verloren.',
+      toene: [[1.0, () => fressTon.mampf()], [2.0, () => fressTon.mampf()], [3.0, () => sound.siegZiege(0)]],
+      malen(s) {
+        vWiese();
+        const n = s < 1.0 ? 1 : s < 2.0 ? 2 : 3;
+        text(['🧶', '🧶', '🧶'].map((e, i) => i < n ? e : '⬜').join(' '), 420, 90, 40, '#fff');
+        vSchaf(420, 270, '#ffffff', 2.0);
+        if (s > 3) { text('🦅 DER GEIER GEWINNT! 🦅', 420, 170, 34, '#4ade80'); vGeierSchatten(420, 40 + Math.sin(zeit * 2) * 6, 1.2); }
+      } },
+    { dauer: 5.5, text: 'Aber Vorsicht: Wer ihn beim Fressen sieht, denkt, ER ist der Wolf! Dann wird er beim Treffen vielleicht rausgeworfen ...',
+      toene: [[1.4, () => fressTon.mampf()], [2.0, () => sound.angst()]],
+      malen(s) {
+        vWiese();
+        if (s < 1.4) vWolleHaufen(470, 290, VFARBEN.socke, 1.3);
+        vSchaf(420, 280, '#ffffff', 1.6);
+        vSchaf(700, 280, VFARBEN.lotte, 1.4, -1);
+        if (s > 1.4 && s < 2.4) text('MAMPF!', 450, 200, 26, '#ffb347');
+        if (s > 2.0) vBlase(700, 220, 'Er frisst Wolle?! WOLF!!! 😱');
+        if (s > 3.2) { ctx.strokeStyle = '#ff4d4d'; ctx.lineWidth = 5; ellipse(420, 270, 70, 55); ctx.stroke(); }
+      } },
+  ],
+};
+
+// ----- 🎬 Trailer: DER GEIER (Wüsten-Western, Geier kreisen) -----
+VIDEOS.geierTrailer = {
+  titel: '🦅 Der Geier – Trailer', trailer: true,
+  musik: [
+    [0.1, () => DROHN(7)], ...melodie(0.6, [220, 0, 262, 247, 0, 220, 0, 0, 196, 0, 220, 0], 0.32, 'triangle', 0.06),
+    [3.6, () => ton(1800, 0, 0.9, 'sine', 0.06, 900)], [4.6, () => ton(1700, 0, 0.9, 'sine', 0.06, 800)],   // Geier-Schrei
+    BUMMS(7.2), [7.4, () => fressTon.knurren()],
+    ...[9.6, 10.3, 11.0].map(z => [z, HERZ]), [11.6, () => fressTon.mampf()], [11.9, () => fressTon.mampf()],
+    [13.2, () => { fressTon.mampf(); TICK(); }], [14.0, () => { fressTon.mampf(); TICK(); }], [14.8, () => { fressTon.mampf(); TICK(); BUMM(); }],
+    [16.4, () => sound.angst()],
+    [18.6, TRAILER_FINALE(104)], [18.8, () => ton(1800, 0.3, 1.0, 'sine', 0.07, 800)],
+  ],
+  szenen: [
+    trSchwarz('Es gibt Schafe. Es gibt Wölfe ...'),
+    { dauer: 4.0, untertitel: '... und es gibt einen, der einfach nur WARTET.', malen(s) {   // Geier kreisen über der Weide
+      trRaum('#e8a25a', '#8a4a2a');
+      ctx.fillStyle = '#5a3020'; ctx.fillRect(-300, 420, W + 600, 400);
+      for (let i = 0; i < 3; i++) { const a = zeit * 0.8 + i * 2.1; vGeierSchatten(W / 2 + Math.cos(a) * 220, 200 + Math.sin(a) * 60, 1.2 - i * 0.2); }
+      for (let i = 0; i < 4; i++) trSchaf(200 + i * 170, 470 + (i % 2) * 10, '#3a2018', 1.2);
+    } },
+    { dauer: 3.0, harterSchnitt: true, untertitel: 'Der Wolf hat gefressen ...', malen(s) {
+      trRaum('#1a0606', '#2a0808');
+      ctx.save(); trailerKamera(s, 3, 1.0, 1.25, W / 2, 380);
+      vWolleHaufen(W / 2, 420, '#ff9ecf', 2.6);
+      ctx.restore();
+      if (s > 0.6) text('🐺💨', W / 2 + 260 + s * 60, 380, 50, '#fff', 'center', false);
+    } },
+    { dauer: 3.2, untertitel: '... aber die Reste? Die gehören IHM.', malen(s) {   // Augen im Dunkeln, dann Schaf mit Geier-Blick
+      trRaum('#0a0604', '#1a100a');
+      vWolleHaufen(560, 440, '#ff9ecf', 1.8);
+      const x = 200 + Math.min(1, s / 2) * 220;
+      trSchaf(x, 440, '#ffffff', 2.0, 1, s < 2);
+      ctx.save(); ctx.shadowColor = '#ffb347'; ctx.shadowBlur = 20; text('🦅', x, 330, 40, '#fff', 'center', false); ctx.restore();
+    } },
+    { dauer: 3.4, harterSchnitt: true, untertitel: 'MAMPF. MAMPF. MAMPF.', malen(s) {   // 3 schnelle Schnitte, Zähler
+      trRaum('#2a1408', '#140804');
+      const n = s < 0.8 ? 0 : s < 1.6 ? 1 : s < 2.4 ? 2 : 3;
+      text(['🧶', '🧶', '🧶'].map((e, i) => i < n ? e : '⬜').join('  '), W / 2, 200, 70, '#fff');
+      if (n > 0) text(`${n} / 3`, W / 2, 330, 60 * (1 + Math.max(0, 0.2 - ((s - 0.8) % 0.8)) * 3), n === 3 ? '#4ade80' : '#ffd166');
+    } },
+    { dauer: 3.0, untertitel: 'Nur ... lass dich nicht erwischen.', malen(s) {
+      nachtWiese(0.3);
+      trSchaf(380, 450, '#ffffff', 1.9);
+      trSchaf(720, 450, '#ffe066', 1.8, -1);
+      if (s > 0.5) vBlase(720, 380, 'DU FRISST WOLLE?! 😱', 24);
+      if (s > 1.6) { ctx.strokeStyle = '#ff4d4d'; ctx.lineWidth = 6; ellipse(380, 440, 90, 70); ctx.stroke(); }
+    } },
+    trLogo('🦅 DER GEIER', '#e0a060', 'Neue NEUTRALE Rolle – kein Team, nur Hunger'),
   ],
 };

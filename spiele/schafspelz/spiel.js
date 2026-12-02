@@ -6754,7 +6754,7 @@ function zeichneRollenMenue() {
     ctx.fillStyle = r === rollenInfo ? 'rgba(255,255,255,0.16)' : 'rgba(255,255,255,0.07)';
     rundesRechteck(z.x, z.y, z.w, z.h, 9); ctx.fill();
     ctx.globalAlpha = n ? 1 : 0.45;   // Gibt's diesmal nicht? Dann blasser
-    text(`${rolle.emoji} ${rolle.name}`, z.x + 10, z.y + z.h / 2, rolle.name.length > 13 ? 11 : 14, '#fff', 'left', false);
+    text(`${rolle.emoji} ${rolle.name}${z.m.rechts ? ' (neutral)' : ''}`, z.x + 10, z.y + z.h / 2, rolle.name.length > 13 ? 11 : 14, z.m.rechts ? '#e0b48a' : '#fff', 'left', false);
     ctx.globalAlpha = 1;
     const knopf = (k, zeichen) => {
       ctx.fillStyle = imRechteck(maus, k) ? '#fff' : '#ffd166';
