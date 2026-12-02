@@ -954,6 +954,50 @@ function rollenGenauVerteilen(test) {
   if (test === 'schaf') spieler.rolle = 'normal';
 }
 
+// ===== 🎭 SNS – Shift and Seek (Fan-Modus, Idee von Tobias) =====
+// Wie die Werwolf-Jagd – aber der Fänger ist ein GESTALTWANDLER: Er sieht aus wie ein normales Schaf
+// und wechselt immer wieder seine Gestalt! Findet den Doppelgänger, bevor er euch fängt.
+const SNS_WANDEL = 12;       // Alle so viele Sekunden: neue Gestalt!
+const SNS_Q_PAUSE = 6;       // Als Spieler-Gestaltwandler: Q = sofort neue Gestalt (dann so lange warten)
+const snsAn = () => !!(jagdZ && jagdZ.sns);
+const lampenModus = () => !!(jagdZ && !jagdZ.sns);   // 🔦 Dunkel mit Taschenlampe gibt's nur bei der Werwolf-Jagd
+const alsWerwolf = s => !!(jagdZ && s.istWolf && jagdZ.phase === 'jagd' && (!jagdZ.sns || jagdZ.finale));   // (Bei SNS erst im Finale!)
+const jaegerName = () => snsAn() ? 'Gestaltwandler' : 'Werwolf';
+function snsWandeln(w, still) {   // 💨 PUFF – neue Gestalt!
+  if (!snsAn() || jagdZ.phase !== 'jagd' || jagdZ.finale || !w || !w.lebt) return;
+  const alt = w.verkleidet ? w.verkleidet.als : null;
+  const andere = schafe.filter(s => s.lebt && !s.istWolf && s !== alt);
+  if (!andere.length) return;
+  const als = zufall(andere);
+  w.verkleidet = { als, t: SNS_WANDEL };
+  w.snsPause = SNS_Q_PAUSE;
+  if (!still && (w === spieler || dist(w, spieler) < sicht + 30)) { funken(w.x, w.y, 25, RAUCH, 90, 10, 0.8, -60); sound.plopp(); }
+  if (w === spieler) zeigeNachricht(`🎭 PUFF! Du siehst jetzt aus wie ${als.name}!`, 2);
+  else if (w.mensch) mpNachrichtAn(w, `🎭 PUFF! Du siehst jetzt aus wie ${als.name}!`);
+}
+function snsUpdate(dt) {   // (Nur Gastgeber / Einzelspieler)
+  if (!snsAn() || jagdZ.phase !== 'jagd') return;
+  for (const w of woelfe) {
+    if (!w.lebt) continue;
+    if (w.snsPause > 0) w.snsPause -= dt;
+    if (jagdZ.finale) { w.verkleidet = null; continue; }   // 🔥 Im Finale zeigt er sein wahres Gesicht!
+    if (w.verkleidet) w.verkleidet.t -= dt;
+    if (!w.verkleidet || w.verkleidet.t <= 0 || !w.verkleidet.als.lebt) snsWandeln(w);
+  }
+}
+function snsQ() {   // Spieler-Gestaltwandler drückt Q
+  if (jagdZ.phase !== 'jagd') { zeigeNachricht('🙈 Erst fertig zählen!', 1.5); return; }
+  if (jagdZ.finale) { zeigeNachricht('🔥 Im Finale kannst du dich nicht mehr verwandeln!', 2); return; }
+  if (spieler.snsPause > 0) { zeigeNachricht(`Noch ${Math.ceil(spieler.snsPause)} Sekunden warten ...`, 1.5); return; }
+  if (mp.rolle === 'gast') { mpSende({ t: 'snsWandeln' }); spieler.snsPause = SNS_Q_PAUSE; return; }
+  snsWandeln(spieler);
+}
+function starteSNS() {
+  E = { ...STANDARD, jagd: true, sns: true };
+  try { localStorage.setItem('schafspelz-karte', String(kartenNr)); } catch (e) { /* egal */ }
+  neuesSpiel();
+}
+
 // ===== 🌕 Werwolf-Jagd =====
 function jagdVorbereiten(test) {
   // Keine Aufgaben, keine Rollen, keine Sabotage – nur Wegrennen!
@@ -972,12 +1016,17 @@ function jagdVorbereiten(test) {
   woelfe = [w]; wolf = w;
   spielerIstWolf = spieler.istWolf;
   sabotage = null; sabotagePause = 1e9;
-  jagdZ = { phase: 'zaehlen', t: JAGD_ZAEHLEN, rest: JAGD_ZEIT };
+  jagdZ = { phase: 'zaehlen', t: JAGD_ZAEHLEN, rest: JAGD_ZEIT, sns: !!E.sns };
 }
 function werwolfVerwandeln() {   // Die Zeit ist um: Das Schaf wird zum Werwolf! AUUUH!
   jagdZ.phase = 'jagd';
   sound.wolf(); sound.knurren();
   if (wolf) { funken(wolf.x, wolf.y, 40, ['#4b4453', '#ff2a2a', '#ffd166'], 200, 6, 1, -30); effektAn(wolf, 'icon', 2, { text: '🌕' }); }
+  if (jagdZ.sns) {   // 🎭 SNS: PUFF – er sieht aus wie eins von euch!
+    if (mp.rolle !== 'gast') for (const w of woelfe) snsWandeln(w, true);
+    zeigeNachricht(spielerIstWolf ? '🎭 Du bist der GESTALTWANDLER! Du siehst aus wie ein Schaf – schleich dich an! (Q = neue Gestalt)' : '🎭 PUFF! Der Gestaltwandler sieht jetzt aus wie EINER VON EUCH! Achtung vor Doppelgängern!', 4.5);
+    return;
+  }
   zeigeNachricht(spielerIstWolf ? '🌕 AUUUH! Du bist jetzt ein WERWOLF! Fang sie alle!' : '🌕 AUUUH! Der Werwolf ist erwacht! LAUF!', 3.5);
 }
 // 🔥 FINALE JAGD: Die letzten 30 Sekunden!
@@ -988,6 +1037,7 @@ function finaleStart() {
   musikNaechste = 0;   // Sofort die Finale-Musik!
   sound.wolf(); sound.alarm();
   if (wolf) funken(wolf.x, wolf.y, 50, ['#ff2a2a', '#ff9f43', '#ffd166'], 240, 6, 1.2, -40);
+  if (jagdZ.sns) { for (const w of woelfe) w.verkleidet = null; zeigeNachricht(spielerIstWolf ? '🔥 FINALE! Deine Verkleidung platzt – du wirst zum Werwolf und witterst alle! 👃' : '🔥 FINALE! Der Gestaltwandler zeigt sein WAHRES GESICHT! LAUF!', 4); return; }
   zeigeNachricht(spielerIstWolf ? '🔥 FINALE JAGD! Du wirst schneller und wittert alle Schafe! 👃' : '🔥 FINALE JAGD! Der Werwolf wittert euch – LAUF!', 4);
 }
 function finaleUpdate(dt) {   // (Läuft beim Gastgeber UND bei den Gästen)
@@ -1036,7 +1086,7 @@ function gefangen(s, w) {   // Der Werwolf hat ein Schaf erwischt → es ist ein
   effekte.push({ x: s.x, y: s.y, t: 1.5, max: 1.5, art: 'geist' });
   if (s === spieler || w === spieler || dist(s, spieler) < sicht + 50) sound.haps();
   const rest = schafe.filter(o => o.lebt && !o.istWolf).length;
-  const fuer = x => x === s ? '🌕 Der Werwolf hat dich gefangen! Jetzt bist du ein Geist 👻'
+  const fuer = x => x === s ? `${jagdZ.sns ? '🎭' : '🌕'} Der ${jaegerName()} hat dich gefangen! Jetzt bist du ein Geist 👻`
     : x === w ? `😈 Gefangen: ${s.name}! Noch ${rest} ${rest === 1 ? 'Schaf' : 'Schafe'}!`
     : `🌕 ${s.name} wurde gefangen! Noch ${rest} ${rest === 1 ? 'Schaf' : 'Schafe'}!`;
   zeigeNachricht(fuer(spieler), 3);
@@ -1065,6 +1115,7 @@ function jagdUpdate(dt) {
     else if (s.mensch) mpNachrichtAn(s, '⏰ Zu lange in der Grube! Raus mit dir!');
   }
   updateSabotage(dt);   // (Hier nur für die Sicht – Sabotage gibt es bei der Jagd nicht)
+  snsUpdate(dt);   // 🎭
   if (J.phase !== 'jagd') return;
   for (const w of woelfe) {
     if (!w.lebt || w.inGrube != null) continue;
@@ -1075,7 +1126,7 @@ function jagdUpdate(dt) {
     }
   }
   const uebrig = schafe.filter(s => s.lebt && !s.istWolf).length;
-  if (uebrig === 0) beende('wolf', 'Der Werwolf hat alle Schafe gefangen! 🌕');
+  if (uebrig === 0) beende('wolf', J.sns ? 'Der Gestaltwandler hat alle Schafe gefangen! 🎭' : 'Der Werwolf hat alle Schafe gefangen! 🌕');
   else if (J.rest <= 0) beende('schafe', `Die Sonne geht auf! ${uebrig} ${uebrig === 1 ? 'Schaf hat' : 'Schafe haben'} überlebt! ☀️`);
 }
 function fluchtZiel(s, ww) {   // Weg vom Werwolf – und nicht in die Ecke!
@@ -1109,7 +1160,7 @@ function fluchtBot(s, dt) {   // Ein Computer-Schaf bei der Werwolf-Jagd
     }
     return;
   }
-  const gefahr = jagdZ.phase === 'jagd' && ww && ww.lebt && dist(s, ww) < 280;
+  const gefahr = jagdZ.phase === 'jagd' && ww && ww.lebt && (alsWerwolf(ww) ? dist(s, ww) < 280 : dist(s, ww) < 120 || (ww.jagt === s && dist(s, ww) < 190));   // 🎭 (Den Verwandelten erkennt man erst spät!)
   if (gefahr) {
     s.warte = 0; s.ziel = null; s.amOrt = null;   // Aufgabe abbrechen und weg hier!
     // Eine Grube in der Nähe? Rein da! (Aber nur, wenn der Werwolf nicht näher dran ist)
@@ -1145,12 +1196,12 @@ function werwolfBot(w, dt) {   // Ein Computer-Werwolf jagt das nächste Schaf, 
   let z = w.jagt;
   if (z && (!z.lebt || z.inGrube != null || (dist(w, z) > JAGD_LAMPE_WEITE && !wittert()))) z = null;
   if (!z || Math.random() < dt * 0.5) {
-    const sichtbar = schafe.filter(s => s.lebt && !s.istWolf && s.inGrube == null && (wittert() || imLicht(s, w)));   // 🔦 Nur was im Lichtkegel ist! (👃 Im Finale: alle)
+    const sichtbar = schafe.filter(s => s.lebt && !s.istWolf && s.inGrube == null && (wittert() || (jagdZ.sns ? dist(s, w) < 420 && sichtOk(w, s) : imLicht(s, w))));   // 🔦 Nur was im Lichtkegel ist! (👃 Im Finale: alle)
     sichtbar.sort((a, b) => dist(a, w) - dist(b, w));
     z = sichtbar[0] || null;
   }
   w.jagt = z;
-  if (z) { laufeZu(w, z, JAGD_TEMPO_BOT_WERWOLF * (jagdZ.finale ? JAGD_FINALE_TEMPO : 1), dt); w.ziel = null; return; }
+  if (z) { laufeZu(w, z, (jagdZ.sns && !jagdZ.finale && dist(w, z) > 170 ? TEMPO_SCHAF : JAGD_TEMPO_BOT_WERWOLF) * (jagdZ.finale ? JAGD_FINALE_TEMPO : 1), dt); w.ziel = null; return; }   // 🎭 Erst unauffällig anschleichen, dann LOS!
   if (!w.ziel || laufeZu(w, w.ziel, TEMPO_SCHAF * 1.2, dt)) w.ziel = { x: 100 + Math.random() * (WELT_B - 200), y: 110 + Math.random() * (WELT_H - 220) };   // Herumschnüffeln
 }
 
@@ -1751,7 +1802,7 @@ function updateSabotage(dt) {
   // Sicht wird langsam kleiner oder größer
   let zielSicht = SICHT;
   if (!spieler.lebt) zielSicht = 2500;                             // Geister sehen alles 👻
-  else if (jagdZ) zielSicht = JAGD_LAMPE_WEITE;                    // 🔦 Bei der Werwolf-Jagd: nur so weit die Lampe leuchtet
+  else if (lampenModus()) zielSicht = JAGD_LAMPE_WEITE;                    // 🔦 Bei der Werwolf-Jagd: nur so weit die Lampe leuchtet
   else if (spielerIstWolf) zielSicht = SICHT_WOLF;                      // Wölfe sehen weiter
   else if (sabotage && sabotage.art === 'nebel') zielSicht = 130;  // Im Nebel sieht man fast nichts
   sicht += (zielSicht - sicht) * Math.min(1, dt * 2);
@@ -5331,7 +5382,7 @@ function zeichneSchaf(s) {
     if (s.istSpieler) text('👀', s.x, s.y, 20, '#fff', 'center', false);
     return;
   }
-  if (jagdZ && s.istWolf && jagdZ.phase === 'jagd') { zeichneWerwolf(s); return; }   // 🌕 AUUUH!
+  if (alsWerwolf(s)) { zeichneWerwolf(s); return; }   // 🌕 AUUUH!
   let farbe = s.farbe, name = s.name;
   if (s.verkleidet) { farbe = s.verkleidet.als.farbe; name = s.verkleidet.als.name; }
   if (s.unsichtbar > 0) {
@@ -5368,8 +5419,8 @@ function zeichneSchaf(s) {
     ellipse(s.x - 18, s.y - 18, 6, 3); ctx.fill();
   }
   const freund = spielerIstWolf && s.istWolf && !s.istSpieler;   // Wölfe erkennen sich!
-  text(name, s.x, s.y - 32, 13, s.istSpieler ? '#ffd166' : (freund || s.entlarvt || (jagdZ && s.istWolf) ? '#ff6b6b' : '#fff'));
-  if (jagdZ && s.istWolf) text('🙈 zählt ...', s.x, s.y - 52, 15, '#ff9a9a', 'center', false);   // Der Werwolf zählt noch
+  text(name, s.x, s.y - 32, 13, s.istSpieler ? '#ffd166' : (freund || s.entlarvt || (jagdZ && s.istWolf && !jagdZ.sns) ? '#ff6b6b' : '#fff'));
+  if (jagdZ && s.istWolf && jagdZ.phase === 'zaehlen') text('🙈 zählt ...', s.x, s.y - 52, 15, '#ff9a9a', 'center', false);   // Der Werwolf zählt noch
   ctx.globalAlpha = 1;
   // Kleine Symbole, die nur DU siehst
   let symbol = '';
@@ -6179,7 +6230,7 @@ function zeichneWandSchatten() {
 }
 
 function zeichneDunkel() {
-  if (jagdZ && spieler.lebt && zustand === 'spiel') { zeichneLampenDunkel(); return; }
+  if (lampenModus() && spieler.lebt && zustand === 'spiel') { zeichneLampenDunkel(); return; }
   const sx = spieler.x - kamera.x, sy = spieler.y - kamera.y;
   const nebel = sabotage && sabotage.art === 'nebel';
   const farbe = nebel ? '90,95,110' : '10,15,40';
@@ -6282,7 +6333,9 @@ function zeichneJagdHUD() {   // 🌕 Werwolf-Jagd: Zeit und was du tun sollst
   rundesRechteck(14, 12, 320, 100, 10); ctx.fill();
   let z1, z3;
   if (!spieler.lebt) { z1 = '👻 Du bist ein Geist!'; z3 = 'Schau zu, ob die Schafe es schaffen!'; }
+  else if (spielerIstWolf && J.sns) { z1 = zaehlt ? '🙈 Augen zu! Du zählst ...' : J.finale ? '🌕 Du bist jetzt ein WERWOLF!' : `🎭 Du siehst aus wie: ${spieler.verkleidet ? spieler.verkleidet.als.name : '?'}`; z3 = J.finale ? 'Fang die letzten Schafe!' : `Q = neue Gestalt${spieler.snsPause > 0 ? ` (in ${Math.ceil(spieler.snsPause)} s)` : ''} · Schleich dich an!`; }
   else if (spielerIstWolf) { z1 = zaehlt ? '🙈 Augen zu! Du zählst ...' : '🌕 Du bist der WERWOLF!'; z3 = 'Fang alle Schafe! In Gruben kommst du nicht.'; }
+  else if (J.sns) { z1 = zaehlt ? `🏃 Lauf weg! ${wolf ? wolf.name : '?'} zählt ...` : J.finale ? '🔥 Er zeigt sich! LAUF!' : '🎭 Wer ist der Doppelgänger?'; z3 = `🕳️ Noch ${spieler.grubenUebrig ?? 0} Grubensprünge · Gibt es ein Schaf ZWEIMAL? 👀`; }
   else { z1 = zaehlt ? '🏃 Lauf weg! Der Werwolf zählt ...' : '🐑 Lauf vor dem Werwolf weg!'; z3 = `🕳️ Noch ${spieler.grubenUebrig ?? 0} Grubensprünge · Werwolf: ${wolf ? wolf.name : '?'}`; }
   text(z1, 26, 32, 16, spielerIstWolf ? '#ff6b6b' : '#ffd166', 'left', false);
   const sek = Math.max(0, Math.ceil(zaehlt ? J.t : J.rest));
@@ -6310,7 +6363,7 @@ function zeichneJagdHUD() {   // 🌕 Werwolf-Jagd: Zeit und was du tun sollst
     const n = wolfNaehe(), x = W / 2 - 150, y = 12, teile = 10, an = Math.ceil(n * teile - 0.01);
     ctx.fillStyle = 'rgba(20,20,50,0.85)'; rundesRechteck(x, y, 300, 54, 10); ctx.fill();
     if (n > 0.7) { ctx.strokeStyle = `rgba(255,60,60,${0.5 + Math.sin(zeit * 12) * 0.5})`; ctx.lineWidth = 4; rundesRechteck(x - 2, y - 2, 304, 58, 12); ctx.stroke(); }
-    text(n > 0.7 ? '📡 WERWOLF GANZ NAH!' : n > 0.35 ? '📡 Werwolf in der Nähe ...' : '📡 Wolf-Detektor', W / 2, y + 14, 13, n > 0.7 ? '#ff6b6b' : '#fff', 'center', false);
+    text(n > 0.7 ? `📡 ${jaegerName().toUpperCase()} GANZ NAH!` : n > 0.35 ? `📡 ${jaegerName()} in der Nähe ...` : '📡 Wolf-Detektor', W / 2, y + 14, 13, n > 0.7 ? '#ff6b6b' : '#fff', 'center', false);
     for (let i = 0; i < teile; i++) {
       const f = i / (teile - 1);
       ctx.fillStyle = i < an ? `rgb(${Math.round(80 + 175 * f)},${Math.round(220 - 170 * f)},60)` : 'rgba(255,255,255,0.15)';
@@ -6322,9 +6375,9 @@ function zeichneJagdHUD() {   // 🌕 Werwolf-Jagd: Zeit und was du tun sollst
       ctx.fillStyle = 'rgba(0,0,0,0.88)'; ctx.fillRect(0, 0, W, H);
       text('🙈 Augen zu und zählen!', W / 2, H / 2 - 90, 34, '#ff9a9a');
       text(String(sek), W / 2, H / 2 + 10, 120 + Math.sin(zeit * 8) * 6, '#ff4d4d');
-      text('Gleich bist du ein Werwolf ... 🌕', W / 2, H / 2 + 110, 20, '#c9c3ff', 'center', false);
+      text(J.sns ? 'Gleich verwandelst du dich in ein Schaf ... 🎭' : 'Gleich bist du ein Werwolf ... 🌕', W / 2, H / 2 + 110, 20, '#c9c3ff', 'center', false);
     } else {
-      text(`Der Werwolf zählt: ${sek}`, W / 2, 70, 34 + (sek <= 5 ? Math.sin(zeit * 10) * 3 : 0), sek <= 5 ? '#ff4d4d' : '#ffd166');
+      text(`Der ${jaegerName()} zählt: ${sek}`, W / 2, 70, 34 + (sek <= 5 ? Math.sin(zeit * 10) * 3 : 0), sek <= 5 ? '#ff4d4d' : '#ffd166');
       text('LAUF! 🏃💨', W / 2, 108, 22, '#fff');
     }
   }
@@ -6939,7 +6992,8 @@ function zeichneIntro() {
       ctx.globalAlpha = Math.min(1, (s - 0.7) / 0.4);
       const n = woelfe.length;
       let satz;
-      if (jagdZ) satz = spielerIstWolf ? 'Fang sie alle!' : `Der Werwolf ist: ${wolf ? wolf.name : '?'} 🌕`;
+      if (jagdZ && jagdZ.sns) satz = spielerIstWolf ? 'Du bist der Gestaltwandler! 🎭' : `${wolf ? wolf.name : '?'} zählt – dann verwandelt er sich! 🎭`;
+      else if (jagdZ) satz = spielerIstWolf ? 'Fang sie alle!' : `Der Werwolf ist: ${wolf ? wolf.name : '?'} 🌕`;
       else if (geier) satz = 'Du gehörst zu niemandem – friss die Wolle! 🦅';
       else if (ziege) satz = 'Du gehörst zu niemandem – lass dich verjagen!';
       else if (spielerIstWolf) satz = team.length ? 'Das sind deine Wolf-Freunde:' : 'Du jagst ganz allein ...';
@@ -6992,6 +7046,7 @@ function starteMitKarte(nr) {
 // ===== Menü: Eigenes Spiel =====
 const EIGENES_KNOPF = { x: W - 224, y: H - 58, w: 210, h: 44 };
 const JAGD_KNOPF = { x: 14, y: H - 58, w: 230, h: 44 };   // 🌕 Werwolf-Jagd starten
+const SNS_KNOPF = { x: 14, y: 104, w: 132, h: 36 };   // 🎭 SNS – Shift and Seek
 function starteJagd() {
   E = { ...STANDARD, jagd: true };
   try { localStorage.setItem('schafspelz-karte', String(kartenNr)); } catch (e) { /* egal */ }
@@ -7244,6 +7299,7 @@ function zeichneTitel() {
   zeichneKnopf(SHOP_KNOPF, `🛍️ Shop · 🪙 ${kosmo.taler}`, '#ffe066');   // 🛍️
   zeichneNeuesKnopf();   // 📰 (neues.js)
   zeichneKnopf(JAGD_KNOPF, '🌕 Werwolf-Jagd', '#ff9f43');
+  zeichneKnopf(SNS_KNOPF, '🎭 SNS', '#c98bff');
   zeichneTonKnopf();
   if (ENTWICKLER) {
     const test = entwicklerRolle();
@@ -7274,7 +7330,7 @@ function zeichne() {
 
   kamera.x = begrenzt(spieler.x - W / 2, 0, WELT_B - W);
   kamera.y = begrenzt(spieler.y - H / 2, 0, WELT_H - H);
-  const sichtbar0 = jagdZ && spieler.lebt && zustand === 'spiel' ? p => imLicht(p) : p => dist(p, spieler) < sicht + 20;   // 🔦 Bei der Jagd: nur was im Licht ist
+  const sichtbar0 = lampenModus() && spieler.lebt && zustand === 'spiel' ? p => imLicht(p) : p => dist(p, spieler) < sicht + 20;   // 🔦 Bei der Jagd: nur was im Licht ist
   const wandSicht = KARTE.waende && spieler.lebt && zustand === 'spiel';   // 🧱 Hinter Wände kann man nicht gucken!
   const sichtbar = wandSicht ? p => sichtbar0(p) && sichtOk(spieler, p) : sichtbar0;
 
@@ -7859,15 +7915,15 @@ function d3SchafZeigen(s) {
   m.beine.forEach((b, k) => { b.rotation.x = s.laeuft ? Math.sin(s.phase * 0.5 + (k % 2 ? Math.PI : 0) + (k > 1 ? Math.PI : 0)) * 0.5 : 0; });
   // Wie sieht es aus? (Verkleidet? Dann wie das andere Schaf!)
   const als = s.verkleidet ? s.verkleidet.als : s;
-  const werwolf = !!(jagdZ && s.istWolf && jagdZ.phase === 'jagd');   // 🌕 Verwandelt?
+  const werwolf = alsWerwolf(s);   // 🌕 Verwandelt?
   m.woll.color.set(werwolf ? '#4b4453' : als.farbe);
   m.auge.color.set(werwolf ? '#ff2a2a' : '#ffffff'); m.auge.emissive.set(werwolf ? '#ff0000' : '#000000');
   m.wolfTeile.visible = werwolf;
   d3OutfitZeigen(m, als, werwolf);   // 🛍️
   m.g.scale.setScalar(werwolf ? 1.4 : 1);
-  const freund = ((spielerIstWolf || jagdZ) && s.istWolf) || !!s.entlarvt;   // Wölfe erkennen sich! (Den Werwolf kennen alle, 🤠 den Geangelten auch)
+  const freund = ((spielerIstWolf || (jagdZ && !jagdZ.sns)) && s.istWolf) || !!s.entlarvt;   // Wölfe erkennen sich! (Den Werwolf kennen alle, 🤠 den Geangelten auch)
   let symbol = '';
-  if (jagdZ && s.istWolf) symbol += werwolf ? ' 🌕' : ' 🙈';
+  if (jagdZ && s.istWolf && (werwolf || jagdZ.phase === 'zaehlen')) symbol += werwolf ? ' 🌕' : ' 🙈';
   if (freund && !jagdZ) symbol += s.entlarvt ? ' 🐺🤠' : ' 🐺';
   if (spieler.rolle === 'spuernase' && s.geruch) symbol += s.geruch === 'wolf' ? ' 🐺' : ' ✅';
   if (s.beschuetztVonDir && s.geschuetzt) symbol += ' 🛡️';
@@ -7926,7 +7982,7 @@ function d3Zeichnen() {
   D3.szene.fog.color.set(nebel ? '#5a5f6e' : '#141a3a'); D3.szene.background.copy(D3.szene.fog.color);
   D3.szene.fog.near = weit * 0.45; D3.szene.fog.far = weit * 1.35;
   // 🔦 Werwolf-Jagd: Die Welt wird dunkel, du hast eine Taschenlampe
-  const lampe = !!(jagdZ && spieler.lebt && zustand === 'spiel');
+  const lampe = !!(lampenModus() && spieler.lebt && zustand === 'spiel');
   if (lampe && !D3.lampe) {
     D3.lampe = new T.SpotLight('#fff1c8', 9, 15, 0.5, 0.5, 1);
     const ziel = new T.Object3D(); ziel.position.set(0, -0.25, -1);
@@ -8042,7 +8098,7 @@ addEventListener('keydown', e => {
   else if (zustand === 'spiel' && beweisWahl && k === 'escape') beweisWahl = null;
   else if (zustand === 'spiel' && verkleidWahl && /^[1-9]$/.test(k)) verkleidenAls(verkleidZiele()[Number(k) - 1]);   // 🎭
   else if (zustand === 'spiel' && verkleidWahl && k === 'escape') verkleidWahl = false;
-  else if (zustand === 'spiel' && !miniSpiel && k === 'q') nutzeFaehigkeit();
+  else if (zustand === 'spiel' && !miniSpiel && k === 'q') { if (snsAn() && spielerIstWolf && spieler.lebt) snsQ(); else nutzeFaehigkeit(); }
   else if (zustand === 'spiel' && zielModus && k === 'escape') zielModus = false;
   else if (zustand === 'ende' && (k === 'enter' || k === ' ') && zeit - ende.seit > 1) neuesSpiel();
   else if (zustand === 'spiel' && spieler.inGrube != null && ['arrowleft', 'a', 'arrowright', 'd', 'e', ' '].includes(k)) grubenTaste(k);
@@ -8098,6 +8154,7 @@ canvas.addEventListener('pointerdown', e => {
     if (imRechteck(p, SHOP_KNOPF)) { zustand = 'shop'; sound.klack(); return; }   // 🛍️
     if (imRechteck(p, NEUES_KNOPF)) { neuesOeffnen(); return; }   // 📰
     if (imRechteck(p, JAGD_KNOPF)) { starteJagd(); return; }
+    if (imRechteck(p, SNS_KNOPF)) { starteSNS(); return; }   // 🎭
     const nr = titelKarteBei(p); if (nr !== null) starteMitKarte(nr); return;
   }
   if (zustand === 'intro') { if (intro > 0.5) introWeiter(); return; }
@@ -8382,6 +8439,7 @@ function mpVomGast(g, d) {
       else starteSabotage(['nebel', 'gatter', 'fluch'].includes(d.art) ? d.art : 'gatter');
     } break;
     case 'faehigkeit': gastFaehigkeit(s, d.z >= 0 ? schafe[d.z] : null); break;
+    case 'snsWandeln': if (s.istWolf && !(s.snsPause > 0)) snsWandeln(s); break;   // 🎭
     case 'stab': {   // 🧑‍🌾 Ein Mitspieler-Schäfer haut zu
       const z = schafe[d.z];
       if (zustand === 'spiel' && s.lebt && !gebannt(s) && s.rolle === 'schaefer' && s.faehigkeit <= 0.5 && z && z.lebt && z !== s && z.inGrube == null && dist(s, z) < SCHAEFER_REICHWEITE + 40) hirtenstab(s, z);
@@ -8464,7 +8522,7 @@ function mpGastStart(d) {
   schafe.forEach((s, i) => { s.outfit = outfitPruefen(Array.isArray(d.outfits) ? d.outfits[i] : null); });   // 🛍️
   kosmetikRundeNeu();
   for (const i of d.woelfe) { schafe[i].istWolf = true; schafe[i].rolle = E.jagd ? 'werwolf' : 'wolf'; }   // Nur Wölfe kennen die anderen Wölfe!
-  jagdZ = E.jagd ? { phase: 'zaehlen', t: JAGD_ZAEHLEN, rest: JAGD_ZEIT } : null;
+  jagdZ = E.jagd ? { phase: 'zaehlen', t: JAGD_ZAEHLEN, rest: JAGD_ZEIT, sns: !!E.sns } : null;
   for (const x of schafe) x.grubenUebrig = JAGD_GRUBEN_SPRUENGE;
   spieler.istWolf = d.istWolf;
   spieler.rolle = ROLLEN[d.rolle] ? d.rolle : d.istWolf ? 'wolf' : 'normal';   // 🎭 Deine Spezial-Rolle!
@@ -8674,7 +8732,7 @@ function mpGastUpdate(dt) {
   // Sicht (wie beim Gastgeber)
   let zielSicht = SICHT;
   if (!spieler.lebt) zielSicht = 2500;
-  else if (jagdZ) zielSicht = JAGD_LAMPE_WEITE;
+  else if (lampenModus()) zielSicht = JAGD_LAMPE_WEITE;
   else if (spielerIstWolf) zielSicht = SICHT_WOLF;
   else if (sabotage && sabotage.art === 'nebel') zielSicht = 130;
   sicht += (zielSicht - sicht) * Math.min(1, dt * 2);
