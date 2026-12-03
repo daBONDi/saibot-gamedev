@@ -86,6 +86,30 @@ export const KARTEN = [
     wand: (cx, cz) => 5 + Math.floor(hash(cx, cz) * 3),
     licht: { himmelOben: 0x352866, himmelUnten: 0xff9f70, nebel: 0x8c6b9c, nah: 45, fern: 175, sonne: 0xffb47a, sonneI: 1.35, hemiHimmel: 0xbfa6ff, hemiBoden: 0x4d6e3c, hemiI: 1.2, sonnePos: [50, 30, -20] },
   },
+  {
+    id: 'neon', name: 'Neonstadt', symbol: '🌃', text: 'Eine Großstadt bei Nacht – Leuchtschilder und fliegende Autos',
+    halb: [
+      '################',
+      '#.....##........',
+      '#.b...##...b....',
+      '#..........#..b.',
+      '##..b...b..#....',
+      '#BB#............',
+      '#BB...##....h...',
+      '#BB...##.b......',
+      '#BB.............',
+      '#BB...##.b......',
+      '#BB...##....h...',
+      '#BB#............',
+      '##..b...b..#....',
+      '#..........#..b.',
+      '#.b...##...b....',
+      '#.....##........',
+      '################',
+    ],
+    wand: (cx, cz) => 6 + Math.floor(hash(cx, cz) * 4) * 1.5,
+    licht: { himmelOben: 0x070720, himmelUnten: 0x5a2a7a, nebel: 0x2a1a4a, nah: 50, fern: 190, sonne: 0xa8b8ff, sonneI: 1.25, hemiHimmel: 0x9a8aff, hemiBoden: 0x40305a, hemiI: 1.45, sonnePos: [-40, 55, -30] },
+  },
 ];
 
 export function raster(k) { return k.halb.map(r => r + [...r.slice(0, 15)].reverse().join('').replace(/B/g, 'R')); }
@@ -249,7 +273,7 @@ export function baueKarte(k, R, H, Z) {
   };
   const plaetze = randPlaetze(R, Z, MITTE);
 
-  if (k.id === 'hafen') baueHafen(); else if (k.id === 'frost') baueFrost(); else bauePilz();
+  if (k.id === 'hafen') baueHafen(); else if (k.id === 'frost') baueFrost(); else if (k.id === 'neon') baueNeon(); else bauePilz();
 
   // ================================================================ ⛵
   function baueHafen() {
@@ -547,6 +571,169 @@ export function baueKarte(k, R, H, Z) {
       pl.position.set(MITTE.x, 110 + i * 25, MITTE.z - 120 - i * 40); pl.rotation.x = 0.3; gr.add(pl);
     }
     anim.push((dt, t) => { polarMat.uniforms.zeit.value = t; });
+  }
+
+
+  // ================================================================ 🌃
+  function baueNeon() {
+    // Asphalt mit Fahrbahnmarkierungen
+    boden(toon(0xffffff, { map: tex(512, 512, (g, w, h) => {
+      g.fillStyle = '#3a3848'; g.fillRect(0, 0, w, h);
+      sprenkel(g, w, h, 2500, ['rgba(255,255,255,0.06)', 'rgba(0,0,0,0.15)'], [1, 3]);
+      for (let i = 0; i < 6; i++) { g.fillStyle = 'rgba(20,20,30,0.25)'; g.beginPath(); g.ellipse(rnd(0, w), rnd(0, h), rnd(30, 70), rnd(20, 40), 0, 0, 7); g.fill(); }
+      g.fillStyle = 'rgba(255,220,90,0.7)'; for (let x = 0; x < w; x += 64) g.fillRect(x, h / 2 - 3, 36, 6);
+    }) }), [W * Z / 16, T * Z / 16]);
+    // Zebrastreifen vor den Spawns und am Punkt
+    const zebra = toon(0xf4f4ff);
+    for (const x of [16, W * Z - 16]) for (let i = 0; i < 6; i++) { const z = new THREE.Mesh(new THREE.PlaneGeometry(4, 0.8), zebra); z.rotation.x = -Math.PI / 2; z.position.set(x, 0.015, MITTE.z - 4 + i * 1.6); gr.add(z); }
+    // leuchtender Ring um den Punkt
+    const pr = new THREE.Mesh(new THREE.RingGeometry(7.2, 7.6, 64), new THREE.MeshBasicMaterial({ color: 0xff3fd0 }));
+    pr.rotation.x = -Math.PI / 2; pr.position.set(MITTE.x, 0.02, MITTE.z); gr.add(pr);
+    // Hochhaus-Fassaden mit beleuchteten Fenstern
+    const fassade = (grund, licht) => tex(256, 192, (g, w, h) => {
+      g.fillStyle = grund; g.fillRect(0, 0, w, h);
+      g.fillStyle = 'rgba(255,255,255,0.08)'; for (let x = 0; x < w; x += 64) g.fillRect(x, 0, 6, h);
+      g.fillStyle = 'rgba(0,0,0,0.3)'; g.fillRect(0, h - 14, w, 14);
+      for (let r = 0; r < 2; r++) for (let c = 0; c < 4; c++) {
+        const x = 14 + c * 62, y = 18 + r * 84, an = Math.random() < 0.65;
+        g.fillStyle = an ? wahl(licht) : '#1a1a30'; g.fillRect(x, y, 42, 60);
+        if (an) { g.fillStyle = 'rgba(255,255,255,0.35)'; g.fillRect(x + 4, y + 4, 10, 52); }
+        g.fillStyle = 'rgba(0,0,0,0.4)'; g.fillRect(x + 20, y, 3, 60); g.fillRect(x, y + 28, 42, 3);
+      }
+    });
+    const varianten = [
+      fassade('#2a2f55', ['#ffe08a', '#ffd060', '#fff2c0']), fassade('#4a2a5a', ['#ff9fe0', '#ffe08a', '#a0f0ff']),
+      fassade('#1f3f4f', ['#a0f0ff', '#ffe08a', '#fff']), fassade('#55303a', ['#ffd060', '#ffb080', '#fff2c0']),
+    ].map(t => toon(0xffffff, { map: t, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: 0.35 }));
+    baueWaende(gr, R, H, Z, { varianten, waehle: (cx, cz) => Math.floor(hash(Math.min(cx, W - 1 - cx) + 5, cz + 2) * 4), etage: 3, dachMat: toon(0x3a3a50), randMat: toon(0x5a5a78), randH: 0.5 });
+    // Neon-Leuchtschilder an den Hauswänden
+    const neonFarben = [0xff3fd0, 0x3ff0ff, 0xffe03f, 0x7aff5a, 0xff6a3f, 0xa06aff];
+    const schildTexte = ['PIZZA', 'ARCADE', 'KINO', 'DÖNER', 'NUDELN', 'HOTEL', 'EIS', 'COMICS', 'SPIELE', 'SUSHI'];
+    const blinker = [];
+    plaetze.forEach((p, i) => {
+      const r = hash(p.cx * 17 + p.dx, p.cz * 7 + p.dz);
+      const h = H[p.cz + p.dz][p.cx + p.dx];
+      if (r < 0.32) {
+        const farbe = wahl(neonFarben), css = '#' + new THREE.Color(farbe).getHexString(), text = wahl(schildTexte);
+        const t = tex(256, 64, (g, w, hh) => {
+          g.fillStyle = '#100818'; rundRechteck(g, 2, 2, w - 4, hh - 4, 12); g.fill();
+          g.strokeStyle = css; g.lineWidth = 5; rundRechteck(g, 6, 6, w - 12, hh - 12, 10); g.stroke();
+          g.font = 'bold 40px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+          g.shadowColor = css; g.shadowBlur = 14; g.fillStyle = '#ffffff'; g.fillText(text, w / 2, hh / 2 + 2);
+        });
+        const m = new THREE.Mesh(new THREE.PlaneGeometry(3, 0.75), new THREE.MeshBasicMaterial({ map: t }));
+        m.position.set(p.x + p.dx * 0.2, Math.min(h - 0.8, rnd(3.2, 4.5)), p.z + p.dz * 0.2); m.rotation.y = p.rot + Math.PI; gr.add(m);
+        if (Math.random() < 0.3) blinker.push({ m, p: rnd(0, 6) });
+      } else if (r < 0.5) {
+        // Straßenlaterne
+        const s = new THREE.Vector3(p.x - p.dx * 0.2, 0, p.z - p.dz * 0.2);
+        const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.1, 4, 8), toon(0x2b2f3d)); mast.position.set(s.x, 2, s.z); gr.add(mast);
+        const arm = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.1, 1), toon(0x2b2f3d)); arm.position.set(s.x - p.dx * 0.5, 4, s.z - p.dz * 0.5); arm.rotation.y = p.rot; gr.add(arm);
+        const lampe = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.12, 0.4), new THREE.MeshBasicMaterial({ color: 0xfff0c0 })); lampe.position.set(s.x - p.dx, 3.92, s.z - p.dz); gr.add(lampe);
+        const kegel = new THREE.Mesh(new THREE.ConeGeometry(1.6, 3.9, 16, 1, true), new THREE.MeshBasicMaterial({ color: 0xfff0c0, transparent: true, opacity: 0.08, depthWrite: false, side: THREE.DoubleSide }));
+        kegel.position.set(s.x - p.dx, 1.95, s.z - p.dz); gr.add(kegel);
+      } else if (r < 0.62) {
+        // Mülltonne / Hydrant
+        if (Math.random() < 0.5) { const t2 = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.3, 0.9, 12), toon(0x3f7a5a)); t2.position.set(p.x - p.dz * rnd(-1, 1), 0.45, p.z + p.dx * rnd(-1, 1)); t2.castShadow = true; gr.add(t2); }
+        else { const hy = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.2, 0.7, 10), toon(0xe8473f)); hy.position.set(p.x - p.dz * rnd(-1, 1), 0.35, p.z + p.dx * rnd(-1, 1)); gr.add(hy); }
+      }
+    });
+    anim.push((dt, t) => { for (const b of blinker) b.m.visible = Math.sin(t * 3 + b.p) > -0.6 || Math.sin(t * 17 + b.p) > 0; });
+    // Neonröhren an den Dachkanten
+    const roehren = [];
+    for (const [cx, cz] of zellen('#')) if (hash(cx * 5, cz * 9) < 0.25) {
+      const h = H[cz][cx];
+      roehren.push({ m: mtx(cx * Z + Z / 2, h + 0.3, cz * Z + Z / 2, (cx + cz) % 2 ? 0 : Math.PI / 2), f: wahl(neonFarben) });
+    }
+    const rm = instanzen(gr, new THREE.BoxGeometry(Z * 0.9, 0.12, 0.12), new THREE.MeshBasicMaterial({ color: 0xffffff }), roehren.map(r => r.m), false);
+    if (rm) roehren.forEach((r, i) => rm.setColorAt(i, new THREE.Color(r.f)));
+    // Dach-Deko: Klimaanlagen, Wassertanks, Antennen mit Blinklicht
+    const klima = [], tanks = [], blink = [];
+    for (const [cx, cz] of zellen('#')) {
+      const h = H[cz][cx], x = cx * Z + Z / 2, z = cz * Z + Z / 2, r = hash(cx * 3 + 1, cz * 4);
+      if (r < 0.25) klima.push(mtx(x + rnd(-1, 1), h + 0.4, z + rnd(-1, 1), rnd(0, 3)));
+      else if (r < 0.33) tanks.push(mtx(x, h + 1.3, z));
+      else if (r < 0.38) { const an = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 4, 6), toon(0x3a3f50)); an.position.set(x, h + 2, z); gr.add(an); const l = new THREE.Mesh(new THREE.SphereGeometry(0.15, 8, 6), new THREE.MeshBasicMaterial({ color: 0xff3030 })); l.position.set(x, h + 4.05, z); gr.add(l); blink.push(l); }
+    }
+    instanzen(gr, new THREE.BoxGeometry(1.2, 0.8, 0.9), toon(0x9aa0b0), klima);
+    instanzen(gr, new THREE.CylinderGeometry(0.9, 0.9, 2.6, 14), toon(0x8a5a3a), tanks);
+    anim.push((dt, t) => { const an = Math.floor(t * 1.2) % 2 === 0; for (const l of blink) l.visible = an; });
+    // Deckung: geparkte Autos, Blumenkübel und Bänke
+    const autoFarben = [0xe8473f, 0x3f7fbf, 0xffd23f, 0xffffff, 0x2f8f6f, 0xff7fbf];
+    for (const [cx, cz] of zellen('b')) {
+      const x0 = cx * Z + Z / 2, z0 = cz * Z + Z / 2;
+      if (hash(cx * 4, cz * 3) < 0.6) {
+        const auto = new THREE.Group(); const lack = toon(wahl(autoFarben));
+        const k = new THREE.Mesh(new THREE.BoxGeometry(3.7, 0.75, 1.9), lack); k.position.y = 0.55; k.castShadow = true; auto.add(k);
+        const dach = new THREE.Mesh(new THREE.BoxGeometry(2, 0.55, 1.7), lack); dach.position.set(-0.2, 1.15, 0); dach.castShadow = true; auto.add(dach);
+        const glas = new THREE.Mesh(new THREE.BoxGeometry(2.05, 0.4, 1.72), toon(0x9fd3f2, { emissive: 0x204060, emissiveIntensity: 0.4 })); glas.position.set(-0.2, 1.15, 0); auto.add(glas);
+        for (const [rx, rz] of [[-1.2, -0.95], [1.2, -0.95], [-1.2, 0.95], [1.2, 0.95]]) { const rad = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.38, 0.25, 14), toon(0x1c1a22)); rad.rotation.x = Math.PI / 2; rad.position.set(rx, 0.38, rz); auto.add(rad); }
+        for (const z2 of [-0.6, 0.6]) {
+          const sch = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.18, 0.4), new THREE.MeshBasicMaterial({ color: 0xfff6d0 })); sch.position.set(1.86, 0.65, z2); auto.add(sch);
+          const rl = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.15, 0.4), new THREE.MeshBasicMaterial({ color: 0xff2030 })); rl.position.set(-1.86, 0.65, z2); auto.add(rl);
+        }
+        auto.position.set(x0, 0, z0); auto.rotation.y = hash(cx, cz) < 0.5 ? 0 : Math.PI / 2; auto.rotation.y += rnd(-0.15, 0.15); gr.add(auto);
+      } else {
+        const kuebel = new THREE.Mesh(new THREE.BoxGeometry(3.8, 1.1, 1.6), toon(0x7a7a90)); kuebel.position.set(x0, 0.55, z0 - 1); kuebel.castShadow = true; gr.add(kuebel);
+        const erde = new THREE.Mesh(new THREE.BoxGeometry(3.6, 0.1, 1.4), toon(0x4a3020)); erde.position.set(x0, 1.1, z0 - 1); gr.add(erde);
+        for (let i = 0; i < 4; i++) { const b = new THREE.Mesh(new THREE.SphereGeometry(0.55, 10, 8), toon(0x3f8f3a)); b.position.set(x0 - 1.4 + i * 0.93, 1.45, z0 - 1); gr.add(b); }
+        const bank = new THREE.Mesh(new THREE.BoxGeometry(3.4, 0.15, 0.7), toon(0xa8743c)); bank.position.set(x0, 0.55, z0 + 1); gr.add(bank);
+        const lehne = new THREE.Mesh(new THREE.BoxGeometry(3.4, 0.6, 0.12), toon(0xa8743c)); lehne.position.set(x0, 0.9, z0 + 1.35); gr.add(lehne);
+      }
+    }
+    // Hohe Plattformen = Imbisswagen
+    for (const [cx, cz] of zellen('h')) {
+      const x0 = cx * Z + Z / 2, z0 = cz * Z + Z / 2;
+      const w = new THREE.Mesh(new THREE.BoxGeometry(Z, 2.4, Z), toon(0xffffff, { map: tex(256, 160, (g, w2, h2) => {
+        g.fillStyle = '#f6f0e0'; g.fillRect(0, 0, w2, h2); g.fillStyle = '#e8473f'; for (let x = 0; x < w2; x += 32) g.fillRect(x, 0, 16, 30);
+        g.fillStyle = '#ffd23f'; g.fillRect(30, 50, 196, 60); g.fillStyle = '#3a2a1a'; g.font = 'bold 36px sans-serif'; g.textAlign = 'center'; g.fillText('🌭 SNACKS', 128, 94);
+      }) }));
+      w.position.set(x0, 1.2, z0); w.castShadow = w.receiveShadow = true; gr.add(w);
+      const dachKante = new THREE.Mesh(new THREE.BoxGeometry(Z + 0.3, 0.15, Z + 0.3), toon(0xe8473f)); dachKante.position.set(x0, 2.47, z0); gr.add(dachKante);
+    }
+    // Außen: Wolkenkratzer mit Fenstern und Antennen
+    const turmTex = tex(64, 256, (g, w, h) => {
+      g.fillStyle = '#161630'; g.fillRect(0, 0, w, h);
+      for (let y = 4; y < h; y += 8) for (let x = 4; x < w; x += 8) if (Math.random() < 0.45) { g.fillStyle = wahl(['#ffe08a', '#a0f0ff', '#ff9fe0', '#fff2c0']); g.fillRect(x, y, 4, 5); }
+    });
+    const turmMat = toon(0xffffff, { map: turmTex, emissive: 0xffffff, emissiveMap: turmTex, emissiveIntensity: 0.7 });
+    const turmGeos = [];
+    for (let i = 0; i < 70; i++) {
+      const a = rnd(0, Math.PI * 2), d = rnd(75, 170), x = MITTE.x + Math.cos(a) * d * 1.2, z = MITTE.z + Math.sin(a) * d * 0.85;
+      const h = rnd(25, 90), b = rnd(8, 16);
+      const g = new THREE.BoxGeometry(b, h, b); const uv = g.attributes.uv;
+      for (let j = 0; j < uv.count; j++) { uv.setX(j, uv.getX(j) * b / 8); uv.setY(j, uv.getY(j) * h / 32); }
+      g.translate(x, h / 2, z); turmGeos.push(g);
+      if (Math.random() < 0.25) { const sp = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.4, 10, 6), toon(0x555566)); sp.position.set(x, h + 5, z); gr.add(sp); const l = new THREE.Mesh(new THREE.SphereGeometry(0.5, 8, 6), new THREE.MeshBasicMaterial({ color: 0xff3030 })); l.position.set(x, h + 10, z); gr.add(l); blink.push(l); }
+    }
+    gr.add(new THREE.Mesh(mergeGeometries(turmGeos), turmMat));
+    const aussen = new THREE.Mesh(new THREE.PlaneGeometry(1000, 1000), toon(0x2a2838)); aussen.rotation.x = -Math.PI / 2; aussen.position.set(MITTE.x, -0.05, MITTE.z); gr.add(aussen);
+    // Riesige Werbetafel mit wechselnden Farben
+    const tafel = new THREE.Mesh(new THREE.PlaneGeometry(40, 16), new THREE.MeshBasicMaterial({ map: tex(512, 200, (g, w, h) => {
+      g.fillStyle = '#1a0a2a'; g.fillRect(0, 0, w, h); g.font = 'bold 90px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.shadowColor = '#ff3fd0'; g.shadowBlur = 25; g.fillStyle = '#fff'; g.fillText('⚡ HELDENSTURM', w / 2, h / 2);
+    }) }));
+    tafel.position.set(MITTE.x, 40, -60); gr.add(tafel);
+    anim.push((dt, t) => { tafel.material.color.setHSL((t * 0.05) % 1, 0.6, 0.75); });
+    // Sterne
+    const SN = 600, sp = new Float32Array(SN * 3);
+    for (let i = 0; i < SN; i++) { const a = rnd(0, Math.PI * 2), e = rnd(0.15, 1.4); sp[i * 3] = MITTE.x + Math.cos(a) * Math.cos(e) * 500; sp[i * 3 + 1] = Math.sin(e) * 500; sp[i * 3 + 2] = MITTE.z + Math.sin(a) * Math.cos(e) * 500; }
+    const sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.BufferAttribute(sp, 3));
+    gr.add(new THREE.Points(sg, new THREE.PointsMaterial({ color: 0xffffff, size: 1.6, sizeAttenuation: true, fog: false })));
+    // Mond
+    const mond = new THREE.Mesh(new THREE.SphereGeometry(18, 24, 16), new THREE.MeshBasicMaterial({ color: 0xf0f0ff, fog: false })); mond.position.set(MITTE.x - 240, 280, MITTE.z - 180); gr.add(mond);
+    // Fliegende Autos
+    const flieger = [];
+    for (let i = 0; i < 12; i++) {
+      const f = new THREE.Group();
+      const k = new THREE.Mesh(new THREE.CapsuleGeometry(0.8, 2.2, 4, 10), toon(wahl(autoFarben))); k.rotation.z = Math.PI / 2; f.add(k);
+      const kuppel = new THREE.Mesh(new THREE.SphereGeometry(0.7, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2), toon(0x9fd3f2)); kuppel.position.y = 0.45; f.add(kuppel);
+      const unten = new THREE.Mesh(new THREE.CircleGeometry(1, 16), new THREE.MeshBasicMaterial({ color: wahl(neonFarben) })); unten.rotation.x = Math.PI / 2; unten.position.y = -0.82; f.add(unten);
+      gr.add(f); flieger.push({ f, r: rnd(60, 140), h: rnd(25, 55), s: rnd(0.08, 0.18) * (Math.random() < 0.5 ? 1 : -1), p: rnd(0, 6) });
+    }
+    anim.push((dt, t) => {
+      for (const o of flieger) { const a = t * o.s + o.p; o.f.position.set(MITTE.x + Math.cos(a) * o.r * 1.3, o.h + Math.sin(t + o.p) * 1.5, MITTE.z + Math.sin(a) * o.r); o.f.rotation.y = -a + (o.s > 0 ? 0 : Math.PI); }
+    });
   }
 
   // ================================================================ 🍄
