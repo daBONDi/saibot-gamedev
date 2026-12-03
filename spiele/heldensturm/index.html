@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Heldensturm</title>
+  <style>
+    * { box-sizing: border-box; }
+    html, body { margin: 0; height: 100%; overflow: hidden; background: #10131c; font-family: 'Segoe UI', system-ui, sans-serif; color: #fff; user-select: none; }
+    canvas { display: block; }
+    .versteckt { display: none !important; }
+    .overlay { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; background: rgba(12,16,28,.82); z-index: 10; text-align: center; }
+    .overlay.klar { background: rgba(60,0,0,.25); pointer-events: none; }
+    h1 { font-size: 72px; margin: 0; font-style: italic; letter-spacing: 3px; text-shadow: 0 4px 0 #b4471a, 0 8px 20px rgba(0,0,0,.6); color: #ffb13b; }
+    h2 { font-size: 40px; margin: 0 0 16px; font-style: italic; text-shadow: 0 3px 0 rgba(0,0,0,.5); }
+    p { color: #cfd8ff; }
+    button { font: italic bold 22px 'Segoe UI', sans-serif; padding: 12px 34px; margin: 8px; border: 0; border-radius: 10px; background: #ffb13b; color: #2a1a05; cursor: pointer; box-shadow: 0 4px 0 #b4471a; transition: transform .1s; }
+    button:hover { transform: scale(1.07); }
+    button.aus { background: #4a5170; color: #cfd8ff; box-shadow: 0 4px 0 #2a2f45; }
+    .knopfreihe { margin: 10px; }
+    .steuerung { margin-top: 18px; font-size: 15px; line-height: 1.7; color: #cfd8ff; background: rgba(255,255,255,.06); padding: 12px 22px; border-radius: 12px; }
+    kbd { background: #fff; color: #222; border-radius: 4px; padding: 1px 6px; font-weight: bold; font-size: 13px; }
+
+    #karten { display: flex; gap: 16px; flex-wrap: wrap; justify-content: center; max-width: 1150px; }
+    .karte { width: 255px; background: linear-gradient(160deg, #2c3350, #1b2034); border-radius: 16px; padding: 16px; cursor: pointer; border: 3px solid transparent; transition: transform .15s, border-color .15s; text-align: left; }
+    .karte:hover { transform: translateY(-6px) scale(1.03); border-color: #ffb13b; }
+    .karte .symbol { font-size: 56px; text-align: center; border-radius: 12px; margin-bottom: 8px; padding: 6px 0; }
+    .karte h3 { margin: 0; font-size: 24px; font-style: italic; }
+    .karte .rolle { font-size: 13px; color: #ffb13b; font-weight: bold; text-transform: uppercase; letter-spacing: 1px; }
+    .karte .beschr { font-size: 13px; color: #cfd8ff; margin: 6px 0; min-height: 36px; }
+    .karte ul { margin: 0; padding-left: 0; list-style: none; font-size: 13px; line-height: 1.55; }
+    .karte li b { display: inline-block; min-width: 50px; color: #ffd98a; }
+
+    #hud { position: fixed; inset: 0; pointer-events: none; z-index: 5; }
+    #fadenkreuz { position: absolute; left: 50%; top: 50%; width: 0; height: 0; }
+    #fadenkreuz i { position: absolute; background: #fff; box-shadow: 0 0 2px #000; }
+    #fadenkreuz i:nth-child(1) { left: -1px; top: -14px; width: 2px; height: 8px; }
+    #fadenkreuz i:nth-child(2) { left: -1px; top: 6px; width: 2px; height: 8px; }
+    #fadenkreuz i:nth-child(3) { left: -14px; top: -1px; width: 8px; height: 2px; }
+    #fadenkreuz i:nth-child(4) { left: 6px; top: -1px; width: 8px; height: 2px; }
+    #fadenkreuz b { position: absolute; left: -2px; top: -2px; width: 4px; height: 4px; border-radius: 50%; background: #fff; }
+    #treffer { position: absolute; left: 50%; top: 50%; width: 30px; height: 30px; margin: -15px; opacity: 0; transition: opacity .15s; }
+    #treffer::before, #treffer::after { content: ''; position: absolute; left: 13px; top: -2px; width: 4px; height: 34px; background: #fff; transform: rotate(45deg); }
+    #treffer::after { transform: rotate(-45deg); }
+    #treffer.kopf::before, #treffer.kopf::after { background: #ff3b3b; }
+    #rotblitz { position: absolute; inset: 0; box-shadow: inset 0 0 160px rgba(255,0,0,.8); opacity: 0; transition: opacity .3s; }
+    #heilblitz { position: absolute; inset: 0; box-shadow: inset 0 0 140px rgba(80,255,140,.6); opacity: 0; transition: opacity .4s; }
+    #zielfernrohr { position: absolute; inset: 0; background: radial-gradient(circle at center, transparent 0 32vh, rgba(0,0,0,.92) 32.3vh); display: none; }
+    #zielfernrohr::before { content: ''; position: absolute; left: 50%; top: 18vh; bottom: 18vh; width: 2px; background: rgba(0,0,0,.7); }
+    #zielfernrohr::after { content: ''; position: absolute; top: 50%; left: calc(50% - 32vh); width: 64vh; height: 2px; background: rgba(0,0,0,.7); }
+
+    #oben { position: absolute; top: 12px; left: 50%; transform: translateX(-50%); text-align: center; }
+    #punktanzeige { display: flex; align-items: center; gap: 10px; }
+    .teamwert { font: italic bold 26px 'Segoe UI'; padding: 4px 16px; border-radius: 8px; min-width: 90px; }
+    .teamwert.blau { background: rgba(58,160,255,.8); }
+    .teamwert.rot { background: rgba(255,75,58,.8); }
+    #punktkreis { width: 62px; height: 62px; border-radius: 50%; border: 4px solid #fff; display: flex; align-items: center; justify-content: center; font-size: 26px; font-weight: bold; background: rgba(0,0,0,.4); position: relative; }
+    #punktInfo { margin-top: 6px; font: italic bold 18px 'Segoe UI'; text-shadow: 0 2px 3px #000; }
+    #einnahme { width: 200px; height: 8px; margin: 6px auto 0; background: rgba(0,0,0,.5); border-radius: 4px; overflow: hidden; }
+    #einnahmeFuell { height: 100%; width: 0; }
+    #killfeed { position: absolute; top: 14px; right: 16px; display: flex; flex-direction: column; gap: 5px; align-items: flex-end; }
+    .kill { background: rgba(0,0,0,.55); padding: 4px 10px; border-radius: 6px; font-weight: bold; font-size: 15px; animation: rein .2s; }
+    .kill .blau { color: #6cc0ff; } .kill .rot { color: #ff7a6a; }
+    .kill.meins { background: rgba(255,177,59,.35); }
+    @keyframes rein { from { transform: translateX(40px); opacity: 0; } }
+    #meldung { position: absolute; top: 24%; width: 100%; text-align: center; font: italic 900 46px 'Segoe UI'; text-shadow: 0 4px 0 rgba(0,0,0,.5); opacity: 0; transition: opacity .3s; }
+    #elimMeldung { position: absolute; top: 62%; width: 100%; text-align: center; font: italic bold 22px 'Segoe UI'; color: #ffb13b; text-shadow: 0 2px 3px #000; }
+
+    #links { position: absolute; left: 24px; bottom: 24px; }
+    #heldName { font: italic 900 26px 'Segoe UI'; text-shadow: 0 2px 4px #000; }
+    #hpBalken { width: 300px; height: 22px; background: rgba(0,0,0,.5); border: 2px solid #fff; border-radius: 4px; overflow: hidden; position: relative; transform: skewX(-12deg); }
+    #hpFuell { height: 100%; background: #fff; transition: width .1s; }
+    #hpExtra { position: absolute; top: 0; height: 100%; background: #ffd23f; }
+    #hpText { font: italic bold 30px 'Segoe UI'; text-shadow: 0 2px 4px #000; }
+    #hpText small { font-size: 18px; opacity: .7; }
+    #ulti { position: absolute; left: 50%; bottom: 20px; width: 92px; height: 92px; margin-left: -46px; text-align: center; }
+    #ulti svg { position: absolute; inset: 0; transform: rotate(-90deg); }
+    #ulti .bg { fill: rgba(0,0,0,.45); stroke: rgba(255,255,255,.25); stroke-width: 8; }
+    #ulti .ring { fill: none; stroke: #ffb13b; stroke-width: 8; stroke-dasharray: 276.5; stroke-dashoffset: 276.5; }
+    #ulti span { position: relative; top: 26px; font: italic 900 24px 'Segoe UI'; }
+    #ulti small { position: relative; display: block; top: 22px; font-weight: bold; font-size: 13px; }
+    #ulti.bereit span { color: #ffb13b; }
+    #ulti.bereit { animation: puls .8s infinite alternate; }
+    @keyframes puls { to { transform: scale(1.1); } }
+    #rechts { position: absolute; right: 24px; bottom: 24px; text-align: right; }
+    #faehigkeiten { display: flex; gap: 10px; justify-content: flex-end; margin-bottom: 8px; }
+    .faeh { width: 78px; height: 70px; background: rgba(0,0,0,.5); border: 2px solid rgba(255,255,255,.7); border-radius: 8px; position: relative; overflow: hidden; transform: skewX(-12deg); }
+    .faeh .n { position: absolute; bottom: 4px; width: 100%; text-align: center; font-size: 11px; font-weight: bold; }
+    .faeh .t { position: absolute; top: 4px; width: 100%; text-align: center; font-size: 13px; font-weight: 900; color: #ffb13b; }
+    .faeh .cd { position: absolute; inset: 0; background: rgba(0,0,0,.6); display: flex; align-items: center; justify-content: center; font: 900 24px 'Segoe UI'; }
+    .faeh .sym { position: absolute; top: 18px; width: 100%; text-align: center; font-size: 22px; }
+    #munition { font: italic 900 34px 'Segoe UI'; text-shadow: 0 2px 4px #000; }
+    #munition small { font-size: 20px; opacity: .7; }
+    #zahlen span { position: absolute; font: italic 900 20px 'Segoe UI'; color: #fff; text-shadow: 0 2px 2px #000; transform: translate(-50%,-50%); }
+    #zahlen span.kopf { color: #ff4b3a; font-size: 26px; }
+    #tabelle { position: absolute; left: 50%; top: 50%; transform: translate(-50%,-50%); background: rgba(10,14,26,.9); border-radius: 14px; padding: 16px 24px; }
+    #tabelle table { border-collapse: collapse; font-size: 16px; }
+    #tabelle td, #tabelle th { padding: 4px 14px; text-align: center; }
+    #tabelle tr.blau td { color: #8fd0ff; } #tabelle tr.rot td { color: #ff9c90; }
+    #tabelle tr.ich td { font-weight: 900; background: rgba(255,177,59,.15); }
+    #endeStats { font-size: 20px; margin: 16px; line-height: 1.6; }
+    select { font-size: 18px; padding: 6px 10px; border-radius: 8px; }
+  </style>
+</head>
+<body>
+  <div id="hud" class="versteckt">
+    <div id="rotblitz"></div>
+    <div id="heilblitz"></div>
+    <div id="zielfernrohr"></div>
+    <div id="fadenkreuz"><i></i><i></i><i></i><i></i><b></b></div>
+    <div id="treffer"></div>
+    <div id="oben">
+      <div id="punktanzeige">
+        <div class="teamwert blau"><span id="pBlau">0%</span></div>
+        <div id="punktkreis"><span id="punktText">🔒</span></div>
+        <div class="teamwert rot"><span id="pRot">0%</span></div>
+      </div>
+      <div id="einnahme"><div id="einnahmeFuell"></div></div>
+      <div id="punktInfo"></div>
+    </div>
+    <div id="killfeed"></div>
+    <div id="meldung"></div>
+    <div id="elimMeldung"></div>
+    <div id="links">
+      <div id="heldName"></div>
+      <div id="hpText"></div>
+      <div id="hpBalken"><div id="hpFuell"></div><div id="hpExtra"></div></div>
+    </div>
+    <div id="ulti">
+      <svg viewBox="0 0 100 100"><circle class="bg" cx="50" cy="50" r="44"/><circle id="ultiRing" class="ring" cx="50" cy="50" r="44"/></svg>
+      <span id="ultiText">0%</span><small>Q</small>
+    </div>
+    <div id="rechts">
+      <div id="faehigkeiten"></div>
+      <div id="munition"></div>
+    </div>
+    <div id="zahlen"></div>
+    <div id="tabelle" class="versteckt"></div>
+  </div>
+
+  <div id="titel" class="overlay">
+    <h1>⚡ HELDENSTURM ⚡</h1>
+    <p style="font-size:20px">Wähle deinen Helden – erobere den Punkt – 5 gegen 5!</p>
+    <div class="knopfreihe">
+      Bots: <select id="schwierigkeit"><option value="0">😊 Leicht</option><option value="1" selected>😐 Mittel</option><option value="2">😈 Schwer</option></select>
+    </div>
+    <button id="spielen">SPIELEN</button>
+    <div class="steuerung">
+      <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> laufen · <kbd>Maus</kbd> zielen · <kbd>Leertaste</kbd> springen<br>
+      <kbd>Linke Maus</kbd> schießen · <kbd>Rechte Maus</kbd> Zweitfeuer · <kbd>Shift</kbd> und <kbd>E</kbd> Fähigkeiten · <kbd>Q</kbd> ULTI<br>
+      <kbd>R</kbd> nachladen · <kbd>H</kbd> Held wechseln (im Spawn) · <kbd>Tab</kbd> Punkte-Tabelle · <kbd>Esc</kbd> Pause
+    </div>
+  </div>
+
+  <div id="heldwahl" class="overlay versteckt">
+    <h2>Wähle deinen Helden!</h2>
+    <div id="karten"></div>
+    <p>Du kannst den Helden später im Spawn mit <kbd>H</kbd> wechseln.</p>
+  </div>
+
+  <div id="tod" class="overlay klar versteckt">
+    <h2 id="todText"></h2>
+    <p id="todZeit" style="font-size:24px;color:#fff"></p>
+    <p><kbd>H</kbd> = anderen Helden wählen</p>
+  </div>
+
+  <div id="pause" class="overlay versteckt">
+    <h2>Pause</h2>
+    <button id="weiter">WEITER</button>
+    <button id="zumMenue" class="aus">Zum Menü</button>
+  </div>
+
+  <div id="ende" class="overlay versteckt">
+    <h1 id="endeText"></h1>
+    <div id="endeStats"></div>
+    <div>
+      <button id="nochmal">NOCHMAL</button>
+      <button id="menue" class="aus">Zum Menü</button>
+    </div>
+  </div>
+
+  <script type="importmap">
+  { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js" } }
+  </script>
+  <script type="module" src="spiel.js?v=1"></script>
+</body>
+</html>
