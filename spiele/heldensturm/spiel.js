@@ -1082,7 +1082,7 @@ function botDenken(a, dt) {
       const dd = h.pos.distanceTo(a.pos);
       if (dd < Math.min(60, d.reichweite * 1.3) && dd < best && sicht(auge(a), brust(h))) { best = dd; ziel = h; }
     }
-    if (ziel !== B.ziel) { if (ziel && !B.ziel) B.reaktion = S.reaktion * rnd(0.7, 1.3); B.ziel = ziel; }
+    if (ziel !== B.ziel) { if (ziel && !B.ziel) B.reaktion = S.reaktion * rnd(0.7, 1.3); B.ziel = ziel; B.aufKopf = a.held === 'nox' && Math.random() < 0.35; }
     // Kiki sucht Verletzte
     if (a.held === 'kiki') {
       let schlimm = 0.97; B.patient = null;
@@ -1121,7 +1121,7 @@ function botDenken(a, dt) {
   // Zielen
   let zielPunkt = null, heilModus = false;
   if (a.held === 'kiki' && B.patient && B.patient.lebt && (!ziel || B.patient.hp / B.patient.def.hp < 0.75)) { zielPunkt = brust(B.patient); heilModus = true; }
-  else if (ziel) zielPunkt = a.held === 'nox' && Math.random() < 0.3 ? kopfMitte(ziel) : brust(ziel);
+  else if (ziel) zielPunkt = B.aufKopf ? kopfMitte(ziel) : brust(ziel);
   if (zielPunkt) {
     const o = auge(a), v = zielPunkt.clone().sub(o);
     const wunschYaw = Math.atan2(-v.x, -v.z), wunschPitch = Math.atan2(v.y, Math.hypot(v.x, v.z));
@@ -1132,7 +1132,7 @@ function botDenken(a, dt) {
     if (heilModus) { if (fehler < 0.4) e.rmb = true; }
     else if (B.reaktion <= 0) {
       const dist = v.length();
-      if (a.held === 'nox') { if (fehler < 0.03 && Math.random() < dt * 3) e.feuer = true; }
+      if (a.held === 'nox') { if (fehler < 0.05 && Math.random() < dt * 2.5) e.feuer = true; }
       else if (a.held === 'bruno') { if (fehler < 0.2 && dist < 20) e.feuer = true; }
       else if (fehler < 0.15) e.feuer = true;
       // Fähigkeiten
@@ -1268,7 +1268,7 @@ function punktUpdate(dt) {
   }
   if (P.besitzer) {
     const t = P.besitzer, anderer = t === 'blau' ? 'rot' : 'blau';
-    P.prozent[t] = Math.min(n[anderer] > 0 ? 99 : 100, P.prozent[t] + dt * 100 / 75);
+    P.prozent[t] = Math.min(n[anderer] > 0 ? 99 : 100, P.prozent[t] + dt * 100 / 90);
     if (P.prozent[t] >= 100) spielEnde(t);
   }
 }
