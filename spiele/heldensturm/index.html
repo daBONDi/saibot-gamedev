@@ -21,10 +21,16 @@
     .steuerung { margin-top: 18px; font-size: 15px; line-height: 1.7; color: #cfd8ff; background: rgba(255,255,255,.06); padding: 12px 22px; border-radius: 12px; }
     kbd { background: #fff; color: #222; border-radius: 4px; padding: 1px 6px; font-weight: bold; font-size: 13px; }
 
-    #karten { display: flex; gap: 16px; flex-wrap: wrap; justify-content: center; max-width: 1150px; }
-    .karte { width: 255px; background: linear-gradient(160deg, #2c3350, #1b2034); border-radius: 16px; padding: 16px; cursor: pointer; border: 3px solid transparent; transition: transform .15s, border-color .15s; text-align: left; }
+    #karten { display: grid; grid-template-columns: repeat(4, 240px); gap: 12px; justify-content: center; max-height: 82vh; overflow-y: auto; padding: 8px; }
+    @media (max-width: 1050px) { #karten { grid-template-columns: repeat(2, 240px); } }
+    .karte { width: 240px; box-sizing: border-box; background: linear-gradient(160deg, #2c3350, #1b2034); border-radius: 16px; padding: 16px; cursor: pointer; border: 3px solid transparent; transition: transform .15s, border-color .15s; text-align: left; }
     .karte:hover { transform: translateY(-6px) scale(1.03); border-color: #ffb13b; }
-    .karte .symbol { font-size: 56px; text-align: center; border-radius: 12px; margin-bottom: 8px; padding: 6px 0; }
+    .karte .symbol { font-size: 56px; text-align: center; border-radius: 12px; margin-bottom: 6px; padding: 0; height: 130px; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+    .karte .symbol img { height: 140px; }
+    .karte { padding: 12px; }
+    .karte h3 { font-size: 20px !important; }
+    .karte .beschr { font-size: 12px !important; min-height: 30px !important; }
+    .karte ul { font-size: 12px !important; line-height: 1.4 !important; }
     .karte h3 { margin: 0; font-size: 24px; font-style: italic; }
     .karte .rolle { font-size: 13px; color: #ffb13b; font-weight: bold; text-transform: uppercase; letter-spacing: 1px; }
     .karte .beschr { font-size: 13px; color: #cfd8ff; margin: 6px 0; min-height: 36px; }
@@ -45,6 +51,7 @@
     #treffer.kopf::before, #treffer.kopf::after { background: #ff3b3b; }
     #rotblitz { position: absolute; inset: 0; box-shadow: inset 0 0 160px rgba(255,0,0,.8); opacity: 0; transition: opacity .3s; }
     #heilblitz { position: absolute; inset: 0; box-shadow: inset 0 0 140px rgba(80,255,140,.6); opacity: 0; transition: opacity .4s; }
+    #rauchSicht { position: absolute; inset: 0; background: radial-gradient(circle, rgba(140,140,155,.7), rgba(110,110,125,.95)); opacity: 0; transition: opacity .3s; pointer-events: none; }
     #zielfernrohr { position: absolute; inset: 0; background: radial-gradient(circle at center, transparent 0 32vh, rgba(0,0,0,.92) 32.3vh); display: none; }
     #zielfernrohr::before { content: ''; position: absolute; left: 50%; top: 18vh; bottom: 18vh; width: 2px; background: rgba(0,0,0,.7); }
     #zielfernrohr::after { content: ''; position: absolute; top: 50%; left: calc(50% - 32vh); width: 64vh; height: 2px; background: rgba(0,0,0,.7); }
@@ -107,6 +114,7 @@
     <div id="rotblitz"></div>
     <div id="heilblitz"></div>
     <div id="zielfernrohr"></div>
+    <div id="rauchSicht"></div>
     <div id="fadenkreuz"><i></i><i></i><i></i><i></i><b></b></div>
     <div id="treffer"></div>
     <div id="oben">
@@ -143,6 +151,7 @@
     <p style="font-size:20px">Wähle deinen Helden – erobere den Punkt – 5 gegen 5!</p>
     <div class="knopfreihe">
       Bots: <select id="schwierigkeit"><option value="0">😊 Leicht</option><option value="1" selected>😐 Mittel</option><option value="2">😈 Schwer</option></select>
+      &nbsp; Karte: <select id="karteWahl"></select>
     </div>
     <button id="spielen">SPIELEN</button>
     <div class="steuerung">
@@ -180,8 +189,8 @@
   </div>
 
   <script type="importmap">
-  { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js" } }
+  { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/" } }
   </script>
-  <script type="module" src="spiel.js?v=1"></script>
+  <script type="module" src="spiel.js?v=2"></script>
 </body>
 </html>
