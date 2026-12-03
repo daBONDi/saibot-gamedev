@@ -36,7 +36,7 @@ const HELDEN = {
     e: { name: 'Brüller', sym: '📢', cd: 10 }, q: { name: 'ERDBEBEN', sym: '🌋' },
   },
   rolli: {
-    name: 'Robo Rolli', rolle: 'Tank', symbol: '🤖', farbe: '#46e6ff', hp: 500, tempo: 5.5, radius: 0.58, skala: 1.15, kopfR: 0.3,
+    name: 'Robo Rolli', rolle: 'Tank', symbol: '🤖', farbe: '#46e6ff', hp: 550, tempo: 5.5, radius: 0.58, skala: 1.15, kopfR: 0.3,
     munition: 100, nachladen: 1.6, feuerrate: 0.08, schaden: 8, streuung: 0, reichweite: 18, kopfMal: 1.25, ultKosten: 1700,
     beschr: 'Ein runder Roboter mit Laser! Kann sich zur Kugel rollen und wird RIESIG.',
     lmb: 'Laserstrahl', rmb: { name: 'Schutzblase', sym: '🫧', cd: 8 }, shift: { name: 'Rollmodus', sym: '⚙️', cd: 8 },
@@ -651,7 +651,7 @@ function handeln(a, dt) {
     const v = flachVor(a);
     for (const h of feinde(a)) {
       const dx = h.pos.x - a.pos.x, dz = h.pos.z - a.pos.z, l = Math.hypot(dx, dz);
-      if (l < 3.8 && (dx * v.x + dz * v.z) / (l || 1) > 0.25 && Math.abs(h.pos.y - a.pos.y) < 2.2) { schaden(h, 85, a); funke(brust(h), 0xffffff, 6); }
+      if (l < 3.8 && (dx * v.x + dz * v.z) / (l || 1) > 0.25 && Math.abs(h.pos.y - a.pos.y) < 2.2) { schaden(h, 70, a); funke(brust(h), 0xffffff, 6); }
     }
     bogenEffekt(a);
   } else if (e.feuer && a.feuerT <= 0 && a.ladeT <= 0 && darfSchiessen) {
