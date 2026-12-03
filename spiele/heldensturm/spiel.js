@@ -3,8 +3,8 @@
 //  8 eigene Helden · 3 Karten · Kontrollpunkt
 // =====================================================================
 import * as THREE from 'three';
-import { KARTEN, raster, hoehen, baueKarte } from './karten.js?v=2';
-import { baueFigur, baueWaffeVM } from './figuren.js?v=2';
+import { KARTEN, raster, hoehen, baueKarte } from './karten.js?v=3';
+import { baueFigur, baueWaffeVM } from './figuren.js?v=3';
 
 const $ = id => document.getElementById(id);
 const rnd = (a, b) => a + Math.random() * (b - a);
@@ -70,6 +70,27 @@ const HELDEN = {
     lmb: 'Wurfsterne', rmb: { name: 'Klingenblock', sym: '🗡️', cd: 6 }, shift: { name: 'Schattensprint', sym: '💨', cd: 8 },
     e: { name: 'Rauchbombe', sym: '🌫️', cd: 12 }, q: { name: 'KLINGENSTURM', sym: '⚔️' },
   },
+  greta: {
+    name: 'Greta Granit', rolle: 'Tank', symbol: '🪨', farbe: '#c8763a', hp: 600, tempo: 5.0, radius: 0.66, skala: 1.3, kopfR: 0.32,
+    munition: 8, nachladen: 1.6, feuerrate: 0.65, schaden: 45, reichweite: 60, kopfMal: 1.25, ultKosten: 1800,
+    beschr: 'Eine Riesin aus Stein mit Lava im Bauch! Wirft Felsbrocken und lässt Spieße aus der Erde wachsen.',
+    lmb: 'Felsbrocken', rmb: { name: 'Steinhaut', sym: '🗿', cd: 9 }, shift: { name: 'Felssprung', sym: '🦘', cd: 8 },
+    e: { name: 'Erdspieße', sym: '⛰️', cd: 9 }, q: { name: 'VULKAN', sym: '🔥' },
+  },
+  zara: {
+    name: 'Zara Zauber', rolle: 'Schaden', symbol: '🔮', farbe: '#ff6ad5', hp: 200, tempo: 6.1, radius: 0.42, skala: 1, kopfR: 0.26,
+    munition: 24, nachladen: 1.4, feuerrate: 0.14, schaden: 17, reichweite: 60, kopfMal: 1.5, ultKosten: 1600,
+    beschr: 'Die Zauberin! Schießt Funken, friert Gegner ein, teleportiert sich und ruft einen Meteor.',
+    lmb: 'Funkenzauber', rmb: { name: 'Eisstrahl', sym: '❄️', cd: 4 }, shift: { name: 'Teleport', sym: '✨', cd: 6 },
+    e: { name: 'Feuerball', sym: '🔥', cd: 8 }, q: { name: 'METEOR', sym: '☄️' },
+  },
+  toni: {
+    name: 'Toni Tüftler', rolle: 'Schaden', symbol: '🔧', farbe: '#e08a1e', hp: 200, tempo: 6.0, radius: 0.42, skala: 1, kopfR: 0.26,
+    munition: 26, nachladen: 1.4, feuerrate: 0.11, schaden: 13, streuung: 0.02, reichweite: 50, kopfMal: 1.5, ultKosten: 1600,
+    beschr: 'Der Erfinder! Baut Geschütztürme, legt Magnetminen und fliegt mit Raketenstiefeln.',
+    lmb: 'Nietpistole', rmb: { name: 'Geschützturm', sym: '🔫', cd: 10 }, shift: { name: 'Raketenstiefel', sym: '🚀', cd: 7 },
+    e: { name: 'Magnetmine', sym: '🧲', cd: 9 }, q: { name: 'MEGA-TURM', sym: '🏗️' },
+  },
   kiki: {
     name: 'Kiki Kraut', rolle: 'Unterstützung', symbol: '🌿', farbe: '#7ed957', hp: 225, tempo: 6.0, radius: 0.4, skala: 0.95, kopfR: 0.26,
     munition: 20, nachladen: 1.3, feuerrate: 0.35, schaden: 32, reichweite: 60, kopfMal: 1.5, ultKosten: 1500,
@@ -84,10 +105,17 @@ const HELDEN = {
     lmb: 'Schallnoten', rmb: { name: 'Lied wechseln', sym: '🎵', cd: 1 }, shift: { name: 'Verstärker', sym: '🔊', cd: 10 },
     e: { name: 'Rückstoß-Akkord', sym: '🎸', cd: 8 }, q: { name: 'KONZERT-FINALE', sym: '🎤' },
   },
+  pia: {
+    name: 'Pia Pinguin', rolle: 'Unterstützung', symbol: '🐧', farbe: '#7fb4d9', hp: 225, tempo: 6.0, radius: 0.44, skala: 0.9, kopfR: 0.27,
+    munition: 15, nachladen: 1.3, feuerrate: 0.33, schaden: 28, reichweite: 60, kopfMal: 1.5, ultKosten: 1600,
+    beschr: 'Der Eis-Pinguin! Wirft heilende Fische, rutscht auf dem Bauch und friert Freunde zum Schutz ein.',
+    lmb: 'Schneebälle', rmb: { name: 'Fischwurf', sym: '🐟', cd: 2.5 }, shift: { name: 'Bauchrutscher', sym: '🛷', cd: 7 },
+    e: { name: 'Eisblock', sym: '🧊', cd: 12 }, q: { name: 'SCHNEESTURM', sym: '🌨️' },
+  },
 };
 for (const d of Object.values(HELDEN)) { d.hoehe = 1.5 * d.skala; d.kopfY = 1.67 * d.skala; d.augen = 1.6 * d.skala; }
-const ROLLEN = { Tank: ['bruno', 'rolli'], Schaden: ['bea', 'nox', 'fritzi', 'kai'], 'Unterstützung': ['kiki', 'rocky'] };
-const BOT_NAMEN = ['Pixel', 'Brezel', 'Turbo', 'Nudel', 'Wombat', 'Socke', 'Keks', 'Zappel', 'Mampf', 'Wirbel', 'Flummi', 'Gurke', 'Knopf', 'Bommel'];
+const ROLLEN = { Tank: ['bruno', 'rolli', 'greta'], Schaden: ['bea', 'nox', 'fritzi', 'kai', 'zara', 'toni'], 'Unterstützung': ['kiki', 'rocky', 'pia'] };
+const BOT_NAMEN = ['Pixel', 'Brezel', 'Turbo', 'Nudel', 'Wombat', 'Socke', 'Keks', 'Zappel', 'Mampf', 'Wirbel', 'Flummi', 'Gurke', 'Knopf', 'Bommel', 'Krümel', 'Tofu'];
 const SKILL = [
   { fehler: 0.075, reaktion: 0.8, drehen: 3.0 },
   { fehler: 0.045, reaktion: 0.45, drehen: 5.0 },
@@ -147,6 +175,11 @@ const SFX = {
   blitz: v => { rausch(0.5, 0.5 * v, 2500, 'highpass'); ton(60, 0.5, 'sawtooth', 0.2 * v, 30); },
   punkt: () => { ton(523, 0.15, 'square', 0.1); ton(784, 0.3, 'square', 0.1, null, 0.12); },
   block: () => { ton(2200, 0.06, 'square', 0.06, 1500); },
+  greta: v => { rausch(0.25, 0.3 * v, 300); ton(80, 0.2, 'sine', 0.2 * v, 50); },
+  zara: v => { ton(1500, 0.08, 'sine', 0.05 * v, 2400); ton(2200, 0.06, 'triangle', 0.03 * v, 3000, 0.02); },
+  pia: v => { rausch(0.1, 0.12 * v, 1200); ton(500, 0.06, 'sine', 0.05 * v, 300); },
+  toni: v => { ton(900, 0.03, 'square', 0.05 * v, 400); rausch(0.03, 0.06 * v, 3000); },
+  turm: v => { ton(1300, 0.03, 'square', 0.025 * v, 700); },
 };
 
 // =====================================================================
@@ -282,6 +315,7 @@ function neuerHeld(heldId, team, istSpieler, name) {
     zoom: false, todesT: 0, laufPhase: 0, rueckstoss: 0, gross: 1,
     verlangsamt: 0, tempoT: 0, tempoMult: 1, rollen: 0, riese: 0, lied: 'heil', verstaerker: 0, froschSprung: false, froschregen: null,
     sprintT: 0, sprintDir: null, sprintGetroffen: null, block: 0, klingen: 0, schwingT: 0, rollGetroffen: null,
+    landung: null, steinhaut: 0, eisblock: 0, rutschen: 0, schneesturm: 0,
     statistik: { elims: 0, tode: 0, schaden: 0, heilung: 0 },
     ein: { vx: 0, vz: 0, springen: false, feuer: false, rmb: false, shift: false, e: false, q: false, r: false },
     bot: { denkT: rnd(0, 0.3), ziel: null, reaktion: 0, pfad: null, pfadI: 0, pfadT: 0, navZiel: null, platz: null, strafe: rnd(1.5, 3), schildT: 0, steckT: 0, altPos: new THREE.Vector3(), rueckzug: false },
@@ -293,7 +327,7 @@ function neuerHeld(heldId, team, istSpieler, name) {
 function setzeHeld(a, id) {
   a.held = id; a.def = HELDEN[id];
   a.hp = a.def.hp; a.munition = a.def.munition; a.ladeT = 0; a.cd = { rmb: 0, shift: 0, e: 0 };
-  a.ult = 0; a.extra = 0; a.zoom = false; a.heilZiel = null; a.gross = 1; a.riese = 0; a.rollen = 0; a.klingen = 0; a.block = 0;
+  a.ult = 0; a.extra = 0; a.zoom = false; a.heilZiel = null; a.gross = 1; a.riese = 0; a.rollen = 0; a.klingen = 0; a.block = 0; a.steinhaut = 0; a.rutschen = 0; a.schneesturm = 0; a.landung = null;
   a.schild = id === 'bruno' ? { hp: 900, max: 900, aktiv: false, brechT: 0, ruheT: 0, mesh: null } : null;
   baueModell(a);
   if (a.istSpieler) baueWaffe(id);
@@ -463,8 +497,20 @@ function strahl(o, d, max, team) {
     const tz = strahlZylinder(o, d, h);
     if (tz !== null && tz < best.dist) best = { art: 'held', dist: tz, held: h, kopf: false };
   }
+  for (const z of spiel.zonen) {
+    if (z.art !== 'turm' || z.team === team || z.weg) continue;
+    const t = strahlKugel(o, d, turmKopf(z), z.gross ? 1.1 : 0.6);
+    if (t !== null && t < best.dist) best = { art: 'turm', dist: t, zone: z };
+  }
   best.punkt = new THREE.Vector3().copy(o).addScaledVector(d, best.dist);
   return best;
+}
+const turmKopf = z => new THREE.Vector3(z.pos.x, z.pos.y + (z.gross ? 1.9 : 1.0), z.pos.z);
+function turmTreffer(z, s, q) {
+  if (z.weg || z.t >= z.life) return;
+  z.hp -= s;
+  if (q === ich) trefferAnzeige(false);
+  if (z.hp <= 0) { z.t = z.life; funke(turmKopf(z), 0xffb040, 16); SFX.bumm(lautVon(z.pos) * 0.6); if (q) q.ult = Math.min(q.def.ultKosten, q.ult + 60); }
 }
 
 // =====================================================================
@@ -477,6 +523,8 @@ function schaden(z, menge, q, kopf = false) {
     const v = flachVor(z), dx = q.pos.x - z.pos.x, dz = q.pos.z - z.pos.z, l = Math.hypot(dx, dz) || 1;
     if ((dx * v.x + dz * v.z) / l > 0.3) { if (z === ich || q === ich) SFX.block(); funke(brust(z).addScaledVector(new THREE.Vector3(v.x, 0, v.z), 0.6), 0xffffff, 3); return; }
   }
+  if (z.eisblock > 0) return;
+  if (z.steinhaut > 0) menge *= 0.5;
   if (q && q.riese > 0) menge *= 1.4;
   const roh = menge;
   if (z.extra > 0) { const ab = Math.min(z.extra, menge); z.extra -= ab; menge -= ab; }
@@ -501,7 +549,7 @@ function heilen(z, menge, q) {
 }
 function ausschalten(z, q) {
   z.lebt = false; z.hp = 0; z.respawnT = 6; z.todesT = 0; z.statistik.tode++;
-  z.heilZiel = null; z.ansturm = 0; z.gewitter = 0; z.zoom = false; z.rollen = 0; z.riese = 0; z.gross = 1; z.klingen = 0; z.froschregen = null; z.sprintT = 0;
+  z.heilZiel = null; z.ansturm = 0; z.gewitter = 0; z.zoom = false; z.rollen = 0; z.riese = 0; z.gross = 1; z.klingen = 0; z.froschregen = null; z.sprintT = 0; z.rutschen = 0; z.schneesturm = 0; z.landung = null; z.steinhaut = 0;
   if (z.schild) z.schild.aktiv = false;
   if (q && q !== z) { q.statistik.elims++; if (q.held === 'kai') q.cd.shift = 0; }
   killfeed(q, z);
@@ -520,6 +568,7 @@ function explosion(pos, r, maxS, minS, q, farbe = 0xffa040) {
     const s = maxS - (maxS - minS) * clamp(d / r, 0, 1);
     schaden(h, h === q ? s * 0.25 : s, q);
   }
+  for (const z of spiel.zonen) if (z.art === 'turm' && z.team !== q.team && turmKopf(z).distanceTo(pos) < r + 0.6) turmTreffer(z, maxS * 0.8, q);
 }
 function wegstossen(h, von, staerke, hoch = 5) {
   const dx = h.pos.x - von.x, dz = h.pos.z - von.z, l = Math.hypot(dx, dz) || 1;
@@ -532,7 +581,7 @@ function wegstossen(h, von, staerke, hoch = 5) {
 function handeln(a, dt) {
   const d = a.def, e = a.ein;
   for (const k in a.cd) a.cd[k] = Math.max(0, a.cd[k] - dt);
-  for (const k of ['feuerT', 'betaeubt', 'gefangen', 'unsichtbar', 'unsterblich', 'eulenblick', 'gleiten', 'verlangsamt', 'tempoT', 'verstaerker', 'block', 'schwingT']) a[k] -= dt;
+  for (const k of ['feuerT', 'betaeubt', 'gefangen', 'unsichtbar', 'unsterblich', 'eulenblick', 'gleiten', 'verlangsamt', 'tempoT', 'verstaerker', 'block', 'schwingT', 'steinhaut', 'eisblock', 'rutschen']) a[k] -= dt;
   a.rueckstoss = Math.max(0, a.rueckstoss - dt * 6);
   if (a.extraT > 0) { a.extraT -= dt; if (a.extraT <= 0) a.extra = 0; }
   if (a.riese > 0) { a.riese -= dt; }
@@ -541,7 +590,8 @@ function handeln(a, dt) {
   a.ult = Math.min(d.ultKosten, a.ult + dt * 4);
   if (imSpawn(a)) heilen(a, 150 * dt, null);
   if (imFeindSpawn(a)) schaden(a, 120 * dt, null);
-  const kann = a.betaeubt <= 0;
+  if (a.eisblock > 0) heilen(a, 40 * dt, a.eisQuelle);
+  const kann = a.betaeubt <= 0 && a.eisblock <= 0;
 
   // --- Laufen ---
   let tempo = d.tempo;
@@ -553,6 +603,8 @@ function handeln(a, dt) {
   if (a.rollen > 0) tempo *= 1.9;
   if (a.riese > 0) tempo *= 0.9;
   if (a.klingen > 0) tempo *= 1.2;
+  if (a.steinhaut > 0) tempo *= 0.7;
+  if (a.rutschen > 0) tempo *= 2.2;
   let schwerkraft = true;
   if (a.sprintT > 0) {
     a.sprintT -= dt; schwerkraft = false;
@@ -596,9 +648,11 @@ function handeln(a, dt) {
   if (a.pos.y <= b) { a.pos.y = b; a.vel.y = Math.max(0, a.vel.y); a.amBoden = true; } else a.amBoden = false;
   if (a.amBoden && Math.hypot(a.vel.x, a.vel.z) > 0.5) a.laufPhase += dt * Math.hypot(a.vel.x, a.vel.z) * 1.6;
   // Froschsprung-Landung macht "PLATSCH"
-  if (a.froschSprung && a.amBoden && !a.warAmBoden) {
-    a.froschSprung = false;
-    explosion(a.pos.clone().setY(a.pos.y + 0.3), 3, 35, 15, a, 0x6cc24a); ringEffekt(a.pos.clone().setY(a.pos.y + 0.1), 3, 0x6cc24a);
+  if (a.landung && a.amBoden && !a.warAmBoden) {
+    const L = a.landung; a.landung = null;
+    explosion(a.pos.clone().setY(a.pos.y + 0.3), L.r, L.max, L.min, a, L.farbe); ringEffekt(a.pos.clone().setY(a.pos.y + 0.1), L.r, L.farbe);
+    if (L.stun) for (const h of feinde(a)) if (h.pos.distanceTo(a.pos) < L.r) h.betaeubt = Math.max(h.betaeubt, L.stun);
+    if (a.istSpieler && L.stun) wackeln = 0.3;
   }
 
   // --- Schild (Bruno) ---
@@ -637,6 +691,11 @@ function handeln(a, dt) {
     if (fr.t <= 0) a.froschregen = null;
   }
   if (a.klingen > 0) a.klingen -= dt;
+  if (a.schneesturm > 0) {
+    a.schneesturm -= dt;
+    for (const h of freunde(a)) if (h.pos.distanceTo(a.pos) < 12) heilen(h, 35 * dt, a);
+    for (const h of feinde(a)) if (h.pos.distanceTo(a.pos) < 12) { h.verlangsamt = 0.3; schaden(h, 8 * dt, a); }
+  }
   a.zoom = a.held === 'nox' && e.rmb && kann && a.istSpieler;
   if (!kann || a.ansturm > 0 || a.sprintT > 0) { a.heilZiel = null; return; }
 
@@ -662,6 +721,9 @@ function handeln(a, dt) {
       if (a.held === 'kiki') { const dd = streue(dir, fehler); neuesProjektil(a, 'dorn', start.addScaledVector(dd, 0.5), dd.multiplyScalar(55), 6, 0.12); }
       else if (a.held === 'fritzi') { const dd = streue(dir, fehler); neuesProjektil(a, 'blase', start.addScaledVector(dd, 0.5), dd.multiplyScalar(32), 5, 0.2); }
       else if (a.held === 'rocky') { const dd = streue(dir, fehler); neuesProjektil(a, 'note', start.addScaledVector(dd, 0.5), dd.multiplyScalar(42), 0, 0.16); }
+      else if (a.held === 'greta') { const dd = streue(dir, fehler); neuesProjektil(a, 'stein', start.addScaledVector(dd, 0.8), dd.multiplyScalar(34), 8, 0.28); }
+      else if (a.held === 'zara') { const dd = streue(dir, fehler + 0.01); neuesProjektil(a, 'magie', start.addScaledVector(dd, 0.5), dd.multiplyScalar(70), 0, 0.1); }
+      else if (a.held === 'pia') { const dd = streue(dir, fehler); neuesProjektil(a, 'schneeball', start.addScaledVector(dd, 0.5), dd.multiplyScalar(45), 7, 0.15); }
       else if (a.held === 'kai') {
         for (const w of [-0.06, 0, 0.06]) { const dd = streue(richtung(a.yaw + w, a.pitch), fehler); neuesProjektil(a, 'stern', auge(a).addScaledVector(dd, 0.5), dd.multiplyScalar(60), 0, 0.1); }
       } else {
@@ -694,6 +756,28 @@ function handeln(a, dt) {
     if (a === ich) meldung(a.lied === 'heil' ? '💚 HEIL-LIED' : '⚡ TEMPO-LIED', a.lied === 'heil' ? '#7ed957' : '#ffd23f');
     SFX.rocky(lautVon(a.pos));
   }
+  if (a.held === 'greta' && e.rmb && a.cd.rmb <= 0) { a.cd.rmb = d.rmb.cd; a.steinhaut = 3; ringEffekt(a.pos.clone().setY(a.pos.y + 1), 2, 0xc8763a); SFX.greta(lautVon(a.pos)); }
+  if (a.held === 'zara' && e.rmb && a.cd.rmb <= 0) {
+    a.cd.rmb = d.rmb.cd;
+    const t = strahl(auge(a), dir, 25, a.team);
+    const von = a.istSpieler ? waffenSpitze() : auge(a).add(new THREE.Vector3(0, -0.2, 0));
+    linie(von, t.punkt, 0x9fe8ff, 0.35); linie(von.clone().add(new THREE.Vector3(0, 0.05, 0)), t.punkt, 0xffffff, 0.2); funke(t.punkt, 0x9fe8ff, 8);
+    if (t.art === 'held') { schaden(t.held, 30, a, t.kopf); t.held.verlangsamt = 2; } else if (t.art === 'turm') turmTreffer(t.zone, 30, a); else if (t.art === 'schild') schildTreffer(t.held, 30, a);
+    ton(2500, 0.25, 'sine', 0.08 * lautVon(a.pos), 1200);
+  }
+  if (a.held === 'pia' && e.rmb && a.cd.rmb <= 0) {
+    let ziel = a.istSpieler ? zielFreund(a, dir, 25) : a.bot.patient;
+    if (!ziel || !ziel.lebt || ziel.hp >= ziel.def.hp) ziel = a.hp < d.hp ? a : null;
+    if (ziel) { a.cd.rmb = d.rmb.cd; heilen(ziel, ziel === a ? 45 : 70, a); fischEffekt(a, ziel); if (ziel === ich) heilBlitz(); SFX.blub(lautVon(a.pos)); }
+  }
+  if (a.held === 'toni' && e.rmb && a.cd.rmb <= 0) {
+    let p = a.pos.clone().add(new THREE.Vector3(flachVor(a).x * 1.5, 0, flachVor(a).z * 1.5));
+    if (a.istSpieler) { const t = strahl(auge(a), dir, 9, a.team); p = t.punkt.clone().addScaledVector(dir, -0.6); }
+    p.y = bodenUnterPunkt(p);
+    if (!frei(p.x, p.z, p.y, 0.45)) p = a.pos.clone();
+    for (const z of spiel.zonen) if (z.art === 'turm' && z.q === a && !z.gross) z.t = z.life;
+    a.cd.rmb = d.rmb.cd; neueZone('turm', p, a); SFX.faehig(lautVon(a.pos));
+  }
   // --- Shift ---
   if (e.shift && a.cd.shift <= 0) {
     a.cd.shift = d.shift.cd; SFX.faehig(lautVon(a.pos));
@@ -707,7 +791,17 @@ function handeln(a, dt) {
     else if (a.held === 'kiki') { a.vel.y = 12.5; a.gleiten = 2.2; a.amBoden = false; funke(a.pos.clone(), 0x7ed957, 10); }
     else if (a.held === 'nox') { a.unsichtbar = 3.5; }
     else if (a.held === 'rolli') { a.rollen = 3; a.rollGetroffen = new Set(); }
-    else if (a.held === 'fritzi') { const v = flachVor(a); a.vel.y = 13; a.vel.x += v.x * 9; a.vel.z += v.z * 9; a.amBoden = false; a.froschSprung = true; }
+    else if (a.held === 'fritzi') { const v = flachVor(a); a.vel.y = 13; a.vel.x += v.x * 9; a.vel.z += v.z * 9; a.amBoden = false; a.landung = { r: 3, max: 35, min: 15, farbe: 0x6cc24a, stun: 0 }; }
+    else if (a.held === 'greta') { const v = flachVor(a); a.vel.y = 13; a.vel.x += v.x * 11; a.vel.z += v.z * 11; a.amBoden = false; a.landung = { r: 4.5, max: 45, min: 20, farbe: 0xc8763a, stun: 0.8 }; }
+    else if (a.held === 'zara') {
+      let mx = e.vx, mz = e.vz; if (Math.hypot(mx, mz) < 0.1) { const v = flachVor(a); mx = v.x; mz = v.z; }
+      const l = Math.hypot(mx, mz); mx /= l; mz /= l;
+      funke(brust(a), 0xff6ad5, 14); effektKugel(brust(a), 1, 0xff6ad5, 0.3);
+      for (let s = 0; s < 40; s++) { const nx = a.pos.x + mx * 0.25, nz = a.pos.z + mz * 0.25; if (!frei(nx, nz, a.pos.y, a.def.radius)) break; a.pos.x = nx; a.pos.z = nz; }
+      funke(brust(a), 0xff6ad5, 14); effektKugel(brust(a), 1, 0xff6ad5, 0.3);
+    }
+    else if (a.held === 'pia') { a.rutschen = 2; funke(a.pos.clone(), 0xffffff, 10); }
+    else if (a.held === 'toni') { a.vel.y = 15; a.gleiten = 2.5; a.amBoden = false; funke(a.pos.clone(), 0xff7a1a, 16); rausch(0.6, 0.25 * lautVon(a.pos), 600); }
     else if (a.held === 'rocky') { a.verstaerker = 3; ringEffekt(a.pos.clone().setY(a.pos.y + 0.2), 10, a.lied === 'heil' ? 0x7ed957 : 0xffd23f); }
     else if (a.held === 'kai') {
       const dd = dir.clone(); if (a.amBoden && dd.y < 0) dd.y = 0; dd.normalize();
@@ -741,6 +835,17 @@ function handeln(a, dt) {
       for (const h of feinde(a)) if (h.pos.distanceTo(a.pos) < 5.5) { schaden(h, 30, a); wegstossen(h, a.pos, 14, 6); }
     } else if (a.held === 'kai') {
       if (a.istSpieler) wurf('rauch', 0.2); else neueZone('rauch', a.pos.clone().setY(bodenUnterPunkt(a.pos)), a);
+    } else if (a.held === 'greta') {
+      erdspiesse(a);
+    } else if (a.held === 'zara') {
+      neuesProjektil(a, 'feuerball', auge(a).addScaledVector(dir, 0.8), dir.clone().multiplyScalar(30), 0, 0.35);
+    } else if (a.held === 'pia') {
+      let ziel = a.istSpieler ? (zielFreund(a, dir, 20) || a) : (a.bot.eisZiel || a);
+      ziel.eisblock = 2.5; ziel.eisQuelle = a; ziel.vel.set(0, Math.min(0, ziel.vel.y), 0); eisEffekt(ziel);
+      ton(1800, 0.3, 'sine', 0.1 * lautVon(a.pos), 600);
+    } else if (a.held === 'toni') {
+      for (const z of spiel.zonen) if (z.art === 'mine' && z.q === a) z.t = z.life;
+      if (a.istSpieler) wurf('mine', 0.2); else neueZone('mine', a.pos.clone().setY(bodenUnterPunkt(a.pos)), a);
     }
   }
   // --- ULTI ---
@@ -767,6 +872,38 @@ function handeln(a, dt) {
       for (const h of freunde(a)) if (h.pos.distanceTo(a.pos) < 15) { heilen(h, 150, a); h.extra = Math.max(h.extra, 150); h.extraT = 5; if (h === ich) heilBlitz(); }
       for (const h of feinde(a)) if (h.pos.distanceTo(a.pos) < 9) { schaden(h, 30, a); h.betaeubt = 1.5; }
     } else if (a.held === 'kai') { a.klingen = 6; }
+    else if (a.held === 'greta') {
+      const p = a.pos.clone(); p.y = bodenUnterPunkt(p);
+      neueZone('lava', p, a); ringEffekt(p.clone().setY(p.y + 0.2), 8, 0xff7a1a); SFX.bumm(1);
+      if (a.istSpieler) wackeln = 0.6;
+      for (const h of feinde(a)) if (h.pos.distanceTo(a.pos) < 4.5) { schaden(h, 40, a); wegstossen(h, a.pos, 12, 7); }
+    } else if (a.held === 'zara') {
+      const t = strahl(auge(a), dir, 60, a.team), p = t.punkt.clone(); p.y = bodenUnterPunkt(p);
+      warnKreis(p, 6, 1.5);
+      neuesProjektil(a, 'meteor', new THREE.Vector3(p.x, p.y + 30, p.z), new THREE.Vector3(0, -20, 0), 0, 1.3);
+    } else if (a.held === 'pia') {
+      a.schneesturm = 6; sturmEffekt(a);
+    } else if (a.held === 'toni') {
+      const p = a.pos.clone().add(new THREE.Vector3(flachVor(a).x * 2, 0, flachVor(a).z * 2)); p.y = bodenUnterPunkt(p);
+      neueZone('megaturm', frei(p.x, p.z, p.y, 0.8) ? p : a.pos.clone(), a);
+    }
+  }
+}
+function erdspiesse(a) {
+  const v = flachVor(a), start = a.pos.clone();
+  let laenge = 0;
+  while (laenge < 12 && frei(start.x + v.x * (laenge + 0.5), start.z + v.z * (laenge + 0.5), start.y, 0.3)) laenge += 0.5;
+  for (let i = 1; i * 2.2 <= laenge + 0.5; i++) {
+    const p = new THREE.Vector3(start.x + v.x * i * 2.2, start.y, start.z + v.z * i * 2.2);
+    const m = new THREE.Mesh(new THREE.ConeGeometry(0.7, 2.4, 6), toon(0x8a8478, { flatShading: true, transparent: true }));
+    m.position.copy(p);
+    effekt(m, 1.1, (e, k) => { const h = k < 0.2 ? k / 0.2 : k > 0.75 ? (1 - k) / 0.25 : 1; m.scale.set(1, Math.max(0.01, h), 1); m.position.y = p.y + 1.2 * h - 0.1; });
+  }
+  SFX.greta(lautVon(a.pos)); SFX.bumm(lautVon(a.pos) * 0.5);
+  for (const h of feinde(a)) {
+    const dx = h.pos.x - start.x, dz = h.pos.z - start.z, t = clamp(dx * v.x + dz * v.z, 0, laenge);
+    const quer = Math.hypot(dx - v.x * t, dz - v.z * t);
+    if (quer < 1.6 && Math.abs(h.pos.y - start.y) < 3) { schaden(h, 50, a); h.vel.y = 9; h.amBoden = false; }
   }
 }
 function streue(dir, s) {
@@ -779,8 +916,9 @@ function hitscan(a, dir, dmg, reichweite, kopfMal) {
   if (a.held === 'bruno' && t.dist > 10) s *= clamp(1 - (t.dist - 10) / 25, 0.35, 1);
   if (t.art === 'held') schaden(t.held, s * (t.kopf ? kopfMal : 1), a, t.kopf);
   else if (t.art === 'schild') schildTreffer(t.held, s, a);
+  else if (t.art === 'turm') turmTreffer(t.zone, s, a);
   const start = a.istSpieler ? waffenSpitze() : o.clone().addScaledVector(richtung(a.yaw + 0.3, a.pitch - 0.2), 0.5);
-  const farbe = { nox: 0xc9a6ff, bea: 0xffe066, rolli: 0x46e6ff }[a.held] || 0xffffff;
+  const farbe = { nox: 0xc9a6ff, bea: 0xffe066, rolli: 0x46e6ff, toni: 0xffb040 }[a.held] || 0xffffff;
   linie(start, t.punkt, farbe, a.held === 'nox' ? 0.3 : a.held === 'rolli' ? 0.09 : 0.06);
   if (t.art) funke(t.punkt, t.art === 'held' ? 0xff4040 : 0xffffff, 2);
 }
@@ -814,11 +952,17 @@ function heilStrahl(a, an, dir, dt) {
 //  GESCHOSSE & ZONEN
 // =====================================================================
 function neuesProjektil(q, art, pos, vel, g, r) {
-  const farben = { dorn: 0x7ed957, blitzkugel: 0xffe066, haft: 0xff8c2a, blume: 0xff77b7, blase: 0x9fe8ff, schleim: 0x8fdc3a, note: 0xc77bff, stern: 0xd9e2ec, rauch: 0x666677, frosch: 0x6cc24a };
+  const farben = { dorn: 0x7ed957, blitzkugel: 0xffe066, haft: 0xff8c2a, blume: 0xff77b7, blase: 0x9fe8ff, schleim: 0x8fdc3a, note: 0xc77bff, stern: 0xd9e2ec, rauch: 0x666677, frosch: 0x6cc24a, stein: 0x8a8478, magie: 0xff6ad5, schneeball: 0xf8f8ff, feuerball: 0xff7a1a, meteor: 0xff5a1a, mine: 0xffb040 };
   let mesh;
   if (art === 'stern') { mesh = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.03, 0.08), new THREE.MeshBasicMaterial({ color: farben[art] })); const m2 = mesh.clone(); m2.rotation.y = Math.PI / 2; mesh.add(m2); }
   else if (art === 'blase') mesh = new THREE.Mesh(new THREE.SphereGeometry(r, 12, 10), new THREE.MeshBasicMaterial({ color: farben[art], transparent: true, opacity: 0.6 }));
   else if (art === 'frosch') { mesh = new THREE.Mesh(new THREE.SphereGeometry(r, 12, 10), toon(farben[art])); for (const x of [-0.18, 0.18]) { const au = new THREE.Mesh(new THREE.SphereGeometry(0.13, 8, 6), new THREE.MeshBasicMaterial({ color: 0xffffff })); au.position.set(x, 0.32, 0); mesh.add(au); } }
+  else if (art === 'stein') mesh = new THREE.Mesh(new THREE.DodecahedronGeometry(r), toon(farben[art], { flatShading: true }));
+  else if (art === 'schneeball') mesh = new THREE.Mesh(new THREE.SphereGeometry(r, 10, 8), toon(farben[art]));
+  else if (art === 'feuerball' || art === 'meteor') {
+    mesh = new THREE.Mesh(new THREE.SphereGeometry(r, 14, 10), new THREE.MeshBasicMaterial({ color: 0xffe07a }));
+    const glut = new THREE.Mesh(new THREE.SphereGeometry(r * 1.5, 14, 10), new THREE.MeshBasicMaterial({ color: farben[art], transparent: true, opacity: 0.5, depthWrite: false })); mesh.add(glut);
+  }
   else mesh = new THREE.Mesh(new THREE.SphereGeometry(r, 10, 8), new THREE.MeshBasicMaterial({ color: farben[art] }));
   mesh.position.copy(pos); scene.add(mesh);
   spiel.projektile.push({ q, art, pos: pos.clone(), vel, g, r, t: 0, mesh, klebt: null, klebOff: null, liegt: false });
@@ -837,11 +981,24 @@ function projektileUpdate(dt) {
     const t = strahl(p.pos, d, schritt + p.r, p.q.team);
     if (t.art) {
       const q = p.q;
-      if (p.art === 'dorn' || p.art === 'note' || p.art === 'stern') {
+      if (p.art === 'dorn' || p.art === 'note' || p.art === 'stern' || p.art === 'magie' || p.art === 'schneeball') {
         const s = q.def.schaden;
         if (t.art === 'held') schaden(t.held, s * (t.kopf ? q.def.kopfMal : 1), q, t.kopf);
         else if (t.art === 'schild') schildTreffer(t.held, s, q);
-        funke(t.punkt, p.mesh.material.color.getHex(), 3); p.weg = true;
+        else if (t.art === 'turm') turmTreffer(t.zone, s, q);
+        funke(t.punkt, p.mesh.material.color.getHex(), p.art === 'schneeball' ? 7 : 3); p.weg = true;
+      } else if (p.art === 'stein') {
+        if (t.art === 'held') schaden(t.held, q.def.schaden * (t.kopf ? q.def.kopfMal : 1), q, t.kopf);
+        else if (t.art === 'schild') schildTreffer(t.held, q.def.schaden * 1.3, q);
+        else explosion(t.punkt, 2, 22, 8, q, 0xb8a888);
+        funke(t.punkt, 0x8a8478, 8); p.weg = true;
+      } else if (p.art === 'feuerball') {
+        if (t.art === 'schild') schildTreffer(t.held, 90, q); else explosion(t.punkt, 3.5, 80, 25, q, 0xff7a1a);
+        p.weg = true;
+      } else if (p.art === 'meteor') {
+        explosion(t.punkt, 6, 200, 60, q, 0xff5a1a); ringEffekt(t.punkt.clone().setY(t.punkt.y + 0.2), 7, 0xff7a1a);
+        if (ich && t.punkt.distanceTo(ich.pos) < 25) wackeln = 0.6;
+        p.weg = true;
       } else if (p.art === 'blase') {
         if (t.art === 'held') schaden(t.held, q.def.schaden, q, t.kopf);
         if (t.art === 'schild') schildTreffer(t.held, q.def.schaden, q);
@@ -858,12 +1015,14 @@ function projektileUpdate(dt) {
         if (t.art === 'held') { p.klebt = t.held; p.klebOff = p.pos.clone().sub(t.held.pos); } else p.liegt = true;
       } else {
         const pos = t.punkt.clone(); pos.y = bodenUnterPunkt(pos);
-        neueZone({ blume: 'heil', schleim: 'schleim', rauch: 'rauch' }[p.art], pos, q); p.weg = true;
+        neueZone({ blume: 'heil', schleim: 'schleim', rauch: 'rauch', mine: 'mine' }[p.art], pos, q); p.weg = true;
       }
     } else p.pos.addScaledVector(d, schritt);
     p.mesh.position.copy(p.pos);
     if (p.art === 'stern') p.mesh.rotation.y += dt * 25;
     if (p.art === 'frosch') p.mesh.rotation.x += dt * 5;
+    if (p.art === 'stein') { p.mesh.rotation.x += dt * 8; p.mesh.rotation.z += dt * 5; }
+    if ((p.art === 'feuerball' || p.art === 'meteor') && Math.random() < 0.5) funke(p.pos.clone(), 0xff9a3a, 1);
   }
   for (const p of spiel.projektile) if (p.weg) scene.remove(p.mesh);
   spiel.projektile = spiel.projektile.filter(p => !p.weg);
@@ -881,6 +1040,27 @@ function neueZone(art, pos, q) {
   } else if (art === 'rauch') {
     r = 4; life = 6;
     for (let i = 0; i < 14; i++) { const b = new THREE.Mesh(new THREE.SphereGeometry(rnd(1.2, 2), 10, 8), new THREE.MeshBasicMaterial({ color: 0x8a8a99, transparent: true, opacity: 0.55, depthWrite: false })); b.position.set(rnd(-2.5, 2.5), rnd(0.8, 3), rnd(-2.5, 2.5)); mesh.add(b); }
+  } else if (art === 'lava') {
+    r = 8; life = 5; scheibe(8, 0xff5a1a, 0.55); scheibe(5, 0xffb040, 0.4);
+    for (let i = 0; i < 18; i++) { const b = new THREE.Mesh(new THREE.DodecahedronGeometry(rnd(0.3, 0.7)), toon(0x3a2a22, { flatShading: true })); b.position.set(rnd(-7, 7), 0.1, rnd(-7, 7)); if (b.position.length() < 7.5) mesh.add(b); }
+  } else if (art === 'turm' || art === 'megaturm') {
+    const gross = art === 'megaturm';
+    const kopf = new THREE.Group();
+    const fuss = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.5, 0.25, 12), toon(0x5a5a68)); fuss.position.y = 0.12; mesh.add(fuss);
+    for (let i = 0; i < 3; i++) { const bein = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.9, 6), toon(0x9aa5b4)); bein.position.set(Math.cos(i * 2.09) * 0.3, 0.45, Math.sin(i * 2.09) * 0.3); bein.rotation.set(Math.sin(i * 2.09) * 0.4, 0, -Math.cos(i * 2.09) * 0.4); mesh.add(bein); }
+    const korb = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.35, 0.6), toon(0xe08a1e)); kopf.add(korb);
+    for (const x of gross ? [-0.14, 0.14] : [0]) { const lauf = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.6, 10), toon(0x3a3a48)); lauf.rotation.x = Math.PI / 2; lauf.position.set(x, 0.02, -0.5); kopf.add(lauf); }
+    const auge2 = new THREE.Mesh(new THREE.SphereGeometry(0.08, 8, 6), new THREE.MeshBasicMaterial({ color: TEAMFARBE[q.team] })); auge2.position.set(0, 0.1, -0.31); kopf.add(auge2);
+    kopf.position.y = 1.0; mesh.add(kopf);
+    if (gross) mesh.scale.setScalar(1.9);
+    mesh.position.copy(pos).setY(pos.y + 0.05); scene.add(mesh);
+    const z = { art: 'turm', gross, pos: pos.clone(), q, team: q.team, t: 0, life: gross ? 10 : 30, mesh, kopf, r: 0, hp: gross ? 600 : 150, cd: 0.5, rate: gross ? 0.12 : 0.25, dmg: gross ? 14 : 9, weite: gross ? 30 : 22 };
+    spiel.zonen.push(z); return z;
+  } else if (art === 'mine') {
+    r = 2.2; life = 25;
+    const k = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.35, 0.18, 14), toon(0x5a5a68)); k.position.y = 0.09; mesh.add(k);
+    const l = new THREE.Mesh(new THREE.SphereGeometry(0.09, 8, 6), new THREE.MeshBasicMaterial({ color: 0xffb040 })); l.position.y = 0.22; mesh.add(l);
+    const m2 = new THREE.Mesh(new THREE.TorusGeometry(0.22, 0.05, 6, 14, Math.PI), toon(0xd8343a)); m2.position.y = 0.3; mesh.add(m2);
   } else {
     const k = new THREE.Mesh(new THREE.TorusGeometry(0.6, 0.08, 6, 20), new THREE.MeshBasicMaterial({ color: TEAMFARBE[q.team] }));
     k.rotation.x = -Math.PI / 2; mesh.add(k);
@@ -895,6 +1075,39 @@ function zonenUpdate(dt) {
     const drin = h => Math.hypot(h.pos.x - z.pos.x, h.pos.z - z.pos.z) < z.r && Math.abs(h.pos.y - z.pos.y) < 2.5;
     if (z.art === 'heil') { for (const h of spiel.helden) if (h.lebt && h.team === z.team && drin(h)) heilen(h, 45 * dt, z.q); z.mesh.rotation.y += dt; }
     else if (z.art === 'schleim') { for (const h of spiel.helden) if (h.lebt && h.team !== z.team && drin(h)) { h.verlangsamt = 0.3; schaden(h, 12 * dt, z.q); } }
+    else if (z.art === 'lava') {
+      for (const h of spiel.helden) if (h.lebt && h.team !== z.team && drin(h)) schaden(h, 45 * dt, z.q);
+      z.mesh.children[0].material.opacity = 0.45 + Math.sin(spiel.zeit * 6) * 0.15;
+      if (z.t > z.life - 0.6) z.mesh.children.forEach(c => { if (c.material.transparent) c.material.opacity *= 0.9; });
+    } else if (z.art === 'turm') {
+      z.cd -= dt;
+      const kopf = turmKopf(z);
+      let ziel = null, best = z.weite;
+      for (const h of spiel.helden) {
+        if (!h.lebt || h.team === z.team || h.unsichtbar > 0) continue;
+        const dd = brust(h).distanceTo(kopf);
+        if (dd < best && sicht(kopf, brust(h)) && !durchRauch(kopf, brust(h))) { best = dd; ziel = h; }
+      }
+      if (ziel) {
+        const v = brust(ziel).sub(kopf);
+        z.kopf.rotation.y = Math.atan2(-v.x, -v.z);
+        if (z.cd <= 0) {
+          z.cd = z.rate;
+          const dd = streue(v.normalize(), 0.03), t = strahl(kopf, dd, z.weite + 2, z.team);
+          if (t.art === 'held') schaden(t.held, z.dmg, z.q, false); else if (t.art === 'schild') schildTreffer(t.held, z.dmg, z.q);
+          linie(kopf.clone().addScaledVector(dd, 0.6 * (z.gross ? 1.9 : 1)), t.punkt, 0xffb040, 0.06);
+          SFX.turm(lautVon(z.pos));
+        }
+      } else z.kopf.rotation.y += dt * 0.8;
+      if (z.t >= z.life) funke(kopf, 0xffb040, 8);
+    } else if (z.art === 'mine') {
+      const scharf = z.t > 1;
+      z.mesh.children[1].visible = scharf && Math.sin(spiel.zeit * 10) > 0;
+      if (scharf) for (const h of spiel.helden) if (h.lebt && h.team !== z.team && Math.hypot(h.pos.x - z.pos.x, h.pos.z - z.pos.z) < z.r && Math.abs(h.pos.y - z.pos.y) < 2) {
+        explosion(z.pos.clone().setY(z.pos.y + 0.4), 3, 75, 30, z.q, 0xffb040); z.t = z.life; break;
+      }
+      z.mesh.visible = !ich || z.team === ich.team || Math.hypot(ich.pos.x - z.pos.x, ich.pos.z - z.pos.z) < 7;
+    }
     else if (z.art === 'rauch') { const k = z.t / z.life; z.mesh.children.forEach((c, i) => { c.material.opacity = 0.55 * (k > 0.8 ? (1 - k) * 5 : 1); c.position.y += Math.sin(spiel.zeit + i) * dt * 0.1; }); }
     else {
       for (const h of spiel.helden) if (h.lebt && h.team !== z.team && Math.hypot(h.pos.x - z.pos.x, h.pos.z - z.pos.z) < z.r + h.def.radius && Math.abs(h.pos.y - z.pos.y) < 1) {
@@ -937,6 +1150,36 @@ function ringEffekt(pos, r, farbe) {
 function blaseEffekt(z) {
   const m = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 14), new THREE.MeshBasicMaterial({ color: 0x9fe8ff, transparent: true, opacity: 0.3, depthWrite: false }));
   effekt(m, 3, () => { m.position.copy(brust(z)); m.scale.setScalar(1.1 * gr(z) * z.def.skala); m.material.opacity = z.extra > 0 && z.lebt ? 0.3 : 0; });
+}
+function fischEffekt(von, zu) {
+  const m = new THREE.Group();
+  const k = new THREE.Mesh(new THREE.SphereGeometry(0.15, 10, 8), toon(0x7fb4d9)); k.scale.set(1, 0.6, 2); m.add(k);
+  const s = new THREE.Mesh(new THREE.ConeGeometry(0.12, 0.2, 4), toon(0x7fb4d9)); s.rotation.x = -Math.PI / 2; s.position.z = 0.35; m.add(s);
+  effekt(m, 0.3, (e, k2) => { const a = auge(von), b = brust(zu); m.position.lerpVectors(a, b, k2); m.position.y += Math.sin(k2 * Math.PI) * 0.8; m.lookAt(b); });
+}
+function eisEffekt(z) {
+  const m = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshToonMaterial({ color: 0xbfefff, transparent: true, opacity: 0.6, depthWrite: false }));
+  m.add(new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(1, 1, 1)), new THREE.LineBasicMaterial({ color: 0xffffff })));
+  effekt(m, 2.6, () => { const s = z.def.skala * gr(z); m.position.set(z.pos.x, z.pos.y + 0.95 * s, z.pos.z); m.scale.set(1.3 * s, 2 * s, 1.3 * s); m.visible = z.eisblock > 0 && z.lebt && z !== ich; });
+}
+function sturmEffekt(a) {
+  const m = new THREE.Mesh(new THREE.CylinderGeometry(12, 12, 8, 40, 1, true), new THREE.MeshBasicMaterial({ color: 0xe8f6ff, transparent: true, opacity: 0.18, side: THREE.DoubleSide, depthWrite: false }));
+  const N = 300, pos = new Float32Array(N * 3), ph = [];
+  for (let i = 0; i < N; i++) ph.push([rnd(0, 6.3), rnd(1, 11.5), rnd(0, 8)]);
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  const flocken = new THREE.Points(g, new THREE.PointsMaterial({ color: 0xffffff, size: 0.25, transparent: true, depthWrite: false }));
+  flocken.frustumCulled = false; m.add(flocken);
+  effekt(m, 6, (e, k) => {
+    m.position.set(a.pos.x, a.pos.y + 4, a.pos.z); m.visible = a.schneesturm > 0;
+    for (let i = 0; i < N; i++) { const p = ph[i], w = p[0] + spiel.zeit * (1.5 - p[1] * 0.05); pos[i * 3] = Math.cos(w) * p[1]; pos[i * 3 + 1] = ((p[2] - spiel.zeit * 3) % 8 + 8) % 8 - 4; pos[i * 3 + 2] = Math.sin(w) * p[1]; }
+    g.attributes.position.needsUpdate = true;
+  });
+}
+function warnKreis(p, r, dauer) {
+  const m = new THREE.Mesh(new THREE.RingGeometry(r - 0.4, r, 48), new THREE.MeshBasicMaterial({ color: 0xff3a1a, transparent: true, side: THREE.DoubleSide, depthWrite: false }));
+  m.rotation.x = -Math.PI / 2; m.position.copy(p).setY(p.y + 0.06);
+  const innen = new THREE.Mesh(new THREE.CircleGeometry(r, 48), new THREE.MeshBasicMaterial({ color: 0xff3a1a, transparent: true, opacity: 0.2, depthWrite: false })); m.add(innen);
+  effekt(m, dauer, (e, k) => { m.material.opacity = 0.5 + Math.sin(k * 40) * 0.4; innen.scale.setScalar(k); });
 }
 function bogenEffekt(a) {
   const m = new THREE.Mesh(new THREE.RingGeometry(2.6, 3.4, 24, 1, -0.9, 1.8), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, side: THREE.DoubleSide, depthWrite: false }));
@@ -1062,10 +1305,13 @@ function botDenken(a, dt) {
       const dd = h.pos.distanceTo(a.pos);
       if (dd < Math.min(60, d.reichweite * 1.4 + 10) && dd < best && sicht(auge(a), brust(h)) && !durchRauch(auge(a), brust(h))) { best = dd; ziel = h; }
     }
+    // keine Helden zu sehen? Dann Geschütztürme kaputtmachen
+    B.turm = null;
+    if (!ziel) for (const z of spiel.zonen) if (z.art === 'turm' && z.team !== a.team && turmKopf(z).distanceTo(auge(a)) < 30 && sicht(auge(a), turmKopf(z))) { B.turm = z; break; }
     if (ziel !== B.ziel) { if (ziel && !B.ziel) B.reaktion = S.reaktion * rnd(0.7, 1.3); B.ziel = ziel; B.aufKopf = a.held === 'nox' && Math.random() < 0.35; }
     // Heiler suchen Verletzte
     B.patient = null;
-    if (a.held === 'kiki' || a.held === 'rolli' || a.held === 'rocky') {
+    if (a.held === 'kiki' || a.held === 'rolli' || a.held === 'rocky' || a.held === 'pia') {
       let schlimm = a.held === 'rolli' ? 0.5 : 0.97;
       for (const h of freunde(a)) {
         if (h === a && a.held !== 'rolli') continue;
@@ -1095,7 +1341,7 @@ function botDenken(a, dt) {
     const s = Math.sin(spiel.zeit * B.strafe + a.id * 1.7);
     if (a.held === 'nox' && l > 12) { mx *= 0.2; mz *= 0.2; }
     mx += -dz / l * s * 0.8; mz += dx / l * s * 0.8;
-    const ran = { bruno: 6, rolli: 8, kai: a.klingen > 0 ? 2 : 9 }[a.held];
+    const ran = { bruno: 6, rolli: 8, greta: 7, kai: a.klingen > 0 ? 2 : 9 }[a.held];
     if (ran && l > ran) { mx += dx / l * 0.7; mz += dz / l * 0.7; }
     if (zufall(0.35)) e.springen = true;
   }
@@ -1104,9 +1350,11 @@ function botDenken(a, dt) {
   let zielPunkt = null, heilModus = false;
   if (a.held === 'kiki' && B.patient && B.patient.lebt && (!ziel || B.patient.hp / B.patient.def.hp < 0.75)) { zielPunkt = brust(B.patient); heilModus = true; }
   else if (ziel) zielPunkt = B.aufKopf ? kopfMitte(ziel) : brust(ziel);
+  else if (B.turm && !B.turm.weg && B.turm.t < B.turm.life) { zielPunkt = turmKopf(B.turm); dist = zielPunkt.distanceTo(a.pos); }
   if (zielPunkt) {
     const o = auge(a), v = zielPunkt.clone().sub(o);
-    if (['kiki', 'fritzi'].includes(a.held) && !heilModus) v.y += v.length() * 0.04; // Bogenschuss
+    if (['kiki', 'fritzi', 'pia'].includes(a.held) && !heilModus) v.y += v.length() * 0.04; // Bogenschuss
+    if (a.held === 'greta') v.y += v.length() * 0.06;
     const wunschYaw = Math.atan2(-v.x, -v.z), wunschPitch = Math.atan2(v.y, Math.hypot(v.x, v.z));
     let dy = wunschYaw - a.yaw; while (dy > Math.PI) dy -= Math.PI * 2; while (dy < -Math.PI) dy += Math.PI * 2;
     const dreh = S.drehen * dt;
@@ -1148,14 +1396,30 @@ function botDenken(a, dt) {
         case 'rocky':
           if (dist < 5 && zufall(0.6)) e.e = true;
           break;
+        case 'greta':
+          if (a.hp < d.hp * 0.75 && zufall(1)) e.rmb = true;
+          if (dist < 15 && dist > 4 && zufall(0.3)) e.shift = true;
+          if (dist < 11 && zufall(0.5)) e.e = true;
+          break;
+        case 'zara':
+          if (dist < 25 && zufall(0.6)) e.rmb = true;
+          if (dist < 30 && zufall(0.3)) e.e = true;
+          if (a.hp < d.hp * 0.5 && zufall(0.5)) { e.shift = true; const s = Math.random() < 0.5 ? 1 : -1; e.vx = -v.z / v.length() * s; e.vz = v.x / v.length() * s; }
+          break;
+        case 'toni':
+          if (a.hp < d.hp * 0.4 && zufall(0.4)) e.shift = true;
+          break;
+        case 'pia':
+          if (a.hp < d.hp * 0.4 && zufall(0.6)) e.shift = true;
+          break;
         case 'kiki': case 'nox':
           if (a.hp < d.hp * 0.45 && zufall(0.5)) e.shift = true;
           break;
       }
       // Ulti
       if (a.ult >= d.ultKosten && zufall(0.7)) {
-        const nah = feinde(a).filter(h => h.pos.distanceTo(a.pos) < ({ bruno: 10, rolli: 15, kai: 12, rocky: 9 }[a.held] || 30)).length;
-        if (a.held === 'nox' || nah >= 2 || (['bea', 'fritzi', 'kai'].includes(a.held) && nah >= 1 && Math.random() < 0.3) || (a.held === 'rolli' && a.hp < d.hp * 0.4)) e.q = true;
+        const nah = feinde(a).filter(h => h.pos.distanceTo(a.pos) < ({ bruno: 10, rolli: 15, kai: 12, rocky: 9, greta: 7, pia: 11, toni: 25, zara: 45 }[a.held] || 30)).length;
+        if (a.held === 'nox' || nah >= 2 || (['bea', 'fritzi', 'kai', 'zara', 'toni'].includes(a.held) && nah >= 1 && Math.random() < 0.3) || (a.held === 'greta' && nah >= 1 && a.hp < d.hp * 0.5) || (a.held === 'rolli' && a.hp < d.hp * 0.4)) e.q = true;
       }
     }
   } else {
@@ -1180,6 +1444,20 @@ function botDenken(a, dt) {
     if (a.lied !== wunsch && a.cd.rmb <= 0) e.rmb = true;
     if (verletzt >= 2 && zufall(0.4)) e.shift = true;
     if (a.ult >= d.ultKosten && freunde(a).filter(h => h.hp < h.def.hp * 0.5 && h.pos.distanceTo(a.pos) < 15).length >= 2) e.q = true;
+  }
+  if (a.held === 'pia') {
+    B.eisZiel = null;
+    if (B.patient && B.patient.lebt && B.patient.hp < B.patient.def.hp * 0.3) B.eisZiel = B.patient;
+    else if (a.hp < d.hp * 0.25) B.eisZiel = a;
+    if (B.eisZiel && a.cd.e <= 0 && zufall(2)) e.e = true;
+    if (B.patient && B.patient.hp < B.patient.def.hp * 0.85 && a.cd.rmb <= 0) e.rmb = true;
+    if (B.rueckzug && zufall(1)) e.shift = true;
+    if (a.ult >= d.ultKosten && freunde(a).filter(h => h.hp < h.def.hp * 0.6 && h.pos.distanceTo(a.pos) < 12).length >= 2) e.q = true;
+  }
+  if (a.held === 'toni') {
+    const meinTurm = spiel.zonen.some(z => z.art === 'turm' && z.q === a && !z.gross);
+    if (!meinTurm && a.cd.rmb <= 0 && !imSpawn(a) && (ziel || spiel.punkt.offenT <= 0) && zufall(1)) e.rmb = true;
+    if (!ziel && a.cd.e <= 0 && spiel.punkt.offenT <= 0 && Math.hypot(a.pos.x - spiel.punkt.x, a.pos.z - spiel.punkt.z) < 7 && zufall(0.3)) e.e = true;
   }
   if (a.held === 'nox' && a.cd.e <= 0 && !ziel && spiel.punkt.offenT <= 0 && zufall(0.2)) { a.pitch = -0.5; e.e = true; }
   if (a.munition === 0) e.r = true;
@@ -1331,6 +1609,8 @@ function hudUpdate(dt) {
   let mun = `${ich.ladeT > 0 ? '⟳' : ich.munition} <small>/ ${d.munition}</small>`;
   if (ich.held === 'bruno') mun += ` <small>· 🛡️ ${Math.ceil(ich.schild.hp)}</small>`;
   if (ich.held === 'rocky') mun = (ich.lied === 'heil' ? '<small style="color:#7ed957">💚 Heil-Lied</small> ' : '<small style="color:#ffd23f">⚡ Tempo-Lied</small> ') + mun;
+  if (ich.steinhaut > 0) mun = `<small style="color:#c8763a">🗿 Steinhaut</small> ` + mun;
+  if (ich.eisblock > 0) mun = `<small style="color:#9fe8ff">🧊 Eingefroren</small>`;
   if (ich.held === 'kai' && ich.klingen > 0) mun = `<small style="color:#ff7a90">⚔️ ${Math.ceil(ich.klingen)} s</small>`;
   $('munition').innerHTML = mun;
   const P = spiel.punkt;
@@ -1386,9 +1666,10 @@ function modelleUpdate(dt) {
     if (!m.gruppe.visible) continue;
     m.gruppe.position.copy(a.pos);
     m.gruppe.rotation.y = a.yaw;
-    m.gruppe.scale.setScalar(gr(a));
+    m.gruppe.scale.setScalar(gr(a) * a.def.skala);
     if (!a.lebt) { a.todesT += dt; m.koerper.rotation.x = Math.min(Math.PI / 2, a.todesT * 4); a.plakette.sprite.visible = false; if (m.extra.ring) m.extra.ring.visible = false; continue; }
-    m.koerper.rotation.x = 0;
+    m.koerper.rotation.x = a.rutschen > 0 ? -1.3 : 0;
+    m.koerper.position.y = a.rutschen > 0 ? 0.35 : 0;
     const sw = Math.sin(a.laufPhase) * Math.min(1, Math.hypot(a.vel.x, a.vel.z) / 3) * 0.8;
     m.beinL.rotation.x = a.amBoden ? sw : -0.5; m.beinR.rotation.x = a.amBoden ? -sw : 0.3;
     const zielArm = 1.3 + a.pitch * 0.8 - a.rueckstoss * 0.3;
@@ -1407,7 +1688,7 @@ function modelleUpdate(dt) {
       x.ring.visible = a.team === ich.team || a.pos.distanceTo(ich.pos) < 25;
       x.ring.material.color.setHex(a.lied === 'heil' ? 0x7ed957 : 0xffd23f);
       x.ring.material.opacity = (a.verstaerker > 0 ? 0.6 : 0.28) + Math.sin(spiel.zeit * 4) * 0.08;
-      x.ring.scale.setScalar(1 / gr(a));
+      x.ring.scale.setScalar(1 / (gr(a) * a.def.skala));
       for (const b of x.boxen) b.scale.setScalar(1 + Math.abs(Math.sin(spiel.zeit * 9)) * 0.4);
     }
     const sichtbar = a.unsichtbar > 0 ? (a.team === ich.team ? 0.35 : 0.06) : 1;
@@ -1422,6 +1703,7 @@ function kameraUpdate(dt) {
   if (ich.lebt) {
     kamera.position.copy(auge(ich));
     if (ich.rollen > 0) kamera.position.y = ich.pos.y + 1.6;
+    if (ich.rutschen > 0) kamera.position.y = ich.pos.y + 0.7;
     kamera.rotation.set(ich.pitch, ich.yaw, 0);
   } else {
     const p = ich.pos.clone().add(new THREE.Vector3(Math.sin(ich.yaw) * 6, 6, Math.cos(ich.yaw) * 6));
@@ -1434,7 +1716,7 @@ function kameraUpdate(dt) {
   kamera.updateMatrixWorld();
   if (vm) {
     const w = vm.gruppe, lauf = Math.hypot(ich.vel.x, ich.vel.z) > 1 && ich.amBoden ? 1 : 0;
-    w.visible = ich.lebt && !ich.zoom && ich.rollen <= 0;
+    w.visible = ich.lebt && !ich.zoom && ich.rollen <= 0 && ich.rutschen <= 0;
     w.position.set(0.32 + Math.sin(ich.laufPhase) * 0.015 * lauf, -0.3 + Math.abs(Math.cos(ich.laufPhase)) * 0.015 * lauf - (ich.ladeT > 0 ? 0.15 : 0), -0.6 + ich.rueckstoss * 0.08);
     w.rotation.set(ich.rueckstoss * 0.15 + (ich.ladeT > 0 ? -0.5 : 0), ich.block > 0 ? 0.6 : 0, ich.block > 0 ? 0.8 : 0);
     if (ich.schwingT > 0) { w.rotation.y = -1.2 + (0.25 - ich.schwingT) * 10; w.rotation.z = -0.5; }
@@ -1458,7 +1740,7 @@ function spawnen(a) {
   if (a === ich) $('tod').classList.add('versteckt');
 }
 function aufstellung() {
-  return [wahl(ROLLEN.Tank), ...mischen(ROLLEN.Schaden).slice(0, 2), ...mischen(ROLLEN['Unterstützung'])];
+  return [wahl(ROLLEN.Tank), ...mischen(ROLLEN.Schaden).slice(0, 2), ...mischen(ROLLEN['Unterstützung']).slice(0, 2)];
 }
 function neuesSpiel(heldId) {
   for (const h of spiel.helden) entferneModell(h);
@@ -1523,6 +1805,7 @@ function machePortraits() {
     const f = baueFigur(id, TEAMFARBE.blau);
     f.armL.rotation.x = f.armR.rotation.x = 1.1;
     f.gruppe.rotation.y = Math.PI * 0.12;
+    f.gruppe.scale.setScalar(HELDEN[id].skala);
     if (f.extra.ring) f.extra.ring.visible = false;
     sc.add(f.gruppe);
     const s = HELDEN[id].skala;
