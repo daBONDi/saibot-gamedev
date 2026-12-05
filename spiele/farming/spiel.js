@@ -8958,9 +8958,12 @@ function emotePose(art, t) {
   if (art === 'breakdance') return poseMischen(POSE_GRUND, breakPose(t), weich(t / 0.3));
   if (art === 'oiia') {   // 🐱 Kurz stillstehen und gucken – dann wie verrückt im Kreis drehen
     const OIIA = 2.6, n = Math.floor(t / OIIA), tz = t % OIIA, vorher = n * 52;   // (52 = schon gedrehte Winkel)
-    if (tz < 0.7) return { ...POSE_GRUND, dyaw: vorher, kx: 0.25, rz: 0.08, aL: [0, 0.15], aR: [0, -0.15] };   // Still … mit schiefem Kopf
-    const d = tz - 0.7, w = d * 27.4;   // Drehen! (52 Winkel in 1,9 Sekunden)
-    return { ...POSE_GRUND, dyaw: vorher + w, y: Math.abs(Math.sin(d * 9)) * 0.08, rz: 0.12 * Math.sin(d * 5), aL: [-0.3, 1.2], aR: [-0.3, -1.2], kx: -0.25, bL: [0, 0.12], bR: [0, -0.12] };
+    // Zusammengekauert wie eine sitzende Katze: Po auf dem Boden, Beine angezogen, Hände als Vorderpfoten vorne auf dem Boden
+    const katze = { ...POSE_GRUND, y: -0.66, rx: 0.12, bL: [1.45, 0.22], bR: [1.45, -0.22], aL: [0.3, 0.06], aR: [0.3, -0.06], kx: -0.2 };
+    let p;
+    if (tz < 0.7) p = { ...katze, dyaw: vorher, rz: 0.06, kx: -0.05 };   // Still … und gucken
+    else { const d = tz - 0.7; p = { ...katze, dyaw: vorher + d * 27.4, y: katze.y + Math.abs(Math.sin(d * 9)) * 0.04 }; }   // Drehen! (52 Winkel in 1,9 Sekunden)
+    return poseMischen(POSE_GRUND, p, weich(t / 0.35));
   }
   if (art === 'winken') { const s = Math.sin(t * 10); return { ...POSE_GRUND, aR: [-2.7, -0.4 + s * 0.45], aL: [0, 0.1], kx: -0.1 }; }
   if (art === 'jubeln') { const h = Math.abs(Math.sin(t * 7)); return { ...POSE_GRUND, y: h * 0.45, aL: [-2.8, 0.4 + h * 0.3], aR: [-2.8, -0.4 - h * 0.3], bL: [h * 0.5, 0], bR: [h * 0.5, 0], kx: -0.2 }; }
@@ -9014,7 +9017,7 @@ function oiiaSingen() {   // „Uuu – iii – aaa – iii – aaa" (selbst geb
 function emoteEnde(still = false) {
   if (!emote) return;
   const war = emote; emote = null;
-  player.rotation.set(0, yaw, 0); player.position.y = 0;
+  player.rotation.set(0, yaw, 0); player.position.y = 0; player.scale.setScalar(1);
   gliederGerade(farmer);
   if (EMOTES[war.art].musik) tanzMusikStopp();
   if (war.ansichtWar === 'ego' && ansicht !== 'ego') ansichtWechseln();
@@ -9027,6 +9030,7 @@ function emoteUpdate(dt) {
   const E = EMOTES[emote.art];
   if (E.dauer && emote.t >= E.dauer) { emoteEnde(); return; }
   emoteAnwenden(farmer, player, emote.art, emote.t, yaw, 0);
+  if (emote.art === 'oiia') { const f = weich(emote.t / 0.35); player.scale.set(1 + 0.15 * f, 1 - 0.2 * f, 1 + 0.15 * f); }   // 🐱 Klein und rund zusammenmachen
   if (emote.art === 'oiia') { const n = Math.floor(emote.t / 2.6); if (emote.t % 2.6 >= 0.7 && n !== emote.letzte) { emote.letzte = n; oiiaSingen(); } }
   if (emote.art === 'roboter') { const n = Math.floor(emote.t / 0.4); if (n !== emote.letzte) { emote.letzte = n; ton(n % 2 ? 660 : 880, 0, 0.08, 'square', 0.04); } }
   mp.laeuft = false;
