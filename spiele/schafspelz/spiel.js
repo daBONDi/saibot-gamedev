@@ -13,7 +13,7 @@ const SICHT_WOLF = 420;               // Wie weit du siehst, wenn du der Wolf bi
 const TEMPO_SPIELER = 170;            // Wie schnell du läufst
 const TEMPO_SCHAF = 105;              // Wie schnell die anderen Schafe laufen
 const TEMPO_WOLF = 135;               // Wie schnell der Wolf jagt
-const WOLF_PAUSE = 22;                // Sekunden zwischen zwei Angriffen (Computer-Wolf)
+const WOLF_PAUSE = 13;                // Sekunden zwischen zwei Angriffen (Computer-Wolf) – fast so kurz wie bei dir (12)
 const WOLF_CHANCE = 0.4;              // Wie oft DU der Wolf bist (0.4 = 40 %)
 const ZIEGE_CHANCE = 0.2;             // Wie oft DU die Ziege bist, wenn du kein Wolf bist
 
@@ -1359,7 +1359,7 @@ function alleZurGlocke() {
     s.x = GLOCKE.x + Math.cos(w) * r;
     s.y = GLOCKE.y + Math.sin(w) * r * 0.75;
     for (let k = 0; k < 20 && inWand(s.x, s.y); k++) { s.x += (GLOCKE.x - s.x) * 0.15; s.y += (GLOCKE.y - s.y) * 0.25; }   // 🧱 Nicht in die Wand stellen!
-    s.ziel = null; s.jagt = null; s.amOrt = null;
+    s.ziel = null; s.jagt = null; s.pirsch = null; s.amOrt = null;
     s.warte = Math.random() * 2;
     s.aufgabeAktiv = null;
     s.inGrube = null; s.grubenPlan = null; s.meldet = false;
@@ -1452,7 +1452,7 @@ function bewegeSpieler(dt) {
 
 function bewegeBot(s, dt) {
   if (s.rolle === 'maehneur' && !s.istWolf && (s.grubenPlan || s.inGrube != null)) { maehneurBot(s, dt); return; }
-  if (s.jagt || s.grubenPlan || s.inGrube != null) return;   // Der Wolf wird dann in wolfLogik bewegt
+  if (s.jagt || s.pirsch || s.grubenPlan || s.inGrube != null) return;   // Der Wolf wird dann in wolfLogik bewegt
 
   if (s.warte > 0) {
     s.warte -= dt;
@@ -1548,12 +1548,85 @@ function istAllein(ziel) {
   return !schafe.some(s => s.lebt && s !== ziel && !s.istWolf && dist(s, ziel) < 230 && sichtOk(s, ziel));   // (Hinter einer Wand sieht keiner was!)
 }
 
+// ===== 🧠 Schlaue Computer-Wölfe =====
+const WOLF_SICHT_NAH = 230, WOLF_SICHT_WEIT = 420;   // So weit sehen Schafe beim Fressen (wie in fressen())
+const PIRSCH_ABSTAND = 140;   // So nah schleicht der Wolf seinem Opfer hinterher – ganz unauffällig
+const PIRSCH_MAX = 30;        // Nach so vielen Sekunden sucht er sich ein anderes Opfer
+const WOLF_MUTIG = 30;        // So lange ohne Fressen? Dann wird er mutiger (ein Zuschauer ganz weit weg ist ihm dann egal)
+const WOLF_TIPP_CHANCE = 0.55;   // 🗣️ So oft schwärzt ein Computer-Wolf im Treffen ein echtes Schaf an
+const WOLF_TIPP_GLAUBEN = 0.3;   // So oft glaubt ihm ein Schaf, das selbst nichts gesehen hat
+const GEGEN_GLAUBEN = 0.2;       // So oft glaubt ein Schaf dem Wolf, wenn er zurück beschuldigt
+
+// Wie gefährlich wäre es, bei "pos" zu fressen? 0 = keiner sieht's, +1 für jeden, der sicher hinschaut, +0.6 für "vielleicht"
+function wolfRisiko(w, opfer, pos = w) {
+  if (w.unsichtbar > 0) return 0;
+  const nebel = sabotage && sabotage.art === 'nebel';
+  const nah = (nebel ? 120 : WOLF_SICHT_NAH) + 40, weit = (nebel ? 200 : WOLF_SICHT_WEIT) + 40;   // (+40: Er läuft ja noch ein Stück)
+  const taeter = w.verkleidet ? w.verkleidet.als : w;
+  let r = 0;
+  for (const s of schafe) {
+    if (!s.lebt || s.istWolf || s === opfer || s === taeter || s.inGrube != null) continue;
+    const d = Math.min(dist(s, pos), dist(s, w));
+    if (d > weit || !(sichtOk(s, pos) || sichtOk(s, w))) continue;
+    r += d < nah ? 1 : 0.6;
+  }
+  return r;
+}
+function erlaubtesRisiko(w) { return (w.ungeduld || 0) > WOLF_MUTIG ? 0.6 : 0; }
+// Sieht gerade jemand, was Wolf w macht (z. B. sich verkleiden)?
+function wolfBeobachtet(w, weite) {
+  return schafe.some(s => s.lebt && !s.istWolf && s.inGrube == null && dist(s, w) < weite && sichtOk(s, w));
+}
+// Welches Schaf ist das beste Opfer? (allein, weit weg von den anderen – und wer was gesehen hat, muss zuerst weg!)
+function neuesOpfer(w) {
+  let best = null, bw = -1e9;
+  for (const s of schafe) {
+    if (!s.lebt || s.istWolf || !snsDarfFressen(w, s)) continue;
+    let n = 0;
+    for (const o of schafe) if (o !== s && o.lebt && !o.istWolf && dist(o, s) < 300) n++;
+    let v = -n * 1.2 - dist(w, s) / 500 + Math.random() * 0.8;
+    if (s.verdacht && s.verdacht.wer.istWolf && s.verdacht.wer.lebt) v += 3;   // 👀 Der hat einen Wolf gesehen – der muss weg!
+    if (s.foto && s.foto.fang && s.foto.fang.istWolf) v += 3;                  // 📸 Das Foto darf keiner sehen!
+    if (s.verraten) v += 1;   // Gefährliche Rolle (Spürnase, Lassoschaf ...)
+    if (s.geschuetzt) v -= 2;   // 🛡️ (Das sieht der Wolf zwar nicht – aber er ahnt es ...)
+    if (v > bw) { bw = v; best = s; }
+  }
+  return best ? { z: best, t: 0 } : null;
+}
+// 🎭👻 Wolfsrollen schlau benutzen, bevor es losgeht
+function wolfTrick(w, z) {
+  if (w.faehigkeit > 0 || gebannt(w) || snsMatch() || w.verkleidet || w.laden > 0 || w.unsichtbar > 0) return;
+  if (w.rolle === 'verkleider' && dist(w, z) < 650 && !wolfBeobachtet(w, VERWANDLUNG_WEITE + 40)) {
+    // Als das Schaf verkleiden, das am WEITESTEN weg ist – dann beschuldigen die Zeugen den Falschen!
+    const als = schafe.filter(s => s.lebt && !s.istWolf && s !== z && s !== w).sort((a, b) => dist(b, w) - dist(a, w))[0];
+    if (als) { w.verkleidet = { als, t: E.verkleidung }; w.faehigkeit = rollenPause('verkleider'); }
+  } else if (w.rolle === 'schleicher' && dist(w, z) < 260 && wolfRisiko(w, z, z) > 0) {
+    w.laden = SCHLEICH_LADEN; w.ladenDauer = E.unsichtbar; w.faehigkeit = rollenPause('schleicher');   // Erst unsichtbar – dann HAPS!
+  }
+}
+// 🌫️🚪🌀 Sabotage zur richtigen Zeit
+function wolfSabotageDenken(w, dt) {
+  if (sabotage || sabotagePause > 0 || snsMatch()) return;
+  const p = w.pirsch;
+  if (p && p.t > 6 && Math.random() < dt / 4) starteSabotage(Math.random() < 0.5 ? 'nebel' : 'gatter');   // Zu viele Zuschauer? Nebel – oder alle müssen zum Gatter!
+  else if (fortschritt() > 0.6 && Math.random() < dt / 15) starteSabotage('gatter');                         // Die Schafe sind fast fertig – aufhalten!
+  else if (Math.random() < dt / 45) starteSabotage(zufall(['nebel', 'gatter', 'fluch']));
+}
+// Nach dem Fressen: Schnell weg – und dafür sorgen, dass keiner meldet
+function wolfNachTat(w, opfer, zeugen) {
+  w.ungeduld = 0;
+  if (!sabotage && sabotagePause <= 0 && !snsMatch() && Math.random() < 0.45) starteSabotage(Math.random() < 0.65 ? 'fluch' : 'gatter');   // 🌀 Jetzt kann keiner melden!
+  if (zeugen.length && w.rolle === 'schleicher' && !(w.faehigkeit > 0) && !gebannt(w)) { w.laden = SCHLEICH_LADEN; w.ladenDauer = 3; w.faehigkeit = rollenPause('schleicher'); }
+  const g = darfInGrube(w) ? naechsteGrube(w, 350) : null;
+  if (g !== null && wolfRisiko(w, opfer, KARTE.gruben[g]) === 0 && Math.random() < 0.85) { planeGrube(w, 350); return; }   // Ab in die Grube – wenn's keiner sieht!
+  // Sonst: ganz normal zu einem Ort weit weg laufen
+  const o = mischen([...ORTE]).slice(0, 3).sort((a, b) => dist(b, opfer) - dist(a, opfer))[0];
+  if (o) { const nr = ORTE.indexOf(o); w.ziel = { x: o.x + (Math.random() - 0.5) * 60, y: o.y + (Math.random() - 0.5) * 40, ort: nr }; w.warte = 0; w.amOrt = null; }
+}
+
 // Was ein Computer-Wolf macht
 function wolfLogik(w, dt) {
-  // Ab und zu macht der Wolf eine Sabotage
-  if (!sabotage && sabotagePause <= 0 && !w.jagt && Math.random() < dt / 12) starteSabotage(zufall(['nebel', 'gatter', 'fluch']));
   w.cooldown -= dt;
-
   // Unterwegs durch die Gruben?
   if (w.grubenPlan) {
     const gp = w.grubenPlan, G = KARTE.gruben;
@@ -1565,39 +1638,50 @@ function wolfLogik(w, dt) {
     }
     return;
   }
-  if (!w.jagt && Math.random() < dt / 30) planeGrube(w, 220);
-
-  if (w.cooldown > 0) return;
-
-  if (w.jagt) {
-    const z = w.jagt;
-    // Aufgeben, wenn jemand anderes in der Nähe ist
-    if (!z.lebt || z.inGrube != null || !(snsMatch() || istAllein(z)) ||   // (🎭 SNS: Zuschauer sind egal – es gibt ja keine Treffen!)
-        dist(w, z) > 450 || !snsDarfFressen(w, z)) {
-      w.jagt = null; w.ziel = null;
-      return;
-    }
-    if (dist(w, z) < 32) { fressen(z, w); return; }
-    laufeZu(w, z, TEMPO_WOLF, dt);
-    return;
-  }
+  wolfSabotageDenken(w, dt);
+  if (w.cooldown > 0) { w.pirsch = null; return; }   // (Noch satt: Er tut so, als ob er arbeitet)
+  w.ungeduld = (w.ungeduld || 0) + dt;
 
   // 🎭 SNS: Erst in ein Schaf verwandeln, das allein ist – nur DAS darf er fressen!
   if (snsMatch() && (!w.verkleidet || !w.verkleidet.als.lebt) && !(w.faehigkeit > 0)) {
     const z = schafe.filter(s => s.lebt && !s.istWolf && s.inGrube == null && dist(s, w) < 500).sort((a, b) => dist(a, w) - dist(b, w))[0];
-    if (z) { verwandlungsZeugen(w, 'wechsel', w.verkleidet ? w.verkleidet.als : w, z); w.verkleidet = { als: z, t: E.verkleidung }; w.faehigkeit = rollenPause('verkleider'); }
+    if (z) { verwandlungsZeugen(w, 'wechsel', w.verkleidet ? w.verkleidet.als : w, z); w.verkleidet = { als: z, t: E.verkleidung }; w.faehigkeit = rollenPause('verkleider'); w.pirsch = null; }
   }
-  // Ein Schaf suchen, das ganz allein ist ...
-  const opfer = schafe.filter(s => s.lebt && !s.istWolf && s.inGrube == null && dist(s, w) < 400 && (snsMatch() || istAllein(s)) && snsDarfFressen(w, s));
-  if (opfer.length) {
+  if (w.verwandeltBis > zeit || w.laden > 0) return;   // 🫧👻 Kurz warten ...
+
+  if (w.jagt) {
+    const z = w.jagt;
+    if (!z.lebt || z.inGrube != null || dist(w, z) > 450 || !snsDarfFressen(w, z)) { w.jagt = null; w.ziel = null; return; }
+    if (!snsMatch() && wolfRisiko(w, z, z) > erlaubtesRisiko(w)) { w.jagt = null; w.ziel = null; w.pirsch = { z, t: 0 }; return; }   // Huch, Zuschauer! Lieber unauffällig weiter
+    if (dist(w, z) < 32) { const ok = fressen(z, w); if (ok !== false) w.pirsch = null; return; }
+    laufeZu(w, z, TEMPO_WOLF, dt);
+    return;
+  }
+
+  // Opfer aussuchen (oder weiter verfolgen)
+  let p = w.pirsch;
+  if (!p || !p.z.lebt || p.t > PIRSCH_MAX || !snsDarfFressen(w, p.z)) {
+    p = w.pirsch = neuesOpfer(w);
+    if (!p) return;
+    w.warte = 0; w.amOrt = null; w.ziel = null;
+  }
+  p.t += dt;
+  const z = p.z;
+  wolfTrick(w, z);
+  if (w.laden > 0) return;
+  if (z.inGrube == null && dist(w, z) < 400 && (snsMatch() || wolfRisiko(w, z, z) <= erlaubtesRisiko(w))) {
     if (w.rolle === 'doppelwolf' && !(w.faehigkeit > 0) && !gebannt(w)) {   // 👥 Erst mal ein Alibi besorgen!
       const andere = woelfe.filter(o => o.lebt && o !== w);
       kopieMachen(w, andere.length && Math.random() < 0.3 ? zufall(andere) : w);
       w.faehigkeit = rollenPause('doppelwolf');
     }
-    w.jagt = zufall(opfer);
-    w.warte = 0; w.amOrt = null;
+    w.jagt = z; w.pirsch = null; w.warte = 0; w.amOrt = null; w.ziel = null;
+    return;
   }
+  // Unauffällig hinterher – wie ein Schaf, das zufällig in die gleiche Richtung will
+  if (z.inGrube != null) { w.laeuft = false; return; }
+  if (dist(w, z) > PIRSCH_ABSTAND) laufeZu(w, z, TEMPO_SCHAF, dt);
+  else w.laeuft = false;
 }
 
 // Wolf w frisst das Schaf opfer
@@ -1627,7 +1711,7 @@ function fressen(opfer, w) {
   w.frassZeit = zeit;   // 📸 (Für den Fotografen: Wer frisst gerade?)
   if (w === spieler) kosmetikPunkt('gefressen');   // 🪙
   if (w.mensch) mpSendeAn(mpGastVon(w), { t: 'kill' });   // (Der Mitspieler-Wolf bekommt auch seine Wolltaler)
-  w.cooldown = (w.istSpieler ? SPIELER_WOLF_PAUSE : WOLF_PAUSE + Math.random() * 8) * turbo * STUFEN[E.fressPause].w;
+  w.cooldown = (w.istSpieler ? SPIELER_WOLF_PAUSE : WOLF_PAUSE + Math.random() * 4) * turbo * STUFEN[E.fressPause].w;
 
   const ort = naechsterOrt(opfer);
   const schlange = w.rolle === 'schlange';
@@ -1641,17 +1725,11 @@ function fressen(opfer, w) {
   if (w.istSpieler || dist(opfer, spieler) < sicht + 20) sound.haps();
 
   // Computer-Wölfe benutzen auch ihre Fähigkeiten
-  if (!w.istSpieler && w.rolle === 'schleicher' && Math.random() < 0.5) { w.laden = SCHLEICH_LADEN; w.ladenDauer = 3; }
-  if (!w.istSpieler && w.rolle === 'verkleider' && Math.random() < 0.6) {
-    const andere = schafe.filter(s => s.lebt && !s.istWolf && !s.istSpieler);
-    if (andere.length) w.verkleidet = { als: zufall(andere), t: 4 };
-  }
   if (w.rolle === 'turbo') funken(opfer.x, opfer.y, 20, GOLD, 170, 3, 0.6);
   if (schlange) {   // 🐍 Grüne Säure spritzt!
     funken(opfer.x, opfer.y, 30, ['#4ade80', '#9be89b', '#c8ffb0'], 150, 5, 0.8, 60);
     if (w.istSpieler || dist(opfer, spieler) < sicht + 20) fressTon.zischen(1.2);
   }
-  if (!w.istSpieler && w.verkleidet && w.verkleidet.t > 3.9) funken(w.x, w.y, 25, RAUCH, 90, 10, 0.9, -60);
   // Wen sehen die anderen? Den Wolf ... oder seine Verkleidung!
   const taeter = w.verkleidet ? w.verkleidet.als : w;
 
@@ -1685,13 +1763,13 @@ function fressen(opfer, w) {
   if (opfer.istSpieler) {   // 🎬 Lustige Fress-Animation, danach bist du ein Geist!
     miniSpiel = null; zielModus = false; klickZiel = null;
     joystickLos();
-    if (Math.random() < 0.6) planeGrube(w, 350);
+    if (!w.istSpieler && !w.mensch) wolfNachTat(w, opfer, zeugen);   // 🧠
     const test = entwicklerTod();
     zustand = 'cutscene';
     cutscene = { t: 0, art: 'gefressen', wolf: w, variante: FRESS_ARTEN.includes(test) ? test : fressArtWaehlen(w) };
     return;
   }
-  if (!w.istSpieler && Math.random() < 0.6) planeGrube(w, 350);   // Schnell weg durch eine Grube!
+  if (!w.istSpieler && !w.mensch) wolfNachTat(w, opfer, zeugen);   // 🧠 Schnell weg – und keiner soll melden!
   pruefeWolfSieg();
 }
 
