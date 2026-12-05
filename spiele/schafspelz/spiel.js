@@ -3446,6 +3446,7 @@ function treffenWeiter() {
 
 // 💥 Das Pop-up-Kästchen, wenn ein Treffen anfängt (wie „Emergency Meeting!“ / „Dead Body Reported!“ in Among Us)
 const POPUP_ZEIT = 2.3;
+const POPUP_GROESSE = 1.4;   // 💥 So groß ist das Pop-up-Fenster (1 = klein, 1.5 = fast der ganze Bildschirm)
 let treffenPopup = null;
 function popupAktiv() { return !!treffenPopup && zeit - treffenPopup.t < POPUP_ZEIT && zeit >= treffenPopup.t; }
 function zeichneTreffenPopup() {
@@ -3454,7 +3455,7 @@ function zeichneTreffenPopup() {
   const sk = k < 0.22 ? (k / 0.22) * 1.15 : k < 0.36 ? 1.15 - (k - 0.22) / 0.14 * 0.15 : k > POPUP_ZEIT - 0.2 ? Math.max(0, (POPUP_ZEIT - k) / 0.2) : 1;
   ctx.save();
   ctx.fillStyle = `rgba(0,0,0,${Math.min(0.75, k * 3)})`; ctx.fillRect(0, 0, W, H);
-  ctx.translate(W / 2, H / 2 + Math.sin(k * 30) * Math.max(0, 0.4 - k) * 20); ctx.scale(sk, sk); ctx.rotate(-0.03);
+  ctx.translate(W / 2, H / 2 + Math.sin(k * 30) * Math.max(0, 0.4 - k) * 20); ctx.scale(sk * POPUP_GROESSE, sk * POPUP_GROESSE); ctx.rotate(-0.03);
   // Das Kästchen mit drehenden Strahlen
   const farbe = fund ? '#e8323c' : '#ff9f1c';
   ctx.save(); rundesRechteck(-300, -160, 600, 320, 26); ctx.clip();
