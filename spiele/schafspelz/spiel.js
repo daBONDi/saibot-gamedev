@@ -1439,7 +1439,7 @@ function bewegeSpieler(dt) {
   spieler.laeuft = laenge > 0;
   if (laenge > 0) {
     const tempo = (jagdZ && spielerIstWolf ? JAGD_TEMPO_WERWOLF * (jagdZ.finale ? JAGD_FINALE_TEMPO : 1) : TEMPO_SPIELER) * (spieler.sprint > 0 ? 1.8 : 1);
-    if (!spieler.lebt && spieler.rolle === 'beweiser') {   // 👻📦 Der Beweiser-Geist fliegt – sogar durch Wände!
+    if (!spieler.lebt) {   // 👻 Geister fliegen – sogar durch Wände!
       spieler.x += dx / laenge * tempo * GEIST_FLUG * dt; spieler.y += dy / laenge * tempo * GEIST_FLUG * dt;
     } else schiebe(spieler, dx / laenge * tempo * dt, dy / laenge * tempo * dt);
     if (dx) spieler.richtung = Math.sign(dx);
@@ -1513,7 +1513,7 @@ function maehneurBot(s, dt) {
 // ===== ✨ Beweis-Aufgaben: Nur echte Schafe können sie – und alle in der Nähe sehen es! =====
 const BEWEIS_WEITE = 380;   // So weit sieht man das Leuchten
 function beweisAufgabe(s, nr) {   // (Rechnet nur der Gastgeber bzw. das Einzelspiel)
-  if (jagdZ || !ORTE[nr] || !ORTE[nr].beweis || s.istWolf) return;
+  if (jagdZ || !ORTE[nr] || !ORTE[nr].beweis || s.istWolf || !s.lebt) return;   // (👻 Geister sieht ja keiner)
   beweisZeigen(s, nr);
   if (mp.rolle === 'host') mpAnAlle({ t: 'beweis', s: schafe.indexOf(s), nr });
   for (const b of schafe) {   // Wer hat es gesehen?
@@ -1549,6 +1549,12 @@ function istAllein(ziel) {
 }
 
 // ===== 🧠 Schlaue Computer-Wölfe =====
+// 👻 Wer stirbt, macht als Geist seine Aufgaben weiter (wie in Among Us): echte Spieler selbst, Bots langsam von allein
+function geistAufgaben(o) {
+  o.aufgabeAktiv = null;
+  if (o.istWolf || jagdZ) { o.erledigt = o.gesamt; o.aufgaben = []; return; }
+  if (!o.istSpieler && !o.mensch) o.geistArbeit = GEIST_AUFGABE_ZEIT;
+}
 const GEIST_AUFGABE_ZEIT = 18;   // 👻 Alle so viele Sekunden schafft ein gefressener Bot-Geist eine Aufgabe
 const WOLF_SICHT_NAH = 230, WOLF_SICHT_WEIT = 420;   // So weit sehen Schafe beim Fressen (wie in fressen())
 const PIRSCH_ABSTAND = 140;   // So nah schleicht der Wolf seinem Opfer hinterher – ganz unauffällig
@@ -1708,9 +1714,7 @@ function fressen(opfer, w) {
     return;
   }
   opfer.lebt = false;
-  if (opfer.istSpieler || opfer.mensch) { opfer.erledigt = opfer.gesamt; opfer.aufgaben = []; }
-  else opfer.geistArbeit = GEIST_AUFGABE_ZEIT;   // 👻 Ein Bot-Geist macht seine Aufgaben langsam weiter (wie in Among Us)
-  opfer.aufgabeAktiv = null;
+  geistAufgaben(opfer);   // 👻 Als Geist geht's mit den Aufgaben weiter
   w.jagt = null; w.ziel = null;
   const turbo = w.rolle === 'turbo' ? 0.6 : 1;
   w.kills = (w.kills || 0) + 1;   // 🔪 (Der Schlachter darf dann öfter raten)
@@ -2116,7 +2120,7 @@ function moeglicheAktion() { return alleAktionen()[0] || null; }
 function alleAktionen() {
   if (mp.rolle === 'gast') return alleAktionenGast();
   const L = [];
-  if (!spieler.lebt) { aktionDazu(L, 'benutzen', beweisGeistAktion(), '📦'); return L; }   // Geister können nichts anfassen (außer der Beweiser 📦)
+  if (!spieler.lebt) { aktionDazu(L, 'benutzen', beweisGeistAktion(), '📦'); aktionDazu(L, 'benutzen', geistAufgabeAktion(), '🔧'); return L; }   // Geister: nur Aufgaben (und der Beweiser 📦)
   if (spieler.inGrube != null) return L;
   if (jagdZ) { aktionDazu(L, 'benutzen', jagdAktion(springeInGrube), '🔧'); return L; }
   if (sabotage && !spielerIstWolf && dist(spieler, sabotagePunkt()) < 60) {
@@ -2140,6 +2144,13 @@ function alleAktionen() {
   }
   aktionDazu(L, 'benutzen', streichelAktion(), '🐾');   // 🐾
   return L;
+}
+
+// 👻 Als Geist an einem Aufgaben-Ort? Dann kannst du die Aufgabe trotzdem machen!
+function geistAufgabeAktion() {
+  if (jagdZ || spielerIstWolf) return null;
+  const i = spieler.aufgaben.find(i => dist(spieler, ORTE[i]) < 55);
+  return i === undefined ? null : { text: '👻 ' + ORTE[i].aufgabe, tun: () => { miniSpiel = neuesMiniSpiel(i); klickZiel = null; } };
 }
 
 function jagdAktion(rein) {   // 🌕 Werwolf-Jagd: Schafe können in die Gruben springen (der Werwolf nicht!) und Aufgaben machen
@@ -2642,8 +2653,7 @@ function schlachten(von, wer, rolle) {
   if (richtig && von === spieler) kosmetikPunkt('geraten');   // 🪙
   const opfer = richtig ? wer : von;
   opfer.lebt = false;
-  opfer.erledigt = opfer.gesamt;
-  opfer.aufgaben = [];
+  geistAufgaben(opfer);   // 👻
   opfer.aufgabeAktiv = null;
   if (richtig && opfer.rolle === 'beweiser') {   // 📦 Der Beweiser weiß jetzt, wer der Schlachter ist!
     opfer.beweisWolf = von;
@@ -3151,8 +3161,7 @@ function hammern(von, wer) {
   const richtig = !!wer.istWolf;
   const opfer = richtig ? wer : von;
   opfer.lebt = false;
-  opfer.erledigt = opfer.gesamt;
-  opfer.aufgaben = [];
+  geistAufgaben(opfer);   // 👻
   opfer.aufgabeAktiv = null;
   if (opfer === spieler) beweisWahl = null;
   if (mp.stimmen) mp.stimmen.delete(opfer);
@@ -3341,8 +3350,7 @@ function treffenWeiter() {
   treffen = null;
   if (raus) {
     raus.lebt = false;
-    raus.erledigt = raus.gesamt;
-    raus.aufgaben = [];
+    geistAufgaben(raus);   // 👻
     if (raus.rolle === 'ziege') { beende('ziege', raus.istSpieler ? 'Du wolltest verjagt werden – und es hat geklappt! 😏' : `${raus.name} war die Ziege und wollte verjagt werden!`); return; }
     if (raus.istWolf) {
       if (raus.istSpieler && !mp.aktiv) { beende('schafe', 'Die Herde hat dich durchschaut!'); return; }
@@ -3555,7 +3563,7 @@ function hirtenstab(sch, ziel) {
   effektAn(ziel, 'icon', 1.2, { text: '💥' });
   funken(sch.x, sch.y, 25, RAUCH, 90, 9, 0.9, -50);
   sch.lebt = false;
-  sch.erledigt = sch.gesamt;
+  geistAufgaben(sch);   // 👻
   sound.traurig();
   if (sch.istSpieler && !mp.aktiv) { beende('wolf', `Oh nein! ${ziel.name} war ein Schaf. Du musstest den Hof verlassen! 😵`); return; }
   if (sch.istSpieler) zeigeNachricht(`😵 Oh nein! ${ziel.name} war ein Schaf. Du musst den Hof verlassen – jetzt bist du ein Geist!`, 4);
@@ -3743,18 +3751,18 @@ function endeCutscene() {
   cutscene = null;
   if (mp.rolle === 'gast') {   // Gast: Danach einfach weiterspielen (das Spiel rechnet der Gastgeber)
     zustand = 'spiel';
-    if (c.art === 'gefressen') zeigeNachricht(spieler.beweisBereit ? '👻📦 Du bist ein Geist! Flieg zu einem Schaf und schick ihm heimlich einen Beweis!' : '👻 Jetzt bist du ein Geist. Schau zu – und red im Geister-Chat!', 4);
+    if (c.art === 'gefressen') zeigeNachricht(spieler.beweisBereit ? '👻📦 Du bist ein Geist! Flieg zu einem Schaf und schick ihm heimlich einen Beweis!' : (spieler.aufgaben.length && !spielerIstWolf ? '👻 Jetzt bist du ein Geist! Flieg durch die Wände und mach deine Aufgaben fertig – und red im Geister-Chat!' : '👻 Jetzt bist du ein Geist. Schau zu – und red im Geister-Chat!'), 4);
     if (c.art === 'hirte' && c.raus === spieler) zeigeNachricht('🧑‍🌾 Der Schäfer hat dich erwischt! Jetzt bist du ein Geist ...', 4);
     return;
   }
   if (c.art === 'gefressen') {   // Weiter geht's als Geist!
     zustand = 'spiel';
-    if (!pruefeWolfSieg()) zeigeNachricht(spieler.beweisBereit ? '👻📦 Du bist ein Geist! Flieg zu einem Schaf und schick ihm heimlich einen Beweis!' : '👻 Jetzt bist du ein Geist. Schau zu, ob die Herde den Wolf findet!', 4);
+    if (!pruefeWolfSieg()) zeigeNachricht(spieler.beweisBereit ? '👻📦 Du bist ein Geist! Flieg zu einem Schaf und schick ihm heimlich einen Beweis!' : (spieler.aufgaben.length && !spielerIstWolf ? '👻 Jetzt bist du ein Geist! Flieg durch die Wände und mach deine Aufgaben fertig – das hilft der Herde!' : '👻 Jetzt bist du ein Geist. Schau zu, ob die Herde den Wolf findet!'), 4);
     return;
   }
   if (c.art === 'hirte') {
     const w = c.raus;
-    w.lebt = false; w.erledigt = w.gesamt;
+    w.lebt = false; geistAufgaben(w);   // 👻
     if (w.istSpieler && !mp.aktiv) { beende('schafe', 'Der Schäfer hat dich erwischt! 🧑‍🌾'); return; }
     if (!woelfe.some(x => x.lebt)) { beende('schafe', woelfe.length > 1 ? 'Alle Wölfe sind weg! 🧑‍🌾' : 'Der Schäfer hat den Wolf rausgeworfen! 🧑‍🌾'); return; }
     zustand = 'spiel';
@@ -8679,7 +8687,7 @@ function d3Zeichnen() {
   const torText = offen ? '🚪 Gatter (OFFEN!)' : '🚪 Gatter';
   if (D3.torSchild.userData.text !== torText) { D3.torSchild.userData.text = torText; D3.torSchild.userData.malen(torText, offen ? '#ff6b6b' : '#ffffff'); }
   for (const d of D3.drehen) d.obj.rotation[d.achse] += d.tempo / 60;
-  D3.orte.forEach((o, i) => { o.ausrufe.visible = spieler.aufgaben.includes(i) && spieler.lebt; o.ausrufe.position.y = 2.3 + Math.sin(zeit * 4) * 0.12; });
+  D3.orte.forEach((o, i) => { o.ausrufe.visible = spieler.aufgaben.includes(i) && (spieler.lebt || !jagdZ); o.ausrufe.position.y = 2.3 + Math.sin(zeit * 4) * 0.12; });
   if (D3.schnee) { const p = D3.schnee.geometry.attributes.position, hoch = D3.schnee.funken; for (let k = 1; k < p.array.length; k += 3) { p.array[k] += hoch ? 0.012 : -0.02; if (p.array[k] < 0) p.array[k] = 10; if (p.array[k] > 10) p.array[k] = 0; } p.needsUpdate = true; D3.schnee.position.set(spieler.x * METER, 0, spieler.y * METER); }
   for (const s of schafe) d3SchafZeigen(s);
   for (const k of kopien) d3SchafZeigen(k);   // 👥
@@ -8723,7 +8731,7 @@ function d3Minikarte() {
     for (const o of ORTE) { ctx.beginPath(); ctx.moveTo(...P(GLOCKE)); ctx.lineTo(...P(o)); ctx.stroke(); }
   }
   ORTE.forEach((o, i) => {
-    const [x, y] = P(o), aufgabe = spieler.aufgaben.includes(i) && spieler.lebt;
+    const [x, y] = P(o), aufgabe = spieler.aufgaben.includes(i) && (spieler.lebt || !jagdZ);
     ctx.fillStyle = aufgabe ? '#ffd166' : '#6b5b4a'; ctx.beginPath(); ctx.arc(x, y, aufgabe ? 5 : 3.5, 0, 7); ctx.fill();
   });
   const [gx, gy] = P(GLOCKE); ctx.fillStyle = glockeGenutzt ? '#999' : '#f1c40f'; ctx.fillRect(gx - 3, gy - 3, 6, 6);
@@ -9093,7 +9101,7 @@ function mpVomGast(g, d) {
     case 'pos': if (s.inGrube != null) break;   // (In der Grube bestimmt der Gastgeber, wo du bist)
       if (jagdZ && s.istWolf && jagdZ.phase === 'zaehlen') break;   // 🙈 Der Werwolf zählt noch!
       s.x = begrenzt(d.x, 50, WELT_B - 50); s.y = begrenzt(d.y, 60, WELT_H - 50); s.richtung = d.r; s.laeuft = !!d.l; if (s.laeuft) s.phase += 0.8; break;
-    case 'aufgabe': if (s.lebt && s.aufgaben.includes(d.nr)) { s.aufgaben = s.aufgaben.filter(i => i !== d.nr); s.erledigt++; if (jagdZ) jagdAufgabeGeschafft(s); else beweisAufgabe(s, d.nr); } break;
+    case 'aufgabe': if ((s.lebt || !jagdZ) && s.aufgaben.includes(d.nr)) { s.aufgaben = s.aufgaben.filter(i => i !== d.nr); s.erledigt++; if (jagdZ) jagdAufgabeGeschafft(s); else beweisAufgabe(s, d.nr); } break;
     case 'melden': { const w = wolle[d.w]; if (zustand === 'spiel' && !snsMatch() && s.lebt && w && dist(s, w) < 130 && !fluchAktiv()) starteTreffen(s, w); break; }
     case 'glocke': if (zustand === 'spiel' && !snsMatch() && s.lebt && !glockeGenutzt && dist(s, GLOCKE) < 120 && !fluchAktiv()) { glockeGenutzt = true; starteTreffen(s, null); } break;
     case 'fressen': { const o = schafe[d.z]; if (zustand === 'spiel' && s.istWolf && s.lebt && s.cooldown <= 0 && o && o.lebt && !o.istWolf && dist(s, o) < 80 && snsDarfFressen(s, o)) fressen(o, s); break; }
@@ -9379,7 +9387,7 @@ function mpSchnappschuss(d) {
 }
 function alleAktionenGast() {
   const L = [];
-  if (!spieler.lebt) { aktionDazu(L, 'benutzen', beweisGeistAktion(), '📦'); return L; }   // 📦
+  if (!spieler.lebt) { aktionDazu(L, 'benutzen', beweisGeistAktion(), '📦'); aktionDazu(L, 'benutzen', geistAufgabeAktion(), '🔧'); return L; }   // 📦 👻
   if (spieler.inGrube != null) return L;
   if (jagdZ) { aktionDazu(L, 'benutzen', jagdAktion(springeInGrube), '🔧'); return L; }
   if (sabotage && !spielerIstWolf && dist(spieler, sabotagePunkt()) < 60) {
