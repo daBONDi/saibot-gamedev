@@ -2081,7 +2081,7 @@ function springeInGrube(w, i) {
 
 function kletterRaus(w, i) {
   const g = KARTE.gruben[i];
-  w.inGrube = null; w.x = g.x; w.y = g.y + 28; w.rausZeit = zeit;
+  w.inGrube = null; w.x = g.x; w.y = g.y + (g.wand === 'unten' ? -28 : 28); w.rausZeit = zeit;   // (Nicht in die Wand klettern!)
   grubenAnimation(w, g, false);
   if (mp.rolle === 'gast' && w === spieler) { mpSende({ t: 'raus', i }); return; }
   if (!jagdZ) grubenZeugen(g, w);
@@ -7948,6 +7948,8 @@ const D3_URL = 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js
 const METER = 1 / 40;                 // 40 Pixel = 1 Meter
 const D3_AUGEN = 0.95;             // So hoch sind deine Augen (in Metern)
 const D3_AUGEN_GEIST = 2.4;        // ... als Geist schwebst du höher
+const D3_AUGEN_SCHACHT = 1.5;      // 🧗 ... im Lüftungsschacht an der Wand (Raumschiff) bist du oben hinterm Gitter
+const D3_AUGEN_TUER = 1.3;         // 🏰 ... hinter der Geheimtür in der Burgmauer
 const D3_AUGEN_GRUBE = 0.3;        // ... in der Grube guckst du nur knapp raus
 const D3_MAUS = 0.0026;            // Wie schnell du dich mit der Maus umschaust
 const D3_DREHEN = 2.4;             // Wie schnell du dich mit den Pfeiltasten ← → drehst
@@ -8145,7 +8147,7 @@ function d3WeltBauen() {
     const [x, , z] = d3Pos(gr.x, gr.y + s * 28);
     const b = burg ? 1.1 : 1.6, h = burg ? 2.1 : 0.9, y = burg ? h / 2 : 1.5;   // (Höher an der Wand – Raumschiff: Gitter auf Brusthöhe, Burg: große Geheimtür)
     if (!burg) d3Teil(G, new T.BoxGeometry(b + 0.2, h + 0.2, 0.04), d3Mat('#9aa4b5'), x, y, z - s * 0.02);
-    d3Teil(G, new T.BoxGeometry(b, h, 0.05), d3Mat(burg ? '#1a1410' : '#0b0e16'), x, y, z - s * 0.04);
+    d3Teil(G, new T.BoxGeometry(b, h, 0.05), new T.MeshLambertMaterial({ color: burg ? '#1a1410' : '#0b0e16', transparent: true, opacity: 0.7, depthWrite: false }), x, y, z - s * 0.04);   // (Halb durchsichtig: Von innen guckst du durchs Gitter raus!)
     for (let k = -2; k <= 2; k++) d3Teil(G, burg ? new T.BoxGeometry(0.06, h, 0.06) : new T.BoxGeometry(b, 0.06, 0.06), d3Mat('#6b7484'), burg ? x + k * 0.2 : x, burg ? y : y + k * 0.16, z - s * 0.06);
     if (burg) d3Teil(G, new T.BoxGeometry(b, 0.07, 0.07), d3Mat('#6b7484'), x, h * 0.6, z - s * 0.07);   // Querstange
   }
@@ -8538,9 +8540,16 @@ function d3SchafZeigen(s) {
   if (!zeigen) return;
   const [x, , z] = d3Pos(s.x, s.y);
   const huepf = s.laeuft ? Math.abs(Math.sin(s.phase * 0.5)) * 0.06 : 0;
-  const tief = sinkt ? -(zeit - s.grubeStart) * 2.2 : 0;
-  m.g.position.set(x, huepf + tief, z);
-  if (sinkt) m.g.rotation.y += 0.35;   // Dreht sich beim Reinplumpsen
+  const wg = sinkt ? KARTE.gruben[s.inGrube] : null, k = sinkt ? (zeit - s.grubeStart) / 0.6 : 0;
+  if (wg && wg.wand) {   // 🧗 Wand-Schacht: hoch und rein in die Wand!
+    const r = wg.wand === 'oben' ? -1 : 1;
+    m.g.position.set(x, huepf + k * (KARTE.wandStil === 'burg' ? 0.6 : 1.3), z + r * k * 0.9);
+    m.g.scale.setScalar(1 - k * 0.6);
+  } else {
+    const tief = sinkt ? -(zeit - s.grubeStart) * 2.2 : 0;
+    m.g.position.set(x, huepf + tief, z);
+    if (sinkt) m.g.rotation.y += 0.35;   // Dreht sich beim Reinplumpsen
+  }
   let diff = m.winkel - m.g.rotation.y; while (diff > Math.PI) diff -= Math.PI * 2; while (diff < -Math.PI) diff += Math.PI * 2;
   m.g.rotation.y += diff * 0.2;
   m.beine.forEach((b, k) => { b.rotation.x = s.laeuft ? Math.sin(s.phase * 0.5 + (k % 2 ? Math.PI : 0) + (k > 1 ? Math.PI : 0)) * 0.5 : 0; });
@@ -8615,11 +8624,21 @@ function d3Zeichnen() {
   if (w !== D3.w || h !== D3.h) { D3.w = w; D3.h = h; R.setSize(w, h, false); D3.kam.aspect = w / h; D3.kam.updateProjectionMatrix(); }
   if (d3Gefangen() && (zustand !== 'spiel' || miniSpiel)) document.exitPointerLock();   // Für Mini-Spiele und Treffen brauchst du die Maus
   // Kamera = deine Augen
-  const augenZiel = !spieler.lebt ? D3_AUGEN_GEIST + Math.sin(zeit * 2) * 0.1 : spieler.inGrube != null ? D3_AUGEN_GRUBE : D3_AUGEN;
+  // 🧗 Wand-Schacht (Raumschiff/Burg): Du kletterst HOCH in die Wand und guckst durchs Gitter raus
+  const wandG = spieler.lebt && spieler.inGrube != null ? KARTE.gruben[spieler.inGrube] : null;
+  const wandR = wandG && wandG.wand ? (wandG.wand === 'oben' ? -1 : 1) : 0;
+  const augenZiel = !spieler.lebt ? D3_AUGEN_GEIST + Math.sin(zeit * 2) * 0.1
+    : wandR ? (KARTE.wandStil === 'burg' ? D3_AUGEN_TUER : D3_AUGEN_SCHACHT)
+    : spieler.inGrube != null ? D3_AUGEN_GRUBE : D3_AUGEN;
   D3.augen = D3.augen == null ? augenZiel : D3.augen + (augenZiel - D3.augen) * 0.15;   // 🕳️ Weich runter in die Grube (und wieder rauf)
+  D3.wandVersatz = (D3.wandVersatz || 0) + (wandR * 40 - (D3.wandVersatz || 0)) * 0.15;   // 40 Pixel = 1 m in die Wand rein
+  if (wandG !== D3.letzterSchacht) {   // Gerade reingeklettert (oder gewechselt): Blick nach draußen
+    if (wandR) D3.yaw = wandR < 0 ? Math.PI : 0;
+    D3.letzterSchacht = wandG;
+  }
   const augen = D3.augen;
   const wippen = spieler.laeuft && spieler.lebt ? Math.abs(Math.sin(spieler.phase * 0.5)) * 0.05 : 0;
-  D3.kam.position.set(spieler.x * METER, augen + wippen, spieler.y * METER);
+  D3.kam.position.set(spieler.x * METER, augen + wippen, (spieler.y + D3.wandVersatz) * METER);
   D3.kam.rotation.set(D3.pitch, D3.yaw, 0);
   // Nebel = wie weit du siehst (Nacht, Nebel-Sabotage, Wolf sieht weiter, Geister sehen alles)
   const nebel = sabotage && sabotage.art === 'nebel', weit = sicht * METER;
