@@ -6245,7 +6245,7 @@ const ABHEBE_TEMPO = 18;          // Ab so viel Tempo (m/s, = 65 km/h) kann das 
 const FLUG_MAX_HOEHE = 160;       // Höher geht's nicht (genug Platz für Loopings!)
 const FLUG_SCHWERKRAFT = 9;      // Im Sturzflug wird das Flugzeug dadurch schneller, beim Steigen langsamer
 const STURZ_MAX = 1.9;           // Im Sturzflug bis zu so viel mal schneller als normal
-const NICK_TEMPO = 1.6;          // So schnell dreht sich die Nase hoch/runter (Looping in ca. 4 Sekunden)
+const NICK_TEMPO = 1.2;          // So schnell dreht sich die Nase hoch/runter (Looping in ca. 5 Sekunden)
 const BRUCH_TEMPO = 14;          // Schneller als so nach unten in den Boden = Bruchlandung
 const STEIG_TEMPO = 7;            // So schnell steigt/sinkt es (m/s)
 const SPRUEH_HOEHE = 20;          // Nur unter dieser Höhe kommt der Dünger unten an
@@ -6326,9 +6326,9 @@ function fliegen(fz, dt) {   // ✈️ Kunstflug: Leertaste = Nase hoch (lange h
   if (inLuft) {
     F.nick += (hoch - runter) * NICK_TEMPO * Math.min(1, fz.speed / ABHEBE_TEMPO) * dt;
     if (hoch || runter) F.letzte = hoch - runter;
-    if (!hoch && !runter && cosP > 0.2) F.nick -= sinP * 1.1 * dt;   // Loslassen: Es fliegt von allein wieder gerade
-    else if (!hoch && !runter) F.nick += (F.letzte || 1) * NICK_TEMPO * 0.6 * dt;   // Auf dem Kopf losgelassen: Der Looping geht von allein zu Ende
-    if (F.hoehe >= FLUG_MAX_HOEHE - 1 && sinP > 0) { F.nick += winkelDiff(0, F.nick) * 2.5 * dt; meldungSelten(`☁️ Höher geht's nicht (${FLUG_MAX_HOEHE} m)!`); }
+    if (!hoch && !runter && cosP > -0.2) F.nick -= Math.sign(sinP) * Math.max(Math.abs(sinP) * 1.1, 0.35) * Math.min(1, Math.abs(sinP) * 8) * dt;   // Loslassen: Es fliegt von allein wieder gerade
+    else if (!hoch && !runter && cosP < -0.2) F.nick += (F.letzte || 1) * NICK_TEMPO * 0.9 * dt;   // Auf dem Kopf losgelassen: Der Looping geht von allein zu Ende
+    if (F.hoehe >= FLUG_MAX_HOEHE - 1 && sinP > 0 && cosP > 0) { F.nick += winkelDiff(0, F.nick) * 2.5 * dt; meldungSelten(`☁️ Höher geht's nicht (${FLUG_MAX_HOEHE} m)!`); }
     if (fz.speed < ABHEBE_TEMPO * 0.65) {   // ⚠️ Strömungsabriss: zu langsam – die Nase kippt nach unten!
       F.nick += winkelDiff(-Math.PI / 2, F.nick) * 1.2 * dt;
       meldungSelten('⚠️ Strömungsabriss! Zu langsam – die Nase kippt nach unten! Gib Gas (W)!');
@@ -6339,15 +6339,15 @@ function fliegen(fz, dt) {   // ✈️ Kunstflug: Leertaste = Nase hoch (lange h
   }
   // 🔄 Looping zählen: einmal ganz rundherum!
   F.loop = (F.loop || 0) + (F.nick - vorher);
-  if (!hoch && !runter && Math.cos(F.nick) > 0.95) F.loop = 0;
-  if (Math.abs(F.loop) >= Math.PI * 2) {
+  if (!hoch && !runter && Math.cos(F.nick) > 0.95 && Math.abs(F.loop) < Math.PI) F.loop = 0;   // (nur zurücksetzen, wenn man nicht mitten im Looping ist)
+  if (Math.abs(F.loop) >= Math.PI * 2 - 0.3) {
     F.loop = 0; F.loopings = (F.loopings || 0) + 1;
     meldung(`🔄 LOOPING! Wahnsinn! (${F.loopings} ${F.loopings === 1 ? 'Looping' : 'Loopings'}) 🤩`, 3); [784, 988, 1175, 1568].forEach((f, k) => ton(f, k * 0.09, 0.2, 'triangle', 0.06));
   }
   F.nick = ((F.nick + Math.PI) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2) - Math.PI;   // (zwischen -180° und +180° halten)
   // Hoch und runter kommt jetzt von der Nase: Nase hoch = steigen, Nase runter = sinken
   F.vy = fz.speed * Math.sin(F.nick);
-  if (inLuft && F.hoehe < 4 && F.vy < -2 && Math.cos(F.nick) > 0.9 && !runter) { F.vy = -2; F.nick = Math.asin(-2 / Math.max(2, fz.speed)); }   // 🛬 Landehilfe: kurz über dem Boden sinkt es ganz sanft
+  if (inLuft && F.hoehe < 5 && F.vy < -2 && Math.cos(F.nick) > 0.75 && !runter) { F.vy = -2; F.nick = Math.asin(-2 / Math.max(2, fz.speed)); }   // 🛬 Landehilfe: kurz über dem Boden sinkt es ganz sanft
   if (!inLuft && F.vy <= 0) F.vy = 0;
   F.hoehe = Math.min(FLUG_MAX_HOEHE, F.hoehe + F.vy * dt);
   if (inLuft && F.hoehe <= 0) {   // Aufsetzen!
