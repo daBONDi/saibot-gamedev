@@ -6,6 +6,7 @@
 // ===== Die Liste: oben das Neueste =====
 // "video" = Name von einem Video unten in VIDEOS
 const NEUIGKEITEN = [
+  { v: 59, emoji: '⏭️', titel: 'Kurzes Überspringen-Video', text: 'Wird keiner rausgeworfen, kommt jetzt ein kurzes, stilles Video (5 Sekunden): leere Gegend, Grillen zirpen – Keiner wurde rausgeworfen.' },
   { v: 58, emoji: '🫧', titel: 'Blubber-Verwandlung wie in Among Us!', text: 'Beim Verkleiden wabbelt das Schaf, kriegt blubbernde Beulen, die Farbe wechselt – PLOPP! Aber Achtung: 1,5 Sekunden musst du STEHEN BLEIBEN (und kannst nicht fressen)!' },
   { v: 57, emoji: '🔧', titel: 'Verkleidung fällt beim Treffen ab', text: 'Als Verkleider wirst du nach dem Treffen nicht mehr verpetzt – die Verkleidung verschwindet jetzt leise schon beim Treffen.' },
   { v: 56, emoji: '🎮', titel: '18 neue Aufgaben – jede Karte hat eigene!', text: 'Enten füttern, Kabel verbinden, Lava kühlen, Fanfare blasen ... 3 neue Mini-Spiele auf jeder Karte!' },

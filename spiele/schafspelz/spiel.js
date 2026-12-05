@@ -3602,10 +3602,8 @@ function weiterNachAbstimmung() {
   if (treffen.raus) {
     zustand = 'cutscene';
     cutscene = { t: 0, raus: treffen.raus, herde: schafe.filter(s => s.lebt && s !== treffen.raus) };
-  } else if (langerRauswurf()) {   // ⏭️ Übersprungen: Die Animation kommt trotzdem – nur fliegt keiner!
+  } else {   // ⏭️ Übersprungen: ein kurzes Video – da passiert einfach NICHTS
     zustand = 'cutscene'; cutscene = leereCutscene();
-  } else {
-    treffenWeiter();
   }
 }
 
@@ -3687,6 +3685,12 @@ function updateCutscene(dt) {
     if (c.t > 8) endeCutscene();
     return;
   }
+  if (c.kurz) {   // ⏭️ Kurzes Überspringen-Video: nur Grillen zirpen ...
+    for (const z of [0.5, 0.65, 1.6, 1.75, 2.7, 2.85, 3.8, 3.95]) if (ab(z)) { ton(4300, 0, 0.05, 'sine', 0.05); ton(4300, 0.07, 0.05, 'sine', 0.05); }
+    if (ab(2.2)) sound.hmm();
+    if (c.t > SKIP_DAUER) endeCutscene();
+    return;
+  }
   const lang = langerRauswurf();                     // 🎬 Hat die Karte eine eigene lange Rauswurf-Animation?
   const wann = lang ? RW.enttarnt : 2.0;             // (Da wird erst später enttarnt)
   const v = lang ? RW.text : 0;                      // (und die Fanfare kommt später)
@@ -3735,9 +3739,47 @@ function updateCutscene(dt) {
 }
 
 // ⏭️ Übersprungen: Rauswurf-Animation mit einem "unsichtbaren" Schaf
+// ⏭️ Das kurze Überspringen-Video: Die Gegend ist leer, es passiert NICHTS – und keiner fliegt raus
+const SKIP_DAUER = 5;
+function zeichneSkipVideo(c) {
+  const t = c.t, himmel = KARTE.himmel || ['#3b2a6b', '#ff9a62'];
+  const g = ctx.createLinearGradient(0, 0, 0, H);
+  g.addColorStop(0, himmel[0]); g.addColorStop(1, KARTE.weltall ? himmel[0] : himmel[1]);
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  // Sterne ziehen ganz langsam vorbei
+  for (let i = 0; i < 70; i++) {
+    const x = ((i * 137.5 + t * (KARTE.weltall ? 25 + (i % 3) * 15 : 4)) % (W + 20)) - 10, y = (i * 71.3) % (KARTE.weltall ? H : 300);
+    ctx.globalAlpha = 0.3 + 0.5 * Math.abs(Math.sin(i * 1.7 + t * 1.5));
+    ctx.fillStyle = '#ffffff'; ellipse(x, y, 1.2 + (i % 3) * 0.6, 1.2 + (i % 3) * 0.6); ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+  if (!KARTE.weltall) {   // Leere Wiese (bzw. Schnee, Sand ...) mit ein paar Hügeln – und KEIN Schaf weit und breit
+    ctx.fillStyle = 'rgba(255,255,255,0.18)';
+    for (let i = 0; i < 3; i++) { const x = ((i * 380 + t * 12) % (W + 300)) - 150; ellipse(x, 120 + i * 50, 90, 22); ctx.fill(); ellipse(x + 50, 110 + i * 50, 60, 18); ctx.fill(); }   // Wolken
+    ctx.fillStyle = mischFarbe(KARTE.boden, '#000000', 0.25);
+    ctx.beginPath(); ctx.moveTo(0, H); for (let x = 0; x <= W; x += 20) ctx.lineTo(x, 430 - Math.sin(x / 160) * 30 - Math.sin(x / 70) * 8); ctx.lineTo(W, H); ctx.fill();
+    ctx.fillStyle = KARTE.boden;
+    ctx.beginPath(); ctx.moveTo(0, H); for (let x = 0; x <= W; x += 20) ctx.lineTo(x, 480 - Math.sin(x / 210 + 1) * 22); ctx.lineTo(W, H); ctx.fill();
+    ctx.strokeStyle = mischFarbe(KARTE.boden, '#000000', 0.3); ctx.lineWidth = 2;   // Grashalme wehen im Wind
+    for (let i = 0; i < 40; i++) { const x = i * 27 + 10, y = 500 + (i * 37) % 120, w = Math.sin(t * 2 + i) * 4; ctx.beginPath(); ctx.moveTo(x, y); ctx.quadraticCurveTo(x + w / 2, y - 8, x + w, y - 15); ctx.stroke(); }
+  }
+  // Dunkler Rand wie im Kino
+  ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, 40); ctx.fillRect(0, H - 40, W, 40);
+  // Text Buchstabe für Buchstabe
+  const satz = 'Keiner wurde rausgeworfen.';
+  if (t > 0.6) text([...satz].slice(0, Math.floor((t - 0.6) * 22)).join(''), W / 2, H / 2 - 30, 38, '#fff');
+  if (t > 2.0) {
+    ctx.globalAlpha = Math.min(1, (t - 2.0) * 2);
+    text('(Übersprungen ⏭️)', W / 2, H / 2 + 15, 22, '#cfd6e6');
+    ctx.globalAlpha = 1;
+  }
+  if (t > 1) text('Klicken zum Weiterspielen', W - 120, H - 18, 13, 'rgba(255,255,255,0.7)', 'center', false);
+  const aus = Math.max(0, 1 - t * 2.5, (t - (SKIP_DAUER - 0.4)) / 0.4);   // Ein- und Ausblenden
+  if (aus > 0) { ctx.fillStyle = `rgba(0,0,0,${Math.min(1, aus)})`; ctx.fillRect(0, 0, W, H); }
+}
 const LEER_FARBE = '#fe01fe';   // (Diese Farbe hat kein echtes Schaf – sie wird einfach nicht gemalt)
 function leereCutscene() {
-  return { t: 0, leer: true, raus: { name: '', farbe: LEER_FARBE, istWolf: false, rolle: 'leer', istSpieler: false }, herde: schafe.filter(s => s.lebt) };
+  return { t: 0, leer: true, kurz: true, raus: { name: '', farbe: LEER_FARBE, istWolf: false, rolle: 'leer', istSpieler: false }, herde: schafe.filter(s => s.lebt) };
 }
 let rwLeerFarben = null;   // Während der leeren Animation: nur diese Farben (die Herde) werden gemalt
 const RW_LEER_STUMM = ['HUST! HUST! 🔥', 'HEISS! HEISS! 🔥', 'AUA! HEISS! HEISS! 🔥', 'HILFE! Ich versinke! 😱', 'KLOPF!', 'Lasst mich rein! 😢', 'Määäh?! 😰', 'Määääääh!', '😵', 'Tschüüüss ... 👋', 'blubb ... blubb ...', 'Los, auf die Planke!', 'HAU – RUCK!'];
@@ -4415,6 +4457,7 @@ function zeichneCutscene() {
   if (cutscene.art === 'gefressen') { zeichneFressCutscene(); return; }
   if (cutscene.art === 'hirte') { zeichneHirtenCutscene(); return; }
   const c = cutscene, t = c.t, r = c.raus;
+  if (c.kurz) { zeichneSkipVideo(c); return; }   // ⏭️
   if (langerRauswurf()) {   // 🎬 Jede Karte hat ihre eigene Animation!
     if (c.leer) rwLeerFarben = new Set(c.herde.map(s => s.farbe));   // ⏭️ Keiner fliegt
     try { RAUSWURF_BILDER[KARTE.rauswurf](c); } finally { rwLeerFarben = null; }
@@ -9070,8 +9113,7 @@ function mpVomHost(d) {
     case 'weiter': {
       const raus = d.raus >= 0 ? schafe[d.raus] : null;
       if (raus) { zustand = 'cutscene'; cutscene = { t: 0, raus, herde: schafe.filter(s => s.lebt && s !== raus) }; }
-      else if (langerRauswurf()) { treffen = null; zustand = 'cutscene'; cutscene = leereCutscene(); }   // ⏭️
-      else { zustand = 'spiel'; treffen = null; }
+      else { treffen = null; zustand = 'cutscene'; cutscene = leereCutscene(); }   // ⏭️
       break;
     }
     case 'ende': {
