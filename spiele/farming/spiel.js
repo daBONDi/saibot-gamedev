@@ -2649,6 +2649,12 @@ function armeUndBeineFlattern(t, zeit, staerke = 1) {   // Arme und Beine wild d
   t.kopf.rotation.set(Math.sin(zeit * 9) * 0.4 * staerke, Math.sin(zeit * 7) * 0.5 * staerke, 0);
 }
 function gliederGerade(t) { for (const g of [t.armL, t.armR, t.beinL, t.beinR, t.kopf]) g.rotation.set(0, 0, 0); }
+function freiSchieben(p) {   // Sucht in immer größeren Kreisen die nächste freie Stelle
+  for (let rad = 1; rad < 60; rad += 1) for (let w = 0; w < 16; w++) {
+    const x = p.x + Math.cos(w / 16 * Math.PI * 2) * rad, z = p.z + Math.sin(w / 16 * Math.PI * 2) * rad;
+    if (!kollidiert(x, z, 0.5)) { p.x = x; p.z = z; return; }
+  }
+}
 function ragdollUpdate(dt) {
   const R = ragdoll, p = player.position;
   R.t += dt;
@@ -2661,6 +2667,7 @@ function ragdollUpdate(dt) {
     armeUndBeineFlattern(farmer, R.t);
     if (p.y <= 0) {
       p.y = 0;
+      if (kollidiert(p.x, p.z, 0.4)) freiSchieben(p);   // In einem Haus oder Baum gelandet? Raus da!
       if (R.vy < -3 && R.huepfer < (R.mega ? 4 : 2)) {   // Aufprallen und noch mal hochhüpfen (boing!)
         R.vy *= -0.45; R.vx *= 0.6; R.vz *= 0.6; R.drehX *= 0.6; R.huepfer++;
         ton(90, 0, 0.15, 'sine', 0.2);
@@ -5637,6 +5644,7 @@ document.addEventListener('keydown', e => {
   if (melk) { e.preventDefault(); melkTaste(k); return; }   // 🥛 Beim Melken zählen nur links/rechts
   if (aktiv && aktiv.flug && aktiv.flug.hoehe > 0 && (k === 'q' || k === 'e')) return;   // ✈️ In der Luft: Q/E = rollen
   if (aktiv && aktiv.flug && k.length === 1 && '012345'.includes(k)) { rauchWahl(k); return; }   // ✈️ 0-5 = Rauchfarbe
+  if (aktiv && aktiv.typ.mensch && (k === '6' || k === '7')) { sechsSieben(aktiv, k); return; }   // 6️⃣7️⃣ Knecht Kurt macht den Meme!
   if (!aktiv && !mitfahrt && k.length === 1) {   // 🤫 Geheimwort: zu Fuß TANZ tippen
     geheimPuffer = (geheimPuffer + k).slice(-8);
     if (geheimPuffer.endsWith('tanz')) { geheimPuffer = ''; meldung('🤫 Geheimes Emote-Menü!', 2); sound.kaufen(); emoteMenuZeigen(true); return; }
@@ -6108,6 +6116,48 @@ function baueKnecht(typ, K) {
   }
   return { raeder: [], radstand: 1.6, auspuff: [0, 1, 1], sitz: [0, 1.29 + 0.73, 0.05], pferd: { koerper, hals, kopf, schweif, beine, phase: 0, takt: -1, grasen: 0, grasTakt: zufall(4, 12), maehne: [], straenge, ohren: [], zunge, pupillen } };
 }
+// ===== 6️⃣7️⃣ SIX SEVEN! Auf Knecht Kurt: erst 6, dann 7 drücken =====
+function sechsSieben(fz, k) {
+  const P = fz.pferd;
+  if (k === '6') { P.sechs = spielZeit; meldung('6️⃣ ... (jetzt 7 drücken!)', 1.2); ton(392, 0, 0.12, 'square', 0.04); return; }
+  if (spielZeit - (P.sechs ?? -99) > 2 || P.meme != null) return;
+  P.sechs = -99; P.meme = 0; fz.speed = 0;
+  meldung('6️⃣7️⃣ Knecht Kurt: „SIIIX SEVEEEN!!" 🙌🙌', 4);
+  kurtSagt('six seven!', 0); kurtSagt('six seveeeen!', 2.1);
+  // Eigener Beat (selbst gebaut aus Tönen): Bumm – tss – doot doot
+  for (let n = 0; n < 16; n++) {
+    const t = n * 0.25;
+    if (n % 4 === 0 || n % 8 === 6) tonGleiten(150, 45, t, 0.22, 'sine', 0.25);   // Bass-Trommel
+    if (n % 2 === 1) ton(6000, t, 0.03, 'square', 0.012);                        // Hi-Hat
+    if (n % 4 === 2) ton(180, t, 0.09, 'sawtooth', 0.05);                         // Klatschen
+    if (n % 8 === 1 || n % 8 === 2) ton(n % 8 === 1 ? 587 : 494, t, 0.16, 'triangle', 0.06);   // doot doot
+  }
+}
+function kurtSagt(text, wann) {   // Die Stimme vom Browser (eingebaute Sprachausgabe) – Kurt mit hoher, doofer Stimme
+  if (!('speechSynthesis' in globalThis)) return;
+  setTimeout(() => {
+    try { const u = new SpeechSynthesisUtterance(text); u.lang = 'en-US'; u.pitch = 1.6; u.rate = 1.15; u.volume = 1; speechSynthesis.speak(u); } catch (e) { /* egal */ }
+  }, wann * 1000);
+}
+const MEME_DAUER = 4;
+function memeUpdate(fz, dt) {   // Kurt richtet sich auf und wiegt die Hände hoch und runter (wie eine Waage) 🙌
+  const P = fz.pferd;
+  P.meme += dt; fz.speed = 0;
+  const t = P.meme, a = Math.min(1, t * 5, (MEME_DAUER - t) * 3), w = Math.sin(t * Math.PI * 2 * 2.2);
+  P.koerper.rotation.x = 0.4 * a;   // Oben hoch – er kniet auf den Beinen
+  P.koerper.rotation.z = 0;
+  P.beine.forEach((b, k) => {
+    if (b.vorne) {   // Arme: Unterarme nach vorne, Handflächen hoch, abwechselnd auf und ab
+      const seite = k === 0 ? 1 : -1;
+      b.oben.rotation.x = -0.3 * a + seite * w * 0.15 * a;
+      b.unten.rotation.x = (1.5 + seite * w * 0.55) * a;
+      b.oben.rotation.z = -seite * 0.25 * a;
+    } else { b.oben.rotation.x = -0.4 * a; b.unten.rotation.x = 0.4 * a; }
+  });
+  P.hals.rotation.x = -0.65 - 0.3 * a + Math.abs(w) * 0.15 * a;   // Kopf nickt im Takt
+  P.kopf.rotation.y = w * 0.3 * a;
+  if (t >= MEME_DAUER) { P.meme = null; for (const b of P.beine) b.oben.rotation.z = 0; P.kopf.rotation.y = 0; }
+}
 const KNECHT_SPRUECHE = ['🧑‍🌾 Knecht Kurt: „WIIIEHEEER!" 🐴', '🧑‍🌾 Knecht Kurt: „Ich bin ein Pferd. Ganz normal. Nichts zu sehen!"', '🧑‍🌾 Knecht Kurt: „Hüa? Na gut …" 😮‍💨', '🧑‍🌾 Knecht Kurt: „Mein Rücken!!" 😵', '🧑‍🌾 Knecht Kurt: „Wenn der Tierarzt kommt: Ich bin ein Pony!"', '🧑‍🌾 Knecht Kurt: „Schneller als jedes Pferd! 💨"', '🧑‍🌾 Knecht Kurt: „1000 km/h!! Meine Knieeee!" 🤪', '🧑‍🌾 Knecht Kurt: „Hihihi … Wo bin ich?" 🤪', '🧑‍🌾 Knecht Kurt: „Krieg ich auch Hafer? Lieber Pizza!" 🍕'];
 function menschWiehern() {   // „Wiiieheeer!" – ein Mensch, der versucht, wie ein Pferd zu wiehern
   for (let k = 0; k < 5; k++) tonGleiten(420 + (k % 2) * 90, 380 + (k % 2) * 70, k * 0.11, 0.12, 'triangle', 0.07);
@@ -6156,6 +6206,7 @@ function pferdUpdate(fz, dt) {
     if (P.ohrTakt < 0) { P.ohrTakt = zufall(2, 7); P.ohrZiel = laeuft ? zufall(-0.6, 0) : zufall(-0.5, 0.35); }
     for (const o of P.ohren) o.rotation.x += ((P.ohrZiel || 0) - o.rotation.x) * Math.min(1, dt * 8);
   }
+  if (P.meme != null) memeUpdate(fz, dt);   // 6️⃣7️⃣
   if (P.zunge) {   // 🤪 Zunge flattert im Fahrtwind, die Glupschaugen wackeln
     P.zunge.rotation.x = 0.35 + Math.sin(spielZeit * (5 + v * 0.6)) * (0.15 + Math.min(0.5, v * 0.02));
     P.zunge.rotation.y = Math.sin(spielZeit * 3.1) * 0.3;
@@ -6192,6 +6243,7 @@ const pferdestaelle = () => gebaute.filter(b => b.art === 'pferdestall');
 const beimPferdestall = fz => pferdestaelle().some(b => Math.hypot(fz.g.position.x - b.x, fz.g.position.z - b.z) < PFERD_STALL_WEITE);
 
 function reiten(fz, dt) {   // Statt fahren(): Ein Pferd hat kein Gaspedal!
+  if (fz.pferd.meme != null) { fz.speed = 0; return; }   // 6️⃣7️⃣ Während Kurt den Meme macht, steht er still
   const typ = fz.typ;
   const gas = keys.w || keys.arrowup, rueck = keys.s || keys.arrowdown;
   if (fz.diesel <= 0) fz.muede = true;   // Ganz aus der Puste? Dann erst wieder galoppieren, wenn es sich ein bisschen erholt hat (30 %)
@@ -6239,9 +6291,9 @@ function kurtUnfall(fz) {   // 💥 Mit 900–1000 km/h gegen etwas gekracht: Du
   const v = Math.abs(fz.speed), yaw = fz.g.rotation.y, fx = -Math.sin(yaw), fzz = -Math.cos(yaw);
   const x = fz.g.position.x, z = fz.g.position.z;
   aussteigen();
-  player.position.set(x, 5, z);   // Du prallst ab und fliegst zurück – hoch in die Luft (da, wo du herkamst, ist ja frei)
-  const seit = zufall(-0.5, 0.5);
-  ragdollStart(-(fx + fzz * seit) * v * 0.17, 26 + Math.random() * 10, -(fzz - fx * seit) * v * 0.17);
+  player.position.set(x, 5, z);   // Du fliegst NACH VORNE über das Hindernis drüber – hoch in die Luft!
+  const seit = zufall(-0.25, 0.25);
+  ragdollStart((fx + fzz * seit) * v * 0.17, 28 + Math.random() * 10, (fzz - fx * seit) * v * 0.17);
   ragdoll.mega = true; ragdoll.drehX *= 2.2; ragdoll.drehZ = zufall(-12, 12);
   sound.rumms(); sound.aufprall(1.5);
   tonGleiten(900, 120, 0, 1.6, 'sawtooth', 0.07);   // "AAAAAAHHHHH!"
