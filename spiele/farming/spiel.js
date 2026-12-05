@@ -6093,7 +6093,7 @@ function baueKnecht(typ, K) {
   teil(new THREE.CylinderGeometry(0.13, 0.15, 0.13, 14), stroh, 0, 0.07, 0, hut);
   teil(new THREE.CylinderGeometry(0.152, 0.152, 0.035, 14), mat(0xc0392b), 0, 0.03, 0, hut);
   // Arme vorne (Ärmel hochgekrempelt) und Beine hinten (Jeans und Stiefel)
-  const beine = [];
+  const beine = [], feuer = [];
   for (const [x, z, vorne] of [[-0.25, -0.38, true], [0.25, -0.38, true], [-0.17, 0.42, false], [0.17, 0.42, false]]) {
     const oben = new THREE.Group(); oben.position.set(x, vorne ? 0.98 : 0.95, z); koerper.add(oben);
     teil(new THREE.CylinderGeometry(vorne ? 0.08 : 0.1, vorne ? 0.065 : 0.08, 0.46, 10).translate(0, -0.23, 0), vorne ? hemd : jeans, 0, 0, 0, oben);
@@ -6106,6 +6106,14 @@ function baueKnecht(typ, K) {
       teil(new THREE.BoxGeometry(0.15, 0.12, 0.26), stiefel, 0, -0.43, -0.05, unten);                          // Stiefel
     }
     beine.push({ oben, unten, vorne, versatz: 0 });
+    // 🔥 Feuer an Händen und Füßen (ab 800 km/h sichtbar)
+    const flamme = new THREE.Group(); flamme.position.set(0, vorne ? -0.47 : -0.45, vorne ? 0 : -0.05); flamme.visible = false; unten.add(flamme);
+    for (const [fr, gr, h, y] of [[0xff3300, 0.16, 0.55, 0.12], [0xff9900, 0.11, 0.42, 0.1], [0xffee55, 0.06, 0.26, 0.07]]) {
+      const c = new THREE.Mesh(new THREE.ConeGeometry(gr, h, 8).translate(0, h / 2, 0), new THREE.MeshBasicMaterial({ color: fr, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false }));
+      c.position.set(0, -0.05, 0); c.rotation.x = 1.25;   // Die Flammen wehen nach hinten
+      c.userData.h = y; flamme.add(c);
+    }
+    feuer.push(flamme);
   }
   // Ein Strohschweif am Gürtel – damit er wenigstens ein bisschen wie ein Pferd aussieht 😄
   const schweif = new THREE.Group(); schweif.position.set(0, 1.0, 0.6); schweif.rotation.x = -0.35; koerper.add(schweif);
@@ -6114,7 +6122,7 @@ function baueKnecht(typ, K) {
     const s = teil(new THREE.ConeGeometry(0.05, 0.55, 5).rotateX(Math.PI).translate(0, -0.27, 0), stroh, (k - 1.5) * 0.03, 0, 0, schweif);
     s.rotation.z = (k - 1.5) * 0.1; s.userData.bx = 0; straenge.push(s);
   }
-  return { raeder: [], radstand: 1.6, auspuff: [0, 1, 1], sitz: [0, 1.29 + 0.73, 0.05], pferd: { koerper, hals, kopf, schweif, beine, phase: 0, takt: -1, grasen: 0, grasTakt: zufall(4, 12), maehne: [], straenge, ohren: [], zunge, pupillen } };
+  return { raeder: [], radstand: 1.6, auspuff: [0, 1, 1], sitz: [0, 1.29 + 0.73, 0.05], pferd: { koerper, hals, kopf, schweif, beine, phase: 0, takt: -1, grasen: 0, grasTakt: zufall(4, 12), maehne: [], straenge, ohren: [], zunge, pupillen, feuer } };
 }
 // ===== 6️⃣7️⃣ SIX SEVEN! Auf Knecht Kurt: erst 6, dann 7 drücken =====
 function sechsSieben(fz, k) {
@@ -6150,6 +6158,34 @@ function kurtSagt(text, wann, hoehe = 1) {   // Die Stimme vom Browser (eingebau
   }, wann * 1000);
 }
 if ('speechSynthesis' in globalThis) { speechSynthesis.getVoices(); speechSynthesis.onvoiceschanged = () => speechSynthesis.getVoices(); }   // Stimmen schon mal laden
+const FEUER_TEMPO = 800 / 3.6;   // Ab 800 km/h brennen Kurts Füße 🔥
+function kurtFeuer(fz, v, dt) {
+  const P = fz.pferd, an = v > FEUER_TEMPO;
+  if (an && !P.brennt && fz === aktiv) { meldung('🔥🔥 AUAAA! Knecht Kurt: „MEINE FÜÜÜSSE BRENNEN!!" 🔥🦶', 3); tonGleiten(300, 900, 0, 0.5, 'sawtooth', 0.05); }
+  P.brennt = an;
+  const staerke = Math.min(1, (v - FEUER_TEMPO) / 30 + 0.4);
+  P.feuer.forEach((f, k) => {
+    f.visible = an;
+    if (!an) return;
+    f.children.forEach((c, n) => { const fl = 0.75 + Math.random() * 0.5; c.scale.set(fl * staerke, (0.8 + Math.random() * 0.6) * staerke, fl * staerke); });
+  });
+  if (!an) return;
+  // Funken und Rauch hinter ihm, schwarze Brandspuren auf dem Boden
+  P.funkTakt = (P.funkTakt || 0) - dt;
+  if (P.funkTakt <= 0) {
+    P.funkTakt = 0.03;
+    const f = P.feuer[Math.floor(Math.random() * 4)];
+    f.getWorldPosition(tmp);
+    staub(tmp.x + zufall(-0.3, 0.3), tmp.z + zufall(-0.3, 0.3), [0xff5500, 0xffaa00, 0x333333][Math.floor(Math.random() * 3)], tmp.y + 0.2, 1.2, 1.3);
+    if (Math.random() < 0.3) spurMalen(tmp.x, tmp.z);
+  }
+  if (fz === aktiv) {   // Feuer knistert
+    P.knister = (P.knister || 0) - dt;
+    if (P.knister <= 0) { P.knister = 0.07; ton(zufall(80, 260), 0, 0.05, 'sawtooth', 0.02); }
+    P.ruf = (P.ruf ?? 3) - dt;
+    if (P.ruf <= 0) { P.ruf = zufall(4, 8); meldung(['🔥 Knecht Kurt: „HEISS HEISS HEISS!!"', '🔥 Knecht Kurt: „Ich brauch einen Eimer Wasser!!"', '🔥 Knecht Kurt: „Meine Socken sind geschmolzen!"', '🔥 Knecht Kurt: „Es riecht nach Grillwürstchen … das bin ICH!"'][Math.floor(Math.random() * 4)], 2.5); }
+  }
+}
 const MEME_DAUER = 4;
 function memeUpdate(fz, dt) {   // Kurt richtet sich auf und wiegt die Hände hoch und runter (wie eine Waage) 🙌
   const P = fz.pferd;
@@ -6218,6 +6254,7 @@ function pferdUpdate(fz, dt) {
     for (const o of P.ohren) o.rotation.x += ((P.ohrZiel || 0) - o.rotation.x) * Math.min(1, dt * 8);
   }
   if (P.meme != null) memeUpdate(fz, dt);   // 6️⃣7️⃣
+  if (P.feuer) kurtFeuer(fz, v, dt);   // 🔥 Ab 800 km/h brennen die Füße!
   if (P.zunge) {   // 🤪 Zunge flattert im Fahrtwind, die Glupschaugen wackeln
     P.zunge.rotation.x = 0.35 + Math.sin(spielZeit * (5 + v * 0.6)) * (0.15 + Math.min(0.5, v * 0.02));
     P.zunge.rotation.y = Math.sin(spielZeit * 3.1) * 0.3;
