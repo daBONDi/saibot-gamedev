@@ -2250,12 +2250,51 @@ function starteTreffen(melder, fund) {
   }
 
   // Wer beschuldigt wird, wehrt sich
+  const gegen = [];   // 🐺 Wölfe, die zurück beschuldigen
+  const du1 = x => x.istSpieler && !mp.aktiv ? 'DU' : x.name, du4 = x => x.istSpieler && !mp.aktiv ? 'DICH' : x.name;
   for (const a of anklaeger) {
     const b = a.verdacht.wer;
     if (b.istSpieler || b.mensch || b === melder) continue;
     if (b.rolle === 'ziege') aussagen.set(b, 'Hihi ... vielleicht war ich\'s ja! 😏');
-    else if (b.istWolf) aussagen.set(b, `Was?! ${a.name} lügt! Ich war die ganze Zeit ${zufall([...ORTE, GLOCKE]).bei}! 😤`);
+    else if (b.istWolf) {   // 🧠 Der Wolf schlägt zurück!
+      const ort = (b.letzterOrt || GLOCKE).bei;
+      aussagen.set(b, zufall([
+        `Was?! ${du1(a)} lügt! ${du1(a)} will nur von sich ablenken – ich glaub, ${du1(a)} ist der Wolf! 😤`,
+        `Quatsch! Ich war die ganze Zeit ${ort}! Wieso schleicht ${du1(a)} eigentlich die ganze Zeit hinter mir her?! 🤨`,
+        `Ich?! Ich hab ${ort} gearbeitet! ${du1(a)} beschuldigt mich nur, weil ${du1(a)} SELBST der Wolf ist! 😤`,
+      ]));
+      gegen.push({ von: b, wer: a });
+      // Ein anderer Wolf gibt ihm schnell ein Alibi
+      const freund = lebende.find(o => o.istWolf && o !== b && !o.istSpieler && !o.mensch && !anklaeger.some(x => x.verdacht.wer === o) && !alibiFuer.has(o));
+      if (freund && Math.random() < 0.5) { aussagen.set(freund, `Stimmt nicht! ${b.name} war die ganze Zeit bei mir ${ort}! 🛡️`); alibiFuer.set(freund, b); }
+    }
     else aussagen.set(b, `Was?! Das war ich nicht! 😢 Ich war ${b.letzterOrt.bei}, ehrlich!`);
+  }
+  // 🗣️ Ein Computer-Wolf schwärzt ein echtes Schaf an – am liebsten eins, das wirklich in der Nähe vom Tatort war!
+  let wolfTipp = null;
+  const tippWolf = mischen(lebende.filter(w => w.istWolf && !w.istSpieler && !w.mensch && w.rolle !== 'luegner' && !alibiFuer.has(w)
+    && !anklaeger.some(a => a.verdacht.wer === w) && !gegen.some(g => g.von === w)))[0];
+  if (tippWolf && Math.random() < WOLF_TIPP_CHANCE) {
+    const unschuldig = lebende.filter(o => !o.istWolf && o !== tippWolf);
+    let wer = null, satz = '';
+    const petzer = anklaeger.filter(a => a.verdacht.wer.istWolf && a.lebt && a !== tippWolf);
+    if (petzer.length) {   // Wer einen Wolf verpetzt, wird angeschwärzt
+      wer = zufall(petzer);
+      satz = `Ich trau ${du4(wer)} nicht! Wer so schnell auf andere zeigt, will doch nur von sich ablenken! 🤨`;
+    } else if (fund && fund.wo) {   // Wer war beim HAPS am nächsten dran? (Das stimmt sogar – darum glauben es manche!)
+      const nah = unschuldig.map(o => ({ o, p: fund.wo[schafe.indexOf(o)] })).filter(x => x.p && dist(x.p, fund) < 450).sort((a, b) => dist(a.p, fund) - dist(b.p, fund))[0];
+      if (nah) { wer = nah.o; satz = `Ich hab ${du4(wer)} vorhin ganz nah ${fund.ort.bei} gesehen – genau da, wo die Wolle lag! 🤨`; }
+    }
+    if (!wer && unschuldig.length && Math.random() < 0.5) {
+      wer = zufall(unschuldig);
+      satz = zufall([`${du1(wer)} ist mir vorhin die ganze Zeit hinterhergeschlichen ... voll komisch! 🤨`, `Ich hab ${du4(wer)} ${zufall(ORTE).bei} gesehen – aber da hat gar nichts geklappt mit der Aufgabe! 🤨`]);
+    }
+    if (wer) {
+      const alt = aussagen.get(tippWolf);
+      aussagen.set(tippWolf, (tippWolf === melder && fund ? alt + ' ' : '') + satz);
+      if (!wer.istSpieler && !wer.mensch && wer.rolle !== 'ziege') aussagen.set(wer, `${aussagen.get(wer)} Und ich war's NICHT, ${tippWolf.name}! 😢`);
+      wolfTipp = { von: tippWolf, wer };
+    }
   }
 
   let grund;
@@ -2266,7 +2305,7 @@ function starteTreffen(melder, fund) {
 
   wolle = [];
   treffen = { grund, lebende, aussagen, anklaeger, alibiFuer, phase: 'waehlen', stimmen: null, raus: null, skip: 0, ergebnis: '', luege: null,
-    pakete: [], hinweise: [] };
+    pakete: [], hinweise: [], wolfTipp, gegen };
   treffenGeschenke();   // 📦 Wer hat ein Geheim-Geschenk bekommen?
   for (const s of lebende) {   // Bot-Schafe erzählen von ihrem Geschenk
     const g = s.geschenk;
@@ -2407,8 +2446,12 @@ function abstimmen(wahl) {
       const gegenUns = t.anklaeger.filter(a => a.verdacht.wer.istWolf);   // Wer verpetzt einen Wolf?
       if (t.foto && t.foto.fang && t.foto.fang.istWolf && t.foto.von.lebt) gegenUns.push(t.foto.von);   // 📸 Der Fotograf muss weg!
       const beschuldigt = t.anklaeger.map(a => a.verdacht.wer).filter(b => !b.istWolf && b.lebt);
-      if (gegenUns.length) ziel = zufall(gegenUns);
+      // 🧠 Ist ein anderer Wolf sowieso dran? Dann stimmt er mit – so fällt er selbst nicht auf!
+      const dran = t.lebende.find(o => o.istWolf && o !== s && (o.entlarvt || (t.foto && t.foto.fang === o) || t.anklaeger.filter(a => a.verdacht.wer === o).length >= 2));
+      if (dran && Math.random() < 0.6) ziel = dran;
+      else if (gegenUns.length) ziel = zufall(gegenUns);
       else if (t.luege && t.luege.wer.lebt) ziel = t.luege.wer;   // 🤥 Wölfe halten zusammen
+      else if (t.wolfTipp && t.wolfTipp.wer.lebt) ziel = t.wolfTipp.wer;   // 🗣️ Auf den, den ein Wolf angeschwärzt hat!
       else if (beweisUnschuldige(t).length) ziel = zufall(beweisUnschuldige(t));   // 📦 Auf die falsche Spur zeigen!
       else if (beschuldigt.length) ziel = zufall(beschuldigt);
       else if (wahl && !wahl.istWolf) ziel = wahl;
@@ -2423,6 +2466,10 @@ function abstimmen(wahl) {
       // 📦 Der Beweis hat entschieden
     } else if ((ziel = luegenStimme(s, t)) !== undefined) {
       // 🤥 Die Lüge hat entschieden
+    } else if (t.wolfTipp && t.wolfTipp.wer !== s && t.wolfTipp.wer.lebt && Math.random() < WOLF_TIPP_GLAUBEN) {
+      ziel = t.wolfTipp.wer;   // 🗣️ Reingefallen auf den Wolf ...
+    } else if (t.gegen && t.gegen.some(g => g.wer !== s && g.wer.lebt) && Math.random() < GEGEN_GLAUBEN) {
+      ziel = t.gegen.find(g => g.wer !== s && g.wer.lebt).wer;   // 🐺 Der Wolf hat zurück beschuldigt – und ich glaub's ...
     } else {
       const r = Math.random();
       if (wahl && wahl !== s && r < (spielerIstWolf ? 0.4 : 0.55)) ziel = wahl;   // Folgt deiner Stimme
