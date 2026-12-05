@@ -1547,6 +1547,11 @@ const FAHRZEUGE = {
     dieselMax: 100, verbrauch: 1.2, tankMax: 0, saatMax: 0, geraete: [], motorTon: 1, kupplung: 1.4,
     faehigkeit: 'ILLEGAL! Ein Pferd aus GUMMI: dehnt sich beim Rennen (1000 km/h), Q halten = Gummi-Schleuder, springt riesig hoch und prallt von Wänden ab – BOIIING!',
   },
+  raketenwagen: {
+    name: 'Raketen-Einkaufswagen (illegal!)', emoji: '🛒', preis: 9999, farbe: 0xc8ccd2, art: 'rakete', rakete: true, illegal: true, groesse: 1, tempo: 416.7, arbeit: 1, breite: 1,
+    dieselMax: 100, tankMax: 0, saatMax: 0, geraete: [], motorTon: 2.8,
+    faehigkeit: 'ILLEGAL! Ein Einkaufswagen mit Düsentriebwerk – du sitzt im Korb und rast mit 1500 km/h los! Funken, Flammen – und Vorsicht bei Wänden!',
+  },
   flugzeug: {
     name: 'Sprühflugzeug', emoji: '✈️', preis: 95000, farbe: 0xf2c200, streifen: 0xc8321e, art: 'flugzeug', flieger: true, groesse: 1, tempo: 41.7, arbeit: 1, breite: 1,
     dieselMax: 200, tankMax: 0, saatMax: 1500, geraete: [], motorTon: 2.4,
@@ -2280,11 +2285,11 @@ function neuesFahrzeug(typName, x, z, rot = 0, daten = {}) {
   const typ = FAHRZEUGE[typName];
   const g = new THREE.Group(); scene.add(g);
   const K = new THREE.Group(); K.scale.setScalar(typ.groesse); g.add(K);   // Der Körper (größer oder kleiner je nach Fahrzeug)
-  const teile = typ.flieger ? baueFlugzeug(typ, K) : typ.mensch ? baueKnecht(typ, K) : typ.gummi ? baueGummiPferd(typ, K) : typ.pferd ? bauePferd(typ, K) : typ.art === 'drescher' ? baueDrescher(typ, K) : typ.art === 'harvester' ? baueHarvester(typ, K) : typ.art === 'haecksler' ? baueHaecksler(typ, K) : typ.art === 'lkw' ? baueLKW(typ, K) : baueTraktor(typ, K);
+  const teile = typ.flieger ? baueFlugzeug(typ, K) : typ.rakete ? baueRaketenwagen(typ, K) : typ.mensch ? baueKnecht(typ, K) : typ.gummi ? baueGummiPferd(typ, K) : typ.pferd ? bauePferd(typ, K) : typ.art === 'drescher' ? baueDrescher(typ, K) : typ.art === 'harvester' ? baueHarvester(typ, K) : typ.art === 'haecksler' ? baueHaecksler(typ, K) : typ.art === 'lkw' ? baueLKW(typ, K) : baueTraktor(typ, K);
   const fz = {
     typName, typ, g, K, ...teile, speed: 0, lenkWinkel: 0, arbeitet: false, geraete: {},
     id: daten.id || `${mp.ich}-${Date.now().toString(36)}-${Math.floor(Math.random() * 1e6)}`, fahrer: null, fahrerZeit: 0, ziel: null,
-    radius: (typ.flieger ? 3.2 : typ.pferd ? 1.1 : typ.art === 'drescher' ? 3.2 : typ.art === 'harvester' || typ.art === 'haecksler' ? 2.4 : typ.art === 'lkw' ? 2.6 : 1.8) * typ.groesse,
+    radius: (typ.flieger ? 3.2 : typ.rakete ? 1.1 : typ.pferd ? 1.1 : typ.art === 'drescher' ? 3.2 : typ.art === 'harvester' || typ.art === 'haecksler' ? 2.4 : typ.art === 'lkw' ? 2.6 : 1.8) * typ.groesse,
     werkzeug: typ.geraete.includes(daten.werkzeug) ? daten.werkzeug : typ.geraete[typ.geraete.length - 1],
     diesel: daten.diesel ?? typ.dieselMax, tank: daten.tank ?? 0, saat: daten.saat ?? typ.saatMax,
     gut: GUETER[daten.gut] ? daten.gut : 'korn', saatArt: FRUECHTE[daten.saatArt] ? daten.saatArt : 'weizen',
@@ -5416,6 +5421,7 @@ function einsteigen(fz) {
   farmerWerkzeug(farmer, false, false, 0);
   if (fz.typ.mensch) { pferdWiehern(fz); meldung('🤫 Knecht Kurt: „Na gut, steig auf … aber nicht weitersagen!" Shift + W = RENNEN 💨', 4); }
   else if (fz.typ.gummi) { pferdWiehern(fz); meldung('🤸 Gummi-Gaul Gustav: „Quiiietsch!" Shift + W = 1000 km/h · Q halten + loslassen = GUMMI-SCHLEUDER 🎯 · Leertaste = Riesen-Sprung · Wände = BOING!', 5); }
+  else if (fz.typ.rakete) { tonGleiten(200, 900, 0, 0.6, 'sawtooth', 0.04); meldung('🛒🚀 Rein in den Einkaufswagen! W = ZÜNDEN (bis 1500 km/h!) · S = bremsen · A/D = lenken · Ab 900 km/h gegen etwas = 💥 du fliegst!', 5); }
   else if (fz.typ.pferd) { pferdWiehern(fz); meldung(`${fz.typ.emoji} Hüa! W = Trab · Shift + W = Galopp · Leertaste = Springen`, 3); } else { sound.tuer(); if (!fz.typ.flieger) motorAnlassen(fz); }
 }
 // ===== 🪑 Beifahrer: Im Lastwagen (2 Sitze) kann ein zweiter Bauer mitfahren, wenn ein anderer fährt =====
@@ -6424,7 +6430,81 @@ function reiten(fz, dt) {   // Statt fahren(): Ein Pferd hat kein Gaspedal!
   if (spurTakt <= 0 && !fz.hopp) { spurTakt = 0.7; spurMalen(fz.g.position.x, fz.g.position.z); }
   if (Math.abs(fz.speed) > 7 && Math.random() < 0.25) { tmp.set(zufall(-0.5, 0.5), 0, 1.2 * typ.groesse).applyMatrix4(fz.g.matrixWorld); staub(tmp.x, tmp.z, 0xb8a37a, 0.2, 0.5, 0.9); }
 }
-function kurtUnfall(fz) {   // 💥 Mit 900–1000 km/h gegen etwas gekracht: Du wirst als Ragdoll weggeschleudert!
+// ===== 🛒🚀 RAKETEN-EINKAUFSWAGEN (v74, illegal!): Du sitzt im Korb, hinten brüllt ein Düsentriebwerk =====
+function baueRaketenwagen(typ, K) {
+  const chrom = mat(0xd0d4da, { metalness: 0.85, roughness: 0.25 }), rot = mat(0xd83a3a, { roughness: 0.5 }), schwarz = mat(0x222222, { roughness: 0.5 });
+  const stange = (x, y, z, sx, sy, sz, m = chrom) => kasten(K, x, y, z, sx, sy, sz, m, false);
+  const B = 0.9, L = 1.25, U = 0.5, O = 1.2, d = 0.025;   // Breite, Länge, Unterkante, Oberkante, Drahtdicke
+  stange(0, U, 0, B, 0.04, L);                                     // Boden
+  for (let k = 0; k <= 7; k++) { const z = -L / 2 + k * L / 7; for (const s of [-1, 1]) stange(s * B / 2, (U + O) / 2, z, d, O - U, d); }   // Gitter an den Seiten (senkrecht)
+  for (let k = 0; k <= 5; k++) { const x = -B / 2 + k * B / 5; stange(x, (U + O) / 2, -L / 2, d, O - U, d); stange(x, (U + O) / 2, L / 2, d, O - U, d); }   // vorne und hinten
+  for (const y of [U + 0.23, U + 0.47, O]) { for (const s of [-1, 1]) stange(s * B / 2, y, 0, d * 1.6, d * 1.6, L); stange(0, y, -L / 2, B, d * 1.6, d * 1.6); stange(0, y, L / 2, B, d * 1.6, d * 1.6); }
+  stange(0, O + 0.15, L / 2 + 0.25, B + 0.1, 0.06, 0.06, rot);     // Griff (rot)
+  for (const s of [-1, 1]) { stange(s * B / 2, O + 0.07, L / 2 + 0.13, 0.04, 0.04, 0.3); }
+  for (const s of [-1, 1]) for (const z of [-L / 2 + 0.1, L / 2 - 0.1]) stange(s * (B / 2 - 0.05), 0.33, z, 0.04, 0.3, 0.04);   // Radhalter
+  const schild = kasten(K, 0, O - 0.15, -L / 2 - 0.02, 0.5, 0.2, 0.02, mat(0xf2c200), false);   // gelbes Schild vorne
+  schild.material = new THREE.MeshStandardMaterial({ map: (() => { const c = document.createElement('canvas'); c.width = 128; c.height = 48; const g = c.getContext('2d'); if (g) { g.fillStyle = '#f2c200'; g.fillRect(0, 0, 128, 48); g.fillStyle = '#c8321e'; g.font = 'bold 26px sans-serif'; g.textAlign = 'center'; g.fillText('TURBO', 64, 34); } return new THREE.CanvasTexture(c); })() });
+  // Das Düsentriebwerk hinten unter dem Griff
+  const duese = new THREE.Group(); duese.position.set(0, 0.85, L / 2 + 0.5); K.add(duese);
+  const rohr = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.3, 0.9, 16), mat(0x555a60, { metalness: 0.8, roughness: 0.3 })); rohr.rotation.x = Math.PI / 2; duese.add(rohr);
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.27, 0.05, 8, 16), rot); ring.position.z = -0.45; duese.add(ring);
+  const auslass = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.2, 0.25, 16, 1, true), schwarz); auslass.rotation.x = Math.PI / 2; auslass.position.z = 0.55; duese.add(auslass);
+  for (const s of [-1, 1]) { const f = kasten(duese, s * 0.32, 0.1, 0.25, 0.25, 0.04, 0.4, rot, false); f.rotation.z = s * 0.4; }   // Flossen
+  // Flamme (nur wenn du Gas gibst)
+  const flamme = new THREE.Group(); flamme.position.z = 0.65; flamme.visible = false; duese.add(flamme);
+  for (const [fr, gr, h] of [[0xff3300, 0.28, 2.2], [0xff9900, 0.2, 1.6], [0x66ccff, 0.11, 0.9]]) {
+    const c = new THREE.Mesh(new THREE.ConeGeometry(gr, h, 12).translate(0, h / 2, 0), new THREE.MeshBasicMaterial({ color: fr, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false }));
+    c.rotation.x = Math.PI / 2; flamme.add(c);
+  }
+  const raeder = [];
+  for (const s of [-1, 1]) for (const z of [-L / 2 + 0.1, L / 2 - 0.1]) raeder.push(baueRad(K, s * (B / 2 - 0.05), 0.12, z, 0.12, 0.06, z < 0 ? 1 : 0, schwarz));
+  return { raeder, radstand: L, auspuff: [0, 0.85, L / 2 + 1.1], sitz: [0, 1.3, 0.15], flamme, duese };
+}
+function wagenFahren(fz, dt) {   // 🛒🚀 Eigene Physik: W = Rakete zünden, S = bremsen
+  const typ = fz.typ, gas = (keys.w || keys.arrowup) && fz.diesel > 0, bremse = keys.s || keys.arrowdown;
+  if ((keys.w || keys.arrowup) && fz.diesel <= 0) meldungSelten('⛽ Raketen-Treibstoff leer! Fahr zum Landhandel und tank mit T.');
+  if (gas) fz.speed = Math.min(typ.tempo, fz.speed + (fz.speed < 60 ? 70 : 120) * dt);
+  else if (bremse) fz.speed = fz.speed > 0.5 ? Math.max(0, fz.speed - 160 * dt) : Math.max(-6, fz.speed - 8 * dt);
+  else fz.speed *= Math.pow(fz.speed > 30 ? 0.75 : 0.4, dt);   // Ausrollen
+  if (gas) fz.diesel = Math.max(0, fz.diesel - dt * 1.5);
+  // Lenken: weich, und bei jedem Tempo noch scharf
+  const lenkZiel = ((keys.a || keys.arrowleft) ? 1 : 0) - ((keys.d || keys.arrowright) ? 1 : 0);
+  fz.lenkWeich = (fz.lenkWeich || 0) + (lenkZiel - (fz.lenkWeich || 0)) * Math.min(1, dt * 9);
+  fz.lenkWinkel = fz.lenkWeich * 0.5;
+  fz.g.rotation.y += fz.lenkWeich * Math.min(2.6, Math.abs(fz.speed) * 0.5) * Math.sign(fz.speed || 1) * dt;
+  for (const r of fz.raeder) { r.rad.rotation.x -= fz.speed * dt / r.r; if (r.lenkt) r.lenker.rotation.y = fz.lenkWinkel; }
+  // In kleinen Schritten bewegen, damit du nicht durch Wände flitzt
+  const schritte = Math.max(1, Math.ceil(Math.abs(fz.speed * dt) / 0.6));
+  for (let n = 0; n < schritte; n++) {
+    const alt = fz.g.position.clone();
+    fz.g.translateZ(-fz.speed * dt / schritte);
+    if (kollidiert(fz.g.position.x, fz.g.position.z, fz.radius, fz) && !kollidiert(alt.x, alt.z, fz.radius, fz)) {
+      fz.g.position.copy(alt);
+      if (Math.abs(fz.speed) > 250) { fz.flamme.visible = false; kurtUnfall(fz, '🛒 Der Einkaufswagen scheppert davon … KLONG KLONG!'); return; }
+      if (Math.abs(fz.speed) > 4) { sound.rumms(); ton(1800, 0, 0.08, 'square', 0.04); meldungSelten('🛒 KLONG! Pass auf, wo du hinrast!'); }
+      fz.speed = -fz.speed * 0.15; break;
+    }
+  }
+  // Flamme, Wackeln, Funken und Sound
+  const v = Math.abs(fz.speed);
+  fz.flamme.visible = gas;
+  if (gas) fz.flamme.children.forEach(c => { const f = 0.7 + Math.random() * 0.6; c.scale.set(f, f * (0.8 + v / typ.tempo), f); });
+  fz.K.rotation.z = Math.sin(spielZeit * 47) * Math.min(0.06, v * 0.0003) + fz.lenkWeich * Math.min(0.15, v * 0.001);   // Wackel-Räder!
+  fz.K.rotation.x = gas ? -Math.min(0.06, v * 0.0004) : 0;   // Beim Beschleunigen hebt die Nase leicht ab
+  fz.funkTakt = (fz.funkTakt || 0) - dt;
+  if (fz.funkTakt <= 0 && (gas || v > 80)) {
+    fz.funkTakt = 0.03;
+    fz.K.updateMatrixWorld();
+    if (gas) { fz.K.localToWorld(tmp.set(0, 0.85, 2.8 + Math.random())); staub(tmp.x, tmp.z, Math.random() < 0.5 ? 0x555555 : 0xff7700, tmp.y, 0.4, 1.6); }   // Rauch und Feuer hinten
+    if (v > 80) { fz.K.localToWorld(tmp.set(zufall(-0.4, 0.4), 0.05, zufall(-0.6, 0.6))); staub(tmp.x, tmp.z, Math.random() < 0.5 ? 0xffdd33 : 0xff8800, 0.1, 1.2, 0.5); }   // Funken von den Rädern
+  }
+  if (gas) {   // Düsen-Brüllen
+    fz.duesenTon = (fz.duesenTon || 0) - dt;
+    if (fz.duesenTon <= 0) { fz.duesenTon = 0.09; ton(zufall(60, 110) + v * 0.3, 0, 0.12, 'sawtooth', 0.035); }
+  }
+  if (v > 400 && fz === aktiv) meldungSelten('🛒💨 1500 km/h im EINKAUFSWAGEN! Das ist sowas von verboten!');
+}
+function kurtUnfall(fz, text) {   // 💥 Mit 900–1000 km/h gegen etwas gekracht: Du wirst als Ragdoll weggeschleudert!
   const v = Math.abs(fz.speed), yaw = fz.g.rotation.y, fx = -Math.sin(yaw), fzz = -Math.cos(yaw);
   const x = fz.g.position.x, z = fz.g.position.z;
   aussteigen();
@@ -6436,7 +6516,7 @@ function kurtUnfall(fz) {   // 💥 Mit 900–1000 km/h gegen etwas gekracht: Du
   tonGleiten(900, 120, 0, 1.6, 'sawtooth', 0.07);   // "AAAAAAHHHHH!"
   for (let k = 0; k < 30; k++) staub(x + zufall(-3, 3), z + zufall(-3, 3), k % 3 ? 0xb8a37a : 0x8a6a3a, 0.5, 3, 2.5);
   for (let k = 0; k < 12; k++) brockenWerfen(x, 1, z, 0x6b4a2a, zufall(-8, 8), zufall(-8, 8));
-  meldung(`💥💥💥 KRAWUMMS mit ${Math.round(v * 3.6)} km/h! Du fliegst durch die Luft wie eine Puppe! 🪆 Knecht Kurt: „Ich seh Sternchen ... 🌟"`, 5);
+  meldung(`💥💥💥 KRAWUMMS mit ${Math.round(v * 3.6)} km/h! Du fliegst durch die Luft wie eine Puppe! 🪆 ${text || 'Knecht Kurt: „Ich seh Sternchen ... 🌟"'}`, 5);
   if (fz.pferd && fz.pferd.koerper) fz.pferd.koerper.rotation.z = 0;
   fz.lenkWeich = 0;
 }
@@ -8325,7 +8405,7 @@ function animate() {
   spielZeit += dt;
 
   if (aktiv) {
-    if (aktiv.typ.pferd) reiten(aktiv, dt); else if (aktiv.typ.flieger) fliegen(aktiv, dt); else fahren(aktiv, dt);   // 🐴, ✈️ oder 🚜
+    if (aktiv.typ.pferd) reiten(aktiv, dt); else if (aktiv.typ.flieger) fliegen(aktiv, dt); else if (aktiv.typ.rakete) wagenFahren(aktiv, dt); else fahren(aktiv, dt);   // 🐴, ✈️ oder 🚜
   } else if (mitfahrt) {
     if (!fahrzeuge.includes(mitfahrt)) { mitfahrt = null; scene.add(player); player.scale.setScalar(1); player.position.set(0, 0, 10); }
     else farmerPose(farmer, true, false, dt);
