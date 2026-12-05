@@ -24,7 +24,7 @@ const DIESEL_PREIS = 1.5;        // Diesel kostet so viel pro Liter
 const WIND = 1;                  // Wie stark Getreide und Gras im Wind wehen (0 = gar nicht)
 const LAUF_TEMPO = 10;           // So schnell läufst du zu Fuß
 const SPEICHER_NAME = 'farming-spielstand';
-const WELT = 390;                // So weit geht die Welt in jede Richtung (Meter) – seit v61 doppelt so groß!
+const WELT = 600;                // So weit geht die Welt in jede Richtung (Meter) – seit v66 noch viel größer!
 // 🌽 Mais, Häcksler und Silagesilo
 const MAIS_WACHS_ZEIT = 180;     // Mais braucht länger als Getreide
 const MAIS_SAAT_PREIS = 0.8;     // Mais-Saat kostet so viel pro kg
@@ -609,6 +609,15 @@ const NACHBARHOEFE = [
     kauft: ['wolle', 'stroh', 'milch'], feld: { x: -240, z: -62, b: 40, t: 50, frucht: 'weizen' } },
   { name: 'Hof Rübenland', bauer: 'Bauer Knolle', x: -280, z: 100, s: -1, haus: '#f3e9d2', scheune: 0x4a4a52, gehege: 'kuhweide', hemd: '#1e9aa8', traktor: 0x6b8f2a,
     kauft: ['apfel', 'birne', 'kirsche', 'karotte', 'rueben'], feld: { x: -340, z: 110, b: 40, t: 60, frucht: 'gruen' } },
+  // 🌍 v66: noch weiter draußen
+  { name: 'Hof Fernblick', bauer: 'Bauer Weitweg', x: 520, z: -40, s: 1, haus: '#dfe8f5', scheune: 0x2e5e8a, gehege: 'kuhweide', hemd: '#c0392b', traktor: 0x8a2be2,
+    kauft: ['milch', 'kaese', 'silage', 'korn'], feld: { x: 520, z: -115, b: 50, t: 50, frucht: 'weizen' } },
+  { name: 'Hof Bergwiese', bauer: 'Sepp Almhuber', x: -520, z: -40, s: 1, haus: '#f5ecd5', scheune: 0x6e4a2a, gehege: 'schafweide', hemd: '#2f9e44', traktor: 0x16852c,
+    kauft: ['wolle', 'butter', 'joghurt', 'eier'], feld: { x: -520, z: -115, b: 50, t: 50, frucht: 'raps' } },
+  { name: 'Hof Talblick', bauer: 'Tante Tal', x: 450, z: -240, s: 1, haus: '#fbe3e8', scheune: 0xa8322a, gehege: 'huehnerhof', hemd: '#f08c00', traktor: 0xd9442b,
+    kauft: ['eier', 'honig', 'sonnenblumen', 'haeckselgut'], feld: { x: 380, z: -262, b: 40, t: 50, frucht: 'mais' } },
+  { name: 'Hof Seeblick', bauer: 'Fischer-Bauer Flo', x: 480, z: 240, s: -1, haus: '#e0f2f1', scheune: 0x1e9aa8, gehege: 'schweinestall', hemd: '#1c7ed6', traktor: 0x2457a6,
+    kauft: ['kartoffeln', 'karotte', 'fisch_forelle', 'fisch_karpfen', 'fisch_hecht'], feld: { x: 400, z: 262, b: 40, t: 50, frucht: 'kartoffel' } },
 ];
 const NEUE_WEGE = [   // [x, z, breite, tiefe]
   [245, -8, 290, 5],     // Straße nach Osten (Kuhglocke, Windmühle)
@@ -616,6 +625,9 @@ const NEUE_WEGE = [   // [x, z, breite, tiefe]
   [160, 149, 5, 314],    // Straße nach Süden (Eichengrund)
   [-285, -8, 210, 5],    // Straße nach Westen hinter der Stadt (Weidenbach, Rübenland)
   [230, -19, 5, 18], [340, 21, 5, 54], [-300, -19, 5, 18], [-280, 41, 5, 94],   // Einfahrten zu den Höfen
+  [475, -8, 170, 5], [-475, -8, 170, 5],          // 🌍 v66: Straßen ganz nach Osten und Westen
+  [313, -200, 494, 5], [360, 200, 400, 5],         // 🌍 v66: Querstraßen (Talblick, Seeblick)
+  [520, -19, 5, 18], [-520, -19, 5, 18], [450, -214, 5, 24], [480, 215, 5, 26],   // Einfahrten zu den neuen Höfen
 ];
 for (const [x, z, b, t] of NEUE_WEGE) weg(x, z, b, t);
 const aufNeuemWeg = (x, z, rand = 0) => NEUE_WEGE.some(([wx, wz, b, t]) => Math.abs(x - wx) < b / 2 + rand && Math.abs(z - wz) < t / 2 + rand);
@@ -629,7 +641,7 @@ for (let k = baumOrte.length - 1; k >= 0; k--) if (aufNeuemWeg(baumOrte[k][0], b
     const px = x + (rnd() - 0.5) * 6, pz = z + (rnd() - 0.5) * 6;
     if (frei(px, pz)) baumOrte.push([px, pz]);
   }
-  for (let n = 0; n < 70; n++) {   // Kleine Wäldchen in der Landschaft
+  for (let n = 0; n < 170; n++) {   // Kleine Wäldchen in der Landschaft
     const cx = (rnd() * 2 - 1) * (WELT - 30), cz = (rnd() * 2 - 1) * (WELT - 30);
     for (let k = 0; k < 4 + Math.floor(rnd() * 5); k++) { const x = cx + (rnd() - 0.5) * 22, z = cz + (rnd() - 0.5) * 22; if (frei(x, z)) baumOrte.push([x, z]); }
   }
@@ -2643,13 +2655,13 @@ function ragdollUpdate(dt) {
   if (!R.liegt) {   // Durch die Luft fliegen und purzeln
     R.vy -= SCHWERKRAFT * dt;
     const nx = p.x + R.vx * dt, nz = p.z + R.vz * dt;
-    if (!kollidiert(nx, nz, 0.4)) { p.x = nx; p.z = nz; } else { R.vx *= -0.4; R.vz *= -0.4; sound.rumms(); }   // An der Wand abprallen
+    if (p.y > 4 || !kollidiert(nx, nz, 0.4)) { p.x = begrenzt(nx, 3 - WELT, WELT - 3); p.z = begrenzt(nz, 3 - WELT, WELT - 3); } else { R.vx *= -0.4; R.vz *= -0.4; sound.rumms(); }   // An der Wand abprallen (hoch in der Luft fliegt man drüber)
     p.y += R.vy * dt;
     player.rotation.x += R.drehX * dt; player.rotation.z += R.drehZ * dt;
     armeUndBeineFlattern(farmer, R.t);
     if (p.y <= 0) {
       p.y = 0;
-      if (R.vy < -3 && R.huepfer < 2) {   // Aufprallen und noch mal hochhüpfen (boing!)
+      if (R.vy < -3 && R.huepfer < (R.mega ? 4 : 2)) {   // Aufprallen und noch mal hochhüpfen (boing!)
         R.vy *= -0.45; R.vx *= 0.6; R.vz *= 0.6; R.drehX *= 0.6; R.huepfer++;
         ton(90, 0, 0.15, 'sine', 0.2);
         for (let k = 0; k < 6; k++) staub(p.x + zufall(-0.6, 0.6), p.z + zufall(-0.6, 0.6), 0xb8a37a, 0.3, 0.8, 1);
@@ -6213,6 +6225,7 @@ function reiten(fz, dt) {   // Statt fahren(): Ein Pferd hat kein Gaspedal!
     fz.g.translateZ(-fz.speed * dt / schritte);
     if (!(fz.hopp > 0.7) && kollidiert(fz.g.position.x, fz.g.position.z, fz.radius, fz) && !kollidiert(alt.x, alt.z, fz.radius, fz)) {
       fz.g.position.copy(alt);
+      if (typ.mensch && Math.abs(fz.speed) > 250) { kurtUnfall(fz); return; }   // 💥 Über 900 km/h gegen etwas: du fliegst!
       if (Math.abs(fz.speed) > 4) { pferdSchnauben(); meldungSelten(fz.typ.mensch ? '🧑‍🌾 Knecht Kurt: „AUA! Meine Nase!" 🤕' : '🐴 Brrr! Da kommt dein Pferd nicht durch – spring mit der Leertaste drüber!'); }
       fz.speed = 0; break;
     }
@@ -6221,6 +6234,22 @@ function reiten(fz, dt) {   // Statt fahren(): Ein Pferd hat kein Gaspedal!
   spurTakt -= Math.abs(fz.speed) * dt;
   if (spurTakt <= 0 && !fz.hopp) { spurTakt = 0.7; spurMalen(fz.g.position.x, fz.g.position.z); }
   if (Math.abs(fz.speed) > 7 && Math.random() < 0.25) { tmp.set(zufall(-0.5, 0.5), 0, 1.2 * typ.groesse).applyMatrix4(fz.g.matrixWorld); staub(tmp.x, tmp.z, 0xb8a37a, 0.2, 0.5, 0.9); }
+}
+function kurtUnfall(fz) {   // 💥 Mit 900–1000 km/h gegen etwas gekracht: Du wirst als Ragdoll weggeschleudert!
+  const v = Math.abs(fz.speed), yaw = fz.g.rotation.y, fx = -Math.sin(yaw), fzz = -Math.cos(yaw);
+  const x = fz.g.position.x, z = fz.g.position.z;
+  aussteigen();
+  player.position.set(x, 5, z);   // Du prallst ab und fliegst zurück – hoch in die Luft (da, wo du herkamst, ist ja frei)
+  const seit = zufall(-0.5, 0.5);
+  ragdollStart(-(fx + fzz * seit) * v * 0.17, 26 + Math.random() * 10, -(fzz - fx * seit) * v * 0.17);
+  ragdoll.mega = true; ragdoll.drehX *= 2.2; ragdoll.drehZ = zufall(-12, 12);
+  sound.rumms(); sound.aufprall(1.5);
+  tonGleiten(900, 120, 0, 1.6, 'sawtooth', 0.07);   // "AAAAAAHHHHH!"
+  for (let k = 0; k < 30; k++) staub(x + zufall(-3, 3), z + zufall(-3, 3), k % 3 ? 0xb8a37a : 0x8a6a3a, 0.5, 3, 2.5);
+  for (let k = 0; k < 12; k++) brockenWerfen(x, 1, z, 0x6b4a2a, zufall(-8, 8), zufall(-8, 8));
+  meldung(`💥💥💥 KRAWUMMS mit ${Math.round(v * 3.6)} km/h! Du fliegst durch die Luft wie eine Puppe! 🪆 Knecht Kurt: „Ich seh Sternchen ... 🌟"`, 5);
+  if (fz.pferd && fz.pferd.koerper) fz.pferd.koerper.rotation.z = 0;
+  fz.lenkWeich = 0;
 }
 function pferdFuettern() {   // T auf dem Pferd: Hafer beim Stall – oder Karotten/Äpfel aus deinem Vorrat
   const fz = aktiv, fehlt = fz.typ.dieselMax - fz.diesel;
