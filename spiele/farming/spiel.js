@@ -24,6 +24,7 @@ const DIESEL_PREIS = 1.5;        // Diesel kostet so viel pro Liter
 const WIND = 1;                  // Wie stark Getreide und Gras im Wind wehen (0 = gar nicht)
 const LAUF_TEMPO = 10;           // So schnell läufst du zu Fuß
 const SPEICHER_NAME = 'farming-spielstand';
+const WELT = 390;                // So weit geht die Welt in jede Richtung (Meter) – seit v61 doppelt so groß!
 // 🌽 Mais, Häcksler und Silagesilo
 const MAIS_WACHS_ZEIT = 180;     // Mais braucht länger als Getreide
 const MAIS_SAAT_PREIS = 0.8;     // Mais-Saat kostet so viel pro kg
@@ -408,11 +409,11 @@ function grasTextur() {
     g.fillRect(Math.random() * 256, Math.random() * 256, 1 + Math.random() * 2, 2 + Math.random() * 4);
   }
   const t = new THREE.CanvasTexture(c);
-  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(90, 90);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(90 * (WELT * 2 + 20) / 400, 90 * (WELT * 2 + 20) / 400);
   t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
   return t;
 }
-const ground = new THREE.Mesh(new THREE.PlaneGeometry(400, 400), new THREE.MeshStandardMaterial({ map: grasTextur(), roughness: 1 }));
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(WELT * 2 + 20, WELT * 2 + 20), new THREE.MeshStandardMaterial({ map: grasTextur(), roughness: 1 }));
 ground.rotation.x = -Math.PI / 2;
 ground.receiveShadow = true;
 scene.add(ground);
@@ -437,7 +438,7 @@ const hindernisse = [];   // { x, z, r } = rund   oder   { x, z, hb, ht } = ecki
 const fahrzeuge = [];     // Alle deine Fahrzeuge (die sind auch im Weg!)
 const anhaenger = [];     // Alle deine Anhänger
 function kollidiert(x, z, r, ignorier = null) {   // ignorier = das Fahrzeug, das gerade fährt (stößt nicht an sich selbst)
-  if (Math.abs(x) > 190 || Math.abs(z) > 190) return true;   // Ende der Welt
+  if (Math.abs(x) > WELT || Math.abs(z) > WELT) return true;   // Ende der Welt
   for (const h of hindernisse) {
     if (h.r !== undefined) { if (Math.hypot(x - h.x, z - h.z) < r + h.r) return true; }
     else if (Math.abs(x - h.x) < h.hb + r && Math.abs(z - h.z) < h.ht + r) return true;
@@ -592,6 +593,47 @@ for (let i = 0; i < 90; i++) {   // Ein Wald-Ring rundherum
 for (const [x, z] of [[8, 30], [12, 38], [-10, 18], [40, 40], [-15, 5], [75, 0], [80, 35], [-80, 0]]) baumOrte.push([x, z]);
 for (const [x, z, r] of DORF_HAEUSER) baumOrte.push([x + 4.5, z + (r ? 9 : -9)]);   // Ein Baum im Garten hinter jedem Haus
 for (let k = baumOrte.length - 1; k >= 0; k--) { const [x, z] = baumOrte[k]; if (x < -5 && x > -142 && z > -3 && z < 16) baumOrte.splice(k, 1); }   // 🚂 Da fährt der Güterzug
+// ===== 🌍 Die große Welt (v61): neue Straßen zu den Nachbarhöfen und viel mehr Bäume =====
+// s = 1: Die Straße ist vor dem Hof auf der +z-Seite (Hof schaut nach Süden) · s = -1: andersrum
+// kauft = Das kauft der Nachbar (V auf dem Hofplatz) für 40 % mehr Geld · feld = sein Feld, auf dem sein Traktor erntet
+const NACHBARHOEFE = [
+  { name: 'Hof Kuhglocke', bauer: 'Bäuerin Huber', x: 230, z: -40, s: 1, haus: '#f3e9d2', scheune: 0xa8322a, gehege: 'kuhweide', hemd: '#2457a6', traktor: 0x16852c,
+    kauft: ['silage', 'stroh', 'korn'], feld: { x: 290, z: -60, b: 50, t: 60, frucht: 'weizen' } },
+  { name: 'Hof Windmühle', bauer: 'Müller Mahlzahn', x: 340, z: 60, s: -1, haus: '#fff4c4', scheune: 0x8a5a32, gehege: 'schafweide', hemd: '#6b8f2a', traktor: 0xd9442b, muehle: true,
+    kauft: ['korn', 'raps', 'sonnenblumen'], feld: { x: 290, z: 85, b: 40, t: 56, frucht: 'raps' } },
+  { name: 'Hof Sonnenblick', bauer: 'Familie Sommer', x: 66, z: -305, s: 1, haus: '#f6d7b0', scheune: 0xb5532e, gehege: 'huehnerhof', hemd: '#e8741e', traktor: 0x2457a6,
+    kauft: ['kaese', 'butter', 'joghurt', 'honig', 'eier'], feld: { x: 130, z: -318, b: 44, t: 50, frucht: 'mais' } },
+  { name: 'Hof Eichengrund', bauer: 'Bauer Eich', x: 160, z: 320, s: -1, haus: '#e8eef2', scheune: 0x6e3a2a, gehege: 'schweinestall', hemd: '#7a2ad8', traktor: 0xe8741e,
+    kauft: ['kartoffeln', 'rueben', 'korn'], feld: { x: 222, z: 330, b: 40, t: 50, frucht: 'kartoffel' } },
+  { name: 'Hof Weidenbach', bauer: 'Oma Weide', x: -300, z: -40, s: 1, haus: '#f2c9b8', scheune: 0xa8322a, gehege: 'schafweide', hemd: '#d83a7f', traktor: 0xc8321e,
+    kauft: ['wolle', 'stroh', 'milch'], feld: { x: -240, z: -62, b: 40, t: 50, frucht: 'weizen' } },
+  { name: 'Hof Rübenland', bauer: 'Bauer Knolle', x: -280, z: 100, s: -1, haus: '#f3e9d2', scheune: 0x4a4a52, gehege: 'kuhweide', hemd: '#1e9aa8', traktor: 0x6b8f2a,
+    kauft: ['apfel', 'birne', 'kirsche', 'karotte', 'rueben'], feld: { x: -340, z: 110, b: 40, t: 60, frucht: 'gruen' } },
+];
+const NEUE_WEGE = [   // [x, z, breite, tiefe]
+  [245, -8, 290, 5],     // Straße nach Osten (Kuhglocke, Windmühle)
+  [66, -178, 5, 231],    // Straße nach Norden (Sonnenblick)
+  [160, 149, 5, 314],    // Straße nach Süden (Eichengrund)
+  [-285, -8, 210, 5],    // Straße nach Westen hinter der Stadt (Weidenbach, Rübenland)
+  [230, -19, 5, 18], [340, 21, 5, 54], [-300, -19, 5, 18], [-280, 41, 5, 94],   // Einfahrten zu den Höfen
+];
+for (const [x, z, b, t] of NEUE_WEGE) weg(x, z, b, t);
+const aufNeuemWeg = (x, z, rand = 0) => NEUE_WEGE.some(([wx, wz, b, t]) => Math.abs(x - wx) < b / 2 + rand && Math.abs(z - wz) < t / 2 + rand);
+const beiNachbarhof = (x, z, rand = 0) => NACHBARHOEFE.some(H => (Math.abs(x - H.x) < 34 + rand && Math.abs(z - H.z) < 42 + rand) || (Math.abs(x - H.feld.x) < H.feld.b / 2 + 4 + rand && Math.abs(z - H.feld.z) < H.feld.t / 2 + 4 + rand));
+for (let k = baumOrte.length - 1; k >= 0; k--) if (aufNeuemWeg(baumOrte[k][0], baumOrte[k][1], 4)) baumOrte.splice(k, 1);   // Keine Bäume auf den neuen Straßen
+{
+  let s = 12345;
+  const rnd = () => { s = (s * 9301 + 49297) % 233280; return s / 233280; };   // Immer die gleichen "Zufalls"-Bäume
+  const frei = (x, z) => !aufNeuemWeg(x, z, 5) && !beiNachbarhof(x, z, 3) && Math.hypot(x, z) > 140 && !(x < -90 && x > -200 && Math.abs(z) < 70) && !(Math.abs(x - SALZMINE.x) < 25 && Math.abs(z - SALZMINE.z) < 25);
+  for (let d = -WELT; d <= WELT; d += 8) for (const [x, z] of [[d, -WELT + 6], [d, WELT - 6], [-WELT + 6, d], [WELT - 6, d]]) {   // Wald am Rand der Welt
+    const px = x + (rnd() - 0.5) * 6, pz = z + (rnd() - 0.5) * 6;
+    if (frei(px, pz)) baumOrte.push([px, pz]);
+  }
+  for (let n = 0; n < 70; n++) {   // Kleine Wäldchen in der Landschaft
+    const cx = (rnd() * 2 - 1) * (WELT - 30), cz = (rnd() * 2 - 1) * (WELT - 30);
+    for (let k = 0; k < 4 + Math.floor(rnd() * 5); k++) { const x = cx + (rnd() - 0.5) * 22, z = cz + (rnd() - 0.5) * 22; if (frei(x, z)) baumOrte.push([x, z]); }
+  }
+}
 const stammGeo = new THREE.CylinderGeometry(0.35, 0.5, 3); stammGeo.translate(0, 1.5, 0);
 const kroneGeo = mergeGeometries([   // Eine Krone aus 4 Kugeln sieht viel echter aus als eine einzige
   new THREE.IcosahedronGeometry(2.0, 1).translate(0, 4.2, 0),
@@ -1483,9 +1525,9 @@ const FAHRZEUGE = {
     faehigkeit: 'Riesig und superstark – das perfekte Kutschpferd! Mit Fesselbehang an den Hufen',
   },
   knecht: {
-    name: 'Knecht Kurt (illegal!)', emoji: '🤫', preis: 6666, farbe: 0xc0392b, maehne: 0x5a3a20, decke: 0xd83a3a, art: 'pferd', pferd: true, mensch: true, groesse: 1, tempo: 55.6, arbeit: 1, breite: 1,
+    name: 'Knecht Kurt (illegal!)', emoji: '🤫', preis: 6666, farbe: 0xc0392b, maehne: 0x5a3a20, decke: 0xd83a3a, art: 'pferd', pferd: true, mensch: true, groesse: 1, tempo: 111.1, arbeit: 1, breite: 1,
     dieselMax: 100, verbrauch: 1.2, tankMax: 0, saatMax: 0, geraete: [], motorTon: 1, kupplung: 1.4,
-    faehigkeit: 'ILLEGAL! Ein Mensch als Pferd: Er trägt dich huckepack auf allen Vieren und rennt 200 km/h! Wieher!',
+    faehigkeit: 'ILLEGAL! Ein Mensch als Pferd: Er trägt dich huckepack auf allen Vieren und rennt 400 km/h! Wieher!',
   },
   flugzeug: {
     name: 'Sprühflugzeug', emoji: '✈️', preis: 95000, farbe: 0xf2c200, streifen: 0xc8321e, art: 'flugzeug', flieger: true, groesse: 1, tempo: 41.7, arbeit: 1, breite: 1,
@@ -4367,6 +4409,7 @@ function futterAbladen(b) {   // Korn vom Fahrzeug als Futter in den Trog
 function hofHinweis() {   // Hinweis unten in der Mitte beim Dorfladen, Gewächshaus und Gehege
   if (inHaus(wo().x, wo().z) && !aktiv && Math.hypot(player.position.x - HAUS.bett.x, player.position.z - HAUS.bett.z) < 2.6) return `🛏️ Z = Schlafen (bis morgen ${AUFSTEH_ZEIT}:00 Uhr)`;
   if (beiDerMine()) return saegeAn ? '⛏️ Pack erst die Motorsäge weg (Q)!' : `⛏️ Salzmine: X oder Maus halten = Salzstein abbauen (${salzsteine} von ${SALZ_MAX}${hackt ? ` · ${Math.round(hackFort * 100)} %` : ''})`;
+  { const H = beimNachbarhof(); if (H) return `🏡 ${H.name}: V = verkaufen (+40 %) · ${H.bauer} kauft ${kauftText(H)}`; }
   if (zugBeladbar()) return `🚂 L = ${gutText(aktiv)} in den Güterzug laden`;
   if (beimBahnhof() && !nahesHofGebaeude()) return zug.phase === 'bahnhof' ? `🚂 Bahnhof: P = Zug-Menü (im Zug: ${kg(zugInhalt())})` : '🚂 Der Güterzug ist unterwegs …';
   if (beimFestplatz()) return '🏆 Festplatz: P = Dorffest ansehen';
@@ -4830,6 +4873,7 @@ function brauchtFahrzeug(text) {
   return true;
 }
 function verkaufen() {
+  { const H = beimNachbarhof(); if (H) { nachbarVerkaufen(H); return; } }   // 🏡 Beim Nachbarn verkaufen
   if (beiDerFiliale()) { filialeVerkaufen(); return; }
   if (beimDorfladen()) { vorratVerkaufen(); return; }
   if (beimSaegewerk()) { holzVerkaufen(); return; }
@@ -6050,7 +6094,7 @@ function baueKnecht(typ, K) {
   }
   return { raeder: [], radstand: 1.6, auspuff: [0, 1, 1], sitz: [0, 1.29 + 0.73, 0.05], pferd: { koerper, hals, kopf, schweif, beine, phase: 0, takt: -1, grasen: 0, grasTakt: zufall(4, 12), maehne: [], straenge, ohren: [], zunge, pupillen } };
 }
-const KNECHT_SPRUECHE = ['🧑‍🌾 Knecht Kurt: „WIIIEHEEER!" 🐴', '🧑‍🌾 Knecht Kurt: „Ich bin ein Pferd. Ganz normal. Nichts zu sehen!"', '🧑‍🌾 Knecht Kurt: „Hüa? Na gut …" 😮‍💨', '🧑‍🌾 Knecht Kurt: „Mein Rücken!!" 😵', '🧑‍🌾 Knecht Kurt: „Wenn der Tierarzt kommt: Ich bin ein Pony!"', '🧑‍🌾 Knecht Kurt: „Schneller als jedes Pferd! 💨"', '🧑‍🌾 Knecht Kurt: „200 km/h!! Meine Knieeee!" 🤪', '🧑‍🌾 Knecht Kurt: „Hihihi … Wo bin ich?" 🤪', '🧑‍🌾 Knecht Kurt: „Krieg ich auch Hafer? Lieber Pizza!" 🍕'];
+const KNECHT_SPRUECHE = ['🧑‍🌾 Knecht Kurt: „WIIIEHEEER!" 🐴', '🧑‍🌾 Knecht Kurt: „Ich bin ein Pferd. Ganz normal. Nichts zu sehen!"', '🧑‍🌾 Knecht Kurt: „Hüa? Na gut …" 😮‍💨', '🧑‍🌾 Knecht Kurt: „Mein Rücken!!" 😵', '🧑‍🌾 Knecht Kurt: „Wenn der Tierarzt kommt: Ich bin ein Pony!"', '🧑‍🌾 Knecht Kurt: „Schneller als jedes Pferd! 💨"', '🧑‍🌾 Knecht Kurt: „400 km/h!! Meine Knieeee!" 🤪', '🧑‍🌾 Knecht Kurt: „Hihihi … Wo bin ich?" 🤪', '🧑‍🌾 Knecht Kurt: „Krieg ich auch Hafer? Lieber Pizza!" 🍕'];
 function menschWiehern() {   // „Wiiieheeer!" – ein Mensch, der versucht, wie ein Pferd zu wiehern
   for (let k = 0; k < 5; k++) tonGleiten(420 + (k % 2) * 90, 380 + (k % 2) * 70, k * 0.11, 0.12, 'triangle', 0.07);
   tonGleiten(520, 240, 0.58, 0.4, 'triangle', 0.07);
@@ -6141,7 +6185,7 @@ function reiten(fz, dt) {   // Statt fahren(): Ein Pferd hat kein Gaspedal!
   if (keys.shift && gas && muede) meldungSelten(`🥵 ${typ.name} ist müde! Lass es im Schritt gehen – oder füttere es beim Pferdestall mit Hafer (T).`);
   const galopp = keys.shift && gas && !muede;
   const ziel = gas ? (galopp ? typ.tempo : typ.tempo * 0.42) : rueck ? -1.6 : 0;   // ohne Shift: Trab
-  const schnell = ziel > fz.speed ? (galopp ? (typ.mensch ? 16 : 5.5) : 3.5) : (typ.mensch ? 14 : 7);   // Knecht Kurt sprintet blitzschnell los
+  const schnell = ziel > fz.speed ? (galopp ? (typ.mensch ? 30 : 5.5) : 3.5) : (typ.mensch ? 25 : 7);   // Knecht Kurt sprintet blitzschnell los
   fz.speed += begrenzt(ziel - fz.speed, -schnell * dt, schnell * dt);
   if (galopp && fz.speed > typ.tempo * 0.6) fz.diesel = Math.max(0, fz.diesel - dt * typ.verbrauch);
   // Lenken: Pferde drehen sich auch im Stand
@@ -6157,12 +6201,15 @@ function reiten(fz, dt) {   // Statt fahren(): Ein Pferd hat kein Gaspedal!
     fz.hopp += fz.hoppV * dt; fz.hoppV -= 16 * dt;
     if (fz.hopp <= 0) { fz.hopp = 0; hufTon(1.4); hufTon(1.2); for (let k = 0; k < 6; k++) staub(fz.g.position.x + zufall(-1, 1), fz.g.position.z + zufall(-1, 1), 0xb8a37a, 0.3, 0.6, 1); }
   }
-  const alt = fz.g.position.clone();
-  fz.g.translateZ(-fz.speed * dt);
-  if (!(fz.hopp > 0.7) && kollidiert(fz.g.position.x, fz.g.position.z, fz.radius, fz) && !kollidiert(alt.x, alt.z, fz.radius, fz)) {
-    fz.g.position.copy(alt);
-    if (Math.abs(fz.speed) > 4) { pferdSchnauben(); meldungSelten('🐴 Brrr! Da kommt dein Pferd nicht durch – spring mit der Leertaste drüber!'); }
-    fz.speed = 0;
+  const schritte = Math.max(1, Math.ceil(Math.abs(fz.speed * dt) / 0.6));   // In kleinen Schritten – sonst flitzt Knecht Kurt durch Wände!
+  for (let n = 0; n < schritte; n++) {
+    const alt = fz.g.position.clone();
+    fz.g.translateZ(-fz.speed * dt / schritte);
+    if (!(fz.hopp > 0.7) && kollidiert(fz.g.position.x, fz.g.position.z, fz.radius, fz) && !kollidiert(alt.x, alt.z, fz.radius, fz)) {
+      fz.g.position.copy(alt);
+      if (Math.abs(fz.speed) > 4) { pferdSchnauben(); meldungSelten(fz.typ.mensch ? '🧑‍🌾 Knecht Kurt: „AUA! Meine Nase!" 🤕' : '🐴 Brrr! Da kommt dein Pferd nicht durch – spring mit der Leertaste drüber!'); }
+      fz.speed = 0; break;
+    }
   }
   // Hufspuren auf dem Feld und Staub beim Galopp
   spurTakt -= Math.abs(fz.speed) * dt;
@@ -6287,7 +6334,7 @@ function fliegen(fz, dt) {
   fz.g.translateZ(-fz.speed * dt);
   if (F.hoehe > 1.5) {
     const p = fz.g.position;
-    if (Math.abs(p.x) > 185 || Math.abs(p.z) > 185) { p.x = begrenzt(p.x, -185, 185); p.z = begrenzt(p.z, -185, 185); meldungSelten('🌍 Hier ist das Ende der Welt – dreh um (A oder D)!'); }
+    if (Math.abs(p.x) > WELT - 5 || Math.abs(p.z) > WELT - 5) { p.x = begrenzt(p.x, 5 - WELT, WELT - 5); p.z = begrenzt(p.z, 5 - WELT, WELT - 5); meldungSelten('🌍 Hier ist das Ende der Welt – dreh um (A oder D)!'); }
   } else if (kollidiert(fz.g.position.x, fz.g.position.z, fz.radius, fz) && !kollidiert(alt.x, alt.z, fz.radius, fz)) {
     fz.g.position.copy(alt);
     if (Math.abs(fz.speed) > 4) { sound.rumms(); meldungSelten('💥 Rumms! Pass mit den Flügeln auf!'); }
@@ -6775,7 +6822,7 @@ function neuerTag() {
   speichern();
 }
 // Schnee im Winter: eine weiße Schicht auf der Wiese und Schneeflocken um dich herum
-const schneeDecke = new THREE.Mesh(new THREE.PlaneGeometry(400, 400), new THREE.MeshStandardMaterial({ color: 0xf4f8ff, transparent: true, opacity: 0.72, roughness: 1, depthWrite: false }));
+const schneeDecke = new THREE.Mesh(new THREE.PlaneGeometry(WELT * 2 + 20, WELT * 2 + 20), new THREE.MeshStandardMaterial({ color: 0xf4f8ff, transparent: true, opacity: 0.72, roughness: 1, depthWrite: false }));
 schneeDecke.rotation.x = -Math.PI / 2; schneeDecke.position.y = 0.015; schneeDecke.visible = false; scene.add(schneeDecke);
 const schneeFlocken = (() => {
   const pos = [];
@@ -7657,6 +7704,157 @@ function zugPanelZeigen(an) {
 }
 zugMalen();
 
+// =====================================================================
+// 🏡 NACHBARHÖFE (v61): Wohnhaus, Scheune, Silo, Tiere, ein Bauer – und ein Traktor, der das Feld aberntet
+// =====================================================================
+const NACHBAR_BONUS = 1.4;   // Die Nachbarn zahlen 40 % mehr
+const FRUCHT_DEKO = { weizen: [0xd9b54a, 0.75], raps: [0xe8d93a, 0.95], mais: [0x4f8f2a, 2.2], kartoffel: [0x3f8a2a, 0.45], gruen: [0x5a9a3a, 0.4] };
+const nachbarTraktoren = [], nachbarTiere = [];
+function baueNachbarhof(H, nr) {
+  const { x, z, s } = H;
+  // Hofplatz (Schotter) – hier verkaufst du mit V
+  kasten(scene, x, 0.035, z + s * 6, 20, 0.06, 12, wegMat, false);
+  // Wohnhaus (wie die Häuser im Dorf)
+  baueHaus([x - 13, z - s * 4, s < 0 ? 1 : 0, H.haus, nr % 2, null], nr + 3);
+  // Scheune mit Satteldach und großem Tor
+  const sch = new THREE.Group(); sch.position.set(x + 8, 0, z - s * 7); sch.rotation.y = s < 0 ? Math.PI : 0; scene.add(sch);
+  const wand = new THREE.MeshStandardMaterial({ map: bretterTextur('#' + new THREE.Color(H.scheune).getHexString()), roughness: 0.95 });
+  kasten(sch, 0, 3, 0, 12, 6, 9, wand);
+  for (const sz of [-1, 1]) { const d = kasten(sch, 0, 7.3, sz * 2.45, 12.6, 0.25, 5.8, dachMats[(nr + 1) % dachMats.length]); d.rotation.x = sz * 0.62; }
+  const giebel = new THREE.ExtrudeGeometry(new THREE.Shape([new THREE.Vector2(-4.5, 0), new THREE.Vector2(4.5, 0), new THREE.Vector2(0, 3)]), { depth: 0.2, bevelEnabled: false });
+  for (const sx of [-1, 1]) { const gi = new THREE.Mesh(giebel, wand); gi.rotation.y = Math.PI / 2; gi.position.set(sx * 6 - 0.1, 6, 0); sch.add(gi); }
+  kasten(sch, 0, 2.3, 4.52, 4.4, 4.6, 0.1, 0x5a3a20);                                     // Großes Tor
+  for (const d of [-1, 1]) { const st = kasten(sch, 0, 2.3, 4.6, 0.25, 6.2, 0.05, mat(0xf2efe8), false); st.rotation.z = d * 0.76; }   // weißes X
+  kasten(sch, 0, 4.8, 4.6, 4.8, 0.25, 0.08, mat(0xf2efe8), false);
+  hindernisse.push({ x: x + 8, z: z - s * 7, hb: 6.2, ht: 4.7 });
+  // Silo
+  const silo = baueGebaeudeMesh('silo'); silo.position.set(x + 21, 0, z - s * 5); scene.add(silo);
+  hindernisse.push({ x: x + 21, z: z - s * 5, r: 2.6 });
+  // Gehege mit Tieren (hinter dem Haus)
+  const A = GEBAEUDE_ARTEN[H.gehege], gx = x - 8, gz = z - s * (19 + A.r);
+  const geh = baueGebaeudeMesh(H.gehege); geh.position.set(gx, 0, gz); scene.add(geh);
+  hindernisse.push({ x: gx, z: gz, r: A.r });
+  for (let k = 0; k < (A.tier === 'huhn' ? 7 : 4); k++) {
+    const t = baueTier(A.tier); scene.add(t.g);
+    nachbarTiere.push({ ...t, x: gx, z: gz, r: A.r * zufall(0.3, 0.6), w: zufall(0, 6.3), v: zufall(0.08, 0.2) * (k % 2 ? 1 : -1), tempo: TIERE[A.tier].tempo });
+  }
+  // Windmühle 🌬️
+  if (H.muehle) {
+    const m = new THREE.Group(); m.position.set(x + 22, 0, z - s * 30); scene.add(m);
+    const turm = new THREE.Mesh(new THREE.CylinderGeometry(2.2, 3.4, 12, 12), mat(0xe8e0d0)); turm.position.y = 6; turm.castShadow = true; m.add(turm);
+    const kappe = new THREE.Mesh(new THREE.ConeGeometry(2.6, 3, 12), dachMats[0]); kappe.position.y = 13.5; kappe.castShadow = true; m.add(kappe);
+    kasten(m, 0, 1.3, 3.2, 1.4, 2.6, 0.2, 0x5a3a20);
+    const fluegel = new THREE.Group(); fluegel.position.set(0, 12, 2.6); m.add(fluegel);
+    for (let k = 0; k < 4; k++) { const f = kasten(fluegel, 0, 3.6, 0, 1.4, 7, 0.1, new THREE.MeshStandardMaterial({ map: bretterTextur('#d8cfb8'), roughness: 1 })); f.position.set(Math.sin(k * Math.PI / 2) * 3.6, Math.cos(k * Math.PI / 2) * 3.6, 0); f.rotation.z = -k * Math.PI / 2; }
+    H.fluegel = fluegel;
+    hindernisse.push({ x: x + 22, z: z - s * 30, r: 3.5 });
+  }
+  // Der Bauer steht auf dem Hofplatz
+  const bauer = baueFarmer(H.hemd); bauer.g.position.set(x + 4, 0, z + s * 4); bauer.g.rotation.y = s > 0 ? 0 : Math.PI; scene.add(bauer.g);
+  farmerPose(bauer.t, false, false, 0);
+  hindernisse.push({ x: x + 4, z: z + s * 4, r: 0.5 });
+  const sn = schild(`🏡 ${H.name} · V = verkaufen`, '#ffd166', 9); sn.position.set(x, 5.2, z + s * 11); scene.add(sn);
+  const sb = schild(`🧑‍🌾 ${H.bauer}`, '#ffffff', 4); sb.position.set(x + 4, 2.4, z + s * 4); scene.add(sb);
+  // Das Feld mit Getreide (oder Raps, Mais, Kartoffeln …)
+  const F = H.feld, [farbe, hoch] = FRUCHT_DEKO[F.frucht];
+  kasten(scene, F.x, 0.025, F.z, F.b, 0.05, F.t, mat(0x6b4a2b, { roughness: 1 }), false);
+  const abstand = 1.3, nx = Math.floor(F.b / abstand), nz = Math.floor(F.t / abstand);
+  const geo = F.frucht === 'mais' ? new THREE.ConeGeometry(0.28, hoch, 5).translate(0, hoch / 2, 0) : new THREE.BoxGeometry(0.9, hoch, 0.9).translate(0, hoch / 2, 0);
+  const pflanzen = new THREE.InstancedMesh(geo, windMaterial(mat(farbe, { roughness: 0.9 }), 0.5), nx * nz);
+  const d = new THREE.Object3D();
+  for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) {
+    d.position.set(F.x - F.b / 2 + (i + 0.5) * abstand, 0, F.z - F.t / 2 + (j + 0.5) * abstand); d.rotation.y = (i * 7 + j * 3) % 6; d.scale.set(1, 0.8 + ((i * 13 + j * 7) % 10) / 25, 1); d.updateMatrix();
+    pflanzen.setMatrixAt(i * nz + j, d.matrix);
+  }
+  pflanzen.receiveShadow = true; scene.add(pflanzen);
+  // Der Traktor des Nachbarn: fährt Reihe für Reihe übers Feld und erntet
+  const g = new THREE.Group(); scene.add(g);
+  const K = new THREE.Group(); g.add(K);
+  const teile = baueTraktor({ ...FAHRZEUGE.fendt, farbe: H.traktor }, K);
+  const vorsatz = baueGeraet('ernte'); vorsatz.position.z = -2.9; g.add(vorsatz);
+  const T = { H, g, raeder: teile.raeder, pflanzen, nx, nz, abstand, F, reihe: 0, richtung: 1, x: F.x - F.b / 2 + 3, wende: 0, hind: { x: 0, z: 0, r: 2.2 }, rauch: 0, auspuff: teile.auspuff, K };
+  hindernisse.push(T.hind);
+  nachbarTraktoren.push(T);
+  traktorStellen(T);
+}
+const traktorReiheZ = T => T.F.z - T.F.t / 2 + 2 + T.reihe * 3.2;
+function traktorStellen(T) {
+  const z = traktorReiheZ(T);
+  T.g.position.set(T.x, 0, z); T.hind.x = T.x; T.hind.z = z;
+}
+function nachbarUpdate(dt) {
+  const p = wo();
+  for (const H of NACHBARHOEFE) if (H.fluegel) H.fluegel.rotation.z -= dt * 0.8;
+  for (const a of nachbarTiere) {
+    if (Math.abs(p.x - a.x) > 180 || Math.abs(p.z - a.z) > 180) continue;
+    a.w += dt * a.v * a.tempo;
+    const nx = a.x + Math.cos(a.w) * a.r, nz = a.z + Math.sin(a.w) * a.r;
+    a.g.rotation.y = Math.atan2(-(nx - a.g.position.x), -(nz - a.g.position.z));
+    a.g.position.set(nx, 0, nz);
+    a.beine.forEach((b, k) => { b.rotation.x = Math.sin(spielZeit * 6 * a.tempo + k * Math.PI) * 0.35; });
+  }
+  for (const T of nachbarTraktoren) {
+    if (Math.abs(p.x - T.g.position.x) > 220 || Math.abs(p.z - T.g.position.z) > 220) continue;
+    const F = T.F, x1 = F.x - F.b / 2 + 3, x2 = F.x + F.b / 2 - 3, tempo = 3.2;
+    const zielYaw = T.richtung > 0 ? -Math.PI / 2 : Math.PI / 2;
+    if (T.wende > 0) {   // Am Feldrand umdrehen und in die nächste Reihe fahren
+      T.wende -= dt;
+      T.g.rotation.y += (zielYaw - T.g.rotation.y) * Math.min(1, dt * 3);
+      if (T.wende <= 0) { T.g.rotation.y = zielYaw; if (traktorReiheZ(T) > F.z + F.t / 2 - 1.5) { T.reihe = 0; traktorNachwachsen(T); } }
+      T.g.position.z += (traktorReiheZ(T) - T.g.position.z) * Math.min(1, dt * 2.5);
+    } else {
+      T.g.rotation.y = zielYaw;
+      T.x += T.richtung * tempo * dt;
+      if (T.x > x2 || T.x < x1) { T.x = begrenzt(T.x, x1, x2); T.richtung *= -1; T.reihe++; T.wende = 1.6; }
+      T.g.position.x = T.x;
+      for (const r of T.raeder) r.rad.rotation.x -= tempo * dt / r.r;
+      // Ernten: Die Pflanzen vor dem Traktor verschwinden
+      const vx = T.x + T.richtung * 3, i = Math.floor((vx - (F.x - F.b / 2)) / T.abstand);
+      const j0 = Math.floor((T.g.position.z - 2.4 - (F.z - F.t / 2)) / T.abstand), j1 = Math.floor((T.g.position.z + 2.4 - (F.z - F.t / 2)) / T.abstand);
+      if (i >= 0 && i < T.nx) {
+        let geaendert = false;
+        for (let j = Math.max(0, j0); j <= Math.min(T.nz - 1, j1); j++) { T.pflanzen.setMatrixAt(i * T.nz + j, NULL_MATRIX); geaendert = true; }
+        if (geaendert) T.pflanzen.instanceMatrix.needsUpdate = true;
+      }
+      T.rauch -= dt;
+      if (T.rauch <= 0 && Math.hypot(p.x - T.x, p.z - T.g.position.z) < 120) { T.rauch = 0.35; T.K.localToWorld(tmp.set(...T.auspuff)); staub(tmp.x, tmp.z, 0x555555, tmp.y, 0.8, 0.5); staub(T.x - T.richtung * 3, T.g.position.z + zufall(-1.5, 1.5), 0xd8c48a, 0.5, 0.6, 1.4); }
+    }
+    T.hind.x = T.g.position.x; T.hind.z = T.g.position.z;
+  }
+}
+const NULL_MATRIX = new THREE.Matrix4().makeScale(0, 0, 0);
+function traktorNachwachsen(T) {   // Neue Runde: Das Feld ist wieder voll
+  const F = T.F, d = new THREE.Object3D();
+  for (let i = 0; i < T.nx; i++) for (let j = 0; j < T.nz; j++) {
+    d.position.set(F.x - F.b / 2 + (i + 0.5) * T.abstand, 0, F.z - F.t / 2 + (j + 0.5) * T.abstand); d.rotation.y = (i * 7 + j * 3) % 6; d.scale.set(1, 0.8 + ((i * 13 + j * 7) % 10) / 25, 1); d.updateMatrix();
+    T.pflanzen.setMatrixAt(i * T.nz + j, d.matrix);
+  }
+  T.pflanzen.instanceMatrix.needsUpdate = true;
+}
+NACHBARHOEFE.forEach((H, nr) => baueNachbarhof(H, nr));
+// Verkaufen beim Nachbarn
+const beimNachbarhof = () => { const p = wo(); return NACHBARHOEFE.find(H => Math.abs(p.x - H.x) < 11 && Math.abs(p.z - (H.z + H.s * 6)) < 8) || null; };
+const kauftText = H => H.kauft.map(k => { const G = GUETER[k] || PRODUKTE[k]; return `${G.emoji} ${G.name}`; }).join(', ');
+function nachbarVerkaufen(H) {
+  let erloes = 0;
+  const teile = [];
+  if (aktiv && !aktiv.typ.pferd && kornDrin(aktiv) > 0 && H.kauft.includes(gutVon(aktiv))) {
+    const gut = gutVon(aktiv), drin = kornDrin(aktiv);
+    erloes += Math.round(drin * zugGutPreis(gut) * NACHBAR_BONUS); teile.push(`${kg(drin)} ${GUETER[gut].name}`);
+    kornWeg(aktiv, drin);
+  }
+  for (const k of H.kauft) {
+    if (!PRODUKTE[k] || (vorrat[k] || 0) < 1) continue;
+    const m = Math.floor(vorrat[k]);
+    erloes += Math.round(m * PRODUKTE[k].preis * NACHBAR_BONUS); teile.push(`${m} ${PRODUKTE[k].einheit} ${PRODUKTE[k].name}`);
+    vorrat[k] -= m; if (vorrat[k] < 1) delete vorrat[k];
+  }
+  if (!erloes) { meldung(`🧑‍🌾 ${H.bauer}: „Ich kaufe nur ${kauftText(H)}!"`, 4.5); sound.nein(); return; }
+  money += erloes;
+  meldung(`🧑‍🌾 ${H.bauer}: „Danke!" – ${teile.join(', ')} verkauft für ${euro(erloes)} (40 % mehr!) 💶`, 4.5);
+  sound.kasse(); speichern();
+}
+
 const clock = new THREE.Clock();
 const kamPos = new THREE.Vector3(0, 8, 20);
 camera.rotation.order = 'YXZ';
@@ -7763,7 +7961,7 @@ function animate() {
   haeckselUpdate(dt);
   fahrsiloUpdate(dt);
   bienenUpdate(dt);
-  molkereiUpdate(dt); festUpdate(dt); zugUpdate(dt);
+  molkereiUpdate(dt); festUpdate(dt); zugUpdate(dt); nachbarUpdate(dt);
   siloUpdate(dt);
   garageUpdate(dt);
   haustierUpdate(dt);
@@ -7830,6 +8028,8 @@ function animate() {
   }
 
   // Kamera
+  { const zielFov = aktiv && aktiv.typ.mensch ? 65 + Math.min(30, Math.abs(aktiv.speed) * 0.25) : 65;   // 💨 Bei Knecht Kurt wird das Bild breiter – wie beim Rasen!
+    if (Math.abs(camera.fov - zielFov) > 0.1) { camera.fov += (zielFov - camera.fov) * Math.min(1, dt * 3); camera.updateProjectionMatrix(); } }
   const kamFz = aktiv || mitfahrt;   // Im Fahrzeug (als Fahrer oder Beifahrer)
   const target = kamFz ? kamFz.g.position : player.position;
   if (ansicht === 'ego') {
