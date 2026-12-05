@@ -6,6 +6,7 @@
 // ===== Die Liste: oben das Neueste =====
 // "video" = Name von einem Video unten in VIDEOS
 const NEUIGKEITEN = [
+  { v: 62, emoji: '🕳️', titel: 'Mehr Gruben – und Schächte an den Wänden!', text: 'Auf Spaceship Mäh und der Schafsburg sind die Schächte und Geheimgänge jetzt direkt an den Wänden (10 Stück!). Alle anderen Karten haben jetzt 6 Gruben statt 4.' },
   { v: 61, emoji: '🛠️', titel: 'Sabotage reparieren = Mini-Spiel!', text: 'Laterne: Streichholz anreiben und an den Docht halten. Gatter: gegen den Wind zuziehen und 3 Riegel zu. Fluch: die richtigen Runen fangen!' },
   { v: 61, emoji: '🎮', titel: '12 neue Aufgaben!', text: 'Kuh melken, Bienen heimbringen, Futter auftauen, Fenster freikratzen, Eimer hochziehen, Schildkröten beschützen, Essen aufwärmen, Rohre verbinden, Steinturm bauen, Brücke reparieren, Hufeisen werfen, Teppich weben!' },
   { v: 60, emoji: '🧠', titel: 'Schlaue Bot-Wölfe!', text: 'Bot-Wölfe schleichen Opfern hinterher, fressen nur, wenn keiner guckt, verkleiden sich VORHER, sabotieren zur richtigen Zeit, schwärzen im Treffen andere an und geben sich Alibis. Gefressene Bot-Schafe machen als Geist langsam ihre Aufgaben weiter.' },
