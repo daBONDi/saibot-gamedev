@@ -8917,6 +8917,7 @@ const EMOTES = {
   winken:     { name: 'Winken',     emoji: '👋', info: 'Hallo!', dauer: 3 },
   jubeln:     { name: 'Jubeln',     emoji: '🎉', info: 'Juhuu!', dauer: 3 },
   roboter:    { name: 'Roboter',    emoji: '🤖', info: 'Bip bop – eckiger Roboter-Tanz', dauer: 0 },
+  oiia:       { name: 'Oia Oia',    emoji: '🐱', info: 'Wie die Meme-Katze: stillstehen … und dann SUPERSCHNELL drehen! Uuu-iii-aaa!', dauer: 0 },
 };
 let emote = null;            // { art, t, ansichtWar }
 let geheimPuffer = '';       // die letzten getippten Buchstaben
@@ -8955,6 +8956,12 @@ function breakPose(t) {
 }
 function emotePose(art, t) {
   if (art === 'breakdance') return poseMischen(POSE_GRUND, breakPose(t), weich(t / 0.3));
+  if (art === 'oiia') {   // 🐱 Kurz stillstehen und gucken – dann wie verrückt im Kreis drehen
+    const OIIA = 2.6, n = Math.floor(t / OIIA), tz = t % OIIA, vorher = n * 52;   // (52 = schon gedrehte Winkel)
+    if (tz < 0.7) return { ...POSE_GRUND, dyaw: vorher, kx: 0.25, rz: 0.08, aL: [0, 0.15], aR: [0, -0.15] };   // Still … mit schiefem Kopf
+    const d = tz - 0.7, w = d * 27.4;   // Drehen! (52 Winkel in 1,9 Sekunden)
+    return { ...POSE_GRUND, dyaw: vorher + w, y: Math.abs(Math.sin(d * 9)) * 0.08, rz: 0.12 * Math.sin(d * 5), aL: [-0.3, 1.2], aR: [-0.3, -1.2], kx: -0.25, bL: [0, 0.12], bR: [0, -0.12] };
+  }
   if (art === 'winken') { const s = Math.sin(t * 10); return { ...POSE_GRUND, aR: [-2.7, -0.4 + s * 0.45], aL: [0, 0.1], kx: -0.1 }; }
   if (art === 'jubeln') { const h = Math.abs(Math.sin(t * 7)); return { ...POSE_GRUND, y: h * 0.45, aL: [-2.8, 0.4 + h * 0.3], aR: [-2.8, -0.4 - h * 0.3], bL: [h * 0.5, 0], bR: [h * 0.5, 0], kx: -0.2 }; }
   if (art === 'roboter') {   // Alle 0,4 Sekunden eine neue eckige Pose
@@ -8996,6 +9003,14 @@ function emoteStarten(art) {
   meldung(`${EMOTES[art].emoji} ${EMOTES[art].name}!${EMOTES[art].dauer ? '' : ' (Laufen = aufhören)'}`, 2.5);
   if (EMOTES[art].musik) tanzMusikStart();
 }
+function oiiaSingen() {   // „Uuu – iii – aaa – iii – aaa" (selbst gebaut aus Tönen, mit Gleiten wie eine Stimme)
+  const silben = [[300, 340, 'sine'], [720, 900, 'triangle'], [520, 470, 'sawtooth'], [760, 920, 'triangle'], [560, 420, 'sawtooth']];
+  silben.forEach(([a, b, typ], k) => {
+    const t = k * 0.36;
+    tonGleiten(a, b, t, 0.34, typ, typ === 'sawtooth' ? 0.035 : 0.07);
+    tonGleiten(a * 2, b * 2, t, 0.3, 'sine', 0.025);   // Oberton – klingt mehr nach Stimme
+  });
+}
 function emoteEnde(still = false) {
   if (!emote) return;
   const war = emote; emote = null;
@@ -9012,6 +9027,7 @@ function emoteUpdate(dt) {
   const E = EMOTES[emote.art];
   if (E.dauer && emote.t >= E.dauer) { emoteEnde(); return; }
   emoteAnwenden(farmer, player, emote.art, emote.t, yaw, 0);
+  if (emote.art === 'oiia') { const n = Math.floor(emote.t / 2.6); if (emote.t % 2.6 >= 0.7 && n !== emote.letzte) { emote.letzte = n; oiiaSingen(); } }
   if (emote.art === 'roboter') { const n = Math.floor(emote.t / 0.4); if (n !== emote.letzte) { emote.letzte = n; ton(n % 2 ? 660 : 880, 0, 0.08, 'square', 0.04); } }
   mp.laeuft = false;
 }
