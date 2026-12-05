@@ -6248,6 +6248,7 @@ const FLUG_MAX_HOEHE = 160;       // Höher geht's nicht (genug Platz für Loopi
 const FLUG_SCHWERKRAFT = 9;      // Im Sturzflug wird das Flugzeug dadurch schneller, beim Steigen langsamer
 const STURZ_MAX = 1.9;           // Im Sturzflug bis zu so viel mal schneller als normal
 const NICK_TEMPO = 1.2;          // So schnell dreht sich die Nase hoch/runter (Looping in ca. 5 Sekunden)
+const TURN_ZEIT = 1.3;           // So lange dauert der Turn (oben über die Seite kippen)
 const BRUCH_TEMPO = 14;          // Schneller als so nach unten in den Boden = Bruchlandung
 const STEIG_TEMPO = 7;            // So schnell steigt/sinkt es (m/s)
 const SPRUEH_HOEHE = 20;          // Nur unter dieser Höhe kommt der Dünger unten an
@@ -6359,6 +6360,7 @@ function fliegen(fz, dt) {   // ✈️ Leertaste/Shift = Nase hoch/runter · Q/E
   if (inLuft) {
     fz.speed = Math.max(0, fz.speed - sinP * FLUG_SCHWERKRAFT * dt);
     if (fz.speed > typ.tempo) fz.speed -= (fz.speed - typ.tempo) * 0.25 * dt;   // Luftwiderstand
+    else if (!gas) fz.speed = Math.max(0, fz.speed - 0.8 * dt);   // Ohne Gas wird es langsam langsamer
     fz.speed = Math.min(fz.speed, typ.tempo * STURZ_MAX);
   }
   fz.diesel = Math.max(0, fz.diesel - dt * (0.06 + Math.max(0, fz.speed) * 0.012));
@@ -6396,14 +6398,16 @@ function fliegen(fz, dt) {   // ✈️ Leertaste/Shift = Nase hoch/runter · Q/E
     if (nickTaste) F.letzte = nickTaste * (cosR < 0 ? -1 : 1);
     F.nick += nickTaste * cosR * NICK_TEMPO * Math.min(1, fz.speed / ABHEBE_TEMPO) * dt;
     fz.g.rotation.y += nickTaste * sinR * NICK_TEMPO * 0.8 * dt;   // Im Messerflug: Leertaste = Kurve
-    if (!nickTaste && cosP > -0.2) F.nick -= Math.sign(sinP) * Math.max(Math.abs(sinP) * 1.1, 0.35) * Math.min(1, Math.abs(sinP) * 8) * dt;   // Loslassen: Es fliegt von allein wieder gerade
+    if (!nickTaste && cosP > -0.2 && sinP < 0.95) F.nick -= Math.sign(sinP) * Math.max(Math.abs(sinP) * 1.1, 0.35) * Math.min(1, Math.abs(sinP) * 8) * dt;   // Loslassen: Es fliegt von allein wieder gerade
     else if (!nickTaste && cosP < -0.2) F.nick += (F.letzte || 1) * NICK_TEMPO * 0.9 * dt;   // Auf dem Kopf losgelassen: Der Looping geht von allein zu Ende
     if (F.hoehe >= FLUG_MAX_HOEHE - 1 && sinP > 0 && cosP > 0) { F.nick += winkelDiff(0, F.nick) * 2.5 * dt; meldungSelten(`☁️ Höher geht's nicht (${FLUG_MAX_HOEHE} m)!`); }
     // 🔨 Turn starten: senkrecht hoch, fast stehen bleiben – und dann A oder D!
-    if (sinP > 0.9 && fz.speed < 16 && lenkZiel && !abriss) F.turn = { t: 0, dir: lenkZiel };
-    if (abriss) {   // ⚠️ Strömungsabriss: zu langsam – die Nase kippt nach unten! (mit A/D: TRUDELN)
-      F.nick += winkelDiff(-Math.PI / 2, F.nick) * 1.2 * dt;
-      if (lenkZiel) {
+    if (sinP > 0.95 && fz.speed < 18 && lenkZiel) F.turn = { t: 0, dir: lenkZiel };
+    F.trudelAn = !F.turn && lenkZiel && (abriss || F.trudelAn);   // Trudeln geht weiter, solange du A/D hältst
+    if ((abriss || F.trudelAn) && !F.turn) {   // ⚠️ Strömungsabriss: zu langsam – die Nase kippt nach unten! (mit A/D: TRUDELN)
+      F.nick += winkelDiff(F.trudelAn ? -1.2 : -Math.PI / 2, F.nick) * 1.2 * dt;
+      if (F.trudelAn) {
+        fz.speed = Math.min(fz.speed, 14);
         fz.g.rotation.y += lenkZiel * 3 * dt; F.trudel = (F.trudel || 0) + lenkZiel * 3 * dt;
         if (Math.abs(F.trudel) >= Math.PI * 2) { F.trudel = 0; kunststueck(fz, 'trudeln'); }
         meldungSelten('🌪️ Du trudelst! Lass A/D los und gib Gas, um es abzufangen!');
