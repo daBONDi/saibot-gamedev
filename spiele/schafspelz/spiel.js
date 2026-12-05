@@ -500,7 +500,7 @@ const sound = {
   klack() { ton(900, 0, 0.04, 'square', 0.06); },
   // Plopp (Wolle in den Korb, Blume blüht)
   plopp() { ton(300, 0, 0.12, 'sine', 0.25, 700); },
-  blase() { for (let i = 0; i < 6; i++) ton(200 + i * 55 + Math.random() * 40, i * 0.08, 0.09, 'sine', 0.11, 380 + i * 70); ton(260, 0.62, 0.1, 'sine', 0.28, 900); },   // 🫧 Blubb-blubb-blubb ... PLOPP!
+  blase() { for (let i = 0; i < 12; i++) ton(140 + (i % 4) * 60 + i * 12 + Math.random() * 50, i * 0.1, 0.1, 'sine', 0.12, 300 + (i % 3) * 120); ton(260, 1.27, 0.12, 'sine', 0.28, 950); },   // 🫧 Blubb-blubb-blubb ... PLOPP!
   // Tock (Hammer)
   hammer() { ton(140, 0, 0.12, 'triangle', 0.3, 60); ton(1600, 0, 0.04, 'square', 0.05); },
   // Oh-oh (etwas falsch gemacht)
@@ -1411,7 +1411,7 @@ function laufeZu(s, z, tempo, dt) {
 }
 
 function bewegeSpieler(dt) {
-  if (miniSpiel || spieler.inGrube != null) { spieler.laeuft = false; return; }
+  if (miniSpiel || spieler.inGrube != null || spieler.verwandeltBis > zeit) { spieler.laeuft = false; return; }
   let dx = 0, dy = 0;
   if (tasten['arrowleft'] || tasten['a']) dx -= 1;
   if (tasten['arrowright'] || tasten['d']) dx += 1;
@@ -1603,6 +1603,7 @@ function wolfLogik(w, dt) {
 // Wolf w frisst das Schaf opfer
 function fressen(opfer, w) {
   if (opfer.inGrube != null || w.inGrube != null) return;   // 🕳️ In der Grube bist du sicher!
+  if (w.verwandeltBis > zeit) return;   // 🫧 Beim Verwandeln kann man nicht fressen
   if (!jagdZ && gluecksRettung(opfer, w)) return;   // 🍀 Daneben!
   // Beschützt? Dann klappt es nicht!
   if (opfer.geschuetzt && !fluchAktiv()) {   // (🌀 Beim Wolfsfluch hilft kein Schutzschild!)
@@ -1927,17 +1928,21 @@ function grubenZeugen(p, w) {
 }
 
 // 🫧 Verwandlungs-Blase (wie in Among Us): Wenn sich das Aussehen eines Tiers ändert, wabbelt eine Blase drum herum
-const BLASE_ZEIT = 0.9;
+const BLASE_ZEIT = 1.5;   // So lange blubbert das Schaf – und so lange musst du STEHEN BLEIBEN!
 let gestaltRuhe = 0;   // (Nach Treffen & Spielstart: kein Blubbern – da fällt die Verkleidung ja leise ab)
 function gestaltUpdate(dt) {
   if (zustand !== 'spiel') gestaltRuhe = 1.5; else gestaltRuhe -= dt;
   for (const s of schafe) {
+    if (zustand !== 'spiel') s.verwandeltBis = 0;
+    if (s.verwandeltBis > zeit && s.halte) { s.x = s.halte.x; s.y = s.halte.y; s.laeuft = false; }   // 🧍 Beim Verwandeln kann keiner laufen!
     const jetzt = s.verkleidet ? s.verkleidet.als : s;
     if (s.gestaltVorher === undefined) { s.gestaltVorher = jetzt; continue; }
     if (jetzt === s.gestaltVorher) continue;
     const von = s.gestaltVorher; s.gestaltVorher = jetzt;
     if (gestaltRuhe > 0 || !s.lebt || s.inGrube != null || jagdZ) continue;
-    effektAn(s, 'blase', BLASE_ZEIT, { von: von.farbe, nach: jetzt.farbe });
+    effektAn(s, 'blase', BLASE_ZEIT, { von: von.farbe, nach: jetzt.farbe, vonS: von, nachS: jetzt });
+    s.verwandeltBis = zeit + BLASE_ZEIT; s.halte = { x: s.x, y: s.y };
+    if (s === spieler) { klickZiel = null; zeigeNachricht('🫧 Blubb, blubb ... du verwandelst dich – STEH STILL!', BLASE_ZEIT); }
     if (s === spieler || (dist(s, spieler) < sicht + 20 && !(s.unsichtbar > 0) && sichtOk(spieler, s))) sound.blase();
   }
 }
@@ -5576,6 +5581,40 @@ function zeichneSchafKoerper(x, y, farbe, richtung, phase, laeuft, groesse = 1, 
   ctx.restore();
 }
 
+// 🫧 Verwandlung wie in Among Us: Das Schaf wabbelt, kriegt Beulen, die blubbern und platzen – und die Farbe wechselt
+function zeichneVerwandlung(s, e) {
+  const k = 1 - e.t / e.max, r = s.richtung;
+  const misch = Math.max(0, Math.min(1, (k - 0.3) / 0.45));
+  const farbe = mischFarbe(e.von, e.nach, misch);
+  ctx.save();
+  if (k < 0.85) {
+    const stark = Math.sin(Math.min(1, k / 0.85) * Math.PI) * 0.7 + 0.3;   // Wie doll es blubbert (in der Mitte am meisten)
+    const sx = 1 + Math.sin(zeit * 22) * 0.16 * stark, sy = 1 - Math.sin(zeit * 22) * 0.16 * stark;   // Quetschen & Ziehen
+    ctx.translate(s.x + Math.sin(zeit * 57) * 2.5 * stark, s.y + 19); ctx.scale(sx, sy); ctx.translate(0, -19);
+    zeichneSchafKoerper(0, 0, farbe, r, 0, false, 1, false, misch < 0.5 ? e.vonS.outfit : e.nachS.outfit);
+    // Beulen, die überall rausblubbern (auch am Kopf!)
+    for (let i = 0; i < 11; i++) {
+      const welle = Math.sin(zeit * (5 + i * 0.7) + i * 2.3);
+      const br = Math.max(0, welle) * (5 + (i % 3) * 3.5) * stark;
+      if (br < 0.8) continue;
+      const kopf = i % 4 === 0;
+      const bx = kopf ? r * (19 + Math.sin(i) * 5) : Math.sin(i * 7.3 + zeit * 0.9) * 17;
+      const by = kopf ? -8 + Math.cos(i * 3) * 6 : -3 + Math.cos(i * 4.1 + zeit * 0.7) * 9;
+      const bf = mischFarbe(i % 2 ? e.von : e.nach, farbe, 0.4);
+      ctx.fillStyle = mischFarbe(bf, '#000000', 0.3); ellipse(bx, by, br + 1.5, br + 1.5); ctx.fill();
+      ctx.fillStyle = bf; ellipse(bx, by, br, br); ctx.fill();
+      ctx.fillStyle = 'rgba(255,255,255,0.65)'; ellipse(bx - br * 0.35, by - br * 0.4, br * 0.3, br * 0.2); ctx.fill();   // Glanz
+    }
+    // Glibber tropft runter
+    ctx.fillStyle = mischFarbe(farbe, '#000000', 0.15);
+    for (let i = 0; i < 3; i++) { const tk = (zeit * 1.6 + i * 0.33) % 1; ellipse(-12 + i * 12, 8 + tk * 16, 2.5 * (1 - tk) + 1, 3.5 * (1 - tk) + 1); ctx.fill(); }
+  } else {   // PLOPP – das neue Schaf springt raus (kurz größer, dann normal)
+    const p = (k - 0.85) / 0.15, g = 1 + Math.sin(p * Math.PI) * 0.18;
+    zeichneSchafKoerper(s.x, s.y, e.nach, r, 0, false, g, false, e.nachS.outfit);
+  }
+  ctx.restore();
+}
+
 function zeichneSchaf(s) {
   if (s.istSpieler && !s.lebt) { zeichneGeist(s); return; }
   if (s.inGrube != null) {   // Versteckt in der Grube
@@ -5604,7 +5643,9 @@ function zeichneSchaf(s) {
     ctx.strokeStyle = `rgba(255,60,60,${0.55 + Math.sin(zeit * 6) * 0.3})`; ctx.lineWidth = 4;
     ellipse(s.x, s.y + 20, 30, 9); ctx.stroke();
   }
-  zeichneSchafKoerper(s.x, s.y, farbe, s.richtung, s.phase, s.laeuft, 1, false, (s.verkleidet ? s.verkleidet.als : s).outfit);   // (🎭 Verkleidet? Dann auch mit den Sachen vom anderen!)
+  const vw = effekte.find(e => e.art === 'blase' && e.ziel === s);   // 🫧 Verwandelt sich gerade?
+  if (vw) { zeichneVerwandlung(s, vw); if (1 - vw.t / vw.max < 0.6) name = vw.vonS.name; }
+  else zeichneSchafKoerper(s.x, s.y, farbe, s.richtung, s.phase, s.laeuft, 1, false, (s.verkleidet ? s.verkleidet.als : s).outfit);   // (🎭 Verkleidet? Dann auch mit den Sachen vom anderen!)
   if (s.entlarvt) {
     ctx.strokeStyle = '#c8954a'; ctx.lineWidth = 3;
     ellipse(s.x + s.richtung * 16, s.y - 8, 7, 11); ctx.stroke();
@@ -5794,36 +5835,14 @@ function zeichneEffekt(e, pos) {
       text('👻', x + Math.sin(k * 10) * 10, y - 20 - k * 70, 40, '#fff', 'center', false);
       break;
     }
-    case 'blase': {   // 🫧 Verwandlungs-Blase wie in Among Us: wächst, wabbelt, wechselt die Farbe – PLOPP!
-      const wachs = Math.min(1, k / 0.25), cy = y - 6;
-      const platzt = k > 0.72 ? (k - 0.72) / 0.28 : 0;
-      if (!platzt) {
-        const farbe = mischFarbe(e.von, e.nach, Math.max(0, Math.min(1, (k - 0.3) / 0.4)));
-        const r = 12 + 34 * (1 - Math.pow(1 - wachs, 3)), puls = 1 + Math.sin(k * 40) * 0.07 * wachs;
-        ctx.beginPath();
-        for (let i = 0; i <= 40; i++) {
-          const a = i / 40 * Math.PI * 2;
-          const wab = 1 + 0.1 * Math.sin(a * 5 + zeit * 18) + 0.07 * Math.sin(a * 3 - zeit * 11);
-          const px = x + Math.cos(a) * r * 1.2 * wab * puls, py = cy + Math.sin(a) * r * wab / puls;
-          if (i) ctx.lineTo(px, py); else ctx.moveTo(px, py);
-        }
-        ctx.closePath();
-        const g = ctx.createRadialGradient(x - r * 0.4, cy - r * 0.4, 2, x, cy, r * 1.3);
-        g.addColorStop(0, '#ffffff'); g.addColorStop(0.35, farbe); g.addColorStop(1, mischFarbe(farbe, '#000000', 0.35));
-        ctx.globalAlpha = 0.5 + 0.48 * wachs;
-        ctx.fillStyle = g; ctx.fill();
-        ctx.strokeStyle = mischFarbe(farbe, '#000000', 0.5); ctx.lineWidth = 2.5; ctx.stroke();
-        ctx.fillStyle = '#ffffff';
-        ctx.globalAlpha = 0.55 * wachs;
-        for (let i = 0; i < 4; i++) { const a = zeit * 3 + i * 1.7, b = 3 + (i % 2) * 2; ellipse(x + Math.cos(a) * r * 0.6, cy + Math.sin(a * 1.3) * r * 0.5, b, b); ctx.fill(); }   // Kleine Bläschen drin
-        ctx.globalAlpha = 0.8 * wachs; ellipse(x - r * 0.55, cy - r * 0.5, r * 0.22, r * 0.12); ctx.fill();   // Glanz
-      } else {   // PLOPP! Ring und Tropfen fliegen weg
-        const r = 46 + platzt * 30;
-        ctx.globalAlpha = 1 - platzt;
-        ctx.strokeStyle = e.nach; ctx.lineWidth = 5 * (1 - platzt) + 1;
-        ctx.beginPath(); ctx.ellipse(x, cy, r * 1.2, r, 0, 0, Math.PI * 2); ctx.stroke();
-        ctx.fillStyle = e.nach;
-        for (let i = 0; i < 10; i++) { const a = i / 10 * Math.PI * 2 + 0.3, d = 30 + platzt * 55, b = 5 * (1 - platzt) + 1; ellipse(x + Math.cos(a) * d * 1.2, cy + Math.sin(a) * d + platzt * platzt * 20, b, b); ctx.fill(); }
+    case 'blase': {   // 🫧 Am Ende: PLOPP! Glibber-Tropfen fliegen weg (das Blubbern selbst malt zeichneVerwandlung)
+      if (k < 0.85) break;
+      const p = (k - 0.85) / 0.15;
+      ctx.globalAlpha = 1 - p;
+      for (let i = 0; i < 10; i++) {
+        const a = i / 10 * Math.PI * 2 + 0.3, d = 22 + p * 45, b = 5 * (1 - p) + 1.5;
+        ctx.fillStyle = i % 2 ? e.von : e.nach;
+        ellipse(x + Math.cos(a) * d * 1.2, y - 4 + Math.sin(a) * d * 0.8 + p * p * 25, b, b); ctx.fill();
       }
       break;
     }
@@ -8273,8 +8292,11 @@ function d3SchafBauen() {
   D3.szene.add(g);
   const strahl = d3Teil(g, new T.CylinderGeometry(0.75, 0.75, 9, 20, 1, true), new T.MeshBasicMaterial({ color: '#fff3a0', transparent: true, opacity: 0.35, depthWrite: false, side: T.DoubleSide, fog: false }), 0, 4.5, 0);   // ✨ Beweis-Licht
   strahl.visible = false;
-  const gestalt = d3Teil(g, new T.SphereGeometry(0.75, 20, 14), new T.MeshLambertMaterial({ color: '#ffffff', transparent: true, opacity: 0.95, emissive: '#222222' }), 0, 0.6, 0);   // 🫧 Verwandlungs-Blase
-  gestalt.visible = false;
+  const gestalt = [];   // 🫧 Beulen, die beim Verwandeln aus dem Schaf blubbern
+  for (let i = 0; i < 8; i++) {
+    const b = d3Teil(g, new T.SphereGeometry(0.2, 10, 8), new T.MeshLambertMaterial({ color: '#ffffff' }), Math.sin(i * 2.4) * 0.4, 0.55 + (i % 3) * 0.17, Math.cos(i * 2.4) * 0.45);
+    b.visible = false; gestalt.push(b);
+  }
   return { g, woll, kopf, beine, label, blase, ring, auge, wolfTeile, strahl, gestalt, key: '', winkel: 0, lx: null, ly: null };
 }
 function d3SchafZeigen(s) {
@@ -8316,17 +8338,21 @@ function d3SchafZeigen(s) {
   const key = als.name + symbol + freund;
   if (key !== m.key) { m.key = key; m.label.userData.malen(als.name + symbol, freund ? '#ff6b6b' : '#ffffff'); }
   m.blase.visible = !!(s.beschuetztVonDir && s.geschuetzt);
-  const be = effekte.find(e => e.art === 'blase' && e.ziel === s);   // 🫧
-  m.gestalt.visible = !!be;
+  const be = effekte.find(e => e.art === 'blase' && e.ziel === s);   // 🫧 Blubbert gerade (wie in Among Us)
+  for (const b of m.gestalt) b.visible = !!be && 1 - be.t / be.max < 0.85;
   if (be) {
-    const k = 1 - be.t / be.max, wachs = Math.min(1, k / 0.25), platzt = k > 0.72 ? (k - 0.72) / 0.28 : 0;
-    const r = platzt ? 1 + platzt * 0.6 : 0.25 + 0.75 * (1 - Math.pow(1 - wachs, 3));
-    m.gestalt.scale.set(r * (1 + Math.sin(zeit * 18) * 0.08), r * (1 + Math.sin(zeit * 18 + 2) * 0.08), r * (1 + Math.sin(zeit * 15 + 4) * 0.08));
-    m.gestalt.material.color.set(mischFarbe(be.von, be.nach, Math.max(0, Math.min(1, (k - 0.3) / 0.4))));
-    m.gestalt.material.opacity = platzt ? 0.6 * (1 - platzt) : 0.5 + 0.45 * wachs;
+    const k = 1 - be.t / be.max;
+    if (k < 0.85) {
+      const stark = Math.sin(Math.min(1, k / 0.85) * Math.PI) * 0.7 + 0.3, misch = Math.max(0, Math.min(1, (k - 0.3) / 0.45));
+      m.woll.color.set(mischFarbe(be.von, be.nach, misch));
+      const q = Math.sin(zeit * 22) * 0.16 * stark;
+      m.g.scale.set(1 + q, 1 - q, 1 + q);
+      m.gestalt.forEach((b, i) => {
+        b.scale.setScalar(Math.max(0.01, Math.sin(zeit * (5 + i * 0.7) + i * 2.3)) * (0.8 + (i % 3) * 0.4) * stark);
+        b.material.color.set(mischFarbe(i % 2 ? be.von : be.nach, m.woll.color.getHexString ? '#' + m.woll.color.getHexString() : be.nach, 0.4));
+      });
+    } else m.g.scale.setScalar(1 + Math.sin((k - 0.85) / 0.15 * Math.PI) * 0.18);   // PLOPP!
   }
-  m.ring.visible = zielModus && stabZiele(spieler).includes(s);
-  if (m.ring.visible) m.ring.scale.setScalar(1 + Math.sin(zeit * 8) * 0.12);
 }
 function d3WolleZeigen() {   // Wollhaufen (da wurde jemand gefressen ...)
   const T = D3.T;
