@@ -2091,22 +2091,36 @@ function kletterRaus(w, i) {
   if (!jagdZ) grubenZeugen(g, w);
 }
 
-function wechsleGrube(richtung) {
-  const n = KARTE.gruben.length;
-  const i = (spieler.inGrube + richtung + n) % n;
+// 🗺️ Schacht-Karte (wie in Among Us): Jeder Schacht ist mit den 3 nächsten verbunden
+const SCHACHT_VERBINDUNGEN = 3;
+function schachtNachbarn(i) {
+  const G = KARTE.gruben, g = G[i];
+  if (!g) return [];
+  if (!G.nachbarn) G.nachbarn = [];
+  return G.nachbarn[i] ||= G.map((h, j) => j).filter(j => j !== i).sort((a, b) => dist(g, G[a]) - dist(g, G[b])).slice(0, SCHACHT_VERBINDUNGEN);
+}
+function geheZuSchacht(i) {   // Durch den Tunnel zu einem verbundenen Schacht
+  if (spieler.inGrube == null || !schachtNachbarn(spieler.inGrube).includes(i)) return;
   spieler.inGrube = i;
   spieler.x = KARTE.gruben[i].x; spieler.y = KARTE.gruben[i].y;
   sound.klack();
   if (mp.rolle === 'gast') mpSende({ t: 'grubeWechsel', i });
+}
+function wechsleGrube(richtung) {   // ← → : der Reihe nach durch die verbundenen Schächte
+  const nb = schachtNachbarn(spieler.inGrube);
+  if (nb.length) geheZuSchacht(richtung > 0 ? nb[0] : nb[nb.length - 1]);   // → = nächster Schacht, ← = weitester
 }
 
 function grubenTaste(k) {
   if (k === 'arrowleft' || k === 'a') wechsleGrube(-1);
   else if (k === 'arrowright' || k === 'd') wechsleGrube(1);
   else if (k === 'e' || k === ' ') kletterRaus(spieler, spieler.inGrube);
+  else if (k >= '1' && k <= String(SCHACHT_VERBINDUNGEN)) { const nb = schachtNachbarn(spieler.inGrube); if (nb[+k - 1] != null) geheZuSchacht(nb[+k - 1]); }   // 🗺️ 1 2 3
 }
 
 function grubenKlick(p) {
+  const ziel = schachtZiele().find(z => Math.hypot(p.x - z.px, p.y - z.py) < 26);   // 🗺️ Auf einen Pfeil oder Punkt geklickt?
+  if (ziel) { geheZuSchacht(ziel.i); return; }
   if (imRechteck(p, GRUBE_LINKS)) wechsleGrube(-1);
   else if (imRechteck(p, GRUBE_RECHTS)) wechsleGrube(1);
   else if (imRechteck(p, GRUBE_RAUS)) kletterRaus(spieler, spieler.inGrube);
@@ -7024,7 +7038,8 @@ function zeichneHUD() {
   if (spieler.inGrube != null && zustand === 'spiel') {
     ctx.fillStyle = 'rgba(20,12,6,0.9)';
     rundesRechteck(W / 2 - 200, H - 190, 400, 40, 10); ctx.fill();
-    text(jagdZ || (spieler.rolle === 'maehneur' && !spielerIstWolf) ? `🕳️ In der Grube! Noch ${Math.max(0, Math.ceil((jagdZ ? JAGD_GRUBE_MAX : (E.maehneurZeit ?? MAEHNEUR_ZEIT)) - (zeit - (spieler.grubeStart ?? zeit))))} s · ← → andere Grube · E raus` : '🕳️ Du bist in der Grube! ← → oder E', W / 2, H - 170, 16, '#fff', 'center', false);
+    text(jagdZ || (spieler.rolle === 'maehneur' && !spielerIstWolf) ? `🕳️ In der Grube! Noch ${Math.max(0, Math.ceil((jagdZ ? JAGD_GRUBE_MAX : (E.maehneurZeit ?? MAEHNEUR_ZEIT)) - (zeit - (spieler.grubeStart ?? zeit))))} s · 1 2 3 / Pfeil klicken · E raus` : '🕳️ In der Grube! Pfeil klicken oder 1 2 3 · E raus', W / 2, H - 170, 16, '#fff', 'center', false);
+    zeichneSchachtKarte();
     zeichneKnopf(GRUBE_LINKS, '◀ Grube', '#c9a27a');
     zeichneKnopf(GRUBE_RAUS, '⬆ Raus', '#ffd166');
     zeichneKnopf(GRUBE_RECHTS, 'Grube ▶', '#c9a27a');
@@ -7115,6 +7130,52 @@ function zeichneAktionsKnoepfe() {
 }
 
 const GRUBE_LINKS = { x: W / 2 - 215, y: H - 140, w: 130, h: 44 };
+const SCHACHT_KARTE = { x: W - 250, y: H - 400, w: 230, h: 170 };   // 🗺️ Kleine Karte, rechts unten
+// 🗺️ Wohin kannst du? (px/py = wo man klicken kann: Pfeil-Spitze in 2D und Punkt auf der kleinen Karte)
+function schachtZiele() {
+  if (!spieler || spieler.inGrube == null) return [];
+  const K = SCHACHT_KARTE, sk = Math.min((K.w - 20) / WELT_B, (K.h - 34) / WELT_H), L = [];
+  schachtNachbarn(spieler.inGrube).forEach((i, n) => {
+    const g = KARTE.gruben[i], a = Math.atan2(g.y - spieler.y, g.x - spieler.x);
+    const k = { i, n, g, a, kx: K.x + 10 + g.x * sk, ky: K.y + 26 + g.y * sk };
+    if (!d3Aktiv()) L.push({ ...k, px: spieler.x - kamera.x + Math.cos(a) * 95, py: spieler.y - kamera.y + Math.sin(a) * 95 });
+    L.push({ ...k, px: k.kx, py: k.ky });
+  });
+  return L;
+}
+function zeichneSchachtKarte() {
+  const K = SCHACHT_KARTE, sk = Math.min((K.w - 20) / WELT_B, (K.h - 34) / WELT_H), G = KARTE.gruben, ich = G[spieler.inGrube];
+  const ziele = schachtZiele(), nah = ziele.find(z => Math.hypot(maus.x - z.px, maus.y - z.py) < 26);
+  // 2D: Pfeile um dich herum
+  if (!d3Aktiv()) for (const z of ziele) {
+    if (z.px === z.kx && z.py === z.ky) continue;
+    const sx = spieler.x - kamera.x, sy = spieler.y - kamera.y, an = nah && nah.i === z.i;
+    ctx.save(); ctx.translate(sx, sy); ctx.rotate(z.a);
+    ctx.fillStyle = an ? '#fff' : 'rgba(255,209,102,0.92)'; ctx.strokeStyle = '#3a2410'; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.moveTo(45, -9); ctx.lineTo(80, -9); ctx.lineTo(80, -20); ctx.lineTo(112, 0); ctx.lineTo(80, 20); ctx.lineTo(80, 9); ctx.lineTo(45, 9); ctx.closePath(); ctx.stroke(); ctx.fill();
+    ctx.restore();
+    ctx.fillStyle = '#3a2410'; ellipse(z.px, z.py, 12, 12); ctx.fill();
+    text(String(z.n + 1), z.px, z.py + 5, 15, '#ffd166', 'center', false);
+    text(naechsterOrt(z.g).name, sx + Math.cos(z.a) * 140, sy + Math.sin(z.a) * 140 + 5, 13, '#fff', 'center', true);
+  }
+  // Kleine Karte
+  ctx.fillStyle = 'rgba(15,12,30,0.88)'; rundesRechteck(K.x, K.y, K.w, K.h, 12); ctx.fill();
+  ctx.strokeStyle = '#ffd166'; ctx.lineWidth = 2; rundesRechteck(K.x, K.y, K.w, K.h, 12); ctx.stroke();
+  text('🗺️ Schacht-Karte', K.x + K.w / 2, K.y + 18, 14, '#ffd166', 'center', false);
+  const P = g => [K.x + 10 + g.x * sk, K.y + 26 + g.y * sk];
+  if (KARTE.waende) { ctx.fillStyle = 'rgba(160,170,200,0.35)'; for (const w of KARTE.waende) ctx.fillRect(K.x + 10 + w.x * sk, K.y + 26 + w.y * sk, Math.max(1, w.b * sk), Math.max(1, w.h * sk)); }
+  const [ix, iy] = P(ich);
+  ctx.setLineDash([5, 4]); ctx.strokeStyle = 'rgba(255,209,102,0.8)'; ctx.lineWidth = 2;
+  for (const z of ziele) if (z.px === z.kx) { ctx.beginPath(); ctx.moveTo(ix, iy); ctx.lineTo(z.kx, z.ky); ctx.stroke(); }
+  ctx.setLineDash([]);
+  G.forEach((g, j) => { const [x, y] = P(g); ctx.fillStyle = 'rgba(200,160,110,0.6)'; ellipse(x, y, 3, 3); ctx.fill(); });
+  for (const z of ziele) if (z.px === z.kx) {
+    const an = nah && nah.i === z.i;
+    ctx.fillStyle = an ? '#fff' : '#ffd166'; ellipse(z.kx, z.ky, 9, 9); ctx.fill();
+    text(String(z.n + 1), z.kx, z.ky + 4, 12, '#3a2410', 'center', false);
+  }
+  ctx.fillStyle = '#ff5a5a'; ellipse(ix, iy, 6 + Math.sin(zeit * 6) * 1.5, 6 + Math.sin(zeit * 6) * 1.5); ctx.fill();   // Du bist hier
+}
 const GRUBE_RAUS = { x: W / 2 - 65, y: H - 140, w: 130, h: 44 };
 const GRUBE_RECHTS = { x: W / 2 + 85, y: H - 140, w: 130, h: 44 };
 const ROLLE_KNOPF = { x: 14, y: H - 66, w: 300, h: 52 };
@@ -8783,7 +8844,7 @@ addEventListener('keydown', e => {
   else if (zustand === 'spiel' && !miniSpiel && k === 'q') { if (snsAn() && spielerIstWolf && spieler.lebt) snsQ(); else nutzeFaehigkeit(); }
   else if (zustand === 'spiel' && zielModus && k === 'escape') zielModus = false;
   else if (zustand === 'ende' && (k === 'enter' || k === ' ') && zeit - ende.seit > 1) neuesSpiel();
-  else if (zustand === 'spiel' && spieler.inGrube != null && ['arrowleft', 'a', 'arrowright', 'd', 'e', ' '].includes(k)) grubenTaste(k);
+  else if (zustand === 'spiel' && spieler.inGrube != null && ['arrowleft', 'a', 'arrowright', 'd', 'e', ' ', '1', '2', '3'].includes(k)) grubenTaste(k);
   else if (zustand === 'spiel' && miniSpiel) miniTaste(k);
   else if (zustand === 'spiel' && (k === 'e' || k === ' ')) aktion();
   else if (zustand === 'spiel' && k === 'r') aktionMitArt(spieler.rolle === 'geier' ? 'geier' : 'melden');   // 📢
