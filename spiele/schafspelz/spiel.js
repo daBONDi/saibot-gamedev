@@ -6490,6 +6490,24 @@ function zeichneWaende() {
   }
 }
 
+// 🕳️ Schächte an der Wand: Ist die Wand ÜBER dem Schacht, sieht man vorne an der Wand ein Gitter (bzw. in der Burg eine Geheimtür)
+function zeichneWandSchaechte() {
+  for (const g of KARTE.gruben) {
+    if (g.wand !== 'oben') continue;
+    const y = g.y - 28;   // Unterkante der Wand
+    if (KARTE.wandStil === 'burg') {
+      ctx.fillStyle = '#1a1410'; ctx.beginPath(); ctx.moveTo(g.x - 17, y); ctx.lineTo(g.x - 17, y - 16); ctx.arc(g.x, y - 16, 17, Math.PI, 0); ctx.lineTo(g.x + 17, y); ctx.fill();
+      ctx.strokeStyle = '#6b6b76'; ctx.lineWidth = 3; ctx.beginPath();
+      for (let dx = -10; dx <= 10; dx += 7) { ctx.moveTo(g.x + dx, y); ctx.lineTo(g.x + dx, y - 26 + Math.abs(dx) * 0.6); }
+      ctx.moveTo(g.x - 16, y - 12); ctx.lineTo(g.x + 16, y - 12); ctx.stroke();
+    } else {
+      ctx.fillStyle = '#9aa4b5'; ctx.fillRect(g.x - 32, y - 24, 64, 21);
+      ctx.fillStyle = '#0b0e16'; ctx.fillRect(g.x - 27, y - 21, 54, 15);
+      ctx.fillStyle = '#6b7484'; for (let k = 0; k < 3; k++) ctx.fillRect(g.x - 27, y - 19 + k * 5, 54, 2);
+    }
+  }
+}
+
 // ----- 🏰 Burg-Sachen -----
 function zeichneBurgMauern() {
   for (const w of KARTE.waende) {
@@ -6691,7 +6709,7 @@ function zeichneWelt() {
     ctx.fillStyle = '#8a8a8a';
     ellipse(g.x - 38, g.y + 6, 7, 5); ctx.fill(); ellipse(g.x + 36, g.y - 6, 6, 4); ctx.fill();
   }
-  if (KARTE.waende) zeichneWaende();
+  if (KARTE.waende) { zeichneWaende(); zeichneWandSchaechte(); }
   // Orte
   for (const o of ORTE) zeichneOrt(o);
   zeichneLaterneUndGatter();
@@ -8119,6 +8137,16 @@ function d3WeltBauen() {
       d3Teil(G, new T.BoxGeometry(b + 0.02, 0.1, t + 0.02), deckel, x, 3.2, z);
       d3Teil(G, new T.BoxGeometry(b + 0.04, 0.07, t + 0.04), leucht, x, 1.6, z);
     }
+  }
+  // 🕳️ Schächte an der Wand: Gitter (Raumschiff) bzw. Geheimtür mit Eisengitter (Burg) an der Wand
+  for (const gr of KARTE.gruben) {
+    if (!gr.wand) continue;
+    const s = gr.wand === 'oben' ? -1 : 1, burg = KARTE.wandStil === 'burg';
+    const [x, , z] = d3Pos(gr.x, gr.y + s * 28);
+    const b = burg ? 0.9 : 1.5, h = burg ? 1.1 : 0.5, y = h / 2 + (burg ? 0 : 0.2);
+    if (!burg) d3Teil(G, new T.BoxGeometry(b + 0.2, h + 0.2, 0.04), d3Mat('#9aa4b5'), x, y, z - s * 0.02);
+    d3Teil(G, new T.BoxGeometry(b, h, 0.05), d3Mat(burg ? '#1a1410' : '#0b0e16'), x, y, z - s * 0.04);
+    for (let k = -2; k <= 2; k++) d3Teil(G, burg ? new T.BoxGeometry(0.05, h, 0.06) : new T.BoxGeometry(b, 0.05, 0.06), d3Mat('#6b7484'), burg ? x + k * 0.17 : x, burg ? y : y + k * 0.09, z - s * 0.06);
   }
   // Bäume
   for (const d of deko) {

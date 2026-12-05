@@ -53,7 +53,7 @@ const KARTEN = [
     treffpunkt: { x: 900, y: 680 },
     laterne: { x: 160, y: 690 },
     gatter: { x: 1690, y: 690 },
-    gruben: [{ x: 600, y: 470 }, { x: 1220, y: 470 }, { x: 1220, y: 900 }, { x: 600, y: 900 }],
+    gruben: [{ x: 600, y: 470 }, { x: 1220, y: 470 }, { x: 1220, y: 900 }, { x: 600, y: 900 }, { x: 340, y: 690 }, { x: 1470, y: 690 }],
     orte: [
       { name: 'Stall',        bei: 'beim Stall',          x: 320,  y: 300,  aufgabe: 'Kuh melken',      labelY: -225, spiel: 'melken',    bild: 'stall' },
       { name: 'Mühle',        bei: 'bei der Mühle',       x: 900,  y: 300,  aufgabe: 'Korn mahlen',     labelY: -265, spiel: 'kurbel', bild: 'muehle', beweis: true },
@@ -69,7 +69,7 @@ const KARTEN = [
     treffpunkt: { x: 880, y: 650 },
     laterne: { x: 560, y: 420 },
     gatter: { x: 1690, y: 640 },
-    gruben: [{ x: 230, y: 300 }, { x: 1230, y: 560 }, { x: 1650, y: 1180 }, { x: 720, y: 900 }],
+    gruben: [{ x: 230, y: 300 }, { x: 1230, y: 560 }, { x: 1650, y: 1180 }, { x: 720, y: 900 }, { x: 1180, y: 250 }, { x: 170, y: 1180 }],
     orte: [
       { name: 'Futterkrippe',      bei: 'bei der Futterkrippe',   x: 300,  y: 640,  aufgabe: 'Futter auftauen',      labelY: -175, spiel: 'auftauen',    bild: 'krippe' },
       { balken: 'Mehl 🌾', name: 'Windrad',           bei: 'beim Windrad',           x: 900,  y: 290,  aufgabe: 'Korn mahlen',          labelY: -265, spiel: 'kurbel', bild: 'muehle', beweis: true },
@@ -85,7 +85,7 @@ const KARTEN = [
     treffpunkt: { x: 900, y: 660 },
     laterne: { x: 1560, y: 640 },
     gatter: { x: 220, y: 660 },
-    gruben: [{ x: 600, y: 480 }, { x: 1230, y: 470 }, { x: 1230, y: 880 }, { x: 600, y: 880 }],
+    gruben: [{ x: 600, y: 480 }, { x: 1230, y: 470 }, { x: 1230, y: 880 }, { x: 600, y: 880 }, { x: 420, y: 700 }, { x: 1380, y: 640 }],
     orte: [
       { name: 'Fischerhütte', bei: 'bei der Fischerhütte', x: 320,  y: 300,  aufgabe: 'Krebse verscheuchen', labelY: -225, spiel: 'krebse',    bild: 'stall', farben: ['#3a8fb7', '#1f5f7a'] },
       { name: 'Brunnen',      bei: 'beim Brunnen',         x: 900,  y: 300,  aufgabe: 'Eimer hochziehen', labelY: -205, spiel: 'seil',  bild: 'brunnen' },
@@ -101,8 +101,14 @@ const KARTEN = [
     treffpunkt: { x: 900, y: 660 },
     laterne: { x: 1560, y: 660 },
     gatter: { x: 240, y: 660 },
-    // Lüftungsschächte: in den Ecken der vier äußeren Räume
-    gruben: [{ x: 470, y: 400 }, { x: 1330, y: 400 }, { x: 1330, y: 1200 }, { x: 470, y: 1200 }],
+    // Lüftungsschächte: alle direkt an den Wänden (wand: 'oben' = die Wand ist darüber, 'unten' = die Wand ist darunter)
+    gruben: [
+      { x: 120, y: 442, wand: 'unten' }, { x: 760, y: 442, wand: 'unten' }, { x: 1680, y: 442, wand: 'unten' },   // obere Räume
+      { x: 620, y: 258, wand: 'oben' },                                                                           // Seitengang oben
+      { x: 600, y: 588, wand: 'oben' }, { x: 1200, y: 588, wand: 'oben' },                                       // Hauptgang
+      { x: 130, y: 908, wand: 'oben' }, { x: 1000, y: 908, wand: 'oben' }, { x: 1680, y: 908, wand: 'oben' },     // untere Räume
+      { x: 1180, y: 1028, wand: 'oben' },                                                                         // Seitengang unten
+    ],
     // 🧱 Oben 3 Räume, unten 3 Räume, in der Mitte der Hauptgang mit der Glocke.
     // Jeder Raum hat eine Tür zum Hauptgang und kleine Seitengänge zum Nachbarraum.
     waende: [
@@ -142,7 +148,7 @@ const KARTEN = [
     laterne: { x: 1560, y: 670 },
     gatter: { x: 230, y: 670 },
     // 🕳️ Hier sind die Gruben dunkle Höhlen im Fels
-    gruben: [{ x: 610, y: 480 }, { x: 1210, y: 470 }, { x: 1220, y: 890 }, { x: 590, y: 900 }],
+    gruben: [{ x: 610, y: 480 }, { x: 1210, y: 470 }, { x: 1220, y: 890 }, { x: 590, y: 900 }, { x: 420, y: 690 }, { x: 1380, y: 690 }],
     woerter: [['Gruben', 'Höhlen'], ['Grube', 'Höhle'], ['Der Hof ist sicher', 'Die Insel ist sicher'], ['vom Hof gejagt', 'in die Lava geworfen']],
     orte: [
       { name: 'Bananenhütte', bei: 'bei der Bananenhütte',  x: 320,  y: 300,  aufgabe: 'Bananen fangen',    labelY: -225, spiel: 'fangen',    bild: 'stall', farben: ['#b07a3a', '#6b8e23'] },
@@ -167,8 +173,13 @@ const KARTEN = [
       { x: 0, y: 0, b: 815, h: 615, f: '#a8936a' },        // Stall (Stroh)
       { x: 1260, y: 140, b: 180, h: 475, f: '#9c2a35' },   // Roter Teppich im Thronsaal
     ],
-    // 🕳️ Geheimgänge mit Falltüren (der Reihe nach verbunden)
-    gruben: [{ x: 650, y: 520 }, { x: 1180, y: 520 }, { x: 2560, y: 190 }, { x: 2560, y: 1210 }, { x: 1660, y: 1560 }, { x: 160, y: 1520 }],
+    // 🕳️ Geheimgänge: Geheimtüren unten an den Burgmauern (wand: 'oben' = Mauer darüber, 'unten' = Mauer darunter)
+    gruben: [
+      { x: 200, y: 587, wand: 'unten' }, { x: 1580, y: 587, wand: 'unten' }, { x: 2000, y: 587, wand: 'unten' },      // obere Reihe
+      { x: 650, y: 713, wand: 'oben' }, { x: 1100, y: 713, wand: 'oben' }, { x: 2550, y: 713, wand: 'oben' },         // mittlere Reihe
+      { x: 150, y: 1413, wand: 'oben' }, { x: 1100, y: 1413, wand: 'oben' }, { x: 2550, y: 1413, wand: 'oben' },      // untere Reihe
+      { x: 1700, y: 1287, wand: 'unten' },                                                                          // Burghof unten rechts
+    ],
     waende: [
       ...mauerMitToren(true, 815, 70, 0, 2000, [[240, 410], [900, 1080], [1600, 1770]]),     // Mauer links
       ...mauerMitToren(true, 1815, 70, 0, 2000, [[380, 550], [880, 1060], [1500, 1670]]),    // Mauer rechts
