@@ -120,6 +120,8 @@ const GEBAEUDE_ARTEN = {
   katzenkorb: { name: 'Katzenkorb', emoji: '🐈', preis: 200, r: 0.8, haustier: 'katze' },
   pferdestall: { name: 'Pferdestall', emoji: '🏇', preis: 12000, r: 5.2 },
   flugplatz: { name: 'Flugplatz', emoji: '🛫', preis: 30000, r: 12 },
+  melkstand: { name: 'Melkstand', emoji: '🥛', preis: 9000, r: 3.6 },
+  molkerei: { name: 'Molkerei', emoji: '🧀', preis: 20000, r: 5.8 },
 };
 // 🐝 Bienen: So viel Honig (kg) macht ein Bienenstock pro Minute – doppelt so viel mit Obstbäumen oder Blumen in der Nähe!
 const HONIG_PRO_MIN = 0.5;
@@ -193,6 +195,9 @@ const PRODUKTE = {
   eier: { name: 'Eier', emoji: '🥚', einheit: 'Stück', preis: 2 },
   trueffel: { name: 'Trüffel', emoji: '🍄', einheit: 'Stück', preis: 60 },
   honig: { name: 'Honig', emoji: '🍯', einheit: 'kg', preis: 10 },
+  butter: { name: 'Butter', emoji: '🧈', einheit: 'kg', preis: 15 },
+  joghurt: { name: 'Joghurt', emoji: '🥣', einheit: 'Becher', preis: 1.6 },
+  kaese: { name: 'Käse', emoji: '🧀', einheit: 'kg', preis: 35 },
 };
 for (const [k, G] of Object.entries(GEMUESE)) PRODUKTE[k] = { name: G.name, emoji: G.emoji, einheit: G.einheit, preis: G.preis };
 // Obstbäume: zeit = Sekunden bis die Früchte reif sind, menge = so viel pflückst du, preis = so viel bringt 1 kg im Dorfladen
@@ -586,6 +591,7 @@ for (let i = 0; i < 90; i++) {   // Ein Wald-Ring rundherum
 }
 for (const [x, z] of [[8, 30], [12, 38], [-10, 18], [40, 40], [-15, 5], [75, 0], [80, 35], [-80, 0]]) baumOrte.push([x, z]);
 for (const [x, z, r] of DORF_HAEUSER) baumOrte.push([x + 4.5, z + (r ? 9 : -9)]);   // Ein Baum im Garten hinter jedem Haus
+for (let k = baumOrte.length - 1; k >= 0; k--) { const [x, z] = baumOrte[k]; if (x < -5 && x > -142 && z > -3 && z < 16) baumOrte.splice(k, 1); }   // 🚂 Da fährt der Güterzug
 const stammGeo = new THREE.CylinderGeometry(0.35, 0.5, 3); stammGeo.translate(0, 1.5, 0);
 const kroneGeo = mergeGeometries([   // Eine Krone aus 4 Kugeln sieht viel echter aus als eine einzige
   new THREE.IcosahedronGeometry(2.0, 1).translate(0, 4.2, 0),
@@ -1101,7 +1107,7 @@ function stadtUpdate(dt) {
   }
 }
 // ⭐ Angebot des Tages: Jeden Tag will der Großmarkt etwas anderes ganz dringend – und zahlt das Doppelte!
-const ANGEBOT_LISTE = ['honig', 'milch', 'eier', 'wolle', 'apfel', 'birne', 'kirsche', 'salat', 'karotte', 'gurke', 'tomate', 'erdbeere', 'kuerbis', 'trueffel'];
+const ANGEBOT_LISTE = ['honig', 'milch', 'kaese', 'butter', 'joghurt', 'eier', 'wolle', 'apfel', 'birne', 'kirsche', 'salat', 'karotte', 'gurke', 'tomate', 'erdbeere', 'kuerbis', 'trueffel'];
 const angebotHeute = () => ANGEBOT_LISTE[(tagNr * 5 + 3) % ANGEBOT_LISTE.length];
 function angebotNeu() { const P = PRODUKTE[angebotHeute()]; filialeSchild.userData.malen(`⭐ Heute: ${P.emoji} ${P.name} ×2`, '#ffd166'); }
 const beiDerFiliale = () => Math.hypot(wo().x - FILIALE.x, wo().z - FILIALE.z) < FILIALE.r;
@@ -2926,6 +2932,29 @@ function baueGebaeudeMesh(art) {
     const sack = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.15, 2, 10, 1, true), mat(0xff6a1e, { side: THREE.DoubleSide }));   // Windsack (orange)
     sack.rotation.z = Math.PI / 2 - 0.25; sack.position.set(-6, 5.8, -20); g.add(sack);
     const sch = schild('🛫 Flugplatz · T = Sprit + Dünger', '#ffd166', 7); sch.position.set(13, 6.8, 11); g.add(sch);
+  } else if (art === 'melkstand') {   // 🥛 Melkstand: offener Unterstand mit Melkplatz, Eimer und Milchkanne
+    const holz = new THREE.MeshStandardMaterial({ map: bretterTextur('#b07a48'), roughness: 0.95 });
+    kasten(g, 0, 0.05, 0, 6.4, 0.1, 5, mat(0xbab6ae, { roughness: 1 }), false);              // Betonboden
+    for (const [x, z] of [[-3, -2.3], [3, -2.3], [-3, 2.3], [3, 2.3]]) kasten(g, x, 1.6, z, 0.25, 3.2, 0.25, holz);   // Pfosten
+    kasten(g, 0, 1.5, -2.35, 6.2, 3, 0.15, holz);                                              // Rückwand
+    const d = kasten(g, 0, 3.4, 0, 7, 0.18, 5.8, dachMats[0]); d.rotation.x = 0.1;           // Dach
+    for (const s of [-1, 1]) kasten(g, 0, 0.9, s * 0.9, 5, 0.1, 0.1, 0x8a8a90);               // Gitter, an dem die Kuh steht
+    kasten(g, 2.4, 0.3, -1.5, 1.2, 0.6, 0.6, 0x4a3018);                                       // Futterkrippe
+    const eimer = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.2, 0.4, 14), mat(0xc0c4ca, { metalness: 0.6, roughness: 0.3 })); eimer.position.set(-0.5, 0.3, 1.4); g.add(eimer);
+    kasten(g, -0.5, 0.48, 1.4, 0.4, 0.02, 0.4, 0xffffff, false);                              // Milch im Eimer
+    const hocker = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 0.08, 10), mat(0x7a5230)); hocker.position.set(-1.1, 0.45, 1.5); g.add(hocker);
+    for (const k of [0, 1]) { const kanne = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.32, 0.9, 14), mat(0xd6d9de, { metalness: 0.6, roughness: 0.3 })); kanne.position.set(-2.4 + k * 0.7, 0.45, -1.6); kanne.castShadow = true; g.add(kanne); }
+  } else if (art === 'molkerei') {   // 🧀 Molkerei: weißes Gebäude mit Milchtank, Schornstein und Käse-Schild
+    const putz = mat(0xf2efe8, { roughness: 0.95 });
+    kasten(g, -0.8, 2.2, 0, 8.4, 4.4, 7, putz);
+    for (const s of [-1, 1]) { const d = kasten(g, -0.8, 5.1, s * 1.95, 9, 0.2, 4.4, dachMats[2]); d.rotation.x = s * 0.5; }
+    kasten(g, -0.8, 1.4, 3.52, 2.6, 2.8, 0.06, 0x3a6a9a);                                    // Großes Tor
+    for (const fx of [-3.6, 2]) kasten(g, fx, 2.6, 3.52, 1.4, 1.1, 0.05, 0x9cc8e8, false);  // Fenster
+    const tank = new THREE.Mesh(new THREE.CylinderGeometry(1.2, 1.2, 5, 18), mat(0xd6d9de, { metalness: 0.7, roughness: 0.25 })); tank.position.set(4.3, 2.6, -1); tank.castShadow = true; g.add(tank);
+    const kopf = new THREE.Mesh(new THREE.SphereGeometry(1.2, 18, 8, 0, Math.PI * 2, 0, Math.PI / 2), tank.material); kopf.position.set(4.3, 5.1, -1); g.add(kopf);
+    kasten(g, 3.3, 3.4, -1, 1.2, 0.2, 0.2, 0x9a9ea5);                                          // Rohr zum Haus
+    const schlot = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.4, 3, 12), mat(0x8a5a4a)); schlot.position.set(2.4, 6, -1.5); schlot.castShadow = true; g.add(schlot);
+    const kaese = new THREE.Mesh(new THREE.CylinderGeometry(0.7, 0.7, 0.5, 20, 1, false, 0, Math.PI * 1.6), mat(0xf2c94c)); kaese.rotation.x = Math.PI / 2; kaese.position.set(-0.8, 3.6, 3.6); g.add(kaese);   // Käse-Schild über dem Tor
   } else if (art === 'pferdestall') {   // 🏇 Pferdestall: drei Boxen mit halben Türen, Satteldach, Heu und Wassertrog
     const wand = new THREE.MeshStandardMaterial({ map: bretterTextur('#8a5a32'), roughness: 0.95 }), dunkel = mat(0x4a3018), rot = mat(0xa8322a);
     kasten(g, 0, 1.5, -2.6, 9.6, 3, 0.25, wand);                                    // Rückwand
@@ -3082,6 +3111,8 @@ function gebaeudeHinzu(art, x, z, rot, inhalt = 0, daten = null) {
   if (art === 'garage3') garageEinrichten(b);
   if (art === 'flugplatz') { b.h.r = -100; for (let d = -32; d <= 32; d += 8) grasWeg(x + Math.sin(rot) * d, z + Math.cos(rot) * d, 5.5); }   // Auf der Piste stößt man nirgends an
   if (art === 'bienenstock') bienenEinrichten(b);
+  if (art === 'melkstand') melkstandEinrichten(b);
+  if (art === 'molkerei') molkereiEinrichten(b);
   if (GEBAEUDE_ARTEN[art].haustier) { b.h.r = 0.5; b.tier = haustierNeu(GEBAEUDE_ARTEN[art].haustier, x, z, rot, null); b.extra.push(b.tier.g, b.tier.schild); }
   if (art === 'werkbank') { b.werkbank = true; b.schild = schild('🛠️ Werkbank · P', '#ffd166', 5); b.schild.position.set(x, 2.9, z); scene.add(b.schild); b.extra.push(b.schild); }
   if (art === 'teich' || art === 'gewaechshaus') grasWeg(x, z, GEBAEUDE_ARTEN[art].r + 0.3);
@@ -4142,6 +4173,7 @@ function gebDaten(b) {
   if (b.teich) return { t: Math.round(b.teich.fische * 100) / 100 };
   if (b.wald) return { wa: b.wald.w.map(w => Math.round(w * 100) / 100) };
   if (b.biene) return { hn: Math.round(b.biene.lager * 10) / 10 };
+  if (b.mo) return { mo: [b.mo.art, Math.round(b.mo.t * 10) / 10, b.mo.lager.butter, b.mo.lager.joghurt, b.mo.lager.kaese] };
   if (b.silo) return b.silo.roh > 0 ? { roh: Math.round(b.silo.roh) } : null;
   if (b.fs) { const F = b.fs; return { fs: [Math.round(F.inhalt), Math.round(F.fest * 1000) / 1000, F.zu ? 1 : 0, Math.round(F.gaer * 1000) / 1000, F.fertig ? 1 : 0] }; }
   return null;
@@ -4161,6 +4193,7 @@ function gebDatenSetzen(b, d) {
   if (b.teich) { b.teich.fische = d.t ?? TEICH_FISCHE_MAX; teichSchild(b); }
   if (b.silo && typeof d.roh === 'number') { b.silo.roh = Math.min(d.roh, b.silo.inhalt); b.silo.rohBasis = b.silo.roh; siloSchild(b.silo); }
   if (b.biene && typeof d.hn === 'number') { b.biene.lager = d.hn; bienenSchild(b); }
+  if (b.mo && Array.isArray(d.mo)) { const M = b.mo; M.art = MOLKEREI_REZEPTE[d.mo[0]] ? d.mo[0] : null; M.t = Number(d.mo[1]) || 0; M.lager = { butter: d.mo[2] || 0, joghurt: d.mo[3] || 0, kaese: d.mo[4] || 0 }; molkereiSchild(b); }
   if (b.fs && Array.isArray(d.fs)) { const F = b.fs; F.inhalt = d.fs[0] || 0; F.fest = d.fs[1] || 0; F.zu = !!d.fs[2]; F.gaer = d.fs[3] || 0; F.fertig = !!d.fs[4]; fahrsiloMalen(b); }
   if (b.wald && Array.isArray(d.wa)) { d.wa.forEach((w, k) => { if (k < b.wald.w.length) b.wald.w[k] = w; }); waldPlotMalen(b); }
 }
@@ -4186,7 +4219,7 @@ function nahesHofGebaeude() {
   const p = wo();
   let bestes = null, bestD = Infinity;
   for (const b of gebaute) {
-    if (!b.gh && !b.geh && !b.obst && !b.teich && !b.werkbank && !b.fs && !b.biene) continue;
+    if (!b.gh && !b.geh && !b.obst && !b.teich && !b.werkbank && !b.fs && !b.biene && !b.melk && !b.mo) continue;
     const d = Math.hypot(p.x - b.x, p.z - b.z) - GEBAEUDE_ARTEN[b.art].r;
     if (d < 3.5 && d < bestD) { bestD = d; bestes = b; }
   }
@@ -4209,20 +4242,22 @@ function knopf(eltern, text, geht, aktion) {
 }
 function panelStatus() {   // Der Text oben im Menü (wird ständig neu geschrieben)
   const b = panelGeb;
+  if (b.mo) return molkereiStatus(b);
   if (b.gh) { const G = GEMUESE[b.gh.art]; return G ? (b.gh.w >= 1 ? `${G.emoji} ${G.name} sind reif!` : `${G.emoji} ${G.name} wachsen: ${Math.floor(b.gh.w * 100)} %`) : 'Das Gewächshaus ist leer. Was willst du anbauen?'; }
   const geh = b.geh, T = TIERE[geh.tier], P = PRODUKTE[T.produkt];
   const babys = babyZahl(geh), gross = geh.tiere.length - babys;
   const zucht = geh.zuchtAus ? '🍼 Nachwuchs: aus' : geh.tiere.length >= T.max ? '🍼 Gehege voll – kein Platz für Babys' : gross < 2 ? `🍼 Für Babys brauchst du 2 erwachsene ${T.name}` : geh.futter <= 0 ? '🍼 Ohne Futter keine Babys' : `🍼 Nächstes ${T.baby}: ${Math.floor(geh.zucht / T.zucht * 100)} %`;
   return `${T.emoji} ${gross} ${T.name}${babys ? ` + ${T.babyEmoji} ${babys} ${T.baby}` : ''} (Platz für ${T.max}) · ${zucht} · 🌾 Futter: ${kg(geh.futter)} · ${P.emoji} ${P.name}: ${Math.floor(geh.lager)} ${P.einheit}${geh.salz > 0 ? ` · 🧂 Salz-Boost ×2 noch ${minSek(geh.salz)}` : ''}${geh.futter <= 0 && geh.tiere.length ? ' · ⚠️ Die Tiere haben Hunger!' : ''}`;
 }
-const panelZustandJetzt = b => b.gh ? `${b.gh.art}-${b.gh.w >= 1}` : `${b.geh.tiere.length}-${b.geh.zuchtAus}-${Math.floor(b.geh.lager) > 0}-${Math.round(b.geh.futter / 50)}-${money}-${salzsteine}`;
+const panelZustandJetzt = b => b.mo ? molkereiZustand(b) : b.gh ? `${b.gh.art}-${b.gh.w >= 1}` : `${b.geh.tiere.length}-${b.geh.zuchtAus}-${Math.floor(b.geh.lager) > 0}-${Math.round(b.geh.futter / 50)}-${money}-${salzsteine}`;
 function panelMalen() {
   const b = panelGeb, A = GEBAEUDE_ARTEN[b.art], box = $('hofpanelInhalt');
   $('hofpanelTitel').textContent = `${A.emoji} ${A.name}`;
   box.innerHTML = '';
   const st = document.createElement('div'); st.id = 'panelStatus'; st.style.marginBottom = '8px'; st.textContent = panelStatus(); box.appendChild(st);
   panelZustand = panelZustandJetzt(b);
-  if (b.gh) {
+  if (b.mo) molkereiPanel(b, box);
+  else if (b.gh) {
     const G = GEMUESE[b.gh.art];
     if (!G) {
       for (const [art, S] of Object.entries(GEMUESE)) {
@@ -4264,9 +4299,11 @@ function ghErnten(b) {
   const G = GEMUESE[b.gh.art];
   if (!G || b.gh.w < 1) return;
   vorrat[b.gh.art] = (vorrat[b.gh.art] || 0) + G.menge;
+  const riese = b.gh.art === 'kuerbis' ? Math.round(20 + 60 * Math.random() ** 3) : 0;   // 🎃 Der schwerste Kürbis der Ernte
   b.gh.art = null; b.gh.w = 0;
   ghMalen(b); gebSenden(b);
-  meldung(`🧺 ${G.menge} ${G.einheit} ${G.name} geerntet! Verkaufen im Dorfladen 🛒 (V).`, 3.5);
+  meldung(`🧺 ${G.menge} ${G.einheit} ${G.name} geerntet!${riese ? ` Der größte wiegt ${riese} kg! 🎃` : ''} Verkaufen im Dorfladen 🛒 (V).`, 3.5);
+  if (riese) festZaehlen('kuerbis', riese);
   sound.korn(); speichern(); panelMalen();
 }
 function tierKaufen(b) {
@@ -4281,6 +4318,7 @@ function einsammeln(b) {
   const T = TIERE[b.geh.tier], P = PRODUKTE[T.produkt], m = Math.floor(b.geh.lager);
   if (m < 1) return;
   vorrat[T.produkt] = (vorrat[T.produkt] || 0) + m; b.geh.lager -= m;
+  if (T.produkt === 'milch') festZaehlen('milch', m);
   gebSenden(b); gehegeSchild(b);
   meldung(`🧺 ${m} ${P.einheit} ${P.name} eingesammelt! Verkaufen im Dorfladen 🛒 (V).`, 3.5);
   sound.holz(); speichern(); panelMalen();
@@ -4322,6 +4360,9 @@ function futterAbladen(b) {   // Korn vom Fahrzeug als Futter in den Trog
 function hofHinweis() {   // Hinweis unten in der Mitte beim Dorfladen, Gewächshaus und Gehege
   if (inHaus(wo().x, wo().z) && !aktiv && Math.hypot(player.position.x - HAUS.bett.x, player.position.z - HAUS.bett.z) < 2.6) return `🛏️ Z = Schlafen (bis morgen ${AUFSTEH_ZEIT}:00 Uhr)`;
   if (beiDerMine()) return saegeAn ? '⛏️ Pack erst die Motorsäge weg (Q)!' : `⛏️ Salzmine: X oder Maus halten = Salzstein abbauen (${salzsteine} von ${SALZ_MAX}${hackt ? ` · ${Math.round(hackFort * 100)} %` : ''})`;
+  if (zugBeladbar()) return `🚂 L = ${gutText(aktiv)} in den Güterzug laden`;
+  if (beimBahnhof() && !nahesHofGebaeude()) return zug.phase === 'bahnhof' ? `🚂 Bahnhof: P = Zug-Menü (im Zug: ${kg(zugInhalt())})` : '🚂 Der Güterzug ist unterwegs …';
+  if (beimFestplatz()) return '🏆 Festplatz: P = Dorffest ansehen';
   if (beimDorfladen()) return `🛒 Dorfladen: V = alles verkaufen (${vorratText(true)} = ${euro(vorratWert())})`;
   if (beiDerFiliale()) { const P = PRODUKTE[angebotHeute()]; return `🏬 Großmarkt: V = verkaufen (${euro(filialeWert())}${aktiv && ['korn', 'silage'].includes(gutVon(aktiv)) ? ` + ${gutText(aktiv)}` : ''}) · 30 % mehr als im Dorf! · ⭐ Heute ${P.emoji} ${P.name} ×2`; }
   { const t = naechstesHaustier(); if (t) return `${t.hund ? '🐕' : '🐈'} P = ${t.name} streicheln 💕`; }
@@ -4334,6 +4375,8 @@ function hofHinweis() {   // Hinweis unten in der Mitte beim Dorfladen, Gewächs
   if (b.obst) { const O = OBST[b.art]; return b.obst.w >= 1 ? `${O.emoji} P = ${O.menge} kg ${O.name} pflücken` : `${O.emoji} ${GEBAEUDE_ARTEN[b.art].name}: ${b.obst.w < 0.25 ? 'blüht' : 'Früchte wachsen'} (${Math.floor(b.obst.w * 100)} %)`; }
   if (aktiv && b.geh) return kornDrin(aktiv) > 0 ? (gutVon(aktiv) === 'stroh' ? '🟨 L = Stroh als Einstreu verteilen (die Tiere geben 30 % mehr!)' : `${GUETER[gutVon(aktiv)].emoji} L = ${GUETER[gutVon(aktiv)].name} als Futter abladen (${kg(kornDrin(aktiv))})`) : '';
   if (b.fs) return fahrsiloHinweis(b);
+  if (b.melk) return aktiv ? '🥛 Steig aus (E), dann P = melken' : '🥛 Melkstand: P = Kühe selbst melken (50 % mehr Milch!)';
+  if (b.mo) return panelGeb ? '' : `🧀 Molkerei: P = Menü (${Math.floor(vorrat.milch || 0)} L Milch im Vorrat)`;
   if (b.biene) return jahreszeit().honig <= 0 ? `🐝 Die Bienen halten Winterruhe 💤 (${Math.floor(b.biene.lager)} kg Honig drin)` : `🐝 Bienenstock: ${b.biene.lager >= 1 ? 'P = Honig ernten' : 'Die Bienen sammeln Honig …'} (${b.biene.lager.toFixed(1).replace('.', ',')} kg · ${bluetenNah(b) ? '🌸 Blüten in der Nähe: doppelt so schnell!' : 'Tipp: Obstbäume in der Nähe = doppelt so viel Honig'})`;
   return panelGeb ? '' : `${GEBAEUDE_ARTEN[b.art].emoji} P = ${GEBAEUDE_ARTEN[b.art].name}-Menü öffnen`;
 }
@@ -4600,7 +4643,7 @@ function bearbeite(fz, x, z) {
   if (i < 0 || j < 0 || i >= f.nx || j >= f.nz) return;
   const c = f.zellen[j * f.nx + i];
   if (fz.werkzeug === 'pflug') {
-    if (c.z === 'wiese' || c.z === 'stoppeln') { c.z = 'gepfluegt'; c.w = 0; delete c.stroh; malBoden(f, i, j); mpZelle(f, i, j); if (Math.random() < 0.5) staub(x, z, 0x6b4a2b); }
+    if (c.z === 'wiese' || c.z === 'stoppeln') { if (fz === aktiv) festZaehlen('pfluegen', 1); c.z = 'gepfluegt'; c.w = 0; delete c.stroh; malBoden(f, i, j); mpZelle(f, i, j); if (Math.random() < 0.5) staub(x, z, 0x6b4a2b); }
     else if (c.z === 'gesaet') meldungSelten('🌾 Hier wächst schon was! Erst ernten (Taste 3), dann pflügen.');
   } else if (fz.werkzeug === 'saat') {
     if (c.z === 'gepfluegt') {
@@ -4642,7 +4685,7 @@ function bearbeite(fz, x, z) {
       else { meldungSelten(fz.typ.art === 'drescher' ? '🚛 Der Korntank ist voll! Lade mit O in einen Anhänger über – oder ab zum Silo (L)!' : `🚛 Alles voll! Ab zum Landhandel 🏪 (V)${F.gut === 'korn' ? ' oder zum Silo 🛢️ (L)' : ''}.`); return; }
     }
     const nassErnte = istNass() && fz.werkzeug === 'ernte';   // 🌧️ Nasses Korn bringt weniger
-    kornDazu(fz, Math.round(F.ertrag * (nassErnte ? NASS_ERNTE : 1)), F.gut); c.z = 'stoppeln'; c.w = 0; delete c.a;
+    kornDazu(fz, Math.round(F.ertrag * (nassErnte ? NASS_ERNTE : 1)), F.gut); if (fz === aktiv) festZaehlen('ernte', Math.round(F.ertrag * (nassErnte ? NASS_ERNTE : 1))); c.z = 'stoppeln'; c.w = 0; delete c.a;
     if (nassErnte && fz === aktiv) meldungSelten(`💧 Nasse Ernte! Bei ${wetterJetzt().name} bringt ${F.name} nur ${Math.round(NASS_ERNTE * 100)} % – warte lieber auf Sonne ☀️`);
     if (F.stroh) c.stroh = true;
     malBoden(f, i, j); mpZelle(f, i, j); staub(x, z, fz.werkzeug === 'roder' ? 0x6b4a2b : GUETER[F.gut].farbe);
@@ -4851,7 +4894,8 @@ function einlagern() {   // Korn vom Fahrzeug ins Silo
   if (holzAnh(aktiv) && !nahesSilo()) { holzKran(); return; }   // Mit Holzanhänger: Kran lädt Holz auf
   if (naheBallen(aktiv).length && !nahesSilo() && (!gutVon(aktiv) || gutVon(aktiv) === 'stroh') && kornPlatz(aktiv) - kornDrin(aktiv) >= BALLEN_KG) { ballenAufladen(); return; }   // Strohballen
   { const b = nahesHofGebaeude(); if (b && b.geh && !nahesSilo()) { futterAbladen(b); return; } }   // Beim Gehege: Korn als Futter
-  { const b = nahesFahrsilo(); if (b && !nahesSilo()) { fahrsiloAbladen(b); return; } }        // Beim Silagesilo: Häckselgut abladen
+  { const b = nahesFahrsilo(); if (b && !nahesSilo()) { fahrsiloAbladen(b); return; } }
+  if (zugBeladbar()) { zugBeladen(); return; }   // 🚂 Neben dem Güterzug: in die Waggons        // Beim Silagesilo: Häckselgut abladen
   if (brauchtFahrzeug('Korn einzulagern')) return;
   const s = nahesSilo();
   if (!s) { meldung('🛢️ Fahr näher an ein Silo!'); sound.nein(); return; }
@@ -5524,6 +5568,7 @@ document.addEventListener('keydown', e => {
   keys[k] = true;
   if ([' ', 'arrowup', 'arrowdown', 'tab'].includes(k)) e.preventDefault();
   if (e.repeat) return;   // Gedrückt halten soll nicht ständig ein- und aussteigen
+  if (melk) { e.preventDefault(); melkTaste(k); return; }   // 🥛 Beim Melken zählen nur links/rechts
   if (!aktiv && !mitfahrt && k.length === 1) {   // 🤫 Geheimwort: zu Fuß TANZ tippen
     geheimPuffer = (geheimPuffer + k).slice(-8);
     if (geheimPuffer.endsWith('tanz')) { geheimPuffer = ''; meldung('🤫 Geheimes Emote-Menü!', 2); sound.kaufen(); emoteMenuZeigen(true); return; }
@@ -5565,12 +5610,14 @@ document.addEventListener('keydown', e => {
   if (k === 'i') anleitungZu(!$('help').classList.contains('zu'));
   if (k === 'p' && werkbankOffen) werkbankZeigen(false);
   else if (k === 'p' && naechstesHaustier()) streicheln(naechstesHaustier());
-  else if (k === 'p') { const nb = nahesHofGebaeude(); if (nb && nb.werkbank) { if (aktiv) { meldung('🛠️ Steig erst aus (E)!'); sound.nein(); } else werkbankZeigen(true); } else if (nb && nb.obst) obstPfluecken(nb); else if (nb && nb.teich) angeln(nb); else if (nb && nb.fs) fahrsiloP(nb); else if (nb && nb.biene) honigErnten(nb); else if (panelGeb) panelZeigen(null); else { const b = nb; if (b) panelZeigen(b); else { meldung('🪴 Geh zu einem Gewächshaus, Tiergehege oder deiner Werkbank! (Bauen im Baumodus: B)'); sound.nein(); } } }
+  else if (k === 'p' && beimBahnhof() && !nahesHofGebaeude()) zugPanelZeigen(zugPanel.style.display !== 'block');
+  else if (k === 'p' && beimFestplatz() && !nahesHofGebaeude()) festZeigen($('festpanel').style.display !== 'block');
+  else if (k === 'p') { const nb = nahesHofGebaeude(); if (nb && nb.melk) melkenStart(nb); else if (nb && nb.werkbank) { if (aktiv) { meldung('🛠️ Steig erst aus (E)!'); sound.nein(); } else werkbankZeigen(true); } else if (nb && nb.obst) obstPfluecken(nb); else if (nb && nb.teich) angeln(nb); else if (nb && nb.fs) fahrsiloP(nb); else if (nb && nb.biene) honigErnten(nb); else if (panelGeb) panelZeigen(null); else { const b = nb; if (b) panelZeigen(b); else { meldung('🪴 Geh zu einem Gewächshaus, Tiergehege oder deiner Werkbank! (Bauen im Baumodus: B)'); sound.nein(); } } }
   if (k === 'o') ueberladen();
   if (k === 'tab') helferZeigen($('helferpanel').style.display !== 'block');
   if (k === 'ä') auftragTaste();   // 📋 Ä = Aufträge
   if (k === 'c') albumZeigen($('album').style.display !== 'block');   // C = Fisch-Album
-  if (k === 'escape') { auftraegeZeigen(false); emoteMenuZeigen(false); emoteEnde(); helferZeigen(false); haendlerZeigen(false); saatPanelZeigen(false); panelZeigen(null); albumZeigen(false); werkbankZeigen(false); if (angel) angelEnde(angel.phase === 'kampf' ? false : null); }
+  if (k === 'escape') { zugPanelZeigen(false); festZeigen(false); auftraegeZeigen(false); emoteMenuZeigen(false); emoteEnde(); helferZeigen(false); haendlerZeigen(false); saatPanelZeigen(false); panelZeigen(null); albumZeigen(false); werkbankZeigen(false); if (angel) angelEnde(angel.phase === 'kampf' ? false : null); }
   const bauTaste = '1234567890'.indexOf(k);   // Im Baumodus: 1 bis 9 und 0 (= Nummer 10)
   if (building && k.length === 1 && bauTaste >= 0 && bauTaste < Object.keys(GEBAEUDE_ARTEN).length) { bauArt = Object.keys(GEBAEUDE_ARTEN)[bauTaste]; if (entfernen) entfernenUmschalten(false); updateHUD(); }
   if (k === 'delete') entfernenUmschalten();   // Entf-Taste
@@ -5771,6 +5818,7 @@ function gangart(fz) { const v = Math.abs(fz.speed); return v < 2.6 ? 'schritt' 
 function pferdUpdate(fz, dt) {
   const P = fz.pferd, v = Math.abs(fz.speed), G = GANGARTEN[gangart(fz)];
   const laeuft = v > 0.15;
+  if (fz === aktiv && laeuft) festZaehlen('reiten', v * dt);   // 🏆 Jeder Meter zählt beim Ausritt
   if (laeuft) P.phase = (P.phase + dt * (0.55 + v * 0.16) * G.tempo / (fz.typ.groesse ** 0.5) * Math.sign(fz.speed || 1) + 1) % 1;
   const weite = laeuft ? Math.min(0.75, 0.28 + v * 0.045) : 0;
   P.beine.forEach((b, k) => {
@@ -6333,6 +6381,7 @@ function mpEmpfangen(d, vonGast) {
     case 'zeit': if (d.w && d.w !== wetter) wetterSetzen(d.w, d.wz || 60); if (Math.abs(tageszeit - d.z) > 0.1) tageszeit = d.z; if (typeof d.tag === 'number' && d.tag !== tagNr) { tagNr = d.tag; jahreszeitZeigen(); } return;
     case 'schlaf': zeitVorspulen(d.s); tageszeit = d.z; if (typeof d.tag === 'number') { tagNr = d.tag; jahreszeitZeigen(); } meldung(`💤 Jemand hat geschlafen – es ist jetzt ${d.z}:00 Uhr morgens! ☀️`, 4); if (host) wetterWuerfeln(); break;
     case 'geb': { const b = gebaute.find(x => gebSchluessel(x) === d.k); if (b) gebDatenSetzen(b, d.d); break; }
+    case 'zug': zugEmpfangen(d.z); return;
     case 'gebStand': for (const e of d.l || []) { const b = gebaute.find(x => gebSchluessel(x) === e.k); if (b) gebDatenSetzen(b, e.d); } return;
     case 'neuesFz': if (!fahrzeuge.some(f => f.id === d.id) && FAHRZEUGE[d.typ]) { neuesFahrzeug(d.typ, d.x, d.z, d.r, { id: d.id }); meldung(`🚜 Neues Fahrzeug auf dem Hof: ${FAHRZEUGE[d.typ].name}!`); } break;
     default: return;
@@ -6367,7 +6416,7 @@ function mpTick(dt) {
   if (host) for (const fz of fahrzeuge) if (fz.helfer) mpFzSenden(fz, 'helfer');
   if (host) {
     mp.felderTakt -= 1 / MP_RATE;
-    if (mp.felderTakt <= 0) { mp.felderTakt = 15; mpAnAlle({ t: 'felder', felder: felder.map(f => f.zellen.map(zellCode)) }); mpAnAlle({ t: 'zeit', z: tageszeit, tag: tagNr, w: wetter, wz: wetterZeit }); mpAnAlle({ t: 'gebStand', l: gebaute.filter(b => b.gh || b.geh || b.obst || b.teich || b.fs || b.biene).map(b => ({ k: gebSchluessel(b), d: gebDaten(b) })) }); }
+    if (mp.felderTakt <= 0) { mp.felderTakt = 15; mpAnAlle({ t: 'felder', felder: felder.map(f => f.zellen.map(zellCode)) }); mpAnAlle({ t: 'zeit', z: tageszeit, tag: tagNr, w: wetter, wz: wetterZeit }); mpAnAlle({ t: 'zug', z: zugDaten() }); mpAnAlle({ t: 'gebStand', l: gebaute.filter(b => b.gh || b.geh || b.obst || b.teich || b.fs || b.biene || b.mo).map(b => ({ k: gebSchluessel(b), d: gebDaten(b) })) }); }
   }
 }
 const weltDa = () => mp.geldBasis !== null;
@@ -6900,6 +6949,447 @@ function musikUpdate() {
 }
 
 // ===== Spielschleife =====
+// =====================================================================
+// 🐄 MELKSTAND und 🧀 MOLKEREI (v58)
+// =====================================================================
+const MELK_WEITE = 45;           // So weit weg darf die Kuhweide vom Melkstand sein
+const MELK_DRUECKE = 8;          // So oft musst du pro Kuh abwechselnd links + rechts drücken
+const MELK_BONUS = 1.5;          // Selbst gemolken gibt 50 % mehr Milch als nur einsammeln!
+// Was die Molkerei macht: milch = so viele Liter brauchst du, menge = so viel kommt raus, zeit = Sekunden
+const MOLKEREI_REZEPTE = {
+  butter: { milch: 100, menge: 20, zeit: 60 },
+  joghurt: { milch: 50, menge: 100, zeit: 45 },
+  kaese: { milch: 200, menge: 20, zeit: 150 },
+};
+let melk = null;   // Läuft gerade das Melk-Spiel?
+const melkPanel = (() => {
+  const d = document.createElement('div');
+  d.id = 'melkpanel'; d.className = 'box';
+  Object.assign(d.style, { position: 'fixed', top: '50%', left: '50%', transform: 'translate(-50%,-50%)', zIndex: 30, width: 'min(460px,92vw)', display: 'none', textAlign: 'center' });
+  document.body.appendChild(d);
+  return d;
+})();
+function melkstandEinrichten(b) {
+  b.melk = true;
+  b.schild = schild('🥛 Melkstand · P = melken', '#ffd166', 6); b.schild.position.set(b.x, 4.6, b.z); scene.add(b.schild); b.extra.push(b.schild);
+}
+const naechsteKuhweide = b => gebaute.filter(o => o.geh && o.geh.tier === 'kuh' && Math.hypot(o.x - b.x, o.z - b.z) < MELK_WEITE).sort((p, q) => Math.hypot(p.x - b.x, p.z - b.z) - Math.hypot(q.x - b.x, q.z - b.z))[0] || null;
+function melkenStart(b) {
+  if (aktiv) { meldung('🥛 Steig aus (E), um zu melken!'); sound.nein(); return; }
+  const w = naechsteKuhweide(b);
+  if (!w) { meldung(`🐄 Bau eine Kuhweide in der Nähe (bis ${MELK_WEITE} m) – dann kannst du hier melken!`, 4); sound.nein(); return; }
+  const gross = w.geh.tiere.length - babyZahl(w.geh);
+  if (gross < 1) { meldung('🐄 Auf der Kuhweide ist noch keine große Kuh! Kauf eine (P bei der Weide).', 4); sound.nein(); return; }
+  if (w.geh.lager < 1) { meldung('🥛 Die Kühe haben gerade keine Milch – gib ihnen Futter und warte ein bisschen!', 4); sound.nein(); return; }
+  melk = { b, w, kuehe: gross, kuh: 0, druck: 0, naechste: 'l', wackel: 0, spritzer: [] };
+  if (document.pointerLockElement) document.exitPointerLock();
+  melkPanel.style.display = 'block'; melkMalen();
+  tierLaute.kuh(1);
+}
+function melkTaste(k) {
+  if (!melk) return;
+  if (k === 'escape') { melkEnde(); return; }
+  const seite = ['arrowleft', 'a'].includes(k) ? 'l' : ['arrowright', 'd'].includes(k) ? 'r' : null;
+  if (!seite) return;
+  if (seite !== melk.naechste) { melk.wackel = 0.3; sound.nein(); meldungSelten('🥛 Immer abwechselnd: links, rechts, links, rechts!'); melkMalen(); return; }
+  melk.naechste = seite === 'l' ? 'r' : 'l';
+  melk.druck++;
+  tonGleiten(seite === 'l' ? 1400 : 1250, 700, 0, 0.12, 'sine', 0.05);   // Pssst – Milch spritzt in den Eimer
+  if (melk.druck >= MELK_DRUECKE * 2) {
+    melk.kuh++; melk.druck = 0; tierLaute.kuh(0.6);
+    if (melk.kuh >= melk.kuehe) { melkEnde(); return; }
+  }
+  melkMalen();
+}
+function melkEnde() {
+  if (!melk) return;
+  const { w, kuh, kuehe } = melk;
+  const anteil = kuh / kuehe, m = Math.floor(w.geh.lager * anteil);
+  melk = null; melkPanel.style.display = 'none';
+  if (m < 1) { meldung('🥛 Abgebrochen – keine Milch gemolken.'); return; }
+  const mehr = Math.round(m * MELK_BONUS);
+  w.geh.lager -= m; vorrat.milch = (vorrat.milch || 0) + mehr;
+  festZaehlen('milch', mehr);
+  gebSenden(w); gehegeSchild(w);
+  meldung(`🥛 ${kuh} ${kuh === 1 ? 'Kuh' : 'Kühe'} gemolken: ${mehr} L Milch! (+${Math.round((MELK_BONUS - 1) * 100)} % mehr als nur einsammeln) Mach in der Molkerei 🧀 Käse, Butter oder Joghurt daraus!`, 5);
+  sound.kaufen(); speichern();
+}
+function melkMalen() {
+  if (!melk) return;
+  const M = melk, fort = M.druck / (MELK_DRUECKE * 2);
+  melkPanel.innerHTML = `<h3>🥛 Melken – Kuh ${M.kuh + 1} von ${M.kuehe}</h3>
+    <div style="font-size:64px;line-height:1;${M.wackel > 0 ? 'transform:rotate(-6deg)' : ''}">🐄</div>
+    <div style="font-size:22px;margin:6px 0">${M.naechste === 'l' ? '👉 <b>◀ LINKS</b> (← oder A)' : '👉 <b>RECHTS ▶</b> (→ oder D)'}</div>
+    <div class="balken" style="height:16px"><div style="width:${Math.round(fort * 100)}%;height:100%;background:#f4f4f4"></div></div>
+    <div class="klein" style="margin:6px 0">🪣 Abwechselnd links und rechts drücken! Esc = aufhören</div>`;
+  const zeile = document.createElement('div');
+  knopf(zeile, '◀ Links', true, () => melkTaste('arrowleft'));
+  knopf(zeile, 'Rechts ▶', true, () => melkTaste('arrowright'));
+  knopf(zeile, '✖ Aufhören', true, () => melkEnde());
+  melkPanel.appendChild(zeile);
+  M.wackel = 0;
+}
+
+function molkereiEinrichten(b) {
+  b.mo = { art: null, t: 0, lager: { butter: 0, joghurt: 0, kaese: 0 }, takt: 0 };
+  b.schild = schild('', '#fff', 6); b.schild.position.set(b.x, 7.4, b.z); scene.add(b.schild); b.extra.push(b.schild);
+  molkereiSchild(b);
+}
+const moFertig = b => Object.values(b.mo.lager).reduce((s, n) => s + n, 0);
+function molkereiSchild(b) {
+  const M = b.mo, R = MOLKEREI_REZEPTE[M.art];
+  b.schild.userData.malen(M.art ? `🧀 ${PRODUKTE[M.art].emoji} ${Math.floor((1 - M.t / R.zeit) * 100)} %` : moFertig(b) ? '🧀 Fertig! P = abholen' : '🧀 Molkerei · P', moFertig(b) ? '#ffd166' : '#ffffff');
+}
+function molkereiUpdate(dt) {
+  for (const b of gebaute) {
+    if (!b.mo || !b.mo.art) continue;
+    const M = b.mo;
+    M.t -= dt; M.takt -= dt;
+    if (M.takt <= 0) { M.takt = 1; molkereiSchild(b); if (Math.hypot(wo().x - b.x, wo().z - b.z) < 40) staub(b.x + 3.2, b.z - 1.5, 0xffffff, 8, 1.2); }
+    if (M.t <= 0) {
+      M.lager[M.art] += MOLKEREI_REZEPTE[M.art].menge; M.art = null;
+      molkereiSchild(b); gebSenden(b);
+      if (Math.hypot(wo().x - b.x, wo().z - b.z) < 80) { meldung('🧀 Die Molkerei ist fertig! Geh hin und drück P zum Abholen.', 3.5); sound.kaufen(); }
+    }
+  }
+}
+function molkereiStatus(b) {
+  const M = b.mo;
+  if (M.art) { const R = MOLKEREI_REZEPTE[M.art], P = PRODUKTE[M.art]; return `⚙️ Die Molkerei macht ${P.emoji} ${P.name}: ${Math.floor((1 - M.t / R.zeit) * 100)} % · noch ${Math.ceil(M.t)} s`; }
+  return `🥛 Du hast ${Math.floor(vorrat.milch || 0)} L Milch. Was soll die Molkerei daraus machen?`;
+}
+const molkereiZustand = b => `${b.mo.art}-${moFertig(b)}-${Math.floor((vorrat.milch || 0) / 50)}`;
+function molkereiPanel(b, box) {
+  const M = b.mo;
+  for (const [k, n] of Object.entries(M.lager)) if (n > 0) knopf(box, `🧺 Abholen: ${n} ${PRODUKTE[k].einheit} ${PRODUKTE[k].emoji} ${PRODUKTE[k].name}`, true, () => molkereiAbholen(b, k));
+  for (const [k, R] of Object.entries(MOLKEREI_REZEPTE)) {
+    const P = PRODUKTE[k], z = document.createElement('div'); z.className = 'angebot';
+    z.innerHTML = `<b>${P.emoji} ${P.name}</b> – ${R.milch} L Milch → ${R.menge} ${P.einheit}<br><span class="klein">⏳ ${R.zeit} Sekunden · 💶 bringt ${euro(R.menge * P.preis)} (die Milch allein: ${euro(R.milch * PRODUKTE.milch.preis)})</span><br>`;
+    knopf(z, M.art ? '⚙️ Die Maschine läuft schon' : (vorrat.milch || 0) >= R.milch ? '▶ Machen!' : '🥛 Zu wenig Milch', !M.art && (vorrat.milch || 0) >= R.milch, () => molkereiStarten(b, k));
+    box.appendChild(z);
+  }
+  const tipp = document.createElement('div'); tipp.className = 'klein'; tipp.style.marginTop = '6px';
+  tipp.textContent = '💡 Milch bekommst du bei der Kuhweide (P = einsammeln) – oder noch mehr am Melkstand 🥛 (selbst melken)!';
+  box.appendChild(tipp);
+}
+function molkereiStarten(b, k) {
+  const R = MOLKEREI_REZEPTE[k];
+  if (b.mo.art || (vorrat.milch || 0) < R.milch) return;
+  vorrat.milch -= R.milch; if (vorrat.milch < 1) delete vorrat.milch;
+  b.mo.art = k; b.mo.t = R.zeit;
+  molkereiSchild(b); gebSenden(b);
+  meldung(`⚙️ Die Molkerei macht jetzt ${PRODUKTE[k].emoji} ${PRODUKTE[k].name}! In ${R.zeit} Sekunden ist es fertig.`, 3.5);
+  sound.bauen(); speichern(); panelMalen();
+}
+function molkereiAbholen(b, k) {
+  const n = b.mo.lager[k];
+  if (!n) return;
+  vorrat[k] = (vorrat[k] || 0) + n; b.mo.lager[k] = 0;
+  molkereiSchild(b); gebSenden(b);
+  meldung(`🧺 ${n} ${PRODUKTE[k].einheit} ${PRODUKTE[k].emoji} ${PRODUKTE[k].name} abgeholt! Verkaufen im Dorfladen oder in der Stadt (V).`, 3.5);
+  sound.holz(); speichern(); panelMalen();
+}
+
+// =====================================================================
+// 🏆 DORFFEST: Jeden Monat ein Wettbewerb im Dorf – mit Pokalen! (v58)
+// =====================================================================
+const FEST_PREISE = [5000, 2500, 1000];            // Preisgeld für Platz 1, 2, 3
+const FEST_SPEICHER = 'farming-fest';
+const FESTPLATZ = { x: 50, z: 76 };                // Am Ende der Dorfstraße
+const FEST_RIVALEN = ['Bauer Hinrich', 'Bäuerin Frieda', 'Opa Klaus'];
+// rivalen = so ungefähr schaffen die anderen Bauern das (schwach, mittel, stark)
+const WETTBEWERBE = [
+  { k: 'pfluegen', name: 'Pflüg-Wettbewerb', emoji: '🟫', text: 'Wer pflügt die meisten Feld-Stücke?', einheit: 'Stücke', tipp: 'Pflüge mit dem Traktor (Taste 1) so viel du kannst!', rivalen: [60, 120, 200] },
+  { k: 'ernte', name: 'Erntekönig', emoji: '🌾', text: 'Wer erntet am meisten?', einheit: 'kg', tipp: 'Ernte Getreide, Kartoffeln, Rüben … alles zählt!', rivalen: [10000, 25000, 45000] },
+  { k: 'milch', name: 'Milchkönig', emoji: '🥛', text: 'Wer holt die meiste Milch?', einheit: 'L', tipp: 'Sammel Milch bei der Kuhweide – oder melk selbst am Melkstand (gibt mehr)!', rivalen: [800, 2000, 3500] },
+  { k: 'kuerbis', name: 'Riesenkürbis', emoji: '🎃', text: 'Wer erntet den schwersten Kürbis?', einheit: 'kg', tipp: 'Pflanz Kürbisse im Gewächshaus – je öfter du erntest, desto größer die Chance auf einen Riesen!', rivalen: [35, 50, 65] },
+  { k: 'reiten', name: 'Großer Ausritt', emoji: '🐴', text: 'Wer reitet am weitesten?', einheit: 'm', tipp: 'Steig auf ein Pferd und reite los – jeder Meter zählt!', rivalen: [1500, 4000, 8000] },
+  { k: 'honig', name: 'Honigfest', emoji: '🍯', text: 'Wer erntet am meisten Honig?', einheit: 'kg', tipp: 'Stell Bienenstöcke bei Obstbäumen auf und ernte den Honig (P)!', rivalen: [8, 20, 35] },
+];
+let fest = null, pokale = [];
+try { const d = JSON.parse(localStorage.getItem(FEST_SPEICHER)); if (d) { fest = d.fest || null; pokale = Array.isArray(d.pokale) ? d.pokale : []; } } catch (e) { /* egal */ }
+const festMonatAbs = () => Math.floor(tagNr / TAGE_PRO_MONAT);
+function festSpeichern() { try { localStorage.setItem(FEST_SPEICHER, JSON.stringify({ fest, pokale })); } catch (e) { /* egal */ } }
+function festWettbewerb(nr) {
+  let W = WETTBEWERBE[nr % WETTBEWERBE.length];
+  if (W.k === 'honig' && JAHRESZEITEN[MONATE[(2 + nr) % 12].zeit].honig <= 0) W = WETTBEWERBE[2];   // Im Winter kein Honig – dann Milch!
+  return W;
+}
+function festNeu(nr) {
+  const W = festWettbewerb(nr);
+  let s = nr * 9301 + 49297;   // Gleiche Zahlen für den gleichen Monat (Zufall mit "Samen")
+  const rnd = () => { s = (s * 9301 + 49297) % 233280; return s / 233280; };
+  fest = { nr, k: W.k, wert: 0, rivalen: W.rivalen.map(r => Math.round(r * (0.8 + rnd() * 0.4))) };
+  festSpeichern();
+}
+function festZaehlen(art, menge) {   // Zählt für den Wettbewerb diesen Monat (nur was DU machst)
+  if (!fest || fest.k !== art || !(menge > 0)) return;
+  const vorher = festPlatz();
+  fest.wert = art === 'kuerbis' ? Math.max(fest.wert, menge) : fest.wert + menge;
+  const jetzt = festPlatz();
+  if (jetzt < vorher) { meldung(`🏆 Dorffest: Du bist jetzt auf Platz ${jetzt + 1}! ${['🥇', '🥈', '🥉', ''][jetzt]}`, 3); sound.kaufen(); }
+  festTakt = 0;
+}
+const festPlatz = () => fest ? fest.rivalen.filter(r => r > fest.wert).length : 3;   // 0 = Erster
+let festTakt = 0;
+function festUpdate(dt) {
+  const nr = festMonatAbs();
+  if (!fest) festNeu(nr);
+  else if (fest.nr !== nr) { festSiegerehrung(fest); festNeu(nr); festAnkuendigen(); }
+  festTakt -= dt;
+  if (festTakt <= 0) { festTakt = 5; festSpeichern(); festSchildMalen(); if ($('festpanel').style.display === 'block') festMalen(); }
+}
+function festAnkuendigen() {
+  const W = festWettbewerb(fest.nr);
+  setTimeout(() => meldung(`🏆 Neues Dorffest in ${DORF_NAME}: ${W.emoji} ${W.name}! ${W.text} (🏆-Knopf)`, 6), 6000);
+}
+function festSiegerehrung(F) {
+  const W = WETTBEWERBE.find(w => w.k === F.k);
+  const platz = F.rivalen.filter(r => r > F.wert).length;
+  const liste = [{ name: 'Du', wert: F.wert, du: true }, ...F.rivalen.map((r, i) => ({ name: FEST_RIVALEN[i], wert: r }))].sort((a, b) => b.wert - a.wert);
+  const mitgemacht = F.wert > 0, preis = mitgemacht && platz < 3 ? FEST_PREISE[platz] : 0;
+  if (preis) { money += preis; pokale.push({ nr: F.nr, k: F.k, platz, monat: MONATE[(2 + F.nr) % 12].name }); sound.kaufen(); [784, 988, 1175, 1568].forEach((f, k) => ton(f, 0.2 + k * 0.15, 0.3, 'triangle', 0.08)); }
+  festSpeichern(); speichern();
+  const p = $('festpopup');
+  p.innerHTML = `<h3>🏆 Dorffest in ${DORF_NAME}: ${W.emoji} ${W.name}</h3>
+    ${liste.map((e, i) => `<div style="font-size:18px;${e.du ? 'color:#ffd166;font-weight:bold' : ''}">${['🥇', '🥈', '🥉', '4.'][i]} ${e.name}: ${Math.round(e.wert).toLocaleString('de-DE')} ${W.einheit}</div>`).join('')}
+    <div style="font-size:20px;margin:10px 0">${!mitgemacht ? '😴 Du hast diesmal nicht mitgemacht.' : preis ? `🎉 Platz ${platz + 1}! Du bekommst einen Pokal ${['🏆', '🥈', '🥉'][platz]} und ${euro(preis)}!` : '😅 Leider kein Pokal – nächstes Mal!'}</div>`;
+  knopf(p, '👍 Super!', true, () => { p.style.display = 'none'; });
+  p.style.display = 'block';
+  if (document.pointerLockElement) document.exitPointerLock();
+}
+function festZeigen(an) {
+  $('festpanel').style.display = an ? 'block' : 'none';
+  if (an) { if (document.pointerLockElement) document.exitPointerLock(); festMalen(); }
+}
+function festMalen() {
+  if (!fest) return;
+  const W = festWettbewerb(fest.nr), box = $('festpanel');
+  const liste = [{ name: 'Du', wert: fest.wert, du: true }, ...fest.rivalen.map((r, i) => ({ name: FEST_RIVALEN[i], wert: r }))].sort((a, b) => b.wert - a.wert);
+  const tageRest = TAGE_PRO_MONAT - (tagNr % TAGE_PRO_MONAT);
+  const zaehl = { 0: '🏆', 1: '🥈', 2: '🥉' };
+  box.innerHTML = `<h3>🏆 Dorffest in ${DORF_NAME} – ${MONATE[monatNr()].name}</h3>
+    <div style="font-size:20px"><b>${W.emoji} ${W.name}</b></div>
+    <div>${W.text}</div><div class="klein" style="margin:4px 0">💡 ${W.tipp}</div>
+    <div class="klein">⏳ Siegerehrung am Monatsende (noch ${tageRest} ${tageRest === 1 ? 'Tag' : 'Tage'}) · Preise: 🥇 ${euro(FEST_PREISE[0])} · 🥈 ${euro(FEST_PREISE[1])} · 🥉 ${euro(FEST_PREISE[2])}</div>
+    <div style="margin:8px 0">${liste.map((e, i) => `<div style="${e.du ? 'color:#ffd166;font-weight:bold' : ''}">${['🥇', '🥈', '🥉', '4.'][i]} ${e.name}: ${Math.round(e.wert).toLocaleString('de-DE')} ${W.einheit}${e.du ? ' ⬅️' : ''}</div>`).join('')}</div>
+    <div><b>🏆 Deine Pokale (${pokale.length}):</b> ${pokale.length ? pokale.map(p => `<span title="${p.monat}: ${(WETTBEWERBE.find(w => w.k === p.k) || W).name}">${zaehl[p.platz]}</span>`).join(' ') : '<span class="klein">noch keine – gewinn einen!</span>'}</div>`;
+  knopf(box, '✖ Schließen', true, () => festZeigen(false));
+}
+// Der Festplatz im Dorf: Siegertreppchen, Fahnen-Girlande und ein Pokal-Regal
+const festSchild = (() => {
+  const g = new THREE.Group(); g.position.set(FESTPLATZ.x, 0, FESTPLATZ.z); scene.add(g);
+  kasten(g, 0, 0.02, 0, 12, 0.04, 9, mat(0xd8c9a0, { roughness: 1 }), false);                          // Sandplatz
+  for (const [x, h, f] of [[0, 1.2, 0xf2c200], [-1.6, 0.8, 0xc0c0c8], [1.6, 0.5, 0xcd7f32]]) kasten(g, x, h / 2, -2, 1.6, h, 1.4, f);   // Treppchen 1 2 3
+  for (const [x, t] of [[0, '1'], [-1.6, '2'], [1.6, '3']]) { const s = schild(t, '#ffffff', 1); s.position.set(x, 0.9 + (t === '1' ? 0.7 : t === '2' ? 0.3 : 0), -1.25); g.add(s); }
+  for (const sx of [-5.5, 5.5]) kasten(g, sx, 2.5, -3.5, 0.25, 5, 0.25, 0x7a5230);                    // Pfosten
+  const farben = [0xe03131, 0xf2c200, 0x2f9e44, 0x1c7ed6, 0xae3ec9];
+  for (let k = 0; k < 14; k++) { const x = -5.2 + k * 0.8, f = new THREE.Mesh(new THREE.ConeGeometry(0.28, 0.6, 3), mat(farben[k % 5])); f.rotation.x = Math.PI; f.position.set(x, 4.55 - Math.sin(k / 13 * Math.PI) * 0.6, -3.5); g.add(f); }   // Fähnchen-Girlande
+  const pokal = new THREE.Group(); pokal.position.set(0, 1.2, -2); g.add(pokal);
+  const gold = mat(0xf2c200, { metalness: 0.8, roughness: 0.25 });
+  const becher = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.15, 0.5, 16), gold); becher.position.y = 0.55; pokal.add(becher);
+  kasten(pokal, 0, 0.05, 0, 0.4, 0.1, 0.4, gold); kasten(pokal, 0, 0.2, 0, 0.1, 0.25, 0.1, gold);
+  for (const s of [-1, 1]) { const h = new THREE.Mesh(new THREE.TorusGeometry(0.14, 0.035, 6, 12), gold); h.position.set(s * 0.38, 0.6, 0); pokal.add(h); }
+  const sch = schild('', '#ffd166', 9); sch.position.set(FESTPLATZ.x, 6.2, FESTPLATZ.z - 3.5); scene.add(sch);
+  hindernisse.push({ x: FESTPLATZ.x, z: FESTPLATZ.z - 2, hb: 2.6, ht: 0.9 });
+  return sch;
+})();
+function festSchildMalen() {
+  if (!fest) return;
+  const W = festWettbewerb(fest.nr);
+  festSchild.userData.malen(`🏆 Dorffest: ${W.emoji} ${W.name} · P`, '#ffd166');
+}
+const beimFestplatz = () => Math.hypot(wo().x - FESTPLATZ.x, wo().z - FESTPLATZ.z) < 8;
+// Die Fenster fürs Dorffest
+for (const id of ['festpanel', 'festpopup']) {
+  const d = document.createElement('div'); d.id = id; d.className = 'box';
+  Object.assign(d.style, { position: 'fixed', top: '50%', left: '50%', transform: 'translate(-50%,-50%)', zIndex: id === 'festpopup' ? 40 : 30, width: 'min(520px,92vw)', display: 'none', textAlign: 'center' });
+  document.body.appendChild(d);
+}
+
+// =====================================================================
+// 🚂 GÜTERZUG: Vom Bahnhof am Hof in die Stadt Großfeld (v58)
+// =====================================================================
+const ZUG_Z = 2;                 // Hier liegen die Gleise (neben der großen Straße)
+const ZUG_START = -46;           // Vorne an der Lok, wenn der Zug am Bahnhof steht
+const ZUG_ENDE = -134;           // ... und wenn er in der Stadt angekommen ist
+const ZUG_FAHRZEIT = 16;         // So viele Sekunden fährt der Zug in die Stadt (und genauso lang zurück)
+const ZUG_STADT_ZEIT = 6;        // So lange wird in der Stadt ausgeladen
+const WAGEN_MAX = 20000;         // So viel passt in einen Waggon (3 Waggons = 60 Tonnen!)
+const ZUG_BONUS = 1.25;          // Der Großhandel in der Stadt zahlt 25 % mehr als der Landhandel
+const ZUG_SPEICHER = 'farming-zug';
+const BAHNHOF = { x: -30, z: 7 };   // Auf dem Bahnsteig: P = Zug-Menü
+const LOK_LANG = 10, WAGEN_LANG = 9.5;
+let zug = { phase: 'bahnhof', t: 0, wagen: [{ gut: null, kg: 0 }, { gut: null, kg: 0 }, { gut: null, kg: 0 }], vonMir: false };
+try { const d = JSON.parse(localStorage.getItem(ZUG_SPEICHER)); if (d && Array.isArray(d.wagen)) zug.wagen = d.wagen.map(w => ({ gut: GUETER[w.gut] ? w.gut : null, kg: Math.max(0, Math.min(WAGEN_MAX, w.kg || 0)) })); } catch (e) { /* egal */ }
+function zugSpeichern() { if (mp.rolle === 'gast') return; try { localStorage.setItem(ZUG_SPEICHER, JSON.stringify({ wagen: zug.wagen })); } catch (e) { /* egal */ } }
+// Die Gleise: Schotter, Schwellen und zwei Schienen
+(() => {
+  const x1 = -8, x2 = ZUG_ENDE - 4, lang = x1 - x2, mx = (x1 + x2) / 2;
+  kasten(scene, mx, 0.06, ZUG_Z, lang, 0.12, 3.4, mat(0x8a857c, { roughness: 1 }), false);
+  const schwellen = new THREE.InstancedMesh(new THREE.BoxGeometry(0.25, 0.12, 2.6), mat(0x5a4030, { roughness: 1 }), Math.ceil(lang / 0.8));
+  const hilf = new THREE.Object3D();
+  for (let k = 0; k < schwellen.count; k++) { hilf.position.set(x2 + k * 0.8, 0.16, ZUG_Z); hilf.updateMatrix(); schwellen.setMatrixAt(k, hilf.matrix); }
+  scene.add(schwellen);
+  for (const s of [-0.72, 0.72]) kasten(scene, mx, 0.27, ZUG_Z + s, lang, 0.12, 0.09, mat(0xb0b4ba, { metalness: 0.7, roughness: 0.3 }), false);
+  kasten(scene, x2 - 0.4, 0.7, ZUG_Z, 0.6, 1.2, 3, 0xd03030);                                          // Prellbock am Ende
+  // Bahnhof am Hof: Bahnsteig mit Dach und ein kleines Bahnhofshaus
+  const BS = { x: -30, lang: 34 };
+  kasten(scene, BS.x, 0.4, ZUG_Z + 4.6, BS.lang, 0.8, 3, mat(0xb8b4ac, { roughness: 1 }));
+  kasten(scene, BS.x, 0.81, ZUG_Z + 3.25, BS.lang, 0.02, 0.25, 0xf2f2f2, false);                       // Weiße Linie
+  for (let x = BS.x - 14; x <= BS.x + 14; x += 7) kasten(scene, x, 2.3, ZUG_Z + 5.4, 0.2, 3, 0.2, 0x4a4a52);   // Pfosten
+  const dach = kasten(scene, BS.x, 3.85, ZUG_Z + 4.6, BS.lang - 4, 0.15, 3.6, 0x7a3a2a); dach.rotation.x = -0.08;
+  const haus = new THREE.Group(); haus.position.set(-30, 0, 11.8); scene.add(haus);
+  kasten(haus, 0, 1.8, 0, 9, 3.6, 4.5, new THREE.MeshStandardMaterial({ map: bretterTextur('#c8a070'), roughness: 0.95 }));
+  for (const s of [-1, 1]) { const d = kasten(haus, 0, 4.2, s * 1.2, 9.6, 0.15, 2.9, 0x7a3a2a); d.rotation.x = -s * 0.5; }
+  kasten(haus, 0, 1.2, -2.27, 1.4, 2.4, 0.06, 0x5a3a20);                                                // Tür zum Gleis
+  for (const fx of [-3, 3]) kasten(haus, fx, 2, -2.27, 1.4, 1.2, 0.05, 0x9cc8e8, false);
+  const uhr = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.45, 0.08, 20), mat(0xffffff)); uhr.rotation.x = Math.PI / 2; uhr.position.set(-30, 3.1, ZUG_Z + 5.4); scene.add(uhr);
+  const s1 = schild('🚂 Bahnhof Sonnenfeld · P', '#ffd166', 8); s1.position.set(-30, 5.6, ZUG_Z + 5); scene.add(s1);
+  const s2 = schild('L = in die Waggons laden', '#ffffff', 7); s2.position.set(-22, 4.5, ZUG_Z - 2.5); scene.add(s2);
+  hindernisse.push({ x: BS.x, z: ZUG_Z + 4.6, hb: BS.lang / 2, ht: 1.5 }, { x: -30, z: 11.8, hb: 4.6, ht: 2.4 });
+  // Güterbahnhof in der Stadt
+  kasten(scene, -118, 0.4, ZUG_Z + 4.6, 28, 0.8, 3, mat(0xb8b4ac, { roughness: 1 }));
+  const s3 = schild('🚉 Güterbahnhof Großfeld', '#ffffff', 8); s3.position.set(-118, 4, ZUG_Z + 4.6); scene.add(s3);
+  hindernisse.push({ x: -118, z: ZUG_Z + 4.6, hb: 14, ht: 1.5 });
+})();
+// Der Zug: vorne eine Diesel-Lok, dahinter 3 Schüttgut-Waggons
+const zugG = new THREE.Group(); scene.add(zugG);
+const zugHindernis = { x: 0, z: ZUG_Z, hb: (LOK_LANG + 3 * WAGEN_LANG) / 2, ht: 1.6 };
+hindernisse.push(zugHindernis);
+const zugTeile = (() => {
+  const rad = (eltern, x) => { for (const s of [-1, 1]) { const r = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.45, 0.2, 14), mat(0x2a2a2e)); r.rotation.x = Math.PI / 2; r.position.set(x, 0.5, s * 0.75); eltern.add(r); } };
+  // Lok (zeigt nach Westen = -x)
+  const lok = new THREE.Group(); lok.position.x = LOK_LANG / 2; zugG.add(lok);
+  kasten(lok, 0, 0.75, 0, LOK_LANG, 0.4, 2.6, 0x333338);                     // Fahrgestell
+  kasten(lok, 0.8, 1.9, 0, 6.6, 1.9, 2.3, 0xf2b705);                         // Langer Vorbau (gelb)
+  kasten(lok, -3.2, 2.3, 0, 2.8, 2.7, 2.7, 0xd0342c);                        // Führerhaus (rot)
+  for (const s of [-1, 1]) kasten(lok, -3.2, 2.9, s * 1.36, 1.8, 0.9, 0.03, 0x9cc8e8, false);   // Seitenfenster
+  kasten(lok, -4.61, 2.9, 0, 0.03, 0.9, 1.9, 0x9cc8e8, false);               // Frontfenster
+  kasten(lok, -4.95, 0.9, 0, 0.4, 0.4, 2.4, 0xd0342c);                       // Puffer-Balken vorne
+  for (const s of [-1, 1]) kasten(lok, -4.85, 1.35, s * 0.85, 0.06, 0.25, 0.25, new THREE.MeshBasicMaterial({ color: 0xfff6c0 }), false);   // Scheinwerfer
+  const schlot = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.25, 0.7, 10), mat(0x222222)); schlot.position.set(2.5, 3.1, 0); lok.add(schlot);
+  for (const s of [-1, 1]) kasten(lok, 0.8, 2.3, s * 1.16, 6.4, 0.12, 0.02, 0xd0342c, false);   // Streifen
+  for (const x of [-3.2, -2.1, 2.1, 3.2]) rad(lok, x);
+  // Waggons
+  const wagen = [];
+  for (let i = 0; i < 3; i++) {
+    const w = new THREE.Group(); w.position.x = LOK_LANG + i * WAGEN_LANG + WAGEN_LANG / 2; zugG.add(w);
+    kasten(w, 0, 0.75, 0, WAGEN_LANG - 0.6, 0.35, 2.4, 0x333338);
+    const farbe = [0x8a3a2a, 0x3a5a8a, 0x5a7a3a][i];
+    for (const s of [-1, 1]) kasten(w, 0, 1.9, s * 1.25, WAGEN_LANG - 0.8, 2.0, 0.1, farbe);    // Seitenwände
+    for (const s of [-1, 1]) kasten(w, s * (WAGEN_LANG / 2 - 0.45), 1.9, 0, 0.1, 2.0, 2.5, farbe);
+    kasten(w, 0, 0.95, 0, WAGEN_LANG - 0.8, 0.1, 2.5, farbe);                                   // Boden
+    for (let k = -3; k <= 3; k++) kasten(w, k * 1.25, 1.9, 1.31, 0.08, 2.0, 0.04, 0x222222, false);   // Rippen
+    for (const x of [-3.4, -2.4, 2.4, 3.4]) rad(w, x);
+    const fuellung = kasten(w, 0, 1.0, 0, WAGEN_LANG - 1, 1, 2.4, 0xe3c46a, false); fuellung.visible = false;
+    wagen.push({ g: w, fuellung });
+  }
+  return { lok, wagen, schlot };
+})();
+function zugMalen() {
+  zug.wagen.forEach((W, i) => {
+    const f = zugTeile.wagen[i].fuellung, anteil = W.kg / WAGEN_MAX;
+    f.visible = W.kg > 0;
+    if (!f.visible) return;
+    f.scale.y = Math.max(0.05, anteil * 1.8); f.position.y = 1.0 + f.scale.y / 2;
+    f.material.color.setHex(GUETER[W.gut] ? GUETER[W.gut].farbe : 0xe3c46a);
+  });
+}
+const zugKopf = () => {   // Wo ist die Lok gerade? (x)
+  const glatt = u => u * u * (3 - 2 * u);
+  if (zug.phase === 'hin') return ZUG_START + (ZUG_ENDE - ZUG_START) * glatt(Math.min(1, zug.t / ZUG_FAHRZEIT));
+  if (zug.phase === 'stadt') return ZUG_ENDE;
+  if (zug.phase === 'zurueck') return ZUG_ENDE + (ZUG_START - ZUG_ENDE) * glatt(Math.min(1, zug.t / ZUG_FAHRZEIT));
+  return ZUG_START;
+};
+const zugInhalt = () => zug.wagen.reduce((s, w) => s + w.kg, 0);
+const zugGutPreis = g => GUETER[g].preis || (g === 'silage' ? SILAGE_PREIS : g === 'stroh' ? STROH_PREIS : kornPreis());
+const zugWert = () => Math.round(zug.wagen.reduce((s, w) => s + (w.gut ? w.kg * zugGutPreis(w.gut) * ZUG_BONUS : 0), 0));
+let zugRauchTakt = 0, zugAlteX = ZUG_START;
+function zugUpdate(dt) {
+  if (zug.phase !== 'bahnhof') {
+    zug.t += dt;
+    if (zug.phase === 'hin' && zug.t >= ZUG_FAHRZEIT) { zug.phase = 'stadt'; zug.t = 0; zugVerkauft(); }
+    else if (zug.phase === 'stadt' && zug.t >= ZUG_STADT_ZEIT) { zug.phase = 'zurueck'; zug.t = 0; zug.wagen.forEach(w => { w.gut = null; w.kg = 0; }); zugMalen(); zugSpeichern(); }
+    else if (zug.phase === 'zurueck' && zug.t >= ZUG_FAHRZEIT) { zug.phase = 'bahnhof'; zug.t = 0; zug.vonMir = false; if (Math.hypot(wo().x - BAHNHOF.x, wo().z - BAHNHOF.z) < 80) { meldung('🚂 Der Güterzug ist zurück am Bahnhof! Die Waggons sind leer – lad wieder ein (L).', 4); zugHupe(); } }
+  }
+  const x = zugKopf();
+  zugG.position.set(x, 0, ZUG_Z);
+  zugHindernis.x = x + zugHindernis.hb;
+  const v = Math.abs(x - zugAlteX) / Math.max(dt, 0.001); zugAlteX = x;
+  zugRauchTakt -= dt;
+  if (zugRauchTakt <= 0 && Math.hypot(wo().x - x, wo().z - ZUG_Z) < 120) { zugRauchTakt = v > 1 ? 0.12 : 0.6; staub(x + LOK_LANG / 2 + 2.5, ZUG_Z, 0x555555, 3.6, 1.6, 1.3); }
+}
+function zugHupe() { ton(440, 0, 0.7, 'sawtooth', 0.04); ton(554, 0, 0.7, 'sawtooth', 0.04); ton(440, 0.9, 0.5, 'sawtooth', 0.04); ton(554, 0.9, 0.5, 'sawtooth', 0.04); }
+function zugBeladbar() {   // Steht ein Fahrzeug mit Ladung neben den Waggons?
+  if (!aktiv || zug.phase !== 'bahnhof' || kornDrin(aktiv) <= 0) return false;
+  const p = aktiv.g.position;
+  return p.x < ZUG_START + LOK_LANG + 3 * WAGEN_LANG + 4 && p.x > ZUG_START + LOK_LANG - 4 && Math.abs(p.z - ZUG_Z) < 9;
+}
+function zugBeladen() {
+  const gut = gutVon(aktiv);
+  if (gut === 'haeckselgut') { meldung('🌽 Häckselgut kauft der Großhandel nicht – mach erst Silage daraus!', 4); sound.nein(); return; }
+  let rest = kornDrin(aktiv), geladen = 0;
+  for (const W of zug.wagen) {
+    if (rest <= 0) break;
+    if (W.kg > 0 && W.gut !== gut) continue;
+    const m = Math.min(rest, WAGEN_MAX - W.kg);
+    if (m <= 0) continue;
+    W.gut = gut; W.kg += m; rest -= m; geladen += m;
+  }
+  if (geladen <= 0) { meldung('🚂 Die Waggons sind voll (oder haben schon etwas anderes drin)! P am Bahnsteig = Zug losschicken.', 4); sound.nein(); return; }
+  kornWeg(aktiv, geladen);
+  zugMalen(); zugSenden(); zugSpeichern(); speichern();
+  sound.korn();
+  for (let k = 0; k < 12; k++) staub(aktiv.g.position.x + zufall(-1, 1), ZUG_Z + zufall(-1, 1), GUETER[gut].farbe, 3, -0.5);
+  meldung(`🚂 ${kg(geladen)} ${GUETER[gut].name} in die Waggons geladen! Im Zug: ${kg(zugInhalt())} (Platz für ${kg(3 * WAGEN_MAX)}). P am Bahnsteig = losschicken.`, 4.5);
+}
+function zugAbfahren() {
+  if (zug.phase !== 'bahnhof') { meldung('🚂 Der Zug ist schon unterwegs!'); sound.nein(); return; }
+  if (zugInhalt() <= 0) { meldung('🚂 Die Waggons sind leer! Fahr mit Korn, Kartoffeln, Stroh … neben den Zug und drück L.', 4); sound.nein(); return; }
+  zug.phase = 'hin'; zug.t = 0; zug.vonMir = true;
+  zugHupe(); zugSenden(); zugPanelZeigen(false);
+  meldung(`🚂 Tuuut! Der Güterzug fährt nach ${STADT_NAME}! Dort verkauft er alles für ca. ${euro(zugWert())}.`, 4.5);
+}
+function zugVerkauft() {
+  const wert = zugWert();
+  if (zug.vonMir && wert > 0) {   // (Nur wer den Zug losgeschickt hat, bekommt das Geld – sonst gäbe es im Multiplayer doppelt Geld)
+    money += wert; sound.kasse(); speichern();
+    meldung(`🚂💶 Der Zug hat in ${STADT_NAME} ${kg(zugInhalt())} verkauft – für ${euro(wert)}! (25 % mehr als beim Landhandel)`, 5);
+  }
+}
+function zugDaten() { return { p: zug.phase, t: Math.round(zug.t * 10) / 10, w: zug.wagen.map(w => [w.gut, Math.round(w.kg)]) }; }
+function zugSenden() { mpEvent({ t: 'zug', z: zugDaten() }); }
+function zugEmpfangen(d) {
+  if (!d || !Array.isArray(d.w) || !['bahnhof', 'hin', 'stadt', 'zurueck'].includes(d.p)) return;
+  if (d.p !== zug.phase) zug.vonMir = false;
+  zug.phase = d.p; zug.t = Number(d.t) || 0;
+  zug.wagen = d.w.slice(0, 3).map(([g, k]) => ({ gut: GUETER[g] ? g : null, kg: Math.max(0, Math.min(WAGEN_MAX, Number(k) || 0)) }));
+  while (zug.wagen.length < 3) zug.wagen.push({ gut: null, kg: 0 });
+  zugMalen();
+}
+const beimBahnhof = () => Math.hypot(wo().x - BAHNHOF.x, wo().z - BAHNHOF.z) < 14;
+const zugPanel = (() => {
+  const d = document.createElement('div'); d.id = 'zugpanel'; d.className = 'box';
+  Object.assign(d.style, { position: 'fixed', top: '50%', left: '50%', transform: 'translate(-50%,-50%)', zIndex: 30, width: 'min(480px,92vw)', display: 'none' });
+  document.body.appendChild(d);
+  return d;
+})();
+function zugPanelZeigen(an) {
+  zugPanel.style.display = an ? 'block' : 'none';
+  if (!an) return;
+  if (document.pointerLockElement) document.exitPointerLock();
+  const unterwegs = { hin: `🚂 unterwegs nach ${STADT_NAME} …`, stadt: `📦 wird in ${STADT_NAME} ausgeladen …`, zurueck: '🚂 kommt zurück …' }[zug.phase];
+  zugPanel.innerHTML = `<h3>🚂 Güterzug</h3>
+    ${zug.wagen.map((w, i) => `<div>🚃 Waggon ${i + 1}: ${w.gut ? `${GUETER[w.gut].emoji} ${kg(w.kg)} ${GUETER[w.gut].name}` : 'leer'} <span class="klein">(Platz für ${kg(WAGEN_MAX)})</span></div>`).join('')}
+    <div style="margin:8px 0">${unterwegs || `💶 Wert in ${STADT_NAME}: <b>${euro(zugWert())}</b> <span class="klein">(25 % mehr als beim Landhandel)</span>`}</div>
+    <div class="klein">💡 Fahr mit vollem Tank oder Anhänger neben die Waggons und drück L. Jeder Waggon nimmt nur eine Sorte!</div>`;
+  if (zug.phase === 'bahnhof') knopf(zugPanel, '🚂 Abfahren!', zugInhalt() > 0, () => zugAbfahren());
+  knopf(zugPanel, '✖ Schließen', true, () => zugPanelZeigen(false));
+}
+zugMalen();
+
 const clock = new THREE.Clock();
 const kamPos = new THREE.Vector3(0, 8, 20);
 camera.rotation.order = 'YXZ';
@@ -7006,6 +7496,7 @@ function animate() {
   haeckselUpdate(dt);
   fahrsiloUpdate(dt);
   bienenUpdate(dt);
+  molkereiUpdate(dt); festUpdate(dt); zugUpdate(dt);
   siloUpdate(dt);
   garageUpdate(dt);
   haustierUpdate(dt);
@@ -7655,10 +8146,10 @@ const KUNDEN = [
 ];
 // Was mag welcher Kunde gern? (Wenn er nichts davon findet, nimmt er irgendwas)
 const KUNDEN_WUNSCH = {
-  'Bäcker Bruno': ['korn', 'eier', 'milch', 'honig'], 'Konditorei Zuckerl': ['eier', 'milch', 'erdbeere', 'kirsche', 'honig', 'rueben'],
-  'Pizzeria Luigi': ['tomate', 'milch', 'korn', 'trueffel'], 'Reiterhof Hufeisen': ['stroh', 'silage', 'korn', 'karotte', 'apfel'],
+  'Bäcker Bruno': ['korn', 'eier', 'milch', 'honig', 'butter'], 'Konditorei Zuckerl': ['eier', 'milch', 'erdbeere', 'kirsche', 'honig', 'rueben'],
+  'Pizzeria Luigi': ['tomate', 'milch', 'korn', 'trueffel', 'kaese'], 'Reiterhof Hufeisen': ['stroh', 'silage', 'korn', 'karotte', 'apfel'],
   'Müllerin Marlene': ['korn'], 'Ölmühle Glanz': ['raps', 'sonnenblumen'], 'Zuckerfabrik Süßberg': ['rueben'],
-  'Schulküche Sonnenfeld': ['kartoffeln', 'karotte', 'apfel', 'milch', 'salat', 'gurke'], 'Oma Gerda': ['wolle', 'eier', 'apfel', 'birne', 'kuerbis', 'honig'],
+  'Schulküche Sonnenfeld': ['kartoffeln', 'karotte', 'apfel', 'milch', 'salat', 'gurke', 'joghurt', 'kaese'], 'Oma Gerda': ['wolle', 'eier', 'apfel', 'birne', 'kuerbis', 'honig'],
 };
 let auftraege = [], ruf = 0, auftragTakt = 20, auftragNr = 0;
 const rufStufe = () => 1 + Math.floor(Math.sqrt(ruf / 2));   // ⭐ 0 → Stufe 1, 2 → 2, 8 → 3, 18 → 4, 32 → 5 …
@@ -7674,6 +8165,7 @@ function machbareGueter() {   // Was kannst du auf deinem Hof herstellen?
     if (b.gh) for (const k of Object.keys(GEMUESE)) liste.add(k);
     if (b.obst) liste.add(OBST[b.art].frucht);
     if (b.biene) liste.add('honig');
+    if (b.mo) for (const k of Object.keys(MOLKEREI_REZEPTE)) liste.add(k);
     if (b.fs || (b.silo && b.silo.gut === 'silage')) liste.add('silage');
   }
   for (const [k, m] of Object.entries(vorrat)) if (m >= 1 && verkaufbar(k)) liste.add(k);
@@ -7813,6 +8305,7 @@ function auftraegeLaden() {
   } catch (e) { /* egal */ }
   for (const a of auftraege) if (a.bisTag < tagNr - 5 || a.bisTag > tagNr + 5) a.bisTag = tagNr + 1;   // Anderer Spielstand (neues Spiel)? Dann neu einordnen
 }
+document.getElementById('btn-fest').addEventListener('click', e => { tonStart(); festZeigen($('festpanel').style.display !== 'block'); e.currentTarget.blur(); });
 document.getElementById('btn-auftraege').addEventListener('click', e => { tonStart(); auftraegeZeigen($('auftragpanel').style.display !== 'block'); e.currentTarget.blur(); });
 document.getElementById('auftrag-zu').addEventListener('click', () => auftraegeZeigen(false));
 
