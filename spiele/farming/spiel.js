@@ -6242,7 +6242,11 @@ function pferdHinweis() {
 // ===== ✈️ Sprühflugzeug: über die Felder fliegen und Dünger sprühen – dann wachsen sie doppelt so schnell! =====
 // =====================================================================
 const ABHEBE_TEMPO = 18;          // Ab so viel Tempo (m/s, = 65 km/h) kann das Flugzeug abheben
-const FLUG_MAX_HOEHE = 90;        // Höher geht's nicht
+const FLUG_MAX_HOEHE = 160;       // Höher geht's nicht (genug Platz für Loopings!)
+const FLUG_SCHWERKRAFT = 9;      // Im Sturzflug wird das Flugzeug dadurch schneller, beim Steigen langsamer
+const STURZ_MAX = 1.9;           // Im Sturzflug bis zu so viel mal schneller als normal
+const NICK_TEMPO = 1.6;          // So schnell dreht sich die Nase hoch/runter (Looping in ca. 4 Sekunden)
+const BRUCH_TEMPO = 14;          // Schneller als so nach unten in den Boden = Bruchlandung
 const STEIG_TEMPO = 7;            // So schnell steigt/sinkt es (m/s)
 const SPRUEH_HOEHE = 20;          // Nur unter dieser Höhe kommt der Dünger unten an
 const SPRUEH_BREITE = 14;         // So breit sprüht der Balken unter den Flügeln (Meter)
@@ -6292,46 +6296,86 @@ const flugplaetze = () => gebaute.filter(b => b.art === 'flugplatz');
 const amFlugplatz = fz => flugplaetze().some(b => Math.hypot(fz.g.position.x - b.x, fz.g.position.z - b.z) < 32);
 const flugHoehe = fz => fz.flug ? fz.flug.hoehe : 0;
 
-function fliegen(fz, dt) {
+function fliegen(fz, dt) {   // ✈️ Kunstflug: Leertaste = Nase hoch (lange halten = LOOPING!), Shift = Nase runter (STURZFLUG!)
   const typ = fz.typ, F = fz.flug;
   const gas = keys.w || keys.arrowup, bremse = keys.s || keys.arrowdown;
   const inLuft = F.hoehe > 0;
   const sprit = fz.diesel > 0;
   if (!sprit) meldungSelten(inLuft ? '⛽ Kein Sprit mehr! Der Motor ist aus – gleite vorsichtig zum Boden (Shift)!' : '⛽ Kein Sprit! Rolle zum Flugplatz oder Landhandel und tank mit T.');
-  // Gas geben und bremsen
-  if (gas && sprit) fz.speed = Math.min(typ.tempo, fz.speed + 7 * dt);
+  const sinP = Math.sin(F.nick), cosP = Math.cos(F.nick);
+  // Gas geben und bremsen – und die Schwerkraft: bergab wird man schneller, bergauf langsamer
+  if (gas && sprit && fz.speed < typ.tempo) fz.speed = Math.min(typ.tempo, fz.speed + 7 * dt);
   else if (bremse) fz.speed = Math.max(inLuft ? 0 : -2, fz.speed - (inLuft ? 6 : 10) * dt);
   else if (!inLuft) fz.speed *= Math.pow(0.6, dt);   // Am Boden rollt es aus
   else if (!sprit) fz.speed = Math.max(0, fz.speed - 1.5 * dt);
+  if (inLuft) {
+    fz.speed = Math.max(0, fz.speed - sinP * FLUG_SCHWERKRAFT * dt);
+    if (fz.speed > typ.tempo) fz.speed -= (fz.speed - typ.tempo) * 0.25 * dt;   // Luftwiderstand
+    fz.speed = Math.min(fz.speed, typ.tempo * STURZ_MAX);
+  }
   fz.diesel = Math.max(0, fz.diesel - dt * (0.06 + Math.max(0, fz.speed) * 0.012));
   // Lenken: in der Luft legt sich das Flugzeug in die Kurve, am Boden lenkt das Spornrad
   const lenkZiel = ((keys.a || keys.arrowleft) ? 1 : 0) - ((keys.d || keys.arrowright) ? 1 : 0);
   fz.lenkWinkel += (lenkZiel * 0.4 - fz.lenkWinkel) * Math.min(1, dt * 5);
-  if (inLuft) { F.roll += (lenkZiel * 0.55 - F.roll) * Math.min(1, dt * 3); fz.g.rotation.y += F.roll * 1.1 * dt; }
+  if (inLuft) { F.roll += (lenkZiel * 0.55 - F.roll) * Math.min(1, dt * 3); fz.g.rotation.y += F.roll * 1.1 * dt * (cosP < 0 ? -1 : 1); }
   else { F.roll *= Math.pow(0.01, dt); fz.g.rotation.y += lenkZiel * Math.min(1, Math.abs(fz.speed) / 4) * 1.1 * Math.sign(fz.speed || 1) * dt; }
-  // Steigen (Leertaste) und Sinken (Shift) – steigen geht nur, wenn das Flugzeug schnell genug ist
+  // Nase hoch (Leertaste) oder runter (Shift) – steigen geht nur, wenn das Flugzeug schnell genug ist
   const schnellGenug = fz.speed >= ABHEBE_TEMPO;
-  let vyZiel = 0;
-  if (keys[' '] && schnellGenug) vyZiel = STEIG_TEMPO;
-  else if (keys.shift) vyZiel = -STEIG_TEMPO;
-  if (inLuft && !schnellGenug) { vyZiel = Math.min(vyZiel, -4); meldungSelten('⚠️ Zu langsam! Gib Gas (W), sonst sinkst du!'); }
-  if (!inLuft && keys[' '] && !schnellGenug && gas) meldungSelten(`🛫 Noch zu langsam zum Abheben – erst ${Math.round(ABHEBE_TEMPO * 3.6)} km/h!`);
-  F.vy += (vyZiel - F.vy) * Math.min(1, dt * 2.5);
+  const hoch = keys[' '] ? 1 : 0, runter = keys.shift ? 1 : 0;
+  const vorher = F.nick;
+  if (inLuft) {
+    F.nick += (hoch - runter) * NICK_TEMPO * Math.min(1, fz.speed / ABHEBE_TEMPO) * dt;
+    if (hoch || runter) F.letzte = hoch - runter;
+    if (!hoch && !runter && cosP > 0.2) F.nick -= sinP * 1.1 * dt;   // Loslassen: Es fliegt von allein wieder gerade
+    else if (!hoch && !runter) F.nick += (F.letzte || 1) * NICK_TEMPO * 0.6 * dt;   // Auf dem Kopf losgelassen: Der Looping geht von allein zu Ende
+    if (F.hoehe >= FLUG_MAX_HOEHE - 1 && sinP > 0) { F.nick += winkelDiff(0, F.nick) * 2.5 * dt; meldungSelten(`☁️ Höher geht's nicht (${FLUG_MAX_HOEHE} m)!`); }
+    if (fz.speed < ABHEBE_TEMPO * 0.65) {   // ⚠️ Strömungsabriss: zu langsam – die Nase kippt nach unten!
+      F.nick += winkelDiff(-Math.PI / 2, F.nick) * 1.2 * dt;
+      meldungSelten('⚠️ Strömungsabriss! Zu langsam – die Nase kippt nach unten! Gib Gas (W)!');
+    }
+  } else {
+    F.nick = hoch && schnellGenug ? Math.min(0.35, Math.max(0, F.nick) + NICK_TEMPO * 0.6 * dt) : 0;   // Abheben
+    if (hoch && !schnellGenug && gas) meldungSelten(`🛫 Noch zu langsam zum Abheben – erst ${Math.round(ABHEBE_TEMPO * 3.6)} km/h!`);
+  }
+  // 🔄 Looping zählen: einmal ganz rundherum!
+  F.loop = (F.loop || 0) + (F.nick - vorher);
+  if (!hoch && !runter && Math.cos(F.nick) > 0.95) F.loop = 0;
+  if (Math.abs(F.loop) >= Math.PI * 2) {
+    F.loop = 0; F.loopings = (F.loopings || 0) + 1;
+    meldung(`🔄 LOOPING! Wahnsinn! (${F.loopings} ${F.loopings === 1 ? 'Looping' : 'Loopings'}) 🤩`, 3); [784, 988, 1175, 1568].forEach((f, k) => ton(f, k * 0.09, 0.2, 'triangle', 0.06));
+  }
+  F.nick = ((F.nick + Math.PI) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2) - Math.PI;   // (zwischen -180° und +180° halten)
+  // Hoch und runter kommt jetzt von der Nase: Nase hoch = steigen, Nase runter = sinken
+  F.vy = fz.speed * Math.sin(F.nick);
+  if (inLuft && F.hoehe < 4 && F.vy < -2 && Math.cos(F.nick) > 0.9 && !runter) { F.vy = -2; F.nick = Math.asin(-2 / Math.max(2, fz.speed)); }   // 🛬 Landehilfe: kurz über dem Boden sinkt es ganz sanft
   if (!inLuft && F.vy <= 0) F.vy = 0;
-  if (inLuft && F.hoehe < 4 && F.vy < -2) F.vy += (-2 - F.vy) * Math.min(1, dt * 8);   // 🛬 Landehilfe: kurz über dem Boden sinkt es ganz sanft
   F.hoehe = Math.min(FLUG_MAX_HOEHE, F.hoehe + F.vy * dt);
   if (inLuft && F.hoehe <= 0) {   // Aufsetzen!
-    if (F.vy < -HARTE_LANDUNG) { meldung('💥 Rumms! Harte Landung! Sink nur langsam (Shift kurz antippen) – und lande auf einer Wiese oder der Landebahn.', 4); sound.rumms(); fz.speed *= 0.4; for (let k = 0; k < 10; k++) staub(fz.g.position.x + zufall(-3, 3), fz.g.position.z + zufall(-3, 3), 0xb8a37a, 0.3, 1, 2); }
+    if (F.vy < -BRUCH_TEMPO || Math.cos(F.nick) < 0.3) {   // 💥 Mit der Nase voran (oder auf dem Rücken) in den Boden!
+      meldung('💥💥 BRUCHLANDUNG! Zu steil in den Boden gerauscht! Fang den Sturzflug früher ab (Leertaste)!', 5);
+      sound.rumms(); sound.aufprall(1.2); fz.speed = 0; fz.diesel = Math.max(0, fz.diesel - 20);
+      for (let k = 0; k < 25; k++) staub(fz.g.position.x + zufall(-3, 3), fz.g.position.z + zufall(-3, 3), k % 2 ? 0x333333 : 0x8a6a3a, 0.5, 2, 2);
+    } else if (F.vy < -HARTE_LANDUNG) { meldung('💥 Rumms! Harte Landung! Sink nur langsam (Shift kurz antippen) – und lande auf einer Wiese oder der Landebahn.', 4); sound.rumms(); fz.speed *= 0.4; for (let k = 0; k < 10; k++) staub(fz.g.position.x + zufall(-2, 2), fz.g.position.z + zufall(-2, 2), 0xb8a37a, 0.3, 0.8, 1.5); }
     else { meldung('🛬 Sanft gelandet! Super gemacht, Pilot! 👨‍✈️', 3); sound.klick(); }
-    F.hoehe = 0; F.vy = 0;
+    F.hoehe = 0; F.vy = 0; F.nick = 0; F.loop = 0;
   }
-  if (!inLuft && F.hoehe > 0) meldung('🛫 Abgehoben! Leertaste = steigen · Shift = sinken · A/D = Kurve · X halten = Dünger sprühen', 4);
+  if (!inLuft && F.hoehe > 0) meldung('🛫 Abgehoben! Leertaste = Nase hoch (halten = LOOPING!) · Shift = Nase runter (STURZFLUG!) · A/D = Kurve · X = Dünger', 5);
   fz.hopp = F.hoehe;   // (So kommt die Höhe aufs Flugzeug – wie beim Springen vom Monster-Traktor)
-  F.nick += (-F.vy * 0.04 - F.nick) * Math.min(1, dt * 4);
   fz.K.rotation.set(F.nick, 0, F.roll);
-  // Bewegen: in der Luft stößt man nirgends an (außer am Ende der Welt)
+  // 🦅 Sturzflug: Der Wind pfeift!
+  if (inLuft && Math.sin(F.nick) < -0.6 && fz.speed > typ.tempo * 1.1) {
+    meldungSelten(`🦅 STURZFLUG! ${Math.round(fz.speed * 3.6)} km/h – fang ihn rechtzeitig ab (Leertaste)!`);
+    F.pfeif = (F.pfeif || 0) - dt;
+    if (F.pfeif <= 0) { F.pfeif = 0.45; tonGleiten(1500 + fz.speed * 8, 1300 + fz.speed * 8, 0, 0.5, 'sine', 0.015); }
+  }
+  // Kunstflug-Rauch am Heck, wenn man Figuren fliegt
+  if (inLuft && (hoch || runter || Math.abs(F.loop) > 1) && fz.speed > ABHEBE_TEMPO * 0.8) {
+    F.rauch = (F.rauch || 0) - dt;
+    if (F.rauch <= 0) { F.rauch = 0.05; fz.K.updateMatrixWorld(); fz.K.localToWorld(tmp.set(0, 1.7, 4.8)); staub(tmp.x, tmp.z, 0xffffff, tmp.y, 0.1, 1.6); }
+  }
+  // Bewegen: nur der waagerechte Teil vom Tempo bringt dich vorwärts (beim Looping oben fliegst du rückwärts!)
   const alt = fz.g.position.clone();
-  fz.g.translateZ(-fz.speed * dt);
+  fz.g.translateZ(-fz.speed * Math.cos(F.nick) * dt);
   if (F.hoehe > 1.5) {
     const p = fz.g.position;
     if (Math.abs(p.x) > WELT - 5 || Math.abs(p.z) > WELT - 5) { p.x = begrenzt(p.x, 5 - WELT, WELT - 5); p.z = begrenzt(p.z, 5 - WELT, WELT - 5); meldungSelten('🌍 Hier ist das Ende der Welt – dreh um (A oder D)!'); }
@@ -6346,6 +6390,7 @@ function fliegen(fz, dt) {
   if (keys.x && fz.saat <= 0) meldungSelten('💚 Der Dünger ist leer! Lande beim Flugplatz 🛫 (oder beim Landhandel) und drück T.');
   if (fz.arbeitet) duengerSpruehen(fz, dt, true);
 }
+const winkelDiff = (ziel, w) => { let d = (ziel - w) % (Math.PI * 2); if (d > Math.PI) d -= Math.PI * 2; if (d < -Math.PI) d += Math.PI * 2; return d; };
 function duengerSpruehen(fz, dt, ich) {   // Sprühnebel zeichnen – und (bei dir) die Felder darunter düngen
   const F = fz.flug;
   fz.g.updateMatrixWorld();
@@ -6386,13 +6431,13 @@ function flugzeugTanken() {   // T: Sprit und Dünger auffüllen (beim Flugplatz
 function flugHinweis() {
   const fz = aktiv, h = flugHoehe(fz);
   if (h <= 0) return `✈️ Am Boden · W = Gas · A/D = lenken · ab ${Math.round(ABHEBE_TEMPO * 3.6)} km/h: Leertaste = abheben${amFlugplatz(fz) || imLaden() || anHofTankstelle() ? ' · T = Sprit + Dünger tanken' : ''}`;
-  return `✈️ Höhe ${Math.round(h)} m · Leertaste = steigen · Shift = sinken · A/D = Kurve · X halten = 💚 Dünger sprühen${h > SPRUEH_HOEHE ? ` (erst unter ${SPRUEH_HOEHE} m!)` : ''} · 💚 ${Math.round(fz.saat)} L`;
+  return `✈️ Höhe ${Math.round(h)} m · ${Math.round(fz.speed * 3.6)} km/h · Leertaste = Nase hoch (🔄 Looping) · Shift = Nase runter (🦅 Sturzflug) · A/D = Kurve · X halten = 💚 Dünger sprühen${h > SPRUEH_HOEHE ? ` (erst unter ${SPRUEH_HOEHE} m!)` : ''} · 💚 ${Math.round(fz.saat)} L`;
 }
 function flugzeugUpdate(fz, dt) {   // Für alle Flugzeuge: Propeller drehen, Sprühnebel bei Freunden zeigen
   const an = (fz === aktiv || fremdGefahren(fz)) && fz.diesel > 0;
   fz.propeller.rotation.z += (an ? 25 + Math.abs(fz.speed) * 1.5 : 0) * dt;
   if (fz !== aktiv && fremdGefahren(fz)) {
-    if (fz.ziel && typeof fz.ziel.h === 'number') { fz.flug.hoehe = fz.ziel.h; fz.hopp = fz.ziel.h; fz.K.rotation.set(0, 0, fz.ziel.ro || 0); }
+    if (fz.ziel && typeof fz.ziel.h === 'number') { fz.flug.hoehe = fz.ziel.h; fz.hopp = fz.ziel.h; fz.K.rotation.set(fz.ziel.ni || 0, 0, fz.ziel.ro || 0); }
     if (fz.arbeitet) duengerSpruehen(fz, dt, false);
   } else if (fz !== aktiv && fz.flug.hoehe > 0) {   // Niemand fliegt es mehr (Freund weg?) – sanft runter
     fz.flug.hoehe = Math.max(0, fz.flug.hoehe - dt * 5); fz.hopp = fz.flug.hoehe; fz.K.rotation.set(0, 0, 0);
@@ -6456,7 +6501,7 @@ function mpEvent(n) {   // Etwas an alle schicken (Gast: an den Gastgeber, der l
 function mpZelle(f, i, j) { if (mp.aktiv) mpEvent({ t: 'zelle', f: f.nr, i, j, c: zellCode(f.zellen[j * f.nx + i]) }); }
 function mpFzSenden(fz, fahrer) {
   mpEvent({ t: 'fz', id: fz.id, fa: fahrer, x: r2(fz.g.position.x), z: r2(fz.g.position.z), r: r2(fz.g.rotation.y), sp: r2(fz.speed), lw: r2(fz.lenkWinkel),
-    wz: fz.werkzeug, ab: fz.arbeitet, di: Math.round(fz.diesel), ta: fz.tank, sa: fz.saat, an: fz.anh ? fz.anh.id : null, ai: fz.anh ? fz.anh.inhalt : 0, gu: fz.gut, agu: fz.anh ? fz.anh.gut : null, sart: fz.saatArt, ...(fz.flug ? { h: r2(fz.flug.hoehe), ro: r2(fz.flug.roll) } : {}) });
+    wz: fz.werkzeug, ab: fz.arbeitet, di: Math.round(fz.diesel), ta: fz.tank, sa: fz.saat, an: fz.anh ? fz.anh.id : null, ai: fz.anh ? fz.anh.inhalt : 0, gu: fz.gut, agu: fz.anh ? fz.anh.gut : null, sart: fz.saatArt, ...(fz.flug ? { h: r2(fz.flug.hoehe), ro: r2(fz.flug.roll), ni: r2(fz.flug.nick) } : {}) });
 }
 function mpSpielerNeu(id, nr) {
   const info = MP_BAUERN[nr] || MP_BAUERN[0];
@@ -8039,7 +8084,8 @@ function animate() {
       kamFz.K.updateMatrixWorld();
       kamFz.K.localToWorld(tmp.set(S[0], S[1], S[2]));
       camera.position.copy(tmp);
-      camera.rotation.set(blickHoch, kamFz.g.rotation.y + kamOffset, 0);
+      if (kamFz.flug && kamFz.flug.hoehe > 0) camera.rotation.set(blickHoch + kamFz.flug.nick, kamFz.g.rotation.y + kamOffset, kamFz.flug.roll);   // ✈️ Im Cockpit dreht sich beim Looping alles mit!
+      else camera.rotation.set(blickHoch, kamFz.g.rotation.y + kamOffset, 0);
     } else {
       camera.position.set(player.position.x, player.position.y + 1.68, player.position.z);
       camera.rotation.set(blickHoch, yaw, 0);
