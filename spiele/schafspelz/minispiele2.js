@@ -572,7 +572,7 @@ Object.assign(MINI, {
     bewegt(m, p) {
       if (!m.greift) return;
       m.zu = begrenzt((p.x - m.links) / m.lang, 0.05, 1);
-      if (m.zu >= 0.98) { m.zu = 1; m.greift = false; sound.hammer(); }   // KLONK – zu!
+      if (m.zu >= 0.95) { m.zu = 1; m.greift = false; sound.hammer(); }   // KLONK – zu!
     },
     los(m) { m.greift = false; },
     update(m, dt) { if (!m.greift && m.zu < 1) m.zu = Math.max(0.1, m.zu - dt * 0.35); },   // Der Wind drückt es wieder auf!
