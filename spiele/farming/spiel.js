@@ -5623,6 +5623,8 @@ document.addEventListener('keydown', e => {
   if ([' ', 'arrowup', 'arrowdown', 'tab'].includes(k)) e.preventDefault();
   if (e.repeat) return;   // Gedrückt halten soll nicht ständig ein- und aussteigen
   if (melk) { e.preventDefault(); melkTaste(k); return; }   // 🥛 Beim Melken zählen nur links/rechts
+  if (aktiv && aktiv.flug && aktiv.flug.hoehe > 0 && (k === 'q' || k === 'e')) return;   // ✈️ In der Luft: Q/E = rollen
+  if (aktiv && aktiv.flug && k.length === 1 && '012345'.includes(k)) { rauchWahl(k); return; }   // ✈️ 0-5 = Rauchfarbe
   if (!aktiv && !mitfahrt && k.length === 1) {   // 🤫 Geheimwort: zu Fuß TANZ tippen
     geheimPuffer = (geheimPuffer + k).slice(-8);
     if (geheimPuffer.endsWith('tanz')) { geheimPuffer = ''; meldung('🤫 Geheimes Emote-Menü!', 2); sound.kaufen(); emoteMenuZeigen(true); return; }
@@ -6296,13 +6298,59 @@ const flugplaetze = () => gebaute.filter(b => b.art === 'flugplatz');
 const amFlugplatz = fz => flugplaetze().some(b => Math.hypot(fz.g.position.x - b.x, fz.g.position.z - b.z) < 32);
 const flugHoehe = fz => fz.flug ? fz.flug.hoehe : 0;
 
-function fliegen(fz, dt) {   // ✈️ Kunstflug: Leertaste = Nase hoch (lange halten = LOOPING!), Shift = Nase runter (STURZFLUG!)
+// ===== ✈️ KUNSTFLUG (v64): Looping, Fassrolle, Rückenflug, Messerflug, Immelmann, Turn, Trudeln, Tiefflug – mit Punkten und Kombos! =====
+// Punkte für jede Figur. Mehrere Figuren kurz hintereinander = KOMBO (×2, ×3 …)
+const KUNSTSTUECKE = {
+  looping:   { name: 'LOOPING', emoji: '🔄', punkte: 150 },
+  rolle:     { name: 'FASSROLLE', emoji: '🌀', punkte: 100 },
+  ruecken:   { name: 'RÜCKENFLUG', emoji: '🙃', punkte: 120 },
+  messer:    { name: 'MESSERFLUG', emoji: '🔪', punkte: 120 },
+  immelmann: { name: 'IMMELMANN-WENDE', emoji: '↩️', punkte: 250 },
+  turn:      { name: 'TURN (Hammerkopf)', emoji: '🔨', punkte: 220 },
+  trudeln:   { name: 'TRUDELN', emoji: '🌪️', punkte: 200 },
+  tiefflug:  { name: 'TIEFFLUG', emoji: '🛩️', punkte: 100 },
+  rueckenTief: { name: 'RÜCKEN-TIEFFLUG', emoji: '🤯', punkte: 350 },
+  sturz:     { name: 'STURZFLUG abgefangen', emoji: '🦅', punkte: 180 },
+};
+const KOMBO_ZEIT = 8;            // So viele Sekunden hast du für die nächste Figur, damit die Kombo weitergeht
+const ROLL_TEMPO = 3.2;          // So schnell dreht sich das Flugzeug bei Q/E (Fassrolle in 2 Sekunden)
+const KUNSTFLUG_SPEICHER = 'farming-kunstflug';
+const RAUCH_FARBEN = [null, 0xffffff, 0xe03131, 0x1c7ed6, 0x2f9e44, 'bunt'];   // 1 weiß · 2 rot · 3 blau · 4 grün · 5 Regenbogen (0 = nur bei Figuren)
+let kunstflugRekord = 0;
+try { kunstflugRekord = Number(localStorage.getItem(KUNSTFLUG_SPEICHER)) || 0; } catch (e) { /* egal */ }
+const winkelDiff = (ziel, w) => { let d = (ziel - w) % (Math.PI * 2); if (d > Math.PI) d -= Math.PI * 2; if (d < -Math.PI) d += Math.PI * 2; return d; };
+const wickeln = w => ((w + Math.PI) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2) - Math.PI;   // Winkel zwischen -180° und +180°
+function kunststueck(fz, art) {
+  const F = fz.flug, K = KUNSTSTUECKE[art];
+  F.letzteArt = art;
+  F.kombo = spielZeit - (F.letzteFigur ?? -99) < KOMBO_ZEIT ? (F.kombo || 1) + 1 : 1;
+  F.letzteFigur = spielZeit;
+  const p = K.punkte * F.kombo;
+  F.punkte = (F.punkte || 0) + p;
+  meldung(`${K.emoji} ${K.name}! +${p}${F.kombo > 1 ? ` (KOMBO ×${F.kombo}! 🔥)` : ''} · 🏆 ${F.punkte.toLocaleString('de-DE')} Punkte`, 3);
+  [784, 988, 1175, 1568].slice(0, 2 + Math.min(2, F.kombo)).forEach((f, k) => ton(f * (1 + (F.kombo - 1) * 0.06), k * 0.08, 0.18, 'triangle', 0.06));
+}
+function kunstflugEnde(fz) {   // Gelandet: Punkte zusammenzählen
+  const F = fz.flug, p = F.punkte || 0;
+  F.punkte = 0; F.kombo = 0;
+  if (p <= 0) return '';
+  if (p > kunstflugRekord) { kunstflugRekord = p; try { localStorage.setItem(KUNSTFLUG_SPEICHER, String(p)); } catch (e) { /* egal */ } return ` · 🏆 ${p.toLocaleString('de-DE')} Kunstflug-Punkte – NEUER REKORD! 🎉`; }
+  return ` · 🏆 ${p.toLocaleString('de-DE')} Kunstflug-Punkte (Rekord: ${kunstflugRekord.toLocaleString('de-DE')})`;
+}
+function rauchWahl(k) {   // Im Flugzeug: 0 bis 5 = Rauchfarbe
+  const F = aktiv.flug, n = Number(k);
+  F.rauchFarbe = n;
+  meldung(n ? `💨 Kunstflug-Rauch: ${['', 'weiß ⚪', 'rot 🔴', 'blau 🔵', 'grün 🟢', 'REGENBOGEN 🌈'][n]} (0 = aus)` : '💨 Rauch nur noch bei Figuren', 2);
+  sound.klick();
+}
+function fliegen(fz, dt) {   // ✈️ Leertaste/Shift = Nase hoch/runter · Q/E = rollen · A/D = Kurve
   const typ = fz.typ, F = fz.flug;
+  F.rolle = F.rolle || 0;
   const gas = keys.w || keys.arrowup, bremse = keys.s || keys.arrowdown;
   const inLuft = F.hoehe > 0;
   const sprit = fz.diesel > 0;
   if (!sprit) meldungSelten(inLuft ? '⛽ Kein Sprit mehr! Der Motor ist aus – gleite vorsichtig zum Boden (Shift)!' : '⛽ Kein Sprit! Rolle zum Flugplatz oder Landhandel und tank mit T.');
-  const sinP = Math.sin(F.nick), cosP = Math.cos(F.nick);
+  const sinP = Math.sin(F.nick), cosP = Math.cos(F.nick), cosR = Math.cos(F.rolle), sinR = Math.sin(F.rolle);
   // Gas geben und bremsen – und die Schwerkraft: bergab wird man schneller, bergauf langsamer
   if (gas && sprit && fz.speed < typ.tempo) fz.speed = Math.min(typ.tempo, fz.speed + 7 * dt);
   else if (bremse) fz.speed = Math.max(inLuft ? 0 : -2, fz.speed - (inLuft ? 6 : 10) * dt);
@@ -6314,64 +6362,112 @@ function fliegen(fz, dt) {   // ✈️ Kunstflug: Leertaste = Nase hoch (lange h
     fz.speed = Math.min(fz.speed, typ.tempo * STURZ_MAX);
   }
   fz.diesel = Math.max(0, fz.diesel - dt * (0.06 + Math.max(0, fz.speed) * 0.012));
+  const schnellGenug = fz.speed >= ABHEBE_TEMPO, abriss = inLuft && fz.speed < ABHEBE_TEMPO * 0.65 && !F.turn;
   // Lenken: in der Luft legt sich das Flugzeug in die Kurve, am Boden lenkt das Spornrad
   const lenkZiel = ((keys.a || keys.arrowleft) ? 1 : 0) - ((keys.d || keys.arrowright) ? 1 : 0);
   fz.lenkWinkel += (lenkZiel * 0.4 - fz.lenkWinkel) * Math.min(1, dt * 5);
-  if (inLuft) { F.roll += (lenkZiel * 0.55 - F.roll) * Math.min(1, dt * 3); fz.g.rotation.y += F.roll * 1.1 * dt * (cosP < 0 ? -1 : 1); }
+  if (inLuft) { F.roll += (lenkZiel * 0.55 - F.roll) * Math.min(1, dt * 3); fz.g.rotation.y += F.roll * 1.1 * dt * (cosP < 0 ? -1 : 1) * (cosR < 0 ? -1 : 1); }
   else { F.roll *= Math.pow(0.01, dt); fz.g.rotation.y += lenkZiel * Math.min(1, Math.abs(fz.speed) / 4) * 1.1 * Math.sign(fz.speed || 1) * dt; }
-  // Nase hoch (Leertaste) oder runter (Shift) – steigen geht nur, wenn das Flugzeug schnell genug ist
-  const schnellGenug = fz.speed >= ABHEBE_TEMPO;
-  const hoch = keys[' '] ? 1 : 0, runter = keys.shift ? 1 : 0;
+  // 🌀 Rollen mit Q und E (nur in der Luft). Loslassen = es bleibt in der nächsten Lage stehen (gerade, Messerflug, Rücken)
+  const rollTaste = inLuft ? (keys.q ? 1 : 0) - (keys.e ? 1 : 0) : 0;
+  const rolleVorher = F.rolle;
+  if (rollTaste) F.rolle += rollTaste * ROLL_TEMPO * dt;
+  else {
+    const ziel = F.rolleAuf0 || !inLuft ? 0 : Math.round(F.rolle / (Math.PI / 2)) * (Math.PI / 2);
+    F.rolle += winkelDiff(ziel, F.rolle) * Math.min(1, dt * (inLuft ? 4 : 10));
+    if (F.rolleAuf0 && Math.abs(wickeln(F.rolle)) < 0.05) F.rolleAuf0 = false;
+  }
+  F.rollSumme = rollTaste ? (F.rollSumme || 0) + (F.rolle - rolleVorher) : 0;
+  F.rolle = wickeln(F.rolle);
+  if (Math.abs(F.rollSumme) >= Math.PI * 2 - 0.25) { F.rollSumme = 0; kunststueck(fz, 'rolle'); }
+  // Nase hoch (Leertaste) oder runter (Shift). Auf dem Rücken ist alles andersrum, im Messerflug lenkt es zur Seite!
+  const hoch = keys[' '] ? 1 : 0, runter = keys.shift ? 1 : 0, nickTaste = hoch - runter;
   const vorher = F.nick;
-  if (inLuft) {
-    F.nick += (hoch - runter) * NICK_TEMPO * Math.min(1, fz.speed / ABHEBE_TEMPO) * dt;
-    if (hoch || runter) F.letzte = hoch - runter;
-    if (!hoch && !runter && cosP > -0.2) F.nick -= Math.sign(sinP) * Math.max(Math.abs(sinP) * 1.1, 0.35) * Math.min(1, Math.abs(sinP) * 8) * dt;   // Loslassen: Es fliegt von allein wieder gerade
-    else if (!hoch && !runter && cosP < -0.2) F.nick += (F.letzte || 1) * NICK_TEMPO * 0.9 * dt;   // Auf dem Kopf losgelassen: Der Looping geht von allein zu Ende
-    if (F.hoehe >= FLUG_MAX_HOEHE - 1 && sinP > 0 && cosP > 0) { F.nick += winkelDiff(0, F.nick) * 2.5 * dt; meldungSelten(`☁️ Höher geht's nicht (${FLUG_MAX_HOEHE} m)!`); }
-    if (fz.speed < ABHEBE_TEMPO * 0.65) {   // ⚠️ Strömungsabriss: zu langsam – die Nase kippt nach unten!
-      F.nick += winkelDiff(-Math.PI / 2, F.nick) * 1.2 * dt;
-      meldungSelten('⚠️ Strömungsabriss! Zu langsam – die Nase kippt nach unten! Gib Gas (W)!');
+  if (inLuft && F.turn) {   // 🔨 Turn: oben fast stehen bleiben, über die Seite kippen und senkrecht runter
+    F.turn.t += dt;
+    F.nick -= Math.PI / TURN_ZEIT * dt;
+    F.rolle += winkelDiff(F.turn.dir * Math.PI / 2, F.rolle) * Math.min(1, dt * 8);
+    fz.speed = Math.max(fz.speed, 6);
+    if (F.turn.t >= TURN_ZEIT) {   // Fertig: gleiche Lage, aber andersrum beschrieben → du fliegst jetzt in die Gegenrichtung
+      fz.g.rotation.y += Math.PI; F.nick = wickeln(Math.PI - F.nick); F.rolle = wickeln(F.rolle + Math.PI); F.rolleAuf0 = true; F.turn = null;
+      kunststueck(fz, 'turn');
     }
+  } else if (inLuft) {
+    if (nickTaste) F.letzte = nickTaste * (cosR < 0 ? -1 : 1);
+    F.nick += nickTaste * cosR * NICK_TEMPO * Math.min(1, fz.speed / ABHEBE_TEMPO) * dt;
+    fz.g.rotation.y += nickTaste * sinR * NICK_TEMPO * 0.8 * dt;   // Im Messerflug: Leertaste = Kurve
+    if (!nickTaste && cosP > -0.2) F.nick -= Math.sign(sinP) * Math.max(Math.abs(sinP) * 1.1, 0.35) * Math.min(1, Math.abs(sinP) * 8) * dt;   // Loslassen: Es fliegt von allein wieder gerade
+    else if (!nickTaste && cosP < -0.2) F.nick += (F.letzte || 1) * NICK_TEMPO * 0.9 * dt;   // Auf dem Kopf losgelassen: Der Looping geht von allein zu Ende
+    if (F.hoehe >= FLUG_MAX_HOEHE - 1 && sinP > 0 && cosP > 0) { F.nick += winkelDiff(0, F.nick) * 2.5 * dt; meldungSelten(`☁️ Höher geht's nicht (${FLUG_MAX_HOEHE} m)!`); }
+    // 🔨 Turn starten: senkrecht hoch, fast stehen bleiben – und dann A oder D!
+    if (sinP > 0.9 && fz.speed < 16 && lenkZiel && !abriss) F.turn = { t: 0, dir: lenkZiel };
+    if (abriss) {   // ⚠️ Strömungsabriss: zu langsam – die Nase kippt nach unten! (mit A/D: TRUDELN)
+      F.nick += winkelDiff(-Math.PI / 2, F.nick) * 1.2 * dt;
+      if (lenkZiel) {
+        fz.g.rotation.y += lenkZiel * 3 * dt; F.trudel = (F.trudel || 0) + lenkZiel * 3 * dt;
+        if (Math.abs(F.trudel) >= Math.PI * 2) { F.trudel = 0; kunststueck(fz, 'trudeln'); }
+        meldungSelten('🌪️ Du trudelst! Lass A/D los und gib Gas, um es abzufangen!');
+      } else meldungSelten('⚠️ Strömungsabriss! Zu langsam – die Nase kippt nach unten! Gib Gas (W)! (Tipp: mit A/D trudeln 🌪️)');
+    } else F.trudel = 0;
   } else {
     F.nick = hoch && schnellGenug ? Math.min(0.35, Math.max(0, F.nick) + NICK_TEMPO * 0.6 * dt) : 0;   // Abheben
     if (hoch && !schnellGenug && gas) meldungSelten(`🛫 Noch zu langsam zum Abheben – erst ${Math.round(ABHEBE_TEMPO * 3.6)} km/h!`);
   }
-  // 🔄 Looping zählen: einmal ganz rundherum!
-  F.loop = (F.loop || 0) + (F.nick - vorher);
-  if (!hoch && !runter && Math.cos(F.nick) > 0.95 && Math.abs(F.loop) < Math.PI) F.loop = 0;   // (nur zurücksetzen, wenn man nicht mitten im Looping ist)
-  if (Math.abs(F.loop) >= Math.PI * 2 - 0.3) {
-    F.loop = 0; F.loopings = (F.loopings || 0) + 1;
-    meldung(`🔄 LOOPING! Wahnsinn! (${F.loopings} ${F.loopings === 1 ? 'Looping' : 'Loopings'}) 🤩`, 3); [784, 988, 1175, 1568].forEach((f, k) => ton(f, k * 0.09, 0.2, 'triangle', 0.06));
+  // Auf dem Rücken UND auf dem Kopf? Das ist dieselbe Lage wie richtig herum in die andere Richtung (so klappen Immelmann und Split-S)
+  if (Math.cos(F.nick) < -0.05 && Math.cos(F.rolle) < -0.05 && !F.turn) {
+    fz.g.rotation.y += Math.PI; F.nick = wickeln(Math.PI - F.nick); F.rolle = wickeln(F.rolle + Math.PI);
+    if (spielZeit - (F.halbLoop ?? -99) < 5) { F.halbLoop = -99; F.loop = 0; kunststueck(fz, 'immelmann'); }
+    else F.loop = 0;
   }
-  F.nick = ((F.nick + Math.PI) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2) - Math.PI;   // (zwischen -180° und +180° halten)
-  // Hoch und runter kommt jetzt von der Nase: Nase hoch = steigen, Nase runter = sinken
+  // 🔄 Looping zählen: einmal ganz rundherum!
+  F.loop = (F.loop || 0) + wickeln(F.nick - vorher);
+  if (!nickTaste && Math.cos(F.nick) > 0.95 && Math.abs(F.loop) < Math.PI) F.loop = 0;   // (nur zurücksetzen, wenn man nicht mitten im Looping ist)
+  if (F.loop >= Math.PI - 0.3 && Math.cos(F.nick) < -0.7) F.halbLoop = spielZeit;   // Halber Looping: jetzt rollen = Immelmann!
+  if (Math.abs(F.loop) >= Math.PI * 2 - 0.3) { F.loop = 0; F.loopings = (F.loopings || 0) + 1; kunststueck(fz, 'looping'); }
+  F.nick = wickeln(F.nick);
+  // Hoch und runter kommt von der Nase: Nase hoch = steigen, Nase runter = sinken
   F.vy = fz.speed * Math.sin(F.nick);
-  if (inLuft && F.hoehe < 5 && F.vy < -2 && Math.cos(F.nick) > 0.75 && !runter) { F.vy = -2; F.nick = Math.asin(-2 / Math.max(2, fz.speed)); }   // 🛬 Landehilfe: kurz über dem Boden sinkt es ganz sanft
+  if (inLuft && F.hoehe < 5 && F.vy < -2 && Math.cos(F.nick) > 0.75 && !runter && Math.cos(F.rolle) > 0.5) { F.vy = -2; F.nick = Math.asin(-2 / Math.max(2, fz.speed)); }   // 🛬 Landehilfe
   if (!inLuft && F.vy <= 0) F.vy = 0;
   F.hoehe = Math.min(FLUG_MAX_HOEHE, F.hoehe + F.vy * dt);
+  // Figuren, die man eine Weile halten muss: Rückenflug, Messerflug, Tiefflug
+  if (inLuft && F.hoehe > 1) {
+    const ruecken = Math.cos(F.rolle) < -0.8, messer = Math.abs(Math.sin(F.rolle)) > 0.9, tief = F.hoehe < 8 && fz.speed > 28;
+    F.rueckenT = ruecken ? (F.rueckenT || 0) + dt : 0;
+    F.messerT = messer ? (F.messerT || 0) + dt : 0;
+    F.tiefT = tief ? (F.tiefT || 0) + dt : 0;
+    if (F.rueckenT >= 3) { F.rueckenT = -2; kunststueck(fz, tief ? 'rueckenTief' : 'ruecken'); }
+    if (F.messerT >= 2) { F.messerT = -3; kunststueck(fz, 'messer'); }
+    if (F.tiefT >= 2.5 && !ruecken) { F.tiefT = -4; kunststueck(fz, 'tiefflug'); }
+    if (Math.sin(F.nick) < -0.6 && fz.speed > typ.tempo * 1.3) F.sturz = true;   // 🦅 Sturzflug – zählt, wenn du ihn wieder abfängst
+    if (F.sturz && Math.cos(F.nick) > 0.95) { F.sturz = false; kunststueck(fz, 'sturz'); }
+  }
   if (inLuft && F.hoehe <= 0) {   // Aufsetzen!
-    if (F.vy < -BRUCH_TEMPO || Math.cos(F.nick) < 0.3) {   // 💥 Mit der Nase voran (oder auf dem Rücken) in den Boden!
-      meldung('💥💥 BRUCHLANDUNG! Zu steil in den Boden gerauscht! Fang den Sturzflug früher ab (Leertaste)!', 5);
+    if (F.vy < -BRUCH_TEMPO || Math.cos(F.nick) < 0.3 || Math.cos(F.rolle) < 0.5) {   // 💥 Mit der Nase voran, auf dem Rücken oder auf dem Flügel in den Boden!
+      meldung(`💥💥 BRUCHLANDUNG! ${Math.cos(F.rolle) < 0.5 ? 'Auf dem Flügel gelandet!' : 'Zu steil in den Boden gerauscht!'} Fang die Figuren früher ab!` + kunstflugEnde(fz), 5);
       sound.rumms(); sound.aufprall(1.2); fz.speed = 0; fz.diesel = Math.max(0, fz.diesel - 20);
       for (let k = 0; k < 25; k++) staub(fz.g.position.x + zufall(-3, 3), fz.g.position.z + zufall(-3, 3), k % 2 ? 0x333333 : 0x8a6a3a, 0.5, 2, 2);
-    } else if (F.vy < -HARTE_LANDUNG) { meldung('💥 Rumms! Harte Landung! Sink nur langsam (Shift kurz antippen) – und lande auf einer Wiese oder der Landebahn.', 4); sound.rumms(); fz.speed *= 0.4; for (let k = 0; k < 10; k++) staub(fz.g.position.x + zufall(-2, 2), fz.g.position.z + zufall(-2, 2), 0xb8a37a, 0.3, 0.8, 1.5); }
-    else { meldung('🛬 Sanft gelandet! Super gemacht, Pilot! 👨‍✈️', 3); sound.klick(); }
-    F.hoehe = 0; F.vy = 0; F.nick = 0; F.loop = 0;
+    } else if (F.vy < -HARTE_LANDUNG) { meldung('💥 Rumms! Harte Landung! Sink nur langsam (Shift kurz antippen).' + kunstflugEnde(fz), 4); sound.rumms(); fz.speed *= 0.4; for (let k = 0; k < 10; k++) staub(fz.g.position.x + zufall(-2, 2), fz.g.position.z + zufall(-2, 2), 0xb8a37a, 0.3, 0.8, 1.5); }
+    else { meldung('🛬 Sanft gelandet! Super gemacht, Pilot! 👨‍✈️' + kunstflugEnde(fz), 4); sound.klick(); }
+    F.hoehe = 0; F.vy = 0; F.nick = 0; F.loop = 0; F.rolle = 0; F.turn = null; F.sturz = false;
   }
-  if (!inLuft && F.hoehe > 0) meldung('🛫 Abgehoben! Leertaste = Nase hoch (halten = LOOPING!) · Shift = Nase runter (STURZFLUG!) · A/D = Kurve · X = Dünger', 5);
+  if (!inLuft && F.hoehe > 0) meldung('🛫 Abgehoben! Leertaste/Shift = Nase hoch/runter · Q/E = ROLLEN · 1-5 = Rauchfarbe – mach Kunststücke für Punkte! 🏆', 5);
   fz.hopp = F.hoehe;   // (So kommt die Höhe aufs Flugzeug – wie beim Springen vom Monster-Traktor)
-  fz.K.rotation.set(F.nick, 0, F.roll);
+  fz.K.rotation.set(F.nick, 0, F.roll + F.rolle);
   // 🦅 Sturzflug: Der Wind pfeift!
   if (inLuft && Math.sin(F.nick) < -0.6 && fz.speed > typ.tempo * 1.1) {
-    meldungSelten(`🦅 STURZFLUG! ${Math.round(fz.speed * 3.6)} km/h – fang ihn rechtzeitig ab (Leertaste)!`);
     F.pfeif = (F.pfeif || 0) - dt;
     if (F.pfeif <= 0) { F.pfeif = 0.45; tonGleiten(1500 + fz.speed * 8, 1300 + fz.speed * 8, 0, 0.5, 'sine', 0.015); }
   }
-  // Kunstflug-Rauch am Heck, wenn man Figuren fliegt
-  if (inLuft && (hoch || runter || Math.abs(F.loop) > 1) && fz.speed > ABHEBE_TEMPO * 0.8) {
+  // 💨 Kunstflug-Rauch am Heck (immer mit Farbe 1-5, sonst nur bei Figuren)
+  const figur = nickTaste || rollTaste || Math.abs(F.loop) > 1 || F.turn || F.rueckenT > 0 || F.messerT > 0 || abriss;
+  if (inLuft && fz.speed > 5 && (F.rauchFarbe || figur)) {
     F.rauch = (F.rauch || 0) - dt;
-    if (F.rauch <= 0) { F.rauch = 0.05; fz.K.updateMatrixWorld(); fz.K.localToWorld(tmp.set(0, 1.7, 4.8)); staub(tmp.x, tmp.z, 0xffffff, tmp.y, 0.1, 1.6); }
+    if (F.rauch <= 0) {
+      F.rauch = 0.045;
+      const f = RAUCH_FARBEN[F.rauchFarbe || 1], farbe = f === 'bunt' ? new THREE.Color().setHSL((spielZeit * 0.4) % 1, 0.9, 0.55).getHex() : f;
+      fz.K.updateMatrixWorld(); fz.K.localToWorld(tmp.set(0, 1.7, 4.8)); staub(tmp.x, tmp.z, farbe, tmp.y, 0.1, 1.7);
+    }
   }
   // Bewegen: nur der waagerechte Teil vom Tempo bringt dich vorwärts (beim Looping oben fliegst du rückwärts!)
   const alt = fz.g.position.clone();
@@ -6390,7 +6486,6 @@ function fliegen(fz, dt) {   // ✈️ Kunstflug: Leertaste = Nase hoch (lange h
   if (keys.x && fz.saat <= 0) meldungSelten('💚 Der Dünger ist leer! Lande beim Flugplatz 🛫 (oder beim Landhandel) und drück T.');
   if (fz.arbeitet) duengerSpruehen(fz, dt, true);
 }
-const winkelDiff = (ziel, w) => { let d = (ziel - w) % (Math.PI * 2); if (d > Math.PI) d -= Math.PI * 2; if (d < -Math.PI) d += Math.PI * 2; return d; };
 function duengerSpruehen(fz, dt, ich) {   // Sprühnebel zeichnen – und (bei dir) die Felder darunter düngen
   const F = fz.flug;
   fz.g.updateMatrixWorld();
@@ -6431,7 +6526,7 @@ function flugzeugTanken() {   // T: Sprit und Dünger auffüllen (beim Flugplatz
 function flugHinweis() {
   const fz = aktiv, h = flugHoehe(fz);
   if (h <= 0) return `✈️ Am Boden · W = Gas · A/D = lenken · ab ${Math.round(ABHEBE_TEMPO * 3.6)} km/h: Leertaste = abheben${amFlugplatz(fz) || imLaden() || anHofTankstelle() ? ' · T = Sprit + Dünger tanken' : ''}`;
-  return `✈️ Höhe ${Math.round(h)} m · ${Math.round(fz.speed * 3.6)} km/h · Leertaste = Nase hoch (🔄 Looping) · Shift = Nase runter (🦅 Sturzflug) · A/D = Kurve · X halten = 💚 Dünger sprühen${h > SPRUEH_HOEHE ? ` (erst unter ${SPRUEH_HOEHE} m!)` : ''} · 💚 ${Math.round(fz.saat)} L`;
+  return `✈️ Höhe ${Math.round(h)} m · ${Math.round(fz.speed * 3.6)} km/h · Leertaste/Shift = Nase hoch/runter · Q/E = rollen · A/D = Kurve · 1-5 = Rauch · 🏆 ${(fz.flug.punkte || 0).toLocaleString('de-DE')} · X halten = 💚 Dünger sprühen${h > SPRUEH_HOEHE ? ` (erst unter ${SPRUEH_HOEHE} m!)` : ''} · 💚 ${Math.round(fz.saat)} L`;
 }
 function flugzeugUpdate(fz, dt) {   // Für alle Flugzeuge: Propeller drehen, Sprühnebel bei Freunden zeigen
   const an = (fz === aktiv || fremdGefahren(fz)) && fz.diesel > 0;
@@ -6501,7 +6596,7 @@ function mpEvent(n) {   // Etwas an alle schicken (Gast: an den Gastgeber, der l
 function mpZelle(f, i, j) { if (mp.aktiv) mpEvent({ t: 'zelle', f: f.nr, i, j, c: zellCode(f.zellen[j * f.nx + i]) }); }
 function mpFzSenden(fz, fahrer) {
   mpEvent({ t: 'fz', id: fz.id, fa: fahrer, x: r2(fz.g.position.x), z: r2(fz.g.position.z), r: r2(fz.g.rotation.y), sp: r2(fz.speed), lw: r2(fz.lenkWinkel),
-    wz: fz.werkzeug, ab: fz.arbeitet, di: Math.round(fz.diesel), ta: fz.tank, sa: fz.saat, an: fz.anh ? fz.anh.id : null, ai: fz.anh ? fz.anh.inhalt : 0, gu: fz.gut, agu: fz.anh ? fz.anh.gut : null, sart: fz.saatArt, ...(fz.flug ? { h: r2(fz.flug.hoehe), ro: r2(fz.flug.roll), ni: r2(fz.flug.nick) } : {}) });
+    wz: fz.werkzeug, ab: fz.arbeitet, di: Math.round(fz.diesel), ta: fz.tank, sa: fz.saat, an: fz.anh ? fz.anh.id : null, ai: fz.anh ? fz.anh.inhalt : 0, gu: fz.gut, agu: fz.anh ? fz.anh.gut : null, sart: fz.saatArt, ...(fz.flug ? { h: r2(fz.flug.hoehe), ro: r2(fz.flug.roll + (fz.flug.rolle || 0)), ni: r2(fz.flug.nick) } : {}) });
 }
 function mpSpielerNeu(id, nr) {
   const info = MP_BAUERN[nr] || MP_BAUERN[0];
@@ -8084,7 +8179,7 @@ function animate() {
       kamFz.K.updateMatrixWorld();
       kamFz.K.localToWorld(tmp.set(S[0], S[1], S[2]));
       camera.position.copy(tmp);
-      if (kamFz.flug && kamFz.flug.hoehe > 0) camera.rotation.set(blickHoch + kamFz.flug.nick, kamFz.g.rotation.y + kamOffset, kamFz.flug.roll);   // ✈️ Im Cockpit dreht sich beim Looping alles mit!
+      if (kamFz.flug && kamFz.flug.hoehe > 0) camera.rotation.set(blickHoch + kamFz.flug.nick, kamFz.g.rotation.y + kamOffset, kamFz.flug.roll + (kamFz.flug.rolle || 0));   // ✈️ Im Cockpit dreht sich beim Looping alles mit!
       else camera.rotation.set(blickHoch, kamFz.g.rotation.y + kamOffset, 0);
     } else {
       camera.position.set(player.position.x, player.position.y + 1.68, player.position.z);
