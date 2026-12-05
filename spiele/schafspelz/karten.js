@@ -24,14 +24,14 @@
 // "weltall: true" = Raumschiff! Gruben sind dann Lüftungsschächte und
 // wer rausgewählt wird, fliegt durch die Luftschleuse ins All.
 // "rauswurf" = So wird ein Schaf beim Herden-Treffen rausgeworfen:
-//   'katapult', 'schlitten', 'floss', 'schleuse' oder 'lava' (ohne: einfach durchs Gatter weg)
-// rand: 'zaun', 'meer', 'all' (Raumschiff-Wand) oder 'lava' (ein Lava-Meer rundherum!)
+//   'katapult', 'schlitten', 'floss', 'schleuse', 'lava' oder 'blase' (🌊 in einer Luftblase nach oben!) (ohne: einfach durchs Gatter weg)
+// rand: 'zaun', 'meer', 'all' (Raumschiff-Wand), 'lava' (ein Lava-Meer rundherum!) oder 'tiefsee' (Station am Meeresgrund)
 // "woerter" tauscht Wörter im Spiel aus (z. B. 'Grube' → 'Schacht').
 // "waende" sind Rechtecke, durch die keiner durchlaufen kann: { x, y, b (Breite), h (Höhe) }.
 //   Damit baut man Räume und Gänge! (Die Computer-Schafe finden den Weg dann selbst.)
 //
 // Die Welt ist 1800 breit und 1300 hoch – außer die Karte sagt mit "breite" und "hoehe" etwas anderes!
-// "wandStil: 'burg'" = Steinmauern mit Zinnen (sonst Raumschiff-Wände).
+// "wandStil: 'burg'" = Steinmauern mit Zinnen, 'glas' = Glasröhren mit Wasser und Fischen (sonst Raumschiff-Wände).
 // "boeden" = andersfarbige Bodenstücke (Rasen im Burghof usw.): { x, y, b, h, f }.
 // Mehr als 6 Orte gehen auch – jedes Schaf bekommt trotzdem nur 5 Aufgaben.
 
@@ -204,6 +204,47 @@ const KARTEN = [
       { name: 'Burggarten',   bei: 'im Burggarten',       x: 430,  y: 1730, aufgabe: 'Rosen gießen',        labelY: -200, spiel: 'blumen', bild: 'garten' },
       { name: 'Webstube',     bei: 'in der Webstube',     x: 1350, y: 1730, aufgabe: 'Teppich weben',       labelY: -255, spiel: 'weben',  bild: 'scheune', farben: ['#7d6b5a', '#4a3b2e'] },
       { name: 'Brunnenhof',   bei: 'im Brunnenhof',       x: 2280, y: 1730, aufgabe: 'Wasser holen',        labelY: -205, spiel: 'eimer',  bild: 'brunnen' },
+    ],
+  },
+  {
+    // 🌊 Die Unterwasser-Station am Meeresgrund: Glasröhren als Wände, draußen schwimmen Fische vorbei!
+    name: 'Tiefsee-Station', miniFarbe: '#dff4ff', himmel: ['#020b1f', '#0a4a7a'], emoji: '🌊', rauswurf: 'blase',
+    boden: '#4f6b80', weg: '#3a5263', platz: '#6f93aa', rand: 'tiefsee', deko: 'tiefsee', tiefsee: true, wandStil: 'glas',
+    treffpunkt: { x: 900, y: 660 },
+    laterne: { x: 1560, y: 660 },
+    gatter: { x: 240, y: 660 },
+    // 🫧 Blasen-Schächte: alle an den Glaswänden
+    gruben: [
+      { x: 120, y: 412, wand: 'unten' }, { x: 700, y: 412, wand: 'unten' }, { x: 1100, y: 412, wand: 'unten' }, { x: 1700, y: 412, wand: 'unten' },   // obere Räume
+      { x: 560, y: 548, wand: 'oben' }, { x: 1250, y: 548, wand: 'oben' }, { x: 700, y: 772, wand: 'unten' },                                      // Hauptgang
+      { x: 120, y: 908, wand: 'oben' }, { x: 1060, y: 908, wand: 'oben' }, { x: 1700, y: 908, wand: 'oben' },                                      // untere Räume
+    ],
+    // 🧱 Glasröhren: oben 3 Räume, unten 3 Räume, in der Mitte der Hauptgang mit der Glocke.
+    // Zwischen den Räumen sind dünne Glaswände – unten (beim Hauptgang) ist eine Lücke zum Durchschlüpfen.
+    waende: [
+      { x: 0, y: 440, b: 240, h: 80 }, { x: 380, y: 440, b: 450, h: 80 }, { x: 970, y: 440, b: 450, h: 80 }, { x: 1560, y: 440, b: 240, h: 80 },
+      { x: 0, y: 800, b: 240, h: 80 }, { x: 380, y: 800, b: 450, h: 80 }, { x: 970, y: 800, b: 450, h: 80 }, { x: 1560, y: 800, b: 240, h: 80 },
+      { x: 580, y: 0, b: 60, h: 300 }, { x: 1160, y: 0, b: 60, h: 300 },
+      { x: 580, y: 1000, b: 60, h: 300 }, { x: 1160, y: 1000, b: 60, h: 300 },
+    ],
+    woerter: [
+      ['Die Herde ist durchs offene Gatter weggelaufen!', 'Die Herde ist durch die offene Luftschleuse ins Meer geschwommen!'],
+      ['vom Hof gejagt', 'aus der Station geworfen'], ['den Hof verlassen', 'die Station verlassen'], ['Der Hof ist sicher', 'Die Station ist sicher'],
+      ['in die Grube', 'in den Schacht'], ['In die Grube', 'In den Schacht'], ['in eine Grube', 'in einen Schacht'],
+      ['in der Grube', 'im Schacht'], ['In der Grube', 'Im Schacht'], ['In Gruben', 'In Schächte'], ['in die 🕳️ Gruben', 'in die 🕳️ Schächte'],
+      ['Grubensprünge', 'Schachtsprünge'], ['Gruben', 'Schächte'], ['Grube', 'Schacht'],
+      ['die Laterne', 'das Licht'], ['Laterne', 'Licht'],
+      ['Das Gatter ist offen', 'Die Luftschleuse ist offen'], ['das Gatter', 'die Luftschleuse'], ['Gatter', 'Luftschleuse'],
+      ['Der Nebel', 'Die Tintenwolke'], ['Nebel', 'Tinte'],
+      ['PLUMPS!', 'BLUBB!'],
+    ],
+    orte: [
+      { name: 'Kommandobrücke', bei: 'auf der Kommandobrücke', x: 320,  y: 300,  aufgabe: 'U-Boot andocken',   labelY: -215, spiel: 'uboot',      bild: 'cockpit' },
+      { balken: 'Strom ⚡', name: 'Turbine', bei: 'bei der Turbine', x: 900, y: 300, aufgabe: 'Turbine ankurbeln', labelY: -255, spiel: 'kurbel', bild: 'reaktor', beweis: true },
+      { name: 'Aquarium',       bei: 'beim Aquarium',          x: 1480, y: 320,  aufgabe: 'Muschel-Memory',    labelY: -225, spiel: 'memory',     bild: 'aquarium' },
+      { name: 'Muschelbank',    bei: 'bei der Muschelbank',    x: 320,  y: 1080, aufgabe: 'Perlen sammeln',    labelY: -170, spiel: 'perlen',     bild: 'muscheln' },
+      { name: 'Sauerstoffraum', bei: 'im Sauerstoffraum',      x: 900,  y: 1110, aufgabe: 'Sauerstoff pumpen', labelY: -215, spiel: 'sauerstoff', bild: 'sauerstoff' },
+      { name: 'Pumpenraum',     bei: 'im Pumpenraum',          x: 1480, y: 1080, aufgabe: 'Rohre verbinden',   labelY: -225, spiel: 'rohre',      bild: 'tank' },
     ],
   },
 ];
