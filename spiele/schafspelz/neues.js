@@ -6,6 +6,9 @@
 // ===== Die Liste: oben das Neueste =====
 // "video" = Name von einem Video unten in VIDEOS
 const NEUIGKEITEN = [
+  { v: 67, emoji: '🌊', titel: 'Neue Karte: Tiefsee-Station!', text: 'Eine Station am Meeresgrund mit Glasröhren voller Fische, Seetang und Korallen. 3 neue Aufgaben: Perlen sammeln, U-Boot andocken, Sauerstoff pumpen. Wer rausgewählt wird, schwebt in einer Luftblase bis ganz nach oben!' },
+  { v: 67, emoji: '🗺️', titel: 'Schacht-Karte wie in Among Us', text: 'Im Schacht zeigen dir Pfeile, wohin du kannst – jeder Schacht ist mit den 3 nächsten verbunden. Pfeil anklicken oder 1 / 2 / 3 drücken. Rechts unten siehst du eine kleine Karte!' },
+  { v: 67, emoji: '👻', titel: 'Geister machen Aufgaben!', text: 'Wenn du gefressen wirst, ist nicht Schluss: Als Geist fliegst du durch Wände und machst deine Aufgaben fertig. Das hilft der Herde trotzdem!' },
   { v: 64, emoji: '🧗', titel: 'In 3D hoch in den Schacht!', text: 'Auf Spaceship Mäh und der Schafsburg kletterst du in 3D jetzt HOCH in den Wand-Schacht und schaust von innen durchs Gitter raus – wie in Among Us!' },
   { v: 62, emoji: '🕳️', titel: 'Mehr Gruben – und Schächte an den Wänden!', text: 'Auf Spaceship Mäh und der Schafsburg sind die Schächte und Geheimgänge jetzt direkt an den Wänden (10 Stück!). Alle anderen Karten haben jetzt 6 Gruben statt 4.' },
   { v: 61, emoji: '🛠️', titel: 'Sabotage reparieren = Mini-Spiel!', text: 'Laterne: Streichholz anreiben und an den Docht halten. Gatter: gegen den Wind zuziehen und 3 Riegel zu. Fluch: die richtigen Runen fangen!' },
