@@ -1473,7 +1473,7 @@ const FAHRZEUGE = {
     faehigkeit: 'Superschnell: Galopp mit 55 km/h! Springt hoch über Zäune',
   },
   schimmel: {
-    name: 'Schimmel', emoji: '🦄', preis: 12000, farbe: 0xeeeae2, maehne: 0xd8d4cc, decke: 0x8a3ad8, art: 'pferd', pferd: true, groesse: 1.02, tempo: 13.9, arbeit: 1, breite: 1,
+    name: 'Schimmel', emoji: '🦄', preis: 12000, farbe: 0xeeeae2, maehne: 0xd8d4cc, decke: 0x8a3ad8, apfel: true, art: 'pferd', pferd: true, groesse: 1.02, tempo: 13.9, arbeit: 1, breite: 1,
     dieselMax: 100, verbrauch: 1.6, tankMax: 0, saatMax: 0, geraete: [], motorTon: 1, kupplung: 1.6,
     faehigkeit: 'Ein weißes Pferd mit RIESEN-Ausdauer: kann doppelt so lange galoppieren (50 km/h)!',
   },
@@ -1481,6 +1481,11 @@ const FAHRZEUGE = {
     name: 'Kaltblut', emoji: '🐴', preis: 10000, farbe: 0x7a4422, maehne: 0xeee4cc, decke: 0x2f9a4a, art: 'pferd', pferd: true, groesse: 1.25, tempo: 9.7, arbeit: 1, breite: 1,
     dieselMax: 100, verbrauch: 2.5, tankMax: 0, saatMax: 0, geraete: [], motorTon: 1, kupplung: 1.6, kaltblut: true, blesse: true,
     faehigkeit: 'Riesig und superstark – das perfekte Kutschpferd! Mit Fesselbehang an den Hufen',
+  },
+  knecht: {
+    name: 'Knecht Kurt (illegal!)', emoji: '🤫', preis: 6666, farbe: 0xc0392b, maehne: 0x5a3a20, decke: 0xd83a3a, art: 'pferd', pferd: true, mensch: true, groesse: 1, tempo: 33.3, arbeit: 1, breite: 1,
+    dieselMax: 100, verbrauch: 1.2, tankMax: 0, saatMax: 0, geraete: [], motorTon: 1, kupplung: 1.4,
+    faehigkeit: 'ILLEGAL! Ein Mensch als Pferd: Er trägt dich huckepack auf allen Vieren und rennt 120 km/h! Wieher!',
   },
   flugzeug: {
     name: 'Sprühflugzeug', emoji: '✈️', preis: 95000, farbe: 0xf2c200, streifen: 0xc8321e, art: 'flugzeug', flieger: true, groesse: 1, tempo: 41.7, arbeit: 1, breite: 1,
@@ -1512,7 +1517,7 @@ function baueRad(K, x, y, z, r, b, lenkt, felge = felgenMat) {   // lenkt: 1 = l
   fm.rotation.z = Math.PI / 2; rad.add(fm);
   for (let k = 0; k < 6; k++) { const bolzen = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.05, r * 0.05, b + 0.06, 6), mat(0x888888)); bolzen.rotation.z = Math.PI / 2; bolzen.position.set(0, Math.cos(k / 6 * Math.PI * 2) * r * 0.3, Math.sin(k / 6 * Math.PI * 2) * r * 0.3); rad.add(bolzen); }   // Radmuttern
   rad.add(new THREE.Mesh(new THREE.BoxGeometry(b + 0.06, r * 0.3, r * 0.3), mat(0x555555)));   // Nabe (damit man das Drehen sieht)
-  return { lenker, rad, r, lenkt };
+  return { lenker, rad, r, lenkt, b };
 }
 // Die Traktor-Kabine: Rahmen, Scheiben, Dach mit Rundumleuchte, Türen – und innen Sitz, Lenkrad, Armaturenbrett mit Bildschirm!
 // (Kabine: links/rechts x = ±0,8 · vorne z = -0,4 · hinten z = 1,3 · Boden y = 1,6 · Dach y = 3,15)
@@ -1884,10 +1889,11 @@ function baueTraktor(typ, K) {
 function baueDrescher(typ, K) {
   const gelb = typ.farbe, dunkel = new THREE.Color(gelb).multiplyScalar(0.75).getHex();
   const licht = new THREE.MeshBasicMaterial({ color: 0xfff6c0 });
-  kasten(K, 0, 2.5, 0.6, 3.0, 2.8, 6.0, gelb);                    // Großer Körper
-  kasten(K, 0, 4.25, 1.4, 2.7, 0.9, 3.0, dunkel);                 // Korntank oben
-  kasten(K, 0, 1.3, -2.2, 2.2, 1.2, 1.6, 0x444444);               // Einzugskanal
-  for (let k = 0; k < 8; k++) kasten(K, 1.51, 2.4 + (k % 2) * 0.5, 2.0 + Math.floor(k / 2) * 0.35, 0.02, 0.3, 0.25, 0x222222, false);   // Lüftungsgitter an der Seite
+  kasten(K, 0, 2.5, 0.6, 4.0, 2.8, 6.0, gelb);                    // Großer Körper (schön breit!)
+  for (const sx of [-1, 1]) kasten(K, sx * 2.0, 1.15, 0.6, 0.3, 0.3, 6.0, dunkel);   // Seitenschweller unten
+  kasten(K, 0, 4.25, 1.4, 3.7, 0.9, 3.0, dunkel);                 // Korntank oben
+  kasten(K, 0, 1.3, -2.2, 2.9, 1.2, 1.6, 0x444444);               // Einzugskanal
+  for (let k = 0; k < 8; k++) kasten(K, 2.01, 2.4 + (k % 2) * 0.5, 2.0 + Math.floor(k / 2) * 0.35, 0.02, 0.3, 0.25, 0x222222, false);   // Lüftungsgitter an der Seite
   if (typ.oldtimer) {
     // 🕰️ Oldtimer: keine Kabine – ein offener Sitz mit Lenkrad und einem bunten Sonnenschirm
     kasten(K, 0, 3.75, -1.7, 2.0, 0.12, 2.0, dunkel);                                  // Fahrerstand
@@ -1900,7 +1906,7 @@ function baueDrescher(typ, K) {
       const teil = new THREE.Mesh(new THREE.ConeGeometry(1.4, 0.55, 8, 1, true, k / 8 * Math.PI * 2, Math.PI / 4), mat(k % 2 ? 0xffffff : 0xd8302a, { side: THREE.DoubleSide }));
       teil.position.set(0.8, 5.9, -1.0); K.add(teil);
     }
-    kasten(K, 0, 2.2, 0.6, 3.02, 0.25, 6.02, 0xf2f2f2, false);                       // weißer Zierstreifen
+    kasten(K, 0, 2.2, 0.6, 4.02, 0.25, 6.02, 0xf2f2f2, false);                       // weißer Zierstreifen
     for (const sx of [-1, 1]) {   // runde Scheinwerfer auf Stielen
       kasten(K, sx * 1.1, 4.2, -2.7, 0.06, 0.8, 0.06, 0x333333);
       const s = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 0.15, 14), mat(0xc0c0c0, { metalness: 0.7 })); s.rotation.x = Math.PI / 2; s.position.set(sx * 1.1, 4.65, -2.72); K.add(s);
@@ -1914,7 +1920,7 @@ function baueDrescher(typ, K) {
     kasten(K, 0, 4.0, -1.3, 0.55, 0.12, 0.55, 0x222222, false);     // Sitz
     for (const x of [-0.5, 0.5]) kasten(K, x, 5.1, -2.71, 0.35, 0.15, 0.05, licht, false);
   }
-  const rohrLang = typ.riesen ? 6.2 : 4.5;
+  const rohrLang = typ.riesen ? 6.7 : 5.0;
   const rohr = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, rohrLang, 10), mat(dunkel));   // Abtankrohr
   rohr.rotation.z = Math.PI / 2; rohr.position.set(0.35 + rohrLang / 2, 4.2, 1.2); rohr.castShadow = true; K.add(rohr);
   kasten(K, 0.9, 5.4, 2.6, 0.2, 1.2, 0.2, 0x222222);              // Auspuff
@@ -1932,7 +1938,7 @@ function baueDrescher(typ, K) {
     const form = new THREE.Shape(profil(false)); form.holes.push(new THREE.Path(profil(true)));
     const ketteGeo = new THREE.ExtrudeGeometry(form, { depth: 0.85, bevelEnabled: false, curveSegments: 4 }); ketteGeo.translate(0, 0, -0.425); ketteGeo.rotateY(Math.PI / 2);
     for (const sx of [-1, 1]) {
-      const x = sx * 1.65;
+      const x = sx * 2.15;
       const k = new THREE.Mesh(ketteGeo, kette); k.position.x = x; k.castShadow = true; K.add(k);
       for (let n = 0; n < 9; n++) kasten(K, x, 0.06, -2.05 + n * 0.2, 0.85, 0.05, 0.08, stollenMat, false);   // Stollen unten
       for (const [z, y, r] of [[-0.1, 1.0, 0.75], [-2.5, 0.55, 0.45], [-1.3, 0.35, 0.28], [-0.7, 0.35, 0.28]]) {   // Antriebsrad, Leitrad, Laufrollen
@@ -1944,22 +1950,22 @@ function baueDrescher(typ, K) {
       }
     }
   } else {
-    for (const x of [-1.6, 1.6]) {
+    for (const x of [-2.1, 2.1]) {
       raeder.push(baueRad(K, x, 0.95, -1.4, 0.95, 0.7, 0));          // Vorne: riesig (der Mähdrescher trägt vorne das Schneidwerk)
-      if (typ.riesen) raeder.push(baueRad(K, x * 1.47, 0.95, -1.4, 0.95, 0.7, 0));   // Riese: Zwillingsräder
+      if (typ.riesen) raeder.push(baueRad(K, x * 1.36, 0.95, -1.4, 0.95, 0.7, 0));   // Riese: Zwillingsräder
     }
   }
-  for (const x of [-1.6, 1.6]) raeder.push(baueRad(K, x * 0.9, 0.6, 3.0, 0.6, 0.45, -1));   // Hinten: lenkt! (wie bei echten Mähdreschern)
+  for (const x of [-1.6, 1.6]) raeder.push(baueRad(K, x * 1.15, 0.6, 3.0, 0.6, 0.45, -1));   // Hinten: lenkt! (wie bei echten Mähdreschern)
   if (typ.riesen) {
     // 🦣 Riesen-Mähdrescher: Lichtleiste, Rundumleuchte, Tankaufsatz, Leiter und Kamera am Abtankrohr
     for (let k = 0; k < 6; k++) kasten(K, -0.85 + k * 0.34, 5.32, -2.62, 0.22, 0.14, 0.1, licht, false);
     const rundum = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.15, 0.25, 12), new THREE.MeshStandardMaterial({ color: 0xff8a00, emissive: 0xff6a00, emissiveIntensity: 0.8 }));
     rundum.position.set(0.7, 5.35, -1.1); K.add(rundum);
-    for (const sx of [-1, 1]) { const klappe = kasten(K, sx * 1.4, 4.95, 1.4, 0.08, 0.6, 3.0, dunkel); klappe.rotation.z = sx * -0.35; }   // Tankaufsatz (aufgeklappt)
-    for (let k = 0; k < 7; k++) kasten(K, -1.55, 1.0 + k * 0.4, -0.5, 0.06, 0.05, 0.5, 0x333333, false);   // Leiter
-    kasten(K, -1.56, 2.2, -0.75, 0.05, 2.6, 0.05, 0x333333, false); kasten(K, -1.56, 2.2, -0.25, 0.05, 2.6, 0.05, 0x333333, false);
+    for (const sx of [-1, 1]) { const klappe = kasten(K, sx * 1.9, 4.95, 1.4, 0.08, 0.6, 3.0, dunkel); klappe.rotation.z = sx * -0.35; }   // Tankaufsatz (aufgeklappt)
+    for (let k = 0; k < 7; k++) kasten(K, -2.05, 1.0 + k * 0.4, -0.5, 0.06, 0.05, 0.5, 0x333333, false);   // Leiter
+    kasten(K, -2.06, 2.2, -0.75, 0.05, 2.6, 0.05, 0x333333, false); kasten(K, -2.06, 2.2, -0.25, 0.05, 2.6, 0.05, 0x333333, false);
     kasten(K, 0.35 + rohrLang, 4.0, 1.2, 0.25, 0.2, 0.25, 0x222222, false);                       // Kamera am Rohr
-    kasten(K, 0, 3.4, 3.62, 2.4, 0.5, 0.05, 0xe0201e, false);                                      // Warnstreifen hinten
+    kasten(K, 0, 3.4, 3.62, 3.4, 0.5, 0.05, 0xe0201e, false);                                      // Warnstreifen hinten
   }
   return { raeder, auspuff: [0.9, 6.0, 2.6], sitz: [0, 4.75, -1.15], radstand: 4.4 };
 }
@@ -2214,11 +2220,11 @@ function neuesFahrzeug(typName, x, z, rot = 0, daten = {}) {
   const typ = FAHRZEUGE[typName];
   const g = new THREE.Group(); scene.add(g);
   const K = new THREE.Group(); K.scale.setScalar(typ.groesse); g.add(K);   // Der Körper (größer oder kleiner je nach Fahrzeug)
-  const teile = typ.flieger ? baueFlugzeug(typ, K) : typ.pferd ? bauePferd(typ, K) : typ.art === 'drescher' ? baueDrescher(typ, K) : typ.art === 'harvester' ? baueHarvester(typ, K) : typ.art === 'haecksler' ? baueHaecksler(typ, K) : typ.art === 'lkw' ? baueLKW(typ, K) : baueTraktor(typ, K);
+  const teile = typ.flieger ? baueFlugzeug(typ, K) : typ.mensch ? baueKnecht(typ, K) : typ.pferd ? bauePferd(typ, K) : typ.art === 'drescher' ? baueDrescher(typ, K) : typ.art === 'harvester' ? baueHarvester(typ, K) : typ.art === 'haecksler' ? baueHaecksler(typ, K) : typ.art === 'lkw' ? baueLKW(typ, K) : baueTraktor(typ, K);
   const fz = {
     typName, typ, g, K, ...teile, speed: 0, lenkWinkel: 0, arbeitet: false, geraete: {},
     id: daten.id || `${mp.ich}-${Date.now().toString(36)}-${Math.floor(Math.random() * 1e6)}`, fahrer: null, fahrerZeit: 0, ziel: null,
-    radius: (typ.flieger ? 3.2 : typ.pferd ? 1.1 : typ.art === 'drescher' ? 2.8 : typ.art === 'harvester' || typ.art === 'haecksler' ? 2.4 : typ.art === 'lkw' ? 2.6 : 1.8) * typ.groesse,
+    radius: (typ.flieger ? 3.2 : typ.pferd ? 1.1 : typ.art === 'drescher' ? 3.2 : typ.art === 'harvester' || typ.art === 'haecksler' ? 2.4 : typ.art === 'lkw' ? 2.6 : 1.8) * typ.groesse,
     werkzeug: typ.geraete.includes(daten.werkzeug) ? daten.werkzeug : typ.geraete[typ.geraete.length - 1],
     diesel: daten.diesel ?? typ.dieselMax, tank: daten.tank ?? 0, saat: daten.saat ?? typ.saatMax,
     gut: GUETER[daten.gut] ? daten.gut : 'korn', saatArt: FRUECHTE[daten.saatArt] ? daten.saatArt : 'weizen',
@@ -2230,6 +2236,7 @@ function neuesFahrzeug(typName, x, z, rot = 0, daten = {}) {
     g.add(m);
     fz.geraete[art] = m;
   }
+  if (!typ.pferd && !typ.flieger) dreckEinrichten(fz);
   fz.schild = schild(`${typ.emoji} ${typ.name}`, '#ffffff', 5);
   if (fz.kran) kranStellen(fz, 0, 2.6, -0.2, 1);
   fz.schild.position.y = (typ.flieger ? 4.4 : typ.pferd ? 3.4 : typ.art === 'drescher' ? 6.8 : typ.art === 'haecksler' ? 5.6 : typ.art === 'lkw' ? 5 : 4.2) * typ.groesse;
@@ -4493,7 +4500,7 @@ function tonStart() {
     g.gain.value = 0;
     o.connect(f); o2.connect(f); f.connect(g).connect(audio.destination);
     o.start(); o2.start();
-    motor = { o, o2, g };
+    motor = { o, o2, g, f };
     // Motorsäge: ein schnelles, kreischendes Knattern
     const so = audio.createOscillator(), so2 = audio.createOscillator(), sf = audio.createBiquadFilter(), sg = audio.createGain();
     so.type = 'sawtooth'; so.frequency.value = 100;
@@ -4561,6 +4568,7 @@ function staub(x, z, farbe, y = 0.5, hoch = 1, groesse = 1) {
   p.t = 1; p.g = groesse; p.s.visible = true;
 }
 function staubUpdate(dt) {
+  brockenUpdate(dt);
   for (const p of staubTeile) {
     if (p.t <= 0) continue;
     p.t -= dt;
@@ -5303,7 +5311,7 @@ function fahrzeugKaufen(name) {
     const fz = neuesFahrzeug(name, x, z, b.rot);
     mpEvent({ t: 'neuesFz', id: fz.id, typ: name, x, z, r: b.rot });
     meldung(`🎉 Dein neues ${typ.emoji} ${typ.name} wartet beim Pferdestall! Steig mit E auf.`, 4);
-    sound.kaufen(); pferdWiehern(); haendlerZeigen(true); speichern();
+    sound.kaufen(); pferdWiehern(fz); haendlerZeigen(true); speichern();
     return;
   }
   // Einen freien Parkplatz neben dem Landhandel suchen
@@ -5337,7 +5345,8 @@ function einsteigen(fz) {
   fz.ziel = null;   // Jetzt fahre ICH es
   saegeAn = false; saegt = false;   // Die Motorsäge kommt in die Kabine
   farmerWerkzeug(farmer, false, false, 0);
-  if (fz.typ.pferd) { pferdWiehern(); meldung(`${fz.typ.emoji} Hüa! W = Trab · Shift + W = Galopp · Leertaste = Springen`, 3); } else sound.tuer();
+  if (fz.typ.mensch) { pferdWiehern(fz); meldung('🤫 Knecht Kurt: „Na gut, steig auf … aber nicht weitersagen!" Shift + W = RENNEN 💨', 4); }
+  else if (fz.typ.pferd) { pferdWiehern(fz); meldung(`${fz.typ.emoji} Hüa! W = Trab · Shift + W = Galopp · Leertaste = Springen`, 3); } else { sound.tuer(); if (!fz.typ.flieger) motorAnlassen(fz); }
 }
 // ===== 🪑 Beifahrer: Im Lastwagen (2 Sitze) kann ein zweiter Bauer mitfahren, wenn ein anderer fährt =====
 let mitfahrt = null;   // In welchem Fahrzeug du gerade Beifahrer bist
@@ -5382,6 +5391,7 @@ function aussteigen() {
   aktiv = null;
   if (mp.aktiv) mpFzSenden(fz, null);   // Allen sagen: Das Fahrzeug ist wieder frei
   blickHoch = 0;
+  federAus(fz);
   if (fz.typ.pferd) { gliederGerade(farmer); fz.hopp = 0; pferdSchnauben(); } else sound.tuer();
   if (fz.flug) { fz.flug.hoehe = 0; fz.flug.vy = 0; fz.hopp = 0; fz.K.rotation.set(0, 0, 0); fz.arbeitet = false; }
 }
@@ -5603,6 +5613,7 @@ document.addEventListener('keydown', e => {
   if (k === 'u') ausSiloHolen();
   if (k === 'k') feldKaufen();
   if (k === 'n') haendlerZeigen($('haendler').style.display !== 'block');
+  if (k === 'ö' && aktiv) { if (aktiv.typ.pferd) pferdWiehern(aktiv); else hupen(aktiv); }   // Ö = Hupe (auf dem Pferd: wiehern)
   if (k === 'h') kuppeln();
   if (k === 'q') saegeNehmen();
   if (k === 'z') schlafen();
@@ -5683,8 +5694,100 @@ renderer.domElement.addEventListener('click', () => {
 
 // ===== Fahren =====
 const tmp = new THREE.Vector3();
+// ===== 🚜 Realistischer fahren: Federung, Dreck, Erdbrocken, Hupe (v59) =====
+// Federung: Beim Gasgeben hebt sich die Nase, beim Bremsen taucht sie ab, in der Kurve lehnt sich das Fahrzeug nach außen
+// und auf dem holprigen Feld wackelt und hüpft es ein bisschen.
+function federn(fz, dt, beschl, gier, aufFeld) {
+  const F = fz.feder || (fz.feder = { nick: 0, roll: 0, y: 0, vn: 0, vr: 0, vy: 0 });
+  dt = Math.min(dt, 0.05);
+  const typ = fz.typ, v = Math.abs(fz.speed), schwer = 1 / Math.sqrt(typ.groesse) * (typ.raupe ? 0.6 : 1);
+  const zielNick = begrenzt(beschl * 0.007, -0.05, 0.035) * schwer;
+  const zielRoll = -begrenzt(fz.speed * gier * 0.012, -0.06, 0.06) * schwer;
+  // Holpern: auf dem Feld viel, auf der Straße ein kleines bisschen
+  if (v > 0.5 && !(fz.hopp > 0) && Math.random() < dt * v * (aufFeld ? 1.6 : 0.4)) {
+    const stark = (aufFeld ? 1 : 0.35) * schwer * (typ.monster ? 1.6 : 1);
+    F.vy += zufall(-0.5, 0.5) * stark; F.vr += zufall(-0.35, 0.35) * stark; F.vn += zufall(-0.2, 0.2) * stark;
+  }
+  F.vn += ((zielNick - F.nick) * 70 - F.vn * 9) * dt; F.nick = begrenzt(F.nick + F.vn * dt, -0.08, 0.08);
+  F.vr += ((zielRoll - F.roll) * 60 - F.vr * 8) * dt; F.roll = begrenzt(F.roll + F.vr * dt, -0.09, 0.09);
+  F.vy += (-F.y * 90 - F.vy * 10) * dt; F.y = begrenzt(F.y + F.vy * dt, -0.08, 0.1);
+  const zittern = fz.diesel > 0 && !typ.elektro ? Math.sin(spielZeit * (55 + v * 6)) * (keys.w || keys.arrowup ? 0.006 : 0.004) : 0;   // Der Motor rüttelt
+  fz.K.rotation.x = F.nick; fz.K.rotation.z = F.roll; fz.K.position.y = F.y + zittern;
+}
+function federAus(fz) { if (!fz.feder) return; fz.feder = null; fz.K.rotation.set(0, 0, 0); fz.K.position.y = 0; }
+// Dreckige Reifen: Auf dem Feld werden sie braun, auf der Straße und im Regen wieder sauber
+function dreckEinrichten(fz) {
+  fz.dreck = 0;
+  fz.dreckMat = new THREE.MeshStandardMaterial({ color: 0x5a3e22, roughness: 1, transparent: true, opacity: 0, depthWrite: false });
+  for (const r of fz.raeder) {
+    const geo = new THREE.CylinderGeometry(r.r * 0.98, r.r * 0.98, (r.b || 0.72) * 1.04, 20); geo.rotateZ(Math.PI / 2);
+    const m = new THREE.Mesh(geo, fz.dreckMat); m.visible = false; r.rad.add(m); r.dreckMesh = m;
+  }
+}
+function dreckUpdate(fz, dt, aufFeld, v) {
+  if (fz.dreck === undefined) return;
+  if (aufFeld && v > 0.5) fz.dreck += dt * v * (nass > 0.4 ? 0.012 : 0.004);
+  else if (v > 2) fz.dreck -= dt * v * 0.0015;
+  fz.dreck = begrenzt(fz.dreck - dt * wetterRegen * 0.01, 0, 1);
+  const o = fz.dreck * 0.85;
+  if (Math.abs(fz.dreckMat.opacity - o) > 0.02) { fz.dreckMat.opacity = o; for (const r of fz.raeder) if (r.dreckMesh) r.dreckMesh.visible = o > 0.03; }
+}
+// Erdbrocken: fliegen von den Reifen hoch und fallen wieder runter
+const brocken = [];
+{
+  const geo = new THREE.DodecahedronGeometry(0.07, 0);
+  for (let k = 0; k < 50; k++) { const m = new THREE.Mesh(geo, mat(0x6b4a2b, { roughness: 1 })); m.visible = false; scene.add(m); brocken.push({ m, v: new THREE.Vector3(), t: 0 }); }
+}
+let brockenNr = 0;
+function brockenWerfen(x, y, z, farbe, vx, vz) {
+  const b = brocken[brockenNr++ % brocken.length];
+  b.m.position.set(x, y, z); b.m.material.color.setHex(farbe); b.m.scale.setScalar(zufall(0.6, 1.4));
+  b.v.set(vx + zufall(-1, 1), zufall(2.5, 5), vz + zufall(-1, 1)); b.t = 1.4; b.m.visible = true;
+}
+function brockenUpdate(dt) {
+  for (const b of brocken) {
+    if (b.t <= 0) continue;
+    b.t -= dt; b.v.y -= 14 * dt;
+    b.m.position.addScaledVector(b.v, dt);
+    b.m.rotation.x += dt * 8; b.m.rotation.z += dt * 6;
+    if (b.m.position.y < 0.03) { b.m.position.y = 0.03; b.v.set(0, 0, 0); }
+    if (b.t <= 0) b.m.visible = false;
+  }
+}
+// Staub, Erdbrocken, Matsch und Spreu beim Fahren
+function fahrDreck(fz, dt, aufFeld, v) {
+  const typ = fz.typ, matsch = nass > 0.4;
+  if (aufFeld && v > 1.5) {
+    if (!matsch && Math.random() < dt * v * 0.8) {   // Staubwolke hinter dem Fahrzeug (nur wenn es trocken ist)
+      tmp.set(zufall(-1.3, 1.3) * typ.groesse * (typ.art === 'drescher' ? 1.4 : 1), 0, 2 * typ.groesse).applyMatrix4(fz.g.matrixWorld);
+      staub(tmp.x, tmp.z, 0xc8b48a, 0.4, 0.7, 1.6 * typ.groesse);
+    }
+    if (fz.raeder.length && Math.random() < dt * v * (matsch ? 2.2 : 1.2)) {   // Erdbrocken (bei Regen: Matsch!)
+      const r = fz.raeder[Math.floor(Math.random() * fz.raeder.length)]; r.lenker.getWorldPosition(tmp);
+      const w = fz.g.rotation.y, rueck = Math.sign(fz.speed) * 2.5;
+      brockenWerfen(tmp.x, r.r * typ.groesse * 0.9, tmp.z, matsch ? 0x3a2a18 : 0x6b4a2b, Math.sin(w) * rueck, Math.cos(w) * rueck);
+    }
+  }
+  if (fz.arbeitet && typ.art === 'drescher' && v > 0.5 && Math.random() < dt * 7) {   // Spreu fliegt hinten aus dem Mähdrescher
+    tmp.set(zufall(-1, 1), 0, 4.2 * typ.groesse).applyMatrix4(fz.g.matrixWorld);
+    staub(tmp.x, tmp.z, 0xe8d79a, 2.2 * typ.groesse, 0.4, 2.2);
+  }
+  dreckUpdate(fz, dt, aufFeld, v);
+}
+function hupen(fz) {   // Ö = Hupe (der Lastwagen tutet tief, Traktoren hell)
+  if (fz.typ.art === 'lkw') { ton(196, 0, 0.7, 'sawtooth', 0.05); ton(247, 0, 0.7, 'sawtooth', 0.05); }
+  else { ton(392, 0, 0.35, 'square', 0.04); ton(494, 0, 0.35, 'square', 0.04); }
+}
+function motorAnlassen(fz) {   // Rrr-rrr-BRUMM! (der E-Traktor piept nur)
+  if (fz.typ.elektro) { ton(880, 0.2, 0.1, 'sine', 0.04); ton(1320, 0.32, 0.14, 'sine', 0.04); return; }
+  for (let k = 0; k < 3; k++) tonGleiten(40, 70, 0.2 + k * 0.17, 0.13, 'sawtooth', 0.07);
+  tonGleiten(45, 105, 0.72, 0.4, 'sawtooth', 0.08);
+  fz.K.updateMatrixWorld(); fz.K.localToWorld(tmp.set(...fz.auspuff));
+  for (let k = 0; k < 5; k++) staub(tmp.x, tmp.z, 0x222222, tmp.y, 1.3, 0.7 * fz.typ.groesse);   // Schwarze Rußwolke beim Starten
+}
 function fahren(fz, dt) {
   const typ = fz.typ;
+  const vorher = fz.speed, drehVorher = fz.g.rotation.y;
   // Ein voller Korntank macht träge (außer mit Allrad)
   const last = typ.allrad ? 1 : 1 - 0.45 * kornDrin(fz) / kornPlatz(fz);
   // Höchsttempo: beim Arbeiten langsam, ohne Diesel nur noch Schritttempo, mit Turbo schneller!
@@ -5692,10 +5795,11 @@ function fahren(fz, dt) {
   let maxVor = fz.arbeitet ? GERAETE[fz.werkzeug].arbeitsTempo * typ.arbeit : typ.tempo * (turbo ? 1.4 : 1);
   if (fz.diesel <= 0) { maxVor = 1; meldungSelten(typ.elektro ? '🔋 Der Akku ist leer! Warte in der Sonne ☀️ oder lade beim Landhandel (T).' : '⛽ Der Diesel ist leer! Kriech zum Landhandel und tank mit T.'); }
   const gas = keys.w || keys.arrowup, rueck = keys.s || keys.arrowdown;
-  if (gas && fz.speed >= 0) fz.speed = Math.min(fz.speed + BESCHLEUNIGUNG * last * (turbo ? 1.8 : 1) * dt, maxVor);
+  const zugkraft = 1 - 0.55 * begrenzt(fz.speed / Math.max(1, maxVor), 0, 1) ** 2;   // Unten zieht der Motor kräftig, oben wird es zäh (wie echt)
+  if (gas && fz.speed >= 0) fz.speed = Math.min(fz.speed + BESCHLEUNIGUNG * last * zugkraft / Math.sqrt(typ.groesse) * (turbo ? 1.8 : 1) * dt, maxVor);
   else if (rueck && fz.speed <= 0.1) fz.speed = Math.max(fz.speed - BESCHLEUNIGUNG * 0.6 * dt, -RUECKWAERTS_TEMPO);
   else if (gas || rueck) fz.speed *= Math.pow(0.02, dt);   // Gegen die Fahrtrichtung = Bremsen
-  else fz.speed *= Math.pow(0.5, dt);   // Ausrollen
+  else fz.speed *= Math.pow(0.6, dt);   // Ausrollen
   if (fz.speed > maxVor) fz.speed = Math.max(maxVor, fz.speed - 6 * dt);   // Zu schnell fürs Feld? Langsam abbremsen
   if (keys[' ']) fz.speed *= Math.pow(0.002, dt);   // Bremsen
   // Diesel verbrauchen (mehr bei Vollgas, Turbo und beim Arbeiten; große Fahrzeuge brauchen mehr)
@@ -5748,6 +5852,14 @@ function fahren(fz, dt) {
     tmp.set(zufall(-1.2, 1.2), 0, 1.6 * typ.groesse).applyMatrix4(fz.g.matrixWorld);
     staub(tmp.x, tmp.z, 0xb8a37a, 0.3, 0.5, 1.2);
   }
+  // Rußwolke beim Anfahren und Turbo-Pfeifen
+  if (gas && !fz.gasAlt && fz.diesel > 0 && !typ.elektro) { fz.K.localToWorld(tmp.set(...fz.auspuff)); for (let k = 0; k < 4; k++) staub(tmp.x, tmp.z, 0x2a2a2a, tmp.y, 1.4, 0.6 * typ.groesse); }
+  fz.gasAlt = gas;
+  if (turbo && !fz.turboPfiff) tonGleiten(900, 2400, 0, 0.7, 'sine', 0.025);
+  fz.turboPfiff = turbo;
+  const v = Math.abs(fz.speed), aufFeld = !!feldBei(fz.g.position.x, fz.g.position.z);
+  fahrDreck(fz, dt, aufFeld, v);
+  federn(fz, dt, (fz.speed - vorher) / Math.max(dt, 0.001), (fz.g.rotation.y - drehVorher) / Math.max(dt, 0.001), aufFeld);
 }
 
 // =====================================================================
@@ -5763,50 +5875,180 @@ const PFERD_SPRUNG = 6.6;         // So hoch springt ein Pferd (Leertaste) – �
 const PFERD_NAMEN = ['Blitz', 'Sternchen', 'Fury', 'Lotte', 'Max', 'Wirbelwind', 'Karamell', 'Schoko', 'Flocke', 'Donner'];
 
 function bauePferd(typ, K) {
-  const fell = mat(typ.farbe, { roughness: 0.75 }), maehne = mat(typ.maehne, { roughness: 1 }), hufMat = mat(0x2a2420, { roughness: 0.6 });
-  const weissMat = mat(0xf4f0e8, { roughness: 0.9 }), schwarz = mat(0x111111, { roughness: 0.3 }), leder = mat(0x5a3218, { roughness: 0.7 });
+  const fell = mat(0xffffff, { map: fellTextur(typ.farbe, typ.apfel), roughness: 0.68 });
+  const fellDunkel = mat(new THREE.Color(typ.farbe).multiplyScalar(0.62).getHex(), { roughness: 0.75 });   // Maul ist etwas dunkler
+  const maehne = mat(typ.maehne, { roughness: 1 }), hufMat = mat(0x2a2420, { roughness: 0.45 });
+  const weissMat = mat(0xf4f0e8, { roughness: 0.9 }), schwarz = mat(0x111111, { roughness: 0.2 }), leder = mat(0x5a3218, { roughness: 0.6 }), metall = mat(0xc8ccd2, { metalness: 0.8, roughness: 0.25 });
   const koerper = new THREE.Group(); K.add(koerper);   // Alles, was beim Laufen auf und ab wippt
   const teil = (geo, m, x, y, z, eltern = koerper) => { const t = new THREE.Mesh(geo, m); t.position.set(x, y, z); t.castShadow = true; eltern.add(t); return t; };
-  // Rumpf, Brust und Hinterteil (die Kruppe)
-  const rumpf = teil(new THREE.CapsuleGeometry(0.42, 1.2, 6, 14), fell, 0, 1.45, 0); rumpf.rotation.x = Math.PI / 2; rumpf.scale.set(0.95, 1, 1.08);
-  teil(new THREE.SphereGeometry(0.46, 14, 10), fell, 0, 1.47, -0.62).scale.set(0.95, 1.02, 1);
-  teil(new THREE.SphereGeometry(0.48, 14, 10), fell, 0, 1.52, 0.6).scale.set(1, 1, 1.05);
-  // Hals und Kopf
-  const hals = new THREE.Group(); hals.position.set(0, 1.6, -0.82); hals.rotation.x = -0.65; koerper.add(hals);
-  teil(new THREE.CylinderGeometry(0.19, 0.33, 1.0, 12).translate(0, 0.45, 0), fell, 0, 0, 0, hals);
-  teil(new THREE.BoxGeometry(0.07, 1.0, 0.16).translate(0, 0.48, 0.2), maehne, 0, 0, 0, hals);   // Mähne
-  const kopf = new THREE.Group(); kopf.position.set(0, 0.95, 0); kopf.rotation.x = 1.55; hals.add(kopf);
-  const schaedel = teil(new THREE.CapsuleGeometry(0.15, 0.42, 5, 10), fell, 0, 0.06, -0.3, kopf); schaedel.rotation.x = Math.PI / 2 + 0.25; schaedel.scale.set(0.95, 1, 1.15);
-  teil(new THREE.SphereGeometry(0.14, 10, 8), typ.blesse ? weissMat : fell, 0, -0.06, -0.58, kopf).scale.set(1, 0.85, 1.1);   // Maul
+  // Eine Haarsträhne: oben breit, unten spitz (hängt nach unten)
+  const straehneGeo = (r, l) => new THREE.ConeGeometry(r, l, 5).rotateX(Math.PI).translate(0, -l / 2, 0);
+  // Rumpf, Brust, Bauch und Hinterteil (die Kruppe) – mit Muskeln an Schulter und Hüfte
+  const rumpf = teil(new THREE.CapsuleGeometry(0.42, 1.2, 8, 16), fell, 0, 1.45, 0); rumpf.rotation.x = Math.PI / 2; rumpf.scale.set(0.95, 1, 1.08);
+  teil(new THREE.SphereGeometry(0.46, 16, 12), fell, 0, 1.47, -0.62).scale.set(0.95, 1.02, 1);
+  teil(new THREE.SphereGeometry(0.48, 16, 12), fell, 0, 1.52, 0.6).scale.set(1, 1, 1.05);
+  teil(new THREE.SphereGeometry(0.4, 14, 10), fell, 0, 1.3, -0.05).scale.set(0.95, 0.78, 1.55);      // Bauch
+  teil(new THREE.SphereGeometry(0.2, 12, 8), fell, 0, 1.76, -0.55).scale.set(0.8, 0.6, 1.4);         // Widerrist (der Buckel vor dem Sattel)
   for (const s of [-1, 1]) {
-    teil(new THREE.SphereGeometry(0.035, 6, 5), schwarz, s * 0.135, 0.12, -0.22, kopf);                          // Augen
-    teil(new THREE.SphereGeometry(0.022, 5, 4), schwarz, s * 0.06, -0.08, -0.7, kopf);                           // Nüstern
-    const ohr = teil(new THREE.ConeGeometry(0.05, 0.18, 6), fell, s * 0.08, 0.26, -0.05, kopf); ohr.rotation.z = -s * 0.25;
+    teil(new THREE.SphereGeometry(0.24, 12, 10), fell, s * 0.21, 1.42, -0.62).scale.set(0.7, 1.3, 1);   // Schulter-Muskel
+    teil(new THREE.SphereGeometry(0.27, 12, 10), fell, s * 0.22, 1.5, 0.64).scale.set(0.75, 1.2, 1.1);  // Hüft-Muskel
+  }
+  // Hals (kräftig, mit Mähnenkamm) und Kopf
+  const hals = new THREE.Group(); hals.position.set(0, 1.6, -0.82); hals.rotation.x = -0.65; koerper.add(hals);
+  teil(new THREE.CylinderGeometry(0.19, 0.34, 1.0, 14).translate(0, 0.45, 0), fell, 0, 0, 0, hals);
+  teil(new THREE.SphereGeometry(0.2, 12, 8), fell, 0, 0.5, 0.08, hals).scale.set(0.75, 2.5, 0.85);    // Mähnenkamm
+  const maehnenTeile = [];
+  for (let k = 0; k < 10; k++) {   // Die Mähne: viele Strähnen, die beim Laufen flattern
+    const m = teil(straehneGeo(0.075, 0.3 + (k % 3) * 0.05), maehne, 0.02, 0.06 + k * 0.1, 0.2, hals);
+    m.scale.z = 0.45; m.rotation.z = m.userData.basis = -1.2 - (k % 2) * 0.18; maehnenTeile.push(m);
+  }
+  const kopf = new THREE.Group(); kopf.position.set(0, 0.95, 0); kopf.rotation.x = 1.55; hals.add(kopf);
+  const schaedel = teil(new THREE.CapsuleGeometry(0.15, 0.42, 6, 12), fell, 0, 0.06, -0.3, kopf); schaedel.rotation.x = Math.PI / 2 + 0.25; schaedel.scale.set(0.95, 1, 1.15);
+  teil(new THREE.SphereGeometry(0.16, 12, 10), fell, 0, -0.04, -0.12, kopf).scale.set(0.95, 1, 1.05);   // Ganasche (die runde Backe)
+  teil(new THREE.SphereGeometry(0.14, 12, 10), typ.blesse ? weissMat : fellDunkel, 0, -0.06, -0.58, kopf).scale.set(1, 0.85, 1.1);   // Maul
+  teil(new THREE.BoxGeometry(0.16, 0.025, 0.1), fellDunkel, 0, -0.15, -0.58, kopf);                     // Mundspalte
+  const ohren = [];
+  for (const s of [-1, 1]) {
+    teil(new THREE.SphereGeometry(0.042, 10, 8), weissMat, s * 0.132, 0.12, -0.22, kopf);              // Auge: weiß ...
+    teil(new THREE.SphereGeometry(0.034, 10, 8), schwarz, s * 0.152, 0.12, -0.225, kopf);              // ... mit dunkler Pupille
+    teil(new THREE.SphereGeometry(0.009, 5, 4), new THREE.MeshBasicMaterial({ color: 0xffffff }), s * 0.18, 0.135, -0.24, kopf);   // Glanzpunkt
+    teil(new THREE.BoxGeometry(0.07, 0.012, 0.03), schwarz, s * 0.15, 0.158, -0.22, kopf).rotation.z = s * 0.25;   // Wimpern
+    teil(new THREE.SphereGeometry(0.028, 6, 5), schwarz, s * 0.06, -0.08, -0.7, kopf).scale.set(0.7, 1, 0.6);   // Nüstern
+    const ohr = new THREE.Group(); ohr.position.set(s * 0.08, 0.24, -0.04); ohr.rotation.z = -s * 0.25; kopf.add(ohr);
+    teil(new THREE.ConeGeometry(0.055, 0.2, 7).translate(0, 0.08, 0), fell, 0, 0, 0, ohr);
+    teil(new THREE.ConeGeometry(0.03, 0.14, 6).translate(0, 0.07, 0.022), fellDunkel, 0, 0, 0, ohr);   // innen dunkel
+    ohren.push(ohr);
   }
   if (typ.blesse) teil(new THREE.BoxGeometry(0.06, 0.02, 0.5), weissMat, 0, 0.19, -0.33, kopf).rotation.x = 0.22;   // weißer Streifen auf der Stirn
-  teil(new THREE.BoxGeometry(0.1, 0.06, 0.14), maehne, 0, 0.22, 0.04, kopf);                                       // Stirnschopf
-  teil(new THREE.TorusGeometry(0.15, 0.018, 5, 14), leder, 0, -0.02, -0.5, kopf);                                 // Zaumzeug
-  // Schweif
+  const schopf = teil(straehneGeo(0.08, 0.22), maehne, 0, 0.22, -0.02, kopf); schopf.rotation.x = 1.3; schopf.scale.z = 0.5;   // Stirnschopf
+  // Zaumzeug: Nasenriemen, Stirnriemen, Backenstücke und das Gebiss (Metallringe am Maul)
+  teil(new THREE.TorusGeometry(0.15, 0.018, 5, 16), leder, 0, -0.02, -0.5, kopf);
+  teil(new THREE.BoxGeometry(0.3, 0.03, 0.03), leder, 0, 0.19, -0.12, kopf);
+  for (const s of [-1, 1]) {
+    teil(new THREE.BoxGeometry(0.02, 0.03, 0.42), leder, s * 0.15, 0.03, -0.3, kopf).rotation.x = 0.2;
+    teil(new THREE.TorusGeometry(0.035, 0.008, 5, 10), metall, s * 0.135, -0.11, -0.55, kopf).rotation.y = Math.PI / 2;
+  }
+  // Schweif: Rübe und viele lange Strähnen
   const schweif = new THREE.Group(); schweif.position.set(0, 1.68, 1.05); schweif.rotation.x = -0.35; koerper.add(schweif);
-  teil(new THREE.CylinderGeometry(0.06, 0.15, 0.95, 8).translate(0, -0.47, 0), maehne, 0, 0, 0, schweif);
-  // Sattel, Decke und Steigbügel
+  teil(new THREE.CylinderGeometry(0.07, 0.1, 0.28, 8).translate(0, -0.12, 0), fell, 0, 0, 0, schweif);
+  const straenge = [];
+  for (let k = 0; k < 6; k++) {
+    const s = teil(straehneGeo(0.07, 0.85 + (k % 3) * 0.12), maehne, (k - 2.5) * 0.025, -0.18, (k % 2) * 0.03, schweif);
+    s.rotation.z = (k - 2.5) * 0.06; s.rotation.x = s.userData.bx = (k % 2) * 0.08; straenge.push(s);
+  }
+  // Sattel: Decke mit Rand, Sitz, Knauf, Sattelgurt und Steigbügel
   teil(new THREE.BoxGeometry(0.92, 0.04, 0.9), mat(typ.decke, { roughness: 1 }), 0, 1.86, -0.05);
+  teil(new THREE.BoxGeometry(0.96, 0.025, 0.94), weissMat, 0, 1.835, -0.05);
   teil(new THREE.BoxGeometry(0.62, 0.1, 0.72), leder, 0, 1.92, -0.05);
   teil(new THREE.BoxGeometry(0.3, 0.14, 0.1), leder, 0, 2.0, -0.38);    // Sattelknauf vorne
   teil(new THREE.BoxGeometry(0.5, 0.12, 0.08), leder, 0, 1.99, 0.3);    // hinten
-  for (const s of [-1, 1]) { teil(new THREE.BoxGeometry(0.03, 0.45, 0.04), leder, s * 0.44, 1.65, -0.08); teil(new THREE.BoxGeometry(0.06, 0.03, 0.12), mat(0xb5b9bf, { metalness: 0.6, roughness: 0.3 }), s * 0.44, 1.42, -0.08); }
-  // Beine: oben ein Gelenk (Schulter/Hüfte) und in der Mitte (Knie/Sprunggelenk), unten ein Huf
+  for (const s of [-1, 1]) {
+    teil(new THREE.BoxGeometry(0.03, 0.62, 0.09), leder, s * 0.4, 1.56, -0.25).rotation.z = s * 0.12;   // Sattelgurt
+    teil(new THREE.BoxGeometry(0.02, 0.45, 0.035), leder, s * 0.45, 1.65, -0.08);                       // Steigbügel-Riemen
+    teil(new THREE.TorusGeometry(0.075, 0.013, 5, 12), metall, s * 0.45, 1.38, -0.08).rotation.y = Math.PI / 2;   // Steigbügel
+  }
+  // Beine: Muskel oben, Gelenk (Knie/Sprunggelenk), Röhre, Fesselgelenk und Huf
   const beine = [];
   for (const [x, z, vorne] of [[-0.24, -0.72, true], [0.24, -0.72, true], [-0.24, 0.72, false], [0.24, 0.72, false]]) {
     const oben = new THREE.Group(); oben.position.set(x, 1.32, z); koerper.add(oben);
-    teil(new THREE.CylinderGeometry(vorne ? 0.12 : 0.16, 0.08, 0.62, 8).translate(0, -0.31, 0), fell, 0, 0, 0, oben);
+    teil(new THREE.CylinderGeometry(vorne ? 0.13 : 0.17, 0.08, 0.62, 10).translate(0, -0.31, 0), fell, 0, 0, 0, oben);
+    teil(new THREE.SphereGeometry(vorne ? 0.13 : 0.17, 10, 8), fell, 0, -0.12, vorne ? 0 : 0.03, oben).scale.set(0.9, 1.5, 1.1);
     const unten = new THREE.Group(); unten.position.y = -0.62; oben.add(unten);
-    teil(new THREE.CylinderGeometry(0.065, 0.06, 0.6, 8).translate(0, -0.3, 0), typ.socken ? weissMat : fell, 0, 0, 0, unten);
-    if (typ.kaltblut) teil(new THREE.CylinderGeometry(0.08, 0.13, 0.22, 8), weissMat, 0, -0.52, 0, unten);   // Fesselbehang (lange Haare an den Füßen)
-    teil(new THREE.CylinderGeometry(0.085, 0.1, 0.1, 10), hufMat, 0, -0.63, 0, unten);
+    const bein = typ.socken ? weissMat : fell;
+    teil(new THREE.SphereGeometry(0.085, 8, 6), fell, 0, 0, 0, unten);                                                // Knie
+    teil(new THREE.CylinderGeometry(0.06, 0.052, 0.48, 8).translate(0, -0.24, 0), bein, 0, 0, 0, unten);             // Röhre
+    teil(new THREE.SphereGeometry(0.068, 8, 6), bein, 0, -0.5, 0.01, unten);                                          // Fesselgelenk
+    teil(new THREE.CylinderGeometry(0.055, 0.068, 0.1, 8), bein, 0, -0.565, -0.01, unten);                            // Fessel
+    if (typ.kaltblut) teil(new THREE.CylinderGeometry(0.08, 0.14, 0.26, 8), weissMat, 0, -0.52, 0, unten);            // Fesselbehang (lange Haare an den Füßen)
+    teil(new THREE.CylinderGeometry(0.078, 0.102, 0.11, 12), hufMat, 0, -0.63, -0.015, unten);                       // Huf
     beine.push({ oben, unten, vorne, versatz: 0 });
   }
-  return { raeder: [], radstand: 2.2, auspuff: [0, 1, 1], sitz: [0, 1.94 + 0.73 / typ.groesse, -0.05], pferd: { koerper, hals, kopf, schweif, beine, phase: 0, takt: -1, grasen: 0, grasTakt: zufall(4, 12) } };
+  return { raeder: [], radstand: 2.2, auspuff: [0, 1, 1], sitz: [0, 1.94 + 0.73 / typ.groesse, -0.05], pferd: { koerper, hals, kopf, schweif, beine, phase: 0, takt: -1, grasen: 0, grasTakt: zufall(4, 12), maehne: maehnenTeile, straenge, ohren } };
+}
+// Fell-Textur: feine Härchen (und beim Schimmel graue Apfel-Flecken)
+const fellTexturen = {};
+function fellTextur(farbe, apfel) {
+  const key = farbe + (apfel ? 'a' : '');
+  if (fellTexturen[key]) return fellTexturen[key];
+  const c = document.createElement('canvas'); c.width = c.height = 128;
+  const g = c.getContext('2d'), col = new THREE.Color(farbe);
+  g.fillStyle = '#' + col.getHexString(); g.fillRect(0, 0, 128, 128);
+  g.lineWidth = 1; g.globalAlpha = 0.45;
+  for (let k = 0; k < 900; k++) {
+    g.strokeStyle = '#' + col.clone().multiplyScalar(0.84 + Math.random() * 0.3).getHexString();
+    const x = Math.random() * 128, y = Math.random() * 128;
+    g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.random() - 0.5, y + 3 + Math.random() * 4); g.stroke();
+  }
+  if (apfel) {
+    g.globalAlpha = 0.22; g.fillStyle = '#8a8a90';
+    for (let k = 0; k < 35; k++) { g.beginPath(); g.arc(Math.random() * 128, Math.random() * 128, 4 + Math.random() * 6, 0, Math.PI * 2); g.fill(); }
+  }
+  g.globalAlpha = 1;
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  return (fellTexturen[key] = t);
+}
+
+// 🤫 Das ILLEGALE Pferd: Knecht Kurt läuft auf allen Vieren und trägt dich huckepack – superschnell!
+function baueKnecht(typ, K) {
+  const haut = mat(0xf1c27d, { roughness: 0.8 }), hemd = mat(0xffffff, { map: karoTextur('#c0392b'), roughness: 0.9 }), jeans = mat(0x34558b, { roughness: 0.9 });
+  const stiefel = mat(0x4a2e1a, { roughness: 0.6 }), schwarz = mat(0x111111, { roughness: 0.3 }), stroh = mat(0xe8cf7a, { roughness: 1 }), haar = mat(0x5a3a20, { roughness: 1 });
+  const koerper = new THREE.Group(); K.add(koerper);
+  const teil = (geo, m, x, y, z, eltern = koerper) => { const t = new THREE.Mesh(geo, m); t.position.set(x, y, z); t.castShadow = true; eltern.add(t); return t; };
+  // Rücken waagerecht (da sitzt du drauf!), hinten der Po in der Jeans, ein Gürtel und ein rotes Kissen als Sattel
+  const rumpf = teil(new THREE.CapsuleGeometry(0.25, 0.55, 6, 12), hemd, 0, 0.98, -0.05); rumpf.rotation.x = Math.PI / 2; rumpf.scale.set(1.15, 1, 0.9);
+  teil(new THREE.SphereGeometry(0.26, 12, 10), jeans, 0, 0.97, 0.38).scale.set(1.1, 0.95, 0.9);
+  kasten(koerper, 0, 0.97, 0.24, 0.6, 0.46, 0.07, 0x3a2a1a);
+  kasten(koerper, 0, 0.75, 0.24, 0.1, 0.08, 0.08, mat(0xf2c200, { metalness: 0.7, roughness: 0.3 }), false);   // Gürtelschnalle
+  teil(new THREE.BoxGeometry(0.5, 0.1, 0.48), mat(0xd83a3a, { roughness: 1 }), 0, 1.24, 0.05);                 // Kissen
+  for (const s of [-1, 1]) kasten(koerper, s * 0.17, 1.2, -0.05, 0.05, 0.03, 0.75, 0x7a3a1a, false);           // Hosenträger
+  // Kopf mit Strohhut, Schnurrbart und einem breiten Grinsen (er schaut nach vorne)
+  const hals = new THREE.Group(); hals.position.set(0, 1.02, -0.4); hals.rotation.x = -0.65; koerper.add(hals);
+  const innen = new THREE.Group(); innen.rotation.x = 0.65; hals.add(innen);   // gleicht die Hals-Neigung vom Pferd aus
+  teil(new THREE.CylinderGeometry(0.07, 0.08, 0.2, 8), haut, 0, 0.05, -0.07, innen).rotation.x = -1.0;
+  const kopf = new THREE.Group(); kopf.position.set(0, 0.1, -0.2); innen.add(kopf);
+  teil(new THREE.SphereGeometry(0.16, 14, 12), haut, 0, 0, 0, kopf).scale.set(1, 1.05, 1);
+  teil(new THREE.SphereGeometry(0.165, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2), haar, 0, 0.02, 0.03, kopf);    // Haare
+  for (const s of [-1, 1]) {
+    teil(new THREE.SphereGeometry(0.03, 8, 6), mat(0xffffff), s * 0.06, 0.04, -0.14, kopf);
+    teil(new THREE.SphereGeometry(0.018, 6, 5), schwarz, s * 0.06, 0.04, -0.165, kopf);
+    teil(new THREE.SphereGeometry(0.045, 8, 6), haut, s * 0.165, 0, 0, kopf).scale.set(0.5, 1, 0.8);           // Ohren
+  }
+  teil(new THREE.SphereGeometry(0.04, 8, 6), mat(0xe0a070), 0, -0.01, -0.165, kopf);                          // Nase
+  teil(new THREE.BoxGeometry(0.15, 0.035, 0.04), haar, 0, -0.055, -0.15, kopf);                              // Schnurrbart
+  teil(new THREE.TorusGeometry(0.055, 0.012, 5, 12, Math.PI), schwarz, 0, -0.07, -0.145, kopf).rotation.z = Math.PI;   // Grinsen
+  const hut = new THREE.Group(); hut.position.set(0, 0.12, 0.01); hut.rotation.x = 0.2; kopf.add(hut);
+  teil(new THREE.CylinderGeometry(0.3, 0.3, 0.02, 18), stroh, 0, 0, 0, hut);
+  teil(new THREE.CylinderGeometry(0.13, 0.15, 0.13, 14), stroh, 0, 0.07, 0, hut);
+  teil(new THREE.CylinderGeometry(0.152, 0.152, 0.035, 14), mat(0xc0392b), 0, 0.03, 0, hut);
+  // Arme vorne (Ärmel hochgekrempelt) und Beine hinten (Jeans und Stiefel)
+  const beine = [];
+  for (const [x, z, vorne] of [[-0.25, -0.38, true], [0.25, -0.38, true], [-0.17, 0.42, false], [0.17, 0.42, false]]) {
+    const oben = new THREE.Group(); oben.position.set(x, vorne ? 0.98 : 0.95, z); koerper.add(oben);
+    teil(new THREE.CylinderGeometry(vorne ? 0.08 : 0.1, vorne ? 0.065 : 0.08, 0.46, 10).translate(0, -0.23, 0), vorne ? hemd : jeans, 0, 0, 0, oben);
+    const unten = new THREE.Group(); unten.position.y = -0.46; oben.add(unten);
+    if (vorne) {
+      teil(new THREE.CylinderGeometry(0.06, 0.05, 0.44, 8).translate(0, -0.22, 0), haut, 0, 0, 0, unten);
+      teil(new THREE.SphereGeometry(0.07, 8, 6), haut, 0, -0.47, -0.02, unten).scale.set(1, 0.6, 1.4);       // Hand
+    } else {
+      teil(new THREE.CylinderGeometry(0.078, 0.07, 0.38, 8).translate(0, -0.19, 0), jeans, 0, 0, 0, unten);
+      teil(new THREE.BoxGeometry(0.15, 0.12, 0.26), stiefel, 0, -0.43, -0.05, unten);                          // Stiefel
+    }
+    beine.push({ oben, unten, vorne, versatz: 0 });
+  }
+  // Ein Strohschweif am Gürtel – damit er wenigstens ein bisschen wie ein Pferd aussieht 😄
+  const schweif = new THREE.Group(); schweif.position.set(0, 1.0, 0.6); schweif.rotation.x = -0.35; koerper.add(schweif);
+  const straenge = [];
+  for (let k = 0; k < 4; k++) {
+    const s = teil(new THREE.ConeGeometry(0.05, 0.55, 5).rotateX(Math.PI).translate(0, -0.27, 0), stroh, (k - 1.5) * 0.03, 0, 0, schweif);
+    s.rotation.z = (k - 1.5) * 0.1; s.userData.bx = 0; straenge.push(s);
+  }
+  return { raeder: [], radstand: 1.6, auspuff: [0, 1, 1], sitz: [0, 1.29 + 0.73, 0.05], pferd: { koerper, hals, kopf, schweif, beine, phase: 0, takt: -1, grasen: 0, grasTakt: zufall(4, 12), maehne: [], straenge, ohren: [] } };
+}
+const KNECHT_SPRUECHE = ['🧑‍🌾 Knecht Kurt: „WIIIEHEEER!" 🐴', '🧑‍🌾 Knecht Kurt: „Ich bin ein Pferd. Ganz normal. Nichts zu sehen!"', '🧑‍🌾 Knecht Kurt: „Hüa? Na gut …" 😮‍💨', '🧑‍🌾 Knecht Kurt: „Mein Rücken!!" 😵', '🧑‍🌾 Knecht Kurt: „Wenn der Tierarzt kommt: Ich bin ein Pony!"', '🧑‍🌾 Knecht Kurt: „Schneller als jedes Pferd! 💨"', '🧑‍🌾 Knecht Kurt: „Krieg ich auch Hafer? Lieber Pizza!" 🍕'];
+function menschWiehern() {   // „Wiiieheeer!" – ein Mensch, der versucht, wie ein Pferd zu wiehern
+  for (let k = 0; k < 5; k++) tonGleiten(420 + (k % 2) * 90, 380 + (k % 2) * 70, k * 0.11, 0.12, 'triangle', 0.07);
+  tonGleiten(520, 240, 0.58, 0.4, 'triangle', 0.07);
+  meldung(KNECHT_SPRUECHE[0], 2);
 }
 // Gangarten: Wann setzt welches Bein auf? (0 bis 1 im Schritt-Kreis) – Reihenfolge der Beine: vorne links, vorne rechts, hinten links, hinten rechts
 const GANGARTEN = {
@@ -5840,6 +6082,19 @@ function pferdUpdate(fz, dt) {
   P.hals.rotation.y = fz.lenkWinkel * 0.6;
   P.schweif.rotation.z = Math.sin(spielZeit * 2.3 + fz.g.position.x) * 0.25;
   P.schweif.rotation.x = -0.35 - (G === GANGARTEN.galopp && laeuft ? 0.5 : 0);
+  // Mähne und Schweif flattern im Wind (je schneller, desto mehr), die Ohren drehen sich ab und zu
+  const flattern = 0.05 + v * 0.012;
+  P.maehne.forEach((m, k) => { m.rotation.z = m.userData.basis + Math.sin(spielZeit * (3 + v * 0.35) + k * 0.7) * flattern; });
+  P.straenge.forEach((s, k) => { s.rotation.x = s.userData.bx - (laeuft ? Math.min(0.5, v * 0.035) : 0) + Math.sin(spielZeit * 2.6 + k * 1.3) * 0.07; });
+  if (P.ohren.length) {
+    P.ohrTakt = (P.ohrTakt ?? zufall(2, 6)) - dt;
+    if (P.ohrTakt < 0) { P.ohrTakt = zufall(2, 7); P.ohrZiel = laeuft ? zufall(-0.6, 0) : zufall(-0.5, 0.35); }
+    for (const o of P.ohren) o.rotation.x += ((P.ohrZiel || 0) - o.rotation.x) * Math.min(1, dt * 8);
+  }
+  if (fz.typ.mensch && fz === aktiv && laeuft) {   // Knecht Kurt redet beim Rennen 😄
+    P.sprechTakt = (P.sprechTakt ?? 5) - dt;
+    if (P.sprechTakt <= 0) { P.sprechTakt = zufall(8, 15); meldung(KNECHT_SPRUECHE[Math.floor(Math.random() * KNECHT_SPRUECHE.length)], 2.5); }
+  }
   // Ausdauer erholt sich, wenn niemand galoppiert
   if (!(fz === aktiv && keys.shift && v > fz.typ.tempo * 0.6)) fz.diesel = Math.min(fz.typ.dieselMax, fz.diesel + dt * (beimPferdestall(fz) ? PFERD_STALL_ERHOLUNG : PFERD_ERHOLUNG) * (v < 3 ? 1 : 0.4));
   // Hufgetrappel (nur bei deinem eigenen Pferd)
@@ -5857,7 +6112,8 @@ function hufTon(laut) {
   ton(h, 0, 0.07, 'triangle', 0.09 * laut);
   ton(h * 4.5, 0, 0.025, 'square', 0.025 * laut);
 }
-function pferdWiehern() {   // Hiiiiihihihi!
+function pferdWiehern(fz) {   // Hiiiiihihihi!
+  if (fz && fz.typ.mensch) { menschWiehern(); return; }
   for (let k = 0; k < 6; k++) tonGleiten(900 + Math.sin(k * 2) * 120, 750 - k * 40, k * 0.09, 0.12, 'sawtooth', 0.025);
   tonGleiten(500, 260, 0.55, 0.3, 'sawtooth', 0.025);
 }
@@ -7544,10 +7800,14 @@ function animate() {
     const t = audio.currentTime, fz = aktiv;
     const gasGeben = !!fz && (keys.w || keys.arrowup || keys.s || keys.arrowdown);
     const an = !!fz && fz.diesel > 0 && !fz.typ.pferd;   // Pferde haben keinen Motor 😄
-    const drehzahl = fz ? (32 + Math.abs(fz.speed) * 4 + (gasGeben ? 10 : 0) + (fz.arbeitet && Math.abs(fz.speed) > 0.5 ? 6 : 0)) * fz.typ.motorTon : 30;
+    // Gänge: Die Drehzahl steigt, dann wird geschaltet und sie fällt wieder (wie bei einem echten Traktor)
+    const v = fz ? Math.abs(fz.speed) : 0, gangW = fz ? Math.max(1.5, fz.typ.tempo / 4) : 1, gang = Math.min(3, Math.floor(v / gangW));
+    const imGang = gang >= 3 ? Math.min(1.3, v / gangW - 3) : v / gangW - gang;
+    const drehzahl = fz ? (30 + imGang * 26 + gang * 4 + (gasGeben ? 8 : 0) + (fz.arbeitet && v > 0.5 ? 6 : 0)) * fz.typ.motorTon : 30;
+    motor.f.frequency.setTargetAtTime(an ? 220 + (gasGeben ? 280 : 0) + v * 12 : 260, t, 0.2);   // Gas geben = der Motor klingt lauter und rauer
     motor.o.frequency.setTargetAtTime(an ? drehzahl : 0.01, t, 0.15);
     motor.o2.frequency.setTargetAtTime(an ? drehzahl * 0.5 : 0.01, t, 0.15);
-    motor.g.gain.setTargetAtTime(an && tonAn ? (0.05 + (gasGeben ? 0.03 : 0)) * (ansicht === 'ego' ? 1.3 : 1) * (fz.typ.elektro ? 0.35 : 1) : 0, t, 0.2);
+    motor.g.gain.setTargetAtTime(an && tonAn ? (0.045 + (gasGeben ? 0.035 : 0) + imGang * 0.01) * (ansicht === 'ego' ? 1.3 : 1) * (fz.typ.elektro ? 0.35 : 1) : 0, t, 0.2);
   }
   if (saegeTon) {   // Motorsäge: im Leerlauf blubbern, beim Sägen laut kreischen
     const t = audio.currentTime, an = ((saegeAn && !aktiv && saegeSprit > 0) || harvSaegt) && tonAn;
