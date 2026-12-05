@@ -1525,9 +1525,9 @@ const FAHRZEUGE = {
     faehigkeit: 'Riesig und superstark – das perfekte Kutschpferd! Mit Fesselbehang an den Hufen',
   },
   knecht: {
-    name: 'Knecht Kurt (illegal!)', emoji: '🤫', preis: 6666, farbe: 0xc0392b, maehne: 0x5a3a20, decke: 0xd83a3a, art: 'pferd', pferd: true, mensch: true, groesse: 1, tempo: 111.1, arbeit: 1, breite: 1,
+    name: 'Knecht Kurt (illegal!)', emoji: '🤫', preis: 6666, farbe: 0xc0392b, maehne: 0x5a3a20, decke: 0xd83a3a, art: 'pferd', pferd: true, mensch: true, groesse: 1, tempo: 277.8, arbeit: 1, breite: 1,
     dieselMax: 100, verbrauch: 1.2, tankMax: 0, saatMax: 0, geraete: [], motorTon: 1, kupplung: 1.4,
-    faehigkeit: 'ILLEGAL! Ein Mensch als Pferd: Er trägt dich huckepack auf allen Vieren und rennt 400 km/h! Wieher!',
+    faehigkeit: 'ILLEGAL! Ein Mensch als Pferd: Er trägt dich huckepack auf allen Vieren und rennt 1000 km/h! Wieher!',
   },
   flugzeug: {
     name: 'Sprühflugzeug', emoji: '✈️', preis: 95000, farbe: 0xf2c200, streifen: 0xc8321e, art: 'flugzeug', flieger: true, groesse: 1, tempo: 41.7, arbeit: 1, breite: 1,
@@ -6096,7 +6096,7 @@ function baueKnecht(typ, K) {
   }
   return { raeder: [], radstand: 1.6, auspuff: [0, 1, 1], sitz: [0, 1.29 + 0.73, 0.05], pferd: { koerper, hals, kopf, schweif, beine, phase: 0, takt: -1, grasen: 0, grasTakt: zufall(4, 12), maehne: [], straenge, ohren: [], zunge, pupillen } };
 }
-const KNECHT_SPRUECHE = ['🧑‍🌾 Knecht Kurt: „WIIIEHEEER!" 🐴', '🧑‍🌾 Knecht Kurt: „Ich bin ein Pferd. Ganz normal. Nichts zu sehen!"', '🧑‍🌾 Knecht Kurt: „Hüa? Na gut …" 😮‍💨', '🧑‍🌾 Knecht Kurt: „Mein Rücken!!" 😵', '🧑‍🌾 Knecht Kurt: „Wenn der Tierarzt kommt: Ich bin ein Pony!"', '🧑‍🌾 Knecht Kurt: „Schneller als jedes Pferd! 💨"', '🧑‍🌾 Knecht Kurt: „400 km/h!! Meine Knieeee!" 🤪', '🧑‍🌾 Knecht Kurt: „Hihihi … Wo bin ich?" 🤪', '🧑‍🌾 Knecht Kurt: „Krieg ich auch Hafer? Lieber Pizza!" 🍕'];
+const KNECHT_SPRUECHE = ['🧑‍🌾 Knecht Kurt: „WIIIEHEEER!" 🐴', '🧑‍🌾 Knecht Kurt: „Ich bin ein Pferd. Ganz normal. Nichts zu sehen!"', '🧑‍🌾 Knecht Kurt: „Hüa? Na gut …" 😮‍💨', '🧑‍🌾 Knecht Kurt: „Mein Rücken!!" 😵', '🧑‍🌾 Knecht Kurt: „Wenn der Tierarzt kommt: Ich bin ein Pony!"', '🧑‍🌾 Knecht Kurt: „Schneller als jedes Pferd! 💨"', '🧑‍🌾 Knecht Kurt: „1000 km/h!! Meine Knieeee!" 🤪', '🧑‍🌾 Knecht Kurt: „Hihihi … Wo bin ich?" 🤪', '🧑‍🌾 Knecht Kurt: „Krieg ich auch Hafer? Lieber Pizza!" 🍕'];
 function menschWiehern() {   // „Wiiieheeer!" – ein Mensch, der versucht, wie ein Pferd zu wiehern
   for (let k = 0; k < 5; k++) tonGleiten(420 + (k % 2) * 90, 380 + (k % 2) * 70, k * 0.11, 0.12, 'triangle', 0.07);
   tonGleiten(520, 240, 0.58, 0.4, 'triangle', 0.07);
@@ -6125,6 +6125,7 @@ function pferdUpdate(fz, dt) {
   const wipp = laeuft ? Math.sin(P.phase * Math.PI * 2 * G.tritte) * (G === GANGARTEN.galopp ? 0.09 : 0.035) : 0;
   P.koerper.position.y = wipp + (fz.hopp > 0 ? 0 : 0);
   P.koerper.rotation.x = G === GANGARTEN.galopp && laeuft ? Math.sin(P.phase * Math.PI * 2) * 0.07 : 0;
+  P.koerper.rotation.z = (fz.lenkWeich || 0) * Math.min(0.3, v * 0.012);   // In der Kurve legt er sich schräg (wie ein Motorrad)
   if (fz.hopp > 0) { P.koerper.rotation.x = begrenzt(-fz.hoppV * 0.05, -0.3, 0.3); for (const b of P.beine) { b.oben.rotation.x = b.vorne ? 0.9 : -0.7; b.unten.rotation.x = b.vorne ? -1.4 : 0.9; } }   // Im Sprung: Beine anziehen
   // Grasen, wenn es (ohne Reiter) herumsteht
   const reiter = fz === aktiv || fremdGefahren(fz);
@@ -6187,13 +6188,16 @@ function reiten(fz, dt) {   // Statt fahren(): Ein Pferd hat kein Gaspedal!
   if (keys.shift && gas && muede) meldungSelten(`🥵 ${typ.name} ist müde! Lass es im Schritt gehen – oder füttere es beim Pferdestall mit Hafer (T).`);
   const galopp = keys.shift && gas && !muede;
   const ziel = gas ? (galopp ? typ.tempo : typ.tempo * 0.42) : rueck ? -1.6 : 0;   // ohne Shift: Trab
-  const schnell = ziel > fz.speed ? (galopp ? (typ.mensch ? 30 : 5.5) : 3.5) : (typ.mensch ? 25 : 7);   // Knecht Kurt sprintet blitzschnell los
+  const schnell = ziel > fz.speed ? (galopp ? (typ.mensch ? 80 : 5.5) : 3.5) : (typ.mensch ? 70 : 7);   // Knecht Kurt sprintet blitzschnell los
   fz.speed += begrenzt(ziel - fz.speed, -schnell * dt, schnell * dt);
   if (galopp && fz.speed > typ.tempo * 0.6) fz.diesel = Math.max(0, fz.diesel - dt * typ.verbrauch);
   // Lenken: Pferde drehen sich auch im Stand
   const lenkZiel = ((keys.a || keys.arrowleft) ? 1 : 0) - ((keys.d || keys.arrowright) ? 1 : 0);
   fz.lenkWinkel += (lenkZiel * 0.35 - fz.lenkWinkel) * Math.min(1, dt * 6);
-  fz.g.rotation.y += lenkZiel * (1.9 - Math.min(1.1, Math.abs(fz.speed) * 0.08)) * dt;
+  // Weich einlenken (nicht ruckartig) – Knecht Kurt lenkt auch bei 1000 km/h noch scharf!
+  fz.lenkWeich = (fz.lenkWeich || 0) + (lenkZiel - (fz.lenkWeich || 0)) * Math.min(1, dt * 9);
+  const drehTempo = typ.mensch ? 2.8 : 1.9 - Math.min(1.1, Math.abs(fz.speed) * 0.08);
+  fz.g.rotation.y += fz.lenkWeich * drehTempo * dt;
   // Springen mit der Leertaste (kostet ein bisschen Ausdauer)
   if (keys[' '] && !fz.hopp && fz.diesel >= 5) {
     fz.hoppV = PFERD_SPRUNG; fz.hopp = 0.01; fz.diesel -= 5;
