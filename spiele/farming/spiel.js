@@ -425,7 +425,8 @@ const wegMat = new THREE.MeshStandardMaterial({ roughness: 1, map: (() => {   //
   const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(20, 2); t.colorSpace = THREE.SRGBColorSpace;
   return t;
 })() });
-function weg(x, z, b, t) { kasten(scene, x, 0.03, z, b, 0.06, t, wegMat, false); }
+const alleWege = [];   // (für die 🗺️ Karte)
+function weg(x, z, b, t) { kasten(scene, x, 0.03, z, b, 0.06, t, wegMat, false); alleWege.push([x, z, b, t]); }
 weg(0, -8, 200, 5);      // Weg an den Feldern entlang
 weg(0, -62.5, 140, 5);   // Weg zwischen den Feld-Reihen
 weg(-65, -35, 5, 55);    // Querweg links zur hinteren Reihe
@@ -5678,6 +5679,7 @@ document.addEventListener('keydown', e => {
   if (k === 'l') einlagern();
   if (k === 'u') ausSiloHolen();
   if (k === 'k') feldKaufen();
+  if (k === 'ü') { karteZeigen(kartePanel.style.display !== 'block'); return; }   // 🗺️ Karte
   if (k === 'n') haendlerZeigen($('haendler').style.display !== 'block');
   if (k === 'ö' && aktiv) { if (aktiv.typ.pferd) pferdWiehern(aktiv); else hupen(aktiv); }   // Ö = Hupe (auf dem Pferd: wiehern)
   if (k === 'h') kuppeln();
@@ -8132,6 +8134,100 @@ function nachbarVerkaufen(H) {
   sound.kasse(); speichern();
 }
 
+
+// ===== 🗺️ KARTE (v70): die ganze Welt von oben – klick auf ein Fahrzeug oder Pferd und du bist sofort da! =====
+const kartePanel = document.createElement('div');
+Object.assign(kartePanel.style, { display: 'none', position: 'fixed', left: '50%', top: '50%', transform: 'translate(-50%, -50%)', zIndex: 60,
+  background: 'rgba(25, 35, 25, 0.95)', color: '#fff', padding: '12px', borderRadius: '14px', boxShadow: '0 8px 40px rgba(0,0,0,0.6)', fontFamily: 'inherit' });
+kartePanel.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
+  <b style="font-size:20px">🗺️ Karte – klick auf ein Fahrzeug oder Pferd zum Hin-Teleportieren!</b><button id="karte-zu">✖ Zu (Ü)</button></div>
+  <div style="display:flex;gap:10px"><canvas id="karte-bild" width="620" height="620" style="border-radius:10px;cursor:pointer;max-height:78vh;max-width:60vw"></canvas>
+  <div id="karte-liste" style="width:250px;max-height:78vh;overflow-y:auto"></div></div>`;
+document.body.appendChild(kartePanel);
+const karteBild = kartePanel.querySelector('#karte-bild'), KARTE_PX = 620;
+const zuKarte = (x, z) => [(x + WELT) / (WELT * 2) * KARTE_PX, (z + WELT) / (WELT * 2) * KARTE_PX];
+const vonKarte = (px, pz) => [px / KARTE_PX * WELT * 2 - WELT, pz / KARTE_PX * WELT * 2 - WELT];
+let karteTakt = 0;
+function karteZiele() { return fahrzeuge.filter(fz => fz.g.parent && fz !== aktiv); }
+function karteZeigen(an) {
+  kartePanel.style.display = an ? 'block' : 'none';
+  if (an) { if (document.pointerLockElement) document.exitPointerLock(); karteMalen(); karteListe(); sound.klick(); }
+}
+function karteMalen() {
+  const c = karteBild.getContext('2d'), m = KARTE_PX / (WELT * 2);
+  c.fillStyle = '#5f9a3e'; c.fillRect(0, 0, KARTE_PX, KARTE_PX);
+  c.fillStyle = '#2f6b28';   // Bäume (ganz klein)
+  for (let k = 0; k < baumOrte.length; k += 2) { const [x, z] = zuKarte(baumOrte[k][0], baumOrte[k][1]); c.fillRect(x - 1, z - 1, 2, 2); }
+  c.fillStyle = '#7a5a3a';   // Deine Felder
+  for (const f of felder) { const [x, z] = zuKarte(f.x - f.b / 2, f.z - f.t / 2); c.fillRect(x, z, f.b * m, f.t * m); if (f.gekauft) { c.strokeStyle = '#ffd43b'; c.lineWidth = 1.5; c.strokeRect(x, z, f.b * m, f.t * m); } }
+  c.fillStyle = '#d8c79a';   // Wege
+  for (const [wx, wz, b, t] of alleWege) { const [x, z] = zuKarte(wx - b / 2, wz - t / 2); c.fillRect(x, z, Math.max(2, b * m), Math.max(2, t * m)); }
+  c.font = '11px sans-serif'; c.textAlign = 'center';
+  for (const H of NACHBARHOEFE) {   // Nachbarhöfe
+    const [x, z] = zuKarte(H.x, H.z), [fx, fz2] = zuKarte(H.feld.x - H.feld.b / 2, H.feld.z - H.feld.t / 2);
+    c.fillStyle = '#8a6a3a'; c.fillRect(fx, fz2, H.feld.b * m, H.feld.t * m);
+    c.font = '16px sans-serif'; c.fillText('🏡', x, z + 5); c.font = 'bold 10px sans-serif';
+    c.fillStyle = '#000'; c.fillText(H.name, x + 1, z + 17); c.fillStyle = '#fff'; c.fillText(H.name, x, z + 16);
+  }
+  c.font = '18px sans-serif'; { const [x, z] = zuKarte(0, 14); c.fillText('🏠', x, z + 6); }
+  // Fahrzeuge und Pferde
+  c.font = '17px sans-serif';
+  for (const fz of fahrzeuge) {
+    if (!fz.g.parent) continue;
+    const [x, z] = zuKarte(fz.g.position.x, fz.g.position.z);
+    c.fillStyle = fz === aktiv ? 'rgba(255,215,0,0.8)' : fz.typ.pferd ? 'rgba(255,140,200,0.75)' : 'rgba(255,255,255,0.75)';
+    c.beginPath(); c.arc(x, z, 11, 0, Math.PI * 2); c.fill();
+    c.fillText(fz.typ.emoji, x, z + 6);
+  }
+  // Du (roter Pfeil)
+  const wo = aktiv ? aktiv.g : player, [px, pz] = zuKarte(wo.position.x, wo.position.z), w = aktiv ? aktiv.g.rotation.y : yaw + Math.PI;
+  c.save(); c.translate(px, pz); c.rotate(-w); c.fillStyle = '#ff2020'; c.strokeStyle = '#fff'; c.lineWidth = 2;
+  c.beginPath(); c.moveTo(0, -11); c.lineTo(8, 9); c.lineTo(0, 4); c.lineTo(-8, 9); c.closePath(); c.fill(); c.stroke(); c.restore();
+}
+function karteListe() {
+  const liste = kartePanel.querySelector('#karte-liste'); liste.innerHTML = '';
+  const p = (aktiv ? aktiv.g : player).position;
+  const ziele = karteZiele().map(fz => ({ fz, d: Math.hypot(fz.g.position.x - p.x, fz.g.position.z - p.z) })).sort((a, b) => a.d - b.d);
+  if (!ziele.length) liste.textContent = 'Keine anderen Fahrzeuge da.';
+  for (const { fz, d } of ziele) {
+    const b = document.createElement('button');
+    b.style.cssText = 'display:block;width:100%;text-align:left;margin:3px 0';
+    b.textContent = `${fz.typ.emoji} ${fz.typ.name}${fz.helfer ? ' 👷' : ''} · ${Math.round(d)} m`;
+    b.addEventListener('click', e => { e.currentTarget.blur(); teleportZu(fz); });
+    liste.appendChild(b);
+  }
+}
+karteBild.addEventListener('click', e => {
+  const r = karteBild.getBoundingClientRect(), px = (e.clientX - r.left) * KARTE_PX / r.width, pz = (e.clientY - r.top) * KARTE_PX / r.height;
+  let bestes = null, bestD = 16;
+  for (const fz of karteZiele()) { const [x, z] = zuKarte(fz.g.position.x, fz.g.position.z), d = Math.hypot(x - px, z - pz); if (d < bestD) { bestD = d; bestes = fz; } }
+  if (bestes) teleportZu(bestes); else { meldung('🗺️ Klick direkt auf ein Fahrzeug oder Pferd!', 2); sound.nein(); }
+});
+kartePanel.querySelector('#karte-zu').addEventListener('click', e => { e.currentTarget.blur(); karteZeigen(false); });
+function karteUpdate(dt) { if (kartePanel.style.display === 'block' && (karteTakt -= dt) <= 0) { karteTakt = 0.25; karteMalen(); } }
+function teleportZu(fz) {   // ✨ Zack – du bist beim Fahrzeug!
+  if (ragdoll) { meldung('🪆 Erst landen – du fliegst gerade durch die Luft!', 2); sound.nein(); return; }
+  if (melk || emote) { meldung('✋ Mach erst fertig, was du gerade machst!', 2); sound.nein(); return; }
+  if (aktiv && aktiv.flug && aktiv.flug.hoehe > 0) { meldung('🪂 Nicht in der Luft! Erst landen.', 2); sound.nein(); return; }
+  if (angel) angelEnde(null);
+  if (mitfahrt) beifahrerAus();
+  if (aktiv) aussteigen();
+  const fx = fz.g.position.x, fzz = fz.g.position.z;
+  for (let rad = fz.radius + 1; rad < fz.radius + 15; rad += 1.5) {
+    let gefunden = false;
+    for (let w = 0; w < 12; w++) {
+      const x = fx + Math.cos(fz.g.rotation.y + w / 12 * Math.PI * 2) * rad, z = fzz - Math.sin(fz.g.rotation.y + w / 12 * Math.PI * 2) * rad;
+      if (Math.abs(x) < WELT - 2 && Math.abs(z) < WELT - 2 && !kollidiert(x, z, 0.5)) { player.position.set(x, 0, z); gefunden = true; break; }
+    }
+    if (gefunden) break;
+  }
+  yaw = Math.atan2(player.position.x - fx, player.position.z - fzz);   // Zum Fahrzeug schauen
+  spielerVy = 0; amBoden = true;
+  for (let k = 0; k < 14; k++) staub(player.position.x + zufall(-1, 1), player.position.z + zufall(-1, 1), [0x9b5de5, 0xf15bb5, 0x00bbf9][k % 3], 0.5, 2, 1.2);
+  tonGleiten(300, 1400, 0, 0.35, 'sine', 0.06); tonGleiten(1400, 600, 0.3, 0.2, 'triangle', 0.04);
+  karteZeigen(false);
+  meldung(`✨ ZACK! Du bist bei: ${fz.typ.emoji} ${fz.typ.name} – E = ${fz.typ.pferd ? 'aufsteigen' : 'einsteigen'}`, 3);
+}
 const clock = new THREE.Clock();
 const kamPos = new THREE.Vector3(0, 8, 20);
 camera.rotation.order = 'YXZ';
@@ -8238,7 +8334,7 @@ function animate() {
   haeckselUpdate(dt);
   fahrsiloUpdate(dt);
   bienenUpdate(dt);
-  molkereiUpdate(dt); festUpdate(dt); zugUpdate(dt); nachbarUpdate(dt);
+  molkereiUpdate(dt); festUpdate(dt); zugUpdate(dt); nachbarUpdate(dt); karteUpdate(dt);
   siloUpdate(dt);
   garageUpdate(dt);
   haustierUpdate(dt);
@@ -9054,6 +9150,7 @@ function auftraegeLaden() {
   } catch (e) { /* egal */ }
   for (const a of auftraege) if (a.bisTag < tagNr - 5 || a.bisTag > tagNr + 5) a.bisTag = tagNr + 1;   // Anderer Spielstand (neues Spiel)? Dann neu einordnen
 }
+document.getElementById('btn-karte').addEventListener('click', e => { tonStart(); karteZeigen(kartePanel.style.display !== 'block'); e.currentTarget.blur(); });
 document.getElementById('btn-fest').addEventListener('click', e => { tonStart(); festZeigen($('festpanel').style.display !== 'block'); e.currentTarget.blur(); });
 document.getElementById('btn-auftraege').addEventListener('click', e => { tonStart(); auftraegeZeigen($('auftragpanel').style.display !== 'block'); e.currentTarget.blur(); });
 document.getElementById('auftrag-zu').addEventListener('click', () => auftraegeZeigen(false));
