@@ -6,6 +6,7 @@
 // ===== Die Liste: oben das Neueste =====
 // "video" = Name von einem Video unten in VIDEOS
 const NEUIGKEITEN = [
+  { v: 60, emoji: '🧠', titel: 'Schlaue Bot-Wölfe!', text: 'Bot-Wölfe schleichen Opfern hinterher, fressen nur, wenn keiner guckt, verkleiden sich VORHER, sabotieren zur richtigen Zeit, schwärzen im Treffen andere an und geben sich Alibis. Gefressene Bot-Schafe machen als Geist langsam ihre Aufgaben weiter.' },
   { v: 59, emoji: '⏭️', titel: 'Kurzes Überspringen-Video', text: 'Wird keiner rausgeworfen, kommt jetzt ein kurzes, stilles Video (5 Sekunden): leere Gegend, Grillen zirpen – Keiner wurde rausgeworfen.' },
   { v: 58, emoji: '🫧', titel: 'Blubber-Verwandlung wie in Among Us!', text: 'Beim Verkleiden wabbelt das Schaf, kriegt blubbernde Beulen, die Farbe wechselt – PLOPP! Aber Achtung: 1,5 Sekunden musst du STEHEN BLEIBEN (und kannst nicht fressen)!' },
   { v: 57, emoji: '🔧', titel: 'Verkleidung fällt beim Treffen ab', text: 'Als Verkleider wirst du nach dem Treffen nicht mehr verpetzt – die Verkleidung verschwindet jetzt leise schon beim Treffen.' },
