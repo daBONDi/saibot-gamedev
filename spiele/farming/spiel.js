@@ -1540,7 +1540,12 @@ const FAHRZEUGE = {
   knecht: {
     name: 'Knecht Kurt (illegal!)', emoji: '🤫', preis: 6666, farbe: 0xc0392b, maehne: 0x5a3a20, decke: 0xd83a3a, art: 'pferd', pferd: true, mensch: true, groesse: 1, tempo: 277.8, arbeit: 1, breite: 1,
     dieselMax: 100, verbrauch: 1.2, tankMax: 0, saatMax: 0, geraete: [], motorTon: 1, kupplung: 1.4,
-    faehigkeit: 'ILLEGAL! Ein Mensch als Pferd: Er trägt dich huckepack auf allen Vieren und rennt 1000 km/h! Wieher!',
+    faehigkeit: 'ILLEGAL! Ein Mensch als Pferd: Er trägt dich huckepack auf allen Vieren und rennt 1000 km/h! Wieher!', illegal: true,
+  },
+  gummipferd: {
+    name: 'Gummi-Gaul Gustav (illegal!)', emoji: '🤸', preis: 7777, farbe: 0xff4fa0, maehne: 0xffd43b, decke: 0x7a2ad8, art: 'pferd', pferd: true, gummi: true, illegal: true, groesse: 1, tempo: 277.8, arbeit: 1, breite: 1,
+    dieselMax: 100, verbrauch: 1.2, tankMax: 0, saatMax: 0, geraete: [], motorTon: 1, kupplung: 1.4,
+    faehigkeit: 'ILLEGAL! Ein Pferd aus GUMMI: dehnt sich beim Rennen (1000 km/h), Q halten = Gummi-Schleuder, springt riesig hoch und prallt von Wänden ab – BOIIING!',
   },
   flugzeug: {
     name: 'Sprühflugzeug', emoji: '✈️', preis: 95000, farbe: 0xf2c200, streifen: 0xc8321e, art: 'flugzeug', flieger: true, groesse: 1, tempo: 41.7, arbeit: 1, breite: 1,
@@ -2275,7 +2280,7 @@ function neuesFahrzeug(typName, x, z, rot = 0, daten = {}) {
   const typ = FAHRZEUGE[typName];
   const g = new THREE.Group(); scene.add(g);
   const K = new THREE.Group(); K.scale.setScalar(typ.groesse); g.add(K);   // Der Körper (größer oder kleiner je nach Fahrzeug)
-  const teile = typ.flieger ? baueFlugzeug(typ, K) : typ.mensch ? baueKnecht(typ, K) : typ.pferd ? bauePferd(typ, K) : typ.art === 'drescher' ? baueDrescher(typ, K) : typ.art === 'harvester' ? baueHarvester(typ, K) : typ.art === 'haecksler' ? baueHaecksler(typ, K) : typ.art === 'lkw' ? baueLKW(typ, K) : baueTraktor(typ, K);
+  const teile = typ.flieger ? baueFlugzeug(typ, K) : typ.mensch ? baueKnecht(typ, K) : typ.gummi ? baueGummiPferd(typ, K) : typ.pferd ? bauePferd(typ, K) : typ.art === 'drescher' ? baueDrescher(typ, K) : typ.art === 'harvester' ? baueHarvester(typ, K) : typ.art === 'haecksler' ? baueHaecksler(typ, K) : typ.art === 'lkw' ? baueLKW(typ, K) : baueTraktor(typ, K);
   const fz = {
     typName, typ, g, K, ...teile, speed: 0, lenkWinkel: 0, arbeitet: false, geraete: {},
     id: daten.id || `${mp.ich}-${Date.now().toString(36)}-${Math.floor(Math.random() * 1e6)}`, fahrer: null, fahrerZeit: 0, ziel: null,
@@ -5410,6 +5415,7 @@ function einsteigen(fz) {
   saegeAn = false; saegt = false;   // Die Motorsäge kommt in die Kabine
   farmerWerkzeug(farmer, false, false, 0);
   if (fz.typ.mensch) { pferdWiehern(fz); meldung('🤫 Knecht Kurt: „Na gut, steig auf … aber nicht weitersagen!" Shift + W = RENNEN 💨', 4); }
+  else if (fz.typ.gummi) { pferdWiehern(fz); meldung('🤸 Gummi-Gaul Gustav: „Quiiietsch!" Shift + W = 1000 km/h · Q halten + loslassen = GUMMI-SCHLEUDER 🎯 · Leertaste = Riesen-Sprung · Wände = BOING!', 5); }
   else if (fz.typ.pferd) { pferdWiehern(fz); meldung(`${fz.typ.emoji} Hüa! W = Trab · Shift + W = Galopp · Leertaste = Springen`, 3); } else { sound.tuer(); if (!fz.typ.flieger) motorAnlassen(fz); }
 }
 // ===== 🪑 Beifahrer: Im Lastwagen (2 Sitze) kann ein zweiter Bauer mitfahren, wenn ein anderer fährt =====
@@ -5683,6 +5689,7 @@ document.addEventListener('keydown', e => {
   if (k === 'n') haendlerZeigen($('haendler').style.display !== 'block');
   if (k === 'ö' && aktiv) { if (aktiv.typ.pferd) pferdWiehern(aktiv); else hupen(aktiv); }   // Ö = Hupe (auf dem Pferd: wiehern)
   if (k === 'h') kuppeln();
+  if (k === 'q' && aktiv && aktiv.typ.gummi) return;   // 🤸 Q = Gummi-Schleuder
   if (k === 'q') saegeNehmen();
   if (k === 'z') schlafen();
   if (building && (k === '.' || k === ',')) { const arten = Object.keys(GEBAEUDE_ARTEN), n = arten.length; bauArt = arten[(arten.indexOf(bauArt) + (k === '.' ? 1 : n - 1)) % n]; updateHUD(); }
@@ -6160,10 +6167,83 @@ function kurtSagt(text, wann, hoehe = 1) {   // Die Stimme vom Browser (eingebau
   }, wann * 1000);
 }
 if ('speechSynthesis' in globalThis) { speechSynthesis.getVoices(); speechSynthesis.onvoiceschanged = () => speechSynthesis.getVoices(); }   // Stimmen schon mal laden
+// ===== 🤸 GUMMI-GAUL GUSTAV (v71): ein Pferd aus Gummi, das sich dehnen kann =====
+const gummiMat = () => new THREE.MeshPhysicalMaterial({ color: 0xff4fa0, roughness: 0.22, clearcoat: 1, clearcoatRoughness: 0.15 });   // Glänzendes Gummi
+function baueGummiPferd(typ, K) {
+  const teile = bauePferd(typ, K), P = teile.pferd, gm = gummiMat();
+  P.koerper.traverse(o => { if (o.isMesh && o.material && o.material.map) o.material = gm; });   // Fell wird zu Gummi
+  // Ein Ventil am Po (zum Aufpumpen!) und ein lila Halstuch
+  const ventil = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.06, 0.16, 8), mat(0x222222, { roughness: 0.4 }));
+  ventil.position.set(0, 1.6, 1.08); ventil.rotation.x = Math.PI / 2 - 0.4; P.koerper.add(ventil);
+  const tuch = new THREE.Mesh(new THREE.TorusGeometry(0.3, 0.07, 8, 16), mat(0x7a2ad8, { roughness: 0.9 }));
+  tuch.position.set(0, 0.25, 0); tuch.rotation.x = Math.PI / 2; P.hals.add(tuch);
+  // 🔥 Flammen an den Hufen (ab 800 km/h)
+  P.feuer = P.beine.map(b => {
+    const flamme = new THREE.Group(); flamme.position.set(0, -0.66, 0); flamme.visible = false; b.unten.add(flamme);
+    for (const [fr, gr, h] of [[0xff3300, 0.2, 0.7], [0xff9900, 0.14, 0.52], [0xffee55, 0.08, 0.32]]) {
+      const c = new THREE.Mesh(new THREE.ConeGeometry(gr, h, 8).translate(0, h / 2, 0), new THREE.MeshBasicMaterial({ color: fr, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false }));
+      c.rotation.x = 1.25; flamme.add(c);
+    }
+    return flamme;
+  });
+  Object.assign(P, { gz: 1, gzV: 0, hy: 1, hyV: 0, spann: 0, quetsch: 0 });
+  return teile;
+}
+function boing(laut = 1) {   // BOIIING! (Gummi-Geräusch mit Wackeln)
+  for (let k = 0; k < 6; k++) tonGleiten(180 + k * 25, 520 - k * 30, k * 0.05, 0.12, 'sine', 0.09 * laut);
+  tonGleiten(700, 260, 0.3, 0.25, 'triangle', 0.04 * laut);
+}
+function gummiQuietschen() {   // Quiiietsch! (statt Wiehern)
+  for (let k = 0; k < 5; k++) tonGleiten(1300 + Math.sin(k * 1.7) * 300, 1700 - k * 60, k * 0.08, 0.1, 'square', 0.02);
+  tonGleiten(900, 1500, 0.45, 0.25, 'sine', 0.04);
+}
+function gummiSchleuder(fz, dt) {   // Q halten: Gustav krallt sich fest und dehnt sich nach hinten. Loslassen: ZOOOM!
+  const P = fz.pferd;
+  if (keys.q) {
+    if (!P.spann) meldung('🎯 Gummi-Schleuder spannt sich … (Q loslassen = LOS!)', 1.5);
+    P.spann = Math.min(1, P.spann + dt * 0.9);
+    fz.speed *= Math.pow(0.001, dt);
+    P.knarz = (P.knarz || 0) - dt;
+    if (P.knarz <= 0) { P.knarz = 0.12; ton(120 + P.spann * 400, 0, 0.1, 'sawtooth', 0.025); }
+    return true;
+  }
+  if (P.spann > 0.15) {
+    const s = P.spann;
+    fz.speed = fz.typ.tempo * (0.4 + 0.6 * s);
+    P.gzV = -40 * s; P.spann = 0;
+    tonGleiten(150, 1400, 0, 0.35, 'sine', 0.12); boing(0.8);
+    for (let k = 0; k < 12; k++) staub(fz.g.position.x + zufall(-1.5, 1.5), fz.g.position.z + zufall(-1.5, 1.5), 0xb8a37a, 0.3, 1.5, 1.4);
+    meldung(`🎯💨 GUMMI-SCHLEUDER! ${Math.round(fz.speed * 3.6)} km/h!`, 2.5);
+  } else P.spann = 0;
+  return false;
+}
+function gummiAbprallen(fz) {   // Gegen eine Wand? Gummi prallt einfach ab – BOIIING!
+  const P = fz.pferd, v = Math.abs(fz.speed);
+  fz.g.rotation.y += Math.PI + zufall(-0.4, 0.4);
+  fz.speed = Math.sign(fz.speed) * v * 0.75;
+  P.gzV = 25 + v * 0.1; P.quetsch = 1;
+  if (v > 60 && !fz.hopp) { fz.hopp = 0.01; fz.hoppV = Math.min(25, v * 0.08); }   // Bei viel Tempo fliegt er hoch
+  boing(1.3); sound.rumms();
+  meldung(['🤸 BOIIIIING! Gustav prallt ab!', '🤸 BOING BOING! Gummi tut nicht weh!', '🤸 Gustav: „Quiiietsch! Nochmal!!"'][Math.floor(Math.random() * 3)], 2);
+}
+function gummiUpdate(fz, v, dt) {   // Dehnen beim Rennen, Wabbeln wie Wackelpudding
+  const P = fz.pferd;
+  const ziel = 1 + Math.min(1.3, v / fz.typ.tempo * 1.3) + P.spann * 1.6;   // Je schneller, desto länger!
+  P.gzV += ((ziel - P.gz) * 110 - P.gzV * 7) * dt; P.gz = Math.max(0.45, P.gz + P.gzV * dt);
+  const halsZiel = 1 + Math.min(0.6, v / fz.typ.tempo * 0.6) + P.spann * 1.2 + (fz.hopp > 0 ? 0.3 : 0);
+  P.hyV += ((halsZiel - P.hy) * 90 - P.hyV * 6) * dt; P.hy = Math.max(0.5, P.hy + P.hyV * dt);
+  P.quetsch = Math.max(0, P.quetsch - dt * 3);
+  const breit = 1 / Math.sqrt(P.gz), platt = 1 - P.quetsch * 0.4;
+  P.koerper.scale.set(breit * (1 + P.quetsch * 0.4), breit * platt, P.gz);
+  P.koerper.position.z = P.spann * 0.9;   // Beim Spannen zieht sich der Po nach hinten
+  P.hals.scale.set(1, P.hy, 1);
+  for (const b of P.beine) b.unten.scale.y = 1 + (fz.hopp > 0 ? 0.5 : 0) + Math.min(0.4, v * 0.003);   // Gummibeine!
+  if (P.spann > 0) for (const b of P.beine) { b.oben.rotation.x = b.vorne ? -0.5 * P.spann : 0.6 * P.spann; b.unten.rotation.x = 0; }
+}
 const FEUER_TEMPO = 800 / 3.6;   // Ab 800 km/h brennen Kurts Füße 🔥
 function kurtFeuer(fz, v, dt) {
   const P = fz.pferd, an = v > FEUER_TEMPO;
-  if (an && !P.brennt && fz === aktiv) { meldung('🔥🔥 AUAAA! Knecht Kurt: „MEINE FÜÜÜSSE BRENNEN!!" 🔥🦶', 3); tonGleiten(300, 900, 0, 0.5, 'sawtooth', 0.05); }
+  if (an && !P.brennt && fz === aktiv) { meldung(fz.typ.gummi ? '🔥🔥 Gummi-Gaul Gustav: „MEINE GUMMI-HUFE SCHMELZEN!!" 🔥' : '🔥🔥 AUAAA! Knecht Kurt: „MEINE FÜÜÜSSE BRENNEN!!" 🔥🦶', 3); tonGleiten(300, 900, 0, 0.5, 'sawtooth', 0.05); }
   P.brennt = an;
   const staerke = Math.min(1, (v - FEUER_TEMPO) / 30 + 0.4);
   P.feuer.forEach((f, k) => {
@@ -6185,6 +6265,7 @@ function kurtFeuer(fz, v, dt) {
     P.knister = (P.knister || 0) - dt;
     if (P.knister <= 0) { P.knister = 0.07; ton(zufall(80, 260), 0, 0.05, 'sawtooth', 0.02); }
     P.ruf = (P.ruf ?? 3) - dt;
+    if (P.ruf <= 0 && fz.typ.gummi) { P.ruf = zufall(4, 8); meldung(['🔥 Gustav: „Es stinkt nach verbranntem Radiergummi!"', '🔥 Gustav: „Ich werde zu Kaugummi!!"', '🔥 Gustav: „Quiiietsch – HEISS!"'][Math.floor(Math.random() * 3)], 2.5); }
     if (P.ruf <= 0) { P.ruf = zufall(4, 8); meldung(['🔥 Knecht Kurt: „HEISS HEISS HEISS!!"', '🔥 Knecht Kurt: „Ich brauch einen Eimer Wasser!!"', '🔥 Knecht Kurt: „Meine Socken sind geschmolzen!"', '🔥 Knecht Kurt: „Es riecht nach Grillwürstchen … das bin ICH!"'][Math.floor(Math.random() * 4)], 2.5); }
   }
 }
@@ -6257,6 +6338,7 @@ function pferdUpdate(fz, dt) {
   }
   if (P.meme != null) memeUpdate(fz, dt);   // 6️⃣7️⃣
   if (P.feuer) kurtFeuer(fz, v, dt);   // 🔥 Ab 800 km/h brennen die Füße!
+  if (fz.typ.gummi) gummiUpdate(fz, v, dt);   // 🤸 Dehnen und wabbeln
   if (P.zunge) {   // 🤪 Zunge flattert im Fahrtwind, die Glupschaugen wackeln
     P.zunge.rotation.x = 0.35 + Math.sin(spielZeit * (5 + v * 0.6)) * (0.15 + Math.min(0.5, v * 0.02));
     P.zunge.rotation.y = Math.sin(spielZeit * 3.1) * 0.3;
@@ -6285,6 +6367,7 @@ function hufTon(laut) {
 }
 function pferdWiehern(fz) {   // Hiiiiihihihi!
   if (fz && fz.typ.mensch) { menschWiehern(); return; }
+  if (fz && fz.typ.gummi) { gummiQuietschen(); return; }
   for (let k = 0; k < 6; k++) tonGleiten(900 + Math.sin(k * 2) * 120, 750 - k * 40, k * 0.09, 0.12, 'sawtooth', 0.025);
   tonGleiten(500, 260, 0.55, 0.3, 'sawtooth', 0.025);
 }
@@ -6294,6 +6377,7 @@ const beimPferdestall = fz => pferdestaelle().some(b => Math.hypot(fz.g.position
 
 function reiten(fz, dt) {   // Statt fahren(): Ein Pferd hat kein Gaspedal!
   if (fz.pferd.meme != null) { fz.speed = 0; return; }   // 6️⃣7️⃣ Während Kurt den Meme macht, steht er still
+  if (fz.typ.gummi && gummiSchleuder(fz, dt)) return;   // 🎯 Q: Gummi-Schleuder spannen
   const typ = fz.typ;
   const gas = keys.w || keys.arrowup, rueck = keys.s || keys.arrowdown;
   if (fz.diesel <= 0) fz.muede = true;   // Ganz aus der Puste? Dann erst wieder galoppieren, wenn es sich ein bisschen erholt hat (30 %)
@@ -6302,7 +6386,7 @@ function reiten(fz, dt) {   // Statt fahren(): Ein Pferd hat kein Gaspedal!
   if (keys.shift && gas && muede) meldungSelten(`🥵 ${typ.name} ist müde! Lass es im Schritt gehen – oder füttere es beim Pferdestall mit Hafer (T).`);
   const galopp = keys.shift && gas && !muede;
   const ziel = gas ? (galopp ? typ.tempo : typ.tempo * 0.42) : rueck ? -1.6 : 0;   // ohne Shift: Trab
-  const schnell = ziel > fz.speed ? (galopp ? (typ.mensch ? 80 : 5.5) : 3.5) : (typ.mensch ? 70 : 7);   // Knecht Kurt sprintet blitzschnell los
+  const schnell = ziel > fz.speed ? (galopp ? (typ.illegal ? 80 : 5.5) : 3.5) : (typ.illegal ? 70 : 7);   // Knecht Kurt sprintet blitzschnell los
   fz.speed += begrenzt(ziel - fz.speed, -schnell * dt, schnell * dt);
   if (galopp && fz.speed > typ.tempo * 0.6) fz.diesel = Math.max(0, fz.diesel - dt * typ.verbrauch);
   // Lenken: Pferde drehen sich auch im Stand
@@ -6310,15 +6394,17 @@ function reiten(fz, dt) {   // Statt fahren(): Ein Pferd hat kein Gaspedal!
   fz.lenkWinkel += (lenkZiel * 0.35 - fz.lenkWinkel) * Math.min(1, dt * 6);
   // Weich einlenken (nicht ruckartig) – Knecht Kurt lenkt auch bei 1000 km/h noch scharf!
   fz.lenkWeich = (fz.lenkWeich || 0) + (lenkZiel - (fz.lenkWeich || 0)) * Math.min(1, dt * 9);
-  const drehTempo = typ.mensch ? 2.8 : 1.9 - Math.min(1.1, Math.abs(fz.speed) * 0.08);
+  const drehTempo = typ.illegal ? 2.8 : 1.9 - Math.min(1.1, Math.abs(fz.speed) * 0.08);
   fz.g.rotation.y += fz.lenkWeich * drehTempo * dt;
   // Springen mit der Leertaste (kostet ein bisschen Ausdauer)
   if (keys[' '] && !fz.hopp && fz.diesel >= 5) {
-    fz.hoppV = PFERD_SPRUNG; fz.hopp = 0.01; fz.diesel -= 5;
+    fz.hoppV = PFERD_SPRUNG * (typ.gummi ? 2.3 : 1); fz.hopp = 0.01; fz.diesel -= 5;
+    if (typ.gummi) { boing(1.4); fz.pferd.gzV = -12; }
     tonGleiten(700, 1000, 0, 0.15, 'sawtooth', 0.02);
   }
   if (fz.hopp) {
     fz.hopp += fz.hoppV * dt; fz.hoppV -= 16 * dt;
+    if (fz.hopp <= 0 && typ.gummi && fz.hoppV < -5) { fz.hopp = 0.01; fz.hoppV = -fz.hoppV * 0.6; fz.pferd.quetsch = Math.min(1, -fz.hoppV * 0.06 + 0.4); boing(1); }   // 🤸 Gummi hüpft vom Boden ab!
     if (fz.hopp <= 0) { fz.hopp = 0; hufTon(1.4); hufTon(1.2); for (let k = 0; k < 6; k++) staub(fz.g.position.x + zufall(-1, 1), fz.g.position.z + zufall(-1, 1), 0xb8a37a, 0.3, 0.6, 1); }
   }
   const schritte = Math.max(1, Math.ceil(Math.abs(fz.speed * dt) / 0.6));   // In kleinen Schritten – sonst flitzt Knecht Kurt durch Wände!
@@ -6327,7 +6413,8 @@ function reiten(fz, dt) {   // Statt fahren(): Ein Pferd hat kein Gaspedal!
     fz.g.translateZ(-fz.speed * dt / schritte);
     if (!(fz.hopp > 0.7) && kollidiert(fz.g.position.x, fz.g.position.z, fz.radius, fz) && !kollidiert(alt.x, alt.z, fz.radius, fz)) {
       fz.g.position.copy(alt);
-      if (typ.mensch && Math.abs(fz.speed) > 250) { kurtUnfall(fz); return; }   // 💥 Über 900 km/h gegen etwas: du fliegst!
+      if (typ.mensch && Math.abs(fz.speed) > 250) { kurtUnfall(fz); return; }
+      if (typ.gummi && Math.abs(fz.speed) > 8) { gummiAbprallen(fz); break; }   // 🤸 BOIIING – Gummi prallt ab!   // 💥 Über 900 km/h gegen etwas: du fliegst!
       if (Math.abs(fz.speed) > 4) { pferdSchnauben(); meldungSelten(fz.typ.mensch ? '🧑‍🌾 Knecht Kurt: „AUA! Meine Nase!" 🤕' : '🐴 Brrr! Da kommt dein Pferd nicht durch – spring mit der Leertaste drüber!'); }
       fz.speed = 0; break;
     }
@@ -8401,7 +8488,7 @@ function animate() {
   }
 
   // Kamera
-  { const zielFov = aktiv && aktiv.typ.mensch ? 65 + Math.min(30, Math.abs(aktiv.speed) * 0.25) : 65;   // 💨 Bei Knecht Kurt wird das Bild breiter – wie beim Rasen!
+  { const zielFov = aktiv && aktiv.typ.illegal ? 65 + Math.min(30, Math.abs(aktiv.speed) * 0.25) : 65;   // 💨 Bei Knecht Kurt wird das Bild breiter – wie beim Rasen!
     if (Math.abs(camera.fov - zielFov) > 0.1) { camera.fov += (zielFov - camera.fov) * Math.min(1, dt * 3); camera.updateProjectionMatrix(); } }
   const kamFz = aktiv || mitfahrt;   // Im Fahrzeug (als Fahrer oder Beifahrer)
   const target = kamFz ? kamFz.g.position : player.position;
