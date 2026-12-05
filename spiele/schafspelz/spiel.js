@@ -8143,10 +8143,11 @@ function d3WeltBauen() {
     if (!gr.wand) continue;
     const s = gr.wand === 'oben' ? -1 : 1, burg = KARTE.wandStil === 'burg';
     const [x, , z] = d3Pos(gr.x, gr.y + s * 28);
-    const b = burg ? 0.9 : 1.5, h = burg ? 1.1 : 0.5, y = h / 2 + (burg ? 0 : 0.2);
+    const b = burg ? 1.1 : 1.6, h = burg ? 2.1 : 0.9, y = burg ? h / 2 : 1.5;   // (Höher an der Wand – Raumschiff: Gitter auf Brusthöhe, Burg: große Geheimtür)
     if (!burg) d3Teil(G, new T.BoxGeometry(b + 0.2, h + 0.2, 0.04), d3Mat('#9aa4b5'), x, y, z - s * 0.02);
     d3Teil(G, new T.BoxGeometry(b, h, 0.05), d3Mat(burg ? '#1a1410' : '#0b0e16'), x, y, z - s * 0.04);
-    for (let k = -2; k <= 2; k++) d3Teil(G, burg ? new T.BoxGeometry(0.05, h, 0.06) : new T.BoxGeometry(b, 0.05, 0.06), d3Mat('#6b7484'), burg ? x + k * 0.17 : x, burg ? y : y + k * 0.09, z - s * 0.06);
+    for (let k = -2; k <= 2; k++) d3Teil(G, burg ? new T.BoxGeometry(0.06, h, 0.06) : new T.BoxGeometry(b, 0.06, 0.06), d3Mat('#6b7484'), burg ? x + k * 0.2 : x, burg ? y : y + k * 0.16, z - s * 0.06);
+    if (burg) d3Teil(G, new T.BoxGeometry(b, 0.07, 0.07), d3Mat('#6b7484'), x, h * 0.6, z - s * 0.07);   // Querstange
   }
   // Bäume
   for (const d of deko) {
