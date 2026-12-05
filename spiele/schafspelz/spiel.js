@@ -13,7 +13,7 @@ const SICHT_WOLF = 420;               // Wie weit du siehst, wenn du der Wolf bi
 const TEMPO_SPIELER = 170;            // Wie schnell du läufst
 const TEMPO_SCHAF = 105;              // Wie schnell die anderen Schafe laufen
 const TEMPO_WOLF = 135;               // Wie schnell der Wolf jagt
-const WOLF_PAUSE = 13;                // Sekunden zwischen zwei Angriffen (Computer-Wolf) – fast so kurz wie bei dir (12)
+const WOLF_PAUSE = 10;                // Sekunden zwischen zwei Angriffen (Computer-Wolf, + bis zu 3 s Zufall)
 const WOLF_CHANCE = 0.4;              // Wie oft DU der Wolf bist (0.4 = 40 %)
 const ZIEGE_CHANCE = 0.2;             // Wie oft DU die Ziege bist, wenn du kein Wolf bist
 
@@ -902,7 +902,7 @@ function neuesSpiel() {
   woelfe = spielerIstWolf ? [spieler, ...bots.slice(0, E.woelfe - 1)] : bots.slice(0, E.woelfe);
   for (const w of woelfe) {
     w.istWolf = true;
-    w.cooldown = w.istSpieler ? 10 : 18 + Math.random() * 8;
+    w.cooldown = w.istSpieler ? 10 : 11 + Math.random() * 3;
     w.rolle = (w.istSpieler && WOLF_ROLLEN.includes(test)) ? test : (E.wolfRollen ? zufall(WOLF_ROLLEN) : 'wolf');
   }
   wolf = woelfe[0];
@@ -1549,10 +1549,11 @@ function istAllein(ziel) {
 }
 
 // ===== 🧠 Schlaue Computer-Wölfe =====
+const GEIST_AUFGABE_ZEIT = 18;   // 👻 Alle so viele Sekunden schafft ein gefressener Bot-Geist eine Aufgabe
 const WOLF_SICHT_NAH = 230, WOLF_SICHT_WEIT = 420;   // So weit sehen Schafe beim Fressen (wie in fressen())
 const PIRSCH_ABSTAND = 140;   // So nah schleicht der Wolf seinem Opfer hinterher – ganz unauffällig
 const PIRSCH_MAX = 30;        // Nach so vielen Sekunden sucht er sich ein anderes Opfer
-const WOLF_MUTIG = 30;        // So lange ohne Fressen? Dann wird er mutiger (ein Zuschauer ganz weit weg ist ihm dann egal)
+const WOLF_MUTIG = 12;        // So lange ohne Fressen? Dann wird er mutiger (ein Zuschauer ganz weit weg ist ihm dann egal)
 const WOLF_TIPP_CHANCE = 0.55;   // 🗣️ So oft schwärzt ein Computer-Wolf im Treffen ein echtes Schaf an
 const WOLF_TIPP_GLAUBEN = 0.3;   // So oft glaubt ihm ein Schaf, das selbst nichts gesehen hat
 const GEGEN_GLAUBEN = 0.2;       // So oft glaubt ein Schaf dem Wolf, wenn er zurück beschuldigt
@@ -1572,7 +1573,12 @@ function wolfRisiko(w, opfer, pos = w) {
   }
   return r;
 }
-function erlaubtesRisiko(w) { return (w.ungeduld || 0) > WOLF_MUTIG ? 0.6 : 0; }
+function erlaubtesRisiko(w) {
+  const u = w.ungeduld || 0;
+  let r = u > WOLF_MUTIG * 2 ? 1.2 : u > WOLF_MUTIG ? 0.6 : 0;   // Je hungriger, desto mutiger
+  if (w.verkleidet && w.verkleidet.t > 3) r += 1;                 // 🎭 Verkleidet? Dann verpetzen die Zeugen ja den Falschen!
+  return r;
+}
 // Sieht gerade jemand, was Wolf w macht (z. B. sich verkleiden)?
 function wolfBeobachtet(w, weite) {
   return schafe.some(s => s.lebt && !s.istWolf && s.inGrube == null && dist(s, w) < weite && sichtOk(s, w));
@@ -1702,8 +1708,8 @@ function fressen(opfer, w) {
     return;
   }
   opfer.lebt = false;
-  opfer.erledigt = opfer.gesamt;
-  opfer.aufgaben = [];
+  if (opfer.istSpieler || opfer.mensch) { opfer.erledigt = opfer.gesamt; opfer.aufgaben = []; }
+  else opfer.geistArbeit = GEIST_AUFGABE_ZEIT;   // 👻 Ein Bot-Geist macht seine Aufgaben langsam weiter (wie in Among Us)
   opfer.aufgabeAktiv = null;
   w.jagt = null; w.ziel = null;
   const turbo = w.rolle === 'turbo' ? 0.6 : 1;
@@ -1711,7 +1717,7 @@ function fressen(opfer, w) {
   w.frassZeit = zeit;   // 📸 (Für den Fotografen: Wer frisst gerade?)
   if (w === spieler) kosmetikPunkt('gefressen');   // 🪙
   if (w.mensch) mpSendeAn(mpGastVon(w), { t: 'kill' });   // (Der Mitspieler-Wolf bekommt auch seine Wolltaler)
-  w.cooldown = (w.istSpieler ? SPIELER_WOLF_PAUSE : WOLF_PAUSE + Math.random() * 4) * turbo * STUFEN[E.fressPause].w;
+  w.cooldown = (w.istSpieler ? SPIELER_WOLF_PAUSE : WOLF_PAUSE + Math.random() * 3) * turbo * STUFEN[E.fressPause].w;
 
   const ort = naechsterOrt(opfer);
   const schlange = w.rolle === 'schlange';
@@ -5601,6 +5607,11 @@ function update(dt) {
   if (miniSpiel) miniUpdate(dt);
   bewegeSpieler(dt);
   for (const s of schafe) if (!s.istSpieler && !s.mensch && s.lebt) bewegeBot(s, dt);
+  for (const s of schafe) {   // 👻 Gefressene Bot-Schafe arbeiten als Geist weiter – aber langsamer
+    if (s.lebt || s.istWolf || s.geistArbeit === undefined || !s.aufgaben.length) continue;
+    s.geistArbeit -= dt;
+    if (s.geistArbeit <= 0) { s.aufgaben.shift(); s.erledigt++; s.geistArbeit = GEIST_AUFGABE_ZEIT; }
+  }
   if (spielerIstWolf) {
     const vorher = spieler.cooldown;
     spieler.cooldown -= dt;
