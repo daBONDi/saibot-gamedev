@@ -6123,7 +6123,7 @@ function sechsSieben(fz, k) {
   if (spielZeit - (P.sechs ?? -99) > 2 || P.meme != null) return;
   P.sechs = -99; P.meme = 0; fz.speed = 0;
   meldung('6️⃣7️⃣ Knecht Kurt: „SIIIX SEVEEEN!!" 🙌🙌', 4);
-  kurtSagt('six seven!', 0); kurtSagt('six seveeeen!', 2.1);
+  kurtSagt('SIX', 0, 1.0); kurtSagt('SEVEN!', 0.45, 0.95); kurtSagt('SIX', 2.0, 1.05); kurtSagt('SEVENNN!', 2.45, 0.9);
   // Eigener Beat (selbst gebaut aus Tönen): Bumm – tss – doot doot
   for (let n = 0; n < 16; n++) {
     const t = n * 0.25;
@@ -6133,12 +6133,23 @@ function sechsSieben(fz, k) {
     if (n % 8 === 1 || n % 8 === 2) ton(n % 8 === 1 ? 587 : 494, t, 0.16, 'triangle', 0.06);   // doot doot
   }
 }
-function kurtSagt(text, wann) {   // Die Stimme vom Browser (eingebaute Sprachausgabe) – Kurt mit hoher, doofer Stimme
+function besteStimme() {   // Die natürlichste englische Stimme suchen, die der Computer hat (keine Roboter-Stimme!)
+  const alle = speechSynthesis.getVoices().filter(v => /^en[-_]US/i.test(v.lang) || /^en/i.test(v.lang));
+  const gut = ['Google US English', 'Microsoft Guy', 'Microsoft Andrew', 'Microsoft Brian', 'Microsoft Christopher', 'Microsoft Eric', 'Alex', 'Aaron', 'Fred', 'Microsoft David'];
+  for (const n of gut) { const v = alle.find(v => v.name.includes(n)); if (v) return v; }
+  return alle.find(v => /natural|online/i.test(v.name)) || alle[0] || null;
+}
+function kurtSagt(text, wann, hoehe = 1) {   // Die Stimme vom Browser (eingebaute Sprachausgabe) – laut und deutlich gerufen
   if (!('speechSynthesis' in globalThis)) return;
   setTimeout(() => {
-    try { const u = new SpeechSynthesisUtterance(text); u.lang = 'en-US'; u.pitch = 1.6; u.rate = 1.15; u.volume = 1; speechSynthesis.speak(u); } catch (e) { /* egal */ }
+    try {
+      const u = new SpeechSynthesisUtterance(text), v = besteStimme();
+      if (v) u.voice = v;
+      u.lang = 'en-US'; u.pitch = hoehe; u.rate = 0.95; u.volume = 1; speechSynthesis.speak(u);
+    } catch (e) { /* egal */ }
   }, wann * 1000);
 }
+if ('speechSynthesis' in globalThis) { speechSynthesis.getVoices(); speechSynthesis.onvoiceschanged = () => speechSynthesis.getVoices(); }   // Stimmen schon mal laden
 const MEME_DAUER = 4;
 function memeUpdate(fz, dt) {   // Kurt richtet sich auf und wiegt die Hände hoch und runter (wie eine Waage) 🙌
   const P = fz.pferd;
