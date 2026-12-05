@@ -500,6 +500,7 @@ const sound = {
   klack() { ton(900, 0, 0.04, 'square', 0.06); },
   // Plopp (Wolle in den Korb, Blume blüht)
   plopp() { ton(300, 0, 0.12, 'sine', 0.25, 700); },
+  blase() { for (let i = 0; i < 6; i++) ton(200 + i * 55 + Math.random() * 40, i * 0.08, 0.09, 'sine', 0.11, 380 + i * 70); ton(260, 0.62, 0.1, 'sine', 0.28, 900); },   // 🫧 Blubb-blubb-blubb ... PLOPP!
   // Tock (Hammer)
   hammer() { ton(140, 0, 0.12, 'triangle', 0.3, 60); ton(1600, 0, 0.04, 'square', 0.05); },
   // Oh-oh (etwas falsch gemacht)
@@ -1584,7 +1585,7 @@ function wolfLogik(w, dt) {
   // 🎭 SNS: Erst in ein Schaf verwandeln, das allein ist – nur DAS darf er fressen!
   if (snsMatch() && (!w.verkleidet || !w.verkleidet.als.lebt) && !(w.faehigkeit > 0)) {
     const z = schafe.filter(s => s.lebt && !s.istWolf && s.inGrube == null && dist(s, w) < 500).sort((a, b) => dist(a, w) - dist(b, w))[0];
-    if (z) { verwandlungsZeugen(w, 'wechsel', w.verkleidet ? w.verkleidet.als : w, z); w.verkleidet = { als: z, t: E.verkleidung }; w.faehigkeit = rollenPause('verkleider'); if (dist(w, spieler) < sicht + 20) { funken(w.x, w.y, 25, RAUCH, 90, 10, 0.8, -60); sound.plopp(); } }
+    if (z) { verwandlungsZeugen(w, 'wechsel', w.verkleidet ? w.verkleidet.als : w, z); w.verkleidet = { als: z, t: E.verkleidung }; w.faehigkeit = rollenPause('verkleider'); }
   }
   // Ein Schaf suchen, das ganz allein ist ...
   const opfer = schafe.filter(s => s.lebt && !s.istWolf && s.inGrube == null && dist(s, w) < 400 && (snsMatch() || istAllein(s)) && snsDarfFressen(w, s));
@@ -1922,6 +1923,22 @@ function grubenZeugen(p, w) {
       if (w.istSpieler) zeigeNachricht(`👀 Oh nein! ${s.name} hat dich gesehen und rennt zur Glocke!`, 3);
       else if (w.mensch) mpNachrichtAn(w, `👀 Oh nein! ${s.name} hat dich gesehen und rennt zur Glocke!`);
     }
+  }
+}
+
+// 🫧 Verwandlungs-Blase (wie in Among Us): Wenn sich das Aussehen eines Tiers ändert, wabbelt eine Blase drum herum
+const BLASE_ZEIT = 0.9;
+let gestaltRuhe = 0;   // (Nach Treffen & Spielstart: kein Blubbern – da fällt die Verkleidung ja leise ab)
+function gestaltUpdate(dt) {
+  if (zustand !== 'spiel') gestaltRuhe = 1.5; else gestaltRuhe -= dt;
+  for (const s of schafe) {
+    const jetzt = s.verkleidet ? s.verkleidet.als : s;
+    if (s.gestaltVorher === undefined) { s.gestaltVorher = jetzt; continue; }
+    if (jetzt === s.gestaltVorher) continue;
+    const von = s.gestaltVorher; s.gestaltVorher = jetzt;
+    if (gestaltRuhe > 0 || !s.lebt || s.inGrube != null || jagdZ) continue;
+    effektAn(s, 'blase', BLASE_ZEIT, { von: von.farbe, nach: jetzt.farbe });
+    if (s === spieler || (dist(s, spieler) < sicht + 20 && !(s.unsichtbar > 0) && sichtOk(spieler, s))) sound.blase();
   }
 }
 
@@ -3521,7 +3538,6 @@ function updateFaehigkeiten(dt) {
         const vorher = s.verkleidet.als;
         s.verkleidet = null;
         if (s.istWolf) verwandlungsZeugen(s, 'puff', vorher, s);   // 💨 PUFF – wer das sieht, petzt!
-        if (s.lebt && s.inGrube == null) funken(s.x, s.y, 25, RAUCH, 90, 10, 0.8, -60);   // Puff! Verkleidung weg
       }
     }
     // Staubwolken beim Sprinten
@@ -5778,6 +5794,39 @@ function zeichneEffekt(e, pos) {
       text('👻', x + Math.sin(k * 10) * 10, y - 20 - k * 70, 40, '#fff', 'center', false);
       break;
     }
+    case 'blase': {   // 🫧 Verwandlungs-Blase wie in Among Us: wächst, wabbelt, wechselt die Farbe – PLOPP!
+      const wachs = Math.min(1, k / 0.25), cy = y - 6;
+      const platzt = k > 0.72 ? (k - 0.72) / 0.28 : 0;
+      if (!platzt) {
+        const farbe = mischFarbe(e.von, e.nach, Math.max(0, Math.min(1, (k - 0.3) / 0.4)));
+        const r = 12 + 34 * (1 - Math.pow(1 - wachs, 3)), puls = 1 + Math.sin(k * 40) * 0.07 * wachs;
+        ctx.beginPath();
+        for (let i = 0; i <= 40; i++) {
+          const a = i / 40 * Math.PI * 2;
+          const wab = 1 + 0.1 * Math.sin(a * 5 + zeit * 18) + 0.07 * Math.sin(a * 3 - zeit * 11);
+          const px = x + Math.cos(a) * r * 1.2 * wab * puls, py = cy + Math.sin(a) * r * wab / puls;
+          if (i) ctx.lineTo(px, py); else ctx.moveTo(px, py);
+        }
+        ctx.closePath();
+        const g = ctx.createRadialGradient(x - r * 0.4, cy - r * 0.4, 2, x, cy, r * 1.3);
+        g.addColorStop(0, '#ffffff'); g.addColorStop(0.35, farbe); g.addColorStop(1, mischFarbe(farbe, '#000000', 0.35));
+        ctx.globalAlpha = 0.5 + 0.48 * wachs;
+        ctx.fillStyle = g; ctx.fill();
+        ctx.strokeStyle = mischFarbe(farbe, '#000000', 0.5); ctx.lineWidth = 2.5; ctx.stroke();
+        ctx.fillStyle = '#ffffff';
+        ctx.globalAlpha = 0.55 * wachs;
+        for (let i = 0; i < 4; i++) { const a = zeit * 3 + i * 1.7, b = 3 + (i % 2) * 2; ellipse(x + Math.cos(a) * r * 0.6, cy + Math.sin(a * 1.3) * r * 0.5, b, b); ctx.fill(); }   // Kleine Bläschen drin
+        ctx.globalAlpha = 0.8 * wachs; ellipse(x - r * 0.55, cy - r * 0.5, r * 0.22, r * 0.12); ctx.fill();   // Glanz
+      } else {   // PLOPP! Ring und Tropfen fliegen weg
+        const r = 46 + platzt * 30;
+        ctx.globalAlpha = 1 - platzt;
+        ctx.strokeStyle = e.nach; ctx.lineWidth = 5 * (1 - platzt) + 1;
+        ctx.beginPath(); ctx.ellipse(x, cy, r * 1.2, r, 0, 0, Math.PI * 2); ctx.stroke();
+        ctx.fillStyle = e.nach;
+        for (let i = 0; i < 10; i++) { const a = i / 10 * Math.PI * 2 + 0.3, d = 30 + platzt * 55, b = 5 * (1 - platzt) + 1; ellipse(x + Math.cos(a) * d * 1.2, cy + Math.sin(a) * d + platzt * platzt * 20, b, b); ctx.fill(); }
+      }
+      break;
+    }
     case 'maske': {
       ctx.save();
       ctx.translate(x, y - 60);
@@ -6910,9 +6959,8 @@ function verkleidenAls(v) {
   if (!v || !v.lebt || !spieler.lebt || spieler.rolle !== 'verkleider' || spieler.faehigkeit > 0) return;
   if (mp.rolle === 'gast') { mpSende({ t: 'faehigkeit', z: schafe.indexOf(v) }); spieler.faehigkeitZeit = zeit; }
   const vorher = spieler.verkleidet ? spieler.verkleidet.als : spieler;
-  spieler.verkleidet = { als: v, t: E.verkleidung }; sound.plopp(); zeigeNachricht(`🎭 Du siehst jetzt aus wie ${v.name}!`, 2.5);
+  spieler.verkleidet = { als: v, t: E.verkleidung }; zeigeNachricht(`🎭 Du siehst jetzt aus wie ${v.name}!`, 2.5);
   if (mp.rolle !== 'gast') verwandlungsZeugen(spieler, 'wechsel', vorher, v);   // 👀 Hat dich wer gesehen? (Beim Gast macht das der Gastgeber)
-  funken(spieler.x, spieler.y, 35, RAUCH, 100, 11, 1, -60);
   effektAn(spieler, 'maske', 1.2);
   spieler.faehigkeit = faehigkeitsPause();
 }
@@ -8225,7 +8273,9 @@ function d3SchafBauen() {
   D3.szene.add(g);
   const strahl = d3Teil(g, new T.CylinderGeometry(0.75, 0.75, 9, 20, 1, true), new T.MeshBasicMaterial({ color: '#fff3a0', transparent: true, opacity: 0.35, depthWrite: false, side: T.DoubleSide, fog: false }), 0, 4.5, 0);   // ✨ Beweis-Licht
   strahl.visible = false;
-  return { g, woll, kopf, beine, label, blase, ring, auge, wolfTeile, strahl, key: '', winkel: 0, lx: null, ly: null };
+  const gestalt = d3Teil(g, new T.SphereGeometry(0.75, 20, 14), new T.MeshLambertMaterial({ color: '#ffffff', transparent: true, opacity: 0.95, emissive: '#222222' }), 0, 0.6, 0);   // 🫧 Verwandlungs-Blase
+  gestalt.visible = false;
+  return { g, woll, kopf, beine, label, blase, ring, auge, wolfTeile, strahl, gestalt, key: '', winkel: 0, lx: null, ly: null };
 }
 function d3SchafZeigen(s) {
   let m = D3.schafe.get(s);
@@ -8266,6 +8316,15 @@ function d3SchafZeigen(s) {
   const key = als.name + symbol + freund;
   if (key !== m.key) { m.key = key; m.label.userData.malen(als.name + symbol, freund ? '#ff6b6b' : '#ffffff'); }
   m.blase.visible = !!(s.beschuetztVonDir && s.geschuetzt);
+  const be = effekte.find(e => e.art === 'blase' && e.ziel === s);   // 🫧
+  m.gestalt.visible = !!be;
+  if (be) {
+    const k = 1 - be.t / be.max, wachs = Math.min(1, k / 0.25), platzt = k > 0.72 ? (k - 0.72) / 0.28 : 0;
+    const r = platzt ? 1 + platzt * 0.6 : 0.25 + 0.75 * (1 - Math.pow(1 - wachs, 3));
+    m.gestalt.scale.set(r * (1 + Math.sin(zeit * 18) * 0.08), r * (1 + Math.sin(zeit * 18 + 2) * 0.08), r * (1 + Math.sin(zeit * 15 + 4) * 0.08));
+    m.gestalt.material.color.set(mischFarbe(be.von, be.nach, Math.max(0, Math.min(1, (k - 0.3) / 0.4))));
+    m.gestalt.material.opacity = platzt ? 0.6 * (1 - platzt) : 0.5 + 0.45 * wachs;
+  }
   m.ring.visible = zielModus && stabZiele(spieler).includes(s);
   if (m.ring.visible) m.ring.scale.setScalar(1 + Math.sin(zeit * 8) * 0.12);
 }
@@ -9190,7 +9249,7 @@ function schleife(jetzt) {
   letzte = jetzt;
   zeit += dt;
   update(dt);
-  finaleUpdate(dt); snsMatchUpdate(dt); musikUpdate(); detektorUpdate(dt); lassoUpdate(); schlachtUpdate(); tiereUpdate(dt);
+  finaleUpdate(dt); snsMatchUpdate(dt); gestaltUpdate(dt); musikUpdate(); detektorUpdate(dt); lassoUpdate(); schlachtUpdate(); tiereUpdate(dt);
   mpTick(dt);
   zeichne();
   if (fotoAnfrage) fotoAufnehmen();   // 📸 (gleich nach dem Malen – dann ist auch das 3D-Bild noch da)
