@@ -1483,9 +1483,9 @@ const FAHRZEUGE = {
     faehigkeit: 'Riesig und superstark – das perfekte Kutschpferd! Mit Fesselbehang an den Hufen',
   },
   knecht: {
-    name: 'Knecht Kurt (illegal!)', emoji: '🤫', preis: 6666, farbe: 0xc0392b, maehne: 0x5a3a20, decke: 0xd83a3a, art: 'pferd', pferd: true, mensch: true, groesse: 1, tempo: 33.3, arbeit: 1, breite: 1,
+    name: 'Knecht Kurt (illegal!)', emoji: '🤫', preis: 6666, farbe: 0xc0392b, maehne: 0x5a3a20, decke: 0xd83a3a, art: 'pferd', pferd: true, mensch: true, groesse: 1, tempo: 55.6, arbeit: 1, breite: 1,
     dieselMax: 100, verbrauch: 1.2, tankMax: 0, saatMax: 0, geraete: [], motorTon: 1, kupplung: 1.4,
-    faehigkeit: 'ILLEGAL! Ein Mensch als Pferd: Er trägt dich huckepack auf allen Vieren und rennt 120 km/h! Wieher!',
+    faehigkeit: 'ILLEGAL! Ein Mensch als Pferd: Er trägt dich huckepack auf allen Vieren und rennt 200 km/h! Wieher!',
   },
   flugzeug: {
     name: 'Sprühflugzeug', emoji: '✈️', preis: 95000, farbe: 0xf2c200, streifen: 0xc8321e, art: 'flugzeug', flieger: true, groesse: 1, tempo: 41.7, arbeit: 1, breite: 1,
@@ -6008,15 +6008,21 @@ function baueKnecht(typ, K) {
   const kopf = new THREE.Group(); kopf.position.set(0, 0.1, -0.2); innen.add(kopf);
   teil(new THREE.SphereGeometry(0.16, 14, 12), haut, 0, 0, 0, kopf).scale.set(1, 1.05, 1);
   teil(new THREE.SphereGeometry(0.165, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2), haar, 0, 0.02, 0.03, kopf);    // Haare
-  for (const s of [-1, 1]) {
-    teil(new THREE.SphereGeometry(0.03, 8, 6), mat(0xffffff), s * 0.06, 0.04, -0.14, kopf);
-    teil(new THREE.SphereGeometry(0.018, 6, 5), schwarz, s * 0.06, 0.04, -0.165, kopf);
-    teil(new THREE.SphereGeometry(0.045, 8, 6), haut, s * 0.165, 0, 0, kopf).scale.set(0.5, 1, 0.8);           // Ohren
+  // 🤪 Ein richtig DOOFES Gesicht: Glupschaugen (verschieden groß und schielend), Knollennase, Hasenzähne und Zunge raus!
+  const pupillen = [];
+  for (const [s, gr] of [[-1, 0.062], [1, 0.045]]) {
+    teil(new THREE.SphereGeometry(gr, 12, 10), mat(0xffffff, { roughness: 0.3 }), s * 0.065, 0.05, -0.13, kopf);   // Glupschauge
+    const p = teil(new THREE.SphereGeometry(gr * 0.42, 8, 6), schwarz, s * 0.065 - s * gr * 0.45, 0.05 + (s < 0 ? 0.015 : -0.01), -0.13 - gr * 0.85, kopf);   // Pupille schielt zur Nase
+    p.userData.basis = p.position.clone(); pupillen.push(p);
+    const braue = teil(new THREE.BoxGeometry(0.07, 0.014, 0.02), haar, s * 0.065, 0.05 + gr + 0.025, -0.15, kopf); braue.rotation.z = s * (s < 0 ? 0.45 : -0.3);   // schiefe Augenbrauen
+    teil(new THREE.SphereGeometry(0.05, 8, 6), haut, s * 0.165, 0.01, 0, kopf).scale.set(0.45, 1.3, 0.9);         // abstehende Ohren
   }
-  teil(new THREE.SphereGeometry(0.04, 8, 6), mat(0xe0a070), 0, -0.01, -0.165, kopf);                          // Nase
-  teil(new THREE.BoxGeometry(0.15, 0.035, 0.04), haar, 0, -0.055, -0.15, kopf);                              // Schnurrbart
-  teil(new THREE.TorusGeometry(0.055, 0.012, 5, 12, Math.PI), schwarz, 0, -0.07, -0.145, kopf).rotation.z = Math.PI;   // Grinsen
-  const hut = new THREE.Group(); hut.position.set(0, 0.12, 0.01); hut.rotation.x = 0.2; kopf.add(hut);
+  teil(new THREE.SphereGeometry(0.055, 10, 8), mat(0xe8806a, { roughness: 0.6 }), 0, -0.02, -0.175, kopf);     // Knollennase (rot!)
+  teil(new THREE.SphereGeometry(0.06, 10, 8), mat(0x3a0a0a), 0, -0.09, -0.13, kopf).scale.set(1.1, 0.75, 0.5);  // offener Mund
+  for (const s of [-1, 1]) teil(new THREE.BoxGeometry(0.03, 0.04, 0.012), mat(0xfffbe8), s * 0.017, -0.065, -0.162, kopf);   // Hasenzähne
+  const zunge = new THREE.Group(); zunge.position.set(0.02, -0.105, -0.15); kopf.add(zunge);
+  teil(new THREE.CapsuleGeometry(0.025, 0.07, 4, 8).rotateX(Math.PI / 2).translate(0, 0, -0.05), mat(0xe85a7a, { roughness: 0.5 }), 0, 0, 0, zunge).scale.set(1.4, 0.6, 1);   // Zunge hängt raus
+  const hut = new THREE.Group(); hut.position.set(0.03, 0.12, 0.01); hut.rotation.set(0.2, 0, -0.35); kopf.add(hut);   // Hut sitzt schief
   teil(new THREE.CylinderGeometry(0.3, 0.3, 0.02, 18), stroh, 0, 0, 0, hut);
   teil(new THREE.CylinderGeometry(0.13, 0.15, 0.13, 14), stroh, 0, 0.07, 0, hut);
   teil(new THREE.CylinderGeometry(0.152, 0.152, 0.035, 14), mat(0xc0392b), 0, 0.03, 0, hut);
@@ -6042,9 +6048,9 @@ function baueKnecht(typ, K) {
     const s = teil(new THREE.ConeGeometry(0.05, 0.55, 5).rotateX(Math.PI).translate(0, -0.27, 0), stroh, (k - 1.5) * 0.03, 0, 0, schweif);
     s.rotation.z = (k - 1.5) * 0.1; s.userData.bx = 0; straenge.push(s);
   }
-  return { raeder: [], radstand: 1.6, auspuff: [0, 1, 1], sitz: [0, 1.29 + 0.73, 0.05], pferd: { koerper, hals, kopf, schweif, beine, phase: 0, takt: -1, grasen: 0, grasTakt: zufall(4, 12), maehne: [], straenge, ohren: [] } };
+  return { raeder: [], radstand: 1.6, auspuff: [0, 1, 1], sitz: [0, 1.29 + 0.73, 0.05], pferd: { koerper, hals, kopf, schweif, beine, phase: 0, takt: -1, grasen: 0, grasTakt: zufall(4, 12), maehne: [], straenge, ohren: [], zunge, pupillen } };
 }
-const KNECHT_SPRUECHE = ['🧑‍🌾 Knecht Kurt: „WIIIEHEEER!" 🐴', '🧑‍🌾 Knecht Kurt: „Ich bin ein Pferd. Ganz normal. Nichts zu sehen!"', '🧑‍🌾 Knecht Kurt: „Hüa? Na gut …" 😮‍💨', '🧑‍🌾 Knecht Kurt: „Mein Rücken!!" 😵', '🧑‍🌾 Knecht Kurt: „Wenn der Tierarzt kommt: Ich bin ein Pony!"', '🧑‍🌾 Knecht Kurt: „Schneller als jedes Pferd! 💨"', '🧑‍🌾 Knecht Kurt: „Krieg ich auch Hafer? Lieber Pizza!" 🍕'];
+const KNECHT_SPRUECHE = ['🧑‍🌾 Knecht Kurt: „WIIIEHEEER!" 🐴', '🧑‍🌾 Knecht Kurt: „Ich bin ein Pferd. Ganz normal. Nichts zu sehen!"', '🧑‍🌾 Knecht Kurt: „Hüa? Na gut …" 😮‍💨', '🧑‍🌾 Knecht Kurt: „Mein Rücken!!" 😵', '🧑‍🌾 Knecht Kurt: „Wenn der Tierarzt kommt: Ich bin ein Pony!"', '🧑‍🌾 Knecht Kurt: „Schneller als jedes Pferd! 💨"', '🧑‍🌾 Knecht Kurt: „200 km/h!! Meine Knieeee!" 🤪', '🧑‍🌾 Knecht Kurt: „Hihihi … Wo bin ich?" 🤪', '🧑‍🌾 Knecht Kurt: „Krieg ich auch Hafer? Lieber Pizza!" 🍕'];
 function menschWiehern() {   // „Wiiieheeer!" – ein Mensch, der versucht, wie ein Pferd zu wiehern
   for (let k = 0; k < 5; k++) tonGleiten(420 + (k % 2) * 90, 380 + (k % 2) * 70, k * 0.11, 0.12, 'triangle', 0.07);
   tonGleiten(520, 240, 0.58, 0.4, 'triangle', 0.07);
@@ -6091,6 +6097,11 @@ function pferdUpdate(fz, dt) {
     if (P.ohrTakt < 0) { P.ohrTakt = zufall(2, 7); P.ohrZiel = laeuft ? zufall(-0.6, 0) : zufall(-0.5, 0.35); }
     for (const o of P.ohren) o.rotation.x += ((P.ohrZiel || 0) - o.rotation.x) * Math.min(1, dt * 8);
   }
+  if (P.zunge) {   // 🤪 Zunge flattert im Fahrtwind, die Glupschaugen wackeln
+    P.zunge.rotation.x = 0.35 + Math.sin(spielZeit * (5 + v * 0.6)) * (0.15 + Math.min(0.5, v * 0.02));
+    P.zunge.rotation.y = Math.sin(spielZeit * 3.1) * 0.3;
+    P.pupillen.forEach((p, k) => { const w = spielZeit * (7 + k * 3) + k; p.position.set(p.userData.basis.x + Math.sin(w) * 0.008 * (1 + v * 0.05), p.userData.basis.y + Math.cos(w * 1.3) * 0.008 * (1 + v * 0.05), p.userData.basis.z); });
+  }
   if (fz.typ.mensch && fz === aktiv && laeuft) {   // Knecht Kurt redet beim Rennen 😄
     P.sprechTakt = (P.sprechTakt ?? 5) - dt;
     if (P.sprechTakt <= 0) { P.sprechTakt = zufall(8, 15); meldung(KNECHT_SPRUECHE[Math.floor(Math.random() * KNECHT_SPRUECHE.length)], 2.5); }
@@ -6130,7 +6141,7 @@ function reiten(fz, dt) {   // Statt fahren(): Ein Pferd hat kein Gaspedal!
   if (keys.shift && gas && muede) meldungSelten(`🥵 ${typ.name} ist müde! Lass es im Schritt gehen – oder füttere es beim Pferdestall mit Hafer (T).`);
   const galopp = keys.shift && gas && !muede;
   const ziel = gas ? (galopp ? typ.tempo : typ.tempo * 0.42) : rueck ? -1.6 : 0;   // ohne Shift: Trab
-  const schnell = ziel > fz.speed ? (galopp ? 5.5 : 3.5) : 7;
+  const schnell = ziel > fz.speed ? (galopp ? (typ.mensch ? 16 : 5.5) : 3.5) : (typ.mensch ? 14 : 7);   // Knecht Kurt sprintet blitzschnell los
   fz.speed += begrenzt(ziel - fz.speed, -schnell * dt, schnell * dt);
   if (galopp && fz.speed > typ.tempo * 0.6) fz.diesel = Math.max(0, fz.diesel - dt * typ.verbrauch);
   // Lenken: Pferde drehen sich auch im Stand
