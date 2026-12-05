@@ -6,6 +6,7 @@
 // ===== Die Liste: oben das Neueste =====
 // "video" = Name von einem Video unten in VIDEOS
 const NEUIGKEITEN = [
+  { v: 57, emoji: '🔧', titel: 'Verkleidung fällt beim Treffen ab', text: 'Als Verkleider wirst du nach dem Treffen nicht mehr verpetzt – die Verkleidung verschwindet jetzt leise schon beim Treffen.' },
   { v: 56, emoji: '🎮', titel: '18 neue Aufgaben – jede Karte hat eigene!', text: 'Enten füttern, Kabel verbinden, Lava kühlen, Fanfare blasen ... 3 neue Mini-Spiele auf jeder Karte!' },
   { v: 56, emoji: '⏭️', titel: 'Überspringen mit Animation', text: 'Keiner wird rausgeworfen? Die Rauswurf-Show kommt trotzdem – nur fliegt keiner!' },
   { v: 55, emoji: '🏰', titel: 'Neue Karte: Schafsburg (RIESIG!)', text: '9 Bereiche, Steinmauern mit Toren, Thronsaal, Burgturm, Schmiede – 8 Aufgaben-Orte & 6 Geheimgänge!' },

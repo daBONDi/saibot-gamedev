@@ -2063,6 +2063,8 @@ function starteTreffen(melder, fund) {
   zielModus = false;
   for (const s of schafe) { s.meldet = false; s.fundWolle = null; }
   kopien = [];   // 👥 (Beim Treffen verschwinden die Kopien)
+  // 🎭 Beim Treffen fällt jede Verkleidung LEISE ab (wie in Among Us) – sonst puffst du danach vor allen an der Glocke und wirst verpetzt
+  for (const s of schafe) { s.verkleidet = null; s.laden = 0; }
   if (fund) sound.wolle(); else sound.glocke();
   const lebende = schafe.filter(s => s.lebt);
   const aussagen = new Map();
