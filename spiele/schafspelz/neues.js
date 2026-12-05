@@ -6,6 +6,9 @@
 // ===== Die Liste: oben das Neueste =====
 // "video" = Name von einem Video unten in VIDEOS
 const NEUIGKEITEN = [
+  { v: 68, emoji: '💥', titel: 'Pop-up beim Treffen!', text: 'Wie in Among Us: Wenn jemand Wolle findet oder die Glocke läutet, springt ein großes Kästchen auf – „WOLLE GEFUNDEN!“ oder „HERDEN-TREFFEN!“' },
+  { v: 68, emoji: '📒', titel: 'Mordschaf-Notizbuch', text: 'Bei jedem Treffen mit Wolle bekommt das Mordschaf einen Fall-Eintrag: Opfer, Fundort, wer gemeldet hat, wann es passiert ist und wer in der Nähe war. Danach: 3 Verhöre pro Fall – alles kommt ins Notizbuch!' },
+  { v: 68, emoji: '📦', titel: 'Beweiser ohne Grenze', text: 'Der Beweiser-Geist kann jetzt so oft Beweise schicken, wie er will – alle 12 Sekunden einen!' },
   { v: 67, emoji: '🌊', titel: 'Neue Karte: Tiefsee-Station!', text: 'Eine Station am Meeresgrund mit Glasröhren voller Fische, Seetang und Korallen. 3 neue Aufgaben: Perlen sammeln, U-Boot andocken, Sauerstoff pumpen. Wer rausgewählt wird, schwebt in einer Luftblase bis ganz nach oben!' },
   { v: 67, emoji: '🗺️', titel: 'Schacht-Karte wie in Among Us', text: 'Im Schacht zeigen dir Pfeile, wohin du kannst – jeder Schacht ist mit den 3 nächsten verbunden. Pfeil anklicken oder 1 / 2 / 3 drücken. Rechts unten siehst du eine kleine Karte!' },
   { v: 67, emoji: '👻', titel: 'Geister machen Aufgaben!', text: 'Wenn du gefressen wirst, ist nicht Schluss: Als Geist fliegst du durch Wände und machst deine Aufgaben fertig. Das hilft der Herde trotzdem!' },
