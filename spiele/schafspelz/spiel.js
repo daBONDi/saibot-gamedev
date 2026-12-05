@@ -784,6 +784,8 @@ function abstandZurLinie(p, a, b) {
 }
 
 // Ist hier Platz für einen Baum? (nicht auf Wegen und Orten)
+// 🚀🌊 Eine "Station" (Raumschiff oder Tiefsee): Schächte mit Gitter und eine Luftschleuse statt Gatter
+function station() { return !!(KARTE && (KARTE.weltall || KARTE.tiefsee)); }
 function freierPlatz(p) {
   if (inWand(p.x, p.y, 60)) return false;
   if (KARTE.gruben.some(g => dist(p, g) < 90)) return false;
@@ -825,6 +827,17 @@ function macheDeko() {
     }
     kisten.sort((a, b) => a.y - b.y);
     d.push(...kisten);
+  }
+  if (KARTE.deko === 'tiefsee') {   // 🌊 Sand, Muschelchen, Seetang und Korallen
+    punkte(260, ['#d9c9a3', '#c2b28a', '#ffc6d9', '#ffffff']);
+    const pfl = [];
+    for (let v = 0; v < 3000 && pfl.length < 18; v++) {
+      const p = { x: 120 + Math.random() * (WELT_B - 240), y: 160 + Math.random() * (WELT_H - 260) };
+      const oben = { x: p.x, y: p.y - 30 };
+      if (freierPlatz(p) && ORTE.every(o => abstandZurLinie(oben, GLOCKE, o) > 65) && pfl.every(b => dist(b, p) > 90)) pfl.push({ art: pfl.length % 3 ? 'seetang' : 'koralle', x: p.x, y: p.y, g: 0.8 + Math.random() * 0.4, f: zufall(['#ff6b9d', '#ff8a5c', '#c77dff', '#ffd166']) });
+    }
+    pfl.sort((a, b) => a.y - b.y);
+    d.push(...pfl);
   }
   if (KARTE.deko === 'burg') {   // 🏰 Steinchen, Gänseblümchen und Fässer
     punkte(500, ['#7a7466', '#a59e8e', '#ffffff', '#ffe066']);
@@ -3872,6 +3885,13 @@ function updateCutscene(dt) {
       if (ab(RW.draussen + 0.1)) sound.feuer();       // Zisch!
       for (const z of [9.0, 9.8, 10.4]) if (ab(z)) sound.blubb();
       if (ab(RW.pling)) { sound.lavaPlatsch(); sound.pling(); }   // BLUBB!
+    } else if (art === 'blase') {   // 🌊
+      if (ab(RW.zu)) sound.schleuseZu();
+      if (ab(RW.zu + 0.3)) sound.zisch();               // Wasser läuft rein
+      for (const z of [3.4, 3.9, 4.4]) if (ab(z)) sound.blubb();
+      if (ab(RW.auf)) sound.blase();                    // Die Blase!
+      if (ab(RW.draussen + 2.6)) sound.wal();
+      if (ab(RW.pling)) { sound.plopp(); sound.pling(); }   // PLOPP – oben!
     } else if (art === 'floss') {
       if (ab(0.6)) sound.boing();          // Hau-ruck!
       if (ab(RW.rein)) sound.plumps();     // Plumps aufs Boot
@@ -3906,7 +3926,14 @@ function zeichneSkipVideo(c) {
     ctx.fillStyle = '#ffffff'; ellipse(x, y, 1.2 + (i % 3) * 0.6, 1.2 + (i % 3) * 0.6); ctx.fill();
   }
   ctx.globalAlpha = 1;
-  if (!KARTE.weltall) {   // Leere Wiese (bzw. Schnee, Sand ...) mit ein paar Hügeln – und KEIN Schaf weit und breit
+  if (KARTE.tiefsee) {   // 🌊 Leerer Meeresgrund: Lichtstrahlen, Fische, Seetang – und KEIN Schaf
+    ctx.fillStyle = 'rgba(160,220,255,0.08)';
+    for (let i = 0; i < 4; i++) { const x = 120 + i * 230 + Math.sin(t * 0.5 + i) * 20; ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x + 60, 0); ctx.lineTo(x + 160, H); ctx.lineTo(x + 40, H); ctx.fill(); }
+    for (let i = 0; i < 5; i++) zeichneFischchen(((i * 230 + t * (30 + i * 8)) % (W + 80)) - 40, 140 + i * 55, 1, FISCH_FARBEN[i], 1.6);
+    ctx.fillStyle = '#c2b28a'; ctx.beginPath(); ctx.moveTo(0, H); for (let x = 0; x <= W; x += 20) ctx.lineTo(x, 470 - Math.sin(x / 150) * 18); ctx.lineTo(W, H); ctx.fill();
+    for (let i = 0; i < 9; i++) zeichneSeetang({ x: 40 + i * 110, y: 490 + (i % 3) * 20, g: 1.4 });
+    ctx.fillStyle = 'rgba(220,245,255,0.6)'; for (let i = 0; i < 14; i++) { const p = (t * 0.3 + i * 0.13) % 1; ellipse((i * 71) % W, H - p * H, 3, 3); ctx.fill(); }
+  } else if (!KARTE.weltall) {   // Leere Wiese (bzw. Schnee, Sand ...) mit ein paar Hügeln – und KEIN Schaf weit und breit
     ctx.fillStyle = 'rgba(255,255,255,0.18)';
     for (let i = 0; i < 3; i++) { const x = ((i * 380 + t * 12) % (W + 300)) - 150; ellipse(x, 120 + i * 50, 90, 22); ctx.fill(); ellipse(x + 50, 110 + i * 50, 60, 18); ctx.fill(); }   // Wolken
     ctx.fillStyle = mischFarbe(KARTE.boden, '#000000', 0.25);
@@ -4827,7 +4854,7 @@ function zeichneLuftschleusenRauswurf(c) {
 
 // ===== 🎬 Lange Rauswurf-Animationen: jede Karte hat ihre eigene! =====
 // Alle laufen nach dem gleichen Plan ab (siehe RW oben): reinlaufen → Countdown → Abflug → weit weg → PLING
-const RAUSWURF_BILDER = { schleuse: zeichneLuftschleusenRauswurf, katapult: zeichneKatapultRauswurf, schlitten: zeichneSchlittenRauswurf, floss: zeichneFlossRauswurf, lava: zeichneLavaRauswurf };
+const RAUSWURF_BILDER = { schleuse: zeichneLuftschleusenRauswurf, katapult: zeichneKatapultRauswurf, schlitten: zeichneSchlittenRauswurf, floss: zeichneFlossRauswurf, lava: zeichneLavaRauswurf, blase: zeichneBlasenRauswurf };
 function langerRauswurf() { return !!(KARTE && KARTE.rauswurf && RAUSWURF_BILDER[KARTE.rauswurf]); }
 
 // --- Helfer, die alle Animationen benutzen ---
@@ -5285,6 +5312,98 @@ function zeichneLavaRauswurf(c) {
     ctx.fillStyle = '#4e3a34'; ctx.fillRect(0, 324, 252, 10);
     rwHerde(c, 30, 305, 0.75, 200, 1, false);
     if (k > 0.8 && k < 4) text('😱', 130, 250, 30, '#fff', 'center', false);
+  }
+}
+
+// 🌊 Tiefsee: Das Schaf kommt in die Blasen-Schleuse, wird in eine Luftblase gepackt und schwebt bis ganz nach oben!
+function rwMeer(oben, unten, t) {   // Wasser mit Lichtstrahlen
+  rwHimmel(oben, unten);
+  ctx.fillStyle = 'rgba(160,220,255,0.07)';
+  for (let i = 0; i < 4; i++) { const x = 100 + i * 240 + Math.sin(t * 0.5 + i) * 20; ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x + 60, 0); ctx.lineTo(x + 170, H); ctx.lineTo(x + 40, H); ctx.fill(); }
+}
+function rwLuftblase(c, x, y, r, dreh) {   // Das Schaf in einer schimmernden Blase
+  rwVerjagtes(c, x, y + r * 0.15, r / 55, dreh, false);
+  ctx.fillStyle = 'rgba(200,240,255,0.18)'; ellipse(x, y, r, r * (1 + Math.sin(zeit * 6) * 0.04)); ctx.fill();
+  ctx.strokeStyle = 'rgba(230,250,255,0.85)'; ctx.lineWidth = 3; ellipse(x, y, r, r * (1 + Math.sin(zeit * 6) * 0.04)); ctx.stroke();
+  ctx.fillStyle = 'rgba(255,255,255,0.7)'; ellipse(x - r * 0.45, y - r * 0.5, r * 0.16, r * 0.1); ctx.fill();   // Glanz
+}
+function zeichneBlasenRauswurf(c) {
+  const t = c.t, r = c.raus;
+  if (t < RW.draussen) {
+    // ----- Teil 1: In der Station, vor der Blasen-Schleuse -----
+    ctx.fillStyle = '#2d3e4f'; ctx.fillRect(0, 0, W, H);   // Stationswand
+    ctx.strokeStyle = '#243241'; ctx.lineWidth = 3; for (let x = 0; x < W; x += 90) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, 520); ctx.stroke(); }
+    for (const fx of [90, 330]) {   // Runde Fenster: draußen schwimmen Fische
+      ctx.fillStyle = '#9aa4b5'; ellipse(fx, 150, 58, 58); ctx.fill();
+      ctx.fillStyle = '#0a4a7a'; ellipse(fx, 150, 48, 48); ctx.fill();
+      ctx.save(); ctx.beginPath(); ctx.arc(fx, 150, 48, 0, 7); ctx.clip();
+      zeichneFischchen(fx - 60 + ((t * 30 + fx) % 120), 140 + Math.sin(t * 2 + fx) * 8, 1, FISCH_FARBEN[fx % 5], 1.6);
+      ctx.restore();
+    }
+    ctx.fillStyle = '#3f5468'; ctx.fillRect(0, 520, W, 80);   // Boden
+    // Die Blasen-Schleuse: ein hohes Glasrohr
+    const RX = 560, RB = 200, wasser = t < RW.zu ? 0 : begrenzt((t - RW.zu) / (RW.auf - RW.zu), 0, 1);
+    ctx.fillStyle = '#1a2633'; ctx.fillRect(RX - 10, 0, RB + 20, 520);
+    ctx.fillStyle = '#16384f'; ctx.fillRect(RX, 0, RB, 520);
+    const wy = 520 - wasser * 520;
+    const wg = ctx.createLinearGradient(0, wy, 0, 520); wg.addColorStop(0, '#3ba3ff'); wg.addColorStop(1, '#0d3e66');
+    ctx.fillStyle = wg; ctx.fillRect(RX, wy, RB, 520 - wy);   // Wasser steigt!
+    if (wasser > 0) { ctx.fillStyle = 'rgba(220,245,255,0.7)'; for (let i = 0; i < 10; i++) { const p = (zeit * 0.9 + i * 0.1) % 1; const by = 520 - p * (520 - wy); ellipse(RX + 15 + (i * 37) % (RB - 30), by, 3 + i % 3, 3 + i % 3); ctx.fill(); } }
+    // Das Schaf: läuft rein, zittert ... dann: BLASE und hoch!
+    const sx = t < RW.rein ? 260 + begrenzt((t - 0.3) / (RW.rein - 0.3), 0, 1) * 400 : 660;
+    let sy = 486;
+    const hoch = t - RW.auf;
+    if (hoch > 0) sy -= hoch * hoch * 520 + hoch * 60;
+    const zittern = t > RW.rein && t < RW.auf ? Math.sin(t * 40) * 2 : 0;
+    if (hoch > 0) rwLuftblase(c, sx, sy - 30, 70, Math.sin(t * 3) * 0.2);
+    else rwVerjagtes(c, sx + zittern, sy, 1.3, 0, t < RW.rein);
+    if (hoch > 0 && hoch < 0.6) text('BLUBB!', sx - 120, 380, 34, '#bfe8ff');
+    // Glastür geht zu
+    const tuer = t < RW.rein ? 0 : begrenzt((t - RW.rein) / (RW.zu - RW.rein), 0, 1);
+    ctx.fillStyle = 'rgba(190,235,255,0.25)'; ctx.fillRect(RX, 520 - tuer * 300, 10, tuer * 300);
+    ctx.strokeStyle = 'rgba(230,250,255,0.8)'; ctx.lineWidth = 3; ctx.strokeRect(RX, 520 - tuer * 300, 10, tuer * 300);
+    ctx.fillStyle = 'rgba(255,255,255,0.15)'; ctx.fillRect(RX + 14, 20, 10, 480);   // Glanz auf dem Rohr
+    if (t > RW.rein && t < RW.auf) text(r.name, sx, sy - 70, 18, r.istSpieler ? '#ffd166' : '#fff');
+    rwSagt(c, sx, sy - 105, 'Ich will nicht in die Blase! 😢');
+    // Bildschirm mit dem Countdown
+    ctx.fillStyle = '#1a2633'; rundesRechteck(420, 250, 110, 70, 10); ctx.fill();
+    ctx.fillStyle = '#0a2a44'; rundesRechteck(426, 256, 98, 58, 8); ctx.fill();
+    if (t < RW.zu) text('🫧', 475, 290, 30, '#fff', 'center', false); else rwCountdown(t, 475, 292, '#7df9ff');
+    rwHerde(c, 30, 470, 0.9, 260, 1, t < RW.rein);
+    if (t > 0.1 && t < 1.2) text('Ab in die Blasen-Schleuse!', 230, 400, 20, '#ffd166');
+  } else {
+    // ----- Teil 2: Draußen im Meer – die Blase schwebt bis ganz nach oben -----
+    const k = t - RW.draussen, OBEN = 90;
+    rwMeer('#2f8fd0', '#031a33', t);
+    ctx.fillStyle = '#bfe6ff'; ctx.fillRect(0, 0, W, OBEN);   // Himmel über dem Wasser
+    ctx.fillStyle = '#ffe680'; ellipse(820, 40, 26, 26); ctx.fill();   // Sonne
+    ctx.strokeStyle = 'rgba(255,255,255,0.8)'; ctx.lineWidth = 3; ctx.beginPath();   // Wasseroberfläche
+    for (let x = 0; x <= W; x += 10) ctx.lineTo(x, OBEN + Math.sin(x / 40 + zeit * 2) * 4);
+    ctx.stroke();
+    // 🐋 Ein großer Wal zieht hinten vorbei
+    const wx = 1100 - (k - 1.6) * 160;
+    if (k > 1.6 && wx > -300) {
+      ctx.fillStyle = 'rgba(10,40,70,0.75)';
+      ellipse(wx, 400, 170, 60); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(wx + 150, 400); ctx.lineTo(wx + 240, 350); ctx.lineTo(wx + 240, 450); ctx.fill();
+      ctx.fillStyle = '#e6f4ff'; ellipse(wx - 110, 385, 6, 6); ctx.fill();
+    }
+    // Fische schwimmen vorbei – und gucken überrascht
+    for (let i = 0; i < 6; i++) zeichneFischchen(((i * 170 + k * (60 + i * 12)) % (W + 80)) - 40, 180 + i * 60, 1, FISCH_FARBEN[i % 5], 1.8);
+    if (k > 0.8 && k < 2.5) text('😮', 300, 250, 30, '#fff', 'center', false);
+    // Die Blase steigt (wackelt hin und her) ... bis oben!
+    const sx = 480 + Math.sin(k * 1.6) * 40;
+    const sy = t < RW.pling ? 560 - Math.min(1, k / (RW.pling - RW.draussen)) * (560 - OBEN - 10) : OBEN - 18 + Math.sin(zeit * 3) * 4;
+    if (t < RW.pling) {
+      rwLuftblase(c, sx, sy, 75, Math.sin(k * 2) * 0.25);
+      ctx.fillStyle = 'rgba(220,245,255,0.7)'; for (let i = 0; i < 6; i++) { const p = (zeit * 1.2 + i / 6) % 1; ellipse(sx - 40 + i * 16, sy + 90 + p * 80, 3, 3); ctx.fill(); }
+      if (k < 3.6) text(rwBoese(c) ? (Math.floor(k * 2) % 2 ? 'JAUUUL! 🫧🐺' : 'Lasst mich raus! 🐺') : (Math.floor(k * 2) % 2 ? 'Hiiilfe! Ich schwebe weg! 😱' : 'Blubb ... blubb ...'), sx, sy - 105, 22, '#ffd166');
+    } else {   // PLOPP! Oben schaukelt es auf dem Wasser – eine Möwe kommt gucken
+      rwVerjagtes(c, sx, sy, 1.3, Math.sin(zeit * 2) * 0.12, false);
+      if (t < RW.pling + 1) text('PLOPP!', sx, OBEN - 60 - (t - RW.pling) * 30, 32, '#ffffff');
+      rwMoewe(sx + 110, OBEN - 20 + Math.sin(zeit * 3) * 3, 1, true);
+    }
+    rwPling(t, sx, OBEN - 30, '#e6f4ff');
   }
 }
 
@@ -5941,7 +6060,7 @@ function zeichneEffekt(e, pos) {
   const { x, y } = pos;
   switch (e.art) {
     case 'grubeRein': {   // Dreht sich im Kreis und wird immer kleiner ... weg!
-      ctx.fillStyle = KARTE.weltall ? 'rgba(8,10,16,0.85)' : 'rgba(20,12,6,0.85)'; ellipse(x, y + 12, 30 * (1 - k * 0.3), 10); ctx.fill();   // Das Loch
+      ctx.fillStyle = station() ? 'rgba(8,10,16,0.85)' : 'rgba(20,12,6,0.85)'; ellipse(x, y + 12, 30 * (1 - k * 0.3), 10); ctx.fill();   // Das Loch
       if (k < 0.85) {
         ctx.save(); ctx.translate(x, y - 6 + k * 18); ctx.rotate(k * Math.PI * 2.5 * e.richtung);
         zeichneSchafKoerper(0, 0, e.farbe, e.richtung, 0, false, Math.max(0.05, 1 - k * 1.15));
@@ -6315,8 +6434,9 @@ function zeichneOrt(o) {
       ctx.fillStyle = 'rgba(255,255,255,0.5)'; ellipse(x - 60, y - 150, 14, 6); ctx.fill();   // Glanz
       break;
     case 'cockpit': {
-      ctx.fillStyle = '#05060f'; ctx.beginPath(); ctx.moveTo(x - 110, y - 120); ctx.lineTo(x - 80, y - 195); ctx.lineTo(x + 80, y - 195); ctx.lineTo(x + 110, y - 120); ctx.fill();   // Fenster ins All
-      ctx.fillStyle = '#fff'; for (let i = 0; i < 14; i++) ctx.fillRect(x - 80 + ((i * 53 + zeit * 30) % 160), y - 185 + (i * 29) % 60, 2, 2);
+      ctx.fillStyle = KARTE.tiefsee ? '#0a4a7a' : '#05060f'; ctx.beginPath(); ctx.moveTo(x - 110, y - 120); ctx.lineTo(x - 80, y - 195); ctx.lineTo(x + 80, y - 195); ctx.lineTo(x + 110, y - 120); ctx.fill();   // Fenster ins All (🌊 ins Meer)
+      if (KARTE.tiefsee) for (let i = 0; i < 3; i++) zeichneFischchen(x - 70 + ((i * 53 + zeit * 25) % 140), y - 180 + i * 20, 1, FISCH_FARBEN[i], 0.9);
+      else { ctx.fillStyle = '#fff'; for (let i = 0; i < 14; i++) ctx.fillRect(x - 80 + ((i * 53 + zeit * 30) % 160), y - 185 + (i * 29) % 60, 2, 2); }
       ctx.strokeStyle = '#9aa4b5'; ctx.lineWidth = 6; ctx.beginPath(); ctx.moveTo(x - 110, y - 120); ctx.lineTo(x - 80, y - 195); ctx.lineTo(x + 80, y - 195); ctx.lineTo(x + 110, y - 120); ctx.closePath(); ctx.stroke();
       ctx.fillStyle = '#3a4150'; ctx.fillRect(x - 110, y - 118, 220, 60);   // Steuerpult
       for (let i = 0; i < 8; i++) { ctx.fillStyle = ['#ff6b6b', '#4ade80', '#ffd166', '#7df9ff'][i % 4]; if ((Math.floor(zeit * 3) + i) % 3) { ellipse(x - 90 + i * 26, y - 100, 6, 6); ctx.fill(); } }
@@ -6382,6 +6502,47 @@ function zeichneOrt(o) {
       ctx.strokeStyle = '#d9b77a'; ctx.lineWidth = 3;
       for (const s of [-1, 1]) { ctx.beginPath(); ctx.moveTo(x + s * 30, y - 172); ctx.quadraticCurveTo(x + s * 34, y - 108, x + s * 30, y - 42); ctx.stroke(); }
       ctx.fillStyle = '#6e4b2a'; for (const s of [-1, 1]) for (const yy of [-180, -48]) ctx.fillRect(x + s * 30 - 4, y + yy - 6, 8, 18);
+      break;
+    }
+    // ===== 🌊 Tiefsee-Orte =====
+    case 'aquarium': {   // Großes Aquarium mit Fischen
+      ctx.fillStyle = '#3f5468'; ctx.fillRect(x - 95, y - 40, 190, 40);   // Sockel
+      ctx.fillStyle = '#1d6fa5'; ctx.fillRect(x - 90, y - 175, 180, 135);   // Wasser
+      ctx.save(); ctx.beginPath(); ctx.rect(x - 90, y - 175, 180, 135); ctx.clip();
+      for (let i = 0; i < 4; i++) { const r = i % 2 ? 1 : -1, u = ((zeit * (25 + i * 9) * r + i * 50) % 220 + 220) % 220 - 110; zeichneFischchen(x + u, y - 150 + i * 26 + Math.sin(zeit * 2 + i) * 4, r, FISCH_FARBEN[i], 1.1); }
+      ctx.fillStyle = 'rgba(220,245,255,0.7)'; for (let i = 0; i < 5; i++) { const p = (zeit * 0.5 + i * 0.2) % 1; ellipse(x - 60 + i * 30, y - 45 - p * 125, 3, 3); ctx.fill(); }
+      ctx.fillStyle = '#d9c9a3'; ctx.fillRect(x - 90, y - 52, 180, 12);   // Sand
+      zeichneSeetang({ x: x - 60, y: y - 46, g: 0.75 }); zeichneSeetang({ x: x + 62, y: y - 46, g: 0.6 });
+      ctx.restore();
+      ctx.fillStyle = 'rgba(255,255,255,0.2)'; ctx.fillRect(x - 84, y - 170, 8, 115);   // Glanz
+      ctx.strokeStyle = '#9aa4b5'; ctx.lineWidth = 6; ctx.strokeRect(x - 90, y - 175, 180, 135);
+      break;
+    }
+    case 'muscheln': {   // 🐚 Felsen mit Muscheln, die auf- und zugehen (manchmal sieht man eine Perle!)
+      ctx.fillStyle = '#5c6670'; ellipse(x, y - 30, 110, 45); ctx.fill();
+      ctx.fillStyle = '#6f7a85'; ellipse(x - 20, y - 45, 80, 30); ctx.fill();
+      for (let i = 0; i < 4; i++) {
+        const mx = x - 70 + i * 46, my = y - 40 - (i % 2) * 14, auf = Math.max(0, Math.sin(zeit * 1.5 + i * 1.7)) * 0.6;
+        ctx.fillStyle = '#e8c9d8'; ctx.beginPath(); ctx.ellipse(mx, my, 17, 9, 0, 0, Math.PI); ctx.fill();
+        if (auf > 0.15) { ctx.fillStyle = '#ffffff'; ellipse(mx, my + 2, 4, 4); ctx.fill(); }
+        ctx.save(); ctx.translate(mx - 17, my); ctx.rotate(-auf); ctx.fillStyle = '#ffc6d9'; ctx.beginPath(); ctx.ellipse(17, 0, 17, 9, 0, Math.PI, Math.PI * 2); ctx.fill(); ctx.restore();
+      }
+      zeichneSeetang({ x: x + 95, y: y - 10, g: 1 }); zeichneKoralle({ x: x - 100, y: y - 10, g: 0.9, f: '#ff6b9d' });
+      break;
+    }
+    case 'sauerstoff': {   // 🫧 Drei große Sauerstoff-Flaschen mit Anzeige
+      for (let i = 0; i < 3; i++) {
+        const fx = x - 60 + i * 60;
+        ctx.fillStyle = i === 1 ? '#3fb37f' : '#4a90d9'; rundesRechteck(fx - 22, y - 160, 44, 150, 18); ctx.fill();
+        ctx.fillStyle = 'rgba(255,255,255,0.25)'; ctx.fillRect(fx - 14, y - 150, 6, 120);
+        ctx.fillStyle = '#9aa4b5'; ctx.fillRect(fx - 8, y - 178, 16, 20);
+        text('O₂', fx, y - 80, 16, '#fff', 'center', false);
+      }
+      ctx.fillStyle = '#2d3e4f'; ctx.fillRect(x - 95, y - 14, 190, 14);
+      ctx.fillStyle = '#ffffff'; ellipse(x + 95, y - 120, 18, 18); ctx.fill();   // Druck-Anzeige
+      const zg = -2.4 + (Math.sin(zeit) + 1) * 1.4;
+      ctx.strokeStyle = '#e03131'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(x + 95, y - 120); ctx.lineTo(x + 95 + Math.cos(zg) * 14, y - 120 + Math.sin(zg) * 14); ctx.stroke();
+      ctx.fillStyle = 'rgba(220,245,255,0.7)'; for (let i = 0; i < 4; i++) { const p = (zeit * 0.7 + i * 0.25) % 1; ellipse(x - 60 + i * 40, y - 180 - p * 50, 3 + p * 3, 3 + p * 3); ctx.fill(); }
       break;
     }
     case 'thron': {   // 🏰 Goldener Thron mit Krone
@@ -6502,6 +6663,7 @@ function zeichneHoehle(x, y) {   // 🕳️ Eine dunkle Höhle im Felsen
 // ----- 🧱 Wände (von oben gesehen, mit Vorderseite – damit sie dick aussehen) -----
 function zeichneWaende() {
   if (KARTE.wandStil === 'burg') { zeichneBurgMauern(); return; }   // 🏰
+  if (KARTE.wandStil === 'glas') { zeichneGlasRoehren(); return; }   // 🌊
   for (const w of KARTE.waende) {
     ctx.fillStyle = '#262c3a'; ctx.fillRect(w.x, w.y, w.b, w.h);
     ctx.fillStyle = '#3a4150'; ctx.fillRect(w.x + 6, w.y + 6, w.b - 12, w.h - 38);   // Oben drauf
@@ -6510,6 +6672,67 @@ function zeichneWaende() {
     ctx.fillRect(w.x + 4, w.y + w.h - 15, w.b - 8, 3);                                // Leuchtstreifen
     ctx.strokeStyle = '#161a24'; ctx.lineWidth = 3; ctx.strokeRect(w.x, w.y, w.b, w.h);
   }
+}
+
+// ----- 🌊 Tiefsee-Sachen -----
+const FISCH_FARBEN = ['#ffb347', '#ff6b9d', '#ffe066', '#7df9ff', '#c77dff'];
+function zeichneFischchen(x, y, r, farbe, g = 1) {   // r = 1: schwimmt nach rechts, -1: nach links
+  const d = r || 1;
+  ctx.fillStyle = farbe;
+  ellipse(x, y, 10 * g, 6 * g); ctx.fill();
+  ctx.beginPath(); ctx.moveTo(x - d * 8 * g, y); ctx.lineTo(x - d * 16 * g, y - 6 * g); ctx.lineTo(x - d * 16 * g, y + 6 * g); ctx.fill();   // Schwanzflosse
+  ctx.fillStyle = '#10141c'; ellipse(x + d * 5 * g, y - 1.5 * g, 1.6 * g, 1.6 * g); ctx.fill();   // Auge
+}
+function zeichneGlasRoehren() {   // Glaswände: drinnen Wasser mit Fischen und Blasen
+  for (const w of KARTE.waende) {
+    ctx.fillStyle = '#2d3e4f'; ctx.fillRect(w.x, w.y, w.b, w.h);   // Metallrahmen
+    const g = ctx.createLinearGradient(0, w.y, 0, w.y + w.h);
+    g.addColorStop(0, '#1d6fa5'); g.addColorStop(1, '#0d3e66');
+    ctx.fillStyle = g; ctx.fillRect(w.x + 5, w.y + 5, w.b - 10, w.h - 10);   // Wasser im Glas
+    ctx.save(); ctx.beginPath(); ctx.rect(w.x + 5, w.y + 5, w.b - 10, w.h - 10); ctx.clip();
+    const lang = w.b >= w.h, L = lang ? w.b : w.h;
+    for (let i = 0; i < Math.max(1, Math.floor(L / 150)); i++) {   // 🐟 Fische schwimmen hin und her
+      const r = i % 2 ? 1 : -1, tempo = 28 + (i * 17) % 25;
+      const u = ((zeit * tempo * r + i * 137 + w.x) % (L + 60) + L + 60) % (L + 60) - 30;
+      const fx = lang ? w.x + u : w.x + w.b / 2 + Math.sin(zeit + i) * (w.b / 5);
+      const fy = lang ? w.y + w.h / 2 - 6 + Math.sin(zeit * 1.3 + i * 2) * (w.h / 5) : w.y + u;
+      zeichneFischchen(fx, fy, r, FISCH_FARBEN[(i + Math.round(w.x)) % 5], 0.8);
+    }
+    ctx.fillStyle = 'rgba(220,245,255,0.6)';   // 🫧 Blasen steigen
+    for (let i = 0; i < L / 60; i++) { const p = (zeit * 0.5 + i * 0.37) % 1; ellipse(w.x + 10 + (i * 61) % Math.max(1, w.b - 20), w.y + w.h - p * w.h, 2.5, 2.5); ctx.fill(); }
+    ctx.restore();
+    ctx.fillStyle = 'rgba(255,255,255,0.18)'; ctx.fillRect(w.x + 8, w.y + 8, w.b - 16, 4);   // Glanz auf dem Glas
+    ctx.fillStyle = '#3f5468'; ctx.fillRect(w.x, w.y + w.h - 12, w.b, 12);                 // Vorderkante aus Metall
+    ctx.fillStyle = `rgba(125,220,255,${0.5 + Math.sin(zeit * 2 + w.x * 0.01) * 0.25})`; ctx.fillRect(w.x + 4, w.y + w.h - 8, w.b - 8, 2);
+    ctx.strokeStyle = '#1a2633'; ctx.lineWidth = 3; ctx.strokeRect(w.x, w.y, w.b, w.h);
+  }
+}
+function zeichneMeerFenster(x, y) {   // Rundes Fenster in der Außenwand: draußen das Meer
+  ctx.fillStyle = '#9aa4b5'; ellipse(x, y, 24, 24); ctx.fill();
+  ctx.fillStyle = '#0a4a7a'; ellipse(x, y, 18, 18); ctx.fill();
+  ctx.save(); ctx.beginPath(); ctx.arc(x, y, 18, 0, 7); ctx.clip();
+  zeichneFischchen(x + ((zeit * 22 + x * 0.7 + y) % 70) - 35, y + Math.sin(zeit * 2 + x) * 5, 1, '#ffb347', 0.7);
+  const p = (zeit * 0.6 + x * 0.01) % 1; ctx.fillStyle = 'rgba(220,245,255,0.7)'; ellipse(x - 8, y + 14 - p * 28, 2, 2); ctx.fill();
+  ctx.restore();
+}
+function zeichneSeetang(d) {
+  const { x, y, g } = d;
+  ctx.strokeStyle = '#2e8b57'; ctx.lineWidth = 5 * g; ctx.lineCap = 'round';
+  for (let k = -1; k <= 1; k++) {
+    ctx.beginPath(); ctx.moveTo(x + k * 8 * g, y);
+    for (let s2 = 1; s2 <= 6; s2++) ctx.lineTo(x + k * 8 * g + Math.sin(zeit * 1.5 + s2 * 0.8 + k + x) * 5 * g * s2 / 3, y - s2 * 11 * g * (1 - Math.abs(k) * 0.25));
+    ctx.stroke();
+  }
+}
+function zeichneKoralle(d) {
+  const { x, y, g, f } = d;
+  ctx.strokeStyle = f; ctx.lineWidth = 6 * g; ctx.lineCap = 'round';
+  const ast = (x0, y0, w, l, tiefe) => {
+    const x1 = x0 + Math.sin(w) * l, y1 = y0 - Math.cos(w) * l;
+    ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
+    if (tiefe > 0) { ast(x1, y1, w - 0.5, l * 0.7, tiefe - 1); ast(x1, y1, w + 0.5, l * 0.7, tiefe - 1); }
+  };
+  ast(x, y, 0, 22 * g, 2);
 }
 
 // 🕳️ Schächte an der Wand: Ist die Wand ÜBER dem Schacht, sieht man vorne an der Wand ein Gitter (bzw. in der Burg eine Geheimtür)
@@ -6595,8 +6818,9 @@ function zeichneSchacht(x, y) {   // Ein Lüftungsschacht mit Gitter
 function zeichneLuftschleuse(t, offen) {
   const zu = offen ? Math.min(1, (sabotage.alter || 0) * 2) : 0;   // Wie weit die Tür offen ist
   ctx.fillStyle = '#2b3242'; ctx.fillRect(t.x - 95, t.y - 120, 190, 125);   // Rahmen
-  ctx.fillStyle = offen ? '#05060f' : '#3a4150'; ctx.fillRect(t.x - 75, t.y - 105, 150, 105);
-  if (offen) { ctx.fillStyle = '#fff'; for (let i = 0; i < 10; i++) ctx.fillRect(t.x - 70 + (i * 41) % 140, t.y - 100 + (i * 23) % 95, 2, 2); }
+  ctx.fillStyle = offen ? (KARTE.tiefsee ? '#0a4a7a' : '#05060f') : '#3a4150'; ctx.fillRect(t.x - 75, t.y - 105, 150, 105);
+  if (offen && KARTE.tiefsee) { ctx.fillStyle = 'rgba(220,245,255,0.7)'; for (let i = 0; i < 10; i++) { const p = (zeit * 0.8 + i * 0.1) % 1; ellipse(t.x - 70 + (i * 41) % 140, t.y - 5 - p * 95, 3, 3); ctx.fill(); } }   // 🌊 Wasser blubbert rein!
+  else if (offen) { ctx.fillStyle = '#fff'; for (let i = 0; i < 10; i++) ctx.fillRect(t.x - 70 + (i * 41) % 140, t.y - 100 + (i * 23) % 95, 2, 2); }
   const b = 75 * (1 - zu * 0.9);
   ctx.fillStyle = '#9aa4b5'; ctx.fillRect(t.x - 75, t.y - 105, b, 105); ctx.fillRect(t.x + 75 - b, t.y - 105, b, 105);   // Zwei Schiebetüren
   ctx.strokeStyle = '#f1c40f'; ctx.lineWidth = 5;
@@ -6639,7 +6863,7 @@ function zeichneLaterneUndGatter() {
   // Gatter
   const t = KARTE.gatter;
   const offen = sabotage && sabotage.art === 'gatter';
-  if (KARTE.weltall) { zeichneLuftschleuse(t, offen); return; }
+  if (station()) { zeichneLuftschleuse(t, offen); return; }
   ctx.fillStyle = '#6e4b2a';
   ctx.fillRect(t.x - 110, t.y - 60, 8, 60); ctx.fillRect(t.x + 102, t.y - 60, 8, 60);
   ctx.fillRect(t.x - 50, t.y - 75, 10, 75); ctx.fillRect(t.x + 40, t.y - 75, 10, 75);
@@ -6690,6 +6914,11 @@ function zeichneWelt() {
     for (let x = 150; x < WELT_B - 100; x += 300) zeichneBullauge(x, WELT_H - 17);
     ctx.fillStyle = `rgba(125,249,255,${0.5 + Math.sin(zeit * 3) * 0.3})`;   // Blaue Lichtleisten
     ctx.fillRect(35, 100, 4, WELT_H - 200); ctx.fillRect(WELT_B - 39, 100, 4, WELT_H - 200);
+  } else if (KARTE.rand === 'tiefsee') {   // 🌊 Dicke Stationswand mit runden Fenstern ins Meer
+    ctx.strokeStyle = '#2d3e4f'; ctx.lineWidth = 70; ctx.strokeRect(0, 0, WELT_B, WELT_H);
+    ctx.strokeStyle = '#3fa7d6'; ctx.lineWidth = 6; ctx.setLineDash([30, 14]); ctx.strokeRect(40, 40, WELT_B - 80, WELT_H - 80); ctx.setLineDash([]);
+    for (let x = 150; x < WELT_B - 100; x += 300) { zeichneMeerFenster(x, 17); zeichneMeerFenster(x, WELT_H - 17); }
+    for (let y = 200; y < WELT_H - 100; y += 300) { zeichneMeerFenster(17, y); zeichneMeerFenster(WELT_B - 17, y); }
   } else if (KARTE.rand === 'lava') {   // 🌋 Rundherum blubbert Lava!
     ctx.strokeStyle = '#d9381e'; ctx.lineWidth = 80;
     ctx.strokeRect(0, 0, WELT_B, WELT_H);
@@ -6720,9 +6949,11 @@ function zeichneWelt() {
     if (d.art === 'spalte') zeichneLavaSpalte(d);
     if (d.art === 'lavastein') zeichneLavastein(d);
     if (d.art === 'fass') zeichneFass(d);   // 🏰
+    if (d.art === 'seetang') zeichneSeetang(d);   // 🌊
+    if (d.art === 'koralle') zeichneKoralle(d);
   }
   // Gruben (im Raumschiff: Lüftungsschächte)
-  if (KARTE.weltall) for (const g of KARTE.gruben) zeichneSchacht(g.x, g.y);
+  if (station()) for (const g of KARTE.gruben) zeichneSchacht(g.x, g.y);
   else if (KARTE.rand === 'lava') for (const g of KARTE.gruben) zeichneHoehle(g.x, g.y);
   else if (KARTE.wandStil === 'burg') for (const g of KARTE.gruben) zeichneFalltuer(g.x, g.y);   // 🏰
   else for (const g of KARTE.gruben) {
@@ -7653,7 +7884,7 @@ function zeichneIntro() {
 }
 
 function titelKarten() {
-  const abstand = 25, b = Math.min(250, (W - 40 - (KARTEN.length - 1) * abstand) / KARTEN.length), h = 120;
+  const abstand = KARTEN.length > 6 ? 14 : 25, b = Math.min(250, (W - 40 - (KARTEN.length - 1) * abstand) / KARTEN.length), h = 120;
   const x0 = (W - KARTEN.length * b - (KARTEN.length - 1) * abstand) / 2;
   return KARTEN.map((k, i) => ({ nr: i, x: x0 + i * (b + abstand), y: 400, w: b, h }));
 }
@@ -7914,7 +8145,7 @@ function zeichneTitel() {
     ctx.lineWidth = gewaehlt ? 6 : 3; ctx.stroke();
     const hopp = gewaehlt ? Math.sin(zeit * 5) * 4 : 0;
     text(k.emoji, r.x + r.w / 2, r.y + 45 + hopp, 44, '#fff', 'center', false);
-    text(k.name, r.x + r.w / 2, r.y + 95, Math.min(22, r.w / 8), '#fff');
+    text(k.name, r.x + r.w / 2, r.y + 95, Math.min(22, r.w / 8, r.w * 1.6 / k.name.length), '#fff');
   }
   const puls = 1 + Math.sin(zeit * 4) * 0.04;
   ctx.save(); ctx.translate(W / 2, 562); ctx.scale(puls, puls);
@@ -8117,11 +8348,11 @@ function d3WeltBauen() {
   D3.dekoRef = deko;
   const B = WELT_B * METER, Hh = WELT_H * METER;
   // Licht und Himmel
-  D3.hemi = new T.HemisphereLight(KARTE.weltall ? '#c8d4ff' : KARTE.himmel[1], '#2a2a3a', 1.1); G.add(D3.hemi);
+  D3.hemi = new T.HemisphereLight(KARTE.weltall ? '#c8d4ff' : KARTE.tiefsee ? '#9fdcff' : KARTE.himmel[1], '#2a2a3a', 1.1); G.add(D3.hemi);
   const mond = new T.DirectionalLight('#c8d4ff', 0.9); mond.position.set(B * 0.3, 30, Hh * 0.2); mond.target.position.set(B / 2, 0, Hh / 2); G.add(mond, mond.target);
   D3.mond = mond;
   D3.amb = new T.AmbientLight('#ffffff', 0.25); G.add(D3.amb);
-  const himmelFarbe = KARTE.weltall ? '#05060f' : (KARTE.rand === 'lava' ? '#2a0f14' : '#141a3a');
+  const himmelFarbe = KARTE.weltall ? '#05060f' : KARTE.tiefsee ? '#06314f' : (KARTE.rand === 'lava' ? '#2a0f14' : '#141a3a');
   S.fog = new T.Fog(himmelFarbe, 3, 12); S.background = new T.Color(himmelFarbe);
   const sterne = [];
   for (let k = 0; k < 400; k++) { const w = Math.random() * Math.PI * 2, h = 0.15 + Math.random() * 0.8, r = 90; sterne.push(B / 2 + Math.cos(w) * r * Math.cos(h), Math.sin(h) * r, Hh / 2 + Math.sin(w) * r * Math.cos(h)); }
@@ -8143,14 +8374,14 @@ function d3WeltBauen() {
     for (const o of ORTE) { g.beginPath(); g.moveTo(GLOCKE.x, GLOCKE.y); g.lineTo(o.x, o.y); g.stroke(); }
   }
   g.fillStyle = KARTE.platz; g.beginPath(); g.ellipse(GLOCKE.x, GLOCKE.y, 150, KARTE.waende ? 90 : 110, 0, 0, 7); g.fill();
-  if (KARTE.weltall) {   // 🚀 Lüftungsschächte mit Gitter und Warnstreifen am Rand
+  if (station()) {   // 🚀 Lüftungsschächte mit Gitter und Warnstreifen am Rand
     for (const gr of KARTE.gruben) {
       g.fillStyle = '#9aa4b5'; g.fillRect(gr.x - 42, gr.y - 30, 84, 60);
       g.fillStyle = '#0b0e16'; g.fillRect(gr.x - 34, gr.y - 22, 68, 44);
       g.strokeStyle = '#6b7484'; g.lineWidth = 5;
       for (let i = -26; i <= 26; i += 13) { g.beginPath(); g.moveTo(gr.x + i, gr.y - 22); g.lineTo(gr.x + i, gr.y + 22); g.stroke(); }
     }
-    g.strokeStyle = '#f1c40f'; g.lineWidth = 10; g.setLineDash([24, 18]); g.strokeRect(85, 85, WELT_B - 170, WELT_H - 170); g.setLineDash([]);
+    g.strokeStyle = KARTE.tiefsee ? '#3fa7d6' : '#f1c40f'; g.lineWidth = 10; g.setLineDash([24, 18]); g.strokeRect(85, 85, WELT_B - 170, WELT_H - 170); g.setLineDash([]);
   } else if (KARTE.wandStil === 'burg') for (const gr of KARTE.gruben) {   // 🏰 Falltüren
     g.fillStyle = '#7a5230'; g.fillRect(gr.x - 40, gr.y - 28, 80, 56);
     g.fillStyle = '#3a3a40'; g.fillRect(gr.x - 40, gr.y - 16, 80, 6); g.fillRect(gr.x + 0, gr.y - 28, 4, 56); g.fillRect(gr.x - 40, gr.y + 10, 80, 6);
@@ -8160,16 +8391,16 @@ function d3WeltBauen() {
   }
   const bt = new T.CanvasTexture(bc); bt.colorSpace = T.SRGBColorSpace; bt.anisotropy = 8;
   const boden = d3Teil(G, new T.PlaneGeometry(B, Hh), new T.MeshLambertMaterial({ map: bt }), B / 2, 0, Hh / 2); boden.rotation.x = -Math.PI / 2;
-  if (KARTE.rand !== 'all') { const aussen = d3Teil(G, new T.PlaneGeometry(400, 400), KARTE.rand === 'lava' ? new T.MeshBasicMaterial({ color: '#e0461a' }) : d3Mat(KARTE.rand === 'meer' ? '#2a7fb8' : new T.Color(KARTE.boden).multiplyScalar(0.7)), B / 2, -0.03, Hh / 2); aussen.rotation.x = -Math.PI / 2; }
+  if (KARTE.rand !== 'all' && KARTE.rand !== 'tiefsee') { const aussen = d3Teil(G, new T.PlaneGeometry(400, 400), KARTE.rand === 'lava' ? new T.MeshBasicMaterial({ color: '#e0461a' }) : d3Mat(KARTE.rand === 'meer' ? '#2a7fb8' : new T.Color(KARTE.boden).multiplyScalar(0.7)), B / 2, -0.03, Hh / 2); aussen.rotation.x = -Math.PI / 2; }
   // Der Rand: Zaun ... oder das Meer ... oder die Wand vom Raumschiff
-  if (KARTE.rand === 'all') {
-    const wand = d3Mat('#4a5262'), d = 1.6, h = 3.2;
+  if (KARTE.rand === 'all' || KARTE.rand === 'tiefsee') {   // 🌊 Tiefsee: gleiche dicke Wand, aber die Fenster zeigen das Meer
+    const see = KARTE.rand === 'tiefsee', wand = d3Mat(see ? '#2d3e4f' : '#4a5262'), d = 1.6, h = 3.2;
     for (const [x, z, b, t] of [[B / 2, d / 2, B, d], [B / 2, Hh - d / 2, B, d], [d / 2, Hh / 2, d, Hh], [B - d / 2, Hh / 2, d, Hh]]) {
       d3Teil(G, new T.BoxGeometry(b, h, t), wand, x, h / 2, z);
-      d3Teil(G, new T.BoxGeometry(b === B ? B - 2 * d : 0.05, 0.08, t === Hh ? Hh - 2 * d : 0.05), new T.MeshBasicMaterial({ color: '#7df9ff' }), x + (x < 2 ? d / 2 + 0.03 : x > B - 2 ? -d / 2 - 0.03 : 0), 1.6, z + (z < 2 ? d / 2 + 0.03 : z > Hh - 2 ? -d / 2 - 0.03 : 0));   // Leuchtstreifen
+      d3Teil(G, new T.BoxGeometry(b === B ? B - 2 * d : 0.05, 0.08, t === Hh ? Hh - 2 * d : 0.05), new T.MeshBasicMaterial({ color: see ? '#3fa7d6' : '#7df9ff' }), x + (x < 2 ? d / 2 + 0.03 : x > B - 2 ? -d / 2 - 0.03 : 0), 1.6, z + (z < 2 ? d / 2 + 0.03 : z > Hh - 2 ? -d / 2 - 0.03 : 0));   // Leuchtstreifen
     }
     for (let x = 4; x < B - 2; x += 7.5) for (const z of [d + 0.01, Hh - d - 0.01]) {   // Runde Fenster ins All
-      const f = d3Teil(G, new T.CircleGeometry(0.55, 20), new T.MeshBasicMaterial({ color: '#0b1030' }), x, 2.0, z);
+      const f = d3Teil(G, new T.CircleGeometry(0.55, 20), new T.MeshBasicMaterial({ color: see ? '#0a5a8f' : '#0b1030' }), x, 2.0, z);
       if (z > Hh / 2) f.rotation.y = Math.PI;
       const ring = d3Teil(G, new T.TorusGeometry(0.58, 0.07, 6, 20), d3Mat('#ccd3dd'), x, 2.0, z);
     }
@@ -8188,6 +8419,7 @@ function d3WeltBauen() {
     for (const y of [0.45, 0.85]) for (const [x, z, b, t] of [[B / 2, r, B - 2 * r, 0.06], [B / 2, Hh - r, B - 2 * r, 0.06], [r, Hh / 2, 0.06, Hh - 2 * r], [B - r, Hh / 2, 0.06, Hh - 2 * r]]) d3Teil(G, new T.BoxGeometry(b, 0.1, t), holz, x, y, z);
   }
   // 🧱 Wände (so hoch wie die Außenwand, mit Leuchtstreifen)
+  D3.fische = [];
   if (KARTE.waende && KARTE.wandStil === 'burg') {   // 🏰 Steinmauern mit Zinnen
     const stein = d3Mat('#8a8274'), oben = d3Mat('#6e675b'), zinnen = [];
     for (const w of KARTE.waende) {
@@ -8200,6 +8432,23 @@ function d3WeltBauen() {
     const im = new T.InstancedMesh(new T.BoxGeometry(0.45, 0.6, 0.3), stein, zinnen.length), hilf = new T.Object3D();
     zinnen.forEach(([x, y, z], k) => { hilf.position.set(x, y, z); hilf.updateMatrix(); im.setMatrixAt(k, hilf.matrix); });
     G.add(im);
+  } else if (KARTE.waende && KARTE.wandStil === 'glas') {   // 🌊 Glasröhren mit Wasser und Fischen drin
+    const glas = new T.MeshLambertMaterial({ color: '#3ba3ff', emissive: '#0a3050', transparent: true, opacity: 0.45, depthWrite: false });
+    const metall = d3Mat('#3f5468'), leucht = new T.MeshBasicMaterial({ color: '#7dd8ff' });
+    for (const w of KARTE.waende) {
+      const b = w.b * METER, t = w.h * METER, x = (w.x + w.b / 2) * METER, z = (w.y + w.h / 2) * METER;
+      d3Teil(G, new T.BoxGeometry(b, 2.9, t), glas, x, 1.75, z);
+      d3Teil(G, new T.BoxGeometry(b + 0.04, 0.3, t + 0.04), metall, x, 0.15, z);   // Sockel
+      d3Teil(G, new T.BoxGeometry(b + 0.04, 0.12, t + 0.04), metall, x, 3.2, z);   // Deckel
+      d3Teil(G, new T.BoxGeometry(b + 0.06, 0.05, t + 0.06), leucht, x, 0.32, z);
+      for (let k = 0; k < Math.max(1, Math.floor(Math.max(b, t) / 3.5)); k++) {   // 🐟 Fische im Glas
+        const f = new T.Group(); G.add(f);
+        const farbe = d3Mat(FISCH_FARBEN[D3.fische.length % 5]);
+        d3Teil(f, new T.SphereGeometry(0.15, 8, 6), farbe, 0, 0, 0).scale.set(1.7, 1, 0.6);
+        d3Teil(f, new T.ConeGeometry(0.12, 0.22, 4), farbe, -0.3, 0, 0).rotation.z = -Math.PI / 2;
+        D3.fische.push({ f, x0: w.x * METER, z0: w.y * METER, b, t, u: Math.random(), tempo: (0.03 + Math.random() * 0.04) * (Math.random() < 0.5 ? -1 : 1), hoehe: 0.8 + Math.random() * 1.8 });
+      }
+    }
   } else if (KARTE.waende) {
     const wandMat = d3Mat('#4a5262'), deckel = d3Mat('#2b3242'), leucht = new T.MeshBasicMaterial({ color: '#7df9ff' });
     for (const w of KARTE.waende) {
@@ -8241,6 +8490,10 @@ function d3WeltBauen() {
       const t = new T.Group(); t.position.set(x, 0, z); t.scale.setScalar(d.g); G.add(t);
       const st = d3Teil(t, new T.CylinderGeometry(0.1, 0.16, 3.2, 7), d3Mat('#8a6a43'), 0.15, 1.6, 0); st.rotation.z = -0.1;
       for (let k = 0; k < 6; k++) { const bl = d3Teil(t, new T.ConeGeometry(0.35, 1.8, 4), d3Mat('#2f9e44'), 0.32, 3.15, 0); bl.rotation.set(0, k * Math.PI / 3, 1.9); bl.scale.set(1, 1, 0.25); bl.position.x = 0.32 + Math.cos(k * Math.PI / 3) * 0.6; bl.position.z = Math.sin(k * Math.PI / 3) * 0.6; }
+    } else if (d.art === 'seetang') {   // 🌊
+      for (let k = -1; k <= 1; k++) { const h = (1.3 + Math.random() * 0.6) * d.g; const bl = d3Teil(G, new T.BoxGeometry(0.08, h, 0.18), d3Mat('#2e8b57'), x + k * 0.22, h / 2, z); bl.rotation.z = k * 0.15; }
+    } else if (d.art === 'koralle') {   // 🌊
+      for (let k = 0; k < 5; k++) { const h = (0.5 + Math.random() * 0.5) * d.g, w = k * 1.3; const ast = d3Teil(G, new T.CylinderGeometry(0.05, 0.08, h, 6), d3Mat(d.f), x + Math.cos(w) * 0.15, h / 2, z + Math.sin(w) * 0.15); ast.rotation.set(Math.sin(w) * 0.4, 0, Math.cos(w) * 0.4); d3Teil(G, new T.SphereGeometry(0.09, 6, 5), d3Mat(d.f), x + Math.cos(w) * (0.15 + h * 0.38), h * 0.95, z + Math.sin(w) * (0.15 + h * 0.38)); }
     } else if (d.art === 'fass') {   // 🏰
       d3Teil(G, new T.CylinderGeometry(0.4 * d.g, 0.4 * d.g, 1.0 * d.g, 12), d3Mat('#8a5a2b'), x, 0.5 * d.g, z);
       for (const yy of [0.2, 0.8]) d3Teil(G, new T.CylinderGeometry(0.42 * d.g, 0.42 * d.g, 0.08, 12), d3Mat('#3a3a40'), x, yy * d.g, z);
@@ -8281,11 +8534,11 @@ function d3WeltBauen() {
   // Gatter (geht auf bei Sabotage!) – im Raumschiff: die Luftschleuse mit zwei Schiebetüren
   const Tt = KARTE.gatter, [tx, , tz] = d3Pos(Tt.x, Tt.y), gh = d3Mat('#6e4b2a'), gl = d3Mat('#a0703c');
   D3.schleuse = null;
-  if (KARTE.weltall) {
+  if (station()) {
     const rahmen = d3Mat('#2b3242');
     for (const s of [-1, 1]) d3Teil(G, new T.BoxGeometry(0.4, 3.0, 0.5), rahmen, tx + s * 2.1, 1.5, tz);
     d3Teil(G, new T.BoxGeometry(4.6, 0.4, 0.5), rahmen, tx, 3.0, tz);
-    const all = d3Teil(G, new T.PlaneGeometry(3.8, 2.8), new T.MeshBasicMaterial({ color: '#05060f' }), tx, 1.4, tz - 0.05);   // Dahinter: das All!
+    const all = d3Teil(G, new T.PlaneGeometry(3.8, 2.8), new T.MeshBasicMaterial({ color: KARTE.tiefsee ? '#0a4a7a' : '#05060f' }), tx, 1.4, tz - 0.05);   // Dahinter: das All! (🌊 bzw. das Meer)
     all.rotation.y = 0;
     const tuer = d3Mat('#9aa4b5'), streifen = d3Mat('#f1c40f');
     const links = new T.Group(), rechts = new T.Group(); links.position.set(tx - 0.95, 0, tz); rechts.position.set(tx + 0.95, 0, tz); G.add(links, rechts);
@@ -8301,9 +8554,9 @@ function d3WeltBauen() {
   for (const y of [0.55, 1.25]) d3Teil(tor, new T.BoxGeometry(2.0, 0.14, 0.1), gl, 1.0, y, 0);
   const schraeg = d3Teil(tor, new T.BoxGeometry(2.2, 0.12, 0.08), gl, 1.0, 0.9, 0); schraeg.rotation.z = 0.33;
   }
-  D3.torSchild = d3Schild('🚪 Gatter', '#ffffff', 2.4); D3.torSchild.position.set(tx, KARTE.weltall ? 3.9 : 2.4, tz); G.add(D3.torSchild);
+  D3.torSchild = d3Schild('🚪 Gatter', '#ffffff', 2.4); D3.torSchild.position.set(tx, station() ? 3.9 : 2.4, tz); G.add(D3.torSchild);
   // Gruben: ein paar Steine drumherum (im Raumschiff nicht – da sind es Schächte)
-  if (!KARTE.weltall) for (const gr of KARTE.gruben) { const [x, , z] = d3Pos(gr.x, gr.y); for (const [dx, dz, r] of [[-1.0, 0.2, 0.18], [0.95, -0.15, 0.15], [0.3, 0.6, 0.12]]) d3Teil(G, new T.DodecahedronGeometry(r, 0), d3Mat('#8a8a8a'), x + dx, r * 0.5, z + dz); }
+  if (!station()) for (const gr of KARTE.gruben) { const [x, , z] = d3Pos(gr.x, gr.y); for (const [dx, dz, r] of [[-1.0, 0.2, 0.18], [0.95, -0.15, 0.15], [0.3, 0.6, 0.12]]) d3Teil(G, new T.DodecahedronGeometry(r, 0), d3Mat('#8a8a8a'), x + dx, r * 0.5, z + dz); }
   if (KARTE.rand === 'lava') for (const gr of KARTE.gruben) {   // 🕳️ Höhlen: ein Felsbrocken hinter dem Loch
     const [x, , z] = d3Pos(gr.x, gr.y);
     const fels = d3Teil(G, new T.DodecahedronGeometry(1.0, 0), d3Mat('#4e403b'), x, 0.35, z - 1.1); fels.scale.set(1.3, 0.8, 0.6);
@@ -8315,6 +8568,11 @@ function d3WeltBauen() {
     const p = []; for (let k = 0; k < 500; k++) p.push((Math.random() - 0.5) * 30, Math.random() * 10, (Math.random() - 0.5) * 30);
     const sg2 = new T.BufferGeometry(); sg2.setAttribute('position', new T.Float32BufferAttribute(p, 3));
     D3.schnee = new T.Points(sg2, new T.PointsMaterial({ color: '#ff9a3a', size: 0.05 })); D3.schnee.funken = true; G.add(D3.schnee);
+  }
+  if (KARTE.tiefsee) {   // 🫧 Kleine Luftblasen steigen auf
+    const p = []; for (let k = 0; k < 400; k++) p.push((Math.random() - 0.5) * 30, Math.random() * 10, (Math.random() - 0.5) * 30);
+    const sg2 = new T.BufferGeometry(); sg2.setAttribute('position', new T.Float32BufferAttribute(p, 3));
+    D3.schnee = new T.Points(sg2, new T.PointsMaterial({ color: '#cfefff', size: 0.06, transparent: true, opacity: 0.7 })); D3.schnee.funken = true; G.add(D3.schnee);
   }
   if (KARTE.schnee) {
     const p = []; for (let k = 0; k < 900; k++) p.push((Math.random() - 0.5) * 30, Math.random() * 10, (Math.random() - 0.5) * 30);
@@ -8467,7 +8725,7 @@ function d3Ort(o) {
       for (let k = 0; k < 8; k++) d3Teil(g, new T.SphereGeometry(0.08, 8, 6), new T.MeshBasicMaterial({ color: knoepfe[k % 4] }), -1.6 + k * 0.45, 1.02, 0.6);
       d3Teil(g, new T.TorusGeometry(0.3, 0.05, 6, 16), d3Mat('#dddddd'), 0, 1.3, 0.9);   // Steuerrad
       d3Teil(g, new T.BoxGeometry(4.4, 2.6, 0.2), d3Mat('#9aa4b5'), 0, 1.9, -0.3);
-      d3Teil(g, new T.PlaneGeometry(3.8, 1.6), new T.MeshBasicMaterial({ color: '#05060f' }), 0, 2.2, -0.19);   // Großes Fenster ins All
+      d3Teil(g, new T.PlaneGeometry(3.8, 1.6), new T.MeshBasicMaterial({ color: KARTE.tiefsee ? '#0a4a7a' : '#05060f' }), 0, 2.2, -0.19);   // Großes Fenster ins All (🌊 ins Meer)
       for (let k = 0; k < 12; k++) d3Teil(g, new T.PlaneGeometry(0.04, 0.04), new T.MeshBasicMaterial({ color: '#ffffff' }), -1.8 + Math.random() * 3.6, 1.5 + Math.random() * 1.4, -0.18);
       hoehe = 3.4; break;
     }
@@ -8517,6 +8775,39 @@ function d3Ort(o) {
       }
       const licht = new T.PointLight('#ff6a2a', 2.5, 5, 1); licht.position.set(0, 0.6, 0.6); g.add(licht);
       hoehe = 1.8; break;
+    }
+    // ===== 🌊 Tiefsee-Orte =====
+    case 'aquarium': {
+      d3Teil(g, new T.BoxGeometry(4.4, 0.9, 1.6), d3Mat('#3f5468'), 0, 0.45, 0);
+      d3Teil(g, new T.BoxGeometry(4.2, 0.25, 1.4), d3Mat('#d9c9a3'), 0, 1.02, 0);   // Sand
+      d3Teil(g, new T.BoxGeometry(4.2, 2.6, 1.4), new T.MeshLambertMaterial({ color: '#3ba3ff', emissive: '#0a2a44', transparent: true, opacity: 0.5, depthWrite: false }), 0, 2.2, 0);
+      for (let k = 0; k < 5; k++) {   // Fische schwimmen im Kreis
+        const kreis = new T.Group(); kreis.position.set(0, 1.5 + k * 0.38, 0); kreis.scale.set(1, 1, 0.35); g.add(kreis);
+        const fm = d3Mat(FISCH_FARBEN[k]);
+        d3Teil(kreis, new T.SphereGeometry(0.17, 8, 6), fm, 1.1 + k * 0.15, 0, 0).scale.set(0.6, 1, 1.7);
+        D3.drehen.push({ obj: kreis, achse: 'y', tempo: (0.5 + k * 0.15) * (k % 2 ? 1 : -1) });
+      }
+      hoehe = 3.8; break;
+    }
+    case 'muscheln': {
+      const fels = d3Teil(g, new T.DodecahedronGeometry(1.6, 0), d3Mat('#5c6670'), 0, 0.3, 0); fels.scale.set(1.5, 0.45, 1);
+      for (let k = 0; k < 4; k++) {
+        const mx = -1.4 + k * 0.95, mz = 0.9 + (k % 2) * 0.2;
+        d3Teil(g, new T.SphereGeometry(0.32, 10, 6, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), d3Mat('#e8c9d8', { side: T.DoubleSide }), mx, 0.8, mz);
+        d3Teil(g, new T.SphereGeometry(0.32, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), d3Mat('#ffc6d9', { side: T.DoubleSide }), mx, 0.8, mz).rotation.x = -0.6;
+        d3Teil(g, new T.SphereGeometry(0.08, 8, 6), d3Mat('#ffffff'), mx, 0.8, mz + 0.05);   // Perle
+      }
+      hoehe = 2.2; break;
+    }
+    case 'sauerstoff': {
+      for (let k = 0; k < 3; k++) {
+        const fx = -1.3 + k * 1.3, fm = d3Mat(k === 1 ? '#3fb37f' : '#4a90d9');
+        d3Teil(g, new T.CylinderGeometry(0.5, 0.5, 2.6, 16), fm, fx, 1.3, 0);
+        d3Teil(g, new T.SphereGeometry(0.5, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2), fm, fx, 2.6, 0);
+        d3Teil(g, new T.CylinderGeometry(0.15, 0.15, 0.4, 10), d3Mat('#9aa4b5'), fx, 3.2, 0);
+      }
+      d3Teil(g, new T.CylinderGeometry(0.35, 0.35, 0.08, 20), d3Mat('#ffffff'), 2.1, 2.0, 0.3).rotation.x = Math.PI / 2;   // Anzeige
+      hoehe = 3.7; break;
     }
     case 'thron': {   // 🏰
       const gold = d3Mat('#f1c40f');
@@ -8721,7 +9012,7 @@ function d3Zeichnen() {
   D3.kam.rotation.set(D3.pitch, D3.yaw, 0);
   // Nebel = wie weit du siehst (Nacht, Nebel-Sabotage, Wolf sieht weiter, Geister sehen alles)
   const nebel = sabotage && sabotage.art === 'nebel', weit = sicht * METER;
-  D3.szene.fog.color.set(nebel ? '#5a5f6e' : '#141a3a'); D3.szene.background.copy(D3.szene.fog.color);
+  D3.szene.fog.color.set(nebel ? (KARTE.tiefsee ? '#1c1430' : '#5a5f6e') : (KARTE.tiefsee ? '#06314f' : '#141a3a'));   // 🌊 Unter Wasser ist alles blau (und die Tinte dunkel-lila) D3.szene.background.copy(D3.szene.fog.color);
   D3.szene.fog.near = weit * 0.45; D3.szene.fog.far = weit * 1.35;
   // 🔦 Werwolf-Jagd: Die Welt wird dunkel, du hast eine Taschenlampe
   const lampe = !!(lampenModus() && spieler.lebt && zustand === 'spiel');
@@ -8749,6 +9040,11 @@ function d3Zeichnen() {
   if (D3.torSchild.userData.text !== torText) { D3.torSchild.userData.text = torText; D3.torSchild.userData.malen(torText, offen ? '#ff6b6b' : '#ffffff'); }
   for (const d of D3.drehen) d.obj.rotation[d.achse] += d.tempo / 60;
   D3.orte.forEach((o, i) => { o.ausrufe.visible = spieler.aufgaben.includes(i) && (spieler.lebt || !jagdZ); o.ausrufe.position.y = 2.3 + Math.sin(zeit * 4) * 0.12; });
+  for (const fi of D3.fische || []) {   // 🐟 Fische in den Glasröhren schwimmen hin und her
+    const u = ((fi.u + zeit * fi.tempo) % 1 + 1) % 1, y = fi.hoehe + Math.sin(zeit * 1.7 + fi.u * 20) * 0.1;
+    if (fi.b >= fi.t) { fi.f.position.set(fi.x0 + 0.25 + u * (fi.b - 0.5), y, fi.z0 + fi.t / 2); fi.f.rotation.y = fi.tempo > 0 ? 0 : Math.PI; }
+    else { fi.f.position.set(fi.x0 + fi.b / 2, y, fi.z0 + 0.25 + u * (fi.t - 0.5)); fi.f.rotation.y = fi.tempo > 0 ? -Math.PI / 2 : Math.PI / 2; }
+  }
   if (D3.schnee) { const p = D3.schnee.geometry.attributes.position, hoch = D3.schnee.funken; for (let k = 1; k < p.array.length; k += 3) { p.array[k] += hoch ? 0.012 : -0.02; if (p.array[k] < 0) p.array[k] = 10; if (p.array[k] > 10) p.array[k] = 0; } p.needsUpdate = true; D3.schnee.position.set(spieler.x * METER, 0, spieler.y * METER); }
   for (const s of schafe) d3SchafZeigen(s);
   for (const k of kopien) d3SchafZeigen(k);   // 👥
