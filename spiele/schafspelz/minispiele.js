@@ -583,6 +583,141 @@ const MINI = {
     },
   },
 
+  // ============ 🌊 TIEFSEE-STATION ============
+  perlen: {   // 🐚 Muschelbank
+    anleitung: 'Klick auf die Muscheln, wenn sie OFFEN sind – hol 7 Perlen! 🤍',
+    neu(m) { m.muscheln = [0, 1, 2, 3, 4, 5].map(i => ({ x: PX + 130 + (i % 3) * 170, y: PY + 210 + Math.floor(i / 3) * 140, t: mz(0, 6), tempo: mz(0.9, 1.4), perle: true, wieder: 0 })); m.perlen = 0; m.flug = []; },
+    auf(mu) { return begrenzt((Math.sin(mu.t * mu.tempo * 2) + 0.1) / 0.5, 0, 1); },   // 0 = zu, 1 = ganz offen
+    druck(m, p) {
+      const mu = m.muscheln.find(mu => Math.hypot(p.x - mu.x, p.y - mu.y) < 60);
+      if (!mu) return;
+      if (MINI.perlen.auf(mu) < 0.5) { miniFehler(m, 'Zu! Warte, bis sie aufgeht! 🐚'); ton(180, 0, 0.12, 'square', 0.06, 120); return; }
+      if (!mu.perle) { miniFehler(m, 'Die ist leer – nimm eine andere!'); return; }
+      mu.perle = false; mu.wieder = 4; m.perlen++;
+      m.flug.push({ x: mu.x, y: mu.y, t: 0 });
+      sound.plopp(); ton(1200, 0.05, 0.1, 'sine', 0.06, 1700);
+      if (m.perlen >= 7) miniGeschafft();
+    },
+    update(m, dt) {
+      for (const mu of m.muscheln) { mu.t += dt; if (!mu.perle && (mu.wieder -= dt) <= 0) mu.perle = true; }
+      for (const f of m.flug) f.t += dt;
+      m.flug = m.flug.filter(f => f.t < 0.8);
+    },
+    zeichne(m) {
+      miniHintergrund('#1d6fa5');
+      ctx.fillStyle = '#d9c9a3'; rundesRechteck(PX + 24, MU - 70, PB - 48, 48, 14); ctx.fill();   // Sand
+      ctx.fillStyle = 'rgba(220,245,255,0.5)'; for (let i = 0; i < 8; i++) { const p = (zeit * 0.4 + i * 0.13) % 1; ellipse(PX + 60 + i * 65, MU - 70 - p * 280, 4, 4); ctx.fill(); }
+      for (const mu of m.muscheln) {
+        const a = MINI.perlen.auf(mu);
+        ctx.fillStyle = '#c9a6b8'; ctx.beginPath(); ctx.ellipse(mu.x, mu.y, 52, 26, 0, 0, Math.PI); ctx.fill();   // Unterschale
+        ctx.fillStyle = '#7a3b5a'; ctx.beginPath(); ctx.ellipse(mu.x, mu.y, 44, 14 * a + 1, 0, 0, Math.PI); ctx.fill();   // Innen
+        if (mu.perle && a > 0.15) { ctx.fillStyle = '#ffffff'; ellipse(mu.x, mu.y + 6, 12, 12); ctx.fill(); ctx.fillStyle = 'rgba(200,220,255,0.8)'; ellipse(mu.x - 4, mu.y + 2, 4, 3); ctx.fill(); }
+        ctx.save(); ctx.translate(mu.x - 52, mu.y); ctx.rotate(-a * 0.75);   // Deckel klappt auf
+        ctx.fillStyle = '#ffc6d9'; ctx.beginPath(); ctx.ellipse(52, 0, 52, 30, 0, Math.PI, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = 'rgba(160,80,120,0.5)'; ctx.lineWidth = 2; for (let k = -2; k <= 2; k++) { ctx.beginPath(); ctx.moveTo(52, 0); ctx.lineTo(52 + k * 20, -26 + Math.abs(k) * 4); ctx.stroke(); }
+        ctx.restore();
+      }
+      for (const f of m.flug) { ctx.fillStyle = '#ffffff'; ellipse(f.x + (MX + 220 - f.x) * f.t / 0.8, f.y + (PY + 120 - f.y) * f.t / 0.8, 10, 10); ctx.fill(); }   // Perle fliegt ins Körbchen
+      text('🧺', MX + 220, PY + 128, 34, '#fff', 'center', false);
+      miniInfo(m, `Perlen: ${m.perlen} / 7 🤍`);
+    },
+  },
+
+  uboot: {   // 🚤 Kommandobrücke
+    anleitung: 'Steuer das Mini-U-Boot mit der Maus (oder ↑ ↓) durch die Felsen zum Dock! 🚤',
+    neu(m) { m.y = (MO + MU) / 2; m.zielY = m.y; m.weg = 0; m.saeulen = [0, 1, 2].map(i => ({ x: PX + 330 + i * 190, luecke: mz(MO + 95, MU - 95) })); m.dock = PX + 330 + 3 * 190; m.bonk = 0; },
+    bewegt(m, p) { m.zielY = begrenzt(p.y, MO + 25, MU - 40); },
+    druck(m, p) { m.zielY = begrenzt(p.y, MO + 25, MU - 40); },
+    taste(m, k) { if (k === 'arrowup' || k === 'w') m.zielY = Math.max(MO + 25, m.zielY - 45); if (k === 'arrowdown' || k === 's') m.zielY = Math.min(MU - 40, m.zielY + 45); },
+    update(m, dt) {
+      if (m.fertig) return;
+      m.bonk = Math.max(0, m.bonk - dt);
+      m.y += begrenzt(m.zielY - m.y, -260 * dt, 260 * dt);
+      if (m.bonk > 0.6) return;   // Kurz benommen nach dem BONK
+      m.weg += 85 * dt;
+      const ux = PX + 100;
+      for (const s of m.saeulen) {
+        const sx = s.x - m.weg;
+        if (Math.abs(sx - ux) < 50 && Math.abs(m.y - s.luecke) > 52) {   // BONK!
+          miniFehler(m, 'BONK! Gegen den Felsen! 🪨'); m.bonk = 1; m.weg = Math.max(0, m.weg - 130);
+        }
+      }
+      if (m.dock - m.weg <= ux + 45) { ton(660, 0, 0.12, 'sine', 0.06, 990); miniGeschafft(); }
+    },
+    zeichne(m) {
+      miniHintergrund('#0d3e66');
+      ctx.save(); ctx.beginPath(); ctx.rect(PX + 24, MO - 8, PB - 48, MU - MO - 14); ctx.clip();
+      ctx.fillStyle = 'rgba(160,220,255,0.06)'; for (let i = 0; i < 4; i++) { const x = PX + 80 + i * 150; ctx.beginPath(); ctx.moveTo(x, MO - 8); ctx.lineTo(x + 40, MO - 8); ctx.lineTo(x + 110, MU); ctx.lineTo(x + 30, MU); ctx.fill(); }
+      ctx.fillStyle = '#c2b28a'; ctx.fillRect(PX + 24, MU - 36, PB - 48, 20);   // Sand
+      for (const s of m.saeulen) {   // Felsen oben und unten, dazwischen die Lücke
+        const sx = s.x - m.weg;
+        ctx.fillStyle = '#5c6670';
+        ctx.fillRect(sx - 22, MO - 8, 44, s.luecke - 70 - (MO - 8)); ctx.fillRect(sx - 22, s.luecke + 70, 44, MU - (s.luecke + 70));
+        ctx.fillStyle = '#6f7a85'; ellipse(sx, s.luecke - 70, 26, 10); ctx.fill(); ellipse(sx, s.luecke + 70, 26, 10); ctx.fill();
+        ctx.strokeStyle = '#2e8b57'; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(sx + 10, s.luecke + 72); ctx.quadraticCurveTo(sx + 20 + Math.sin(zeit * 2) * 6, s.luecke + 50, sx + 8, s.luecke + 36); ctx.stroke();   // Seetang
+      }
+      const dx = m.dock - m.weg;   // Das Dock an der Station
+      ctx.fillStyle = '#3f5468'; ctx.fillRect(dx, MO - 8, 140, MU - MO);
+      ctx.fillStyle = '#16384f'; ctx.fillRect(dx - 6, (MO + MU) / 2 - 80, 30, 160);
+      ctx.fillStyle = Math.floor(zeit * 3) % 2 ? '#4ade80' : '#1f7a45'; ellipse(dx + 40, (MO + MU) / 2 - 100, 9, 9); ctx.fill();
+      text('DOCK', dx + 70, (MO + MU) / 2 + 6, 18, '#fff', 'center', false);
+      ctx.restore();
+      // Das Mini-U-Boot
+      const ux = PX + 100, uy = m.y, wack = m.bonk > 0 ? Math.sin(zeit * 40) * 4 : 0;
+      ctx.fillStyle = '#ffd166'; ellipse(ux + wack, uy, 40, 20); ctx.fill();
+      ctx.fillRect(ux - 8 + wack, uy - 32, 18, 16);   // Turm
+      ctx.fillStyle = '#9aa4b5'; ellipse(ux + 14 + wack, uy - 2, 9, 9); ctx.fill();
+      ctx.fillStyle = '#7df9ff'; ellipse(ux + 14 + wack, uy - 2, 6, 6); ctx.fill();   // Bullauge
+      ctx.fillStyle = '#c08a1e'; ctx.fillRect(ux - 48 + wack, uy - 8 + Math.sin(zeit * 20) * 5, 8, 6);   // Propeller
+      ctx.fillStyle = 'rgba(220,245,255,0.6)'; for (let i = 0; i < 4; i++) { const p = (zeit * 1.5 + i / 4) % 1; ellipse(ux - 55 - p * 50, uy - p * 20, 3, 3); ctx.fill(); }
+      if (m.bonk > 0.5) text('💫', ux, uy - 50, 24, '#fff', 'center', false);
+      miniInfo(m, `Noch ${Math.max(0, Math.ceil((m.dock - m.weg - ux) / 40))} m bis zum Dock`);
+    },
+  },
+
+  sauerstoff: {   // 🫧 Sauerstoffraum
+    anleitung: 'Halt die Maus gedrückt zum Pumpen! Bleib 3 Sekunden im GRÜNEN Bereich! 🫧',
+    neu(m) { m.druck = 0.1; m.gut = 0; m.pumpt = false; m.hub = 0; },
+    druck(m) { m.pumpt = true; },
+    los(m) { m.pumpt = false; },
+    taste(m, k) { if (k === ' ' || k === 'e') m.druck = Math.min(1, m.druck + 0.06); },
+    gruen(m) { const mitte = 0.68 + Math.sin(zeit * 0.7) * 0.06; return [mitte - 0.09, mitte + 0.09]; },   // Der grüne Bereich wandert langsam!
+    update(m, dt) {
+      if (m.fertig) return;
+      m.druck += (m.pumpt ? 0.42 : -0.24) * dt;
+      if (m.pumpt) m.hub += dt * 9;
+      m.druck = Math.max(0, m.druck);
+      if (m.druck > 0.97) { m.druck = 0.55; m.gut = Math.max(0, m.gut - 1); miniFehler(m, 'PSSSCHT! Zu viel Druck! 💨'); }
+      const [a, b] = MINI.sauerstoff.gruen(m);
+      if (m.druck > a && m.druck < b) { m.gut += dt; if (Math.random() < dt * 4) ton(500 + m.gut * 200, 0, 0.05, 'sine', 0.03); }
+      else m.gut = Math.max(0, m.gut - dt * 0.5);
+      if (m.gut >= 3) miniGeschafft();
+    },
+    zeichne(m) {
+      miniHintergrund('#16384f');
+      const cx = MX - 60, cy = PY + 330, R = 150, w = v => Math.PI + v * Math.PI;
+      ctx.fillStyle = '#e8eef5'; ctx.beginPath(); ctx.arc(cx, cy, R + 14, Math.PI, 0); ctx.fill();   // Anzeige
+      ctx.lineWidth = 24;
+      ctx.strokeStyle = '#ff6b6b'; ctx.beginPath(); ctx.arc(cx, cy, R - 12, w(0.85), w(1)); ctx.stroke();
+      const [a, b] = MINI.sauerstoff.gruen(m);
+      ctx.strokeStyle = '#4ade80'; ctx.beginPath(); ctx.arc(cx, cy, R - 12, w(a), w(b)); ctx.stroke();
+      ctx.strokeStyle = '#1b1f3a'; ctx.lineWidth = 6; ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx + Math.cos(w(Math.min(1, m.druck))) * (R - 10), cy + Math.sin(w(Math.min(1, m.druck))) * (R - 10)); ctx.stroke();   // Zeiger
+      ctx.fillStyle = '#1b1f3a'; ellipse(cx, cy, 12, 12); ctx.fill();
+      text('O₂', cx, cy - 50, 26, '#1b1f3a', 'center', false);
+      // Die Pumpe rechts
+      const px = MX + 190, hub = m.pumpt ? Math.abs(Math.sin(m.hub)) * 50 : 0;
+      ctx.fillStyle = '#4a90d9'; rundesRechteck(px - 35, PY + 230, 70, 170, 14); ctx.fill();
+      ctx.fillStyle = '#9aa4b5'; ctx.fillRect(px - 5, PY + 160 + hub, 10, 75);
+      ctx.fillStyle = '#ffd166'; rundesRechteck(px - 45, PY + 150 + hub, 90, 18, 8); ctx.fill();   // Griff
+      text(m.pumpt ? 'PUMP!' : 'drück!', px, PY + 320, 16, '#fff', 'center', false);
+      if (m.pumpt) { ctx.fillStyle = 'rgba(220,245,255,0.7)'; for (let i = 0; i < 5; i++) { const p = (zeit * 1.6 + i / 5) % 1; ellipse(px - 20 + i * 10, PY + 225 - p * 60, 3 + p * 3, 3 + p * 3); ctx.fill(); } }
+      // Wie lange schon im Grünen?
+      ctx.fillStyle = 'rgba(0,0,0,0.35)'; rundesRechteck(MX - 200, MU - 60, 400, 18, 9); ctx.fill();
+      ctx.fillStyle = '#4ade80'; rundesRechteck(MX - 200, MU - 60, 400 * Math.min(1, m.gut / 3), 18, 9); ctx.fill();
+      miniInfo(m, m.gut > 0.05 ? `Gut so! Noch ${Math.max(0, 3 - m.gut).toFixed(1)} s halten` : 'Pump bis zum grünen Bereich!');
+    },
+  },
+
   // ============ 🏰 SCHAFSBURG ============
   schmieden: {   // 🔨 Schmiede
     anleitung: 'Klick, wenn der Zeiger im GRÜNEN Feld ist! 4 gute Schläge 🔨',

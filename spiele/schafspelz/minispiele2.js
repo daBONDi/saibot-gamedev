@@ -577,7 +577,7 @@ Object.assign(MINI, {
     los(m) { m.greift = false; },
     update(m, dt) { if (!m.greift && m.zu < 1) m.zu = Math.max(0.1, m.zu - dt * 0.35); },   // Der Wind drückt es wieder auf!
     zeichne(m) {
-      const all = KARTE.weltall;
+      const all = station();   // 🚀🌊
       miniHintergrund(all ? '#1b2350' : '#8fc46a');
       if (!all) { ctx.strokeStyle = 'rgba(255,255,255,0.5)'; ctx.lineWidth = 2; for (let i = 0; i < 5; i++) { const x = PX + 60 + ((zeit * 120 + i * 110) % (PB - 120)); ctx.beginPath(); ctx.moveTo(x, PY + 120 + i * 60); ctx.lineTo(x - 40, PY + 120 + i * 60); ctx.stroke(); } }   // Wind
       ctx.fillStyle = all ? '#7c8798' : '#6b4f3a';
