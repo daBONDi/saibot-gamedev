@@ -5472,7 +5472,7 @@ function anhaengerLaden(liste) {
 }
 function neuesSpiel() {
   if (!confirm('Wirklich ein neues Spiel anfangen? Dein Bauernhof wird dann gelöscht!')) return;
-  try { localStorage.removeItem(SPEICHER_NAME); localStorage.removeItem(AUFTRAG_SPEICHER); } catch (e) { /* egal */ }
+  try { localStorage.removeItem(SPEICHER_NAME); localStorage.removeItem(AUFTRAG_SPEICHER); localStorage.removeItem(ZUG_SPEICHER); localStorage.setItem(FEST_SPEICHER, JSON.stringify({ fest: null, pokale })); } catch (e) { /* egal */ }   // Die Pokale behältst du!
   location.reload();
 }
 
