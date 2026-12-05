@@ -7948,7 +7948,7 @@ const D3_URL = 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js
 const METER = 1 / 40;                 // 40 Pixel = 1 Meter
 const D3_AUGEN = 0.95;             // So hoch sind deine Augen (in Metern)
 const D3_AUGEN_GEIST = 2.4;        // ... als Geist schwebst du höher
-const D3_AUGEN_SCHACHT = 1.5;      // 🧗 ... im Lüftungsschacht an der Wand (Raumschiff) bist du oben hinterm Gitter
+const D3_AUGEN_SCHACHT = 1.15;     // 🧗 ... im Lüftungsschacht an der Wand (Raumschiff) bist du oben hinterm Gitter (unter dem Leuchtstreifen!)
 const D3_AUGEN_TUER = 1.3;         // 🏰 ... hinter der Geheimtür in der Burgmauer
 const D3_AUGEN_GRUBE = 0.3;        // ... in der Grube guckst du nur knapp raus
 const D3_MAUS = 0.0026;            // Wie schnell du dich mit der Maus umschaust
@@ -8145,11 +8145,18 @@ function d3WeltBauen() {
     if (!gr.wand) continue;
     const s = gr.wand === 'oben' ? -1 : 1, burg = KARTE.wandStil === 'burg';
     const [x, , z] = d3Pos(gr.x, gr.y + s * 28);
-    const b = burg ? 1.1 : 1.6, h = burg ? 2.1 : 0.9, y = burg ? h / 2 : 1.5;   // (Höher an der Wand – Raumschiff: Gitter auf Brusthöhe, Burg: große Geheimtür)
-    if (!burg) d3Teil(G, new T.BoxGeometry(b + 0.2, h + 0.2, 0.04), d3Mat('#9aa4b5'), x, y, z - s * 0.02);
-    d3Teil(G, new T.BoxGeometry(b, h, 0.05), new T.MeshLambertMaterial({ color: burg ? '#1a1410' : '#0b0e16', transparent: true, opacity: 0.7, depthWrite: false }), x, y, z - s * 0.04);   // (Halb durchsichtig: Von innen guckst du durchs Gitter raus!)
-    for (let k = -2; k <= 2; k++) d3Teil(G, burg ? new T.BoxGeometry(0.06, h, 0.06) : new T.BoxGeometry(b, 0.06, 0.06), d3Mat('#6b7484'), burg ? x + k * 0.2 : x, burg ? y : y + k * 0.16, z - s * 0.06);
-    if (burg) d3Teil(G, new T.BoxGeometry(b, 0.07, 0.07), d3Mat('#6b7484'), x, h * 0.6, z - s * 0.07);   // Querstange
+    const b = burg ? 1.1 : 1.6, h = burg ? 2.1 : 0.8, y = burg ? h / 2 : D3_AUGEN_SCHACHT;   // (Raumschiff: Gitter auf Brusthöhe – unter dem Leuchtstreifen bei 1,6 m; Burg: große Geheimtür)
+    const gitter = d3Mat('#6b7484');
+    if (!burg) for (const [bx, by, bb, bh] of [[0, h / 2 + 0.05, b + 0.2, 0.1], [0, -h / 2 - 0.05, b + 0.2, 0.1], [-b / 2 - 0.05, 0, 0.1, h], [b / 2 + 0.05, 0, 0.1, h]]) d3Teil(G, new T.BoxGeometry(bb, bh, 0.04), d3Mat('#9aa4b5'), x + bx, y + by, z - s * 0.02);   // Rahmen (nur der Rand – sonst sieht man von innen nichts!)
+    d3Teil(G, new T.BoxGeometry(b, h, 0.02), new T.MeshLambertMaterial({ color: burg ? '#1a1410' : '#0b0e16', transparent: true, opacity: 0.55, depthWrite: false }), x, y, z - s * 0.04);   // (Halb durchsichtig: Von innen guckst du durchs Gitter raus!)
+    for (let k = -2; k <= 2; k++) d3Teil(G, burg ? new T.BoxGeometry(0.06, h, 0.06) : new T.BoxGeometry(b, 0.05, 0.06), gitter, burg ? x + k * 0.2 : x, burg ? y : y + k * 0.15, z - s * 0.06);
+    if (burg) d3Teil(G, new T.BoxGeometry(b, 0.07, 0.07), gitter, x, h * 0.6, z - s * 0.07);   // Querstange
+    // 🧗 Der Schacht-Tunnel in der Wand (da sitzt du drin – seine Decke verdeckt Wand-Deckel & Leuchtstreifen)
+    const tief = 0.7, tz = z + s * tief / 2, innen = new T.MeshLambertMaterial({ color: burg ? '#3a332c' : '#2b3242', side: T.DoubleSide });
+    const oben = d3Teil(G, new T.PlaneGeometry(b, tief), innen, x, y + h / 2, tz); oben.rotation.x = Math.PI / 2;
+    const unten = d3Teil(G, new T.PlaneGeometry(b, tief), innen, x, y - h / 2 + 0.005, tz); unten.rotation.x = Math.PI / 2;
+    for (const sx of [-1, 1]) { const w = d3Teil(G, new T.PlaneGeometry(tief, h), innen, x + sx * b / 2, y, tz); w.rotation.y = Math.PI / 2; }
+    d3Teil(G, new T.PlaneGeometry(b, h), innen, x, y, z + s * tief);   // Rückwand
   }
   // Bäume
   for (const d of deko) {
@@ -8631,7 +8638,7 @@ function d3Zeichnen() {
     : wandR ? (KARTE.wandStil === 'burg' ? D3_AUGEN_TUER : D3_AUGEN_SCHACHT)
     : spieler.inGrube != null ? D3_AUGEN_GRUBE : D3_AUGEN;
   D3.augen = D3.augen == null ? augenZiel : D3.augen + (augenZiel - D3.augen) * 0.15;   // 🕳️ Weich runter in die Grube (und wieder rauf)
-  D3.wandVersatz = (D3.wandVersatz || 0) + (wandR * 40 - (D3.wandVersatz || 0)) * 0.15;   // 40 Pixel = 1 m in die Wand rein
+  D3.wandVersatz = (D3.wandVersatz || 0) + (wandR * 38 - (D3.wandVersatz || 0)) * 0.15;   // 28 Pixel bis zur Wand + 10 Pixel (¼ m) in den Schacht-Tunnel
   if (wandG !== D3.letzterSchacht) {   // Gerade reingeklettert (oder gewechselt): Blick nach draußen
     if (wandR) D3.yaw = wandR < 0 ? Math.PI : 0;
     D3.letzterSchacht = wandG;
