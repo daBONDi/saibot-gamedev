@@ -2120,7 +2120,7 @@ function alleAktionen() {
   if (spieler.inGrube != null) return L;
   if (jagdZ) { aktionDazu(L, 'benutzen', jagdAktion(springeInGrube), '🔧'); return L; }
   if (sabotage && !spielerIstWolf && dist(spieler, sabotagePunkt()) < 60) {
-    aktionDazu(L, 'benutzen', { text: reparierText(), tun: () => repariert(spieler) }, '🛠️');
+    aktionDazu(L, 'benutzen', { text: reparierText(), tun: () => { miniSpiel = sabotageMiniSpiel(); klickZiel = null; } }, '🛠️');   // 🎮
   }
   if (spielerIstWolf && spieler.cooldown <= 0) {
     const opfer = schafe.find(s => s.lebt && !s.istSpieler && !s.istWolf && s.inGrube == null && dist(s, spieler) < 50 && snsDarfFressen(spieler, s));
@@ -5348,6 +5348,14 @@ function neuesMiniSpiel(ortNr) {
   return m;
 }
 
+// 🛠️ Sabotage reparieren = auch ein Mini-Spiel! (Spiele in minispiele2.js)
+function sabotageMiniSpiel() {
+  const art = sabotage.art;
+  const m = { ortNr: -1, art: 'sab_' + art, sabotage: art, titel: SAB_TITEL[art], fertig: false, fertigT: 0, halten: false, text: '', textT: 0 };
+  MINI[m.art].neu(m);
+  return m;
+}
+
 function miniGeschafft() {
   if (miniSpiel.fertig) return;
   miniSpiel.fertig = true;
@@ -5451,9 +5459,16 @@ function miniUpdate(dt) {
   const m = miniSpiel;
   if (m.fertig) {
     m.fertigT += dt;
-    if (m.fertigT > 0.9) aufgabeErledigt(m.ortNr);
+    if (m.fertigT > 0.9) {
+      if (!m.sabotage) aufgabeErledigt(m.ortNr);
+      else {   // 🛠️ Sabotage repariert!
+        miniSpiel = null;
+        if (sabotage && sabotage.art === m.sabotage) { if (mp.rolle === 'gast') mpSende({ t: 'reparieren' }); else repariert(spieler); }
+      }
+    }
     return;
   }
+  if (m.sabotage && (!sabotage || sabotage.art !== m.sabotage)) { miniSpiel = null; return; }   // (Hat schon jemand anders repariert)
   if (MINI[m.art]) { if (m.textT > 0) m.textT -= dt; MINI[m.art].update?.(m, dt); return; }   // 🎮
   if (m.art === 'eimer' && m.halten) {
     m.wasser += dt * 0.4;
@@ -5479,7 +5494,7 @@ function zeichneMiniSpiel() {
   rundesRechteck(PX, PY, PB, PH, 20); ctx.fill();
   ctx.strokeStyle = '#ffd166'; ctx.lineWidth = 4; ctx.stroke();
 
-  text(ORTE[m.ortNr].aufgabe, MX, PY + 32, 26, '#1b1f3a', 'center', false);
+  text(m.titel || ORTE[m.ortNr].aufgabe, MX, PY + 32, 26, '#1b1f3a', 'center', false);
   text(ANLEITUNG[m.art] || MINI[m.art]?.anleitung || '', MX, PY + 66, 15, '#555', 'center', false);
   ctx.fillStyle = imRechteck(maus, X_KNOPF) ? '#ff6b6b' : '#e0c9a6';
   rundesRechteck(X_KNOPF.x, X_KNOPF.y, X_KNOPF.w, X_KNOPF.h, 8); ctx.fill();
@@ -9310,7 +9325,7 @@ function alleAktionenGast() {
   if (spieler.inGrube != null) return L;
   if (jagdZ) { aktionDazu(L, 'benutzen', jagdAktion(springeInGrube), '🔧'); return L; }
   if (sabotage && !spielerIstWolf && dist(spieler, sabotagePunkt()) < 60) {
-    aktionDazu(L, 'benutzen', { text: reparierText(), tun: () => mpSende({ t: 'reparieren' }) }, '🛠️');
+    aktionDazu(L, 'benutzen', { text: reparierText(), tun: () => { miniSpiel = sabotageMiniSpiel(); klickZiel = null; } }, '🛠️');   // 🎮 (Am Ende schickt es 'reparieren')
   }
   if (spielerIstWolf && spieler.cooldown <= 0) {
     const opfer = schafe.find(s => s.lebt && s !== spieler && !s.istWolf && s.inGrube == null && dist(s, spieler) < 50 && snsDarfFressen(spieler, s));
