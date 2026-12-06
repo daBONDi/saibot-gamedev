@@ -593,7 +593,6 @@ for (let i = 0; i < 90; i++) {   // Ein Wald-Ring rundherum
 }
 for (const [x, z] of [[8, 30], [12, 38], [-10, 18], [40, 40], [-15, 5], [75, 0], [80, 35], [-80, 0]]) baumOrte.push([x, z]);
 for (const [x, z, r] of DORF_HAEUSER) baumOrte.push([x + 4.5, z + (r ? 9 : -9)]);   // Ein Baum im Garten hinter jedem Haus
-for (let k = baumOrte.length - 1; k >= 0; k--) { const [x, z] = baumOrte[k]; if (x < -5 && x > -142 && z > -3 && z < 16) baumOrte.splice(k, 1); }   // 🚂 Da fährt der Güterzug
 // ===== 🌍 Die große Welt (v61): neue Straßen zu den Nachbarhöfen und viel mehr Bäume =====
 // s = 1: Die Straße ist vor dem Hof auf der +z-Seite (Hof schaut nach Süden) · s = -1: andersrum
 // kauft = Das kauft der Nachbar (V auf dem Hofplatz) für 40 % mehr Geld · feld = sein Feld, auf dem sein Traktor erntet
@@ -1548,7 +1547,7 @@ const FAHRZEUGE = {
     faehigkeit: 'ILLEGAL! Ein Pferd aus GUMMI: dehnt sich beim Rennen (1000 km/h), Q halten = Gummi-Schleuder, springt riesig hoch und prallt von Wänden ab – BOIIING!',
   },
   raketenwagen: {
-    name: 'Raketen-Einkaufswagen (illegal!)', emoji: '🛒', preis: 9999, farbe: 0xc8ccd2, art: 'rakete', rakete: true, illegal: true, groesse: 1, tempo: 416.7, arbeit: 1, breite: 1,
+    name: 'Raketen-Einkaufswagen (illegal!)', emoji: '🛒', preis: 0.001, farbe: 0xc8ccd2, art: 'rakete', rakete: true, illegal: true, groesse: 1, tempo: 416.7, arbeit: 1, breite: 1,
     dieselMax: 100, tankMax: 0, saatMax: 0, geraete: [], motorTon: 2.8,
     faehigkeit: 'ILLEGAL! Ein Einkaufswagen mit Düsentriebwerk – du sitzt im Korb und rast mit 1500 km/h los! Funken, Flammen – und Vorsicht bei Wänden!',
   },
@@ -4440,8 +4439,6 @@ function hofHinweis() {   // Hinweis unten in der Mitte beim Dorfladen, Gewächs
   if (inHaus(wo().x, wo().z) && !aktiv && Math.hypot(player.position.x - HAUS.bett.x, player.position.z - HAUS.bett.z) < 2.6) return `🛏️ Z = Schlafen (bis morgen ${AUFSTEH_ZEIT}:00 Uhr)`;
   if (beiDerMine()) return saegeAn ? '⛏️ Pack erst die Motorsäge weg (Q)!' : `⛏️ Salzmine: X oder Maus halten = Salzstein abbauen (${salzsteine} von ${SALZ_MAX}${hackt ? ` · ${Math.round(hackFort * 100)} %` : ''})`;
   { const H = beimNachbarhof(); if (H) return `🏡 ${H.name}: V = verkaufen (+40 %) · ${H.bauer} kauft ${kauftText(H)}`; }
-  if (zugBeladbar()) return `🚂 L = ${gutText(aktiv)} in den Güterzug laden`;
-  if (beimBahnhof() && !nahesHofGebaeude()) return zug.phase === 'bahnhof' ? `🚂 Bahnhof: P = Zug-Menü (im Zug: ${kg(zugInhalt())})` : '🚂 Der Güterzug ist unterwegs …';
   if (beimFestplatz()) return '🏆 Festplatz: P = Dorffest ansehen';
   if (beimDorfladen()) return `🛒 Dorfladen: V = alles verkaufen (${vorratText(true)} = ${euro(vorratWert())})`;
   if (beiDerFiliale()) { const P = PRODUKTE[angebotHeute()]; return `🏬 Großmarkt: V = verkaufen (${euro(filialeWert())}${aktiv && ['korn', 'silage'].includes(gutVon(aktiv)) ? ` + ${gutText(aktiv)}` : ''}) · 30 % mehr als im Dorf! · ⭐ Heute ${P.emoji} ${P.name} ×2`; }
@@ -4977,7 +4974,7 @@ function einlagern() {   // Korn vom Fahrzeug ins Silo
   if (naheBallen(aktiv).length && !nahesSilo() && (!gutVon(aktiv) || gutVon(aktiv) === 'stroh') && kornPlatz(aktiv) - kornDrin(aktiv) >= BALLEN_KG) { ballenAufladen(); return; }   // Strohballen
   { const b = nahesHofGebaeude(); if (b && b.geh && !nahesSilo()) { futterAbladen(b); return; } }   // Beim Gehege: Korn als Futter
   { const b = nahesFahrsilo(); if (b && !nahesSilo()) { fahrsiloAbladen(b); return; } }
-  if (zugBeladbar()) { zugBeladen(); return; }   // 🚂 Neben dem Güterzug: in die Waggons        // Beim Silagesilo: Häckselgut abladen
+        // Beim Silagesilo: Häckselgut abladen
   if (brauchtFahrzeug('Korn einzulagern')) return;
   const s = nahesSilo();
   if (!s) { meldung('🛢️ Fahr näher an ein Silo!'); sound.nein(); return; }
@@ -5558,7 +5555,7 @@ function anhaengerLaden(liste) {
 }
 function neuesSpiel() {
   if (!confirm('Wirklich ein neues Spiel anfangen? Dein Bauernhof wird dann gelöscht!')) return;
-  try { localStorage.removeItem(SPEICHER_NAME); localStorage.removeItem(AUFTRAG_SPEICHER); localStorage.removeItem(ZUG_SPEICHER); localStorage.setItem(FEST_SPEICHER, JSON.stringify({ fest: null, pokale })); } catch (e) { /* egal */ }   // Die Pokale behältst du!
+  try { localStorage.removeItem(SPEICHER_NAME); localStorage.removeItem(AUFTRAG_SPEICHER); localStorage.setItem(FEST_SPEICHER, JSON.stringify({ fest: null, pokale })); } catch (e) { /* egal */ }   // Die Pokale behältst du!
   location.reload();
 }
 
@@ -5702,14 +5699,13 @@ document.addEventListener('keydown', e => {
   if (k === 'i') anleitungZu(!$('help').classList.contains('zu'));
   if (k === 'p' && werkbankOffen) werkbankZeigen(false);
   else if (k === 'p' && naechstesHaustier()) streicheln(naechstesHaustier());
-  else if (k === 'p' && beimBahnhof() && !nahesHofGebaeude()) zugPanelZeigen(zugPanel.style.display !== 'block');
   else if (k === 'p' && beimFestplatz() && !nahesHofGebaeude()) festZeigen($('festpanel').style.display !== 'block');
   else if (k === 'p') { const nb = nahesHofGebaeude(); if (nb && nb.melk) melkenStart(nb); else if (nb && nb.werkbank) { if (aktiv) { meldung('🛠️ Steig erst aus (E)!'); sound.nein(); } else werkbankZeigen(true); } else if (nb && nb.obst) obstPfluecken(nb); else if (nb && nb.teich) angeln(nb); else if (nb && nb.fs) fahrsiloP(nb); else if (nb && nb.biene) honigErnten(nb); else if (panelGeb) panelZeigen(null); else { const b = nb; if (b) panelZeigen(b); else { meldung('🪴 Geh zu einem Gewächshaus, Tiergehege oder deiner Werkbank! (Bauen im Baumodus: B)'); sound.nein(); } } }
   if (k === 'o') ueberladen();
   if (k === 'tab') helferZeigen($('helferpanel').style.display !== 'block');
   if (k === 'ä') auftragTaste();   // 📋 Ä = Aufträge
   if (k === 'c') albumZeigen($('album').style.display !== 'block');   // C = Fisch-Album
-  if (k === 'escape') { zugPanelZeigen(false); festZeigen(false); auftraegeZeigen(false); emoteMenuZeigen(false); emoteEnde(); helferZeigen(false); haendlerZeigen(false); saatPanelZeigen(false); panelZeigen(null); albumZeigen(false); werkbankZeigen(false); if (angel) angelEnde(angel.phase === 'kampf' ? false : null); }
+  if (k === 'escape') { festZeigen(false); auftraegeZeigen(false); emoteMenuZeigen(false); emoteEnde(); helferZeigen(false); haendlerZeigen(false); saatPanelZeigen(false); panelZeigen(null); albumZeigen(false); werkbankZeigen(false); if (angel) angelEnde(angel.phase === 'kampf' ? false : null); }
   const bauTaste = '1234567890'.indexOf(k);   // Im Baumodus: 1 bis 9 und 0 (= Nummer 10)
   if (building && k.length === 1 && bauTaste >= 0 && bauTaste < Object.keys(GEBAEUDE_ARTEN).length) { bauArt = Object.keys(GEBAEUDE_ARTEN)[bauTaste]; if (entfernen) entfernenUmschalten(false); updateHUD(); }
   if (k === 'delete') entfernenUmschalten();   // Entf-Taste
@@ -7141,7 +7137,6 @@ function mpEmpfangen(d, vonGast) {
     case 'zeit': if (d.w && d.w !== wetter) wetterSetzen(d.w, d.wz || 60); if (Math.abs(tageszeit - d.z) > 0.1) tageszeit = d.z; if (typeof d.tag === 'number' && d.tag !== tagNr) { tagNr = d.tag; jahreszeitZeigen(); } return;
     case 'schlaf': zeitVorspulen(d.s); tageszeit = d.z; if (typeof d.tag === 'number') { tagNr = d.tag; jahreszeitZeigen(); } meldung(`💤 Jemand hat geschlafen – es ist jetzt ${d.z}:00 Uhr morgens! ☀️`, 4); if (host) wetterWuerfeln(); break;
     case 'geb': { const b = gebaute.find(x => gebSchluessel(x) === d.k); if (b) gebDatenSetzen(b, d.d); break; }
-    case 'zug': zugEmpfangen(d.z); return;
     case 'gebStand': for (const e of d.l || []) { const b = gebaute.find(x => gebSchluessel(x) === e.k); if (b) gebDatenSetzen(b, e.d); } return;
     case 'neuesFz': if (!fahrzeuge.some(f => f.id === d.id) && FAHRZEUGE[d.typ]) { neuesFahrzeug(d.typ, d.x, d.z, d.r, { id: d.id }); meldung(`🚜 Neues Fahrzeug auf dem Hof: ${FAHRZEUGE[d.typ].name}!`); } break;
     default: return;
@@ -7176,7 +7171,7 @@ function mpTick(dt) {
   if (host) for (const fz of fahrzeuge) if (fz.helfer) mpFzSenden(fz, 'helfer');
   if (host) {
     mp.felderTakt -= 1 / MP_RATE;
-    if (mp.felderTakt <= 0) { mp.felderTakt = 15; mpAnAlle({ t: 'felder', felder: felder.map(f => f.zellen.map(zellCode)) }); mpAnAlle({ t: 'zeit', z: tageszeit, tag: tagNr, w: wetter, wz: wetterZeit }); mpAnAlle({ t: 'zug', z: zugDaten() }); mpAnAlle({ t: 'gebStand', l: gebaute.filter(b => b.gh || b.geh || b.obst || b.teich || b.fs || b.biene || b.mo).map(b => ({ k: gebSchluessel(b), d: gebDaten(b) })) }); }
+    if (mp.felderTakt <= 0) { mp.felderTakt = 15; mpAnAlle({ t: 'felder', felder: felder.map(f => f.zellen.map(zellCode)) }); mpAnAlle({ t: 'zeit', z: tageszeit, tag: tagNr, w: wetter, wz: wetterZeit }); mpAnAlle({ t: 'gebStand', l: gebaute.filter(b => b.gh || b.geh || b.obst || b.teich || b.fs || b.biene || b.mo).map(b => ({ k: gebSchluessel(b), d: gebDaten(b) })) }); }
   }
 }
 const weltDa = () => mp.geldBasis !== null;
@@ -7967,188 +7962,8 @@ for (const id of ['festpanel', 'festpopup']) {
   document.body.appendChild(d);
 }
 
-// =====================================================================
-// 🚂 GÜTERZUG: Vom Bahnhof am Hof in die Stadt Großfeld (v58)
-// =====================================================================
-const ZUG_Z = 2;                 // Hier liegen die Gleise (neben der großen Straße)
-const ZUG_START = -46;           // Vorne an der Lok, wenn der Zug am Bahnhof steht
-const ZUG_ENDE = -134;           // ... und wenn er in der Stadt angekommen ist
-const ZUG_FAHRZEIT = 16;         // So viele Sekunden fährt der Zug in die Stadt (und genauso lang zurück)
-const ZUG_STADT_ZEIT = 6;        // So lange wird in der Stadt ausgeladen
-const WAGEN_MAX = 20000;         // So viel passt in einen Waggon (3 Waggons = 60 Tonnen!)
-const ZUG_BONUS = 1.25;          // Der Großhandel in der Stadt zahlt 25 % mehr als der Landhandel
-const ZUG_SPEICHER = 'farming-zug';
-const BAHNHOF = { x: -30, z: 7 };   // Auf dem Bahnsteig: P = Zug-Menü
-const LOK_LANG = 10, WAGEN_LANG = 9.5;
-let zug = { phase: 'bahnhof', t: 0, wagen: [{ gut: null, kg: 0 }, { gut: null, kg: 0 }, { gut: null, kg: 0 }], vonMir: false };
-try { const d = JSON.parse(localStorage.getItem(ZUG_SPEICHER)); if (d && Array.isArray(d.wagen)) zug.wagen = d.wagen.map(w => ({ gut: GUETER[w.gut] ? w.gut : null, kg: Math.max(0, Math.min(WAGEN_MAX, w.kg || 0)) })); } catch (e) { /* egal */ }
-function zugSpeichern() { if (mp.rolle === 'gast') return; try { localStorage.setItem(ZUG_SPEICHER, JSON.stringify({ wagen: zug.wagen })); } catch (e) { /* egal */ } }
-// Die Gleise: Schotter, Schwellen und zwei Schienen
-(() => {
-  const x1 = -8, x2 = ZUG_ENDE - 4, lang = x1 - x2, mx = (x1 + x2) / 2;
-  kasten(scene, mx, 0.06, ZUG_Z, lang, 0.12, 3.4, mat(0x8a857c, { roughness: 1 }), false);
-  const schwellen = new THREE.InstancedMesh(new THREE.BoxGeometry(0.25, 0.12, 2.6), mat(0x5a4030, { roughness: 1 }), Math.ceil(lang / 0.8));
-  const hilf = new THREE.Object3D();
-  for (let k = 0; k < schwellen.count; k++) { hilf.position.set(x2 + k * 0.8, 0.16, ZUG_Z); hilf.updateMatrix(); schwellen.setMatrixAt(k, hilf.matrix); }
-  scene.add(schwellen);
-  for (const s of [-0.72, 0.72]) kasten(scene, mx, 0.27, ZUG_Z + s, lang, 0.12, 0.09, mat(0xb0b4ba, { metalness: 0.7, roughness: 0.3 }), false);
-  kasten(scene, x2 - 0.4, 0.7, ZUG_Z, 0.6, 1.2, 3, 0xd03030);                                          // Prellbock am Ende
-  // Bahnhof am Hof: Bahnsteig mit Dach und ein kleines Bahnhofshaus
-  const BS = { x: -30, lang: 34 };
-  kasten(scene, BS.x, 0.4, ZUG_Z + 4.6, BS.lang, 0.8, 3, mat(0xb8b4ac, { roughness: 1 }));
-  kasten(scene, BS.x, 0.81, ZUG_Z + 3.25, BS.lang, 0.02, 0.25, 0xf2f2f2, false);                       // Weiße Linie
-  for (let x = BS.x - 14; x <= BS.x + 14; x += 7) kasten(scene, x, 2.3, ZUG_Z + 5.4, 0.2, 3, 0.2, 0x4a4a52);   // Pfosten
-  const dach = kasten(scene, BS.x, 3.85, ZUG_Z + 4.6, BS.lang - 4, 0.15, 3.6, 0x7a3a2a); dach.rotation.x = -0.08;
-  const haus = new THREE.Group(); haus.position.set(-30, 0, 11.8); scene.add(haus);
-  kasten(haus, 0, 1.8, 0, 9, 3.6, 4.5, new THREE.MeshStandardMaterial({ map: bretterTextur('#c8a070'), roughness: 0.95 }));
-  for (const s of [-1, 1]) { const d = kasten(haus, 0, 4.2, s * 1.2, 9.6, 0.15, 2.9, 0x7a3a2a); d.rotation.x = -s * 0.5; }
-  kasten(haus, 0, 1.2, -2.27, 1.4, 2.4, 0.06, 0x5a3a20);                                                // Tür zum Gleis
-  for (const fx of [-3, 3]) kasten(haus, fx, 2, -2.27, 1.4, 1.2, 0.05, 0x9cc8e8, false);
-  const uhr = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.45, 0.08, 20), mat(0xffffff)); uhr.rotation.x = Math.PI / 2; uhr.position.set(-30, 3.1, ZUG_Z + 5.4); scene.add(uhr);
-  const s1 = schild('🚂 Bahnhof Sonnenfeld · P', '#ffd166', 8); s1.position.set(-30, 5.6, ZUG_Z + 5); scene.add(s1);
-  const s2 = schild('L = in die Waggons laden', '#ffffff', 7); s2.position.set(-22, 4.5, ZUG_Z - 2.5); scene.add(s2);
-  hindernisse.push({ x: BS.x, z: ZUG_Z + 4.6, hb: BS.lang / 2, ht: 1.5 }, { x: -30, z: 11.8, hb: 4.6, ht: 2.4 });
-  // Güterbahnhof in der Stadt
-  kasten(scene, -118, 0.4, ZUG_Z + 4.6, 28, 0.8, 3, mat(0xb8b4ac, { roughness: 1 }));
-  const s3 = schild('🚉 Güterbahnhof Großfeld', '#ffffff', 8); s3.position.set(-118, 4, ZUG_Z + 4.6); scene.add(s3);
-  hindernisse.push({ x: -118, z: ZUG_Z + 4.6, hb: 14, ht: 1.5 });
-})();
-// Der Zug: vorne eine Diesel-Lok, dahinter 3 Schüttgut-Waggons
-const zugG = new THREE.Group(); scene.add(zugG);
-const zugHindernis = { x: 0, z: ZUG_Z, hb: (LOK_LANG + 3 * WAGEN_LANG) / 2, ht: 1.6 };
-hindernisse.push(zugHindernis);
-const zugTeile = (() => {
-  const rad = (eltern, x) => { for (const s of [-1, 1]) { const r = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.45, 0.2, 14), mat(0x2a2a2e)); r.rotation.x = Math.PI / 2; r.position.set(x, 0.5, s * 0.75); eltern.add(r); } };
-  // Lok (zeigt nach Westen = -x)
-  const lok = new THREE.Group(); lok.position.x = LOK_LANG / 2; zugG.add(lok);
-  kasten(lok, 0, 0.75, 0, LOK_LANG, 0.4, 2.6, 0x333338);                     // Fahrgestell
-  kasten(lok, 0.8, 1.9, 0, 6.6, 1.9, 2.3, 0xf2b705);                         // Langer Vorbau (gelb)
-  kasten(lok, -3.2, 2.3, 0, 2.8, 2.7, 2.7, 0xd0342c);                        // Führerhaus (rot)
-  for (const s of [-1, 1]) kasten(lok, -3.2, 2.9, s * 1.36, 1.8, 0.9, 0.03, 0x9cc8e8, false);   // Seitenfenster
-  kasten(lok, -4.61, 2.9, 0, 0.03, 0.9, 1.9, 0x9cc8e8, false);               // Frontfenster
-  kasten(lok, -4.95, 0.9, 0, 0.4, 0.4, 2.4, 0xd0342c);                       // Puffer-Balken vorne
-  for (const s of [-1, 1]) kasten(lok, -4.85, 1.35, s * 0.85, 0.06, 0.25, 0.25, new THREE.MeshBasicMaterial({ color: 0xfff6c0 }), false);   // Scheinwerfer
-  const schlot = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.25, 0.7, 10), mat(0x222222)); schlot.position.set(2.5, 3.1, 0); lok.add(schlot);
-  for (const s of [-1, 1]) kasten(lok, 0.8, 2.3, s * 1.16, 6.4, 0.12, 0.02, 0xd0342c, false);   // Streifen
-  for (const x of [-3.2, -2.1, 2.1, 3.2]) rad(lok, x);
-  // Waggons
-  const wagen = [];
-  for (let i = 0; i < 3; i++) {
-    const w = new THREE.Group(); w.position.x = LOK_LANG + i * WAGEN_LANG + WAGEN_LANG / 2; zugG.add(w);
-    kasten(w, 0, 0.75, 0, WAGEN_LANG - 0.6, 0.35, 2.4, 0x333338);
-    const farbe = [0x8a3a2a, 0x3a5a8a, 0x5a7a3a][i];
-    for (const s of [-1, 1]) kasten(w, 0, 1.9, s * 1.25, WAGEN_LANG - 0.8, 2.0, 0.1, farbe);    // Seitenwände
-    for (const s of [-1, 1]) kasten(w, s * (WAGEN_LANG / 2 - 0.45), 1.9, 0, 0.1, 2.0, 2.5, farbe);
-    kasten(w, 0, 0.95, 0, WAGEN_LANG - 0.8, 0.1, 2.5, farbe);                                   // Boden
-    for (let k = -3; k <= 3; k++) kasten(w, k * 1.25, 1.9, 1.31, 0.08, 2.0, 0.04, 0x222222, false);   // Rippen
-    for (const x of [-3.4, -2.4, 2.4, 3.4]) rad(w, x);
-    const fuellung = kasten(w, 0, 1.0, 0, WAGEN_LANG - 1, 1, 2.4, 0xe3c46a, false); fuellung.visible = false;
-    wagen.push({ g: w, fuellung });
-  }
-  return { lok, wagen, schlot };
-})();
-function zugMalen() {
-  zug.wagen.forEach((W, i) => {
-    const f = zugTeile.wagen[i].fuellung, anteil = W.kg / WAGEN_MAX;
-    f.visible = W.kg > 0;
-    if (!f.visible) return;
-    f.scale.y = Math.max(0.05, anteil * 1.8); f.position.y = 1.0 + f.scale.y / 2;
-    f.material.color.setHex(GUETER[W.gut] ? GUETER[W.gut].farbe : 0xe3c46a);
-  });
-}
-const zugKopf = () => {   // Wo ist die Lok gerade? (x)
-  const glatt = u => u * u * (3 - 2 * u);
-  if (zug.phase === 'hin') return ZUG_START + (ZUG_ENDE - ZUG_START) * glatt(Math.min(1, zug.t / ZUG_FAHRZEIT));
-  if (zug.phase === 'stadt') return ZUG_ENDE;
-  if (zug.phase === 'zurueck') return ZUG_ENDE + (ZUG_START - ZUG_ENDE) * glatt(Math.min(1, zug.t / ZUG_FAHRZEIT));
-  return ZUG_START;
-};
-const zugInhalt = () => zug.wagen.reduce((s, w) => s + w.kg, 0);
-const zugGutPreis = g => GUETER[g].preis || (g === 'silage' ? SILAGE_PREIS : g === 'stroh' ? STROH_PREIS : kornPreis());
-const zugWert = () => Math.round(zug.wagen.reduce((s, w) => s + (w.gut ? w.kg * zugGutPreis(w.gut) * ZUG_BONUS : 0), 0));
-let zugRauchTakt = 0, zugAlteX = ZUG_START;
-function zugUpdate(dt) {
-  if (zug.phase !== 'bahnhof') {
-    zug.t += dt;
-    if (zug.phase === 'hin' && zug.t >= ZUG_FAHRZEIT) { zug.phase = 'stadt'; zug.t = 0; zugVerkauft(); }
-    else if (zug.phase === 'stadt' && zug.t >= ZUG_STADT_ZEIT) { zug.phase = 'zurueck'; zug.t = 0; zug.wagen.forEach(w => { w.gut = null; w.kg = 0; }); zugMalen(); zugSpeichern(); }
-    else if (zug.phase === 'zurueck' && zug.t >= ZUG_FAHRZEIT) { zug.phase = 'bahnhof'; zug.t = 0; zug.vonMir = false; if (Math.hypot(wo().x - BAHNHOF.x, wo().z - BAHNHOF.z) < 80) { meldung('🚂 Der Güterzug ist zurück am Bahnhof! Die Waggons sind leer – lad wieder ein (L).', 4); zugHupe(); } }
-  }
-  const x = zugKopf();
-  zugG.position.set(x, 0, ZUG_Z);
-  zugHindernis.x = x + zugHindernis.hb;
-  const v = Math.abs(x - zugAlteX) / Math.max(dt, 0.001); zugAlteX = x;
-  zugRauchTakt -= dt;
-  if (zugRauchTakt <= 0 && Math.hypot(wo().x - x, wo().z - ZUG_Z) < 120) { zugRauchTakt = v > 1 ? 0.12 : 0.6; staub(x + LOK_LANG / 2 + 2.5, ZUG_Z, 0x555555, 3.6, 1.6, 1.3); }
-}
-function zugHupe() { ton(440, 0, 0.7, 'sawtooth', 0.04); ton(554, 0, 0.7, 'sawtooth', 0.04); ton(440, 0.9, 0.5, 'sawtooth', 0.04); ton(554, 0.9, 0.5, 'sawtooth', 0.04); }
-function zugBeladbar() {   // Steht ein Fahrzeug mit Ladung neben den Waggons?
-  if (!aktiv || zug.phase !== 'bahnhof' || kornDrin(aktiv) <= 0) return false;
-  const p = aktiv.g.position;
-  return p.x < ZUG_START + LOK_LANG + 3 * WAGEN_LANG + 4 && p.x > ZUG_START + LOK_LANG - 4 && Math.abs(p.z - ZUG_Z) < 9;
-}
-function zugBeladen() {
-  const gut = gutVon(aktiv);
-  if (gut === 'haeckselgut') { meldung('🌽 Häckselgut kauft der Großhandel nicht – mach erst Silage daraus!', 4); sound.nein(); return; }
-  let rest = kornDrin(aktiv), geladen = 0;
-  for (const W of zug.wagen) {
-    if (rest <= 0) break;
-    if (W.kg > 0 && W.gut !== gut) continue;
-    const m = Math.min(rest, WAGEN_MAX - W.kg);
-    if (m <= 0) continue;
-    W.gut = gut; W.kg += m; rest -= m; geladen += m;
-  }
-  if (geladen <= 0) { meldung('🚂 Die Waggons sind voll (oder haben schon etwas anderes drin)! P am Bahnsteig = Zug losschicken.', 4); sound.nein(); return; }
-  kornWeg(aktiv, geladen);
-  zugMalen(); zugSenden(); zugSpeichern(); speichern();
-  sound.korn();
-  for (let k = 0; k < 12; k++) staub(aktiv.g.position.x + zufall(-1, 1), ZUG_Z + zufall(-1, 1), GUETER[gut].farbe, 3, -0.5);
-  meldung(`🚂 ${kg(geladen)} ${GUETER[gut].name} in die Waggons geladen! Im Zug: ${kg(zugInhalt())} (Platz für ${kg(3 * WAGEN_MAX)}). P am Bahnsteig = losschicken.`, 4.5);
-}
-function zugAbfahren() {
-  if (zug.phase !== 'bahnhof') { meldung('🚂 Der Zug ist schon unterwegs!'); sound.nein(); return; }
-  if (zugInhalt() <= 0) { meldung('🚂 Die Waggons sind leer! Fahr mit Korn, Kartoffeln, Stroh … neben den Zug und drück L.', 4); sound.nein(); return; }
-  zug.phase = 'hin'; zug.t = 0; zug.vonMir = true;
-  zugHupe(); zugSenden(); zugPanelZeigen(false);
-  meldung(`🚂 Tuuut! Der Güterzug fährt nach ${STADT_NAME}! Dort verkauft er alles für ca. ${euro(zugWert())}.`, 4.5);
-}
-function zugVerkauft() {
-  const wert = zugWert();
-  if (zug.vonMir && wert > 0) {   // (Nur wer den Zug losgeschickt hat, bekommt das Geld – sonst gäbe es im Multiplayer doppelt Geld)
-    money += wert; sound.kasse(); speichern();
-    meldung(`🚂💶 Der Zug hat in ${STADT_NAME} ${kg(zugInhalt())} verkauft – für ${euro(wert)}! (25 % mehr als beim Landhandel)`, 5);
-  }
-}
-function zugDaten() { return { p: zug.phase, t: Math.round(zug.t * 10) / 10, w: zug.wagen.map(w => [w.gut, Math.round(w.kg)]) }; }
-function zugSenden() { mpEvent({ t: 'zug', z: zugDaten() }); }
-function zugEmpfangen(d) {
-  if (!d || !Array.isArray(d.w) || !['bahnhof', 'hin', 'stadt', 'zurueck'].includes(d.p)) return;
-  if (d.p !== zug.phase) zug.vonMir = false;
-  zug.phase = d.p; zug.t = Number(d.t) || 0;
-  zug.wagen = d.w.slice(0, 3).map(([g, k]) => ({ gut: GUETER[g] ? g : null, kg: Math.max(0, Math.min(WAGEN_MAX, Number(k) || 0)) }));
-  while (zug.wagen.length < 3) zug.wagen.push({ gut: null, kg: 0 });
-  zugMalen();
-}
-const beimBahnhof = () => Math.hypot(wo().x - BAHNHOF.x, wo().z - BAHNHOF.z) < 14;
-const zugPanel = (() => {
-  const d = document.createElement('div'); d.id = 'zugpanel'; d.className = 'box';
-  Object.assign(d.style, { position: 'fixed', top: '50%', left: '50%', transform: 'translate(-50%,-50%)', zIndex: 30, width: 'min(480px,92vw)', display: 'none' });
-  document.body.appendChild(d);
-  return d;
-})();
-function zugPanelZeigen(an) {
-  zugPanel.style.display = an ? 'block' : 'none';
-  if (!an) return;
-  if (document.pointerLockElement) document.exitPointerLock();
-  const unterwegs = { hin: `🚂 unterwegs nach ${STADT_NAME} …`, stadt: `📦 wird in ${STADT_NAME} ausgeladen …`, zurueck: '🚂 kommt zurück …' }[zug.phase];
-  zugPanel.innerHTML = `<h3>🚂 Güterzug</h3>
-    ${zug.wagen.map((w, i) => `<div>🚃 Waggon ${i + 1}: ${w.gut ? `${GUETER[w.gut].emoji} ${kg(w.kg)} ${GUETER[w.gut].name}` : 'leer'} <span class="klein">(Platz für ${kg(WAGEN_MAX)})</span></div>`).join('')}
-    <div style="margin:8px 0">${unterwegs || `💶 Wert in ${STADT_NAME}: <b>${euro(zugWert())}</b> <span class="klein">(25 % mehr als beim Landhandel)</span>`}</div>
-    <div class="klein">💡 Fahr mit vollem Tank oder Anhänger neben die Waggons und drück L. Jeder Waggon nimmt nur eine Sorte!</div>`;
-  if (zug.phase === 'bahnhof') knopf(zugPanel, '🚂 Abfahren!', zugInhalt() > 0, () => zugAbfahren());
-  knopf(zugPanel, '✖ Schließen', true, () => zugPanelZeigen(false));
-}
-zugMalen();
+// 🚂 Der Güterzug mit Bahnhof wurde in v76 entfernt (Wunsch). Diese Preis-Hilfe brauchen die Nachbarhöfe noch:
+const gutPreisJetzt = g => GUETER[g].preis || (g === 'silage' ? SILAGE_PREIS : g === 'stroh' ? STROH_PREIS : kornPreis());
 
 // =====================================================================
 // 🏡 NACHBARHÖFE (v61): Wohnhaus, Scheune, Silo, Tiere, ein Bauer – und ein Traktor, der das Feld aberntet
@@ -8286,7 +8101,7 @@ function nachbarVerkaufen(H) {
   const teile = [];
   if (aktiv && !aktiv.typ.pferd && kornDrin(aktiv) > 0 && H.kauft.includes(gutVon(aktiv))) {
     const gut = gutVon(aktiv), drin = kornDrin(aktiv);
-    erloes += Math.round(drin * zugGutPreis(gut) * NACHBAR_BONUS); teile.push(`${kg(drin)} ${GUETER[gut].name}`);
+    erloes += Math.round(drin * gutPreisJetzt(gut) * NACHBAR_BONUS); teile.push(`${kg(drin)} ${GUETER[gut].name}`);
     kornWeg(aktiv, drin);
   }
   for (const k of H.kauft) {
@@ -8501,7 +8316,7 @@ function animate() {
   haeckselUpdate(dt);
   fahrsiloUpdate(dt);
   bienenUpdate(dt);
-  molkereiUpdate(dt); festUpdate(dt); zugUpdate(dt); nachbarUpdate(dt); karteUpdate(dt);
+  molkereiUpdate(dt); festUpdate(dt); nachbarUpdate(dt); karteUpdate(dt);
   siloUpdate(dt);
   garageUpdate(dt);
   haustierUpdate(dt);
