@@ -135,6 +135,9 @@ const GEBAEUDE_ARTEN = {
   baeckerei: { name: 'Bäckerei', emoji: '🥐', preis: 25000, r: 5.2 },
   werkstatt: { name: 'Werkstatt', emoji: '🔧', preis: 25000, r: 8 },
   waschanlage: { name: 'Waschanlage', emoji: '🧽', preis: 8000, r: 5 },
+  // v81: Lager für Mist und Gülle
+  misthaufen: { name: 'Misthaufen', emoji: '💩', preis: 6000, r: 5, lager: 'mist' },
+  guellebehaelter: { name: 'Güllebehälter', emoji: '🟤', preis: 12000, r: 6, lager: 'guelle' },
 };
 // 🐝 Bienen: So viel Honig (kg) macht ein Bienenstock pro Minute – doppelt so viel mit Obstbäumen oder Blumen in der Nähe!
 const HONIG_PRO_MIN = 0.5;
@@ -3296,6 +3299,7 @@ function gebaeudeHinzu(art, x, z, rot, inhalt = 0, daten = null) {
   if (art === 'baeckerei') baeckereiEinrichten(b);
   if (art === 'werkstatt') werkstattEinrichten(b);
   if (art === 'waschanlage') waschanlageEinrichten(b);
+  if (GEBAEUDE_ARTEN[art].lager) lagerEinrichten(b);   // v81
   if (GEBAEUDE_ARTEN[art].haustier) { b.h.r = 0.5; b.tier = haustierNeu(GEBAEUDE_ARTEN[art].haustier, x, z, rot, null); b.extra.push(b.tier.g, b.tier.schild); }
   if (art === 'werkbank') { b.werkbank = true; b.schild = schild('🛠️ Werkbank · P', '#ffd166', 5); b.schild.position.set(x, 2.9, z); scene.add(b.schild); b.extra.push(b.schild); }
   if (art === 'teich' || art === 'gewaechshaus') grasWeg(x, z, GEBAEUDE_ARTEN[art].r + 0.3);
@@ -4355,6 +4359,7 @@ function gebUpdate(dt) {
 }
 // Zustand eines Gewächshauses/Geheges (zum Speichern und für den Multiplayer)
 function gebDaten(b) {
+  if (b.lg) return { lg: Math.round(b.lg.inhalt) };
   if (b.obst) return { o: Math.round(b.obst.w * 1000) / 1000 };
   if (b.gh) return { a: b.gh.art, w: Math.round(b.gh.w * 1000) / 1000 };
   if (b.geh) return { n: b.geh.tiere.length, f: Math.round(b.geh.futter), l: Math.round(b.geh.lager * 10) / 10, s: Math.round(b.geh.salz),
@@ -4371,6 +4376,7 @@ function gebDaten(b) {
 }
 function gebDatenSetzen(b, d) {
   if (!d) return;
+  if (b.lg) { b.lg.inhalt = d.lg || 0; lagerMalen(b); }
   if (b.obst) { b.obst.w = d.o || 0; obstMalen(b); }
   if (b.gh) { b.gh.art = GEMUESE[d.a] ? d.a : null; b.gh.w = d.w || 0; ghMalen(b); }
   if (b.geh) {
@@ -4570,6 +4576,7 @@ function hofHinweis() {   // Hinweis unten in der Mitte beim Dorfladen, Gewächs
   { const t = naechstesHaustier(); if (t) return `${t.hund ? '🐕' : '🐈'} P = ${t.name} streicheln 💕`; }
   const wp = naherWaldPlot();
   if (wp) { const H = HOLZARTEN[wp.wald.holz]; return `🪓 ${GEBAEUDE_ARTEN[wp.art].name}: X oder Maus halten = Holz hacken (${Math.floor(vorrat['holz_' + wp.wald.holz] || 0)} Scheite ${H.name}${hackt ? ` · ${Math.round(waldHackFort * 100)} %` : ''})`; }
+  { const L = nahesLager(); if (L && !nahesHofGebaeude()) return lagerHinweis(L); }   // v81 💩🟤
   const b = nahesHofGebaeude();
   if (!b) return '';
   if (b.werkbank) return werkbankOffen ? '' : aktiv ? '🛠️ Steig aus (E), dann P = Werkbank' : '🛠️ P = Werkbank öffnen (Wurst machen, Grillen, Pökeln)';
@@ -5903,6 +5910,7 @@ document.addEventListener('keydown', e => {
   }
   if (aktiv && handGangMoeglich(aktiv) && !building && ['+', '-', '.', ',', '0'].includes(k)) { if (k === '0') schaltungUmschalten(); else schalten(aktiv, k === '+' || k === '.' ? 1 : -1); updateHUD(); return; }   // ⚙️ v79
   if (k === '9' && aktiv && aktiv.typ.pferd) { turmFreundeUmschalten(aktiv); return; }   // 🐴🧍🧍🧍 Pferde-Turm
+  if (k === 'x' && aktiv) { radioTaste(e.shiftKey); return; }   // 📻 v81 Radio
   if (k === 'b') buildMode();
   if (k === 'f') ansichtWechseln();
   if (k === 'r') rotation += Math.PI / 4;
@@ -7521,7 +7529,7 @@ function mpTick(dt) {
   if (host) for (const fz of fahrzeuge) if (fz.helfer) mpFzSenden(fz, 'helfer');
   if (host) {
     mp.felderTakt -= 1 / MP_RATE;
-    if (mp.felderTakt <= 0) { mp.felderTakt = 15; mpAnAlle({ t: 'felder', felder: felder.map(f => f.zellen.map(zellCode)) }); mpAnAlle({ t: 'zeit', z: tageszeit, tag: tagNr, w: wetter, wz: wetterZeit }); mpAnAlle({ t: 'gebStand', l: gebaute.filter(b => b.gh || b.geh || b.obst || b.teich || b.fs || b.biene || b.mo || b.fa || b.bk).map(b => ({ k: gebSchluessel(b), d: gebDaten(b) })) }); }
+    if (mp.felderTakt <= 0) { mp.felderTakt = 15; mpAnAlle({ t: 'felder', felder: felder.map(f => f.zellen.map(zellCode)) }); mpAnAlle({ t: 'zeit', z: tageszeit, tag: tagNr, w: wetter, wz: wetterZeit }); mpAnAlle({ t: 'gebStand', l: gebaute.filter(b => b.gh || b.geh || b.obst || b.teich || b.fs || b.biene || b.mo || b.fa || b.bk || b.lg).map(b => ({ k: gebSchluessel(b), d: gebDaten(b) })) }); }
   }
 }
 const weltDa = () => mp.geldBasis !== null;
@@ -8037,7 +8045,7 @@ function musikUpdate() {
     musik = { g, zeit: audio.currentTime + 0.3, schritt: 0 };
   }
   const nacht = tagHell < 0.4;
-  musik.g.gain.setTargetAtTime(musikAn && tonAn && !tanz ? MUSIK_LAUT * (nacht ? 0.8 : 1) : 0, audio.currentTime, 0.3);
+  musik.g.gain.setTargetAtTime(musikAn && tonAn && !tanz && !radio.an ? MUSIK_LAUT * (nacht ? 0.8 : 1) : 0, audio.currentTime, 0.3);
   if (!musikAn || !tonAn) { musik.zeit = audio.currentTime + 0.3; return; }
   if (musik.zeit < audio.currentTime - 0.1) musik.zeit = audio.currentTime + 0.05;   // War das Spiel im Hintergrund? Nicht alles nachholen!
   // Immer ein kleines Stück im Voraus planen (dann klingt es gleichmäßig, auch wenn das Spiel kurz ruckelt)
@@ -8057,6 +8065,241 @@ function musikUpdate() {
       if (!nacht) musikTon(note(m) * 2, t, 0.15, 'sine', 0.01, musik.g);   // Etwas "Luft" wie bei einer Flöte
     }
     musik.zeit += M.tempo; musik.schritt++;
+  }
+}
+
+// =====================================================================
+// 💩 MISTHAUFEN und 🟤 GÜLLEBEHÄLTER (v81)
+// Sie sammeln von allein den Mist / die Gülle von ALLEN deinen Tieren ein (wie mit einem Rohr bzw. Schubkarre).
+// Mit Miststreuer / Güllefass hinfahren und L drücken = voll machen.
+// =====================================================================
+const LAGER_MAX = { mist: 60000, guelle: 150000 };   // So viel passt hinein (kg bzw. Liter)
+const LAGER_SAMMELN = 400;                            // So viel holt er pro Sekunde aus den Gehegen
+function lagerEinrichten(b) {
+  const art = GEBAEUDE_ARTEN[b.art].lager;
+  b.lg = { art, inhalt: 0 };
+  if (art === 'mist') {   // Ein brauner Haufen, der wächst
+    const m = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2), mat(0x4a3418, { roughness: 1, flatShading: true }));
+    const p = m.geometry.attributes.position;
+    for (let i = 0; i < p.count; i++) { const k = 1 + 0.12 * Math.sin(p.getX(i) * 7 + p.getZ(i) * 5); p.setXYZ(i, p.getX(i) * k, p.getY(i) * k, p.getZ(i) * k); }
+    m.geometry.computeVertexNormals();
+    m.position.set(b.x, 0.15, b.z); m.rotation.y = b.rot; m.castShadow = true;
+    scene.add(m); b.extra.push(m); b.lg.mesh = m;
+  } else {               // Dunkle Gülle, die im runden Behälter steigt
+    const m = new THREE.Mesh(new THREE.CircleGeometry(5.3, 32), mat(0x3a2a14, { roughness: 0.25, metalness: 0.1 }));
+    m.rotation.x = -Math.PI / 2; m.position.set(b.x, 0.3, b.z);
+    scene.add(m); b.extra.push(m); b.lg.mesh = m;
+  }
+  b.schild = schild('', '#ffd166', 6); b.schild.position.set(b.x, art === 'mist' ? 5 : 5.6, b.z); scene.add(b.schild); b.extra.push(b.schild);
+  b.lg.takt = 0;
+  lagerMalen(b);
+}
+function lagerMalen(b) {
+  const L = b.lg, f = Math.min(1, L.inhalt / LAGER_MAX[L.art]), N = MIST_NAMEN[L.art];
+  if (L.art === 'mist') { L.mesh.visible = f > 0.005; L.mesh.scale.set(1.2 + f * 3.0, 0.3 + f * 2.6, 1.0 + f * 2.2); }
+  else { L.mesh.visible = f > 0.005; L.mesh.position.y = 0.3 + f * 3.1; }
+  b.schild.userData.malen(`${N.emoji} ${Math.floor(L.inhalt).toLocaleString('de-DE')} ${N.einheit} (${Math.round(f * 100)} %)`);
+}
+function lagerUpdate(dt) {
+  for (const b of gebaute) {
+    if (!b.lg) continue;
+    const L = b.lg, max = LAGER_MAX[L.art];
+    let geholt = 0;
+    for (const g of gebaute) {
+      if (!g.geh || !MIST[g.geh.tier] || MIST[g.geh.tier].art !== L.art || !(g.geh.mist > 0)) continue;
+      const m = Math.min(g.geh.mist, LAGER_SAMMELN * dt, max - L.inhalt - geholt);
+      if (m <= 0) break;
+      g.geh.mist -= m; geholt += m;
+    }
+    L.inhalt += geholt;
+    L.takt -= dt;
+    if (L.takt <= 0) { L.takt = 1; lagerMalen(b); }
+    if (L.art === 'mist' && L.inhalt > 500 && Math.random() < dt * 0.8 && Math.hypot(wo().x - b.x, wo().z - b.z) < 40) staub(b.x + zufall(-2, 2), b.z + zufall(-2, 2), 0x8a8a6a, 2 + L.mesh.scale.y * 0.8, 0.5, 1.2);   // Der Mist dampft 😄
+  }
+}
+function nahesLager(art) {
+  let bestes = null, bestD = Infinity;
+  for (const b of gebaute) {
+    if (!b.lg || (art && b.lg.art !== art)) continue;
+    const d = Math.hypot(wo().x - b.x, wo().z - b.z) - GEBAEUDE_ARTEN[b.art].r;
+    if (d < 9 && d < bestD) { bestD = d; bestes = b; }
+  }
+  return bestes;
+}
+function lagerLaden(a, b) {   // L am Misthaufen / Güllebehälter
+  const N = MIST_NAMEN[b.lg.art], platz = a.typ.max - a.inhalt;
+  if (platz < 1) { meldung(`${N.emoji} Der ${a.typ.name} ist schon voll! Ab aufs Feld – er streut von allein.`); return; }
+  const menge = Math.min(Math.floor(b.lg.inhalt), platz);
+  if (menge < 1) { meldung(`${N.emoji} Der ${GEBAEUDE_ARTEN[b.art].name} ist noch leer – er sammelt von allein ${N.name} von allen deinen ${b.lg.art === 'guelle' ? 'Kühen 🐄 und Schweinen 🐖' : 'Schafen 🐑 und Hühnern 🐔'}.`, 4); sound.nein(); return; }
+  b.lg.inhalt -= menge; a.inhalt += menge; lagerMalen(b); gebSenden(b); gebSendenAnh(a);
+  meldung(`${N.emoji} ${menge.toLocaleString('de-DE')} ${N.einheit} ${N.name} aus dem ${GEBAEUDE_ARTEN[b.art].name} geladen! Ab aufs Feld 🚜`, 4);
+  tonGleiten(180, 90, 0, 0.6, 'sawtooth', 0.05); speichern();
+}
+function lagerHinweis(b) {
+  const N = MIST_NAMEN[b.lg.art], a = streuerAnh(aktiv);
+  const inh = `${N.emoji} ${GEBAEUDE_ARTEN[b.art].name}: ${Math.floor(b.lg.inhalt).toLocaleString('de-DE')} ${N.einheit}`;
+  if (a && a.typ.streut === b.lg.art) return `${inh} · L = ${a.typ.name} füllen`;
+  return `${inh} · sammelt von allein von deinen Tieren · Mit dem ${b.lg.art === 'guelle' ? 'Güllefass 🟤' : 'Miststreuer 💩'} hinfahren und L drücken`;
+}
+
+// =====================================================================
+// 📻 TRAKTOR-RADIO (v81): 4 Sender mit selbst komponierten Songs (alles mit Web Audio gespielt – keine Datei, kein Internet!)
+// X = nächster Sender / aus · Shift + X = nächster Song
+// =====================================================================
+const RADIO_LAUT = 0.42;
+const RADIO_SENDER = [
+  { name: 'Traktor-Rock FM', emoji: '🤘', stil: 'rock', schritt: 0.125, ton: 'moll',
+    songs: ['Diesel im Blut', 'Höllentraktor', 'Mähdrescher-Monster', 'Vollgas auf dem Acker', 'Rost und Rock', 'Der Kurt rennt 1000'] },
+  { name: 'Kuhstall-Country', emoji: '🤠', stil: 'country', schritt: 0.13, ton: 'dur',
+    songs: ['Mein Pferd heißt Gustav', 'Staubige Feldwege', 'Kuhglocken-Blues', 'Sonnenuntergang am Silo', 'Heuballen-Boogie', 'Die lange Straße nach Fernblick'] },
+  { name: 'Mähdrescher-Disco', emoji: '🪩', stil: 'disco', schritt: 0.12, ton: 'moll',
+    songs: ['Gülle-Fieber', 'Tanz im Hühnerstall', 'Disco-Kuh', 'Silo-Glitzer', 'Funky Futterwagen', 'Nachtschicht im Kuhstall'] },
+  { name: 'Bauernwelle Blasmusik', emoji: '🎺', stil: 'blas', schritt: 0.15, ton: 'dur',
+    songs: ['Der Misthaufen-Marsch', 'Polka vom Kartoffelacker', 'Bauernhof-Polka', 'Kurt-Galopp', 'Die fröhliche Mistgabel', 'Hoch auf dem Brummberg'] },
+];
+const SKALA = { dur: [0, 2, 4, 7, 9, 12, 14, 16], moll: [0, 3, 5, 7, 10, 12, 15, 17] };
+const FOLGEN = { dur: [[0, 7, 9, 5], [0, 5, 7, 7], [0, 9, 5, 7], [0, 4, 5, 7]], moll: [[0, 8, 3, 10], [0, 10, 8, 10], [0, 5, 8, 7], [0, 3, 10, 8]] };
+const SONG_TAKTE = 32;
+let radio = { sender: -1, song: 0, takt: 0, schritt: 0, zeit: 0, pauseBis: 0, g: null, an: false, lied: null };
+try { const s = JSON.parse(localStorage.getItem('farming-radio') || 'null'); if (s && typeof s.sender === 'number') radio.sender = Math.min(RADIO_SENDER.length - 1, s.sender); } catch (e) { /* egal */ }
+const radioMoeglich = fz => !!fz && !fz.typ.pferd;   // Pferde haben kein Radio 😄
+const radioSpielt = () => radio.an;
+function radioZufall(seed) { let s = seed >>> 0; return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; }; }
+function liedBauen(senderNr, songNr) {   // Jeder Song wird aus seiner Nummer "komponiert" – immer gleich, also echte Lieder!
+  const S = RADIO_SENDER[senderNr], r = radioZufall(senderNr * 977 + songNr * 131 + 7);
+  const grund = (S.stil === 'rock' ? 40 : S.stil === 'disco' ? 41 : 43) + Math.floor(r() * 5);
+  const folgeA = FOLGEN[S.ton][Math.floor(r() * 4)], folgeB = FOLGEN[S.ton][Math.floor(r() * 4)];
+  const motiv = () => { const m = []; let lage = 2 + Math.floor(r() * 3); for (let k = 0; k < 16; k++) { if (r() < (k % 4 === 0 ? 0.85 : k % 2 === 0 ? 0.55 : 0.25)) { lage = begrenzt(lage + Math.floor(r() * 5) - 2, 0, 7); m.push(lage); } else m.push(-1); } return m; };
+  return { grund, folgeA, folgeB, A: motiv(), B: motiv(), C: motiv(), skala: SKALA[S.ton], schritt: S.schritt * (0.94 + r() * 0.12) };
+}
+function radioBusse() {   // Ein paar "Effekt-Geräte" fürs Radio: Verzerrer für die Gitarre, Filter für den Bass, Rauschen fürs Schlagzeug
+  const g = audio.createGain(); g.gain.value = 0; g.connect(audio.destination);
+  const verz = audio.createWaveShaper(), kurve = new Float32Array(1024);
+  for (let i = 0; i < 1024; i++) { const x = i / 512 - 1; kurve[i] = Math.tanh(x * 6); }
+  verz.curve = kurve;
+  const gitTief = audio.createBiquadFilter(); gitTief.type = 'lowpass'; gitTief.frequency.value = 2600;
+  const gitEin = audio.createGain(); gitEin.gain.value = 1; gitEin.connect(verz).connect(gitTief).connect(g);
+  const bassTief = audio.createBiquadFilter(); bassTief.type = 'lowpass'; bassTief.frequency.value = 600; bassTief.connect(g);
+  const rauschen = audio.createBuffer(1, audio.sampleRate * 0.5, audio.sampleRate), d = rauschen.getChannelData(0);
+  for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  radio.g = g; radio.git = gitEin; radio.bass = bassTief; radio.rauschen = rauschen;
+}
+function trommel(art, t, laut = 1) {
+  const g = audio.createGain();
+  if (art === 'kick') {
+    const o = audio.createOscillator(); o.frequency.setValueAtTime(150, t); o.frequency.exponentialRampToValueAtTime(42, t + 0.12);
+    g.gain.setValueAtTime(0.55 * laut, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.28);
+    o.connect(g).connect(radio.g); o.start(t); o.stop(t + 0.3); return;
+  }
+  const q = audio.createBufferSource(); q.buffer = radio.rauschen;
+  const f = audio.createBiquadFilter();
+  const lang = art === 'snare' ? 0.16 : art === 'offen' ? 0.22 : 0.04;
+  f.type = art === 'snare' ? 'bandpass' : 'highpass'; f.frequency.value = art === 'snare' ? 1800 : 7500;
+  g.gain.setValueAtTime((art === 'snare' ? 0.28 : 0.07) * laut, t); g.gain.exponentialRampToValueAtTime(0.001, t + lang);
+  q.connect(f).connect(g).connect(radio.g); q.start(t); q.stop(t + lang + 0.02);
+  if (art === 'snare') musikTon(190, t, 0.08, 'triangle', 0.08 * laut, radio.g);
+}
+function radioSchritt(L, stil, t, takt, s) {   // Einen 16tel-Schritt vom Lied spielen
+  const teil = Math.floor(takt / 8) % 4;                       // A A B A (je 8 Takte)
+  const folge = teil === 2 ? L.folgeB : L.folgeA;
+  const akk = folge[takt % 4], wurzel = L.grund + akk;
+  const dreiklang = [0, L.skala === SKALA.dur ? (akk === 9 ? 3 : 4) : ([3, 8, 10].includes(akk) ? 4 : 3), 7].map(n => wurzel + 12 + n);
+  const motiv = teil === 2 ? L.B : (takt % 8 >= 4 && teil === 3) ? L.C : L.A;
+  const mel = motiv[s], melNote = mel >= 0 ? L.grund + 24 + L.skala[mel] + (takt % 2 && s === 12 ? 2 : 0) : -1;
+  const lang = L.schritt;
+  if (stil === 'rock') {
+    if (s === 0 || s === 8 || s === 10) trommel('kick', t);
+    if (s === 4 || s === 12) trommel('snare', t);
+    if (s % 2 === 0) trommel('hihat', t);
+    if (s % 2 === 0) for (const n of [wurzel + 12, wurzel + 19, wurzel + 24]) musikTon(note(n), t, lang * 1.8, 'sawtooth', 0.05, radio.git);   // Powerchord (verzerrt)
+    if (s % 2 === 0) musikTon(note(wurzel), t, lang * 1.8, 'sawtooth', 0.14, radio.bass);
+    if (melNote > 0 && teil !== 0) musikTon(note(melNote), t, lang * 2.5, 'square', 0.045, radio.g);
+  } else if (stil === 'country') {
+    if (s === 0 || s === 8) trommel('kick', t, 0.6);
+    if (s === 4 || s === 12) trommel('snare', t, 0.45);
+    if (s % 8 === 0) musikTon(note(wurzel + (s === 8 ? 7 : 0)), t, lang * 3, 'triangle', 0.16, radio.bass);   // Bumm ...
+    if (s % 8 === 4) for (const n of dreiklang) musikTon(note(n), t, lang * 1.5, 'triangle', 0.035, radio.g);   // ... tschak!
+    musikTon(note(dreiklang[s % 3] + 12), t, lang * 1.4, 'triangle', 0.025, radio.g);   // Banjo zupft
+    if (melNote > 0) { musikTon(note(melNote), t, lang * 3, 'sawtooth', 0.025, radio.bass); musikTon(note(melNote) * 1.004, t, lang * 3, 'sine', 0.04, radio.g); }   // Geige
+  } else if (stil === 'disco') {
+    if (s % 4 === 0) trommel('kick', t);
+    if (s === 4 || s === 12) trommel('snare', t, 0.7);
+    if (s % 4 === 2) trommel('offen', t);
+    musikTon(note(wurzel + (s % 2 ? 12 : 0)), t, lang * 0.9, 'sawtooth', 0.12, radio.bass);   // Oktav-Bass
+    if (s === 2 || s === 7 || s === 10) for (const n of dreiklang) musikTon(note(n + 12), t, lang * 1.2, 'square', 0.02, radio.g);   // Streicher-Stöße
+    if (melNote > 0) musikTon(note(melNote + 12), t, lang * 2, 'sine', 0.06, radio.g);
+  } else {   // 🎺 Blasmusik: Humpa-humpa
+    if (s % 8 === 0) { musikTon(note(wurzel - 12 + (s === 8 ? 7 : 0)), t, lang * 3, 'triangle', 0.2, radio.bass); trommel('kick', t, 0.5); }   // Tuba
+    if (s % 8 === 4) { for (const n of dreiklang) musikTon(note(n), t, lang * 1.6, 'square', 0.025, radio.g); trommel('snare', t, 0.35); }
+    if (melNote > 0) { musikTon(note(melNote), t, lang * 2.2, 'sawtooth', 0.03, radio.bass); musikTon(note(melNote), t, lang * 2.2, 'square', 0.02, radio.g); }   // Trompete
+  }
+}
+function radioAnzeige() {
+  let d = document.getElementById('radioAnzeige');
+  if (!d) {
+    d = document.createElement('div'); d.id = 'radioAnzeige';
+    Object.assign(d.style, { position: 'fixed', left: '50%', top: '10px', transform: 'translateX(-50%)', zIndex: 20, background: 'linear-gradient(#3a2a1a,#1f160d)', color: '#7dff9a', borderRadius: '10px', padding: '5px 14px', fontFamily: 'monospace', fontSize: '14px', border: '2px solid #a07040', pointerEvents: 'none', display: 'none', textAlign: 'center' });
+    document.body.appendChild(d);
+  }
+  return d;
+}
+function radioAnzeigeMalen() {
+  const d = radioAnzeige(), zeigen = radioMoeglich(aktiv) && radio.sender >= 0;
+  d.style.display = zeigen ? 'block' : 'none';
+  if (!zeigen) return;
+  const S = RADIO_SENDER[radio.sender];
+  const text = `📻 ${S.emoji} ${S.name}<br>${audio && radio.pauseBis > audio.currentTime ? '🎙️ ...' : `🎵 „${S.songs[radio.song]}“ ${'▮'.repeat(1 + Math.floor((radio.takt % 4)))}`}<br><span style="font-size:11px;color:#d8c8a0">X = Sender · Shift+X = nächster Song</span>`;
+  if (d.innerHTML !== text) d.innerHTML = text;
+}
+function radioSpeichern() { try { localStorage.setItem('farming-radio', JSON.stringify({ sender: radio.sender })); } catch (e) { /* egal */ } }
+function radioTaste(shift) {
+  if (!radioMoeglich(aktiv)) { meldung(aktiv ? '🐴 Ein Pferd hat kein Radio – aber du kannst ja selber singen! 🎤' : '📻 Das Radio gibt es nur im Fahrzeug!', 2.5); return; }
+  if (shift && radio.sender >= 0) { radioNaechsterSong(); return; }
+  radio.sender = radio.sender + 1 >= RADIO_SENDER.length ? -1 : radio.sender + 1;
+  radioSpeichern();
+  ton(1200, 0, 0.04, 'square', 0.03);
+  if (radio.sender < 0) { meldung('📻 Radio aus', 1.5); return; }
+  radio.song = Math.floor(Math.random() * RADIO_SENDER[radio.sender].songs.length);
+  radioLiedStart(true);
+}
+function radioNaechsterSong() {
+  radio.song = (radio.song + 1) % RADIO_SENDER[radio.sender].songs.length;
+  radioLiedStart(true);
+}
+function radioLiedStart(umgeschaltet) {
+  const S = RADIO_SENDER[radio.sender];
+  radio.lied = liedBauen(radio.sender, radio.song);
+  radio.takt = 0; radio.schritt = 0;
+  const pause = umgeschaltet ? 0.35 : 1.6;
+  if (audio) { radio.zeit = Math.max(radio.zeit, audio.currentTime) + pause; radio.pauseBis = radio.zeit; }
+  if (audio && radio.g) {   // Radio-Jingle: "Didu-didu!" bzw. Rauschen beim Umschalten
+    const t = audio.currentTime;
+    if (umgeschaltet) { const q = audio.createBufferSource(), g = audio.createGain(); q.buffer = radio.rauschen; g.gain.setValueAtTime(0.06, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.3); q.connect(g).connect(radio.g); q.start(t); q.stop(t + 0.32); }
+    else [72, 76, 79, 84].forEach((n, k) => musikTon(note(n), t + 0.1 + k * 0.13, 0.25, 'triangle', 0.06, radio.g));
+  }
+  if (aktiv) meldung(`📻 ${S.emoji} ${S.name}: ${umgeschaltet ? '' : 'Und weiter geht\'s mit '}„${S.songs[radio.song]}“ 🎵`, 3);
+}
+function radioUpdate() {
+  if (!audio) return;
+  if (!radio.g) radioBusse();
+  radio.an = radioMoeglich(aktiv) && radio.sender >= 0 && tonAn && !tanz;
+  radio.g.gain.setTargetAtTime(radio.an ? RADIO_LAUT : 0, audio.currentTime, 0.15);
+  radioAnzeigeMalen();
+  if (!radio.an) { radio.zeit = audio.currentTime + 0.2; return; }
+  if (!radio.lied) radioLiedStart(true);
+  if (radio.zeit < audio.currentTime - 0.1) radio.zeit = audio.currentTime + 0.05;
+  const stil = RADIO_SENDER[radio.sender].stil;
+  while (radio.zeit < audio.currentTime + 0.3) {
+    radioSchritt(radio.lied, stil, radio.zeit, radio.takt, radio.schritt);
+    radio.zeit += radio.lied.schritt;
+    radio.schritt++;
+    if (radio.schritt >= 16) { radio.schritt = 0; radio.takt++; }
+    if (radio.takt >= SONG_TAKTE) {   // Lied zu Ende: Schlussakkord und der nächste Song
+      musikTon(note(radio.lied.grund + 12), radio.zeit, 1.2, 'triangle', 0.1, radio.g); trommel('kick', radio.zeit);
+      radio.song = (radio.song + 1) % RADIO_SENDER[radio.sender].songs.length;
+      radioLiedStart(false);
+      break;
+    }
   }
 }
 
@@ -8452,6 +8695,7 @@ function streuerFuellen() {   // L mit Güllefass / Miststreuer / Kalkstreuer
     meldung(`⚪ ${kg(platz)} Kalk geladen für ${euro(kosten)}! Fahr über die hellgrau gesprenkelten (sauren) Stellen auf deinen Feldern – der Streuer macht den Rest.`, 5);
     sound.korn(); speichern(); return;
   }
+  { const L = nahesLager(S.streut); if (L) { lagerLaden(a, L); return; } }   // v81: aus dem Misthaufen / Güllebehälter
   const b = naheGehegeFuerStreuer(a);
   if (!b) { meldung(`${N.emoji} ${N.name} bekommst du bei den Tieren! Fahr zu einem Gehege und drück L. (Gülle: Kühe 🐄 und Schweine 🐖 · Mist: Schafe 🐑 und Hühner 🐔)`, 5); sound.nein(); return; }
   const M = MIST[b.geh.tier];
@@ -8468,6 +8712,7 @@ function streuerHinweis() {
   const a = streuerAnh(aktiv), S = a.typ, N = MIST_NAMEN[S.streut];
   const inh = `${N.emoji} ${Math.round(a.inhalt).toLocaleString('de-DE')} ${N.einheit} ${N.name}`;
   if (S.streut === 'kalk') return imLaden() ? `⚪ L = Kalk kaufen (${euro(Math.round((S.max - a.inhalt) * KALK_PREIS))}) · ${inh}` : `${inh} · Fahr über saure (hellgrau gesprenkelte) Stellen – der Kalk macht sie wieder gut`;
+  { const L = nahesLager(S.streut); if (L) return lagerHinweis(L); }
   if (naheGehegeFuerStreuer(a)) return `${N.emoji} L = ${N.name} vom Gehege laden · ${inh}`;
   return `${inh} · Fahr über dein Feld – der ${S.name} streut von allein (${Math.round((MIST_BONUS - 1) * 100)} % mehr Ernte)`;
 }
@@ -8500,6 +8745,7 @@ function fabrikAbladen(b) {
   sound.korn(); speichern();
 }
 function fabrikUpdate(dt) {
+  lagerUpdate(dt);   // v81 💩🟤
   for (const b of gebaute) {
     if (b.fa) {
       const F = FABRIKEN[GEBAEUDE_ARTEN[b.art].fabrik], laeuft = b.fa.ein > 0;
@@ -8814,6 +9060,26 @@ function neuBauMesh(art, g) {
     for (let k = 0; k < 4; k++) { const r = new THREE.Mesh(new THREE.TorusGeometry(0.45, 0.2, 8, 16), mat(0x1b1b1b)); r.rotation.x = Math.PI / 2; r.position.set(5.8, 0.2 + k * 0.4, -4.2); g.add(r); }
     const kiste = kasten(g, -5.6, 0.6, -4.4, 1.2, 1.2, 0.8, 0xc8231e); kiste.castShadow = true;
     wand.receiveShadow = true;
+    return true;
+  }
+  if (art === 'misthaufen') {   // 💩 Betonplatte mit 3 Mauern (der Haufen selbst wächst – siehe lagerEinrichten)
+    const beton = mat(0xa09c94, { roughness: 1 });
+    kasten(g, 0, 0.08, 0, 10, 0.16, 9, beton);
+    kasten(g, 0, 1.1, -4.3, 10, 2.2, 0.4, beton);
+    for (const sx of [-4.8, 4.8]) kasten(g, sx, 1.1, 0, 0.4, 2.2, 9, beton);
+    const gabel = kasten(g, 4.3, 1.6, 3.8, 0.08, 3.2, 0.08, 0x8a5a2a); gabel.rotation.z = 0.35;   // Mistgabel lehnt an der Mauer
+    for (const d of [-0.18, 0, 0.18]) kasten(g, 4.3 + 0.55 + d * 0.3, 3.05, 3.8 + d, 0.04, 0.6, 0.04, 0x777777);
+    return true;
+  }
+  if (art === 'guellebehaelter') {   // 🟤 Runder Betonbehälter, oben offen, mit Leiter und Rohr
+    const beton = mat(0xb4b0a6, { roughness: 0.95, side: THREE.DoubleSide });
+    const wand = new THREE.Mesh(new THREE.CylinderGeometry(5.6, 5.6, 3.6, 36, 1, true), beton); wand.position.y = 1.8; wand.castShadow = true; wand.receiveShadow = true; g.add(wand);
+    const rand = new THREE.Mesh(new THREE.TorusGeometry(5.6, 0.14, 6, 36), mat(0x8a8680)); rand.rotation.x = Math.PI / 2; rand.position.y = 3.6; g.add(rand);
+    const boden = new THREE.Mesh(new THREE.CircleGeometry(5.5, 36), mat(0x6a5a40)); boden.rotation.x = -Math.PI / 2; boden.position.y = 0.05; g.add(boden);
+    for (let y = 0.3; y < 3.8; y += 0.4) kasten(g, 0, y, 5.75, 0.8, 0.06, 0.06, 0xd0d0d0);   // Leiter
+    for (const sx of [-0.4, 0.4]) kasten(g, sx, 2.0, 5.75, 0.06, 4.0, 0.06, 0xd0d0d0);
+    const rohr = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.25, 2.4, 10), mat(0x2f6b2f)); rohr.rotation.z = Math.PI / 2; rohr.position.set(6.5, 0.6, 0); g.add(rohr);
+    const s = schild('🟤 Gülle', '#ffffff', 4); s.position.set(0, 4.6, 0); g.add(s);
     return true;
   }
   if (art === 'waschanlage') {   // 🧽 Waschanlage: blaues Portal mit zwei drehenden Bürsten
@@ -9214,6 +9480,7 @@ function animate() {
   angelUpdate(dt);
   fangUpdate(dt);
   musikUpdate();
+  radioUpdate();   // 📻 v81
   tanzMusikUpdate();
   salzUpdate(dt);
   waldPlotHacken(dt);
