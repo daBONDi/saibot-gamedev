@@ -8029,6 +8029,8 @@ function wetterUpdate(dt, ziel) {
 // Tagsüber: fröhliche Bauernhof-Musik (Gitarre, Bass, Flöte). Nachts: ruhige Schlaflied-Musik.
 const MUSIK_LAUT = 0.35;         // Wie laut die Musik ist (0 = aus, 1 = sehr laut)
 let musikAn = true, musik = null;
+let musikLaut = 1;   // v85: 🔊 Lautstärke-Regler (0 bis 2)
+try { const v = parseFloat(localStorage.getItem('farming-musik-laut')); if (v >= 0 && v <= 2) musikLaut = v; } catch (e) { /* egal */ }
 const note = m => 440 * Math.pow(2, (m - 69) / 12);   // Notennummer -> Tonhöhe (60 = das C in der Mitte vom Klavier)
 // Akkorde: [Bass, Akkord-Töne] · Tag: C – G – a – F · Nacht: a – F – C – G
 const MUSIK_TAG = { tempo: 0.28, akkorde: [[48, [60, 64, 67]], [43, [59, 62, 67]], [45, [60, 64, 69]], [41, [60, 65, 69]]],
@@ -8049,7 +8051,7 @@ function musikUpdate() {
     musik = { g, zeit: audio.currentTime + 0.3, schritt: 0 };
   }
   const nacht = tagHell < 0.4;
-  musik.g.gain.setTargetAtTime(musikAn && tonAn && !tanz && !radio.an ? MUSIK_LAUT * (nacht ? 0.8 : 1) : 0, audio.currentTime, 0.3);
+  musik.g.gain.setTargetAtTime(musikAn && tonAn && !tanz && !radio.an ? MUSIK_LAUT * musikLaut * (nacht ? 0.8 : 1) : 0, audio.currentTime, 0.3);
   if (!musikAn || !tonAn) { musik.zeit = audio.currentTime + 0.3; return; }
   if (musik.zeit < audio.currentTime - 0.1) musik.zeit = audio.currentTime + 0.05;   // War das Spiel im Hintergrund? Nicht alles nachholen!
   // Immer ein kleines Stück im Voraus planen (dann klingt es gleichmäßig, auch wenn das Spiel kurz ruckelt)
@@ -8402,7 +8404,7 @@ function radioUpdate() {
   if (!audio) return;
   if (!radio.g) radioBusse();
   radio.an = radioMoeglich(aktiv) && radio.sender >= 0 && tonAn && !tanz;
-  radio.g.gain.setTargetAtTime(radio.an ? RADIO_LAUT : 0, audio.currentTime, 0.15);
+  radio.g.gain.setTargetAtTime(radio.an ? RADIO_LAUT * musikLaut : 0, audio.currentTime, 0.15);
   radioAnzeigeMalen();
   if (!radio.an) { radio.zeit = audio.currentTime + 0.2; return; }
   senderLaden(radio.sender);   // 🎸 v82: echte Instrumente laden (beim ersten Mal)
@@ -10412,6 +10414,9 @@ function helferAktionHost(d) {   // Der Gastgeber führt aus, was ein Freund im 
   if (texte.length) mpAnAlle({ t: 'helferMeldung', text: texte[texte.length - 1] });
   helferMalen();
 }
+{ const r = document.getElementById('musikLaut'); if (r) { r.value = Math.round(musikLaut * 100); const z = () => { document.getElementById('musikLautZahl').textContent = r.value + ' %'; }; z();
+  r.addEventListener('input', () => { musikLaut = r.value / 100; if (musikLaut > 0) musikAn = true; z(); try { localStorage.setItem('farming-musik-laut', String(musikLaut)); } catch (e) { /* egal */ } });
+  r.addEventListener('keydown', e => e.stopPropagation()); r.addEventListener('pointerup', () => r.blur()); } }   // 🔊 v85
 document.getElementById('btn-faerben').addEventListener('click', e => { faerbenZeigen(!faerbenOffen()); e.currentTarget.blur(); });
 document.getElementById('btn-helfer').addEventListener('click', e => { helferZeigen($('helferpanel').style.display !== 'block'); e.currentTarget.blur(); });
 document.getElementById('helfer-zu').addEventListener('click', () => helferZeigen(false));

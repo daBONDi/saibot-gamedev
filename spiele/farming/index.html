@@ -289,6 +289,7 @@ button.aktiv { background: var(--gruen); color: #121a0c; border-color: var(--gru
 📊 Kornpreis: <span id="preis"></span><br>
 🪵 Holz: <span id="holz" class="klein"></span><br>
 🧺 Vorrat: <span id="vorrat" class="klein"></span><br>
+🔊 Musik: <input type="range" id="musikLaut" min="0" max="200" step="5" value="100" style="width:110px;vertical-align:middle;accent-color:#8cc63f"> <span id="musikLautZahl" class="klein">100 %</span><br>
 <button id="btn-bau">🏗️ Baumodus</button>
 <button id="btn-haendler">🛒 Händler</button>
 <button id="btn-album">📖 Fisch-Album</button>
@@ -489,7 +490,7 @@ B = Baumodus (1–9, 0 oder , . = Gebäude) · R = Gebäude drehen · Entf = �
 }
 </script>
 <!-- ?v=... ändern, damit der Browser sicher die neue Version lädt -->
-<script type="module" src="spiel.js?v=84"></script>
+<script type="module" src="spiel.js?v=85"></script>
 <!-- ⭐ Bewertungs-Knopf (schickt Bewertungen in den Supabase-Briefkasten) -->
 <script src="../../feedback.js?v=1" data-spiel="farming" data-ort="#hud"></script>
 </body>
