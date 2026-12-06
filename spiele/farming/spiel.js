@@ -9822,8 +9822,8 @@ function helferNeu(name, farbe, xp = 0) {
   helfer.push(h);
   return h;
 }
-const helferDaten = () => helfer.map(h => ({ n: h.name, f: h.farbe, xp: Math.round(h.xp) }));
-function helferLaden(liste) { for (const d of liste) if (helfer.length < HELFER_MAX) helferNeu(d.n, d.f, d.xp || 0); }
+const helferDaten = () => helfer.map(h => ({ n: h.name, f: h.farbe, xp: Math.round(h.xp), b: h.betreuen ? [h.betreuen.feld, h.betreuen.saat] : null }));
+function helferLaden(liste) { for (const d of liste) if (helfer.length < HELFER_MAX) { const h = helferNeu(d.n, d.f, d.xp || 0); if (Array.isArray(d.b) && felder[d.b[0]] && BETREU_SAAT.includes(d.b[1])) { h.betreuen = { feld: d.b[0], saat: d.b[1], warte: 2 }; h.status = `🔁 Kümmert sich um Feld ${d.b[0] + 1}`; } } }
 function helferEinstellen() {
   if (helfer.length >= HELFER_MAX) return;
   if (money < HELFER_PREIS) { meldung(`💸 Ein Helfer kostet ${euro(HELFER_PREIS)}!`); sound.nein(); return; }
@@ -9852,12 +9852,52 @@ function fahrzeugFuer(A, f) {
   }
   return bestes;
 }
-function feldJobStarten(h, feldNr, aufgabe) {
+
+// ----- 🔁 v83: Um ein Feld KÜMMERN – der Helfer pflügt, sät und erntet sein Feld immer wieder von allein -----
+const BETREU_SAAT = ['saat', 'mais', 'kartoffel', 'ruebe', 'sonnenblume', 'raps'];   // Was er säen kann (Aufgaben-Namen)
+const BETREU_ERNTE = ['ernte', 'roden', 'haecksel'];
+function betreuenStarten(h, feldNr, saat) {
+  const f = felder[feldNr];
+  if (!f || !f.gekauft || !BETREU_SAAT.includes(saat)) return;
+  const andere = helfer.find(o => o !== h && o.betreuen && o.betreuen.feld === feldNr);
+  if (andere) { meldung(`👷 Um Feld ${feldNr + 1} kümmert sich schon ${andere.name}!`, 3); sound.nein(); return; }
+  if (h.job) jobEnde(h, '🔁 Wechselt zur Feld-Betreuung');
+  h.betreuen = { feld: feldNr, saat, warte: 0 };
+  h.wahl = null;
+  const A = HELFER_AUFGABEN[saat];
+  h.status = `🔁 Kümmert sich um Feld ${feldNr + 1} (${A.emoji})`;
+  meldung(`👷 ${h.name} kümmert sich jetzt um Feld ${feldNr + 1}: pflügen 🟫 → ${A.emoji} säen → warten 🌱 → ernten → und wieder von vorn! (Stoppen im Helfer-Menü)`, 5);
+  sound.kaufen(); helferMalen(); speichern();
+}
+function betreuenUpdate(h, dt) {   // Der Helfer hat gerade nichts zu tun: Was braucht sein Feld als Nächstes?
+  const B = h.betreuen, f = felder[B.feld];
+  if (!f || !f.gekauft) { h.betreuen = null; return; }
+  B.warte -= dt;
+  if (B.warte > 0) return;
+  B.warte = 3;   // Alle 3 Sekunden nachschauen
+  const SA = HELFER_AUFGABEN[B.saat];
+  const reihenfolge = [...BETREU_ERNTE, 'presse', 'pflug', B.saat];
+  for (const auf of reihenfolge) {
+    const A = HELFER_AUFGABEN[auf];
+    if (auf === 'presse') continue;   // Stroh lässt er liegen – das wird beim Pflügen untergepflügt
+    if (!zuTun(f, A)) continue;
+    if (auf === 'haecksel' && !gebaute.some(b => b.fs && !b.fs.zu && !(b.fs.fertig && b.fs.inhalt > 0) && b.fs.inhalt < FAHRSILO_MAX)) { h.status = `🔁 Feld ${f.nr + 1}: Der Mais ist reif – aber kein Platz im Silagesilo 🟩!`; return; }
+    if (!fahrzeugFuer(A, f)) { h.status = `🔁 Feld ${f.nr + 1}: Wartet auf ein freies Fahrzeug zum ${A.name} ${A.emoji}`; return; }
+    feldJobStarten(h, B.feld, auf, true);
+    return;
+  }
+  // Nichts zu tun: es wächst noch
+  let summe = 0, n = 0;
+  for (const c of f.zellen) if (c.z === 'gesaet') { summe += Math.min(1, c.w); n++; }
+  h.status = n ? `🔁 Feld ${f.nr + 1}: ${SA.emoji} wächst … ${Math.floor(summe / n * 100)} % – dann wird geerntet` : `🔁 Feld ${f.nr + 1}: Wartet …`;
+}
+function feldJobStarten(h, feldNr, aufgabe, leise = false) {
   const f = felder[feldNr], A = HELFER_AUFGABEN[aufgabe];
   if (!f || !f.gekauft || h.job) return;
-  if (!zuTun(f, A)) { meldung(`👷 Auf Feld ${f.nr + 1} gibt es nichts zu ${A.name.toLowerCase()}!`); sound.nein(); return; }
+  if (!zuTun(f, A)) { if (!leise) { meldung(`👷 Auf Feld ${f.nr + 1} gibt es nichts zu ${A.name.toLowerCase()}!`); sound.nein(); } return; }
   const fz = fahrzeugFuer(A, f);
   if (!fz) {
+    if (leise) return;
     meldung(aufgabe === 'haecksel' ? '👷 Dafür braucht der Helfer einen Häcksler (beim Händler)!' : aufgabe === 'ernte' ? '👷 Kein freies Fahrzeug zum Ernten da!' : '👷 Kein freier Traktor da! (Ohne Anhänger – und du darfst nicht selbst drinsitzen.)', 4);
     sound.nein(); return;
   }
@@ -9886,7 +9926,7 @@ function feldJobStarten(h, feldNr, aufgabe) {
   const fig = baueFarmer(h.farbe), gr = fz.typ.groesse;
   fig.g.position.set(fz.sitz[0], fz.sitz[1] - 1.65 / gr, fz.sitz[2] + 0.05); fig.g.scale.setScalar(1 / gr);
   farmerPose(fig.t, true, false, 0); fz.K.add(fig.g); h.figur = fig;
-  meldung(`👷 ${h.name} fährt mit dem ${fz.typ.name} los: ${A.emoji} ${A.name} auf Feld ${f.nr + 1}!`, 3.5);
+  if (!leise) meldung(`👷 ${h.name} fährt mit dem ${fz.typ.name} los: ${A.emoji} ${A.name} auf Feld ${f.nr + 1}!`, 3.5);
   sound.tuer(); helferMalen();
 }
 function helferAbliefern(h, fz) {   // Tank voll: Der Helfer bringt das Korn ins Silo (oder verkauft es, wenn alle Silos voll sind)
@@ -10046,13 +10086,14 @@ function jobEnde(h, text, gut = false) {
   } else if (h.figur) scene.remove(h.figur.g);
   h.figur = null; h.job = null; h.schild.visible = false;
   h.status = text;
-  meldung(`👷 ${h.name}: ${text}`, 3.5);
-  if (gut) sound.kasse();
+  if (h.betreuen && !gut) h.betreuen.warte = 20;   // Problem? Erst in 20 s wieder probieren
+  if (!(h.betreuen && gut)) { meldung(`👷 ${h.name}: ${text}`, 3.5); if (gut) sound.kasse(); }   // Beim Feld-Kümmern nicht jedes Mal melden
   helferMalen(); speichern();
 }
 function helferUpdate(dt) {
   if (mp.aktiv && mp.rolle !== 'host') return;   // Im Multiplayer arbeiten die Helfer nur beim Gastgeber
   for (const h of helfer) {
+    if (!h.job && h.betreuen) betreuenUpdate(h, dt);   // 🔁 v83
     if (!h.job) continue;
     // Lohn: jede Minute ein bisschen Geld
     h.lohnZeit += dt;
@@ -10076,7 +10117,7 @@ function helferMalen() {
   if ($('helferpanel').style.display !== 'block') return;
   // Im Multiplayer arbeiten die Helfer beim Gastgeber – Freunde sehen sie trotzdem und können ihnen Aufgaben geben
   const gast = istHelferGast();
-  const liste = gast ? helferFern.map((d, i) => ({ name: d.n, xp: d.xp, status: d.st, job: d.job, ...(gastWahl[i] || { wahl: null, wahlFeld: null }) })) : helfer;
+  const liste = gast ? helferFern.map((d, i) => ({ name: d.n, xp: d.xp, status: d.st, job: d.job, betreuen: d.be || null, ...(gastWahl[i] || { wahl: null, wahlFeld: null }) })) : helfer;
   let html = gast ? '<p class="klein">🌐 Die Helfer arbeiten auf dem Hof vom Gastgeber – du kannst ihnen aber genauso Aufgaben geben!</p>' : '';
   liste.forEach((h, i) => {
     const lv = helferLevel(h), naechste = HELFER_XP[lv], vorige = HELFER_XP[lv - 1];
@@ -10085,7 +10126,7 @@ function helferMalen() {
       <div class="balken"><div style="width:${anteil}%;background:#ffd166"></div></div>
       <span class="klein">${naechste === undefined ? '🏆 Höchstes Level!' : `Erfahrung ${Math.floor(h.xp)} / ${naechste}`} · Lohn beim Arbeiten: ${euro(HELFER_LOHN * lv)} pro Minute · Tempo ×${(0.6 + 0.12 * lv).toFixed(2).replace('.', ',')}</span><br>
       <span id="hstat-${i}">${h.status}</span><br>`;
-    if (h.job) html += `<button data-a="stopp" data-h="${i}">⏹️ Aufhören</button>`;
+    if (h.job || h.betreuen) html += `${h.betreuen ? `<span class="klein">🔁 Kümmert sich um Feld ${h.betreuen.feld + 1} (${HELFER_AUFGABEN[h.betreuen.saat].emoji} ${HELFER_AUFGABEN[h.betreuen.saat].name})</span><br>` : ''}<button data-a="stopp" data-h="${i}">⏹️ Aufhören</button>`;
     else {
       html += `<button data-a="feld" data-h="${i}" class="${h.wahl === 'feld' ? 'aktiv' : ''}">🚜 Feldarbeit</button><button data-a="hof" data-h="${i}">🐄 Hofarbeit</button><button data-a="weg" data-h="${i}">👋 Entlassen</button>`;
       if (h.wahl === 'feld') {
@@ -10095,6 +10136,8 @@ function helferMalen() {
         if (f && f.gekauft) {
           html += '<br><span class="klein">Was soll gemacht werden?</span><br>';
           for (const [k, A] of Object.entries(HELFER_AUFGABEN)) { const n = zuTun(f, A); html += `<button data-a="job" data-h="${i}" data-j="${k}" ${n ? '' : 'disabled'}>${A.emoji} ${A.name} (${n})</button>`; }
+          html += `<br><span class="klein">🔁 <b>Um Feld ${f.nr + 1} kümmern</b> – immer wieder pflügen, säen und ernten. Was soll wachsen?</span><br>`;
+          for (const k of BETREU_SAAT) { const A = HELFER_AUFGABEN[k]; html += `<button data-a="betreu" data-h="${i}" data-j="${k}">🔁 ${A.emoji} ${FRUECHTE[A.saatArt].name}</button>`; }
         }
       }
     }
@@ -10112,7 +10155,8 @@ document.getElementById('helferInhalt').addEventListener('click', e => {
   const h = helfer[Number(k.dataset.h)], a = k.dataset.a;
   if (a === 'neu') helferEinstellen();
   else if (!h) return;
-  else if (a === 'stopp') jobEnde(h, '⏹️ Hat aufgehört.');
+  else if (a === 'stopp') { const war = h.betreuen; h.betreuen = null; if (h.job) jobEnde(h, '⏹️ Hat aufgehört.'); else if (war) { h.status = '⏹️ Hat aufgehört.'; meldung(`👷 ${h.name}: ⏹️ Hat aufgehört, sich um Feld ${war.feld + 1} zu kümmern.`); } }
+  else if (a === 'betreu') betreuenStarten(h, h.wahlFeld, k.dataset.j);
   else if (a === 'feld') { h.wahl = h.wahl === 'feld' ? null : 'feld'; if (h.wahlFeld === null) h.wahlFeld = felder.find(f => f.gekauft).nr; }
   else if (a === 'wf') h.wahlFeld = Number(k.dataset.f);
   else if (a === 'job') feldJobStarten(h, h.wahlFeld, k.dataset.j);
@@ -10125,7 +10169,7 @@ document.getElementById('helferInhalt').addEventListener('click', e => {
 let helferFern = [];          // So sieht ein Freund die Helfer (kommt vom Gastgeber)
 const gastWahl = {};          // Welches Feld hat der Freund im Menü gerade ausgewählt?
 function istHelferGast() { return mp.aktiv && mp.rolle !== 'host'; }
-const helferStand = () => helfer.map(h => ({ n: h.name, f: h.farbe, xp: Math.floor(h.xp), st: h.status, job: !!h.job }));
+const helferStand = () => helfer.map(h => ({ n: h.name, f: h.farbe, xp: Math.floor(h.xp), st: h.status, job: !!h.job || !!h.betreuen, be: h.betreuen ? { feld: h.betreuen.feld, saat: h.betreuen.saat } : null }));
 function helferKlickGast(k) {
   const i = Number(k.dataset.h), a = k.dataset.a, d = helferFern[i];
   const w = gastWahl[i] || (gastWahl[i] = { wahl: null, wahlFeld: null });
@@ -10134,7 +10178,7 @@ function helferKlickGast(k) {
   if (a === 'weg' && !(d && confirm(`${d.n} wirklich entlassen?`))) return;
   if (a === 'neu' || d) {
     mpEvent({ t: 'helferAktion', a, h: i, f: w.wahlFeld, j: k.dataset.j || null });
-    if (a === 'job') w.wahl = null;
+    if (a === 'job' || a === 'betreu') w.wahl = null;
     meldung('📨 Ist an den Gastgeber geschickt – gleich geht\'s los!', 2);
     sound.klick();
   }
@@ -10145,7 +10189,8 @@ function helferAktionHost(d) {   // Der Gastgeber führt aus, was ein Freund im 
   try {
     if (d.a === 'neu') helferEinstellen();
     else if (!h) { /* den Helfer gibt es nicht mehr */ }
-    else if (d.a === 'stopp' && h.job) jobEnde(h, '⏹️ Hat aufgehört.');
+    else if (d.a === 'stopp' && (h.job || h.betreuen)) { h.betreuen = null; if (h.job) jobEnde(h, '⏹️ Hat aufgehört.'); else h.status = '⏹️ Hat aufgehört.'; }
+    else if (d.a === 'betreu' && felder[d.f | 0]) betreuenStarten(h, d.f | 0, d.j);
     else if (d.a === 'job' && !h.job && felder[d.f | 0] && Object.prototype.hasOwnProperty.call(HELFER_AUFGABEN, d.j)) feldJobStarten(h, d.f | 0, d.j);
     else if (d.a === 'hof' && !h.job) hofJobStarten(h);
     else if (d.a === 'weg' && !h.job) { helfer.splice(helfer.indexOf(h), 1); scene.remove(h.schild); meldung(`👋 Tschüss, ${h.name}!`); speichern(); }
