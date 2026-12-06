@@ -6888,12 +6888,34 @@ function mpNeuerCode() {
   for (let k = 0; k < 4; k++) c += z[Math.floor(Math.random() * z.length)];
   return c;
 }
-function mpSendeAn(g, n) { try { if (g.conn && g.conn.open) g.conn.send(n); } catch (e) { /* egal */ } }
+// 📦 v77: PeerJS verschickt JSON-Nachrichten nur bis ca. 16 KB – größere verschwinden einfach! (Darum lud der Hof beim Freund ewig.)
+// Große Nachrichten (z. B. der ganze Hof) werden deshalb in kleine Stücke geteilt und beim Empfänger wieder zusammengesetzt.
+const MP_STUECK = 4000;   // Zeichen pro Stück (auch mit Emojis sicher unter 16 KB)
+let mpTeilNr = 0;
+function connSenden(conn, n) {
+  const text = JSON.stringify(n);
+  if (text.length <= MP_STUECK) { conn.send(n); return; }
+  const id = ++mpTeilNr, anzahl = Math.ceil(text.length / MP_STUECK);
+  for (let k = 0; k < anzahl; k++) conn.send({ t: 'teil', id, k, n: anzahl, s: text.slice(k * MP_STUECK, (k + 1) * MP_STUECK) });
+}
+const mpTeile = new Map();   // Halb angekommene große Nachrichten
+function mpTeilEmpfangen(d, vonGast) {
+  const schluessel = `${vonGast ? vonGast.id : 'host'}-${d.id}`;
+  let T = mpTeile.get(schluessel);
+  if (!T) { T = { stuecke: [], da: 0 }; mpTeile.set(schluessel, T); }
+  if (typeof d.s !== 'string' || T.stuecke[d.k] !== undefined) return;
+  T.stuecke[d.k] = d.s; T.da++;
+  if (T.da < d.n) return;
+  mpTeile.delete(schluessel);
+  let ganz; try { ganz = JSON.parse(T.stuecke.join('')); } catch (e) { return; }
+  if (ganz && ganz.t !== 'teil') mpEmpfangen(ganz, vonGast);
+}
+function mpSendeAn(g, n) { try { if (g.conn && g.conn.open) connSenden(g.conn, n); } catch (e) { /* egal */ } }
 function mpAnAlle(n, ausser = null) { for (const g of mp.andere.values()) if (g !== ausser) mpSendeAn(g, n); }
 function mpEvent(n) {   // Etwas an alle schicken (Gast: an den Gastgeber, der leitet es weiter)
   if (!mp.aktiv) return;
   if (mp.rolle === 'host') mpAnAlle(n);
-  else try { if (mp.conn && mp.conn.open) mp.conn.send(n); } catch (e) { /* egal */ }
+  else try { if (mp.conn && mp.conn.open) connSenden(mp.conn, n); } catch (e) { /* egal */ }
 }
 function mpZelle(f, i, j) { if (mp.aktiv) mpEvent({ t: 'zelle', f: f.nr, i, j, c: zellCode(f.zellen[j * f.nx + i]) }); }
 function mpFzSenden(fz, fahrer) {
@@ -6962,7 +6984,7 @@ function mpNeuerGast(conn) {
     const g = mpSpielerNeu(conn.peer, nr);
     g.conn = conn;
     conn.send({ t: 'hallo', nr, code: mp.code, v: SPIEL_VERSION });
-    conn.send(weltSchnappschuss());
+    connSenden(conn, weltSchnappschuss());   // 📦 in Stücken, weil der Hof groß ist
     meldung(`👋 ${g.name} ist auf deinem Hof!`, 3);
     sound.kaufen();
   });
@@ -7056,6 +7078,7 @@ function mpEmpfangen(d, vonGast) {
   if (!d || !d.t) return;
   const host = mp.rolle === 'host';
   switch (d.t) {
+    case 'teil': mpTeilEmpfangen(d, vonGast); return;
     case 'hallo':
       if (d.v !== SPIEL_VERSION) meldung(ALTE_VERSION, 12);
       mp.nr = d.nr;
