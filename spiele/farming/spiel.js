@@ -6558,7 +6558,7 @@ function wagenFahren(fz, dt) {   // 🛒🚀 Eigene Physik: W = Rakete zünden, 
   if (gas) fz.speed = Math.min(typ.tempo, fz.speed + (fz.speed < 60 ? 70 : 120) * dt);
   else if (bremse) fz.speed = fz.speed > 0.5 ? Math.max(0, fz.speed - 160 * dt) : Math.max(-6, fz.speed - 8 * dt);
   else fz.speed *= Math.pow(fz.speed > 30 ? 0.75 : 0.4, dt);   // Ausrollen
-  if (gas) fz.diesel = Math.max(0, fz.diesel - dt * 1.5);
+  fz.diesel = typ.dieselMax;   // v79: ♾️ Unendlich Raketen-Treibstoff (Wunsch)!
   // Lenken: weich, und bei jedem Tempo noch scharf
   const lenkZiel = ((keys.a || keys.arrowleft) ? 1 : 0) - ((keys.d || keys.arrowright) ? 1 : 0);
   fz.lenkWeich = (fz.lenkWeich || 0) + (lenkZiel - (fz.lenkWeich || 0)) * Math.min(1, dt * 9);
