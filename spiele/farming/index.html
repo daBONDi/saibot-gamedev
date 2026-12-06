@@ -204,6 +204,68 @@ button:disabled { opacity: 0.5; cursor: default; }
     display: none;
     pointer-events: none;
 }
+/* =====================================================================
+   🎨 v84: NEUER MENÜ-LOOK – dunkel mit grünen Akzenten (wie in den großen Landwirtschafts-Spielen)
+   ===================================================================== */
+:root { --gruen: #8cc63f; --gruenDunkel: #5f8f22; --dunkel: #1b201dee; --feld: #ffffff0d; }
+.box {
+    background: var(--dunkel);
+    border-radius: 4px;
+    border: 1px solid #ffffff14;
+    border-top: 3px solid var(--gruen);
+    box-shadow: 0 8px 28px #0008;
+    backdrop-filter: blur(4px);
+}
+#hud h2 { text-transform: uppercase; letter-spacing: 0.08em; font-size: 1.15em; border-bottom: 2px solid var(--gruen); padding-bottom: 4px; }
+#hud a { color: var(--gruen); }
+#haendler h3, #saatpanel h3, #emotepanel h3, #hofpanel h3, #album h3, #helferpanel h3, #auftragpanel h3, #werkbank h3, .box h3 {
+    text-transform: uppercase; letter-spacing: 0.08em; font-size: 1.05em;
+    margin: -14px -18px 10px; padding: 10px 18px; background: #00000040; border-bottom: 2px solid var(--gruen);
+}
+.box h4 { margin: 10px 0 6px; text-transform: uppercase; letter-spacing: 0.06em; font-size: 0.85em; color: var(--gruen); }
+button {
+    background: #2c342f;
+    color: #eef3ea;
+    border: 1px solid #ffffff1f;
+    border-radius: 3px;
+    transition: background 0.12s, border-color 0.12s;
+}
+button:hover:not(:disabled) { background: #3b4840; border-color: var(--gruen); }
+button.aktiv { background: var(--gruen); color: #121a0c; border-color: var(--gruen); }
+.klein { color: #b9c7b2; }
+.balken { background: #ffffff18; border-radius: 2px; height: 8px; }
+#saat { background: var(--gruen); }
+.angebot, .auftragKarte, .albumKarte { background: var(--feld); border-radius: 3px; border-left: 3px solid var(--gruen); }
+#meldung { background: #1b201df2; border-top: 3px solid var(--gruen); }
+#hinweis { border-top: 3px solid #ffffff40; }
+.box ::-webkit-scrollbar-thumb, .box::-webkit-scrollbar-thumb { background: var(--gruen); border-color: #1b201d; }
+#haendler, #saatpanel, #emotepanel, #hofpanel, #helferpanel, #auftragpanel, #album, #werkbank, #mp-box, #hud, #help-inhalt, #bauleiste { scrollbar-color: var(--gruen) #ffffff18; }
+#mp-code { border-color: var(--gruen); border-radius: 3px; }
+#gangAnzeige { background: var(--dunkel) !important; border: none !important; border-top: 3px solid var(--gruen) !important; border-radius: 4px !important; }
+#radioAnzeige { background: var(--dunkel) !important; border: none !important; border-top: 3px solid var(--gruen) !important; border-radius: 4px !important; color: var(--gruen) !important; }
+/* Reiter-Leiste oben */
+#menueLeiste { position: fixed; top: 0; left: 50%; transform: translateX(-50%); display: none; gap: 2px; z-index: 6; background: var(--dunkel); padding: 4px 6px 0; border-radius: 0 0 4px 4px; box-shadow: 0 6px 20px #0008; }
+#menueLeiste button { margin: 0; border-radius: 3px 3px 0 0; border: none; border-bottom: 3px solid transparent; background: transparent; padding: 9px 14px; text-transform: uppercase; font-size: 0.8em; letter-spacing: 0.06em; }
+#menueLeiste button:hover { background: #ffffff10; }
+#menueLeiste button.aktiv { color: var(--gruen); border-bottom-color: var(--gruen); background: #ffffff10; }
+/* 🎨 Färbemenü */
+#faerbpanel { top: 50%; left: 50%; transform: translate(-50%, -50%); width: min(470px, 92vw); max-height: 82vh; overflow-y: auto; display: none; z-index: 5; color: white; padding: 0; }
+.menueKopf { display: flex; align-items: center; justify-content: space-between; padding: 10px 14px; background: #00000040; font-weight: bold; letter-spacing: 0.1em; border-bottom: 2px solid var(--gruen); }
+.menueKopf .zu { padding: 2px 10px; }
+.menueReiter { display: flex; gap: 2px; padding: 6px 10px 0; background: #00000025; }
+.menueReiter button { flex: 1; margin: 0; border-radius: 3px 3px 0 0; border: none; border-bottom: 3px solid transparent; background: transparent; padding: 9px 6px; }
+.menueReiter button.aktiv { background: #ffffff12; color: var(--gruen); border-bottom-color: var(--gruen); }
+.menueInhalt { padding: 6px 14px 10px; line-height: 1.5; }
+.menueFuss { padding: 6px 14px; background: #00000040; font-size: 0.8em; color: #b9c7b2; }
+.menueFuss span { display: inline-block; background: #eef3ea; color: #1b201d; border-radius: 3px; padding: 0 6px; font-weight: bold; margin-right: 3px; }
+.farbGitter { display: grid; grid-template-columns: repeat(8, 1fr); gap: 5px; margin: 6px 0; }
+.farbKnopf { height: 34px; margin: 0; padding: 0; border: 2px solid #ffffff30; border-radius: 3px; }
+.farbKnopf:hover:not(:disabled) { border-color: #fff; transform: scale(1.08); }
+.farbKnopf.gewaehlt { border: 3px solid var(--gruen); box-shadow: 0 0 0 2px #1b201d inset; }
+.farbZeile { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 6px 0; }
+.farbZeile input[type=color] { width: 54px; height: 32px; border: 1px solid #ffffff40; background: none; cursor: pointer; vertical-align: middle; }
+.teilKnopf { display: inline-flex; align-items: center; gap: 6px; }
+.farbPunkt { display: inline-block; width: 16px; height: 16px; border-radius: 2px; border: 1px solid #fff8; }
 </style>
 </head>
 <body>
@@ -231,6 +293,7 @@ button:disabled { opacity: 0.5; cursor: default; }
 <button id="btn-haendler">🛒 Händler</button>
 <button id="btn-album">📖 Fisch-Album</button>
 <button id="btn-helfer">👷 Helfer</button>
+<button id="btn-faerben">🎨 Färben (#)</button>
 <button id="btn-auftraege">📋 Aufträge</button>
 <button id="btn-fest">🏆 Dorffest</button>
 <button id="btn-karte">🗺️ Karte (Ü)</button>
@@ -289,6 +352,7 @@ E = Ein-/Aussteigen · K = Feld kaufen · H = Anhänger an/ab · O = Überladen 
 Beim Silo: L = Einlagern · U = Holen · Silos: 🥫 Klein (20 t) · 🛢️ Normal (50 t) · 🏭 Groß (150 t) · 🗼 Hochsilo (Häckselgut gärt von allein) · 🐄 Futtersilo (füttert die Tiere automatisch)<br>
 Beim Landhandel: V = Verkaufen · G = Getreide-Saat · Y = Saatgut-Laden (alle Sorten) · T = Tanken · N = Händler<br>
 🌽 Mais: Mit Y Mais-Saat kaufen und säen · Ernten nur mit dem Häcksler (beim Händler) – er bläst in einen Anhänger (H = ankuppeln)<br>
+🎨 <b>Färbemenü</b> (neu!): Taste # oder Knopf 🎨 Färben · Fahrzeuge (24 Farben + eigene Farbe, Glänzend/Metallic/Matt), Gebäude (jedes Teil einzeln) und deinen Bauern (Hemd, Hose, Stiefel, Hutband) anmalen – kostenlos! · Neuer Menü-Look mit Reitern oben<br>
 🔁 <b>Helfer kümmert sich um ein Feld</b> (neu!): Helfer-Menü (Tab) → Feldarbeit → Feld wählen → „🔁 Um Feld kümmern“ + Frucht wählen. Dann pflügt, sät und erntet der Helfer dieses Feld immer wieder von allein (Saat und Diesel kauft er selbst, die Ernte bringt er weg)<br>
 📻 <b>Traktor-Radio</b> (neu!): im Fahrzeug X = Sender wechseln / aus · Shift + X = nächster Song · 4 Sender: 🤘 Traktor-Rock FM (E-Gitarre, Bass, Schlagzeug), 🤠 Kuhstall-Country (Gitarre, Banjo, Geige), 🪩 Mähdrescher-Disco (Streicher, E-Piano, Bläser), 🎺 Bauernwelle Blasmusik (Tuba, Posaune, Klarinette, Trompete) – echte Instrumente, eigene Songs!<br>
 💩 <b>Misthaufen</b> + 🟤 <b>Güllebehälter</b> (neu!, Baumodus B): sammeln von allein Mist und Gülle von allen deinen Tieren · Mit Miststreuer / Güllefass hinfahren und L drücken = voll machen<br>
@@ -425,7 +489,7 @@ B = Baumodus (1–9, 0 oder , . = Gebäude) · R = Gebäude drehen · Entf = �
 }
 </script>
 <!-- ?v=... ändern, damit der Browser sicher die neue Version lädt -->
-<script type="module" src="spiel.js?v=83"></script>
+<script type="module" src="spiel.js?v=84"></script>
 <!-- ⭐ Bewertungs-Knopf (schickt Bewertungen in den Supabase-Briefkasten) -->
 <script src="../../feedback.js?v=1" data-spiel="farming" data-ort="#hud"></script>
 </body>

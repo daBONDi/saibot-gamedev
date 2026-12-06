@@ -2620,6 +2620,7 @@ function baueFarmer(hemdFarbe) {   // Baut einen Bauern (für dich und für die 
   const stiefel = mat(0x2f5a2a, { roughness: 0.5 }), sohle = mat(0x1a1a1a), jeansHell = mat(0x3f62a0), naht = mat(0xd8a040);
   const handschuh = mat(0x9a6a3a), wange = mat(0xe89a8a), halstuch = mat(0xc8231e), messing = mat(0xd4af37, { metalness: 0.7, roughness: 0.3 });
   const hut = new THREE.MeshStandardMaterial({ map: strohTextur(), roughness: 1 }), hutband = mat(0xb3261e);
+  Object.assign(farmer, { jeans, jeansHell, stiefel, hutband });   // v84: 🎨 zum Umfärben
   const teil = (eltern, geo, m, x, y, z) => { const t = new THREE.Mesh(geo, m); t.position.set(x, y, z); t.castShadow = true; eltern.add(t); return t; };
   const B = (b, h, t) => new THREE.BoxGeometry(b, h, t);
   // Beine (drehen sich an der Hüfte): Latzhose mit Flicken am Knie, umgekrempelter Saum und grüne Gummistiefel
@@ -5733,7 +5734,7 @@ function speichern() {
       anhaenger: anhaenger.map(a => ({ id: a.id, typ: a.typName, x: a.g.position.x, z: a.g.position.z, r: a.g.rotation.y, inhalt: a.inhalt, gut: a.gut, an: a.an ? a.an.id : null })),
       spieler: { x: player.position.x, z: player.position.z, yaw },
       felder: felder.map(f => ({ g: f.gekauft, c: f.zellen.map(zellCode) })),
-      gebaeude: gebaute.map(b => ({ art: b.art, x: b.x, z: b.z, rot: b.rot, inhalt: b.silo ? b.silo.inhalt : 0, d: gebDaten(b) })), vorrat, tageszeit, salzsteine, fischRekorde, tagNr, wetter, wetterZeit, helfer: helferDaten(), ballen: ballenDaten(),
+      gebaeude: gebaute.map(b => ({ art: b.art, x: b.x, z: b.z, rot: b.rot, inhalt: b.silo ? b.silo.inhalt : 0, d: gebDaten(b), ...(b.farben && Object.keys(b.farben).length ? { fb: b.farben } : {}) })), vorrat, tageszeit, salzsteine, fischRekorde, tagNr, wetter, wetterZeit, helfer: helferDaten(), ballen: ballenDaten(),
       wald: waldDaten(), holz: holzDaten(), saege: { sprit: saegeSprit, getragen },
     }));
   } catch (e) { /* egal – dann eben nicht gespeichert */ }
@@ -5749,7 +5750,7 @@ function laden() {
     f.gekauft = df.g;
     df.c.forEach((code, n) => { f.zellen[n] = zelleAusCode(code); });
   });
-  for (const b of d.gebaeude || []) if (GEBAEUDE_ARTEN[b.art]) gebaeudeHinzu(b.art, b.x, b.z, b.rot, b.inhalt || 0, b.d);
+  for (const b of d.gebaeude || []) if (GEBAEUDE_ARTEN[b.art]) { gebaeudeHinzu(b.art, b.x, b.z, b.rot, b.inhalt || 0, b.d); if (b.fb) gebFarbenSetzen(gebaute.at(-1), b.fb); }
   if (d.vorrat) vorrat = d.vorrat;
   if (typeof d.tageszeit === 'number') tageszeit = d.tageszeit;
   if (typeof d.tagNr === 'number') tagNr = d.tagNr;
@@ -5911,6 +5912,7 @@ document.addEventListener('keydown', e => {
   if (aktiv && handGangMoeglich(aktiv) && !building && ['+', '-', '.', ',', '0'].includes(k)) { if (k === '0') schaltungUmschalten(); else schalten(aktiv, k === '+' || k === '.' ? 1 : -1); updateHUD(); return; }   // ⚙️ v79
   if (k === '9' && aktiv && aktiv.typ.pferd) { turmFreundeUmschalten(aktiv); return; }   // 🐴🧍🧍🧍 Pferde-Turm
   if (k === 'x' && aktiv) { radioTaste(e.shiftKey); return; }   // 📻 v81 Radio
+  if (k === '#') { faerbenZeigen(!faerbenOffen()); return; }   // 🎨 v84
   if (k === 'b') buildMode();
   if (k === 'f') ansichtWechseln();
   if (k === 'r') rotation += Math.PI / 4;
@@ -5940,7 +5942,7 @@ document.addEventListener('keydown', e => {
   if (k === 'tab') helferZeigen($('helferpanel').style.display !== 'block');
   if (k === 'ä') auftragTaste();   // 📋 Ä = Aufträge
   if (k === 'c') albumZeigen($('album').style.display !== 'block');   // C = Fisch-Album
-  if (k === 'escape') { festZeigen(false); auftraegeZeigen(false); emoteMenuZeigen(false); emoteEnde(); helferZeigen(false); haendlerZeigen(false); saatPanelZeigen(false); panelZeigen(null); albumZeigen(false); werkbankZeigen(false); if (angel) angelEnde(angel.phase === 'kampf' ? false : null); }
+  if (k === 'escape') { faerbenZeigen(false); festZeigen(false); auftraegeZeigen(false); emoteMenuZeigen(false); emoteEnde(); helferZeigen(false); haendlerZeigen(false); saatPanelZeigen(false); panelZeigen(null); albumZeigen(false); werkbankZeigen(false); if (angel) angelEnde(angel.phase === 'kampf' ? false : null); }
   const bauTaste = '1234567890'.indexOf(k);   // Im Baumodus: 1 bis 9 und 0 (= Nummer 10)
   if (building && k.length === 1 && bauTaste >= 0 && bauTaste < Object.keys(GEBAEUDE_ARTEN).length) { bauArt = Object.keys(GEBAEUDE_ARTEN)[bauTaste]; if (entfernen) entfernenUmschalten(false); updateHUD(); }
   if (k === 'delete') entfernenUmschalten();   // Entf-Taste
@@ -7280,7 +7282,7 @@ function weltSchnappschuss() {
   return {
     t: 'welt', money, spielZeit, tageszeit, tagNr, wetter, wetterZeit, ballen: ballenDaten(), hofSilo: hofSilo.inhalt, fischRekorde,
     felder: felder.map(f => ({ g: f.gekauft, c: f.zellen.map(zellCode) })),
-    gebaeude: gebaute.map(b => ({ art: b.art, x: b.x, z: b.z, rot: b.rot, inhalt: b.silo ? b.silo.inhalt : 0, d: gebDaten(b) })),
+    gebaeude: gebaute.map(b => ({ art: b.art, x: b.x, z: b.z, rot: b.rot, inhalt: b.silo ? b.silo.inhalt : 0, d: gebDaten(b), ...(b.farben && Object.keys(b.farben).length ? { fb: b.farben } : {}) })),
     fahrzeuge: fahrzeuge.map(f => ({ id: f.id, typ: f.typName, x: f.g.position.x, z: f.g.position.z, r: f.g.rotation.y, saat: f.saat, tank: f.tank, diesel: f.diesel, gut: f.gut, saatArt: f.saatArt,
       werkzeug: f.werkzeug, fahrer: f === aktiv ? mp.ich : f.fahrer, ...fzExtraDaten(f) })),
     spieler: [{ id: mp.ich, nr: mp.nr }, ...[...mp.andere.values()].map(o => ({ id: o.id, nr: o.nr }))],
@@ -7391,7 +7393,7 @@ function weltLaden(d) {   // Der Gast bekommt den Hof vom Gastgeber
     df.c.forEach((code, n) => { f.zellen[n] = zelleAusCode(code); });
     malFeld(f);
   });
-  for (const b of d.gebaeude) if (GEBAEUDE_ARTEN[b.art]) gebaeudeHinzu(b.art, b.x, b.z, b.rot, b.inhalt || 0, b.d);
+  for (const b of d.gebaeude) if (GEBAEUDE_ARTEN[b.art]) { gebaeudeHinzu(b.art, b.x, b.z, b.rot, b.inhalt || 0, b.d); if (b.fb) gebFarbenSetzen(gebaute.at(-1), b.fb); }
   for (const f of d.fahrzeuge) {
     if (!FAHRZEUGE[f.typ]) continue;
     const fz = neuesFahrzeug(f.typ, f.x, f.z, f.r, f);
@@ -7469,6 +7471,8 @@ function mpEmpfangen(d, vonGast) {
     case 'korn': { const fz = fahrzeuge.find(x => x.id === d.id); if (fz) kornDazu(fz, d.m, GUETER[d.g] ? d.g : 'korn'); break; }   // Der Mähdrescher (oder Häcksler) hat übergeladen
     case 'ballen': ballenNeu(d.id, d.x, d.z, d.r, d.a); break;
     case 'lack': lackEmpfangen(d); break;   // v78: 🎨
+    case 'gebFarbe': gebFarbeEmpfangen(d); break;   // v84: 🎨
+    case 'bauerFarbe': bauerFarbeEmpfangen({ ...d, id: vonGast ? vonGast.id : d.id }); if (vonGast) d.id = vonGast.id; break;
     case 'gebWeg': { const b = gebaute.find(x => gebSchluessel(x) === d.k); if (b) gebaeudeEntfernen(b); break; }
     case 'fzWeg': { const fz = fahrzeuge.find(x => x.id === d.id); if (fz && fz !== aktiv) fahrzeugEntfernen(fz); break; }
     case 'anhWeg': { const a = anhaenger.find(x => x.id === d.id); if (a) anhaengerEntfernen(a); break; }
@@ -8421,6 +8425,213 @@ function radioUpdate() {
   }
 }
 
+
+// =====================================================================
+// 🎨 FÄRBEMENÜ (v84): Fahrzeuge, Gebäude und deinen Bauern anmalen – Taste # oder Knopf 🎨 Färben
+// =====================================================================
+const FARB_PALETTE = ['#16852c', '#4caf50', '#8bc34a', '#c0ca33', '#f0c020', '#ff9800', '#ff7a1a', '#e64a19', '#c8231e', '#ad1457', '#ff4fa0', '#ce93d8',
+  '#7a2ad8', '#3f51b5', '#2457a6', '#03a9f4', '#2fb5b5', '#00796b', '#8a5a32', '#5d4037', '#111111', '#555555', '#9aa0a8', '#f2f2f2'];
+const LACK_ARTEN = { glanz: { name: '✨ Glänzend', metal: 0.1, rauh: 0.45 }, metallic: { name: '🪩 Metallic', metal: 0.75, rauh: 0.3 }, matt: { name: '🧱 Matt', metal: 0, rauh: 1 } };
+const BAUER_TEILE = { h: '👕 Hemd', j: '👖 Latzhose', s: '🥾 Stiefel', b: '🎀 Hutband' };
+const faerb = { reiter: 'fz', teil: 0, bauerTeil: 'h', panel: null };
+let bauerFarben = {};
+try { bauerFarben = JSON.parse(localStorage.getItem('farming-bauer-farben') || '{}') || {}; } catch (e) { bauerFarben = {}; }
+const hexZahl = h => parseInt(String(h).replace('#', ''), 16);
+const hexText = n => '#' + (n >>> 0).toString(16).padStart(6, '0').slice(-6);
+// ----- Fahrzeug -----
+function faerbFahrzeug() {   // Dein Fahrzeug – oder das nächste, neben dem du stehst
+  if (aktiv && aktiv.lackMats && aktiv.lackMats.length) return aktiv;
+  let bestes = null, bestD = 14;
+  for (const fz of fahrzeuge) { if (!fz.lackMats || !fz.lackMats.length || fremdGefahren(fz) || fz.helfer) continue; const d = Math.hypot(fz.g.position.x - wo().x, fz.g.position.z - wo().z); if (d < bestD) { bestD = d; bestes = fz; } }
+  return bestes;
+}
+function lackArtSetzen(fz, art) {
+  const A = LACK_ARTEN[art] || null;
+  for (const m of fz.lackMats || []) {
+    if (m.userData.orig === undefined) m.userData.orig = [m.metalness, m.roughness];
+    if (A) { m.metalness = A.metal; m.roughness = A.rauh; } else { m.metalness = m.userData.orig[0]; m.roughness = m.userData.orig[1]; }
+  }
+}
+function fahrzeugFaerben(fz, farbe, art) {
+  if (farbe !== undefined) { fz.lack = farbe; lackSetzen(fz, farbe ?? fz.typ.farbe); }
+  if (art !== undefined) { fz.lackArt = art; lackArtSetzen(fz, art); }
+  mpEvent({ t: 'lack', id: fz.id, f: fz.lack, a: fz.lackArt || null });
+  for (let k = 0; k < 10; k++) staub(fz.g.position.x + zufall(-2, 2), fz.g.position.z + zufall(-2, 2), fz.lack ?? fz.typ.farbe, zufall(0.5, 3), 0.3, 0.8);
+  tonGleiten(2000, 1200, 0, 0.5, 'sawtooth', 0.012);   // Pssscht
+  speichern();
+}
+// ----- Gebäude -----
+function faerbGebaeude() {
+  let bestes = null, bestD = Infinity;
+  for (const b of gebaute) { const d = Math.hypot(wo().x - b.x, wo().z - b.z) - GEBAEUDE_ARTEN[b.art].r; if (d < 10 && d < bestD) { bestD = d; bestes = b; } }
+  return bestes;
+}
+function gebTeile(b) {   // Die (bis zu 6) größten Farb-Teile von einem Gebäude – immer in der gleichen Reihenfolge
+  if (b.farbTeile) return b.farbTeile;
+  const zahl = new Map();
+  b.mesh.traverse(o => {
+    if (!o.isMesh || Array.isArray(o.material) || !o.material.color || o.material.transparent) return;
+    const m = o.material; zahl.set(m, (zahl.get(m) || 0) + 1);
+  });
+  const liste = [...zahl.entries()].map(([m, n], i) => ({ m, n, i })).sort((a, b) => b.n - a.n || a.i - b.i).slice(0, 6).map(e => e.m);
+  // Eigene Kopien der Materialien, damit nur DIESES Gebäude die Farbe wechselt
+  const kopie = new Map(liste.map(m => { const c = m.clone(); c.userData = { orig: m.color.getHex() }; return [m, c]; }));
+  b.mesh.traverse(o => { if (o.isMesh && kopie.has(o.material)) o.material = kopie.get(o.material); });
+  b.farbTeile = liste.map(m => kopie.get(m));
+  return b.farbTeile;
+}
+function gebFarbenSetzen(b, farben) {
+  if (!b || !farben || typeof farben !== 'object') return;
+  const T = gebTeile(b);
+  b.farben = {};
+  for (const [i, f] of Object.entries(farben)) { const m = T[i | 0]; if (!m || typeof f !== 'number') continue; m.color.setHex(f); b.farben[i] = f; }
+}
+function gebaeudeFaerben(b, teil, farbe) {
+  const T = gebTeile(b), m = T[teil];
+  if (!m) return;
+  b.farben = b.farben || {};
+  if (farbe === null) { m.color.setHex(m.userData.orig); delete b.farben[teil]; }
+  else { m.color.setHex(farbe); b.farben[teil] = farbe; }
+  mpEvent({ t: 'gebFarbe', k: gebSchluessel(b), f: b.farben });
+  for (let k = 0; k < 8; k++) staub(b.x + zufall(-3, 3), b.z + zufall(-3, 3), farbe ?? 0xffffff, zufall(0.5, 4), 0.3, 0.8);
+  tonGleiten(2000, 1200, 0, 0.5, 'sawtooth', 0.012);
+  speichern();
+}
+function gebFarbeEmpfangen(d) {
+  const b = gebaute.find(b => gebSchluessel(b) === d.k);
+  if (!b) return;
+  for (const [i, m] of gebTeile(b).entries()) m.color.setHex(d.f && typeof d.f[i] === 'number' ? d.f[i] : m.userData.orig);
+  b.farben = d.f || {};
+}
+function teilBlinken(m) {   // Zeigt kurz, welches Teil gemeint ist
+  if (!m || !m.emissive) return;
+  m.emissive.setHex(0x55ff55); m.emissiveIntensity = 0.6;
+  setTimeout(() => { m.emissive.setHex(0x000000); m.emissiveIntensity = 1; }, 450);
+}
+// ----- Dein Bauer -----
+function bauerFarbenSetzen(t, f) {
+  if (!t || !f) return;
+  if (typeof f.h === 'string') { if (t.hemd.map) t.hemd.map.dispose(); t.hemd.map = karoTextur(f.h); t.hemd.needsUpdate = true; }
+  if (typeof f.j === 'string' && t.jeans) { t.jeans.color.set(f.j); t.jeansHell.color.set(f.j).offsetHSL(0, 0, 0.08); }
+  if (typeof f.s === 'string' && t.stiefel) t.stiefel.color.set(f.s);
+  if (typeof f.b === 'string' && t.hutband) t.hutband.color.set(f.b);
+}
+function bauerFaerben(teil, farbe) {
+  if (farbe === null) delete bauerFarben[teil]; else bauerFarben[teil] = farbe;
+  const standard = { h: '#b3261e', j: '#2f4f86', s: '#2f5a2a', b: '#b3261e' };
+  bauerFarbenSetzen(farmer, { ...standard, ...bauerFarben });
+  try { localStorage.setItem('farming-bauer-farben', JSON.stringify(bauerFarben)); } catch (e) { /* egal */ }
+  if (mp.aktiv) mpEvent({ t: 'bauerFarbe', id: mp.ich, f: bauerFarben });
+  sound.klick();
+}
+function bauerFarbeEmpfangen(d) {
+  const o = mp.andere.get(d.id);
+  if (!o || !d.f || typeof d.f !== 'object') return;
+  const sauber = {};
+  for (const k of Object.keys(BAUER_TEILE)) if (typeof d.f[k] === 'string' && /^#[0-9a-f]{6}$/i.test(d.f[k])) sauber[k] = d.f[k];
+  if (JSON.stringify(sauber) === o.farbenText) return;
+  o.farbenText = JSON.stringify(sauber);
+  bauerFarbenSetzen(o.farmer.t, sauber);
+}
+setInterval(() => { if (mp.aktiv && Object.keys(bauerFarben).length) mpEvent({ t: 'bauerFarbe', id: mp.ich, f: bauerFarben }); }, 8000);   // Neue Freunde sollen es auch sehen
+if (Object.keys(bauerFarben).length) bauerFarbenSetzen(farmer, bauerFarben);
+// ----- Das Menü -----
+function faerbPanel() {
+  if (faerb.panel) return faerb.panel;
+  const d = document.createElement('div'); d.id = 'faerbpanel'; d.className = 'box menue';
+  document.body.appendChild(d);
+  d.addEventListener('click', e => {
+    const k = e.target.closest('button');
+    if (!k) return;
+    const a = k.dataset.a;
+    if (a === 'zu') faerbenZeigen(false);
+    else if (a === 'reiter') faerb.reiter = k.dataset.r;
+    else if (a === 'teil') { faerb.teil = Number(k.dataset.i); const b = faerbGebaeude(); if (b) teilBlinken(gebTeile(b)[faerb.teil]); }
+    else if (a === 'bteil') faerb.bauerTeil = k.dataset.i;
+    else if (a === 'farbe' || a === 'orig') faerbAnwenden(a === 'orig' ? null : k.dataset.f);
+    else if (a === 'art') { const fz = faerbFahrzeug(); if (fz) fahrzeugFaerben(fz, undefined, k.dataset.i === 'orig' ? null : k.dataset.i); }
+    faerbMalen(); k.blur();
+  });
+  d.addEventListener('input', e => { if (e.target.id === 'faerbWahl') faerbAnwenden(e.target.value, true); });
+  d.addEventListener('change', e => { if (e.target.id === 'faerbWahl') faerbMalen(); });
+  faerb.panel = d;
+  return d;
+}
+function faerbAnwenden(farbe, leise = false) {   // farbe = '#rrggbb' oder null (= Originalfarbe)
+  if (faerb.reiter === 'fz') { const fz = faerbFahrzeug(); if (fz) fahrzeugFaerben(fz, farbe === null ? null : hexZahl(farbe)); }
+  else if (faerb.reiter === 'geb') { const b = faerbGebaeude(); if (b) gebaeudeFaerben(b, faerb.teil, farbe === null ? null : hexZahl(farbe)); }
+  else bauerFaerben(faerb.bauerTeil, farbe);
+  if (!leise) faerbMalen();
+}
+function faerbFarbenHtml(aktuell) {
+  let h = '<div class="farbGitter">';
+  for (const f of FARB_PALETTE) h += `<button data-a="farbe" data-f="${f}" class="farbKnopf${aktuell && aktuell.toLowerCase() === f ? ' gewaehlt' : ''}" style="background:${f}" title="${f}"></button>`;
+  h += `</div><div class="farbZeile"><label>🌈 Eigene Farbe: <input type="color" id="faerbWahl" value="${aktuell || '#16852c'}"></label><button data-a="orig">↩️ Original</button></div>`;
+  return h;
+}
+function faerbMalen() {
+  const d = faerbPanel();
+  if (d.style.display !== 'block') return;
+  const R = faerb.reiter;
+  let h = `<div class="menueKopf"><span>🎨 FÄRBEN</span><button data-a="zu" class="zu">✕</button></div>
+    <div class="menueReiter">${[['fz', '🚜 Fahrzeug'], ['geb', '🏠 Gebäude'], ['bauer', '👨‍🌾 Bauer']].map(([r, n]) => `<button data-a="reiter" data-r="${r}" class="${R === r ? 'aktiv' : ''}">${n}</button>`).join('')}</div><div class="menueInhalt">`;
+  if (R === 'fz') {
+    const fz = faerbFahrzeug();
+    if (!fz) h += '<p>🚜 Steig in ein Fahrzeug oder stell dich daneben – dann kannst du es hier anmalen!</p>';
+    else {
+      h += `<h4>${fz.typ.emoji} ${fz.typ.name}</h4>` + faerbFarbenHtml(hexText(fz.lack ?? fz.typ.farbe));
+      h += '<h4>Lack-Art</h4><div>' + Object.entries(LACK_ARTEN).map(([k, A]) => `<button data-a="art" data-i="${k}" class="${fz.lackArt === k ? 'aktiv' : ''}">${A.name}</button>`).join('') + `<button data-a="art" data-i="orig" class="${!fz.lackArt ? 'aktiv' : ''}">Normal</button></div>`;
+    }
+  } else if (R === 'geb') {
+    const b = faerbGebaeude();
+    if (!b) h += '<p>🏠 Geh zu einem Gebäude, das du gebaut hast – dann kannst du es hier anmalen!</p>';
+    else {
+      const T = gebTeile(b);
+      if (faerb.teil >= T.length) faerb.teil = 0;
+      h += `<h4>${GEBAEUDE_ARTEN[b.art].emoji} ${GEBAEUDE_ARTEN[b.art].name}</h4><p class="klein">Welches Teil? (Das Teil blinkt kurz grün.)</p><div>`;
+      T.forEach((m, i) => { h += `<button data-a="teil" data-i="${i}" class="teilKnopf ${faerb.teil === i ? 'aktiv' : ''}"><span class="farbPunkt" style="background:${hexText(m.color.getHex())}"></span>Teil ${i + 1}</button>`; });
+      h += '</div>' + faerbFarbenHtml(T[faerb.teil] ? hexText(T[faerb.teil].color.getHex()) : null);
+    }
+  } else {
+    h += '<p class="klein">So sehen dich auch deine Freunde im Multiplayer!</p><div>';
+    for (const [k, n] of Object.entries(BAUER_TEILE)) h += `<button data-a="bteil" data-i="${k}" class="${faerb.bauerTeil === k ? 'aktiv' : ''}">${n}</button>`;
+    h += '</div>' + faerbFarbenHtml(bauerFarben[faerb.bauerTeil] || null);
+  }
+  h += '</div><div class="menueFuss"><span>#</span> Färben · <span>Esc</span> Schließen</div>';
+  d.innerHTML = h;
+}
+function faerbenZeigen(an) {
+  const d = faerbPanel();
+  if (an) menueAlleZu();
+  d.style.display = an ? 'block' : 'none';
+  if (an) { faerbMalen(); sound.klick(); }
+}
+const faerbenOffen = () => !!faerb.panel && faerb.panel.style.display === 'block';
+// ----- 🗂️ Reiter-Leiste oben (wie im großen Landwirtschafts-Spiel): schnell zwischen den Menüs wechseln -----
+const MENUE_REITER = [
+  { id: 'haendler', name: '🛒 Händler', auf: () => $('btn-haendler').click(), zu: () => haendlerZeigen(false) },
+  { id: 'helferpanel', name: '👷 Helfer', auf: () => helferZeigen(true), zu: () => helferZeigen(false) },
+  { id: 'auftragpanel', name: '📋 Aufträge', auf: () => $('btn-auftraege').click(), zu: () => auftraegeZeigen(false) },
+  { id: 'album', name: '📖 Album', auf: () => $('btn-album').click(), zu: () => albumZeigen(false) },
+  { id: 'faerbpanel', name: '🎨 Färben', auf: () => faerbenZeigen(true), zu: () => faerbenZeigen(false) },
+];
+function menueAlleZu() { for (const R of MENUE_REITER) { const e = document.getElementById(R.id); if (e && e.style.display === 'block' && R.id !== 'faerbpanel') R.zu(); } if (faerbenOffen()) faerb.panel.style.display = 'none'; }
+const menueLeiste = (() => {
+  const d = document.createElement('div'); d.id = 'menueLeiste';
+  d.innerHTML = MENUE_REITER.map((R, i) => `<button data-i="${i}">${R.name}</button>`).join('');
+  d.addEventListener('click', e => { const k = e.target.closest('button'); if (!k) return; const R = MENUE_REITER[k.dataset.i]; menueAlleZu(); R.auf(); k.blur(); });
+  document.body.appendChild(d);
+  return d;
+})();
+function menueLeisteUpdate() {
+  let offen = -1;
+  MENUE_REITER.forEach((R, i) => { const e = document.getElementById(R.id); if (e && e.style.display === 'block') offen = i; });
+  const zeigen = offen >= 0;
+  if ((menueLeiste.style.display === 'flex') !== zeigen) menueLeiste.style.display = zeigen ? 'flex' : 'none';
+  if (menueLeiste.dataset.offen !== String(offen)) { menueLeiste.dataset.offen = offen; [...menueLeiste.children].forEach((k, i) => k.classList.toggle('aktiv', i === offen)); }
+}
+var faerbBereit = true;
+
 // ===== Spielschleife =====
 // =====================================================================
 // 🐄 MELKSTAND und 🧀 MOLKEREI (v58)
@@ -8972,6 +9183,7 @@ function lackEinrichten(fz, daten) {   // Merkt sich alle Lack-Teile (für Dreck
   fz.lackMats = [...mats];
   fz.lack = typeof daten.lk === 'number' ? daten.lk : null;
   lackSetzen(fz, fz.lack ?? typ.farbe);
+  if (typeof daten.la === 'string') { fz.lackArt = daten.la; if (typeof faerbBereit !== 'undefined') lackArtSetzen(fz, daten.la); }   // v84 ✨🪩🧱
   if (typeof daten.dr === 'number' && fz.dreck !== undefined) fz.dreck = daten.dr;
   if (hatVerschleiss(typ)) fz.zustand = typeof daten.zu === 'number' ? begrenzt(daten.zu, 0, 100) : 100;
 }
@@ -9011,6 +9223,7 @@ function lackEmpfangen(d) {
   const fz = fahrzeuge.find(f => f.id === d.id);
   if (!fz || !fz.lackMats) return;
   fz.lack = d.f; lackSetzen(fz, d.f ?? fz.typ.farbe);
+  if (d.a === null || LACK_ARTEN[d.a]) { fz.lackArt = d.a; lackArtSetzen(fz, d.a); }
 }
 // 🔧 Werkstatt: Ein offenes Dach auf Pfosten – du fährst hinein und drückst P
 function werkstattEinrichten(b) {
@@ -9292,7 +9505,7 @@ function streuerMesh(typ, g, L) {   // Güllefass, Miststreuer, Kalkstreuer
   return { fuell, dreher };
 }
 
-function fzExtraDaten(f) { return { ...(f.zustand !== undefined ? { zu: Math.round(f.zustand * 10) / 10 } : {}), ...(f.lack !== null && f.lack !== undefined ? { lk: f.lack } : {}), ...(f.dreck ? { dr: Math.round(f.dreck * 100) / 100 } : {}) }; }
+function fzExtraDaten(f) { return { ...(f.zustand !== undefined ? { zu: Math.round(f.zustand * 10) / 10 } : {}), ...(f.lack !== null && f.lack !== undefined ? { lk: f.lack } : {}), ...(f.dreck ? { dr: Math.round(f.dreck * 100) / 100 } : {}), ...(f.lackArt ? { la: f.lackArt } : {}) }; }
 
 // 🚂 Der Güterzug mit Bahnhof wurde in v76 entfernt (Wunsch). Diese Preis-Hilfe brauchen die Nachbarhöfe noch:
 const gutPreisJetzt = g => GUETER[g].preis || (g === 'silage' ? SILAGE_PREIS : g === 'stroh' ? STROH_PREIS : kornPreis());
@@ -9599,6 +9812,7 @@ function animate() {
   fangUpdate(dt);
   musikUpdate();
   radioUpdate();   // 📻 v81
+  menueLeisteUpdate();   // 🗂️ v84
   tanzMusikUpdate();
   salzUpdate(dt);
   waldPlotHacken(dt);
@@ -10198,6 +10412,7 @@ function helferAktionHost(d) {   // Der Gastgeber führt aus, was ein Freund im 
   if (texte.length) mpAnAlle({ t: 'helferMeldung', text: texte[texte.length - 1] });
   helferMalen();
 }
+document.getElementById('btn-faerben').addEventListener('click', e => { faerbenZeigen(!faerbenOffen()); e.currentTarget.blur(); });
 document.getElementById('btn-helfer').addEventListener('click', e => { helferZeigen($('helferpanel').style.display !== 'block'); e.currentTarget.blur(); });
 document.getElementById('helfer-zu').addEventListener('click', () => helferZeigen(false));
 
