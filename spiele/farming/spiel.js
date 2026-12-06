@@ -438,6 +438,57 @@ const ground = new THREE.Mesh(new THREE.PlaneGeometry(WELT * 2 + 20, WELT * 2 + 
 ground.rotation.x = -Math.PI / 2;
 ground.receiveShadow = true;
 scene.add(ground);
+// =====================================================================
+// ⛰️ BERGE (v79): Man kann mit allen Fahrzeugen hinauffahren! Oben liegt Schnee.
+// x/z = Mitte, r = wie breit (Radius in Metern), h = wie hoch (Meter)
+// =====================================================================
+const BERGE = [
+  { name: 'Brummberg', x: -400, z: -330, r: 150, h: 70 },
+  { name: 'Zackenspitz', x: -150, z: -450, r: 110, h: 50 },
+  { name: 'Schneebuckel', x: -450, z: 390, r: 150, h: 85 },
+  { name: 'Kleiner Huckel', x: -250, z: 520, r: 80, h: 30 },
+  { name: 'Wolkenkopf', x: 310, z: -460, r: 130, h: 65 },
+  { name: 'Murmelhorn', x: 540, z: -470, r: 70, h: 38 },
+  { name: 'Adlerkamm', x: 370, z: 470, r: 120, h: 60 },
+  { name: 'Dorfberg', x: -20, z: 420, r: 130, h: 55 },
+  { name: 'Steinbuckel', x: -560, z: 150, r: 70, h: 30 },
+];
+const SCHNEE_HOEHE = 48;         // Ab dieser Höhe liegt Schnee
+function gelaende(x, z) {        // So hoch ist der Boden an dieser Stelle (0 = flach)
+  let h = 0;
+  for (let k = 0; k < BERGE.length; k++) {
+    const B = BERGE[k], dx = x - B.x, dz = z - B.z, d2 = dx * dx + dz * dz;
+    if (d2 >= B.r * B.r) continue;
+    const s = 0.5 + 0.5 * Math.cos(Math.PI * Math.sqrt(d2) / B.r);   // 1 in der Mitte, 0 am Rand
+    const rau = Math.sin(x * 0.045 + k * 1.7) * Math.cos(z * 0.052 + k) + 0.5 * Math.sin(x * 0.11 - z * 0.09 + k * 3) + 0.25 * Math.sin(x * 0.23 + z * 0.19);
+    h += B.h * Math.pow(s, 1.5) * (1 + 0.16 * rau);
+  }
+  return h;
+}
+const aufBerg = (x, z, rand = 0) => BERGE.some(B => Math.hypot(x - B.x, z - B.z) < B.r + rand);
+{
+  const gras = new THREE.Color('#5e8f34'), wiese = new THREE.Color('#7aa645'), fels = new THREE.Color('#8a8072'), felsDunkel = new THREE.Color('#5f574d'), schnee = new THREE.Color('#f4f7fb'), c = new THREE.Color();
+  for (const B of BERGE) {
+    const n = Math.round(B.r / 2.6), geo = new THREE.PlaneGeometry(B.r * 2, B.r * 2, n, n);
+    geo.rotateX(-Math.PI / 2);
+    const pos = geo.attributes.position, farben = new Float32Array(pos.count * 3);
+    for (let i = 0; i < pos.count; i++) {
+      const x = pos.getX(i) + B.x, z = pos.getZ(i) + B.z, h = gelaende(x, z);
+      const steil = Math.min(1, Math.hypot(gelaende(x + 2, z) - gelaende(x - 2, z), gelaende(x, z + 2) - gelaende(x, z - 2)) / 4);
+      pos.setY(i, h > 0.02 ? h : -0.3);   // Ganz flach: unter den Boden (sonst flackert es)
+      const zufallF = (v => v - Math.floor(v))(Math.sin(x * 0.3 * 127.1 + z * 0.3 * 311.7) * 43758.5453);
+      c.copy(gras).lerp(wiese, zufallF * 0.6);
+      if (h > 8) c.lerp(steil > 0.45 ? felsDunkel : fels, Math.min(1, (h - 8) / 22 + steil * 0.8));
+      if (h > SCHNEE_HOEHE - 6 + zufallF * 8 && steil < 0.75) c.lerp(schnee, Math.min(1, (h - SCHNEE_HOEHE + 6) / 8));
+      farben[i * 3] = c.r; farben[i * 3 + 1] = c.g; farben[i * 3 + 2] = c.b;
+    }
+    geo.setAttribute('color', new THREE.BufferAttribute(farben, 3));
+    geo.computeVertexNormals();
+    const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 }));
+    m.position.set(B.x, 0, B.z); m.receiveShadow = true; m.castShadow = true;
+    scene.add(m);
+  }
+}
 const wegMat = new THREE.MeshStandardMaterial({ roughness: 1, map: (() => {   // Schotterweg mit Steinchen
   const c = document.createElement('canvas'); c.width = c.height = 128;
   const g = c.getContext('2d');
@@ -674,6 +725,7 @@ const kroneGeo = mergeGeometries([   // Eine Krone aus 4 Kugeln sieht viel echte
   new THREE.IcosahedronGeometry(1.5, 1).translate(-1.0, 3.7, -0.5),
   new THREE.IcosahedronGeometry(1.3, 1).translate(0.2, 5.4, 0.3),
 ]);
+for (let k = baumOrte.length - 1; k >= 0; k--) if (gelaende(baumOrte[k][0], baumOrte[k][1]) > 0.4) baumOrte.splice(k, 1);   // ⛰️ Keine Bäume im Berg
 const staemme = new THREE.InstancedMesh(stammGeo, mat(0x694020), baumOrte.length);
 const kronen = new THREE.InstancedMesh(kroneGeo, windMaterial(mat(0xffffff, { flatShading: true }), 0.15), baumOrte.length);   // Weiß, weil jeder Baum seine eigene Grün-Farbe bekommt
 {
@@ -2722,8 +2774,9 @@ function ragdollUpdate(dt) {
     p.y += R.vy * dt;
     player.rotation.x += R.drehX * dt; player.rotation.z += R.drehZ * dt;
     armeUndBeineFlattern(farmer, R.t);
-    if (p.y <= 0) {
-      p.y = 0;
+    const rb = gelaende(p.x, p.z);   // ⛰️
+    if (p.y <= rb) {
+      p.y = rb;
       if (kollidiert(p.x, p.z, 0.4)) freiSchieben(p);   // In einem Haus oder Baum gelandet? Raus da!
       if (R.vy < -3 && R.huepfer < (R.mega ? 4 : 2)) {   // Aufprallen und noch mal hochhüpfen (boing!)
         R.vy *= -0.45; R.vx *= 0.6; R.vz *= 0.6; R.drehX *= 0.6; R.huepfer++;
@@ -2741,7 +2794,7 @@ function ragdollUpdate(dt) {
     const f = Math.min(1, dt * 8);
     player.rotation.x += (Math.PI / 2 - player.rotation.x) * f;
     player.rotation.z += (0 - player.rotation.z) * f;
-    p.y += (0.16 - p.y) * f;
+    p.y += (gelaende(p.x, p.z) + 0.16 - p.y) * f;
     farmer.armL.rotation.set(0, 0, 1.3); farmer.armR.rotation.set(0, 0, -1.3);
     farmer.beinL.rotation.set(0, 0, 0.35); farmer.beinR.rotation.set(0, 0, -0.35);
     farmer.kopf.rotation.set(0, Math.sin(R.t * 4) * 0.4, 0);   // Kopf wackelt benommen
@@ -3580,14 +3633,19 @@ function fahrsiloUpdate(dt) {
   for (const fz of fahrzeuge) {
     let h = 0;
     for (const b of gebaute) if (b.fs) { const y = fahrsiloBoden(b, fz.g.position.x, fz.g.position.z); if (y !== null) { h = Math.max(h, y - 0.16); } }
-    if (fz.hopp > 0) fz.g.position.y = h + fz.hopp;   // Monster-Sprung
+    const berg = gelaende(fz.g.position.x, fz.g.position.z);   // ⛰️ v79
+    if (fz.hopp > 0) fz.g.position.y = Math.max(h, berg) + fz.hopp;   // Monster-Sprung
+    else if (berg > 0.01) fz.g.position.y = Math.max(h, berg);
     else fz.g.position.y += (h - fz.g.position.y) * Math.min(1, dt * 6);
+    bergNeigung(fz.g, 1.6 * fz.typ.groesse, 1.1 * fz.typ.groesse * fz.typ.breite, dt, fz.typ.flieger && fz.hopp > 0);
     if (fz.typ.elektro && fz.diesel < fz.typ.dieselMax) fz.diesel = Math.min(fz.typ.dieselMax, fz.diesel + dt * 0.12 * tagHell * (jahreszeit().zeit === 'winter' ? 0.4 : 1));   // ☀️ Solar laden
   }
   for (const a of anhaenger) {
     let h = 0;
     for (const b of gebaute) if (b.fs) { const y = fahrsiloBoden(b, a.g.position.x, a.g.position.z); if (y !== null) { h = Math.max(h, y - 0.16); } }
-    a.g.position.y = a.an ? h : a.g.position.y + (h - a.g.position.y) * Math.min(1, dt * 6);
+    const berg = gelaende(a.g.position.x, a.g.position.z);   // ⛰️ v79
+    a.g.position.y = berg > 0.01 ? Math.max(h, berg) : a.an ? h : a.g.position.y + (h - a.g.position.y) * Math.min(1, dt * 6);
+    bergNeigung(a.g, a.typ.laenge / 2, 1.2, dt, false);
   }
 }
 
@@ -4622,7 +4680,7 @@ function geistAktualisieren(punkt) {
   const A = GEBAEUDE_ARTEN[bauArt];
   const imWeg = kollidiert(punkt.x, punkt.z, A.r) || Math.hypot(punkt.x - LADEN.x, punkt.z - LADEN.z) < A.r + LADEN.r ||
     (!aktiv && Math.hypot(punkt.x - player.position.x, punkt.z - player.position.z) < A.r + 1);
-  geistOk = !feldBei(punkt.x, punkt.z, A.r) && !imWeg && money >= A.preis;
+  geistOk = !feldBei(punkt.x, punkt.z, A.r) && !imWeg && money >= A.preis && !aufBerg(punkt.x, punkt.z, A.r);   // ⛰️ Am Berg kann man nicht bauen
   geistMat.color.set(geistOk ? 0x55ff77 : 0xff5555);
 }
 
@@ -4741,6 +4799,7 @@ function balken(id, wert, max, text) {
   $(id + 'Text').textContent = text;
 }
 function updateHUD() {
+  gangAnzeigeMalen(aktiv);   // ⚙️ v79
   $('money').textContent = Math.floor(money).toLocaleString('de-DE');   // v75: keine Kommastellen nach 0,001-€-Käufen
   $('mode').textContent = building ? '🏗️ Baumodus' : aktiv ? '🚜 Fahren' : saegeAn ? '🪚 Motorsäge' : '🚶 Zu Fuß';
   $('vorrat').textContent = vorratText() + (salzsteine ? ` · 🧂 ${salzsteine}` : '');
@@ -4752,7 +4811,7 @@ function updateHUD() {
   const fz = aktiv || letztes;
   if (fz) {
     const G = GERAETE[fz.werkzeug];
-    $('fahrzeug').textContent = `${fz.typ.emoji} ${fz.typ.name}${aktiv ? '' : ' (geparkt)'}${fz.zustand !== undefined ? ` · 🔧 ${Math.round(fz.zustand)} %${fz.zustand < 50 ? ' ⚠️' : ''}` : ''}`;
+    $('fahrzeug').textContent = `${fz.typ.emoji} ${fz.typ.name}${aktiv ? '' : ' (geparkt)'}${fz.zustand !== undefined ? ` · 🔧 ${Math.round(fz.zustand)} %${fz.zustand < 50 ? ' ⚠️' : ''}` : ''}${handGangMoeglich(fz) ? ` · ⚙️ ${handGang(fz) ? `${fz.gang}. Gang` : 'Automatik'}` : ''}`;
     $('geraet').textContent = G ? `${G.emoji} ${G.name}` : fz.typ.flieger ? (flugHoehe(fz) > 0 ? `✈️ Höhe ${Math.round(flugHoehe(fz))} m` : '✈️ Am Boden') : fz.typ.pferd ? `🏇 ${GANGARTEN[gangart(fz)] ? { schritt: 'Schritt', trab: 'Trab', galopp: 'Galopp' }[gangart(fz)] : ''}` : fz.mulde ? '🚚 Kippmulde (20 t)' : '🦾 Kran mit Fällkopf';
     $('tempo').textContent = Math.round(Math.abs(fz.speed) * 3.6);
     balken('diesel', fz.diesel, fz.typ.dieselMax, fz.typ.pferd ? `🥕 Ausdauer ${Math.round(fz.diesel)} %` : fz.typ.elektro ? `⚡ ${Math.round(fz.diesel)} % Akku${tagHell > 0.5 ? ' ☀️ lädt' : ''}` : `${Math.round(fz.diesel)} Liter`);
@@ -5769,6 +5828,7 @@ document.addEventListener('keydown', e => {
       else if (fz) einsteigen(fz);
     }
   }
+  if (aktiv && handGangMoeglich(aktiv) && !building && ['+', '-', '.', ',', '0'].includes(k)) { if (k === '0') schaltungUmschalten(); else schalten(aktiv, k === '+' || k === '.' ? 1 : -1); updateHUD(); return; }   // ⚙️ v79
   if (k === 'b') buildMode();
   if (k === 'f') ansichtWechseln();
   if (k === 'r') rotation += Math.PI / 4;
@@ -5863,6 +5923,98 @@ renderer.domElement.addEventListener('click', () => {
 });
 
 // ===== Fahren =====
+// =====================================================================
+// ⚙️ HANDSCHALTUNG (v79): 0 = Automatik/Handschaltung umschalten · + oder . = hochschalten · − oder , = runterschalten
+// =====================================================================
+const GAENGE = 6;
+const GANG_ANTEIL = [0.14, 0.26, 0.4, 0.56, 0.76, 1.0];   // So schnell (Anteil vom Höchsttempo) kommst du in jedem Gang
+const GANG_KRAFT = [1.6, 1.35, 1.1, 0.9, 0.75, 0.6];      // Kleine Gänge ziehen stark, große Gänge schwach
+let schaltungManuell = false;
+try { schaltungManuell = localStorage.getItem('farming-schaltung') === 'hand'; } catch (e) { /* egal */ }
+const handGangMoeglich = fz => !!fz && !fz.typ.pferd && !fz.typ.flieger && !fz.typ.rakete;
+const handGang = fz => schaltungManuell && handGangMoeglich(fz);
+const gangAnzeige = (() => {
+  const d = document.createElement('div'); d.id = 'gangAnzeige';
+  Object.assign(d.style, { position: 'fixed', right: '18px', bottom: '120px', zIndex: 20, background: 'rgba(20,20,20,0.75)', color: '#fff', borderRadius: '12px', padding: '6px 12px', fontFamily: 'sans-serif', textAlign: 'center', display: 'none', border: '2px solid #ffd166' });
+  document.body.appendChild(d);
+  return d;
+})();
+function gangAnzeigeMalen(fz) {
+  const an = !!fz && handGang(fz) && fz === aktiv;
+  gangAnzeige.style.display = an ? 'block' : 'none';
+  if (!an) return;
+  const max = Math.max(0.5, fz.typ.tempo * GANG_ANTEIL[fz.gang - 1]), dz = Math.min(1, Math.abs(fz.speed) / max);
+  const text = `<div style="font-size:12px">⚙️ GANG</div><div style="font-size:38px;font-weight:bold;line-height:1">${fz.abgewuergt > 0 ? '💥' : fz.speed < -0.2 ? 'R' : fz.gang}</div>
+    <div style="width:70px;height:7px;background:#444;border-radius:4px;margin:4px auto"><div style="width:${Math.round(dz * 100)}%;height:100%;border-radius:4px;background:${dz > 0.95 ? '#ff4b4b' : dz > 0.75 ? '#ffd166' : '#6fdc6f'}"></div></div>
+    <div style="font-size:11px">+ hoch · − runter</div>`;
+  if (gangAnzeige.innerHTML !== text) gangAnzeige.innerHTML = text;
+}
+function schaltungUmschalten() {
+  schaltungManuell = !schaltungManuell;
+  try { localStorage.setItem('farming-schaltung', schaltungManuell ? 'hand' : 'auto'); } catch (e) { /* egal */ }
+  if (aktiv && schaltungManuell) aktiv.gang = passenderGang(aktiv);
+  meldung(schaltungManuell ? '⚙️ HANDSCHALTUNG an! + (oder .) = hochschalten · − (oder ,) = runterschalten · Im 1. Gang anfahren! · 0 = zurück zur Automatik' : '⚙️ Automatik an – das Fahrzeug schaltet wieder von allein. (0 = Handschaltung)', 5);
+  sound.klick();
+}
+function passenderGang(fz) {   // Der Gang, der zum Tempo passt (wenn man umschaltet)
+  for (let g = 1; g <= GAENGE; g++) if (Math.abs(fz.speed) <= fz.typ.tempo * GANG_ANTEIL[g - 1] * 0.95) return g;
+  return GAENGE;
+}
+function schalten(fz, richtung) {
+  if (!handGang(fz)) { meldung('⚙️ Du fährst mit Automatik. Drück 0 für Handschaltung!', 2.5); return; }
+  const neu = begrenzt((fz.gang || 1) + richtung, 1, GAENGE);
+  if (neu === fz.gang) { meldungSelten(richtung > 0 ? `⚙️ Das ist schon der höchste Gang (${GAENGE}.)!` : '⚙️ Du bist schon im 1. Gang!'); return; }
+  fz.gang = neu;
+  ton(140, 0, 0.05, 'square', 0.06); ton(90, 0.05, 0.06, 'square', 0.05);   // Klack-klack
+  if (richtung < 0 && fz.speed > fz.typ.tempo * GANG_ANTEIL[neu - 1]) tonGleiten(260, 120, 0, 0.4, 'sawtooth', 0.03);   // Runterschalten bremst (Motorbremse)
+}
+function gangSchaltung(fz, dt, turbo) {
+  if (fz.abgewuergt > 0) {   // 💥 Motor aus – gleich startet er von allein neu
+    fz.abgewuergt -= dt;
+    if (fz.abgewuergt <= 0) { fz.abgewuergt = 0; motorAnlassen(fz); if (fz === aktiv) meldung('🔑 Motor läuft wieder! Fahr im 1. Gang an.', 2.5); }
+  }
+  gangAnzeigeMalen(fz);
+  if (!handGang(fz)) return null;
+  if (!fz.gang) fz.gang = passenderGang(fz);
+  const g = fz.gang, gMax = fz.typ.tempo * GANG_ANTEIL[g - 1] * (turbo ? 1.4 : 1);
+  let kraft = GANG_KRAFT[g - 1];
+  const gas = keys.w || keys.arrowup;
+  if (g >= 3 && fz.speed < gMax * 0.3) {   // Zu großer Gang für so langsam: der Motor quält sich
+    kraft *= 0.25;
+    if (gas && Math.random() < dt * 3) { fz.K.localToWorld(tmp.set(...fz.auspuff)); staub(tmp.x, tmp.z, 0x222222, tmp.y, 1, 0.6); }
+    if (gas && g >= 4 && fz.speed < 0.8 && !(fz.abgewuergt > 0)) {   // Abgewürgt!
+      fz.abgewuergt = 1.6; fz.speed = 0;
+      tonGleiten(70, 25, 0, 0.6, 'sawtooth', 0.1); sound.rumms();
+      if (fz === aktiv) meldung(`💥 Motor abgewürgt! Im ${g}. Gang kann man nicht anfahren – schalte runter (−) in den 1. Gang!`, 4);
+    }
+  }
+  if (gas && fz.speed > gMax * 0.97 && g < GAENGE && fz === aktiv) meldungSelten('⚙️ Der Motor heult! Schalte hoch (+)!');
+  return { max: fz.abgewuergt > 0 ? 0 : gMax, kraft };
+}
+// ⛰️ Steigung in Fahrtrichtung (positiv = bergauf)
+function steigung(fz) {
+  const x = fz.g.position.x, z = fz.g.position.z;
+  const h0 = gelaende(x, z);
+  const vx = -Math.sin(fz.g.rotation.y), vz = -Math.cos(fz.g.rotation.y);
+  const h1 = gelaende(x + vx * 2, z + vz * 2);
+  if (h0 < 0.01 && h1 < 0.01) return 0;
+  return begrenzt((h1 - h0) / 2, -1.2, 1.2) * Math.sign(fz.speed || 1);
+}
+// ⛰️ Fahrzeuge und Anhänger neigen sich am Hang
+function bergNeigung(g, laenge, breite, dt, aus) {
+  if (g.rotation.order !== 'YXZ') g.rotation.order = 'YXZ';
+  let nick = 0, roll = 0;
+  const x = g.position.x, z = g.position.z;
+  if (!aus && gelaende(x, z) + gelaende(x + 3, z) + gelaende(x - 3, z) + gelaende(x, z + 3) + gelaende(x, z - 3) > 0.01) {
+    const vx = -Math.sin(g.rotation.y), vz = -Math.cos(g.rotation.y), rx = Math.cos(g.rotation.y), rz = -Math.sin(g.rotation.y);
+    nick = Math.atan2(gelaende(x + vx * laenge, z + vz * laenge) - gelaende(x - vx * laenge, z - vz * laenge), laenge * 2);
+    roll = Math.atan2(gelaende(x + rx * breite, z + rz * breite) - gelaende(x - rx * breite, z - rz * breite), breite * 2);
+  }
+  const f = Math.min(1, dt * 8);
+  g.rotation.x += (nick - g.rotation.x) * f;
+  g.rotation.z += (roll - g.rotation.z) * f;
+}
+
 const tmp = new THREE.Vector3();
 // ===== 🚜 Realistischer fahren: Federung, Dreck, Erdbrocken, Hupe (v59) =====
 // Federung: Beim Gasgeben hebt sich die Nase, beim Bremsen taucht sie ab, in der Kurve lehnt sich das Fahrzeug nach außen
@@ -5964,10 +6116,13 @@ function fahren(fz, dt) {
   const turbo = typ.turbo && keys.shift && fz.diesel > 0 && !fz.arbeitet;
   let maxVor = fz.arbeitet ? GERAETE[fz.werkzeug].arbeitsTempo * typ.arbeit : typ.tempo * (turbo ? 1.4 : 1);
   maxVor *= verschleissFaktor(fz);   // v78: 🔧 Ein kaputtes Fahrzeug ist langsamer
+  const gs = gangSchaltung(fz, dt, turbo);   // v79: ⚙️ Handschaltung
+  if (gs) maxVor = Math.min(maxVor, gs.max);
+  const kraft = gs ? gs.kraft : 1;
   if (fz.diesel <= 0) { maxVor = 1; meldungSelten(typ.elektro ? '🔋 Der Akku ist leer! Warte in der Sonne ☀️ oder lade beim Landhandel (T).' : '⛽ Der Diesel ist leer! Kriech zum Landhandel und tank mit T.'); }
   const gas = keys.w || keys.arrowup, rueck = keys.s || keys.arrowdown;
   const zugkraft = 1 - 0.55 * begrenzt(fz.speed / Math.max(1, maxVor), 0, 1) ** 2;   // Unten zieht der Motor kräftig, oben wird es zäh (wie echt)
-  if (gas && fz.speed >= 0) fz.speed = Math.min(fz.speed + BESCHLEUNIGUNG * last * zugkraft / Math.sqrt(typ.groesse) * (turbo ? 1.8 : 1) * dt, maxVor);
+  if (gas && fz.speed >= 0 && !(fz.abgewuergt > 0)) fz.speed = Math.min(fz.speed + BESCHLEUNIGUNG * last * zugkraft * kraft / Math.sqrt(typ.groesse) * (turbo ? 1.8 : 1) * dt, maxVor);
   else if (rueck && fz.speed <= 0.1) fz.speed = Math.max(fz.speed - BESCHLEUNIGUNG * 0.6 * dt, -RUECKWAERTS_TEMPO);
   else if (gas || rueck) fz.speed *= Math.pow(0.02, dt);   // Gegen die Fahrtrichtung = Bremsen
   else fz.speed *= Math.pow(0.6, dt);   // Ausrollen
@@ -6005,7 +6160,8 @@ function fahren(fz, dt) {
     if (r.lenkt) r.lenker.rotation.y = fz.lenkWinkel * r.lenkt;
   }
   if (typ.geraete.length) arbeiten(fz);
-  streuen(fz, dt);   // v78: 🟤💩⚪ angehängter Streuer
+  streuen(fz, dt);
+  { const st = steigung(fz); if (st) fz.speed -= st * 7 * dt; }   // ⛰️ Bergauf zieht es dich zurück, bergab rollst du   // v78: 🟤💩⚪ angehängter Streuer
   // Reifenspuren auf dem Feld
   spurTakt -= Math.abs(fz.speed) * dt;
   if (spurTakt <= 0) {
@@ -8851,6 +9007,12 @@ function karteMalen() {
   c.fillStyle = '#5f9a3e'; c.fillRect(0, 0, KARTE_PX, KARTE_PX);
   c.fillStyle = '#2f6b28';   // Bäume (ganz klein)
   for (let k = 0; k < baumOrte.length; k += 2) { const [x, z] = zuKarte(baumOrte[k][0], baumOrte[k][1]); c.fillRect(x - 1, z - 1, 2, 2); }
+  for (const B of BERGE) {   // ⛰️ Berge
+    const [x, z] = zuKarte(B.x, B.z);
+    const v = c.createRadialGradient(x, z, 0, x, z, B.r * m); v.addColorStop(0, B.h > SCHNEE_HOEHE ? '#f4f7fb' : '#9a9080'); v.addColorStop(0.35, '#8a8072'); v.addColorStop(1, 'rgba(95,154,62,0)');
+    c.fillStyle = v; c.beginPath(); c.arc(x, z, B.r * m, 0, Math.PI * 2); c.fill();
+    c.fillStyle = '#333'; c.font = 'bold 10px sans-serif'; c.textAlign = 'center'; c.fillText(`⛰️ ${B.name}`, x, z + 3);
+  }
   c.fillStyle = '#7a5a3a';   // Deine Felder
   for (const f of felder) { const [x, z] = zuKarte(f.x - f.b / 2, f.z - f.t / 2); c.fillRect(x, z, f.b * m, f.t * m); if (f.gekauft) { c.strokeStyle = '#ffd43b'; c.lineWidth = 1.5; c.strokeRect(x, z, f.b * m, f.t * m); } }
   c.fillStyle = '#d8c79a';   // Wege
@@ -8955,9 +9117,13 @@ function animate() {
     player.rotation.y = yaw;
     // Hüpfen mit der Leertaste
     if (K[' '] && amBoden) { spielerVy = SPRUNG_KRAFT; amBoden = false; sound.hupf(); }
-    spielerVy -= SCHWERKRAFT * dt;
-    player.position.y += spielerVy * dt;
-    if (player.position.y <= 0) { player.position.y = 0; spielerVy = 0; amBoden = true; }
+    const boden = gelaende(player.position.x, player.position.z);   // ⛰️ v79: am Berg geht's rauf und runter
+    if (amBoden && spielerVy <= 0) player.position.y = boden;
+    else {
+      spielerVy -= SCHWERKRAFT * dt;
+      player.position.y += spielerVy * dt;
+      if (player.position.y <= boden) { player.position.y = boden; spielerVy = 0; amBoden = true; }
+    }
     mp.laeuft = Math.hypot(player.position.x - alt.x, player.position.z - alt.z) > 0.001;
     farmerPose(farmer, false, mp.laeuft, dt, !amBoden);
   }
@@ -9077,10 +9243,12 @@ function animate() {
   if (motor) {
     const t = audio.currentTime, fz = aktiv;
     const gasGeben = !!fz && (keys.w || keys.arrowup || keys.s || keys.arrowdown);
-    const an = !!fz && fz.diesel > 0 && !fz.typ.pferd;   // Pferde haben keinen Motor 😄
+    const an = !!fz && fz.diesel > 0 && !fz.typ.pferd && !(fz.abgewuergt > 0);   // Pferde haben keinen Motor 😄 (abgewürgt = aus)
     // Gänge: Die Drehzahl steigt, dann wird geschaltet und sie fällt wieder (wie bei einem echten Traktor)
-    const v = fz ? Math.abs(fz.speed) : 0, gangW = fz ? Math.max(1.5, fz.typ.tempo / 4) : 1, gang = Math.min(3, Math.floor(v / gangW));
-    const imGang = gang >= 3 ? Math.min(1.3, v / gangW - 3) : v / gangW - gang;
+    const v = fz ? Math.abs(fz.speed) : 0, hand = fz && handGang(fz);
+    const gangW = hand ? Math.max(0.5, fz.typ.tempo * GANG_ANTEIL[fz.gang - 1]) : fz ? Math.max(1.5, fz.typ.tempo / 4) : 1;
+    const gang = hand ? fz.gang - 1 : Math.min(3, Math.floor(v / gangW));
+    const imGang = hand ? Math.min(1.05, v / gangW) + (v / gangW > 0.97 && gasGeben ? Math.sin(spielZeit * 45) * 0.08 : 0) : gang >= 3 ? Math.min(1.3, v / gangW - 3) : v / gangW - gang;   // ⚙️ Im Begrenzer brummt er
     const drehzahl = fz ? (30 + imGang * 26 + gang * 4 + (gasGeben ? 8 : 0) + (fz.arbeitet && v > 0.5 ? 6 : 0)) * fz.typ.motorTon : 30;
     motor.f.frequency.setTargetAtTime(an ? 220 + (gasGeben ? 280 : 0) + v * 12 : 260, t, 0.2);   // Gas geben = der Motor klingt lauter und rauer
     motor.o.frequency.setTargetAtTime(an ? drehzahl : 0.01, t, 0.15);
@@ -9138,6 +9306,7 @@ function animate() {
       ziel.z = begrenzt(ziel.z, HAUS.z1 + 0.6, HAUS.z2 - 0.6);
       ziel.y = Math.min(ziel.y, HAUS.hoehe - 0.3);
     }
+    ziel.y = Math.max(ziel.y, gelaende(ziel.x, ziel.z) + 1.2);   // ⛰️ Kamera nicht im Berg
     kamPos.lerp(ziel, 1 - Math.pow(0.002, dt));
     camera.position.copy(kamPos);
     camera.lookAt(target.x, target.y + 1.4, target.z);
