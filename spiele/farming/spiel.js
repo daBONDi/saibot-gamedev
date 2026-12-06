@@ -5895,6 +5895,7 @@ document.addEventListener('keydown', e => {
 
   if (k === 'e' && angel && angel.phase === 'kampf') { angelKurbeln(); return; }   // Beim Angeln: E = kurbeln!
   if (ragdoll && !['f', 'm', 'j', 'i', 'c', 'tab', 'escape'].includes(k)) return;   // Beim Durch-die-Luft-Fliegen kannst du nichts machen!
+  if (mitfahrt && k === 'x') { radioTaste(e.shiftKey); return; }   // 📻 Auch Beifahrer dürfen Radio hören
   if (mitfahrt && !['e', 'f', 'm', 'j', 'i', 'c', 'tab', 'escape'].includes(k)) { if (k.length === 1) meldungSelten('🪑 Du bist Beifahrer – nur der Fahrer kann fahren. E = aussteigen'); return; }
   if (k === 'e') {
     if (aktiv && flugHoehe(aktiv) > 0) { meldung('🪂 Nicht in der Luft aussteigen! Erst landen (Shift = sinken).'); sound.nein(); }
@@ -8168,7 +8169,8 @@ const FOLGEN = { dur: [[0, 7, 9, 5], [0, 5, 7, 7], [0, 9, 5, 7], [0, 4, 5, 7]], 
 const SONG_TAKTE = 32;
 let radio = { sender: -1, song: 0, takt: 0, schritt: 0, zeit: 0, pauseBis: 0, g: null, an: false, lied: null };
 try { const s = JSON.parse(localStorage.getItem('farming-radio') || 'null'); if (s && typeof s.sender === 'number') radio.sender = Math.min(RADIO_SENDER.length - 1, s.sender); } catch (e) { /* egal */ }
-const radioMoeglich = fz => !!fz && !fz.typ.pferd;   // Pferde haben kein Radio 😄
+const radioMoeglich = fz => !!fz;   // v86: 📻 Radio in JEDEM Fahrzeug – auch auf dem Pferd (Kofferradio 😄) und als Beifahrer
+const radioFz = () => aktiv || mitfahrt;
 const radioSpielt = () => radio.an;
 function radioZufall(seed) { let s = seed >>> 0; return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; }; }
 function liedBauen(senderNr, songNr) {   // Jeder Song wird aus seiner Nummer "komponiert" – immer gleich, also echte Lieder!
@@ -8365,7 +8367,7 @@ function radioAnzeige() {
   return d;
 }
 function radioAnzeigeMalen() {
-  const d = radioAnzeige(), zeigen = radioMoeglich(aktiv) && radio.sender >= 0;
+  const d = radioAnzeige(), zeigen = radioMoeglich(radioFz()) && radio.sender >= 0;
   d.style.display = zeigen ? 'block' : 'none';
   if (!zeigen) return;
   const S = RADIO_SENDER[radio.sender];
@@ -8374,7 +8376,7 @@ function radioAnzeigeMalen() {
 }
 function radioSpeichern() { try { localStorage.setItem('farming-radio', JSON.stringify({ sender: radio.sender })); } catch (e) { /* egal */ } }
 function radioTaste(shift) {
-  if (!radioMoeglich(aktiv)) { meldung(aktiv ? '🐴 Ein Pferd hat kein Radio – aber du kannst ja selber singen! 🎤' : '📻 Das Radio gibt es nur im Fahrzeug!', 2.5); return; }
+  if (!radioMoeglich(radioFz())) { meldung('📻 Das Radio gibt es nur im Fahrzeug!', 2.5); return; }
   if (shift && radio.sender >= 0) { radioNaechsterSong(); return; }
   radio.sender = radio.sender + 1 >= RADIO_SENDER.length ? -1 : radio.sender + 1;
   radioSpeichern();
@@ -8398,12 +8400,12 @@ function radioLiedStart(umgeschaltet) {
     if (umgeschaltet) { const q = audio.createBufferSource(), g = audio.createGain(); q.buffer = radio.rauschen; g.gain.setValueAtTime(0.06, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.3); q.connect(g).connect(radio.g); q.start(t); q.stop(t + 0.32); }
     else [72, 76, 79, 84].forEach((n, k) => musikTon(note(n), t + 0.1 + k * 0.13, 0.25, 'triangle', 0.06, radio.g));
   }
-  if (aktiv) meldung(`📻 ${S.emoji} ${S.name}: ${umgeschaltet ? '' : 'Und weiter geht\'s mit '}„${S.songs[radio.song]}“ 🎵`, 3);
+  if (radioFz()) meldung(`📻 ${S.emoji} ${S.name}: ${umgeschaltet ? '' : 'Und weiter geht\'s mit '}„${S.songs[radio.song]}“ 🎵`, 3);
 }
 function radioUpdate() {
   if (!audio) return;
   if (!radio.g) radioBusse();
-  radio.an = radioMoeglich(aktiv) && radio.sender >= 0 && tonAn && !tanz;
+  radio.an = radioMoeglich(radioFz()) && radio.sender >= 0 && tonAn && !tanz;
   radio.g.gain.setTargetAtTime(radio.an ? RADIO_LAUT * musikLaut : 0, audio.currentTime, 0.15);
   radioAnzeigeMalen();
   if (!radio.an) { radio.zeit = audio.currentTime + 0.2; return; }
