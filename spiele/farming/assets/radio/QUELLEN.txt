@@ -1,0 +1,8 @@
+Instrument-Aufnahmen für das Traktor-Radio (v82)
+
+Instrumente: FluidR3_GM SoundFont von Frank Wen,
+  als einzelne MP3-Noten von https://github.com/gleitz/midi-js-soundfonts (Ordner FluidR3_GM)
+  Nur jede 4. Note ist gespeichert – die anderen Töne rechnet das Spiel um.
+Schlagzeug: acoustic-kit aus https://github.com/Tonejs/audio (drum-samples)
+
+Die Songs selbst sind eigene Kompositionen vom Spiel (liedBauen in spiel.js).

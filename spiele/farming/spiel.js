@@ -8234,6 +8234,121 @@ function radioSchritt(L, stil, t, takt, s) {   // Einen 16tel-Schritt vom Lied s
     if (melNote > 0) { musikTon(note(melNote), t, lang * 2.2, 'sawtooth', 0.03, radio.bass); musikTon(note(melNote), t, lang * 2.2, 'square', 0.02, radio.g); }   // Trompete
   }
 }
+// 🎸 v82: ECHTE INSTRUMENTE fürs Radio – Aufnahmen in assets/radio/ (siehe assets/radio/QUELLEN.txt)
+// Es gibt nur jede 4. Note als Aufnahme – die Töne dazwischen werden ein bisschen schneller/langsamer abgespielt.
+const INSTRUMENTE = {
+  acoustic_bass: [28, 32, 36, 40, 44, 48, 52, 56, 60],
+  acoustic_guitar_steel: [40, 44, 48, 52, 56, 60, 64, 68, 72, 76, 80],
+  banjo: [48, 52, 56, 60, 64, 68, 72, 76, 80, 84],
+  brass_section: [52, 56, 60, 64, 68, 72, 76, 80, 84, 88],
+  clarinet: [50, 54, 58, 62, 66, 70, 74, 78, 82, 86, 90],
+  distortion_guitar: [40, 44, 48, 52, 56, 60, 64, 68, 72, 76],
+  electric_bass_finger: [28, 32, 36, 40, 44, 48, 52, 56, 60, 64],
+  electric_bass_pick: [28, 32, 36, 40, 44, 48, 52, 56, 60],
+  electric_piano_1: [48, 52, 56, 60, 68, 72, 76, 80, 84, 88, 92],
+  fiddle: [55, 59, 63, 67, 71, 75, 79, 83, 87, 91, 95],
+  overdriven_guitar: [52, 56, 60, 64, 68, 72, 76, 80, 84, 88],
+  string_ensemble_1: [48, 52, 56, 60, 64, 68, 72, 76, 80, 84, 88],
+  trombone: [40, 44, 48, 52, 56, 60, 64, 68, 72, 76],
+  trumpet: [55, 59, 63, 67, 71, 75, 79, 83, 87, 91],
+  tuba: [28, 36, 40, 44, 48, 52, 56, 60],
+};
+const TROMMELN = ['kick', 'snare', 'hihat', 'tom1', 'tom2', 'tom3'];
+// Welche Instrumente spielen auf welchem Sender
+const SENDER_BAND = {
+  rock: { akkord: 'distortion_guitar', bass: 'electric_bass_pick', melodie: 'overdriven_guitar' },
+  country: { akkord: 'acoustic_guitar_steel', zupf: 'banjo', bass: 'acoustic_bass', melodie: 'fiddle' },
+  disco: { akkord: 'string_ensemble_1', zupf: 'electric_piano_1', bass: 'electric_bass_finger', melodie: 'brass_section' },
+  blas: { akkord: 'trombone', zupf: 'clarinet', bass: 'tuba', melodie: 'trumpet' },
+};
+const proben = {};   // Geladene Aufnahmen: proben[instrument][note] = AudioBuffer
+const probenLaden = {};   // Läuft das Laden schon? (Promise)
+function instrumentLaden(name) {
+  if (probenLaden[name]) return probenLaden[name];
+  const noten = name === 'drums' ? TROMMELN : INSTRUMENTE[name];
+  proben[name] = {};
+  probenLaden[name] = Promise.all(noten.map(n => fetch(`assets/radio/${name}/${n}.mp3`)
+    .then(r => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); })
+    .then(d => new Promise((ok, nein) => audio.decodeAudioData(d, ok, nein)))
+    .then(buf => { proben[name][n] = buf; })
+    .catch(() => { /* Diese Note fehlt – dann nehmen wir die nächste */ })))
+    .then(() => Object.keys(proben[name]).length > 0);
+  return probenLaden[name];
+}
+function senderLaden(nr) {   // Alle Instrumente von einem Sender laden
+  const B = SENDER_BAND[RADIO_SENDER[nr].stil];
+  if (B.geladen !== undefined) return;
+  B.geladen = false;
+  Promise.all([...new Set(Object.values(B).filter(v => typeof v === 'string')), 'drums'].map(instrumentLaden))
+    .then(ok => { B.geladen = ok.every(Boolean); B.fehler = !B.geladen; })
+    .catch(() => { B.geladen = false; B.fehler = true; });
+}
+function spiele(instr, midi, t, dauer, laut, ziel = radio.g) {   // Eine echte Note spielen
+  const P = proben[instr];
+  if (!P) return;
+  let beste = null, bestD = 99;
+  for (const k in P) { const d = Math.abs(midi - k); if (d < bestD) { bestD = d; beste = k; } }
+  if (beste === null) return;
+  const q = audio.createBufferSource(), g = audio.createGain();
+  q.buffer = P[beste]; q.playbackRate.value = Math.pow(2, (midi - beste) / 12);
+  g.gain.setValueAtTime(laut, t);
+  g.gain.setValueAtTime(laut, t + dauer);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + dauer + 0.12);   // Ton sanft abdämpfen
+  q.connect(g).connect(ziel); q.start(t); q.stop(t + dauer + 0.15);
+}
+function trommelEcht(art, t, laut = 1) {
+  const P = proben.drums;
+  if (!P || !P[art]) return;
+  const q = audio.createBufferSource(), g = audio.createGain();
+  q.buffer = P[art]; g.gain.value = laut;
+  q.connect(g).connect(radio.g); q.start(t);
+}
+const schrummen = (instr, noten, t, dauer, laut, runter = true) => (runter ? noten : [...noten].reverse()).forEach((n, k) => spiele(instr, n, t + k * 0.018, dauer, laut));
+function radioSchrittEcht(L, stil, t, takt, s) {   // Wie radioSchritt, aber mit echten Instrumenten
+  const B = SENDER_BAND[stil];
+  const teil = Math.floor(takt / 8) % 4;
+  const folge = teil === 2 ? L.folgeB : L.folgeA;
+  const akk = folge[takt % 4], wurzel = L.grund + akk;
+  const terz = L.skala === SKALA.dur ? (akk === 9 ? 3 : 4) : ([3, 8, 10].includes(akk) ? 4 : 3);
+  const dreiklang = [0, terz, 7].map(n => wurzel + 12 + n);
+  const motiv = teil === 2 ? L.B : (takt % 8 >= 4 && teil === 3) ? L.C : L.A;
+  const mel = motiv[s];
+  let melLang = 1; if (mel >= 0) while (s + melLang < 16 && motiv[s + melLang] < 0 && melLang < 4) melLang++;   // Note klingt bis zur nächsten
+  const melNote = mel >= 0 ? L.grund + 24 + L.skala[mel] + (takt % 2 && s === 12 ? 2 : 0) : -1;
+  const lang = L.schritt, intro = takt < 2, fill = takt % 8 === 7 && s >= 12;
+  if (stil === 'rock') {
+    if (fill) trommelEcht(['tom1', 'tom2', 'tom3', 'tom3'][s - 12], t, 0.9);
+    else {
+      if (s === 0 || s === 8 || s === 10) trommelEcht('kick', t, 1);
+      if (s === 4 || s === 12) trommelEcht('snare', t, 0.9);
+      if (s % 2 === 0) trommelEcht('hihat', t, s % 4 ? 0.35 : 0.55);
+    }
+    if (!intro && s % 2 === 0) for (const n of [wurzel + 12, wurzel + 19, wurzel + 24]) spiele(B.akkord, n, t, lang * 1.7, 0.16);   // Powerchords
+    if (!intro && s % 2 === 0) spiele(B.bass, wurzel, t, lang * 1.8, 0.55);
+    if (melNote > 0 && teil !== 0) spiele(B.melodie, melNote, t, lang * melLang, 0.3);
+  } else if (stil === 'country') {
+    if (s === 0 || s === 8) trommelEcht('kick', t, 0.6);
+    if (s === 4 || s === 12) trommelEcht('snare', t, 0.45);
+    if (s % 2 === 0) trommelEcht('hihat', t, 0.2);
+    if (s % 8 === 0) spiele(B.bass, wurzel + (s === 8 ? 7 : 0), t, lang * 3.5, 0.6);   // Bumm ...
+    if (!intro && s % 8 === 4) schrummen(B.akkord, [wurzel + 7, ...dreiklang], t, lang * 2, 0.22, s % 16 === 4);   // ... tschak!
+    if (!intro) spiele(B.zupf, dreiklang[s % 3] + 12, t, lang * 1.5, 0.16);   // Banjo zupft
+    if (melNote > 0 && teil !== 0) spiele(B.melodie, melNote, t, lang * melLang * 1.1, 0.3);   // Geige
+  } else if (stil === 'disco') {
+    if (s % 4 === 0) trommelEcht('kick', t, 1);
+    if (s === 4 || s === 12) trommelEcht('snare', t, 0.7);
+    if (s % 4 === 2) trommelEcht('hihat', t, 0.6);
+    spiele(B.bass, wurzel + (s % 2 ? 12 : 0), t, lang * 0.85, 0.5);   // Oktav-Bass
+    if (!intro && s === 0) for (const n of dreiklang) spiele(B.akkord, n + 12, t, lang * 15, 0.14);   // Streicher halten den Akkord
+    if (!intro && (s === 2 || s === 7 || s === 10)) for (const n of dreiklang) spiele(B.zupf, n, t, lang * 1.2, 0.15);   // E-Piano-Stöße
+    if (melNote > 0 && teil !== 0) spiele(B.melodie, melNote, t, lang * melLang, 0.25);
+  } else {   // 🎺 Blasmusik: Humpa-humpa
+    if (s % 8 === 0) { spiele(B.bass, wurzel - 12 + (s === 8 ? 7 : 0), t, lang * 2.5, 0.65); trommelEcht('kick', t, 0.6); }   // Tuba
+    if (s % 8 === 4) { for (const n of dreiklang) spiele(B.akkord, n - 12, t, lang * 1.5, 0.14); trommelEcht('snare', t, 0.4); }   // Posaunen
+    if (!intro && s % 4 === 2) spiele(B.zupf, dreiklang[(s / 2) % 3] + 12, t, lang * 1.2, 0.12);   // Klarinette tüdelt
+    if (melNote > 0 && teil !== 0) spiele(B.melodie, melNote, t, lang * melLang, 0.3);   // Trompete
+  }
+}
 function radioAnzeige() {
   let d = document.getElementById('radioAnzeige');
   if (!d) {
@@ -8248,7 +8363,7 @@ function radioAnzeigeMalen() {
   d.style.display = zeigen ? 'block' : 'none';
   if (!zeigen) return;
   const S = RADIO_SENDER[radio.sender];
-  const text = `📻 ${S.emoji} ${S.name}<br>${audio && radio.pauseBis > audio.currentTime ? '🎙️ ...' : `🎵 „${S.songs[radio.song]}“ ${'▮'.repeat(1 + Math.floor((radio.takt % 4)))}`}<br><span style="font-size:11px;color:#d8c8a0">X = Sender · Shift+X = nächster Song</span>`;
+  const text = `📻 ${S.emoji} ${S.name}<br>${SENDER_BAND[S.stil].geladen === false && !SENDER_BAND[S.stil].fehler ? '📶 Sender wird eingestellt …' : audio && radio.pauseBis > audio.currentTime ? '🎙️ ...' : `🎵 „${S.songs[radio.song]}“ ${'▮'.repeat(1 + Math.floor((radio.takt % 4)))}`}<br><span style="font-size:11px;color:#d8c8a0">X = Sender · Shift+X = nächster Song</span>`;
   if (d.innerHTML !== text) d.innerHTML = text;
 }
 function radioSpeichern() { try { localStorage.setItem('farming-radio', JSON.stringify({ sender: radio.sender })); } catch (e) { /* egal */ } }
@@ -8286,16 +8401,19 @@ function radioUpdate() {
   radio.g.gain.setTargetAtTime(radio.an ? RADIO_LAUT : 0, audio.currentTime, 0.15);
   radioAnzeigeMalen();
   if (!radio.an) { radio.zeit = audio.currentTime + 0.2; return; }
+  senderLaden(radio.sender);   // 🎸 v82: echte Instrumente laden (beim ersten Mal)
+  const band = SENDER_BAND[RADIO_SENDER[radio.sender].stil];
+  if (band.geladen === false && !band.fehler) { radio.zeit = audio.currentTime + 0.2; return; }   // Noch am Laden …
   if (!radio.lied) radioLiedStart(true);
   if (radio.zeit < audio.currentTime - 0.1) radio.zeit = audio.currentTime + 0.05;
   const stil = RADIO_SENDER[radio.sender].stil;
   while (radio.zeit < audio.currentTime + 0.3) {
-    radioSchritt(radio.lied, stil, radio.zeit, radio.takt, radio.schritt);
+    (band.geladen ? radioSchrittEcht : radioSchritt)(radio.lied, stil, radio.zeit, radio.takt, radio.schritt);   // Ohne Aufnahmen: Computer-Klänge
     radio.zeit += radio.lied.schritt;
     radio.schritt++;
     if (radio.schritt >= 16) { radio.schritt = 0; radio.takt++; }
     if (radio.takt >= SONG_TAKTE) {   // Lied zu Ende: Schlussakkord und der nächste Song
-      musikTon(note(radio.lied.grund + 12), radio.zeit, 1.2, 'triangle', 0.1, radio.g); trommel('kick', radio.zeit);
+      if (band.geladen) { for (const n of [0, 7, 12, 16].map(x => radio.lied.grund + 12 + x)) spiele(SENDER_BAND[stil].akkord, n, radio.zeit, 1.4, 0.18); trommelEcht('kick', radio.zeit); trommelEcht('snare', radio.zeit, 0.8); } else { musikTon(note(radio.lied.grund + 12), radio.zeit, 1.2, 'triangle', 0.1, radio.g); trommel('kick', radio.zeit); }
       radio.song = (radio.song + 1) % RADIO_SENDER[radio.sender].songs.length;
       radioLiedStart(false);
       break;
