@@ -5573,6 +5573,16 @@ function einsteigen(fz) {
 let mitfahrt = null;   // In welchem Fahrzeug du gerade Beifahrer bist
 const beifahrerBesetzt = fz => [...mp.andere.values()].some(o => o.fz === fz.id && o.bf);
 function beifahrerEin(fz) {
+  if (fz.typ.pferd) {   // 🐴 Pferde-Turm: auf die Schultern klettern!
+    const stufe = freieTurmStufe(fz);
+    if (!stufe) { meldung('🐴 Der Turm ist schon voll – 4 Bauern auf einem Pferd!', 3); sound.nein(); return; }
+    mitfahrt = fz; mitfahrtStufe = stufe;
+    kamOffset = 0; blickHoch = 0; saegeAn = false; saegt = false;
+    fz.K.add(player); turmPlatzieren(player, fz, stufe); turmPose(farmer, true, 0);
+    farmerWerkzeug(farmer, false, false, 0);
+    meldung(`🐴🧍 Hochgeklettert! Du sitzt auf Stufe ${stufe + 1} vom Pferde-Turm – halt dich gut fest! (E = runterspringen)`, 4);
+    sound.hupf(); return;
+  }
   mitfahrt = fz;
   kamOffset = 0; blickHoch = 0;
   saegeAn = false; saegt = false;
@@ -5585,9 +5595,71 @@ function beifahrerEin(fz) {
   meldung(`🪑 Du sitzt auf dem Beifahrersitz im ${fz.typ.name}! Lehn dich zurück und genieß die Fahrt. (E = aussteigen)`, 3.5);
   sound.tuer();
 }
+
+// =====================================================================
+// 🐴🧍🧍🧍🧍 PFERDE-TURM (v80): Bis zu 4 Bauern auf einem Pferd – jeder sitzt dem anderen auf den Schultern!
+// Multiplayer: Reitet ein Freund, geh zu seinem Pferd und drück E. · Allein: auf dem Pferd 9 = 3 Turm-Freunde aufsteigen lassen
+// =====================================================================
+const TURM_MAX = 3;              // So viele können oben drauf (+ der Reiter = 4)
+const TURM_STUFE = 0.68;         // So viel höher sitzt jeder (Meter)
+const TURM_FREUNDE = [{ name: 'Fritzi', farbe: '#e07b1a' }, { name: 'Ole', farbe: '#7a2ad8' }, { name: 'Mia', farbe: '#d83a7f' }];
+let mitfahrtStufe = 0;           // Auf welcher Stufe vom Turm sitzt du? (1 = auf den Schultern vom Reiter)
+const turmSitz = (fz, stufe) => [fz.sitz[0], fz.sitz[1] + stufe * TURM_STUFE / fz.typ.groesse, fz.sitz[2] + 0.12 / fz.typ.groesse];
+const turmEchte = fz => [...mp.andere.values()].filter(o => o.fz === fz.id && o.bf && fzVon(o) === fz).map(o => o.bf);
+const fzVon = o => fahrzeuge.find(f => f.id === o.fz) || null;
+function turmBelegt(fz) {   // Welche Stufen sind schon besetzt? (andere Spieler + du)
+  const s = new Set(turmEchte(fz));
+  if (mitfahrt === fz && mitfahrtStufe) s.add(mitfahrtStufe);
+  return s;
+}
+const turmVoll = fz => turmBelegt(fz).size >= TURM_MAX;
+function freieTurmStufe(fz) { const b = turmBelegt(fz); for (let k = 1; k <= TURM_MAX; k++) if (!b.has(k)) return k; return 0; }
+function turmPose(t, oben, wackel) {   // Auf den Schultern sitzen: Beine links und rechts runter, Hände am Kopf vom Unteren – ganz oben: Arme hoch!
+  t.beinL.rotation.set(1.0, 0, 0.35); t.beinR.rotation.set(1.0, 0, -0.35);
+  if (oben) { t.armL.rotation.set(-2.7 + wackel, 0, 0.3); t.armR.rotation.set(-2.7 - wackel, 0, -0.3); }
+  else { t.armL.rotation.set(0.7, 0, 0.5); t.armR.rotation.set(0.7, 0, -0.5); }
+}
+function turmWackeln(fz, stufe) {   // Je höher, desto wackeliger – vor allem im Galopp!
+  const v = Math.min(1, Math.abs(fz.speed || 0) / 12);
+  return Math.sin(spielZeit * (2.2 + v * 4) + stufe * 1.3) * 0.035 * stufe * (0.4 + v * 1.6);
+}
+function turmPlatzieren(G, fz, stufe) {
+  const S = turmSitz(fz, stufe), gr = fz.typ.groesse;
+  G.position.set(S[0], S[1] - 1.65 / gr, S[2]);
+  G.scale.setScalar(1 / gr);
+  const w = turmWackeln(fz, stufe);
+  G.rotation.set(-w * 0.4, 0, w);
+}
+// 🤖 Allein spielen: 3 Turm-Freunde (Taste 9 auf dem Pferd)
+function turmFreundeUmschalten(fz) {
+  if (fz.turmPuppen) {
+    for (const p of fz.turmPuppen) fz.K.remove(p.g);
+    fz.turmPuppen = null;
+    meldung('🐴 Die Turm-Freunde springen ab – tschüss! 👋', 2.5); sound.hupf(); return;
+  }
+  const frei = TURM_MAX - turmEchte(fz).length;
+  if (frei <= 0) { meldung('🐴 Der Turm ist schon voll – 4 Bauern auf einem Pferd!', 3); sound.nein(); return; }
+  fz.turmPuppen = TURM_FREUNDE.slice(0, frei).map(F => { const f = baueFarmer(F.farbe); fz.K.add(f.g); const sch = schild(`🧍 ${F.name}`, F.farbe, 2.6); sch.position.y = 2.6; f.g.add(sch); return f; });
+  meldung(`🐴🧍🧍🧍🧍 PFERDE-TURM! ${TURM_FREUNDE.slice(0, frei).map(F => F.name).join(', ')} klettern hoch – jeder auf die Schultern vom anderen! Im Galopp wackelt es ordentlich 😄 (9 = wieder absteigen)`, 5);
+  [523, 659, 784, 1047].forEach((f, k) => ton(f, k * 0.12, 0.2, 'square', 0.04));
+  if (fz.typ.pferd && !fz.typ.mensch && !fz.typ.gummi) pferdWiehern(fz);
+}
+function turmUpdate() {
+  for (const fz of fahrzeuge) {
+    if (!fz.turmPuppen) continue;
+    const belegt = turmBelegt(fz);
+    let stufe = 1;
+    fz.turmPuppen.forEach((p, i) => {
+      while (belegt.has(stufe)) stufe++;
+      p.g.visible = stufe <= TURM_MAX;
+      if (p.g.visible) { turmPlatzieren(p.g, fz, stufe); turmPose(p.t, i === fz.turmPuppen.length - 1 && stufe >= Math.max(...belegt, 0), Math.sin(spielZeit * 8 + i) * 0.3); }
+      stufe++;
+    });
+  }
+}
 function beifahrerAus() {
   const fz = mitfahrt;
-  mitfahrt = null;
+  mitfahrt = null; mitfahrtStufe = 0;
   scene.add(player);
   player.scale.setScalar(1);
   yaw = fz.g.rotation.y;
@@ -5823,12 +5895,14 @@ document.addEventListener('keydown', e => {
     else {
       const fz = naechstesFahrzeug();
       if (fz && fremdGefahren(fz) && fz.typ.beifahrer && !beifahrerBesetzt(fz)) beifahrerEin(fz);   // Lastwagen: Es gibt noch einen Sitz!
-      else if (fz && fremdGefahren(fz)) { meldung(fz.typ.beifahrer ? '🚫 Beide Sitze sind schon besetzt!' : '🚫 Da sitzt schon ein anderer Bauer drin!'); sound.nein(); }
+      else if (fz && fremdGefahren(fz) && fz.typ.pferd && !turmVoll(fz)) beifahrerEin(fz);   // 🐴 Pferde-Turm: hochklettern!
+      else if (fz && fremdGefahren(fz)) { meldung(fz.typ.pferd ? '🐴 Der Turm ist schon voll – 4 Bauern auf einem Pferd!' : fz.typ.beifahrer ? '🚫 Beide Sitze sind schon besetzt!' : '🚫 Da sitzt schon ein anderer Bauer drin!'); sound.nein(); }
       else if (fz && fz.helfer) { meldung(`👷 Da arbeitet gerade ${fz.helfer.name}! Stoppen kannst du im Helfer-Menü (Tab).`, 3); sound.nein(); }
       else if (fz) einsteigen(fz);
     }
   }
   if (aktiv && handGangMoeglich(aktiv) && !building && ['+', '-', '.', ',', '0'].includes(k)) { if (k === '0') schaltungUmschalten(); else schalten(aktiv, k === '+' || k === '.' ? 1 : -1); updateHUD(); return; }   // ⚙️ v79
+  if (k === '9' && aktiv && aktiv.typ.pferd) { turmFreundeUmschalten(aktiv); return; }   // 🐴🧍🧍🧍 Pferde-Turm
   if (k === 'b') buildMode();
   if (k === 'f') ansichtWechseln();
   if (k === 'r') rotation += Math.PI / 4;
@@ -7442,7 +7516,7 @@ function mpTick(dt) {
   }
   for (const a of anhaenger) if (!a.an && a.inhalt !== a.basis) { a.basis = a.inhalt; mpEvent({ t: 'anh', id: a.id, i: a.inhalt, g: a.gut }); }
   // Wo bin ich?
-  mpEvent({ t: 'sp', id: mp.ich, nr: mp.nr, x: r2(player.position.x), y: r2(player.position.y), z: r2(player.position.z), yaw: r2(yaw), fz: aktiv ? aktiv.id : mitfahrt ? mitfahrt.id : null, bf: mitfahrt ? 1 : 0, lf: mp.laeuft, sa: saegeAn, sg: saegt, ho: getragen, ag: aktiv ? 0 : angelZustand(), rx: r2(player.rotation.x), rz: r2(player.rotation.z), rd: ragdoll && !ragdoll.liegt ? 1 : 0, em: emote ? emote.art : 0, et: emote ? r2(emote.t) : 0, v: SPIEL_VERSION });
+  mpEvent({ t: 'sp', id: mp.ich, nr: mp.nr, x: r2(player.position.x), y: r2(player.position.y), z: r2(player.position.z), yaw: r2(yaw), fz: aktiv ? aktiv.id : mitfahrt ? mitfahrt.id : null, bf: mitfahrt ? (mitfahrt.typ.pferd ? mitfahrtStufe : 1) : 0, lf: mp.laeuft, sa: saegeAn, sg: saegt, ho: getragen, ag: aktiv ? 0 : angelZustand(), rx: r2(player.rotation.x), rz: r2(player.rotation.z), rd: ragdoll && !ragdoll.liegt ? 1 : 0, em: emote ? emote.art : 0, et: emote ? r2(emote.t) : 0, v: SPIEL_VERSION });
   if (aktiv) mpFzSenden(aktiv, mp.ich);
   if (host) for (const fz of fahrzeuge) if (fz.helfer) mpFzSenden(fz, 'helfer');
   if (host) {
@@ -7457,9 +7531,16 @@ function mpAndereZeigen(dt) {
     const G = o.farmer.g;
     const fzO = o.fz ? fahrzeuge.find(f => f.id === o.fz) : null;
     if (fzO) {
+      if (fzO.typ.pferd && o.bf) {   // 🐴 Auf dem Pferde-Turm
+        if (G.parent !== fzO.K) { fzO.K.add(G); o.schild.visible = false; }
+        o.sitzBf = o.bf;
+        turmPlatzieren(G, fzO, o.bf);
+        turmPose(o.farmer.t, o.bf >= Math.max(...turmBelegt(fzO), 0), Math.sin(spielZeit * 8 + o.bf) * 0.3);
+        continue;
+      }
       const S = o.bf && fzO.beifahrerSitz ? fzO.beifahrerSitz : fzO.sitz;   // Fahrer- oder Beifahrersitz
-      if (G.parent !== fzO.K || o.sitzBf !== !!o.bf) {
-        fzO.K.add(G); o.sitzBf = !!o.bf;
+      if (G.parent !== fzO.K || o.sitzBf !== o.bf) {
+        fzO.K.add(G); o.sitzBf = o.bf;
         const gr = fzO.typ.groesse;
         G.position.set(S[0], S[1] - 1.65 / gr, S[2] + 0.05);
         G.rotation.set(0, 0, 0); G.scale.setScalar(1 / gr);
@@ -9096,6 +9177,7 @@ function animate() {
     if (aktiv.typ.pferd) reiten(aktiv, dt); else if (aktiv.typ.flieger) fliegen(aktiv, dt); else if (aktiv.typ.rakete) wagenFahren(aktiv, dt); else fahren(aktiv, dt);   // 🐴, ✈️ oder 🚜
   } else if (mitfahrt) {
     if (!fahrzeuge.includes(mitfahrt)) { mitfahrt = null; scene.add(player); player.scale.setScalar(1); player.position.set(0, 0, 10); }
+    else if (mitfahrt.typ.pferd) { turmPlatzieren(player, mitfahrt, mitfahrtStufe); turmPose(farmer, mitfahrtStufe >= Math.max(...turmBelegt(mitfahrt)), Math.sin(spielZeit * 8) * 0.3); }   // 🐴 Wackel-Turm
     else farmerPose(farmer, true, false, dt);
   } else if (ragdoll) {
     ragdollUpdate(dt);
@@ -9189,6 +9271,7 @@ function animate() {
     if (a.dreher && a.streut) for (const d of a.dreher) d.rotation[d.userData.achse || 'y'] += dt * 14;   // v78: Streuer dreht sich
   }
   mpAndereZeigen(dt);
+  turmUpdate();   // 🐴🧍🧍🧍
   mpTick(dt);
   wachsen(dt);
   staubUpdate(dt);
@@ -9208,7 +9291,7 @@ function animate() {
 
   // Hinweis unten in der Mitte
   const fn = feldInDerNaehe(), silo = nahesSilo(), wh = waldHinweis(), hh = hofHinweis(), ah = auftragHinweis();
-  if (mitfahrt) zeigeHinweis(`🪑 Beifahrer im ${mitfahrt.typ.emoji} ${mitfahrt.typ.name} · E = aussteigen · F = Ansicht wechseln`);
+  if (mitfahrt) zeigeHinweis(mitfahrt.typ.pferd ? `🐴🧍 Pferde-Turm, Stufe ${mitfahrtStufe + 1} von 4 – nur der Reiter unten lenkt · E = runterspringen · F = Ansicht` : `🪑 Beifahrer im ${mitfahrt.typ.emoji} ${mitfahrt.typ.name} · E = aussteigen · F = Ansicht wechseln`);
   else if (building && entfernen) zeigeHinweis(entfernenZiel ? `🗑️ Klick = ${zielInfo(entfernenZiel).name} entfernen (+${euro(zielInfo(entfernenZiel).geld)} zurück)` : '🗑️ Entfernen: Zeig mit der Maus auf etwas und klick · Entf = zurück zum Bauen · B = fertig');
   else if (building) zeigeHinweis(`🏗️ ${GEBAEUDE_ARTEN[bauArt].name} (${euro(GEBAEUDE_ARTEN[bauArt].preis)}) · Klick = bauen · R = drehen · 1–9, 0 oder , . = anderes Gebäude · B = fertig`);
   else if (ah) zeigeHinweis(ah);
@@ -9272,7 +9355,7 @@ function animate() {
   if (ansicht === 'ego') {
     // First Person: mit den Augen des Farmers (im Fahrzeug: aus der Kabine)
     if (kamFz) {
-      const S = mitfahrt ? kamFz.beifahrerSitz : kamFz.sitz;
+      const S = mitfahrt ? (kamFz.typ.pferd ? turmSitz(kamFz, mitfahrtStufe).map((v, i) => i === 1 ? v + 0.2 / kamFz.typ.groesse : v) : kamFz.beifahrerSitz) : kamFz.sitz;
       kamFz.K.updateMatrixWorld();
       kamFz.K.localToWorld(tmp.set(S[0], S[1], S[2]));
       camera.position.copy(tmp);
