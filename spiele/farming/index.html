@@ -267,6 +267,12 @@ button:disabled { opacity: 0.5; cursor: default; }
   <button id="bau-flugplatz">🛫 Flugplatz 30.000 €</button>
   <button id="bau-melkstand">🥛 Melkstand 9.000 €</button>
   <button id="bau-molkerei">🧀 Molkerei 20.000 €</button>
+  <button id="bau-muehle">🌾 Mehlmühle 30.000 €</button>
+  <button id="bau-oelmuehle">🧴 Ölmühle 35.000 €</button>
+  <button id="bau-zuckerfabrik">🍬 Zuckerfabrik 45.000 €</button>
+  <button id="bau-baeckerei">🥐 Bäckerei 25.000 €</button>
+  <button id="bau-werkstatt">🔧 Werkstatt 25.000 €</button>
+  <button id="bau-waschanlage">🧽 Waschanlage 8.000 €</button>
 </div>
 </div>
 
@@ -281,6 +287,10 @@ E = Ein-/Aussteigen · K = Feld kaufen · H = Anhänger an/ab · O = Überladen 
 Beim Silo: L = Einlagern · U = Holen · Silos: 🥫 Klein (20 t) · 🛢️ Normal (50 t) · 🏭 Groß (150 t) · 🗼 Hochsilo (Häckselgut gärt von allein) · 🐄 Futtersilo (füttert die Tiere automatisch)<br>
 Beim Landhandel: V = Verkaufen · G = Getreide-Saat · Y = Saatgut-Laden (alle Sorten) · T = Tanken · N = Händler<br>
 🌽 Mais: Mit Y Mais-Saat kaufen und säen · Ernten nur mit dem Häcksler (beim Händler) – er bläst in einen Anhänger (H = ankuppeln)<br>
+🌿 <b>Gras & Heu</b> (neu!): Gras-Saat im Saatgut-Laden (Y) · 6 = Mähwerk → das Gras trocknet zu Heu (7 = Wender: 4× schneller) → 8 = Schwader rechnet eine Reihe → 4 = Presse macht 🌿 Heuballen (frisches Gras = ⬜ Silageballen) · Gras wächst nach dem Mähen immer wieder nach!<br>
+💩 <b>Mist & Gülle</b> (neu!): Die Tiere machen Gülle (🐄🐖) oder Mist (🐑🐔) · Güllefass / Miststreuer beim Händler (N) · L beim Gehege = füllen · über dein Feld fahren = düngen (+50 % Ernte) · 🧪 Manchmal wird der Boden sauer (hellgraue Sprenkel) → ⚪ Kalkstreuer, L beim Landhandel = Kalk kaufen<br>
+🏭 <b>Fabriken</b> (neu, Baumodus): 🌾 Mehlmühle (Korn → Mehl) · 🧴 Ölmühle (Raps/Sonnenblumen → Öl) · 🍬 Zuckerfabrik (Rüben → Zucker) – mit dem Tank hinfahren, L = abladen, P = abholen · 🥐 Bäckerei: P = Brot, Brezeln, Kekse, Kuchen backen<br>
+🔧 <b>Verschleiß</b> (neu!): Fahrzeuge nutzen sich ab (🔧 % oben) und werden unter 50 % langsamer · 🔧 Werkstatt (Baumodus): hineinfahren + P = reparieren, waschen, 🎨 lackieren · 🧽 Waschanlage: langsam durchfahren = sauber<br>
 🥔🟤 Kartoffeln und Zuckerrüben: mit dem Roder (Taste 5) ernten · 🌻🟡 Sonnenblumen und Raps: mit Erntevorsatz oder Mähdrescher · alles beim Landhandel (V) oder Großmarkt verkaufen<br>
 🟩 Silagesilo (Baumodus): L = Häckselgut abladen → drüberfahren bis 100 % → P = Folie drauf → warten → P = Folie ab → U = Silage aufladen → V beim Landhandel oder L als Futter<br>
 🌲 Wald: Q = Motorsäge · Maus halten / X = Sägen · Stämme aufsammeln: drüberlaufen<br>
@@ -407,7 +417,7 @@ B = Baumodus (1–9, 0 oder , . = Gebäude) · R = Gebäude drehen · Entf = �
 }
 </script>
 <!-- ?v=... ändern, damit der Browser sicher die neue Version lädt -->
-<script type="module" src="spiel.js?v=77"></script>
+<script type="module" src="spiel.js?v=78"></script>
 <!-- ⭐ Bewertungs-Knopf (schickt Bewertungen in den Supabase-Briefkasten) -->
 <script src="../../feedback.js?v=1" data-spiel="farming" data-ort="#hud"></script>
 </body>

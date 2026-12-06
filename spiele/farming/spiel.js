@@ -48,6 +48,7 @@ const GUETER = {
   rueben: { name: 'Zuckerrüben', emoji: '🟤', farbe: 0xe8dcc0, preis: 0.55 },
   sonnenblumen: { name: 'Sonnenblumenkerne', emoji: '🌻', farbe: 0x3a3028, preis: 4.0 },
   raps: { name: 'Raps', emoji: '🟡', farbe: 0x2a2a2a, preis: 3.6 },
+  heu: { name: 'Heu', emoji: '🌿', farbe: 0xc8c070, preis: 1.0 },   // v78: aus gemähtem Gras
 };
 // 🌱 Alle Feldfrüchte: was die Saat kostet, wie lange sie wächst, was die Ernte bringt und womit man erntet
 //   geraet: 'ernte' = Erntevorsatz/Mähdrescher · 'maisgebiss' = Häcksler · 'roder' = Roder (Taste 5)
@@ -59,9 +60,10 @@ const FRUECHTE = {
   ruebe:       { name: 'Zuckerrüben',  emoji: '🟤', saatPreis: 1.0,             zeit: 240,             ertrag: 600,              gut: 'rueben',       geraet: 'roder',      code: 'r' },
   sonnenblume: { name: 'Sonnenblumen', emoji: '🌻', saatPreis: 1.2,             zeit: 160,             ertrag: 80,               gut: 'sonnenblumen', geraet: 'ernte',      code: 'n' },
   raps:        { name: 'Raps',         emoji: '🟡', saatPreis: 0.9,             zeit: 140,             ertrag: 90,               gut: 'raps',         geraet: 'ernte',      code: 'x' },
+  gras:        { name: 'Gras',         emoji: '🌿', saatPreis: 0.4,             zeit: 100,             ertrag: 0,                gut: 'heu',          geraet: 'maehwerk',   code: 'q' },   // v78: wächst nach dem Mähen immer wieder nach!
 };
 const frucht = c => FRUECHTE[c.a] || FRUECHTE.weizen;   // Welche Frucht wächst in dieser Zelle? (kein a = Getreide)
-const EXTRA_FRUECHTE = ['kartoffel', 'ruebe', 'sonnenblume', 'raps'];   // die bekommen eigene Pflanzen-Modelle
+const EXTRA_FRUECHTE = ['kartoffel', 'ruebe', 'sonnenblume', 'raps', 'gras'];   // die bekommen eigene Pflanzen-Modelle
 // 🌾 Stroh: Nach der Weizen-Ernte bleibt Stroh liegen. Die Ballenpresse (Taste 4) macht daraus runde Ballen.
 const ZELLEN_PRO_BALLEN = 1;     // So viele Feld-Stücke Stroh ergeben einen Ballen (1 = jedes Stück Strohspur gibt einen Ballen)
 const BALLEN_KG = 250;           // So schwer ist ein Strohballen
@@ -89,6 +91,9 @@ const GERAETE = {
   presse: { name: 'Ballenpresse', emoji: '🟨', taste: '4', breite: 2.4, hinten: true, arbeitsTempo: 5 },
   maisgebiss: { name: 'Maisgebiss', emoji: '🌽', taste: '', breite: 4.5, hinten: false, arbeitsTempo: 4.5 },   // Nur am Häcksler
   roder: { name: 'Roder', emoji: '🥔', taste: '5', breite: 3, hinten: false, arbeitsTempo: 3.5 },   // Holt Kartoffeln und Rüben aus der Erde
+  maehwerk: { name: 'Mähwerk', emoji: '🌿', taste: '6', breite: 5, hinten: false, arbeitsTempo: 6 },   // v78: Gras mähen
+  wender: { name: 'Wender', emoji: '🌀', taste: '7', breite: 6, hinten: true, arbeitsTempo: 6 },       // Gras wenden: trocknet 4× schneller
+  schwader: { name: 'Schwader', emoji: '〰️', taste: '8', breite: 6, hinten: true, arbeitsTempo: 6 },   // Gras/Heu zu einer Reihe rechen (für die Presse)
 };
 // Was du im Baumodus bauen kannst (Taste 1, 2, 3)
 const GEBAEUDE_ARTEN = {
@@ -123,6 +128,13 @@ const GEBAEUDE_ARTEN = {
   flugplatz: { name: 'Flugplatz', emoji: '🛫', preis: 30000, r: 12 },
   melkstand: { name: 'Melkstand', emoji: '🥛', preis: 9000, r: 3.6 },
   molkerei: { name: 'Molkerei', emoji: '🧀', preis: 20000, r: 5.8 },
+  // v78: Fabriken, Bäckerei, Werkstatt und Waschanlage
+  muehle: { name: 'Mehlmühle', emoji: '🌾', preis: 30000, r: 5.5, fabrik: 'muehle' },
+  oelmuehle: { name: 'Ölmühle', emoji: '🧴', preis: 35000, r: 6, fabrik: 'oelmuehle' },
+  zuckerfabrik: { name: 'Zuckerfabrik', emoji: '🍬', preis: 45000, r: 7, fabrik: 'zuckerfabrik' },
+  baeckerei: { name: 'Bäckerei', emoji: '🥐', preis: 25000, r: 5.2 },
+  werkstatt: { name: 'Werkstatt', emoji: '🔧', preis: 25000, r: 8 },
+  waschanlage: { name: 'Waschanlage', emoji: '🧽', preis: 8000, r: 5 },
 };
 // 🐝 Bienen: So viel Honig (kg) macht ein Bienenstock pro Minute – doppelt so viel mit Obstbäumen oder Blumen in der Nähe!
 const HONIG_PRO_MIN = 0.5;
@@ -199,6 +211,15 @@ const PRODUKTE = {
   butter: { name: 'Butter', emoji: '🧈', einheit: 'kg', preis: 15 },
   joghurt: { name: 'Joghurt', emoji: '🥣', einheit: 'Becher', preis: 1.6 },
   kaese: { name: 'Käse', emoji: '🧀', einheit: 'kg', preis: 35 },
+  // v78: aus den Fabriken und der Bäckerei
+  mehl: { name: 'Mehl', emoji: '🛍️', einheit: 'kg', preis: 3.5 },
+  oel: { name: 'Öl', emoji: '🧴', einheit: 'L', preis: 14 },
+  zucker: { name: 'Zucker', emoji: '🍬', einheit: 'kg', preis: 5 },
+  brot: { name: 'Brot', emoji: '🍞', einheit: 'Stück', preis: 6 },
+  brezel: { name: 'Brezeln', emoji: '🥨', einheit: 'Stück', preis: 3.5 },
+  kekse: { name: 'Kekse', emoji: '🍪', einheit: 'Stück', preis: 3 },
+  kuchen: { name: 'Kuchen', emoji: '🎂', einheit: 'Stück', preis: 45 },
+  apfelkuchen: { name: 'Apfelkuchen', emoji: '🥧', einheit: 'Stück', preis: 55 },
 };
 for (const [k, G] of Object.entries(GEMUESE)) PRODUKTE[k] = { name: G.name, emoji: G.emoji, einheit: G.einheit, preis: G.preis };
 // Obstbäume: zeit = Sekunden bis die Früchte reif sind, menge = so viel pflückst du, preis = so viel bringt 1 kg im Dorfladen
@@ -1259,6 +1280,14 @@ const FRUCHT_GEO = {
     }
     return mergeGeometries(t);
   })(),
+  gras: (() => {   // 🌿 Saftiges Gras: viele dünne grüne Halme
+    const t = [];
+    for (let k = 0; k < 14; k++) {
+      const w = k * 2.4, r = 0.05 + (k % 4) * 0.12, hh = 0.35 + (k % 3) * 0.12;
+      t.push(blattBox(0.025, hh, 0.012, k % 3 ? '#4f9a2e' : '#6fb83a').translate(0, hh / 2, 0).rotateZ((k % 5 - 2) * 0.12).rotateY(w).translate(Math.cos(w) * r, 0, Math.sin(w) * r));
+    }
+    return mergeGeometries(t);
+  })(),
 };
 const FRUCHT_MAT = {};
 for (const k of EXTRA_FRUECHTE) FRUCHT_MAT[k] = windMaterial(mat(0xffffff, { roughness: 0.8, vertexColors: true }), k === 'sonnenblume' ? 0.5 : 0.8);
@@ -1268,6 +1297,7 @@ const FRUCHT_LOOK = {
   ruebe:       [0.25, 1.3, '#ffffff', '#e6f0c0'],
   sonnenblume: [0.12, 1.15, '#ffffff', '#d9a860'],  // reif: die Köpfe werden dunkler
   raps:        [0.2, 1.15, '#ffffff', '#b9a060'],   // reif: braune Schoten statt gelber Blüten
+  gras:        [0.2, 1.3, '#ffffff', '#e8ffd0'],
 };
 const maisGruen = new THREE.Color('#3f8f2a'), maisReif = new THREE.Color('#9aa83a');
 const felder = FELDER.map((F, nr) => {
@@ -1370,6 +1400,16 @@ function malBoden(f, i, j) {   // Den Boden einer Zelle anmalen (nur wenn sich d
   if (c.z === 'wiese') {
     for (let k = 0; k < 18; k++) { g.fillStyle = `rgba(40,${90 + k * 4},30,0.6)`; g.fillRect(x + fester(k + 3, i) * PX, y + fester(j, k + 5) * PX, 1, 3); }
   }
+  if (c.m) for (let k = 0; k < 12; k++) { g.fillStyle = 'rgba(45,28,10,0.55)'; g.fillRect(x + fester(k + 11, i + 2) * PX, y + fester(j + 4, k + 9) * PX, 2 + (k % 2), 2); }   // v78: 💩 gedüngt
+  if (c.v) for (let k = 0; k < 16; k++) { g.fillStyle = 'rgba(225,225,205,0.55)'; g.fillRect(x + fester(k + 21, i + 5) * PX, y + fester(j + 8, k + 13) * PX, 2, 1); }   // 🧪 sauer: hellgraue Sprenkel
+  if (c.sw) {   // v78: 🌿 gemähtes Gras (grün) oder Heu (gelb) – als Reihe, wenn geschwadet
+    const heu = c.sw === 'y' || c.sw === 'Y', reihe = c.sw === 'F' || c.sw === 'Y';
+    if (reihe) { g.fillStyle = heu ? '#cdbf62' : '#5f9a2e'; g.fillRect(x + PX * 0.22, y, PX * 0.56, PX); }
+    for (let k = 0; k < (reihe ? 20 : 34); k++) {
+      g.fillStyle = k % 2 ? (heu ? 'rgba(255,245,170,0.75)' : 'rgba(150,215,90,0.75)') : (heu ? 'rgba(150,125,45,0.55)' : 'rgba(45,100,25,0.6)');
+      g.fillRect(x + (reihe ? PX * 0.22 + fester(k, i + j) * PX * 0.5 : fester(k, i + j) * (PX - 2)), y + fester(j, k + i) * PX, 1, 3);
+    }
+  }
   f.tex.needsUpdate = true;
   malZelle(f, i, j);
 }
@@ -1447,42 +1487,42 @@ function feldBei(x, z, rand = 0) {
 const FAHRZEUGE = {
   fendt: {
     name: 'Fendt', emoji: '🚜', preis: 0, farbe: 0x16852c, felge: 0xc8ccd0,  groesse: 1, tempo: 11.1, arbeit: 1, breite: 1,
-    dieselMax: DIESEL_MAX, tankMax: TANK_MAX, saatMax: SAAT_MAX, geraete: ['pflug', 'saat', 'ernte', 'presse', 'roder'], motorTon: 1,
+    dieselMax: DIESEL_MAX, tankMax: TANK_MAX, saatMax: SAAT_MAX, geraete: ['pflug', 'saat', 'ernte', 'presse', 'roder', 'maehwerk', 'wender', 'schwader'], motorTon: 1,
     faehigkeit: 'Allrounder – kann pflügen, säen und ernten',
   },
   flitzer: {
     name: 'Flitzer', emoji: '🏎️', preis: 40000, farbe: 0xd9442b, felge: 0x1a1a1a,  groesse: 0.8, tempo: 13.9, arbeit: 0.9, breite: 0.8,
-    dieselMax: 150, tankMax: 4000, saatMax: 1000, geraete: ['pflug', 'saat', 'ernte', 'presse', 'roder'], motorTon: 1.4, turbo: true,
+    dieselMax: 150, tankMax: 4000, saatMax: 1000, geraete: ['pflug', 'saat', 'ernte', 'presse', 'roder', 'maehwerk', 'wender', 'schwader'], motorTon: 1.4, turbo: true,
     faehigkeit: 'TURBO mit Shift (bis 70 km/h)! Klein, aber flink',
   },
   kraftprotz: {
     name: 'Kraftprotz', emoji: '💪', preis: 120000, farbe: 0x2457a6, felge: 0xf2c200,  groesse: 1.35, tempo: 9.7, arbeit: 1.5, breite: 1.6,
-    dieselMax: 600, tankMax: 12000, saatMax: 4000, geraete: ['pflug', 'saat', 'ernte', 'presse', 'roder'], motorTon: 0.75, allrad: true,
+    dieselMax: 600, tankMax: 12000, saatMax: 4000, geraete: ['pflug', 'saat', 'ernte', 'presse', 'roder', 'maehwerk', 'wender', 'schwader'], motorTon: 0.75, allrad: true,
     faehigkeit: 'Allrad: wird nie träge · extra breite Geräte · schnell auf dem Feld',
   },
   oldtimer: {
     name: 'Oldtimer', emoji: '🧓', preis: 15000, farbe: 0xc8321e, felge: 0xf2f2f2, groesse: 0.85, tempo: 7, arbeit: 0.8, breite: 0.8,
-    dieselMax: 120, tankMax: 3000, saatMax: 800, geraete: ['pflug', 'saat', 'ernte', 'presse', 'roder'], motorTon: 0.6, oldtimer: true, sparsam: 0.35,
+    dieselMax: 120, tankMax: 3000, saatMax: 800, geraete: ['pflug', 'saat', 'ernte', 'presse', 'roder', 'maehwerk', 'wender', 'schwader'], motorTon: 0.6, oldtimer: true, sparsam: 0.35,
     faehigkeit: 'Superbillig und sparsam: braucht nur ein Drittel Diesel! Ohne Kabine – der Wind weht dir um die Nase',
   },
   elektro: {
     name: 'E-Traktor', emoji: '⚡', preis: 90000, farbe: 0x1e9aa8, felge: 0xf2f2f2, groesse: 1, tempo: 12.5, arbeit: 1.1, breite: 1,
-    dieselMax: 100, tankMax: 8000, saatMax: 2500, geraete: ['pflug', 'saat', 'ernte', 'presse', 'roder'], motorTon: 3.2, elektro: true,
+    dieselMax: 100, tankMax: 8000, saatMax: 2500, geraete: ['pflug', 'saat', 'ernte', 'presse', 'roder', 'maehwerk', 'wender', 'schwader'], motorTon: 3.2, elektro: true,
     faehigkeit: 'Fährt mit Strom: Das Solardach lädt den Akku in der Sonne von allein! Aufladen (T) kostet fast nichts – und kein Rauch',
   },
   gps: {
     name: 'GPS-Profi', emoji: '🛰️', preis: 140000, farbe: 0xe8741e, felge: 0x2a2a2a, groesse: 1.15, tempo: 11.1, arbeit: 1.3, breite: 1.3,
-    dieselMax: 450, tankMax: 14000, saatMax: 6000, geraete: ['pflug', 'saat', 'ernte', 'presse', 'roder'], motorTon: 0.9, gps: true,
+    dieselMax: 450, tankMax: 14000, saatMax: 6000, geraete: ['pflug', 'saat', 'ernte', 'presse', 'roder', 'maehwerk', 'wender', 'schwader'], motorTon: 0.9, gps: true,
     faehigkeit: 'Autopilot: Auf dem Feld lenkt er von allein schnurgerade, wenn du nicht lenkst! Riesiger Saattank',
   },
   raupe: {
     name: 'Raupe', emoji: '🐛', preis: 200000, farbe: 0x6b8f2a, felge: 0xd9b400, groesse: 1.3, tempo: 8.3, arbeit: 1.4, breite: 2,
-    dieselMax: 700, tankMax: 10000, saatMax: 6000, geraete: ['pflug', 'saat', 'ernte', 'presse', 'roder'], motorTon: 0.65, raupe: true, allrad: true,
+    dieselMax: 700, tankMax: 10000, saatMax: 6000, geraete: ['pflug', 'saat', 'ernte', 'presse', 'roder', 'maehwerk', 'wender', 'schwader'], motorTon: 0.65, raupe: true, allrad: true,
     faehigkeit: 'Kettenfahrzeug: dreht sich auf der Stelle und hat die breitesten Geräte (fast 7 m)! Wird nie träge',
   },
   monster: {
     name: 'Monster-Traktor', emoji: '🦖', preis: 100000, farbe: 0x7a2ad8, felge: 0x9aff3a, groesse: 1, tempo: 15.3, arbeit: 0.9, breite: 1,
-    dieselMax: 300, tankMax: 6000, saatMax: 1500, geraete: ['pflug', 'saat', 'ernte', 'presse', 'roder'], motorTon: 0.55, monster: true, allrad: true,
+    dieselMax: 300, tankMax: 6000, saatMax: 1500, geraete: ['pflug', 'saat', 'ernte', 'presse', 'roder', 'maehwerk', 'wender', 'schwader'], motorTon: 0.55, monster: true, allrad: true,
     faehigkeit: 'Riesenräder und 55 km/h! Shift = SPRINGEN – sogar über Zäune und Bäume!',
   },
   drescher: {
@@ -2227,6 +2267,7 @@ function kranStellen(fz, phi, d, h, dt) {   // Den Kran langsam zum Ziel bewegen
 // Anbaugeräte
 function baueGeraet(art) {
   const g = new THREE.Group();
+  if (neuGeraetMesh(art, g)) return g;   // v78: Mähwerk, Wender, Schwader
   if (art === 'pflug') {
     kasten(g, 0, 0.6, 0, 3, 0.2, 0.3, 0x8b1e1e);
     for (let k = 0; k < 4; k++) kasten(g, -1.1 + k * 0.73, 0.3, 0.35 + k * 0.15, 0.12, 0.6, 0.7, 0xb0b0b0).rotation.y = 0.5;
@@ -2289,7 +2330,7 @@ function neuesFahrzeug(typName, x, z, rot = 0, daten = {}) {
     typName, typ, g, K, ...teile, speed: 0, lenkWinkel: 0, arbeitet: false, geraete: {},
     id: daten.id || `${mp.ich}-${Date.now().toString(36)}-${Math.floor(Math.random() * 1e6)}`, fahrer: null, fahrerZeit: 0, ziel: null,
     radius: (typ.flieger ? 3.2 : typ.rakete ? 1.1 : typ.pferd ? 1.1 : typ.art === 'drescher' ? 3.2 : typ.art === 'harvester' || typ.art === 'haecksler' ? 2.4 : typ.art === 'lkw' ? 2.6 : 1.8) * typ.groesse,
-    werkzeug: typ.geraete.includes(daten.werkzeug) ? daten.werkzeug : typ.geraete[typ.geraete.length - 1],
+    werkzeug: typ.geraete.includes(daten.werkzeug) ? daten.werkzeug : typ.geraete.includes('roder') ? 'roder' : typ.geraete[typ.geraete.length - 1],
     diesel: daten.diesel ?? typ.dieselMax, tank: daten.tank ?? 0, saat: daten.saat ?? typ.saatMax,
     gut: GUETER[daten.gut] ? daten.gut : 'korn', saatArt: FRUECHTE[daten.saatArt] ? daten.saatArt : 'weizen',
   };
@@ -2301,6 +2342,7 @@ function neuesFahrzeug(typName, x, z, rot = 0, daten = {}) {
     fz.geraete[art] = m;
   }
   if (!typ.pferd && !typ.flieger) dreckEinrichten(fz);
+  lackEinrichten(fz, daten);   // v78: 🔧 Zustand, 🎨 Lack, Dreck am Lack
   fz.schild = schild(`${typ.emoji} ${typ.name}`, '#ffffff', 5);
   if (fz.kran) kranStellen(fz, 0, 2.6, -0.2, 1);
   fz.schild.position.y = (typ.flieger ? 4.4 : typ.pferd ? 3.4 : typ.art === 'drescher' ? 6.8 : typ.art === 'haecksler' ? 5.6 : typ.art === 'lkw' ? 5 : 4.2) * typ.groesse;
@@ -2320,6 +2362,10 @@ const ANHAENGER = {
   grosskipper: { name: 'Großer Kipper', emoji: '🚛', preis: 30000, max: 25000, farbe: 0xb0302a, laenge: 7 },
   holz: { name: 'Holzanhänger', emoji: '🪵', preis: 25000, max: 24, farbe: 0x3d6b2a, laenge: 6, art: 'holz' },   // max = Holzstämme
   kutsche: { name: 'Kutsche', emoji: '🛞', preis: 6000, max: 3000, farbe: 0x8a5a32, laenge: 3.4, art: 'kutsche' },   // Für Pferde (geht aber auch am Traktor)
+  // v78: Streuer – sie düngen von allein, wenn du über dein Feld fährst (breite = so breit streuen sie)
+  guellefass: { name: 'Güllefass', emoji: '🟤', preis: 18000, max: 12000, farbe: 0x2f6b2f, laenge: 5.5, art: 'streuer', streut: 'guelle', breite: 9 },
+  miststreuer: { name: 'Miststreuer', emoji: '💩', preis: 14000, max: 8000, farbe: 0xb0302a, laenge: 5, art: 'streuer', streut: 'mist', breite: 7 },
+  kalkstreuer: { name: 'Kalkstreuer', emoji: '⚪', preis: 12000, max: 6000, farbe: 0x2a5ab0, laenge: 4.5, art: 'streuer', streut: 'kalk', breite: 10 },
 };
 const KUPPLUNG = 2.2;   // So weit hinter der Traktor-Mitte ist die Anhängerkupplung (mal Größe)
 function neuerAnhaenger(typName, x, z, rot = 0, daten = {}) {
@@ -2327,8 +2373,9 @@ function neuerAnhaenger(typName, x, z, rot = 0, daten = {}) {
   const g = new THREE.Group(); scene.add(g);
   kasten(g, 0, 0.95, 0.3, 2.3, 0.25, L, 0x333333);                                  // Rahmen
   kasten(g, 0, 1.1, 0.3, 2.4, 0.1, L + 0.1, typ.farbe);                              // Boden
-  let korn, holzTeile = null;
-  if (typ.art === 'holz') {   // Holzanhänger: Rungen (senkrechte Stangen) statt Wänden, und Platz für Stämme
+  let korn, holzTeile = null, dreher = null;
+  if (typ.art === 'streuer') { const st = streuerMesh(typ, g, L); korn = st.fuell; dreher = st.dreher; }   // v78: 🟤 Güllefass, 💩 Miststreuer, ⚪ Kalkstreuer
+  else if (typ.art === 'holz') {   // Holzanhänger: Rungen (senkrechte Stangen) statt Wänden, und Platz für Stämme
     for (const s of [-1, 1]) for (let k = 0; k < 3; k++) kasten(g, s * 1.12, 1.95, 0.3 - L / 2 + 0.4 + k * (L - 0.8) / 2, 0.1, 1.7, 0.1, 0x222222);
     kasten(g, 0, 1.95, 0.3 - L / 2, 2.4, 1.7, 0.12, typ.farbe);   // Stirnwand vorne (Schutzgitter)
     korn = new THREE.Group(); g.add(korn);   // (kein Korn)
@@ -2363,7 +2410,7 @@ function neuerAnhaenger(typName, x, z, rot = 0, daten = {}) {
   const achsen = L > 6 ? [-0.7, 0.7] : [0];
   for (const az of achsen) for (const x of [-1.25, 1.25]) raeder.push(baueRad(g, x, 0.6, az, 0.6, 0.45, 0));
   for (const r of raeder) r.rad.parent.position.y = 0.6;
-  const a = { id: daten.id || `${mp.ich}-a-${Date.now().toString(36)}-${Math.floor(Math.random() * 1e6)}`, typName, typ, g, korn, holzTeile, raeder, deichsel,
+  const a = { id: daten.id || `${mp.ich}-a-${Date.now().toString(36)}-${Math.floor(Math.random() * 1e6)}`, typName, typ, g, korn, holzTeile, dreher, raeder, deichsel,
     inhalt: daten.inhalt || 0, basis: daten.inhalt || 0, an: null, gut: GUETER[daten.gut] ? daten.gut : 'korn' };
   a.schild = schild(`${typ.emoji} ${typ.name}`, '#ffffff', 4.5);
   a.schild.position.y = 3.3; g.add(a.schild);
@@ -2398,7 +2445,7 @@ function anhaengerFolgen(a) {
   for (const r of a.raeder) r.rad.rotation.x -= weg / r.r;
 }
 // Korn-Rechnung: Fahrzeug + angehängter Anhänger zusammen
-const kornAnh = fz => fz.anh && fz.anh.typ.art !== 'holz' ? fz.anh : null;   // Nur Kipper fassen Korn (kein Holzanhänger)
+const kornAnh = fz => fz.anh && fz.anh.typ.art !== 'holz' && fz.anh.typ.art !== 'streuer' ? fz.anh : null;   // Nur Kipper fassen Korn (kein Holzanhänger)
 const holzAnh = fz => fz && fz.anh && fz.anh.typ.art === 'holz' ? fz.anh : null;
 const kornPlatz = fz => fz.typ.tankMax + (kornAnh(fz) ? fz.anh.typ.max : 0);
 const kornDrin = fz => fz.tank + (kornAnh(fz) ? fz.anh.inhalt : 0);
@@ -2430,7 +2477,7 @@ function kuppeln() {
   const a = naheAnhaengerZumKuppeln(aktiv);
   if (!a) { meldung('🔗 Fahr rückwärts mit der Kupplung an die Deichsel eines Anhängers (näher ran!)'); sound.nein(); return; }
   ankuppeln(aktiv, a);
-  meldung(a.typ.art === 'holz' ? `🔗 ${a.typ.name} angekuppelt! Fahr zum Holz und drück L – der Kran lädt auf.` : aktiv.typ.art === 'haecksler' ? `🔗 ${a.typ.name} angekuppelt! Der Häcksler bläst den Mais jetzt hinten hinein. 🌽` : `🔗 ${a.typ.name} angekuppelt! Jetzt passen ${kg(kornPlatz(aktiv))} rein.`, 3);
+  meldung(a.typ.art === 'streuer' ? `🔗 ${a.typ.name} angekuppelt! ${a.typ.streut === 'kalk' ? 'L beim Landhandel = Kalk kaufen' : 'L bei einem Gehege = füllen'} · Über dein Feld fahren = streuen` : a.typ.art === 'holz' ? `🔗 ${a.typ.name} angekuppelt! Fahr zum Holz und drück L – der Kran lädt auf.` : aktiv.typ.art === 'haecksler' ? `🔗 ${a.typ.name} angekuppelt! Der Häcksler bläst den Mais jetzt hinten hinein. 🌽` : `🔗 ${a.typ.name} angekuppelt! Jetzt passen ${kg(kornPlatz(aktiv))} rein.`, 3);
   sound.tuer();
 }
 function ueberladenZiel() {   // Wohin kann der Mähdrescher sein Korn laden? (Fahrzeug oder Anhänger in der Nähe)
@@ -2443,7 +2490,7 @@ function ueberladenZiel() {   // Wohin kann der Mähdrescher sein Korn laden? (F
     if (d < bestD && kornDrin(fz) < kornPlatz(fz) && gutPasst(fz, 'korn')) { bestD = d; bestes = { fz }; }
   }
   for (const a of anhaenger) {
-    if (a.an || a.typ.art === 'holz') continue;
+    if (a.an || a.typ.art === 'holz' || a.typ.art === 'streuer') continue;
     const d = Math.hypot(a.g.position.x - p.x, a.g.position.z - p.z);
     if (d < bestD && a.inhalt < a.typ.max && (a.inhalt <= 0 || (a.gut || 'korn') === 'korn')) { bestD = d; bestes = { a }; }
   }
@@ -2850,6 +2897,7 @@ const silos = [];     // Alle Silos: { x, z, inhalt, schild }
 // ===== Gebäude bauen =====
 function baueGebaeudeMesh(art) {
   const g = new THREE.Group();
+  if (neuBauMesh(art, g)) return g;   // v78: Fabriken, Bäckerei, Werkstatt, Waschanlage
   if (art === 'schuppen') {
     kasten(g, 0, 2.5, 0, 8, 5, 8, new THREE.MeshStandardMaterial({ map: bretterTextur('#9a9a9a'), roughness: 0.95 }));
     const dach = kasten(g, 0, 5, 0, 8.4, 5.9, 5.9, 0x6b3a2a);
@@ -3191,6 +3239,10 @@ function gebaeudeHinzu(art, x, z, rot, inhalt = 0, daten = null) {
   if (art === 'bienenstock') bienenEinrichten(b);
   if (art === 'melkstand') melkstandEinrichten(b);
   if (art === 'molkerei') molkereiEinrichten(b);
+  if (GEBAEUDE_ARTEN[art].fabrik) fabrikEinrichten(b);   // v78
+  if (art === 'baeckerei') baeckereiEinrichten(b);
+  if (art === 'werkstatt') werkstattEinrichten(b);
+  if (art === 'waschanlage') waschanlageEinrichten(b);
   if (GEBAEUDE_ARTEN[art].haustier) { b.h.r = 0.5; b.tier = haustierNeu(GEBAEUDE_ARTEN[art].haustier, x, z, rot, null); b.extra.push(b.tier.g, b.tier.schild); }
   if (art === 'werkbank') { b.werkbank = true; b.schild = schild('🛠️ Werkbank · P', '#ffd166', 5); b.schild.position.set(x, 2.9, z); scene.add(b.schild); b.extra.push(b.schild); }
   if (art === 'teich' || art === 'gewaechshaus') grasWeg(x, z, GEBAEUDE_ARTEN[art].r + 0.3);
@@ -4192,6 +4244,7 @@ function gebUpdate(dt) {
       if (n && geh.futter > 0) {
         geh.futter = Math.max(0, geh.futter - (gross + (n - gross) * 0.5) * T.frisst * dt / 60);
         geh.lager = Math.min(Math.max(1, gross) * T.proMin * 20, geh.lager + gross * T.proMin * boost * dt / 60);
+        if (MIST[geh.tier]) geh.mist = Math.min(MIST_MAX, (geh.mist || 0) + gross * MIST[geh.tier].proMin * dt / 60);   // v78: 💩 die Tiere machen Mist/Gülle
         // Babys wachsen (nur mit Futter)
         for (const t of geh.tiere) if (t.jung < 1) {
           t.jung = Math.min(1, t.jung + dt / T.gross);
@@ -4247,7 +4300,9 @@ function gebDaten(b) {
   if (b.obst) return { o: Math.round(b.obst.w * 1000) / 1000 };
   if (b.gh) return { a: b.gh.art, w: Math.round(b.gh.w * 1000) / 1000 };
   if (b.geh) return { n: b.geh.tiere.length, f: Math.round(b.geh.futter), l: Math.round(b.geh.lager * 10) / 10, s: Math.round(b.geh.salz),
-    j: b.geh.tiere.map(t => Math.round(t.jung * 100) / 100), z: Math.round(b.geh.zucht), za: b.geh.zuchtAus ? 1 : 0, e: Math.round(b.geh.einstreu || 0) };
+    j: b.geh.tiere.map(t => Math.round(t.jung * 100) / 100), z: Math.round(b.geh.zucht), za: b.geh.zuchtAus ? 1 : 0, e: Math.round(b.geh.einstreu || 0), mi: Math.round(b.geh.mist || 0) };
+  if (b.fa) return { fa: [Math.round(b.fa.ein), Math.round(b.fa.lager * 10) / 10] };
+  if (b.bk) return { bk: [b.bk.art, Math.round(b.bk.t * 10) / 10, b.bk.lager] };
   if (b.teich) return { t: Math.round(b.teich.fische * 100) / 100 };
   if (b.wald) return { wa: b.wald.w.map(w => Math.round(w * 100) / 100) };
   if (b.biene) return { hn: Math.round(b.biene.lager * 10) / 10 };
@@ -4266,6 +4321,7 @@ function gebDatenSetzen(b, d) {
     if (typeof d.z === 'number') b.geh.zucht = d.z;
     b.geh.zuchtAus = !!d.za;
     b.geh.einstreu = d.e || 0;
+    b.geh.mist = d.mi || 0;
     gehegeSchild(b);
   }
   if (b.teich) { b.teich.fische = d.t ?? TEICH_FISCHE_MAX; teichSchild(b); }
@@ -4273,6 +4329,8 @@ function gebDatenSetzen(b, d) {
   if (b.biene && typeof d.hn === 'number') { b.biene.lager = d.hn; bienenSchild(b); }
   if (b.mo && Array.isArray(d.mo)) { const M = b.mo; M.art = MOLKEREI_REZEPTE[d.mo[0]] ? d.mo[0] : null; M.t = Number(d.mo[1]) || 0; M.lager = { butter: d.mo[2] || 0, joghurt: d.mo[3] || 0, kaese: d.mo[4] || 0 }; molkereiSchild(b); }
   if (b.fs && Array.isArray(d.fs)) { const F = b.fs; F.inhalt = d.fs[0] || 0; F.fest = d.fs[1] || 0; F.zu = !!d.fs[2]; F.gaer = d.fs[3] || 0; F.fertig = !!d.fs[4]; fahrsiloMalen(b); }
+  if (b.fa && Array.isArray(d.fa)) { b.fa.ein = Number(d.fa[0]) || 0; b.fa.lager = Number(d.fa[1]) || 0; fabrikSchild(b); }
+  if (b.bk && Array.isArray(d.bk)) { b.bk.art = BAECKEREI_REZEPTE[d.bk[0]] ? d.bk[0] : null; b.bk.t = Number(d.bk[1]) || 0; b.bk.lager = {}; for (const [k, n] of Object.entries(d.bk[2] || {})) if (PRODUKTE[k] && n > 0) b.bk.lager[k] = n; baeckereiSchild(b); }
   if (b.wald && Array.isArray(d.wa)) { d.wa.forEach((w, k) => { if (k < b.wald.w.length) b.wald.w[k] = w; }); waldPlotMalen(b); }
 }
 const gebSchluessel = b => `${b.x.toFixed(1)},${b.z.toFixed(1)}`;
@@ -4297,7 +4355,7 @@ function nahesHofGebaeude() {
   const p = wo();
   let bestes = null, bestD = Infinity;
   for (const b of gebaute) {
-    if (!b.gh && !b.geh && !b.obst && !b.teich && !b.werkbank && !b.fs && !b.biene && !b.melk && !b.mo) continue;
+    if (!b.gh && !b.geh && !b.obst && !b.teich && !b.werkbank && !b.fs && !b.biene && !b.melk && !b.mo && !b.fa && !b.bk && !b.ws) continue;
     const d = Math.hypot(p.x - b.x, p.z - b.z) - GEBAEUDE_ARTEN[b.art].r;
     if (d < 3.5 && d < bestD) { bestD = d; bestes = b; }
   }
@@ -4321,13 +4379,17 @@ function knopf(eltern, text, geht, aktion) {
 function panelStatus() {   // Der Text oben im Menü (wird ständig neu geschrieben)
   const b = panelGeb;
   if (b.mo) return molkereiStatus(b);
+  if (b.fa) return fabrikStatus(b);
+  if (b.bk) return baeckereiStatus(b);
+  if (b.ws) return werkstattStatus(b);
   if (b.gh) { const G = GEMUESE[b.gh.art]; return G ? (b.gh.w >= 1 ? `${G.emoji} ${G.name} sind reif!` : `${G.emoji} ${G.name} wachsen: ${Math.floor(b.gh.w * 100)} %`) : 'Das Gewächshaus ist leer. Was willst du anbauen?'; }
   const geh = b.geh, T = TIERE[geh.tier], P = PRODUKTE[T.produkt];
   const babys = babyZahl(geh), gross = geh.tiere.length - babys;
   const zucht = geh.zuchtAus ? '🍼 Nachwuchs: aus' : geh.tiere.length >= T.max ? '🍼 Gehege voll – kein Platz für Babys' : gross < 2 ? `🍼 Für Babys brauchst du 2 erwachsene ${T.name}` : geh.futter <= 0 ? '🍼 Ohne Futter keine Babys' : `🍼 Nächstes ${T.baby}: ${Math.floor(geh.zucht / T.zucht * 100)} %`;
-  return `${T.emoji} ${gross} ${T.name}${babys ? ` + ${T.babyEmoji} ${babys} ${T.baby}` : ''} (Platz für ${T.max}) · ${zucht} · 🌾 Futter: ${kg(geh.futter)} · ${P.emoji} ${P.name}: ${Math.floor(geh.lager)} ${P.einheit}${geh.salz > 0 ? ` · 🧂 Salz-Boost ×2 noch ${minSek(geh.salz)}` : ''}${geh.futter <= 0 && geh.tiere.length ? ' · ⚠️ Die Tiere haben Hunger!' : ''}`;
+  const MI = MIST[geh.tier] ? MIST_NAMEN[MIST[geh.tier].art] : null;
+  return `${T.emoji} ${gross} ${T.name}${babys ? ` + ${T.babyEmoji} ${babys} ${T.baby}` : ''} (Platz für ${T.max}) · ${zucht} · 🌾 Futter: ${kg(geh.futter)} · ${P.emoji} ${P.name}: ${Math.floor(geh.lager)} ${P.einheit}${MI ? ` · ${MI.emoji} ${MI.name}: ${Math.floor(geh.mist || 0).toLocaleString('de-DE')} ${MI.einheit}` : ''}${geh.salz > 0 ? ` · 🧂 Salz-Boost ×2 noch ${minSek(geh.salz)}` : ''}${geh.futter <= 0 && geh.tiere.length ? ' · ⚠️ Die Tiere haben Hunger!' : ''}`;
 }
-const panelZustandJetzt = b => b.mo ? molkereiZustand(b) : b.gh ? `${b.gh.art}-${b.gh.w >= 1}` : `${b.geh.tiere.length}-${b.geh.zuchtAus}-${Math.floor(b.geh.lager) > 0}-${Math.round(b.geh.futter / 50)}-${money}-${salzsteine}`;
+const panelZustandJetzt = b => b.fa ? `fa-${Math.floor(b.fa.lager) > 0}-${b.fa.ein > 0}` : b.bk ? baeckereiZustand(b) : b.ws ? werkstattZustand(b) : b.mo ? molkereiZustand(b) : b.gh ? `${b.gh.art}-${b.gh.w >= 1}` : `${b.geh.tiere.length}-${b.geh.zuchtAus}-${Math.floor(b.geh.lager) > 0}-${Math.round(b.geh.futter / 50)}-${money}-${salzsteine}`;
 function panelMalen() {
   const b = panelGeb, A = GEBAEUDE_ARTEN[b.art], box = $('hofpanelInhalt');
   $('hofpanelTitel').textContent = `${A.emoji} ${A.name}`;
@@ -4335,6 +4397,9 @@ function panelMalen() {
   const st = document.createElement('div'); st.id = 'panelStatus'; st.style.marginBottom = '8px'; st.textContent = panelStatus(); box.appendChild(st);
   panelZustand = panelZustandJetzt(b);
   if (b.mo) molkereiPanel(b, box);
+  else if (b.fa) fabrikPanel(b, box);
+  else if (b.bk) baeckereiPanel(b, box);
+  else if (b.ws) werkstattPanel(b, box);
   else if (b.gh) {
     const G = GEMUESE[b.gh.art];
     if (!G) {
@@ -4430,9 +4495,11 @@ function futterAbladen(b) {   // Korn vom Fahrzeug als Futter in den Trog
     meldung(`🟨 ${n} Strohballen als Einstreu verteilt! Die Tiere fühlen sich wohl und geben ${minSek(b.geh.einstreu)} lang 30 % mehr. 😊`, 4);
     sound.holz(); speichern(); return;
   }
-  kornWeg(aktiv, menge); b.geh.futter += menge;
+  const wert = G === GUETER.heu ? HEU_FUTTER_BONUS : 1;   // v78: Heu macht besonders satt
+  const m2 = G === GUETER.heu ? Math.min(kornDrin(aktiv), (FUTTER_MAX - b.geh.futter) / wert) : menge;
+  kornWeg(aktiv, m2); b.geh.futter = Math.min(FUTTER_MAX, b.geh.futter + m2 * wert);
   gebSenden(b);
-  meldung(`${G.emoji} ${kg(menge)} ${G.name} als Futter abgeladen! (${kg(b.geh.futter)} im Trog)${G === GUETER.silage ? ' Lecker! 😋' : ''}`, 3);
+  meldung(`${G.emoji} ${kg(m2)} ${G.name} als Futter abgeladen! (${kg(b.geh.futter)} im Trog)${G === GUETER.silage ? ' Lecker! 😋' : G === GUETER.heu ? ' Heu macht extra satt! 😋' : ''}`, 3);
   sound.korn(); speichern();
 }
 function hofHinweis() {   // Hinweis unten in der Mitte beim Dorfladen, Gewächshaus und Gehege
@@ -4454,6 +4521,9 @@ function hofHinweis() {   // Hinweis unten in der Mitte beim Dorfladen, Gewächs
   if (b.fs) return fahrsiloHinweis(b);
   if (b.melk) return aktiv ? '🥛 Steig aus (E), dann P = melken' : '🥛 Melkstand: P = Kühe selbst melken (50 % mehr Milch!)';
   if (b.mo) return panelGeb ? '' : `🧀 Molkerei: P = Menü (${Math.floor(vorrat.milch || 0)} L Milch im Vorrat)`;
+  if (b.fa) { const F = FABRIKEN[GEBAEUDE_ARTEN[b.art].fabrik], A = GEBAEUDE_ARTEN[b.art]; return panelGeb ? '' : `${A.emoji} ${A.name}: ${aktiv && F.nimmt.includes(gutVon(aktiv)) ? `L = ${gutText(aktiv)} abladen · ` : `nimmt ${F.nimmt.map(g => GUETER[g].emoji + ' ' + GUETER[g].name).join(' / ')} (L) · `}P = Menü (${PRODUKTE[F.produkt].emoji} ${Math.floor(b.fa.lager)} fertig)`; }
+  if (b.bk) return panelGeb ? '' : '🥐 Bäckerei: P = Backen (Brot, Brezeln, Kekse, Kuchen)';
+  if (b.ws) return panelGeb ? '' : aktiv ? `🔧 Werkstatt: P = Reparieren, Waschen, Lackieren${aktiv.zustand !== undefined ? ` (Zustand ${Math.round(aktiv.zustand)} %)` : ''}` : '🔧 Werkstatt: Fahr mit einem Fahrzeug hinein und drück P';
   if (b.biene) return jahreszeit().honig <= 0 ? `🐝 Die Bienen halten Winterruhe 💤 (${Math.floor(b.biene.lager)} kg Honig drin)` : `🐝 Bienenstock: ${b.biene.lager >= 1 ? 'P = Honig ernten' : 'Die Bienen sammeln Honig …'} (${b.biene.lager.toFixed(1).replace('.', ',')} kg · ${bluetenNah(b) ? '🌸 Blüten in der Nähe: doppelt so schnell!' : 'Tipp: Obstbäume in der Nähe = doppelt so viel Honig'})`;
   return panelGeb ? '' : `${GEBAEUDE_ARTEN[b.art].emoji} P = ${GEBAEUDE_ARTEN[b.art].name}-Menü öffnen`;
 }
@@ -4682,7 +4752,7 @@ function updateHUD() {
   const fz = aktiv || letztes;
   if (fz) {
     const G = GERAETE[fz.werkzeug];
-    $('fahrzeug').textContent = `${fz.typ.emoji} ${fz.typ.name}${aktiv ? '' : ' (geparkt)'}`;
+    $('fahrzeug').textContent = `${fz.typ.emoji} ${fz.typ.name}${aktiv ? '' : ' (geparkt)'}${fz.zustand !== undefined ? ` · 🔧 ${Math.round(fz.zustand)} %${fz.zustand < 50 ? ' ⚠️' : ''}` : ''}`;
     $('geraet').textContent = G ? `${G.emoji} ${G.name}` : fz.typ.flieger ? (flugHoehe(fz) > 0 ? `✈️ Höhe ${Math.round(flugHoehe(fz))} m` : '✈️ Am Boden') : fz.typ.pferd ? `🏇 ${GANGARTEN[gangart(fz)] ? { schritt: 'Schritt', trab: 'Trab', galopp: 'Galopp' }[gangart(fz)] : ''}` : fz.mulde ? '🚚 Kippmulde (20 t)' : '🦾 Kran mit Fällkopf';
     $('tempo').textContent = Math.round(Math.abs(fz.speed) * 3.6);
     balken('diesel', fz.diesel, fz.typ.dieselMax, fz.typ.pferd ? `🥕 Ausdauer ${Math.round(fz.diesel)} %` : fz.typ.elektro ? `⚡ ${Math.round(fz.diesel)} % Akku${tagHell > 0.5 ? ' ☀️ lädt' : ''}` : `${Math.round(fz.diesel)} Liter`);
@@ -4721,7 +4791,7 @@ function bearbeite(fz, x, z) {
   if (i < 0 || j < 0 || i >= f.nx || j >= f.nz) return;
   const c = f.zellen[j * f.nx + i];
   if (fz.werkzeug === 'pflug') {
-    if (c.z === 'wiese' || c.z === 'stoppeln') { if (fz === aktiv) festZaehlen('pfluegen', 1); c.z = 'gepfluegt'; c.w = 0; delete c.stroh; malBoden(f, i, j); mpZelle(f, i, j); if (Math.random() < 0.5) staub(x, z, 0x6b4a2b); }
+    if (c.z === 'wiese' || c.z === 'stoppeln' || (c.z === 'gesaet' && c.a === 'gras')) { if (fz === aktiv) festZaehlen('pfluegen', 1); c.z = 'gepfluegt'; c.w = 0; delete c.stroh; delete c.a; delete c.sw; delete c.t; delete c.gw; malBoden(f, i, j); mpZelle(f, i, j); if (Math.random() < 0.5) staub(x, z, 0x6b4a2b); }   // (Gras darf man umpflügen)
     else if (c.z === 'gesaet') meldungSelten('🌾 Hier wächst schon was! Erst ernten (Taste 3), dann pflügen.');
   } else if (fz.werkzeug === 'saat') {
     if (c.z === 'gepfluegt') {
@@ -4730,13 +4800,20 @@ function bearbeite(fz, x, z) {
       if (FRUECHTE[fz.saatArt] && fz.saatArt !== 'weizen') c.a = fz.saatArt; else delete c.a;
       malBoden(f, i, j); mpZelle(f, i, j);
     } else if (c.z === 'wiese' || c.z === 'stoppeln') meldungSelten('🟫 Erst pflügen (Taste 1), dann säen!');
+  } else if (fz.werkzeug === 'maehwerk' || fz.werkzeug === 'wender' || fz.werkzeug === 'schwader') { grasBearbeiten(fz, f, i, j, c, x, z);   // v78: 🌿
   } else if (fz.werkzeug === 'presse') {   // Ballenpresse: Stroh einsammeln, alle paar Stücke kommt ein Ballen raus
     if (c.stroh) {
       delete c.stroh; malBoden(f, i, j); mpZelle(f, i, j);
       if (Math.random() < 0.4) staub(x, z, 0xe8d27a, 0.4, 0.6);
       fz.strohSammel = (fz.strohSammel || 0) + 1;
       if (fz.strohSammel >= ZELLEN_PRO_BALLEN) { fz.strohSammel = 0; ballenAuswerfen(fz, f.x0 + (i + 0.5) * ZELLE, f.z0 + (j + 0.5) * ZELLE); }   // Der Ballen liegt mitten auf dem Stück
-    } else if (c.z === 'gesaet') meldungSelten('🟨 Hier liegt kein Stroh! Stroh gibt es nach der Weizen-Ernte.');
+    } else if (ballenArtVon(c)) {   // v78: 🌿 Heu- oder Silageballen aus einer geschwadeten Reihe
+      const art = ballenArtVon(c);
+      delete c.sw; delete c.t; delete c.gw; malBoden(f, i, j); mpZelle(f, i, j);
+      if (Math.random() < 0.4) staub(x, z, art === 'heu' ? 0xd8c870 : 0x7fae3a, 0.4, 0.6);
+      ballenAuswerfen(fz, f.x0 + (i + 0.5) * ZELLE, f.z0 + (j + 0.5) * ZELLE, art);
+    } else if (c.sw === 'f' || c.sw === 'y') meldungSelten('〰️ Erst schwaden (Taste 8)! Die Presse nimmt nur zusammengerechte Reihen auf.');
+    else if (c.z === 'gesaet' && c.a !== 'gras') meldungSelten('🟨 Hier liegt kein Stroh! Stroh gibt es nach der Weizen-Ernte.');
   } else if (fz.werkzeug === 'maisgebiss') {   // Der Häcksler: Mais klein häckseln und in den Anhänger blasen
     if (c.z === 'gesaet' && c.a === 'mais' && c.w >= 1) {
       const ziel = haeckselZiel(fz);
@@ -4752,7 +4829,7 @@ function bearbeite(fz, x, z) {
     if (c.z !== 'gesaet') return;
     const F = frucht(c), werkzeugName = fz.werkzeug === 'roder' ? 'Roder' : 'Erntevorsatz';
     if (F.geraet !== fz.werkzeug) {
-      if (c.w >= 1) meldungSelten(F.geraet === 'maisgebiss' ? '🌽 Der Mais ist zu groß für das Schneidwerk – dafür brauchst du den Häcksler! (N = Händler)'
+      if (c.w >= 1) meldungSelten(F.geraet === 'maehwerk' ? '🌿 Gras mähst du mit dem Mähwerk (Taste 6)!' : F.geraet === 'maisgebiss' ? '🌽 Der Mais ist zu groß für das Schneidwerk – dafür brauchst du den Häcksler! (N = Händler)'
         : F.geraet === 'roder' ? `${F.emoji} ${F.name} stecken in der Erde – dafür brauchst du den Roder (Taste 5)!` : `${F.emoji} ${F.name} kann der Roder nicht ernten – nimm den Erntevorsatz (Taste 3) oder den Mähdrescher!`);
       return;
     }
@@ -4763,7 +4840,10 @@ function bearbeite(fz, x, z) {
       else { meldungSelten(fz.typ.art === 'drescher' ? '🚛 Der Korntank ist voll! Lade mit O in einen Anhänger über – oder ab zum Silo (L)!' : `🚛 Alles voll! Ab zum Landhandel 🏪 (V)${F.gut === 'korn' ? ' oder zum Silo 🛢️ (L)' : ''}.`); return; }
     }
     const nassErnte = istNass() && fz.werkzeug === 'ernte';   // 🌧️ Nasses Korn bringt weniger
-    kornDazu(fz, Math.round(F.ertrag * (nassErnte ? NASS_ERNTE : 1)), F.gut); if (fz === aktiv) festZaehlen('ernte', Math.round(F.ertrag * (nassErnte ? NASS_ERNTE : 1))); c.z = 'stoppeln'; c.w = 0; delete c.a;
+    const boden = (c.m ? MIST_BONUS : 1) * (c.v ? SAUER_FAKTOR : 1);   // v78: 💩 gedüngt = mehr, 🧪 sauer = weniger
+    if (c.v && fz === aktiv) meldungSelten('🧪 Hier ist der Boden sauer – das bringt weniger! Streu Kalk ⚪ (Kalkstreuer beim Händler N).');
+    kornDazu(fz, Math.round(F.ertrag * (nassErnte ? NASS_ERNTE : 1) * boden), F.gut); if (fz === aktiv) festZaehlen('ernte', Math.round(F.ertrag * (nassErnte ? NASS_ERNTE : 1) * boden)); c.z = 'stoppeln'; c.w = 0; delete c.a;
+    delete c.m; if (Math.random() < SAUER_CHANCE) c.v = 1;
     if (nassErnte && fz === aktiv) meldungSelten(`💧 Nasse Ernte! Bei ${wetterJetzt().name} bringt ${F.name} nur ${Math.round(NASS_ERNTE * 100)} % – warte lieber auf Sonne ☀️`);
     if (F.stroh) c.stroh = true;
     malBoden(f, i, j); mpZelle(f, i, j); staub(x, z, fz.werkzeug === 'roder' ? 0x6b4a2b : GUETER[F.gut].farbe);
@@ -4782,7 +4862,7 @@ function haeckselZiel(fz) {
     if (d < bestD && gutPasst(o, 'haeckselgut') && kornDrin(o) + MAIS_ERTRAG <= kornPlatz(o)) { bestD = d; bestes = { fz: o, ...(kornAnh(o) ? { zielA: o.anh } : {}) }; }
   }
   for (const a of anhaenger) {
-    if (a.an || a.typ.art === 'holz') continue;
+    if (a.an || a.typ.art === 'holz' || a.typ.art === 'streuer') continue;
     const d = Math.hypot(a.g.position.x - p.x, a.g.position.z - p.z);
     if (d < bestD && a.inhalt + MAIS_ERTRAG <= a.typ.max && (a.inhalt <= 0 || a.gut === 'haeckselgut')) { bestD = d; bestes = { a }; }
   }
@@ -4836,39 +4916,45 @@ const ballenGeo = new THREE.CylinderGeometry(0.75, 0.75, 1.2, 20).rotateZ(Math.P
 let ballenMat = null;
 const netzGeo = mergeGeometries([-0.35, 0, 0.35].map(dx => new THREE.TorusGeometry(0.76, 0.012, 4, 24).rotateY(Math.PI / 2).translate(dx, 0, 0)));
 const netzMat = mat(0xf2f2f2);
-function ballenNeu(id, x, z, r) {
+let ballenMatHeu = null, ballenMatSilage = null;
+function ballenNeu(id, x, z, r, art = 'stroh') {
   if (ballen.some(b => b.id === id)) return;
+  if (!BALLEN_GUT[art]) art = 'stroh';
   if (!ballenMat) ballenMat = [new THREE.MeshStandardMaterial({ map: strohTextur(), color: 0xf2dc8a, roughness: 1 }), mat(0xe0c46a), mat(0xe0c46a)];
-  const g = new THREE.Mesh(ballenGeo, ballenMat); g.position.set(x, 0.9, z); g.rotation.y = r; g.castShadow = true; g.receiveShadow = true; scene.add(g);
-  g.add(new THREE.Mesh(netzGeo, netzMat));   // Netz drumherum
-  ballen.push({ id, x, z, r, g });
+  if (!ballenMatHeu) ballenMatHeu = [new THREE.MeshStandardMaterial({ map: strohTextur(), color: 0xc9d27a, roughness: 1 }), mat(0xa8b85a), mat(0xa8b85a)];
+  if (!ballenMatSilage) { const folie = mat(0xeef0ea, { roughness: 0.25, metalness: 0.05 }); ballenMatSilage = [folie, folie, folie]; }   // In weiße Folie gewickelt
+  const g = new THREE.Mesh(ballenGeo, art === 'heu' ? ballenMatHeu : art === 'silage' ? ballenMatSilage : ballenMat); g.position.set(x, 0.9, z); g.rotation.y = r; g.castShadow = true; g.receiveShadow = true; scene.add(g);
+  if (art !== 'silage') g.add(new THREE.Mesh(netzGeo, netzMat));   // Netz drumherum
+  ballen.push({ id, x, z, r, g, art });
 }
 function ballenWeg(id) { const k = ballen.findIndex(b => b.id === id); if (k >= 0) { scene.remove(ballen[k].g); ballen.splice(k, 1); } }
-function ballenAuswerfen(fz, x, z) {   // Ein fertiger Ballen kommt aus der Presse (x/z = wo er liegen soll)
+function ballenAuswerfen(fz, x, z, art = 'stroh') {   // Ein fertiger Ballen kommt aus der Presse (x/z = wo er liegen soll)
   const m = fz.geraete.presse; if (!m) return;
   const p = x === undefined ? new THREE.Vector3(0, 0, 1.6).applyMatrix4(m.matrixWorld) : new THREE.Vector3(x, 0, z);
   const id = `${mp.ich}-b-${Date.now().toString(36)}-${Math.floor(Math.random() * 1e6)}`;
-  ballenNeu(id, p.x, p.z, fz.g.rotation.y);
-  mpEvent({ t: 'ballen', id, x: r2(p.x), z: r2(p.z), r: r2(fz.g.rotation.y) });
-  ton(90, 0, 0.12, 'sine', 0.12); meldungSelten('🟨 Strohballen! Aufladen mit L (Anhänger oder Lastwagen) · Ein Ballen bringt 200 €');
+  ballenNeu(id, p.x, p.z, fz.g.rotation.y, art);
+  mpEvent({ t: 'ballen', id, x: r2(p.x), z: r2(p.z), r: r2(fz.g.rotation.y), a: art });
+  ton(90, 0, 0.12, 'sine', 0.12);
+  meldungSelten(art === 'heu' ? `🌿 Heuballen! Aufladen mit L · Lecker für die Tiere (L beim Gehege) oder ${euro(BALLEN_KG * GUETER.heu.preis)} beim Landhandel` : art === 'silage' ? `⬜ Silageballen! Aufladen mit L · Futter für die Tiere oder ${euro(BALLEN_KG * SILAGE_PREIS)} beim Landhandel` : '🟨 Strohballen! Aufladen mit L (Anhänger oder Lastwagen) · Ein Ballen bringt 200 €');
 }
 function naheBallen(fz) {   // Ballen in der Nähe vom Fahrzeug oder seinem Anhänger
   const punkte = [fz.g.position]; if (fz.anh) punkte.push(fz.anh.g.position);
   return ballen.filter(b => punkte.some(p => Math.hypot(b.x - p.x, b.z - p.z) < 9));
 }
 function ballenAufladen() {
-  const liste = naheBallen(aktiv);
+  const liste = ladbareBallen(aktiv), art = (liste[0] && liste[0].art) || 'stroh', gut = BALLEN_GUT[art];
   if (!kornPlatz(aktiv)) { meldung('🚛 Da passt nichts rein – kuppel einen Kipper an (H) oder nimm den Lastwagen!'); sound.nein(); return; }
-  if (!gutPasst(aktiv, 'stroh')) { meldung(`🚛 Da ist noch ${GUETER[gutVon(aktiv)].name} drin – erst leer machen!`); sound.nein(); return; }
+  if (!liste.length || !gutPasst(aktiv, gut)) { meldung(`🚛 Da ist noch ${GUETER[gutVon(aktiv)].name} drin – erst leer machen!`); sound.nein(); return; }
   const n = Math.min(liste.length, Math.floor((kornPlatz(aktiv) - kornDrin(aktiv)) / BALLEN_KG));
-  if (n <= 0) { meldung('🚛 Voll! Ab zum Landhandel (V) – oder zu den Tieren als Einstreu (L).'); sound.nein(); return; }
+  if (n <= 0) { meldung('🚛 Voll! Ab zum Landhandel (V) – oder zu den Tieren (L).'); sound.nein(); return; }
   for (const b of liste.slice(0, n)) { mpEvent({ t: 'ballenWeg', id: b.id }); ballenWeg(b.id); }
-  kornDazu(aktiv, n * BALLEN_KG, 'stroh');
-  meldung(`🟨 ${n} Strohballen aufgeladen (${kg(kornDrin(aktiv))} = ${euro(kornDrin(aktiv) * STROH_PREIS)})! Verkaufen beim Landhandel (V) oder als Einstreu ins Gehege (L) – dann geben die Tiere mehr.`, 4);
+  kornDazu(aktiv, n * BALLEN_KG, gut);
+  meldung(art === 'stroh' ? `🟨 ${n} Strohballen aufgeladen (${kg(kornDrin(aktiv))} = ${euro(kornDrin(aktiv) * STROH_PREIS)})! Verkaufen beim Landhandel (V) oder als Einstreu ins Gehege (L) – dann geben die Tiere mehr.`
+    : `${BALLEN_NAME[art]} ×${n} aufgeladen (${kg(kornDrin(aktiv))})! Als Futter ins Gehege (L) – oder verkaufen beim Landhandel (V).`, 4);
   sound.holz(); speichern();
 }
-const ballenDaten = () => ballen.map(b => ({ id: b.id, x: r2(b.x), z: r2(b.z), r: r2(b.r) }));
-function ballenAusDaten(liste) { for (const b of [...ballen]) ballenWeg(b.id); for (const b of liste || []) ballenNeu(b.id, b.x, b.z, b.r); }
+const ballenDaten = () => ballen.map(b => ({ id: b.id, x: r2(b.x), z: r2(b.z), r: r2(b.r), ...(b.art && b.art !== 'stroh' ? { a: b.art } : {}) }));
+function ballenAusDaten(liste) { for (const b of [...ballen]) ballenWeg(b.id); for (const b of liste || []) ballenNeu(b.id, b.x, b.z, b.r, b.a); }
 // Wachsen: alle halbe Sekunde wachsen alle gesäten Felder ein Stück
 let wachsTakt = 0;
 function wachsen(dt) {
@@ -4878,8 +4964,9 @@ function wachsen(dt) {
   for (const f of felder) {
     for (let j = 0; j < f.nz; j++) for (let i = 0; i < f.nx; i++) {
       const c = f.zellen[j * f.nx + i];
+      if (c.sw === 'f') heuTrocknen(f, i, j, c);   // v78: 🌿 gemähtes Gras trocknet zu Heu
       if (c.z !== 'gesaet' || c.w >= 1) continue;
-      c.w = Math.min(1, c.w + 0.5 * jahreszeit().wachsen * wetterWachsen() * (c.d ? DUENGER_WACHSEN : 1) / frucht(c).zeit);   // Bei Regen wächst alles schneller!
+      c.w = Math.min(1, c.w + 0.5 * jahreszeit().wachsen * wetterWachsen() * (c.d ? DUENGER_WACHSEN : 1) * (c.m && c.a === 'gras' ? MIST_GRAS_WACHSEN : 1) / frucht(c).zeit);   // Bei Regen wächst alles schneller!
       malZelle(f, i, j);
     }
   }
@@ -4944,8 +5031,8 @@ function saatPanelZeigen(an) {
   if (document.pointerLockElement) document.exitPointerLock();
   const liste = $('saatListe'); liste.innerHTML = '';
   for (const [art, F] of Object.entries(FRUECHTE)) {
-    const G = GUETER[F.gut], womit = F.geraet === 'roder' ? '🥔 Roder (Taste 5)' : F.geraet === 'maisgebiss' ? '🌽 Häcksler' : '🌾 Erntevorsatz / Mähdrescher';
-    const wert = G.preis ? `${euro(Math.round(F.ertrag * G.preis))} pro Stück` : F.gut === 'korn' ? `${euro(Math.round(F.ertrag * KORN_PREIS))} pro Stück + Stroh` : 'als Silage';
+    const G = GUETER[F.gut], womit = F.geraet === 'maehwerk' ? '🌿 Mähwerk (6) → 🌀 Wender (7) → 〰️ Schwader (8) → 🟨 Presse (4)' : F.geraet === 'roder' ? '🥔 Roder (Taste 5)' : F.geraet === 'maisgebiss' ? '🌽 Häcksler' : '🌾 Erntevorsatz / Mähdrescher';
+    const wert = F.gut === 'heu' ? `🌿 Heuballen (${euro(BALLEN_KG * G.preis)}) oder ⬜ Silageballen – wächst nach dem Mähen immer wieder nach!` : G.preis ? `${euro(Math.round(F.ertrag * G.preis))} pro Stück` : F.gut === 'korn' ? `${euro(Math.round(F.ertrag * KORN_PREIS))} pro Stück + Stroh` : 'als Silage';
     const zeile = document.createElement('div'); zeile.className = 'angebot';
     zeile.innerHTML = `<b>${F.emoji} ${F.name}</b>${aktiv && aktiv.saatArt === art ? ' <span class="klein">(geladen)</span>' : ''}<br>
       <span class="klein">🌱 ${euro(F.saatPreis * SAAT_PRO_ZELLE)} Saat pro Feld-Stück · ⏳ ${Math.round(F.zeit / 60 * 10) / 10} min · 💶 ${wert}<br>🚜 Ernten mit: ${womit}</span><br>`;
@@ -4971,7 +5058,9 @@ function tanken() {
 function einlagern() {   // Korn vom Fahrzeug ins Silo
   if (!aktiv) { holzAufAnhaenger(); return; }               // Zu Fuß: Holz auf den Holzanhänger legen
   if (holzAnh(aktiv) && !nahesSilo()) { holzKran(); return; }   // Mit Holzanhänger: Kran lädt Holz auf
-  if (naheBallen(aktiv).length && !nahesSilo() && (!gutVon(aktiv) || gutVon(aktiv) === 'stroh') && kornPlatz(aktiv) - kornDrin(aktiv) >= BALLEN_KG) { ballenAufladen(); return; }   // Strohballen
+  if (streuerAnh(aktiv)) { streuerFuellen(); return; }   // v78: 🟤💩⚪ Streuer füllen
+  if (ladbareBallen(aktiv).length && !nahesSilo() && kornPlatz(aktiv) - kornDrin(aktiv) >= BALLEN_KG) { ballenAufladen(); return; }   // Stroh-, Heu- und Silageballen
+  { const b = naheFabrik(); if (b && !nahesSilo()) { fabrikAbladen(b); return; } }   // v78: 🏭 Fabrik
   { const b = nahesHofGebaeude(); if (b && b.geh && !nahesSilo()) { futterAbladen(b); return; } }   // Beim Gehege: Korn als Futter
   { const b = nahesFahrsilo(); if (b && !nahesSilo()) { fahrsiloAbladen(b); return; } }
         // Beim Silagesilo: Häckselgut abladen
@@ -5353,7 +5442,7 @@ function haendlerZeigen(an) {
     const zeile = document.createElement('div');
     zeile.className = 'angebot';
     zeile.innerHTML = `<b>${typ.emoji} ${typ.name}</b> (Anhänger) – ${euro(typ.preis)}${anzahl ? ` <span class="klein">(du hast ${anzahl})</span>` : ''}<br>
-      <span class="klein">${typ.art === 'kutsche' ? `🐴 Für deine Pferde! Fasst ${kg(typ.max)} (Korn, Kartoffeln, Stroh …) · Ankuppeln mit H` : typ.art === 'holz' ? `🪵 Fasst ${typ.max} Holzstämme · Ankuppeln mit H · L = Kran lädt Holz auf · V beim Sägewerk = verkaufen` : `🌾 Fasst ${kg(typ.max)} Korn · Ankuppeln mit H · Der Mähdrescher kann mit O hineinladen`}</span><br>`;
+      <span class="klein">${typ.art === 'streuer' ? `${MIST_NAMEN[typ.streut].emoji} Fasst ${Math.round(typ.max).toLocaleString('de-DE')} ${MIST_NAMEN[typ.streut].einheit} ${MIST_NAMEN[typ.streut].name} · streut ${typ.breite} m breit · ${typ.streut === 'kalk' ? 'Kalk macht sauren Boden wieder gut' : `gedüngte Felder bringen ${Math.round((MIST_BONUS - 1) * 100)} % mehr`}` : typ.art === 'kutsche' ? `🐴 Für deine Pferde! Fasst ${kg(typ.max)} (Korn, Kartoffeln, Stroh …) · Ankuppeln mit H` : typ.art === 'holz' ? `🪵 Fasst ${typ.max} Holzstämme · Ankuppeln mit H · L = Kran lädt Holz auf · V beim Sägewerk = verkaufen` : `🌾 Fasst ${kg(typ.max)} Korn · Ankuppeln mit H · Der Mähdrescher kann mit O hineinladen`}</span><br>`;
     const knopf = document.createElement('button');
     knopf.textContent = money >= typ.preis ? '🛒 Kaufen' : '💸 Zu teuer';
     knopf.disabled = money < typ.preis;
@@ -5481,15 +5570,19 @@ function naechstesFahrzeug() {
 const ZUSTAND_KURZ = { wiese: 'w', stoppeln: 's', gepfluegt: 'p', gesaet: 'g' };
 const ZUSTAND_LANG = { w: 'wiese', s: 'stoppeln', p: 'gepfluegt', g: 'gesaet', h: 'stoppeln' };   // h = Stoppeln mit Stroh
 for (const F of Object.values(FRUECHTE)) ZUSTAND_LANG[F.code] = 'gesaet';   // m = Mais, k = Kartoffeln, r = Rüben …
-const zellCode = c => (c.z === 'gesaet' && FRUECHTE[c.a] ? FRUECHTE[c.a].code : c.z === 'stoppeln' && c.stroh ? 'h' : ZUSTAND_KURZ[c.z]) + (c.z === 'gesaet' ? Math.round(c.w * 100) + (c.d ? 'd' : '') : '');   // d = gedüngt
-const zelleAusCode = code => {
-  const duenger = code.endsWith('d');
-  if (duenger) code = code.slice(0, -1);
-  const z = ZUSTAND_LANG[code[0]] || 'wiese', c = { z, w: z === 'gesaet' ? Number(code.slice(1)) / 100 : 0 };
-  if (duenger && z === 'gesaet') c.d = 1;
-  const art = Object.keys(FRUECHTE).find(k => k !== 'weizen' && FRUECHTE[k].code === code[0]);
+const zellCode = c => (c.z === 'gesaet' && FRUECHTE[c.a] ? FRUECHTE[c.a].code : c.z === 'stoppeln' && c.stroh ? 'h' : ZUSTAND_KURZ[c.z]) + (c.z === 'gesaet' ? Math.round(c.w * 100) + (c.d ? 'd' : '') : '') + (c.m ? 'm' : '') + (c.v ? 'v' : '') + (c.sw || '');   // d = gedüngt (Flugzeug), m = Mist/Gülle, v = sauer, f/y/F/Y = Gras/Heu liegt (v78)
+const zelleAusCode = code => {   // Erster Buchstabe = Zustand, dann Zahl = Wachstum, dann Extra-Buchstaben (v78)
+  const t = /^(.)(\d*)([a-zA-Z]*)$/.exec(String(code)) || [null, 'w', '', ''];
+  const s = t[1], z = ZUSTAND_LANG[s] || 'wiese', c = { z, w: z === 'gesaet' ? Number(t[2] || 0) / 100 : 0 };
+  const art = Object.keys(FRUECHTE).find(k => k !== 'weizen' && FRUECHTE[k].code === s);
   if (art) c.a = art;
-  if (code[0] === 'h') c.stroh = true;
+  if (s === 'h') c.stroh = true;
+  for (const ch of t[3]) {
+    if (ch === 'd' && z === 'gesaet') c.d = 1;
+    else if (ch === 'm') c.m = 1;
+    else if (ch === 'v') c.v = 1;
+    else if ('fyFY'.includes(ch)) c.sw = ch;
+  }
   return c;
 };
 function speichern() {
@@ -5497,7 +5590,7 @@ function speichern() {
   try {
     localStorage.setItem(SPEICHER_NAME, JSON.stringify({
       v: 2, money, hofSilo: hofSilo.inhalt,
-      fahrzeuge: fahrzeuge.map(f => ({ id: f.id, typ: f.typName, x: f.g.position.x, z: f.g.position.z, r: f.g.rotation.y, saat: f.saat, tank: f.tank, diesel: f.diesel, werkzeug: f.werkzeug, gut: f.gut, saatArt: f.saatArt })),
+      fahrzeuge: fahrzeuge.map(f => ({ id: f.id, typ: f.typName, x: f.g.position.x, z: f.g.position.z, r: f.g.rotation.y, saat: f.saat, tank: f.tank, diesel: f.diesel, werkzeug: f.werkzeug, gut: f.gut, saatArt: f.saatArt, ...fzExtraDaten(f) })),
       aktiv: fahrzeuge.indexOf(aktiv),
       anhaenger: anhaenger.map(a => ({ id: a.id, typ: a.typName, x: a.g.position.x, z: a.g.position.z, r: a.g.rotation.y, inhalt: a.inhalt, gut: a.gut, an: a.an ? a.an.id : null })),
       spieler: { x: player.position.x, z: player.position.z, yaw },
@@ -5709,7 +5802,7 @@ document.addEventListener('keydown', e => {
   const bauTaste = '1234567890'.indexOf(k);   // Im Baumodus: 1 bis 9 und 0 (= Nummer 10)
   if (building && k.length === 1 && bauTaste >= 0 && bauTaste < Object.keys(GEBAEUDE_ARTEN).length) { bauArt = Object.keys(GEBAEUDE_ARTEN)[bauTaste]; if (entfernen) entfernenUmschalten(false); updateHUD(); }
   if (k === 'delete') entfernenUmschalten();   // Entf-Taste
-  else if (['1', '2', '3', '4', '5'].includes(k) && aktiv) { const art = Object.keys(GERAETE).find(a => GERAETE[a].taste === k); if (art) geraetWaehlen(art); }
+  else if (['1', '2', '3', '4', '5', '6', '7', '8'].includes(k) && aktiv) { const art = Object.keys(GERAETE).find(a => GERAETE[a].taste === k); if (art) geraetWaehlen(art); }
   updateHUD();
 });
 document.addEventListener('keyup', e => { keys[e.key.toLowerCase()] = false; });
@@ -5870,6 +5963,7 @@ function fahren(fz, dt) {
   // Höchsttempo: beim Arbeiten langsam, ohne Diesel nur noch Schritttempo, mit Turbo schneller!
   const turbo = typ.turbo && keys.shift && fz.diesel > 0 && !fz.arbeitet;
   let maxVor = fz.arbeitet ? GERAETE[fz.werkzeug].arbeitsTempo * typ.arbeit : typ.tempo * (turbo ? 1.4 : 1);
+  maxVor *= verschleissFaktor(fz);   // v78: 🔧 Ein kaputtes Fahrzeug ist langsamer
   if (fz.diesel <= 0) { maxVor = 1; meldungSelten(typ.elektro ? '🔋 Der Akku ist leer! Warte in der Sonne ☀️ oder lade beim Landhandel (T).' : '⛽ Der Diesel ist leer! Kriech zum Landhandel und tank mit T.'); }
   const gas = keys.w || keys.arrowup, rueck = keys.s || keys.arrowdown;
   const zugkraft = 1 - 0.55 * begrenzt(fz.speed / Math.max(1, maxVor), 0, 1) ** 2;   // Unten zieht der Motor kräftig, oben wird es zäh (wie echt)
@@ -5903,7 +5997,7 @@ function fahren(fz, dt) {
   // Nur blockieren, wenn wir NEU irgendwo reinfahren (steckt man schon fest, darf man raus fahren) – im Sprung fliegt der Monster-Traktor drüber!
   if (!(fz.hopp > 0.8) && kollidiert(fz.g.position.x, fz.g.position.z, fz.radius, fz) && !kollidiert(alt.x, alt.z, fz.radius, fz)) {
     fz.g.position.copy(alt);
-    if (Math.abs(fz.speed) > 4) { sound.rumms(); meldungSelten('💥 Rumms!'); }
+    if (Math.abs(fz.speed) > 4) { sound.rumms(); meldungSelten('💥 Rumms!'); if (fz.zustand !== undefined) fz.zustand = Math.max(0, fz.zustand - Math.abs(fz.speed) * 0.25); }
     fz.speed = -fz.speed * 0.3;
   }
   for (const r of fz.raeder) {
@@ -5911,6 +6005,7 @@ function fahren(fz, dt) {
     if (r.lenkt) r.lenker.rotation.y = fz.lenkWinkel * r.lenkt;
   }
   if (typ.geraete.length) arbeiten(fz);
+  streuen(fz, dt);   // v78: 🟤💩⚪ angehängter Streuer
   // Reifenspuren auf dem Feld
   spurTakt -= Math.abs(fz.speed) * dt;
   if (spurTakt <= 0) {
@@ -5937,6 +6032,7 @@ function fahren(fz, dt) {
   const v = Math.abs(fz.speed), aufFeld = !!feldBei(fz.g.position.x, fz.g.position.z);
   fahrDreck(fz, dt, aufFeld, v);
   federn(fz, dt, (fz.speed - vorher) / Math.max(dt, 0.001), (fz.g.rotation.y - drehVorher) / Math.max(dt, 0.001), aufFeld);
+  verschleissUpdate(fz, dt, turbo);   // v78: 🔧
 }
 
 // =====================================================================
@@ -6948,7 +7044,7 @@ function weltSchnappschuss() {
     felder: felder.map(f => ({ g: f.gekauft, c: f.zellen.map(zellCode) })),
     gebaeude: gebaute.map(b => ({ art: b.art, x: b.x, z: b.z, rot: b.rot, inhalt: b.silo ? b.silo.inhalt : 0, d: gebDaten(b) })),
     fahrzeuge: fahrzeuge.map(f => ({ id: f.id, typ: f.typName, x: f.g.position.x, z: f.g.position.z, r: f.g.rotation.y, saat: f.saat, tank: f.tank, diesel: f.diesel, gut: f.gut, saatArt: f.saatArt,
-      werkzeug: f.werkzeug, fahrer: f === aktiv ? mp.ich : f.fahrer })),
+      werkzeug: f.werkzeug, fahrer: f === aktiv ? mp.ich : f.fahrer, ...fzExtraDaten(f) })),
     spieler: [{ id: mp.ich, nr: mp.nr }, ...[...mp.andere.values()].map(o => ({ id: o.id, nr: o.nr }))],
     anhaenger: anhaenger.map(a => ({ id: a.id, typ: a.typName, x: a.g.position.x, z: a.g.position.z, r: a.g.rotation.y, inhalt: a.inhalt, gut: a.gut, an: a.an ? a.an.id : null })),
     wald: waldDaten(), holz: holzDaten(),
@@ -7133,7 +7229,8 @@ function mpEmpfangen(d, vonGast) {
     case 'feld': { const f = felder[d.nr]; if (f && !f.gekauft) { f.gekauft = true; malFeld(f); meldung(`🎉 Feld ${d.nr + 1} wurde gekauft!`); } break; }
     case 'bau': gebaeudeHinzu(d.art, d.x, d.z, d.rot, 0); sound.bauen(); break;
     case 'korn': { const fz = fahrzeuge.find(x => x.id === d.id); if (fz) kornDazu(fz, d.m, GUETER[d.g] ? d.g : 'korn'); break; }   // Der Mähdrescher (oder Häcksler) hat übergeladen
-    case 'ballen': ballenNeu(d.id, d.x, d.z, d.r); break;
+    case 'ballen': ballenNeu(d.id, d.x, d.z, d.r, d.a); break;
+    case 'lack': lackEmpfangen(d); break;   // v78: 🎨
     case 'gebWeg': { const b = gebaute.find(x => gebSchluessel(x) === d.k); if (b) gebaeudeEntfernen(b); break; }
     case 'fzWeg': { const fz = fahrzeuge.find(x => x.id === d.id); if (fz && fz !== aktiv) fahrzeugEntfernen(fz); break; }
     case 'anhWeg': { const a = anhaenger.find(x => x.id === d.id); if (a) anhaengerEntfernen(a); break; }
@@ -7194,7 +7291,7 @@ function mpTick(dt) {
   if (host) for (const fz of fahrzeuge) if (fz.helfer) mpFzSenden(fz, 'helfer');
   if (host) {
     mp.felderTakt -= 1 / MP_RATE;
-    if (mp.felderTakt <= 0) { mp.felderTakt = 15; mpAnAlle({ t: 'felder', felder: felder.map(f => f.zellen.map(zellCode)) }); mpAnAlle({ t: 'zeit', z: tageszeit, tag: tagNr, w: wetter, wz: wetterZeit }); mpAnAlle({ t: 'gebStand', l: gebaute.filter(b => b.gh || b.geh || b.obst || b.teich || b.fs || b.biene || b.mo).map(b => ({ k: gebSchluessel(b), d: gebDaten(b) })) }); }
+    if (mp.felderTakt <= 0) { mp.felderTakt = 15; mpAnAlle({ t: 'felder', felder: felder.map(f => f.zellen.map(zellCode)) }); mpAnAlle({ t: 'zeit', z: tageszeit, tag: tagNr, w: wetter, wz: wetterZeit }); mpAnAlle({ t: 'gebStand', l: gebaute.filter(b => b.gh || b.geh || b.obst || b.teich || b.fs || b.biene || b.mo || b.fa || b.bk).map(b => ({ k: gebSchluessel(b), d: gebDaten(b) })) }); }
   }
 }
 const weltDa = () => mp.geldBasis !== null;
@@ -7985,6 +8082,597 @@ for (const id of ['festpanel', 'festpopup']) {
   document.body.appendChild(d);
 }
 
+
+// =====================================================================
+// 🆕 v78: Ideen aus Landwirtschafts-Spielen (eigene Umsetzung, keine Marken!)
+//   🌿 Gras & Heu · 🏭 Fabriken · 💩 Mist, Gülle & Kalk · 🔧 Verschleiß, Werkstatt & Waschanlage
+// =====================================================================
+const HEU_TROCKEN_ZEIT = 120;    // So viele Sekunden braucht frisch gemähtes Gras, bis es Heu ist (bei Sonne)
+const WENDER_SCHNELLER = 4;      // Gewendetes Gras trocknet so viel schneller
+const HEU_FUTTER_BONUS = 1.5;    // 1 kg Heu ist für die Tiere so viel wert wie 1,5 kg Korn
+const MIST_GRAS_WACHSEN = 1.6;   // Mit Gülle/Mist wächst Gras so viel schneller
+const MIST_BONUS = 1.5;          // Mit Gülle/Mist gedüngt: so viel mehr Ernte
+const SAUER_CHANCE = 0.15;       // Nach jeder Ernte wird ein Feld-Stück mit dieser Chance sauer (dann braucht es Kalk)
+const SAUER_FAKTOR = 0.75;       // Saurer Boden bringt nur so viel Ernte
+const MIST_PRO_ZELLE = 60;       // So viel Gülle (L) oder Mist (kg) braucht ein Feld-Stück
+const KALK_PRO_ZELLE = 40;       // So viel Kalk (kg) braucht ein Feld-Stück
+const KALK_PREIS = 0.08;         // Kalk kostet so viel pro kg (beim Landhandel: L)
+const MIST_MAX = 20000;          // So viel Mist/Gülle sammelt sich höchstens in einem Gehege
+// Welche Tiere machen was? proMin = pro erwachsenem Tier und Minute (nur wenn sie Futter haben)
+const MIST = {
+  kuh: { art: 'guelle', proMin: 80 },
+  schwein: { art: 'guelle', proMin: 50 },
+  schaf: { art: 'mist', proMin: 20 },
+  huhn: { art: 'mist', proMin: 5 },
+};
+const MIST_NAMEN = { guelle: { name: 'Gülle', emoji: '🟤', einheit: 'L' }, mist: { name: 'Mist', emoji: '💩', einheit: 'kg' }, kalk: { name: 'Kalk', emoji: '⚪', einheit: 'kg' } };
+// 🏭 Fabriken: nimmt = welche Güter du mit L abladen kannst · faktor = aus 1 kg wird so viel · tempo = so viele kg pro Sekunde
+const FABRIKEN = {
+  muehle: { nimmt: ['korn'], produkt: 'mehl', faktor: 0.8, tempo: 25, max: 40000 },
+  oelmuehle: { nimmt: ['raps', 'sonnenblumen'], produkt: 'oel', faktor: 0.4, tempo: 12, max: 30000 },
+  zuckerfabrik: { nimmt: ['rueben'], produkt: 'zucker', faktor: 0.16, tempo: 40, max: 80000 },
+};
+// 🥐 Bäckerei: zutaten kommen aus deinem Vorrat · menge = so viel kommt raus · zeit = Sekunden
+const BAECKEREI_REZEPTE = {
+  brot: { zutaten: { mehl: 10 }, menge: 8, zeit: 40 },
+  brezel: { zutaten: { mehl: 5, butter: 1 }, menge: 12, zeit: 30 },
+  kekse: { zutaten: { mehl: 4, zucker: 3, butter: 2, eier: 4 }, menge: 30, zeit: 45 },
+  kuchen: { zutaten: { mehl: 6, zucker: 4, eier: 8, milch: 5 }, menge: 3, zeit: 60 },
+  apfelkuchen: { zutaten: { mehl: 6, zucker: 3, apfel: 10, butter: 2 }, menge: 3, zeit: 70 },
+};
+// 🔧 Verschleiß
+const VERSCHLEISS = 100 / 40000;  // So viel % geht pro gefahrenem Meter kaputt (nach 40 km ist ein Fahrzeug ganz kaputt)
+const LACK_PREIS = 1500;          // Neu lackieren kostet so viel
+const WASCH_PREIS = 20;           // Waschen kostet so viel
+const LACKE = [0x16852c, 0xc8231e, 0x2457a6, 0xf0c020, 0x111111, 0xf2f2f2, 0xff7a1a, 0x7a2ad8, 0xff4fa0, 0x2fb5b5, 0x8a5a32, 0x9aa0a8];
+
+// ===== 🌿 Gras & Heu =====
+function heuTrocknen(f, i, j, c) {
+  if (c.sw !== 'f' || istNass()) return;
+  c.t = (c.t || 0) + 0.5 * (c.gw ? WENDER_SCHNELLER : 1) * (jahreszeit().zeit === 'winter' ? 0.5 : 1) / HEU_TROCKEN_ZEIT;
+  if (c.t >= 1) { c.sw = 'y'; delete c.t; delete c.gw; malBoden(f, i, j); }
+}
+// Mähwerk, Wender und Schwader (wird aus bearbeite() aufgerufen)
+function grasBearbeiten(fz, f, i, j, c, x, z) {
+  const W = fz.werkzeug;
+  if (W === 'maehwerk') {
+    if (c.z === 'gesaet' && c.a === 'gras') {
+      if (c.w < 1) { meldungSelten('⏳ Das Gras ist noch zu kurz – warte, bis es hoch und saftig ist!'); return; }
+      c.w = 0; c.sw = 'f'; c.t = 0; delete c.gw; delete c.m;   // Das Gras wächst gleich wieder nach!
+      malBoden(f, i, j); mpZelle(f, i, j);
+      if (Math.random() < 0.6) staub(x, z, 0x6fae3a, 0.4, 0.6);
+      if (fz === aktiv) meldungSelten('🌿 Gemäht! Jetzt trocknet das Gras in der Sonne zu Heu – mit dem Wender (Taste 7) 4× so schnell!');
+    } else if (c.z === 'gesaet' && c.w >= 1) meldungSelten('🌿 Das Mähwerk ist nur für Gras! Gras-Saat gibt es im Saatgut-Laden (Y).');
+  } else if (W === 'wender') {
+    if (c.sw === 'f' || c.sw === 'F') {
+      if (!c.gw || c.sw === 'F') { c.sw = 'f'; c.gw = 1; malBoden(f, i, j); mpZelle(f, i, j); if (Math.random() < 0.5) staub(x, z, 0x8fbe4a, 0.8, 1.2); }
+    } else if (c.sw === 'y' && fz === aktiv) meldungSelten('🌾 Das ist schon trockenes Heu! Jetzt schwaden (Taste 8) und pressen (Taste 4).');
+  } else if (W === 'schwader') {
+    if (c.sw === 'f' || c.sw === 'y') {
+      c.sw = c.sw === 'f' ? 'F' : 'Y'; delete c.gw; malBoden(f, i, j); mpZelle(f, i, j);
+      if (Math.random() < 0.4) staub(x, z, c.sw === 'Y' ? 0xd8c870 : 0x7fae3a, 0.5, 0.6);
+      if (fz === aktiv) meldungSelten(c.sw === 'Y' ? '〰️ Heu-Reihe fertig! Jetzt die Ballenpresse (Taste 4) drüber.' : '〰️ Frisches Gras geschwadet – gepresst wird daraus ein Silageballen (wird nicht zu Heu!).');
+    }
+  }
+}
+function ballenArtVon(c) { return c.sw === 'Y' ? 'heu' : c.sw === 'F' ? 'silage' : null; }
+const BALLEN_GUT = { stroh: 'stroh', heu: 'heu', silage: 'silage' };
+const BALLEN_NAME = { stroh: '🟨 Strohballen', heu: '🌿 Heuballen', silage: '⬜ Silageballen' };
+function ladbareBallen(fz) {   // Nur eine Sorte auf einmal aufladen
+  const g = gutVon(fz), liste = naheBallen(fz);
+  const art = g ? Object.keys(BALLEN_GUT).find(a => BALLEN_GUT[a] === g) : (liste[0] && liste[0].art) || 'stroh';
+  return art ? liste.filter(b => (b.art || 'stroh') === art) : [];
+}
+
+// ===== 💩 Mist, Gülle und Kalk =====
+const streuerAnh = fz => fz && fz.anh && fz.anh.typ.art === 'streuer' ? fz.anh : null;
+const hintenAmAnh = new THREE.Vector3(), rechtsAmAnh = new THREE.Vector3();
+function streuen(fz, dt) {
+  const a = streuerAnh(fz);
+  if (!a) return;
+  a.streut = false;
+  if (a.inhalt <= 0 || fz.speed < 0.5) return;
+  a.g.updateMatrixWorld();
+  hintenAmAnh.set(0, 0, a.typ.laenge / 2 + 0.9).applyMatrix4(a.g.matrixWorld);
+  const f = feldBei(hintenAmAnh.x, hintenAmAnh.z);
+  if (!f || !f.gekauft) return;
+  a.streut = true;
+  rechtsAmAnh.set(1, 0, 0).applyQuaternion(a.g.quaternion);
+  const B = a.typ.breite;
+  for (let o = -B / 2 + 0.6; o <= B / 2 - 0.6 + 0.001; o += 1.2) streueZelle(a, hintenAmAnh.x + rechtsAmAnh.x * o, hintenAmAnh.z + rechtsAmAnh.z * o);
+  const farbe = a.typ.streut === 'kalk' ? 0xf4f4ee : a.typ.streut === 'guelle' ? 0x4a3418 : 0x5a3e1e;
+  if (Math.random() < dt * 14) staub(hintenAmAnh.x + rechtsAmAnh.x * zufall(-B / 2, B / 2), hintenAmAnh.z + rechtsAmAnh.z * zufall(-B / 2, B / 2), farbe, 0.9, 0.5, a.typ.streut === 'kalk' ? 1.6 : 1);
+  if (a.typ.streut === 'mist' && Math.random() < dt * 10) brockenWerfen(hintenAmAnh.x, 1.2, hintenAmAnh.z, 0x4a3418, rechtsAmAnh.x * zufall(-4, 4), rechtsAmAnh.z * zufall(-4, 4));
+  if (a.inhalt <= 0 && fz === aktiv) meldung(`${MIST_NAMEN[a.typ.streut].emoji} Der ${a.typ.name} ist leer! ${a.typ.streut === 'kalk' ? 'Neuen Kalk gibt es beim Landhandel (L).' : 'Neu füllen: L bei einem Gehege.'}`, 3.5);
+}
+function streueZelle(a, x, z) {
+  const f = feldBei(x, z);
+  if (!f || !f.gekauft || a.inhalt <= 0) return;
+  const i = Math.floor((x - f.x0) / ZELLE), j = Math.floor((z - f.z0) / ZELLE);
+  if (i < 0 || j < 0 || i >= f.nx || j >= f.nz) return;
+  const c = f.zellen[j * f.nx + i];
+  if (a.typ.streut === 'kalk') { if (!c.v) return; delete c.v; a.inhalt = Math.max(0, a.inhalt - KALK_PRO_ZELLE); }
+  else { if (c.m) return; c.m = 1; a.inhalt = Math.max(0, a.inhalt - MIST_PRO_ZELLE); }
+  malBoden(f, i, j); mpZelle(f, i, j);
+}
+function naheGehegeFuerStreuer(a) {
+  let bestes = null, bestD = Infinity;
+  for (const b of gebaute) {
+    if (!b.geh) continue;
+    const d = Math.hypot(wo().x - b.x, wo().z - b.z) - GEBAEUDE_ARTEN[b.art].r;
+    if (d < 9 && d < bestD) { bestD = d; bestes = b; }
+  }
+  return bestes;
+}
+function streuerFuellen() {   // L mit Güllefass / Miststreuer / Kalkstreuer
+  const a = streuerAnh(aktiv), S = a.typ, N = MIST_NAMEN[S.streut], platz = S.max - a.inhalt;
+  if (S.streut === 'kalk') {
+    if (!imLaden()) { meldung('⚪ Kalk gibt es beim Landhandel 🏪 – fahr auf den gelben Platz und drück L!'); sound.nein(); return; }
+    const kosten = Math.round(platz * KALK_PREIS);
+    if (platz < 1) { meldung('⚪ Der Kalkstreuer ist schon voll!'); return; }
+    if (money < kosten) { meldung('💸 Nicht genug Geld für den Kalk!'); sound.nein(); return; }
+    money -= kosten; a.inhalt = S.max; gebSendenAnh(a);
+    meldung(`⚪ ${kg(platz)} Kalk geladen für ${euro(kosten)}! Fahr über die hellgrau gesprenkelten (sauren) Stellen auf deinen Feldern – der Streuer macht den Rest.`, 5);
+    sound.korn(); speichern(); return;
+  }
+  const b = naheGehegeFuerStreuer(a);
+  if (!b) { meldung(`${N.emoji} ${N.name} bekommst du bei den Tieren! Fahr zu einem Gehege und drück L. (Gülle: Kühe 🐄 und Schweine 🐖 · Mist: Schafe 🐑 und Hühner 🐔)`, 5); sound.nein(); return; }
+  const M = MIST[b.geh.tier];
+  if (!M || M.art !== S.streut) { meldung(M ? `${TIERE[b.geh.tier].emoji} Hier gibt es ${MIST_NAMEN[M.art].name}, nicht ${N.name}! ${M.art === 'guelle' ? 'Dafür brauchst du das Güllefass 🟤.' : 'Dafür brauchst du den Miststreuer 💩.'}` : 'Hier gibt es nichts.', 4); sound.nein(); return; }
+  const menge = Math.min(Math.floor(b.geh.mist || 0), platz);
+  if (platz < 1) { meldung(`${N.emoji} Der ${S.name} ist schon voll! Ab aufs Feld – er streut von allein.`); return; }
+  if (menge < 1) { meldung(`${N.emoji} Hier ist noch keine ${N.name} – die Tiere machen sie, wenn sie Futter haben. 😄`, 3.5); sound.nein(); return; }
+  b.geh.mist -= menge; a.inhalt += menge; gebSenden(b); gebSendenAnh(a);
+  meldung(`${N.emoji} ${Math.round(menge).toLocaleString('de-DE')} ${N.einheit} ${N.name} geladen! Fahr über dein Feld – gedüngte Stücke bringen ${Math.round((MIST_BONUS - 1) * 100)} % mehr Ernte (Gras wächst schneller).`, 5);
+  tonGleiten(180, 90, 0, 0.6, 'sawtooth', 0.05); speichern();
+}
+function gebSendenAnh(a) { mpEvent({ t: 'anh', id: a.id, i: Math.round(a.inhalt), g: a.gut }); }
+function streuerHinweis() {
+  const a = streuerAnh(aktiv), S = a.typ, N = MIST_NAMEN[S.streut];
+  const inh = `${N.emoji} ${Math.round(a.inhalt).toLocaleString('de-DE')} ${N.einheit} ${N.name}`;
+  if (S.streut === 'kalk') return imLaden() ? `⚪ L = Kalk kaufen (${euro(Math.round((S.max - a.inhalt) * KALK_PREIS))}) · ${inh}` : `${inh} · Fahr über saure (hellgrau gesprenkelte) Stellen – der Kalk macht sie wieder gut`;
+  if (naheGehegeFuerStreuer(a)) return `${N.emoji} L = ${N.name} vom Gehege laden · ${inh}`;
+  return `${inh} · Fahr über dein Feld – der ${S.name} streut von allein (${Math.round((MIST_BONUS - 1) * 100)} % mehr Ernte)`;
+}
+
+// ===== 🏭 Fabriken und 🥐 Bäckerei =====
+function fabrikEinrichten(b) {
+  b.fa = { ein: 0, lager: 0, takt: 0 };
+  b.schild = schild('', '#fff', 6); b.schild.position.set(b.x, 8.6, b.z); scene.add(b.schild); b.extra.push(b.schild);
+  fabrikSchild(b);
+}
+function fabrikSchild(b) {
+  const F = FABRIKEN[GEBAEUDE_ARTEN[b.art].fabrik], P = PRODUKTE[F.produkt], A = GEBAEUDE_ARTEN[b.art];
+  b.schild.userData.malen(`${A.emoji} ${A.name}${b.fa.ein > 0 ? ` ⚙️ ${kg(b.fa.ein)}` : ''}${b.fa.lager >= 1 ? ` · ${P.emoji} ${Math.floor(b.fa.lager)} · P` : ''}`, b.fa.lager >= 1 ? '#ffd166' : '#ffffff');
+}
+function naheFabrik() {
+  if (!aktiv) return null;
+  for (const b of gebaute) if (b.fa && Math.hypot(aktiv.g.position.x - b.x, aktiv.g.position.z - b.z) < GEBAEUDE_ARTEN[b.art].r + 6) return b;
+  return null;
+}
+function fabrikAbladen(b) {
+  const F = FABRIKEN[GEBAEUDE_ARTEN[b.art].fabrik], A = GEBAEUDE_ARTEN[b.art], gut = gutVon(aktiv);
+  if (!gut) { meldung(`${A.emoji} Dein Tank ist leer! Die ${A.name} nimmt ${F.nimmt.map(g => `${GUETER[g].emoji} ${GUETER[g].name}`).join(' oder ')}.`, 4); sound.nein(); return; }
+  if (!F.nimmt.includes(gut)) { meldung(`${A.emoji} ${GUETER[gut].name} kann die ${A.name} nicht brauchen – sie nimmt nur ${F.nimmt.map(g => `${GUETER[g].emoji} ${GUETER[g].name}`).join(' oder ')}!`, 4); sound.nein(); return; }
+  const menge = Math.min(kornDrin(aktiv), F.max - b.fa.ein);
+  if (menge <= 0) { meldung(`${A.emoji} Die ${A.name} ist voll beschäftigt – warte ein bisschen!`); sound.nein(); return; }
+  kornWeg(aktiv, menge); b.fa.ein += menge;
+  fabrikSchild(b); gebSenden(b);
+  const P = PRODUKTE[F.produkt];
+  meldung(`${A.emoji} ${kg(menge)} ${GUETER[gut].name} abgeladen! Daraus werden ${Math.floor(menge * F.faktor)} ${P.einheit} ${P.emoji} ${P.name} (${euro(menge * F.faktor * P.preis)} statt ${euro(menge * gutPreisJetzt(gut))}). P = abholen, wenn fertig.`, 5);
+  sound.korn(); speichern();
+}
+function fabrikUpdate(dt) {
+  for (const b of gebaute) {
+    if (b.fa) {
+      const F = FABRIKEN[GEBAEUDE_ARTEN[b.art].fabrik], laeuft = b.fa.ein > 0;
+      if (laeuft) {
+        const m = Math.min(b.fa.ein, F.tempo * dt);
+        b.fa.ein -= m; b.fa.lager += m * F.faktor;
+        if (b.fa.ein <= 0.01) { b.fa.ein = 0; fabrikSchild(b); gebSenden(b); if (Math.hypot(wo().x - b.x, wo().z - b.z) < 80) { meldung(`${GEBAEUDE_ARTEN[b.art].emoji} Die ${GEBAEUDE_ARTEN[b.art].name} ist fertig! P = ${PRODUKTE[F.produkt].emoji} ${PRODUKTE[F.produkt].name} abholen.`, 3.5); sound.kaufen(); } }
+        b.fa.takt -= dt;
+        if (b.fa.takt <= 0) { b.fa.takt = 1; fabrikSchild(b); }
+      }
+      const U = b.mesh.userData;
+      if (U.dreher) for (const d of U.dreher) d.rotation[d.userData.achse || 'z'] += dt * (laeuft ? 1.6 : 0.15);
+      if (laeuft && U.rauch && Math.random() < dt * 4 && Math.hypot(wo().x - b.x, wo().z - b.z) < 120) { b.mesh.localToWorld(rauchPos.copy(U.rauch)); staub(rauchPos.x, rauchPos.z, b.art === 'zuckerfabrik' ? 0xffffff : 0x9a9a9a, rauchPos.y, 1.4, 1.4); }
+    }
+    if (b.bk && b.bk.art) {
+      const B = b.bk;
+      B.t -= dt; B.takt -= dt;
+      if (B.takt <= 0) { B.takt = 1; baeckereiSchild(b); if (Math.hypot(wo().x - b.x, wo().z - b.z) < 60) { b.mesh.localToWorld(rauchPos.set(2.2, 6.4, -1.2)); staub(rauchPos.x, rauchPos.z, 0xdddddd, rauchPos.y, 1.2, 0.9); } }
+      if (B.t <= 0) {
+        B.lager[B.art] = (B.lager[B.art] || 0) + BAECKEREI_REZEPTE[B.art].menge; B.art = null;
+        baeckereiSchild(b); gebSenden(b);
+        if (Math.hypot(wo().x - b.x, wo().z - b.z) < 80) { meldung('🥐 Mmmh, es duftet! Die Bäckerei ist fertig – P = abholen.', 3.5); sound.kaufen(); }
+      }
+    }
+    if (b.wa) waschUpdate(b, dt);
+  }
+}
+function fabrikStatus(b) {
+  const F = FABRIKEN[GEBAEUDE_ARTEN[b.art].fabrik], P = PRODUKTE[F.produkt];
+  return `${b.fa.ein > 0 ? `⚙️ Läuft: noch ${kg(b.fa.ein)} (${Math.ceil(b.fa.ein / F.tempo)} s)` : '💤 Wartet auf Nachschub'} · ${P.emoji} ${Math.floor(b.fa.lager)} ${P.einheit} ${P.name} fertig`;
+}
+function fabrikPanel(b, box) {
+  const F = FABRIKEN[GEBAEUDE_ARTEN[b.art].fabrik], P = PRODUKTE[F.produkt];
+  knopf(box, `🧺 Abholen: ${Math.floor(b.fa.lager)} ${P.einheit} ${P.emoji} ${P.name} (${euro(Math.floor(b.fa.lager) * P.preis)})`, b.fa.lager >= 1, () => fabrikAbholen(b));
+  const tipp = document.createElement('div'); tipp.className = 'klein'; tipp.style.marginTop = '6px';
+  tipp.innerHTML = `💡 Fahr mit ${F.nimmt.map(g => `${GUETER[g].emoji} ${GUETER[g].name}`).join(' oder ')} im Tank oder Anhänger her und drück <b>L</b>. Aus 1 kg werden ${String(F.faktor).replace('.', ',')} ${P.einheit} ${P.name}.<br>${P.emoji} ${P.name} verkaufst du im Dorfladen 🛒 oder in der Stadt – ${F.produkt === 'mehl' || F.produkt === 'zucker' ? 'oder du backst damit in der 🥐 Bäckerei!' : 'das bringt viel mehr als die Körner!'}`;
+  box.appendChild(tipp);
+}
+function fabrikAbholen(b) {
+  const F = FABRIKEN[GEBAEUDE_ARTEN[b.art].fabrik], P = PRODUKTE[F.produkt], n = Math.floor(b.fa.lager);
+  if (n < 1) return;
+  vorrat[F.produkt] = (vorrat[F.produkt] || 0) + n; b.fa.lager -= n;
+  fabrikSchild(b); gebSenden(b);
+  meldung(`🧺 ${n} ${P.einheit} ${P.emoji} ${P.name} abgeholt! Verkaufen im Dorfladen 🛒 oder in der Stadt (V).`, 3.5);
+  sound.holz(); speichern(); panelMalen();
+}
+function baeckereiEinrichten(b) {
+  b.bk = { art: null, t: 0, lager: {}, takt: 0 };
+  b.schild = schild('', '#fff', 6); b.schild.position.set(b.x, 7.6, b.z); scene.add(b.schild); b.extra.push(b.schild);
+  baeckereiSchild(b);
+}
+const bkFertig = b => Object.values(b.bk.lager).reduce((s, n) => s + n, 0);
+function baeckereiSchild(b) {
+  const B = b.bk, R = BAECKEREI_REZEPTE[B.art];
+  b.schild.userData.malen(B.art ? `🥐 ${PRODUKTE[B.art].emoji} ${Math.floor((1 - B.t / R.zeit) * 100)} %` : bkFertig(b) ? '🥐 Fertig! P = abholen' : '🥐 Bäckerei · P', bkFertig(b) ? '#ffd166' : '#ffffff');
+}
+const zutatenOk = R => Object.entries(R.zutaten).every(([k, n]) => (vorrat[k] || 0) >= n);
+function baeckereiStatus(b) {
+  const B = b.bk;
+  if (B.art) { const R = BAECKEREI_REZEPTE[B.art], P = PRODUKTE[B.art]; return `🔥 Im Ofen: ${P.emoji} ${P.name} – ${Math.floor((1 - B.t / R.zeit) * 100)} % · noch ${Math.ceil(B.t)} s`; }
+  return `🧺 Im Vorrat: ${['mehl', 'zucker', 'eier', 'milch', 'butter', 'apfel'].map(k => `${PRODUKTE[k].emoji} ${Math.floor(vorrat[k] || 0)}`).join(' ')} – was soll gebacken werden?`;
+}
+const baeckereiZustand = b => `${b.bk.art}-${bkFertig(b)}-${Object.keys(BAECKEREI_REZEPTE).map(k => zutatenOk(BAECKEREI_REZEPTE[k]) ? 1 : 0).join('')}`;
+function baeckereiPanel(b, box) {
+  const B = b.bk;
+  for (const [k, n] of Object.entries(B.lager)) if (n > 0) knopf(box, `🧺 Abholen: ${n} ${PRODUKTE[k].einheit} ${PRODUKTE[k].emoji} ${PRODUKTE[k].name}`, true, () => baeckereiAbholen(b, k));
+  for (const [k, R] of Object.entries(BAECKEREI_REZEPTE)) {
+    const P = PRODUKTE[k], z = document.createElement('div'); z.className = 'angebot';
+    const zut = Object.entries(R.zutaten).map(([q, n]) => `${(vorrat[q] || 0) >= n ? '' : '❌'}${n} ${PRODUKTE[q].einheit} ${PRODUKTE[q].emoji} ${PRODUKTE[q].name}`).join(' + ');
+    z.innerHTML = `<b>${P.emoji} ${P.name}</b> – ${zut} → ${R.menge} ${P.einheit}<br><span class="klein">⏳ ${R.zeit} Sekunden · 💶 bringt ${euro(R.menge * P.preis)}</span><br>`;
+    knopf(z, B.art ? '🔥 Der Ofen ist schon an' : zutatenOk(R) ? '▶ Backen!' : '🧺 Zutaten fehlen', !B.art && zutatenOk(R), () => baeckereiStarten(b, k));
+    box.appendChild(z);
+  }
+  const tipp = document.createElement('div'); tipp.className = 'klein'; tipp.style.marginTop = '6px';
+  tipp.textContent = '💡 Mehl kommt aus der Mehlmühle 🌾, Zucker aus der Zuckerfabrik 🍬, Butter aus der Molkerei 🧀, Eier von den Hühnern 🐔, Milch von den Kühen 🐄, Äpfel vom Apfelbaum 🍎.';
+  box.appendChild(tipp);
+}
+function baeckereiStarten(b, k) {
+  const R = BAECKEREI_REZEPTE[k];
+  if (b.bk.art || !zutatenOk(R)) return;
+  for (const [q, n] of Object.entries(R.zutaten)) { vorrat[q] -= n; if (vorrat[q] < 1) delete vorrat[q]; }
+  b.bk.art = k; b.bk.t = R.zeit;
+  baeckereiSchild(b); gebSenden(b);
+  meldung(`🔥 Ab in den Ofen: ${PRODUKTE[k].emoji} ${PRODUKTE[k].name}! In ${R.zeit} Sekunden ist es fertig.`, 3.5);
+  sound.bauen(); speichern(); panelMalen();
+}
+function baeckereiAbholen(b, k) {
+  const n = b.bk.lager[k];
+  if (!n) return;
+  vorrat[k] = (vorrat[k] || 0) + n; delete b.bk.lager[k];
+  baeckereiSchild(b); gebSenden(b);
+  meldung(`🧺 ${n} ${PRODUKTE[k].einheit} ${PRODUKTE[k].emoji} ${PRODUKTE[k].name} abgeholt! Verkaufen im Dorfladen 🛒 oder in der Stadt (V).`, 3.5);
+  sound.holz(); speichern(); panelMalen();
+}
+
+// ===== 🔧 Verschleiß, Lack, Dreck =====
+const hatVerschleiss = typ => !typ.pferd && !typ.flieger && !typ.rakete;
+function lackEinrichten(fz, daten) {   // Merkt sich alle Lack-Teile (für Dreck und neue Farbe)
+  const typ = fz.typ, hell = new THREE.Color(typ.farbe).getHex(), dunkel = new THREE.Color(typ.farbe).multiplyScalar(0.65).getHex();
+  const mats = new Set();
+  fz.K.traverse(o => {
+    if (!o.isMesh || Array.isArray(o.material) || !o.material.color) return;
+    const h = o.material.color.getHex();
+    if (h === hell || h === dunkel) { o.material.userData.dunkel = h === dunkel && h !== hell; mats.add(o.material); }
+  });
+  fz.lackMats = [...mats];
+  fz.lack = typeof daten.lk === 'number' ? daten.lk : null;
+  lackSetzen(fz, fz.lack ?? typ.farbe);
+  if (typeof daten.dr === 'number' && fz.dreck !== undefined) fz.dreck = daten.dr;
+  if (hatVerschleiss(typ)) fz.zustand = typeof daten.zu === 'number' ? begrenzt(daten.zu, 0, 100) : 100;
+}
+const dreckFarbe = new THREE.Color(0x5a4228);
+function lackSetzen(fz, farbe) {
+  for (const m of fz.lackMats || []) {
+    m.userData.basis = new THREE.Color(farbe);
+    if (m.userData.dunkel) m.userData.basis.multiplyScalar(0.65);
+  }
+  fz.lackDreck = -1; lackDreckMalen(fz);
+}
+function lackDreckMalen(fz) {   // Ein dreckiges Fahrzeug wird bräunlich
+  const d = Math.round((fz.dreck || 0) * 20) / 20;
+  if (d === fz.lackDreck) return;
+  fz.lackDreck = d;
+  for (const m of fz.lackMats || []) if (m.userData.basis) m.color.copy(m.userData.basis).lerp(dreckFarbe, d * 0.55);
+}
+function verschleissFaktor(fz) {
+  if (fz.zustand === undefined || fz.zustand >= 50) return 1;
+  return 0.55 + 0.45 * fz.zustand / 50;
+}
+function verschleissUpdate(fz, dt, turbo) {
+  if (fz.zustand === undefined) return;
+  const vorher = fz.zustand;
+  fz.zustand = Math.max(0, fz.zustand - Math.abs(fz.speed) * dt * VERSCHLEISS * (fz.arbeitet ? 2 : 1) * (turbo ? 1.6 : 1));
+  if (vorher >= 50 && fz.zustand < 50 && fz === aktiv) meldung('🔧 Dein Fahrzeug ist schon ziemlich abgenutzt – es wird langsamer. Ab in die Werkstatt (Baumodus B)!', 4);
+  if (fz.zustand < 25 && fz.speed > 2 && Math.random() < dt * 0.35) {   // Der Motor stottert!
+    fz.speed *= 0.6;
+    fz.K.localToWorld(tmp.set(...fz.auspuff));
+    for (let k = 0; k < 5; k++) staub(tmp.x, tmp.z, 0x111111, tmp.y, 1.4, 0.8 * fz.typ.groesse);
+    ton(60, 0, 0.12, 'square', 0.12); ton(55, 0.18, 0.12, 'square', 0.1);
+    if (fz === aktiv) meldungSelten(`🔧 Der Motor stottert! (Zustand ${Math.round(fz.zustand)} %) – ab in die Werkstatt!`);
+  }
+  lackDreckMalen(fz);
+}
+function lackEmpfangen(d) {
+  const fz = fahrzeuge.find(f => f.id === d.id);
+  if (!fz || !fz.lackMats) return;
+  fz.lack = d.f; lackSetzen(fz, d.f ?? fz.typ.farbe);
+}
+// 🔧 Werkstatt: Ein offenes Dach auf Pfosten – du fährst hinein und drückst P
+function werkstattEinrichten(b) {
+  b.ws = true; b.h.r = -100; b.hx = [];
+  const c = Math.cos(b.rot), sn = Math.sin(b.rot);
+  const punkt = (lx, lz) => { const h = { x: b.x + lx * c + lz * sn, z: b.z - lx * sn + lz * c, r: 0.4 }; hindernisse.push(h); b.hx.push(h); };
+  for (let lx = -7; lx <= 7.01; lx += 1) punkt(lx, -5.5);   // Rückwand
+  for (const lx of [-7, 7]) for (let lz = -5.5; lz <= 5.6; lz += 1) punkt(lx, lz);   // Seitenwände
+  b.schild = schild('🔧 Werkstatt · reinfahren + P', '#ffd166', 6); b.schild.position.set(b.x, 7.4, b.z); scene.add(b.schild); b.extra.push(b.schild);
+}
+const imWerkstatt = b => aktiv && Math.hypot(aktiv.g.position.x - b.x, aktiv.g.position.z - b.z) < 9;
+function reparaturKosten(fz) { return Math.round((100 - fz.zustand) / 100 * Math.max(2000, (fz.typ.preis || 20000) * 0.12)); }
+function werkstattStatus(b) {
+  if (!imWerkstatt(b)) return '🔧 Fahr mit einem Fahrzeug in die Werkstatt hinein, dann P!';
+  const fz = aktiv;
+  if (fz.zustand === undefined) return fz.typ.pferd ? '🐴 Pferde brauchen keine Werkstatt – die gehen zum Tierarzt! 😄' : `${fz.typ.emoji} Das kann die Werkstatt nicht reparieren.`;
+  return `${fz.typ.emoji} ${fz.typ.name} · 🔧 Zustand ${Math.round(fz.zustand)} % · 💧 Dreck ${Math.round((fz.dreck || 0) * 100)} %${fz.zustand < 50 ? ' · ⚠️ fährt langsamer!' : ''}`;
+}
+const werkstattZustand = b => `${imWerkstatt(b) ? aktiv.id : '-'}-${aktiv && aktiv.zustand !== undefined ? Math.round(aktiv.zustand) : ''}-${aktiv ? Math.round((aktiv.dreck || 0) * 20) : ''}-${aktiv ? aktiv.lack : ''}-${money >= LACK_PREIS}`;
+function werkstattPanel(b, box) {
+  if (!imWerkstatt(b) || aktiv.zustand === undefined) return;
+  const fz = aktiv, kosten = reparaturKosten(fz);
+  knopf(box, fz.zustand >= 99.5 ? '✨ Alles heil – nichts zu reparieren' : `🔧 Reparieren auf 100 % (${euro(kosten)})`, fz.zustand < 99.5 && money >= kosten, () => {
+    if (money < kosten) return;
+    money -= kosten; fz.zustand = 100; sound.kasse();
+    for (let k = 0; k < 3; k++) ton(1200 + k * 300, k * 0.15, 0.08, 'square', 0.04);   // Klonk klonk
+    meldung(`🔧 Repariert! Dein ${fz.typ.name} ist wieder wie neu.`, 3); speichern(); panelMalen();
+  });
+  knopf(box, `🧽 Waschen (${euro(WASCH_PREIS)})`, (fz.dreck || 0) > 0.02 && money >= WASCH_PREIS, () => { money -= WASCH_PREIS; fahrzeugWaschen(fz); panelMalen(); });
+  const z = document.createElement('div'); z.className = 'angebot';
+  z.innerHTML = `<b>🎨 Neu lackieren</b> – ${euro(LACK_PREIS)}<br>`;
+  for (const farbe of LACKE) {
+    const k = document.createElement('button');
+    const hex = '#' + farbe.toString(16).padStart(6, '0');
+    Object.assign(k.style, { background: hex, width: '34px', height: '28px', margin: '2px', border: (fz.lack ?? fz.typ.farbe) === farbe ? '3px solid #fff' : '1px solid #333' });
+    k.title = hex; k.disabled = money < LACK_PREIS;
+    k.addEventListener('click', () => lackieren(fz, farbe));
+    z.appendChild(k);
+  }
+  const orig = document.createElement('button'); orig.textContent = '↩️ Originalfarbe'; orig.disabled = fz.lack === null || money < LACK_PREIS;
+  orig.addEventListener('click', () => lackieren(fz, null));
+  z.appendChild(orig);
+  box.appendChild(z);
+}
+function lackieren(fz, farbe) {
+  if (money < LACK_PREIS) return;
+  money -= LACK_PREIS; fz.lack = farbe; lackSetzen(fz, farbe ?? fz.typ.farbe);
+  mpEvent({ t: 'lack', id: fz.id, f: farbe });
+  for (let k = 0; k < 14; k++) staub(fz.g.position.x + zufall(-2, 2), fz.g.position.z + zufall(-2, 2), farbe ?? fz.typ.farbe, zufall(0.5, 3), 0.3, 0.8);
+  tonGleiten(2000, 1200, 0, 0.8, 'sawtooth', 0.015);   // Pssssscht (Sprühpistole)
+  meldung(`🎨 Frisch lackiert! Sieht super aus! ✨`, 3); sound.kasse(); speichern(); panelMalen();
+}
+function fahrzeugWaschen(fz) {
+  if (fz.dreck !== undefined) { fz.dreck = 0; dreckUpdate(fz, 0, false, 0); }
+  lackDreckMalen(fz);
+  for (let k = 0; k < 12; k++) staub(fz.g.position.x + zufall(-2, 2), fz.g.position.z + zufall(-2, 2), 0xbfe6ff, zufall(0.5, 3), 0.8, 0.7);
+  [1568, 2093, 2637].forEach((f, k) => ton(f, k * 0.09, 0.2, 'triangle', 0.04));   // ✨ Bling!
+  meldung(`✨ Blitzblank! Dein ${fz.typ.name} glänzt wieder.`, 3); speichern();
+}
+// 🧽 Waschanlage: einfach langsam durchfahren
+function waschanlageEinrichten(b) {
+  b.wa = { aktiv: false, bezahlt: null, t: 0 };
+  b.h.r = -100; b.hx = [];
+  const c = Math.cos(b.rot), sn = Math.sin(b.rot);
+  for (const lx of [-3.4, 3.4]) for (const lz of [-2, 0, 2]) { const h = { x: b.x + lx * c + lz * sn, z: b.z - lx * sn + lz * c, r: 0.45 }; hindernisse.push(h); b.hx.push(h); }
+  b.schild = schild('🧽 Waschanlage · langsam durchfahren', '#9cd8ff', 6); b.schild.position.set(b.x, 6.6, b.z); scene.add(b.schild); b.extra.push(b.schild);
+}
+function waschUpdate(b, dt) {
+  const fz = aktiv, U = b.mesh.userData;
+  const drin = fz && fz.dreck !== undefined && Math.hypot(fz.g.position.x - b.x, fz.g.position.z - b.z) < 4.5;
+  b.wa.aktiv = drin;
+  for (const d of U.buersten || []) d.rotation.y += dt * (drin ? 14 : 0.3);
+  if (!drin) { if (b.wa.bezahlt && (!fz || b.wa.bezahlt !== fz.id)) b.wa.bezahlt = null; return; }
+  if (b.wa.bezahlt !== fz.id) {
+    if (money < WASCH_PREIS) { meldungSelten('💸 Waschen kostet 20 € – du hast nicht genug Geld!'); return; }
+    money -= WASCH_PREIS; b.wa.bezahlt = fz.id;
+    meldung(`🧽 Waschen läuft … (${euro(WASCH_PREIS)}) Fahr langsam weiter!`, 2.5);
+    tonGleiten(300, 500, 0, 1.2, 'sine', 0.03);
+  }
+  if (Math.random() < dt * 30) staub(fz.g.position.x + zufall(-2.5, 2.5), fz.g.position.z + zufall(-2, 2), Math.random() < 0.5 ? 0xffffff : 0x9cd8ff, zufall(0.5, 3.5), 0.5, 0.7);
+  const vorher = fz.dreck;
+  fz.dreck = Math.max(0, fz.dreck - dt * 0.6);
+  dreckUpdate(fz, 0, false, 0); lackDreckMalen(fz);
+  if (vorher > 0 && fz.dreck <= 0) { [1568, 2093, 2637].forEach((f, k) => ton(f, k * 0.09, 0.2, 'triangle', 0.04)); meldung(`✨ Blitzblank! Dein ${fz.typ.name} glänzt wieder.`, 3); speichern(); }
+}
+
+// ===== Wie die neuen Gebäude und Geräte aussehen =====
+function neuBauMesh(art, g) {
+  const putz = c => mat(c, { roughness: 0.95 });
+  const glas = mat(0x9cc8e8, { roughness: 0.1, metalness: 0.3 });
+  const satteldach = (x, y, z, breit, tief, steil, m) => { for (const s of [-1, 1]) { const d = kasten(g, x, y + Math.sin(steil) * tief / 4, z + s * tief / 4, breit, 0.2, tief / 2 / Math.cos(steil) + 0.2, m); d.rotation.x = s * steil; } };
+  if (art === 'muehle') {   // 🌾 Mehlmühle: Steinhaus mit großem Windrad und Mehlsäcken
+    const stein = putz(0xd8cfc0);
+    kasten(g, 0, 3, 0, 8, 6, 7, stein);
+    satteldach(0, 6, 0, 8.6, 7.6, 0.6, dachMats[0]);
+    kasten(g, 0, 1.4, 3.52, 2.4, 2.8, 0.06, 0x6b4a2b);
+    for (const fx of [-2.6, 2.6]) kasten(g, fx, 3.6, 3.52, 1, 1, 0.05, glas, false);
+    const nabe = new THREE.Group(); nabe.position.set(0, 6.4, 3.9); g.add(nabe);
+    const holz = mat(0xa07a4a);
+    for (let k = 0; k < 4; k++) {   // 4 Flügel
+      const arm = new THREE.Group(); arm.rotation.z = k * Math.PI / 2; nabe.add(arm);
+      kasten(arm, 0, 2.7, 0, 0.18, 5.4, 0.12, holz);
+      kasten(arm, 0.45, 3.4, 0, 0.8, 3.6, 0.05, mat(0xf2ead8, { side: THREE.DoubleSide }));
+    }
+    const mitte = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.35, 0.5, 12), holz); mitte.rotation.x = Math.PI / 2; nabe.add(mitte);
+    nabe.userData.achse = 'z';
+    g.userData.dreher = [nabe];
+    for (let k = 0; k < 4; k++) { const sack = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.38, 0.8, 10), mat(0xf4efe2)); sack.position.set(-3 + k * 0.7, 0.4, 4.3); sack.castShadow = true; g.add(sack); }
+    const s = schild('🌾 Mehlmühle', '#ffffff', 6); s.position.set(0, 3.4, 3.7); g.add(s);
+    return true;
+  }
+  if (art === 'oelmuehle') {   // 🧴 Ölmühle: Halle mit zwei goldenen Öltanks und Rohren
+    kasten(g, -1.5, 2.5, 0, 7, 5, 7, putz(0xe8e0c8));
+    satteldach(-1.5, 5, 0, 7.6, 7.6, 0.4, dachMats[2]);
+    kasten(g, -1.5, 1.5, 3.52, 3, 3, 0.06, 0x3a6a9a);
+    const gold = mat(0xd9a520, { metalness: 0.7, roughness: 0.25 });
+    for (const tz of [-1.8, 1.8]) {
+      const t = new THREE.Mesh(new THREE.CylinderGeometry(1.2, 1.2, 5.5, 18), gold); t.position.set(3.6, 2.75, tz); t.castShadow = true; g.add(t);
+      const k = new THREE.Mesh(new THREE.SphereGeometry(1.2, 18, 8, 0, Math.PI * 2, 0, Math.PI / 2), gold); k.position.set(3.6, 5.5, tz); g.add(k);
+    }
+    kasten(g, 2.2, 4.4, 0, 1.6, 0.25, 0.25, 0x9a9ea5);
+    const presse = new THREE.Group(); presse.position.set(-4.6, 2.2, 3.7); g.add(presse);   // Schwungrad der Presse (dreht sich)
+    const rad = new THREE.Mesh(new THREE.TorusGeometry(0.8, 0.12, 8, 20), mat(0x333333, { metalness: 0.6 })); presse.add(rad);
+    for (let k = 0; k < 4; k++) { const sp = kasten(presse, 0, 0, 0, 1.6, 0.08, 0.08, 0x333333); sp.rotation.z = k * Math.PI / 4; }
+    presse.userData.achse = 'z';
+    g.userData.dreher = [presse];
+    for (let k = 0; k < 5; k++) { const fl = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 0.45, 10), mat(0xf2c94c, { roughness: 0.2, transparent: true, opacity: 0.85 })); fl.position.set(-0.5 + k * 0.35, 0.23, 4.2); g.add(fl); }
+    const s = schild('🧴 Ölmühle', '#ffffff', 6); s.position.set(-1.5, 3.8, 3.7); g.add(s);
+    return true;
+  }
+  if (art === 'zuckerfabrik') {   // 🍬 Zuckerfabrik: große Halle, hoher Schornstein mit Dampf, Rübenhaufen
+    kasten(g, 0, 3.5, -1, 12, 7, 8, putz(0xf0ece4));
+    kasten(g, 0, 7.1, -1, 12.2, 0.3, 8.2, dachMats[2]);
+    for (let k = -2; k <= 2; k++) kasten(g, k * 2.4, 4.5, 3.02, 1.4, 1.6, 0.05, glas, false);
+    kasten(g, -3.5, 1.6, 3.02, 3, 3.2, 0.06, 0x2a5a8a);
+    const schlot = new THREE.Mesh(new THREE.CylinderGeometry(0.6, 0.8, 12, 14), mat(0xa0503a)); schlot.position.set(4.5, 6, -3.5); schlot.castShadow = true; g.add(schlot);
+    for (let k = 0; k < 3; k++) { const ring = new THREE.Mesh(new THREE.TorusGeometry(0.66 - k * 0.03, 0.06, 6, 18), mat(0xf2f2f2)); ring.rotation.x = Math.PI / 2; ring.position.set(4.5, 9 + k * 1.1, -3.5); g.add(ring); }
+    g.userData.rauch = new THREE.Vector3(4.5, 12.4, -3.5);
+    const haufen = new THREE.Mesh(new THREE.ConeGeometry(2.6, 1.8, 14), mat(0xe8dcc0, { roughness: 1 })); haufen.position.set(3.5, 0.9, 5); haufen.castShadow = true; g.add(haufen);
+    const s = schild('🍬 Zuckerfabrik', '#ffffff', 7); s.position.set(0, 5.6, 3.2); g.add(s);
+    return true;
+  }
+  if (art === 'baeckerei') {   // 🥐 Bäckerei: gemütliches Fachwerkhaus mit Ofen-Schornstein und Brezel-Schild
+    kasten(g, 0, 2.4, 0, 8, 4.8, 6.5, new THREE.MeshStandardMaterial({ color: 0xf6e7c8, map: fachwerkTex, roughness: 0.95 }));
+    satteldach(0, 4.8, 0, 8.6, 7.2, 0.55, dachMats[3]);
+    kasten(g, 0, 1.2, 3.27, 1.6, 2.4, 0.06, 0x7a4a22);
+    for (const fx of [-2.6, 2.6]) { kasten(g, fx, 1.8, 3.27, 1.8, 1.4, 0.05, glas, false); kasten(g, fx, 1.05, 3.4, 1.9, 0.12, 0.3, 0x6b4a2b); }
+    const schlot = kasten(g, 2.2, 6, -1.2, 0.8, 2.4, 0.8, 0x8a5a4a); schlot.castShadow = true;
+    const markise = kasten(g, 0, 2.75, 3.75, 7.4, 0.08, 1.1, 0xc8231e); markise.rotation.x = 0.3;
+    const brezel = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.13, 8, 18), mat(0xb5652a, { roughness: 0.6 })); brezel.position.set(3.6, 3.4, 3.6); g.add(brezel);
+    kasten(g, 3.6, 3.95, 3.45, 0.06, 0.8, 0.06, 0x333333);
+    const s = schild('🥐 Bäckerei', '#ffffff', 6); s.position.set(0, 3.5, 3.5); g.add(s);
+    return true;
+  }
+  if (art === 'werkstatt') {   // 🔧 Werkstatt: großes Dach auf Pfosten, hinten Werkzeugwand, Hebebühne, Reifenstapel
+    const blech = mat(0x8a929a, { metalness: 0.5, roughness: 0.4 }), beton = mat(0x9a968e, { roughness: 1 });
+    kasten(g, 0, 0.04, 0, 14, 0.08, 11, beton);
+    kasten(g, 0, 2.6, -5.5, 14.4, 5.2, 0.3, blech);
+    for (const sx of [-7, 7]) kasten(g, sx, 2.6, 0, 0.3, 5.2, 11, blech);
+    kasten(g, 0, 5.35, 0, 14.8, 0.3, 11.6, 0xc8231e);
+    for (const sx of [-7, 7]) kasten(g, sx, 4.2, 5.4, 0.4, 0.4, 0.4, 0x333333);
+    const wand = kasten(g, 0, 2.6, -5.3, 6, 2.4, 0.06, 0x5a4a3a, false);
+    for (let k = 0; k < 9; k++) kasten(g, -2.6 + k * 0.65, 2.6 + (k % 2) * 0.4, -5.2, 0.1, 0.7, 0.06, [0xd0d4d8, 0xc8231e, 0x2457a6][k % 3], false);
+    for (const sx of [-1.4, 1.4]) kasten(g, sx, 0.12, -1, 0.5, 0.15, 6, 0xf0c020);   // Hebebühne
+    for (let k = 0; k < 4; k++) { const r = new THREE.Mesh(new THREE.TorusGeometry(0.45, 0.2, 8, 16), mat(0x1b1b1b)); r.rotation.x = Math.PI / 2; r.position.set(5.8, 0.2 + k * 0.4, -4.2); g.add(r); }
+    const kiste = kasten(g, -5.6, 0.6, -4.4, 1.2, 1.2, 0.8, 0xc8231e); kiste.castShadow = true;
+    wand.receiveShadow = true;
+    return true;
+  }
+  if (art === 'waschanlage') {   // 🧽 Waschanlage: blaues Portal mit zwei drehenden Bürsten
+    const blau = mat(0x2a7ad0, { roughness: 0.4, metalness: 0.3 });
+    kasten(g, 0, 0.03, 0, 8, 0.06, 7, mat(0x7a8088, { roughness: 0.6 }));
+    for (const sx of [-3.4, 3.4]) kasten(g, sx, 2.6, 0, 0.5, 5.2, 5, blau);
+    kasten(g, 0, 5.3, 0, 7.4, 0.6, 5, blau);
+    kasten(g, 0, 4.4, 2.55, 6.4, 0.5, 0.08, 0xf0c020, false);
+    const buersten = [];
+    for (const sx of [-2.4, 2.4]) {
+      const b = new THREE.Group(); b.position.set(sx, 2.3, 0); g.add(b);
+      const kern = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.15, 4.2, 8), mat(0xdddddd)); b.add(kern);
+      for (let k = 0; k < 10; k++) { const bo = kasten(b, 0, -1.9 + k * 0.42, 0, 1.4, 0.25, 0.25, k % 2 ? 0x3aa0ff : 0xf2f2f2, false); bo.rotation.y = k * 0.7; }
+      buersten.push(b);
+    }
+    g.userData.buersten = buersten;
+    return true;
+  }
+  return false;
+}
+function neuGeraetMesh(art, g) {
+  if (art === 'maehwerk') {   // Mähwerk: lange flache Haube, darunter drehende Mähscheiben
+    const rot = mat(0xc8231e, { roughness: 0.4, metalness: 0.2 });
+    kasten(g, 0, 0.45, 0, 5, 0.35, 1.2, rot);
+    kasten(g, 0, 0.2, -0.45, 5, 0.08, 0.5, 0x777777);
+    kasten(g, 0, 0.75, 0.5, 0.3, 0.3, 0.6, 0x333333);
+    const scheiben = new THREE.Group(); scheiben.position.set(0, 0.17, -0.55); g.add(scheiben);
+    for (let k = 0; k < 8; k++) { const s = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, 0.06, 6), mat(0xb0b0b0, { metalness: 0.6 })); s.position.x = -2.2 + k * 0.63; scheiben.add(s); }
+    g.userData.rotoren = scheiben.children;
+  } else if (art === 'wender') {   // Kreiselwender: 6 Kreisel mit Zinken
+    const gelb = mat(0xf0c020, { roughness: 0.4 });
+    kasten(g, 0, 1.1, 0, 6, 0.15, 0.15, gelb);
+    kasten(g, 0, 0.75, -1.1, 0.2, 0.15, 2.2, 0x333333);
+    const rotoren = [];
+    for (let k = 0; k < 6; k++) {
+      const r = new THREE.Group(); r.position.set(-2.5 + k, 0.55, 0.2); g.add(r);
+      kasten(r, 0, 0.4, 0, 0.12, 0.8, 0.12, gelb);
+      for (let n = 0; n < 6; n++) { const z = kasten(r, 0, 0, 0, 0.9, 0.04, 0.04, 0x999999, false); z.rotation.y = n * Math.PI / 3; z.position.set(Math.cos(n * Math.PI / 3) * 0.45, 0, -Math.sin(n * Math.PI / 3) * 0.45); }
+      rotoren.push(r);
+    }
+    for (const sx of [-2.8, 2.8]) { const rad = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.2, 12), mat(0x1b1b1b)); rad.rotation.z = Math.PI / 2; rad.position.set(sx, 0.3, 0.6); g.add(rad); }
+    g.userData.rotoren = rotoren;
+  } else if (art === 'schwader') {   // Kreiselschwader: zwei große Kreisel mit Rechen-Armen
+    const gruen = mat(0x2f8a3a, { roughness: 0.4 });
+    kasten(g, 0, 1.2, 0, 4.6, 0.2, 0.2, gruen);
+    kasten(g, 0, 0.8, -1.1, 0.2, 0.15, 2.2, 0x333333);
+    const rotoren = [];
+    for (const sx of [-1.7, 1.7]) {
+      const r = new THREE.Group(); r.position.set(sx, 0.55, 0.4); g.add(r);
+      kasten(r, 0, 0.35, 0, 0.18, 0.7, 0.18, gruen);
+      for (let n = 0; n < 8; n++) {
+        const arm = new THREE.Group(); arm.rotation.y = n * Math.PI / 4; r.add(arm);
+        kasten(arm, 0.75, 0.15, 0, 1.5, 0.06, 0.06, 0x555555, false);
+        for (let t = 0; t < 3; t++) kasten(arm, 1.45, -0.1 - t * 0.02, -0.12 + t * 0.12, 0.03, 0.4, 0.03, 0xaaaaaa, false);
+      }
+      rotoren.push(r);
+    }
+    g.userData.rotoren = rotoren;
+  } else return false;
+  return true;
+}
+function streuerMesh(typ, g, L) {   // Güllefass, Miststreuer, Kalkstreuer
+  const dreher = [];
+  let fuell;
+  if (typ.streut === 'guelle') {
+    const fass = new THREE.Mesh(new THREE.CylinderGeometry(1.05, 1.05, L, 20), mat(typ.farbe, { roughness: 0.35, metalness: 0.3 })); fass.rotation.x = Math.PI / 2; fass.position.set(0, 2.05, 0.3); fass.castShadow = true; g.add(fass);
+    for (const s of [-1, 1]) { const k = new THREE.Mesh(new THREE.SphereGeometry(1.05, 18, 10, 0, Math.PI * 2, 0, Math.PI / 2), fass.material); k.rotation.x = s * Math.PI / 2; k.scale.y = 0.3; k.position.set(0, 2.05, 0.3 + s * L / 2); g.add(k); }
+    kasten(g, 0, 3.15, 0.3, 0.5, 0.2, 0.5, 0x333333);                    // Domdeckel
+    kasten(g, 0, 0.9, L / 2 + 0.9, 4.6, 0.15, 0.25, 0x333333);           // Schleppschlauch-Balken
+    for (let k = 0; k < 12; k++) { const sch = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.75, 6), mat(0x222222)); sch.position.set(-2.2 + k * 0.4, 0.5, L / 2 + 0.95); g.add(sch); }
+    fuell = new THREE.Group(); g.add(fuell);   // (im Fass sieht man nichts)
+  } else {
+    for (const s of [-1, 1]) kasten(g, s * 1.17, 1.65, 0.3, 0.08, 1.0, L, typ.farbe);
+    kasten(g, 0, 1.65, 0.3 - L / 2, 2.4, 1.0, 0.08, typ.farbe);
+    fuell = kasten(g, 0, 1.2, 0.3, 2.2, 1, L - 0.15, mat(typ.streut === 'kalk' ? 0xf4f4ee : 0x4a3418, { roughness: 1 }), false);
+    if (typ.streut === 'mist') {   // Zwei stehende Walzen hinten schleudern den Mist
+      for (const sx of [-0.6, 0.6]) {
+        const w = new THREE.Group(); w.position.set(sx, 1.7, 0.3 + L / 2 + 0.25); g.add(w);
+        const kern = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.15, 1.6, 8), mat(0x555555)); w.add(kern);
+        for (let k = 0; k < 6; k++) { const b = kasten(w, 0, -0.6 + k * 0.24, 0, 0.75, 0.05, 0.08, 0x999999, false); b.rotation.y = k * 1.1; }
+        w.userData.achse = 'y'; dreher.push(w);
+      }
+    } else {   // Kalkstreuer: zwei Streuscheiben unten hinten
+      for (const sx of [-0.55, 0.55]) {
+        const s = new THREE.Group(); s.position.set(sx, 0.75, 0.3 + L / 2 + 0.35); g.add(s);
+        const sch = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.05, 12), mat(0xc0c4ca, { metalness: 0.6 })); s.add(sch);
+        for (let k = 0; k < 4; k++) { const fl = kasten(s, 0, 0.06, 0, 0.8, 0.08, 0.04, 0x444444, false); fl.rotation.y = k * Math.PI / 4; }
+        s.userData.achse = 'y'; dreher.push(s);
+      }
+    }
+  }
+  return { fuell, dreher };
+}
+
+function fzExtraDaten(f) { return { ...(f.zustand !== undefined ? { zu: Math.round(f.zustand * 10) / 10 } : {}), ...(f.lack !== null && f.lack !== undefined ? { lk: f.lack } : {}), ...(f.dreck ? { dr: Math.round(f.dreck * 100) / 100 } : {}) }; }
+
 // 🚂 Der Güterzug mit Bahnhof wurde in v76 entfernt (Wunsch). Diese Preis-Hilfe brauchen die Nachbarhöfe noch:
 const gutPreisJetzt = g => GUETER[g].preis || (g === 'silage' ? SILAGE_PREIS : g === 'stroh' ? STROH_PREIS : kornPreis());
 
@@ -8310,6 +8998,7 @@ function animate() {
       m.visible = art === fz.werkzeug;
       m.position.y += ((fz.arbeitet ? 0 : 0.45) - m.position.y) * Math.min(1, dt * 5);   // Abgesenkt auf dem Feld, sonst angehoben
       if (m.userData.haspel && (fz === aktiv || fremd)) m.userData.haspel.rotation.x -= dt * (3 + Math.max(0, fz.speed) * 0.4);
+      if (m.userData.rotoren && art === fz.werkzeug && fz.arbeitet && (fz === aktiv || fremd)) m.userData.rotoren.forEach((r, k) => { r.rotation.y += dt * (k % 2 ? -9 : 9); });   // v78: Kreisel drehen
     }
     fz.schild.visible = fz !== aktiv && !fremd;   // Namensschild nur bei geparkten Fahrzeugen
     if (fz.lenkrad) {   // Kabine lebendig machen
@@ -8331,6 +9020,7 @@ function animate() {
     if (a.korn.material && a.korn.material.color && a.zeigtGut !== a.gut) { a.zeigtGut = a.gut; a.korn.material.color.setHex((GUETER[a.gut] || GUETER.korn).farbe); }
     a.schild.visible = !a.an;
     if (a.holzTeile) a.holzTeile.forEach((h, k) => { h.visible = k < a.inhalt; });
+    if (a.dreher && a.streut) for (const d of a.dreher) d.rotation[d.userData.achse || 'y'] += dt * 14;   // v78: Streuer dreht sich
   }
   mpAndereZeigen(dt);
   mpTick(dt);
@@ -8339,7 +9029,7 @@ function animate() {
   haeckselUpdate(dt);
   fahrsiloUpdate(dt);
   bienenUpdate(dt);
-  molkereiUpdate(dt); festUpdate(dt); nachbarUpdate(dt); karteUpdate(dt);
+  molkereiUpdate(dt); fabrikUpdate(dt); festUpdate(dt); nachbarUpdate(dt); karteUpdate(dt);
   siloUpdate(dt);
   garageUpdate(dt);
   haustierUpdate(dt);
@@ -8361,7 +9051,8 @@ function animate() {
   else if (hh) zeigeHinweis(hh);
   else if (anHofTankstelle()) zeigeHinweis(`⛽ Hof-Tankstelle: T = Tanken (${Math.round(aktiv.diesel)} von ${aktiv.typ.dieselMax} Liter)`);
   else if (imLaden()) zeigeHinweis(`🏪 Landhandel: V = verkaufen (${gutText(aktiv)}) · G = Getreide-Saat · Y = Saatgut-Laden (Mais, Kartoffeln, Rüben, Sonnenblumen, Raps) · T = Tanken · N = Händler`);
-  else if (aktiv && naheBallen(aktiv).length && (!gutVon(aktiv) || gutVon(aktiv) === 'stroh') && kornPlatz(aktiv) - kornDrin(aktiv) >= BALLEN_KG) zeigeHinweis(`🟨 L = ${Math.min(naheBallen(aktiv).length, Math.floor((kornPlatz(aktiv) - kornDrin(aktiv)) / BALLEN_KG))} Strohballen aufladen`);
+  else if (aktiv && streuerAnh(aktiv)) zeigeHinweis(streuerHinweis());   // v78
+  else if (aktiv && ladbareBallen(aktiv).length && kornPlatz(aktiv) - kornDrin(aktiv) >= BALLEN_KG) zeigeHinweis(`L = ${Math.min(ladbareBallen(aktiv).length, Math.floor((kornPlatz(aktiv) - kornDrin(aktiv)) / BALLEN_KG))} × ${BALLEN_NAME[ladbareBallen(aktiv)[0].art || 'stroh']} aufladen`);
   else if (silo) zeigeHinweis(silo.gut === 'futter' ? `🐄 Futtersilo (${kg(silo.inhalt)}): L = Korn oder Silage einfüllen – füttert die Tiere in der Nähe automatisch`
     : silo.gut === 'silage' ? `🗼 Silage-Hochsilo (${kg(silo.inhalt - silo.roh)} fertig${silo.roh > 0 ? `, ${kg(silo.roh)} gärt noch` : ''}): L = Häckselgut einfüllen · U = Silage holen`
     : `${GEBAEUDE_ARTEN[silo.art].emoji} ${siloName(silo)} (${kg(silo.inhalt)} von ${kg(silo.max)}): L = Korn einlagern · U = Korn holen`);
