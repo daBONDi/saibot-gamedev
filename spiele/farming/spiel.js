@@ -8307,7 +8307,7 @@ function fabrikAbholen(b) {
   vorrat[F.produkt] = (vorrat[F.produkt] || 0) + n; b.fa.lager -= n;
   fabrikSchild(b); gebSenden(b);
   meldung(`🧺 ${n} ${P.einheit} ${P.emoji} ${P.name} abgeholt! Verkaufen im Dorfladen 🛒 oder in der Stadt (V).`, 3.5);
-  sound.holz(); speichern(); panelMalen();
+  sound.holz(); speichern(); if (panelGeb) panelMalen();
 }
 function baeckereiEinrichten(b) {
   b.bk = { art: null, t: 0, lager: {}, takt: 0 };
@@ -8347,7 +8347,7 @@ function baeckereiStarten(b, k) {
   b.bk.art = k; b.bk.t = R.zeit;
   baeckereiSchild(b); gebSenden(b);
   meldung(`🔥 Ab in den Ofen: ${PRODUKTE[k].emoji} ${PRODUKTE[k].name}! In ${R.zeit} Sekunden ist es fertig.`, 3.5);
-  sound.bauen(); speichern(); panelMalen();
+  sound.bauen(); speichern(); if (panelGeb) panelMalen();
 }
 function baeckereiAbholen(b, k) {
   const n = b.bk.lager[k];
@@ -8355,7 +8355,7 @@ function baeckereiAbholen(b, k) {
   vorrat[k] = (vorrat[k] || 0) + n; delete b.bk.lager[k];
   baeckereiSchild(b); gebSenden(b);
   meldung(`🧺 ${n} ${PRODUKTE[k].einheit} ${PRODUKTE[k].emoji} ${PRODUKTE[k].name} abgeholt! Verkaufen im Dorfladen 🛒 oder in der Stadt (V).`, 3.5);
-  sound.holz(); speichern(); panelMalen();
+  sound.holz(); speichern(); if (panelGeb) panelMalen();
 }
 
 // ===== 🔧 Verschleiß, Lack, Dreck =====
@@ -8436,9 +8436,9 @@ function werkstattPanel(b, box) {
     if (money < kosten) return;
     money -= kosten; fz.zustand = 100; sound.kasse();
     for (let k = 0; k < 3; k++) ton(1200 + k * 300, k * 0.15, 0.08, 'square', 0.04);   // Klonk klonk
-    meldung(`🔧 Repariert! Dein ${fz.typ.name} ist wieder wie neu.`, 3); speichern(); panelMalen();
+    meldung(`🔧 Repariert! Dein ${fz.typ.name} ist wieder wie neu.`, 3); speichern(); if (panelGeb) panelMalen();
   });
-  knopf(box, `🧽 Waschen (${euro(WASCH_PREIS)})`, (fz.dreck || 0) > 0.02 && money >= WASCH_PREIS, () => { money -= WASCH_PREIS; fahrzeugWaschen(fz); panelMalen(); });
+  knopf(box, `🧽 Waschen (${euro(WASCH_PREIS)})`, (fz.dreck || 0) > 0.02 && money >= WASCH_PREIS, () => { money -= WASCH_PREIS; fahrzeugWaschen(fz); if (panelGeb) panelMalen(); });
   const z = document.createElement('div'); z.className = 'angebot';
   z.innerHTML = `<b>🎨 Neu lackieren</b> – ${euro(LACK_PREIS)}<br>`;
   for (const farbe of LACKE) {
@@ -8460,7 +8460,7 @@ function lackieren(fz, farbe) {
   mpEvent({ t: 'lack', id: fz.id, f: farbe });
   for (let k = 0; k < 14; k++) staub(fz.g.position.x + zufall(-2, 2), fz.g.position.z + zufall(-2, 2), farbe ?? fz.typ.farbe, zufall(0.5, 3), 0.3, 0.8);
   tonGleiten(2000, 1200, 0, 0.8, 'sawtooth', 0.015);   // Pssssscht (Sprühpistole)
-  meldung(`🎨 Frisch lackiert! Sieht super aus! ✨`, 3); sound.kasse(); speichern(); panelMalen();
+  meldung(`🎨 Frisch lackiert! Sieht super aus! ✨`, 3); sound.kasse(); speichern(); if (panelGeb) panelMalen();
 }
 function fahrzeugWaschen(fz) {
   if (fz.dreck !== undefined) { fz.dreck = 0; dreckUpdate(fz, 0, false, 0); }
