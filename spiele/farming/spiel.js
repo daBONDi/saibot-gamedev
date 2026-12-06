@@ -394,7 +394,7 @@ function kasten(eltern, x, y, z, sx, sy, sz, farbe, schatten = true) {
 }
 const zufall = (a, b) => a + Math.random() * (b - a);
 const begrenzt = (v, a, b) => Math.max(a, Math.min(b, v));
-const euro = n => `${Math.round(n).toLocaleString('de-DE')} €`;
+const euro = n => n > 0 && n < 1 ? `${n.toLocaleString('de-DE', { maximumFractionDigits: 3 })} €` : `${Math.round(n).toLocaleString('de-DE')} €`;   // v75: winzige Preise (0,001 €) richtig zeigen
 const kg = n => `${Math.round(n).toLocaleString('de-DE')} kg`;
 
 // ===== Boden und Wege =====
@@ -1538,12 +1538,12 @@ const FAHRZEUGE = {
     faehigkeit: 'Riesig und superstark – das perfekte Kutschpferd! Mit Fesselbehang an den Hufen',
   },
   knecht: {
-    name: 'Knecht Kurt (illegal!)', emoji: '🤫', preis: 6666, farbe: 0xc0392b, maehne: 0x5a3a20, decke: 0xd83a3a, art: 'pferd', pferd: true, mensch: true, groesse: 1, tempo: 277.8, arbeit: 1, breite: 1,
+    name: 'Knecht Kurt (illegal!)', emoji: '🤫', preis: 0.001, farbe: 0xc0392b, maehne: 0x5a3a20, decke: 0xd83a3a, art: 'pferd', pferd: true, mensch: true, groesse: 1, tempo: 277.8, arbeit: 1, breite: 1,
     dieselMax: 100, verbrauch: 1.2, tankMax: 0, saatMax: 0, geraete: [], motorTon: 1, kupplung: 1.4,
     faehigkeit: 'ILLEGAL! Ein Mensch als Pferd: Er trägt dich huckepack auf allen Vieren und rennt 1000 km/h! Wieher!', illegal: true,
   },
   gummipferd: {
-    name: 'Gummi-Gaul Gustav (illegal!)', emoji: '🤸', preis: 7777, farbe: 0xff4fa0, maehne: 0xffd43b, decke: 0x7a2ad8, art: 'pferd', pferd: true, gummi: true, illegal: true, groesse: 1, tempo: 277.8, arbeit: 1, breite: 1,
+    name: 'Gummi-Gaul Gustav (illegal!)', emoji: '🤸', preis: 0.001, farbe: 0xff4fa0, maehne: 0xffd43b, decke: 0x7a2ad8, art: 'pferd', pferd: true, gummi: true, illegal: true, groesse: 1, tempo: 277.8, arbeit: 1, breite: 1,
     dieselMax: 100, verbrauch: 1.2, tankMax: 0, saatMax: 0, geraete: [], motorTon: 1, kupplung: 1.4,
     faehigkeit: 'ILLEGAL! Ein Pferd aus GUMMI: dehnt sich beim Rennen (1000 km/h), Q halten = Gummi-Schleuder, springt riesig hoch und prallt von Wänden ab – BOIIING!',
   },
@@ -4674,7 +4674,7 @@ function balken(id, wert, max, text) {
   $(id + 'Text').textContent = text;
 }
 function updateHUD() {
-  $('money').textContent = money.toLocaleString('de-DE');
+  $('money').textContent = Math.floor(money).toLocaleString('de-DE');   // v75: keine Kommastellen nach 0,001-€-Käufen
   $('mode').textContent = building ? '🏗️ Baumodus' : aktiv ? '🚜 Fahren' : saegeAn ? '🪚 Motorsäge' : '🚶 Zu Fuß';
   $('vorrat').textContent = vorratText() + (salzsteine ? ` · 🧂 ${salzsteine}` : '');
   $('uhr').textContent = `${uhrText()} · ${wetterJetzt().emoji} ${wetterJetzt().name}`;
