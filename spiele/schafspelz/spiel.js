@@ -866,7 +866,8 @@ function macheDeko() {
   }
   if (KARTE.deko === 'tannen' || KARTE.deko === 'palmen') {
     const baeume = [];
-    for (let v = 0; v < 3000 && baeume.length < (KARTE.deko === 'tannen' ? 40 : 26); v++) {
+    const flaeche = (WELT_B * WELT_H) / (1800 * 1300);   // (Große Karten: mehr Bäume)
+    for (let v = 0; v < 6000 && baeume.length < Math.round((KARTE.deko === 'tannen' ? 40 : 26) * flaeche); v++) {
       const p = { x: 90 + Math.random() * (WELT_B - 180), y: 140 + Math.random() * (WELT_H - 220) };
       if (freierPlatz(p) && baeume.every(b => dist(b, p) > 70)) baeume.push({ art: KARTE.deko, x: p.x, y: p.y, g: 0.8 + Math.random() * 0.5 });
     }
@@ -6824,6 +6825,34 @@ function zeichneOrt(o) {
       ctx.fillStyle = '#f2e9d8'; for (let k = 0; k < 3; k++) { ellipse(x + 48 + k * 14, y - 30, 5, 6.5); ctx.fill(); }
       break;
     }
+    case 'holzhuette': {   // 🪵 v74: Blockhütte mit Schneedach, Schornstein-Rauch und Axt im Hackklotz
+      ctx.fillStyle = 'rgba(0,0,0,0.18)'; ellipse(x, y - 30, 120, 16); ctx.fill();
+      ctx.fillStyle = '#7a4a26'; ctx.fillRect(x - 95, y - 160, 190, 125);
+      for (let k = 0; k < 6; k++) { ctx.fillStyle = k % 2 ? '#8a5a2e' : '#6e4220'; ctx.fillRect(x - 100, y - 158 + k * 21, 200, 17); ctx.fillStyle = '#c9925a'; ellipse(x - 100, y - 149 + k * 21, 6, 8); ctx.fill(); ellipse(x + 100, y - 149 + k * 21, 6, 8); ctx.fill(); }   // Baumstämme
+      ctx.fillStyle = '#5d3a1e'; dreieck(x - 118, y - 160, x + 118, y - 160, x, y - 225);
+      ctx.fillStyle = '#ffffff'; dreieck(x - 112, y - 163, x + 112, y - 163, x, y - 222); ctx.fillRect(x - 118, y - 166, 236, 7);
+      ctx.fillStyle = '#7a4a3a'; ctx.fillRect(x + 45, y - 228, 20, 40); ctx.fillStyle = '#fff'; ctx.fillRect(x + 42, y - 232, 26, 6);
+      for (let i = 0; i < 4; i++) { const p = (zeit * 0.4 + i / 4) % 1; ctx.fillStyle = `rgba(220,225,235,${0.55 * (1 - p)})`; ellipse(x + 55 + p * 22, y - 240 - p * 70, 7 + p * 12, 6 + p * 10); ctx.fill(); }
+      ctx.fillStyle = '#3a2412'; ctx.fillRect(x - 22, y - 95, 44, 60);
+      ctx.fillStyle = '#ffd66e'; ctx.fillRect(x + 35, y - 125, 36, 28); ctx.strokeStyle = '#3a2412'; ctx.lineWidth = 3; ctx.strokeRect(x + 35, y - 125, 36, 28);
+      ctx.fillStyle = '#8a5a2e'; ellipse(x - 60, y - 22, 16, 8); ctx.fill(); ctx.fillStyle = '#c9925a'; ellipse(x - 60, y - 26, 14, 6); ctx.fill();   // Hackklotz
+      ctx.save(); ctx.translate(x - 58, y - 30); ctx.rotate(-0.5); ctx.fillStyle = '#8a5a2e'; ctx.fillRect(-2, -26, 4, 26); ctx.fillStyle = '#9aa4b5'; ctx.fillRect(-2, -28, 12, 8); ctx.restore();
+      break;
+    }
+    case 'marktstand': {   // 🎄 v74: Weihnachtsmarkt-Bude mit Lichterkette und dampfendem Punsch
+      ctx.fillStyle = 'rgba(0,0,0,0.18)'; ellipse(x, y - 30, 115, 14); ctx.fill();
+      ctx.fillStyle = '#8a3a2a'; ctx.fillRect(x - 100, y - 150, 200, 115);
+      ctx.fillStyle = '#5d2a1e'; ctx.fillRect(x - 100, y - 150, 200, 14);
+      ctx.fillStyle = '#c9925a'; ctx.fillRect(x - 108, y - 72, 216, 16);   // Theke
+      ctx.fillStyle = '#2b1a12'; ctx.fillRect(x - 90, y - 136, 180, 64);   // innen dunkel
+      for (let k = 0; k < 5; k++) { ctx.fillStyle = '#e8e2d4'; ctx.fillRect(x - 80 + k * 34, y - 86, 14, 14); const p = (zeit * 0.8 + k * 0.3) % 1; ctx.fillStyle = `rgba(255,255,255,${0.6 * (1 - p)})`; ellipse(x - 73 + k * 34, y - 92 - p * 26, 3 + p * 4, 3 + p * 4); ctx.fill(); }   // Tassen mit Dampf
+      ctx.fillStyle = '#b5442e'; dreieck(x - 120, y - 150, x + 120, y - 150, x, y - 205);
+      ctx.fillStyle = '#ffffff'; dreieck(x - 112, y - 153, x + 112, y - 153, x, y - 201);
+      for (let k = 0; k < 9; k++) { const an = Math.sin(zeit * 5 + k * 1.3) > -0.2; ctx.fillStyle = an ? ['#ff4d4d', '#ffd166', '#4dabf7', '#7be08a'][k % 4] : '#555'; ellipse(x - 100 + k * 25, y - 140 + Math.sin(k * 1.1) * 4, 4, 4); ctx.fill(); }   // Lichterkette
+      text('PUNSCH', x, y - 172, 16, '#ffd166', 'center', false);
+      ctx.fillStyle = '#d63a3a'; ctx.fillRect(x + 70, y - 52, 30, 22); ctx.fillStyle = '#ffd23f'; ctx.fillRect(x + 83, y - 52, 4, 22);   // Geschenk
+      break;
+    }
     case 'obstgarten': {   // 🍎 v71: Apfelbäume, Leiter und Obstkisten
       for (const [bx, by, br] of [[-80, -110, 46], [70, -125, 50], [0, -170, 40]]) {
         ctx.fillStyle = 'rgba(0,0,0,0.18)'; ellipse(x + bx, y + by + br + 10, br, 10); ctx.fill();
@@ -7209,6 +7238,7 @@ function zeichneHoehle(x, y) {   // 🕳️ Eine dunkle Höhle im Felsen
 function zeichneWaende() {
   if (KARTE.wandStil === 'burg') { zeichneBurgMauern(); return; }   // 🏰
   if (KARTE.wandStil === 'hecke') { zeichneHecken(); return; }   // 🌿 v71
+  if (KARTE.wandStil === 'schnee') { zeichneSchneeWaende(); return; }   // ❄️ v74
   if (KARTE.wandStil === 'glas') { zeichneGlasRoehren(); return; }   // 🌊
   for (const w of KARTE.waende) {
     ctx.fillStyle = '#262c3a'; ctx.fillRect(w.x, w.y, w.b, w.h);
@@ -7320,11 +7350,68 @@ function zeichneHecken() {
 }
 const fester = (a, b) => { const v = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return v - Math.floor(v); };   // „Zufall“, der immer gleich bleibt
 
+// ----- ❄️ v74: Schneewälle mit Eiszapfen und Häuser mit verschneitem Dach (Winterdorf) -----
+function zeichneSchneeWaende() {
+  for (const w of KARTE.waende) { if (w.haus) zeichneDorfHaus(w); else zeichneSchneewall(w); }
+}
+function zeichneSchneewall(w) {
+  ctx.fillStyle = 'rgba(60,90,130,0.18)'; ctx.fillRect(w.x + 6, w.y + w.h - 4, w.b, 10);   // Schatten
+  ctx.fillStyle = '#b9cde0'; ctx.fillRect(w.x, w.y, w.b, w.h);
+  ctx.fillStyle = '#f4f8fc'; ctx.fillRect(w.x + 2, w.y + 2, w.b - 4, Math.max(4, w.h - 26));   // Oben: frischer Schnee
+  ctx.fillStyle = '#d6e3ef'; ctx.fillRect(w.x, w.y + w.h - 26, w.b, 26);                       // Vorderseite: Eisblöcke
+  ctx.strokeStyle = 'rgba(120,150,185,0.55)'; ctx.lineWidth = 1.5; ctx.beginPath();
+  ctx.moveTo(w.x, w.y + w.h - 13); ctx.lineTo(w.x + w.b, w.y + w.h - 13);
+  for (let xx = w.x; xx < w.x + w.b; xx += 30) for (let k = 0; k < 2; k++) { const sx = xx + k * 15; if (sx < w.x + w.b) { ctx.moveTo(sx, w.y + w.h - 26 + k * 13); ctx.lineTo(sx, w.y + w.h - 13 + k * 13); } }
+  ctx.stroke();
+  ctx.fillStyle = '#ffffff';   // Schnee-Buckel oben drauf
+  const quer = w.b >= w.h, lang = quer ? w.b : w.h;
+  for (let k = 10; k < lang - 6; k += 18) { const z = fester(w.x + k, w.y); ellipse(quer ? w.x + k : w.x + w.b / 2 + (z - 0.5) * (w.b - 16), quer ? w.y + 4 + z * 6 : w.y + k, 9 + z * 4, 6 + z * 3); ctx.fill(); }
+  if (quer) {   // 🧊 Eiszapfen vorne (manche tropfen)
+    for (let k = 8; k < w.b - 4; k += 11) {
+      const z = fester(k, w.y + w.x), l = 6 + z * 12;
+      ctx.fillStyle = 'rgba(200,235,255,0.95)'; ctx.beginPath(); ctx.moveTo(w.x + k - 3, w.y + w.h); ctx.lineTo(w.x + k + 3, w.y + w.h); ctx.lineTo(w.x + k, w.y + w.h + l); ctx.fill();
+      if (z > 0.8) { const p = (zeit * 0.7 + z * 3) % 1; ctx.fillStyle = `rgba(170,220,255,${1 - p})`; ellipse(w.x + k, w.y + w.h + l + p * 18, 1.6, 2.4); ctx.fill(); }
+    }
+  }
+  const glitzer = (zeit * 1.3 + w.x * 0.01) % 1;   // ✨ Glitzern
+  if (glitzer < 0.15) { ctx.fillStyle = `rgba(255,255,255,${1 - glitzer / 0.15})`; const gx = w.x + fester(w.y, Math.floor(zeit)) * w.b, gy = w.y + 6 + fester(Math.floor(zeit), w.x) * Math.max(4, w.h - 32); ctx.fillRect(gx - 4, gy - 0.6, 8, 1.2); ctx.fillRect(gx - 0.6, gy - 4, 1.2, 8); }
+  ctx.strokeStyle = '#8ea7bf'; ctx.lineWidth = 2; ctx.strokeRect(w.x, w.y, w.b, w.h);
+}
+function zeichneDorfHaus(w) {
+  const front = Math.min(70, w.h * 0.45), dachH = w.h - front;
+  ctx.fillStyle = 'rgba(40,60,90,0.25)'; ctx.fillRect(w.x + 8, w.y + w.h - 4, w.b, 12);   // Schatten
+  // Dach (von oben gesehen) mit Schnee und First
+  ctx.fillStyle = '#6b3a2a'; ctx.fillRect(w.x - 6, w.y - 4, w.b + 12, dachH + 8);
+  ctx.fillStyle = '#f7fbff'; ctx.fillRect(w.x - 4, w.y - 2, w.b + 8, dachH + 2);
+  ctx.fillStyle = '#dfeaf4'; ctx.fillRect(w.x - 4, w.y + dachH * 0.5, w.b + 8, dachH * 0.5);   // Schattenseite
+  ctx.strokeStyle = '#c3d3e2'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(w.x - 4, w.y + dachH * 0.5); ctx.lineTo(w.x + w.b + 4, w.y + dachH * 0.5); ctx.stroke();
+  ctx.fillStyle = 'rgba(255,255,255,0.95)'; for (let k = 0; k < w.b + 8; k += 14) { ellipse(w.x - 4 + k, w.y + dachH, 8, 5); ctx.fill(); }   // Schneekante
+  // Schornstein mit Rauch
+  const kx = w.x + w.b * 0.72, ky = w.y + dachH * 0.3;
+  ctx.fillStyle = '#7a4a3a'; ctx.fillRect(kx - 10, ky - 16, 20, 24); ctx.fillStyle = '#fff'; ctx.fillRect(kx - 12, ky - 19, 24, 5);
+  for (let i = 0; i < 4; i++) { const p = (zeit * 0.35 + i / 4) % 1; ctx.fillStyle = `rgba(220,225,235,${0.5 * (1 - p)})`; ellipse(kx + Math.sin(p * 5 + i) * 8 + p * 18, ky - 22 - p * 60, 6 + p * 12, 5 + p * 10); ctx.fill(); }
+  // Hauswand vorne mit Tür und leuchtenden Fenstern
+  ctx.fillStyle = w.haus; ctx.fillRect(w.x, w.y + dachH, w.b, front);
+  ctx.strokeStyle = 'rgba(0,0,0,0.15)'; ctx.lineWidth = 1; ctx.beginPath(); for (let yy = w.y + dachH + 10; yy < w.y + w.h; yy += 10) { ctx.moveTo(w.x, yy); ctx.lineTo(w.x + w.b, yy); } ctx.stroke();   // Holzbretter
+  const tuer = w.x + w.b / 2;
+  ctx.fillStyle = '#4a2c1a'; ctx.fillRect(tuer - 12, w.y + w.h - 38, 24, 38); ctx.fillStyle = '#ffd166'; ellipse(tuer + 7, w.y + w.h - 18, 2, 2); ctx.fill();
+  ctx.fillStyle = '#2e6b3a'; ellipse(tuer, w.y + w.h - 46, 9, 9); ctx.fill(); ctx.fillStyle = '#e8322a'; ellipse(tuer, w.y + w.h - 38, 3, 2); ctx.fill();   // Kranz
+  const flacker = 0.85 + Math.sin(zeit * 3 + w.x) * 0.08;
+  for (const fx of [w.x + w.b * 0.22, w.x + w.b * 0.78]) {
+    const fy = w.y + dachH + front * 0.25;
+    ctx.fillStyle = `rgba(255,210,110,${0.25 * flacker})`; ellipse(fx, fy + 10, 26, 18); ctx.fill();   // Lichtschein
+    ctx.fillStyle = `rgba(255,214,120,${flacker})`; ctx.fillRect(fx - 11, fy, 22, 20);
+    ctx.strokeStyle = '#4a2c1a'; ctx.lineWidth = 2.5; ctx.strokeRect(fx - 11, fy, 22, 20); ctx.beginPath(); ctx.moveTo(fx, fy); ctx.lineTo(fx, fy + 20); ctx.moveTo(fx - 11, fy + 10); ctx.lineTo(fx + 11, fy + 10); ctx.stroke();
+    ctx.fillStyle = '#fff'; ctx.fillRect(fx - 13, fy - 3, 26, 4);   // Schnee auf dem Fensterbrett
+  }
+  ctx.strokeStyle = '#3a2418'; ctx.lineWidth = 2; ctx.strokeRect(w.x, w.y + dachH, w.b, front);
+}
+
 // ----- 🌾 v71: Requisiten (Sachen, die auf der Karte herumstehen) -----
 function zeichneRequisit(d) {
   const { x, y } = d, g = d.g || 1;
   ctx.save(); ctx.translate(x, y); ctx.scale(g, g);
-  ctx.fillStyle = 'rgba(0,0,0,0.2)'; ellipse(0, 4, d.art === 'obstbaum' ? 46 : 22, d.art === 'obstbaum' ? 14 : 7); ctx.fill();   // Schatten
+  if (d.art !== 'lampe') { ctx.fillStyle = 'rgba(0,0,0,0.2)'; ellipse(0, 4, d.art === 'obstbaum' || d.art === 'weihnachtsbaum' ? 46 : 22, d.art === 'obstbaum' ? 14 : 7); ctx.fill(); }   // Schatten
   switch (d.art) {
     case 'heuballen':
       ctx.fillStyle = '#c99a32'; ctx.fillRect(-26, -34, 34, 36);
@@ -7363,6 +7450,43 @@ function zeichneRequisit(d) {
       ctx.fillStyle = '#2f7d2a'; for (const [bx, by, br] of [[0, -78, 34], [-24, -62, 24], [24, -62, 24], [0, -100, 22]]) { ellipse(bx, by, br, br * 0.9); ctx.fill(); }
       ctx.fillStyle = '#47a33c'; for (const [bx, by, br] of [[-8, -86, 16], [16, -72, 12], [-22, -66, 10]]) { ellipse(bx, by, br, br * 0.85); ctx.fill(); }
       ctx.fillStyle = '#e8322a'; for (let k = 0; k < 7; k++) { ellipse(-22 + fester(x, k) * 44, -100 + fester(k, y) * 52, 4, 4); ctx.fill(); }
+      break;
+    }
+    case 'schneemann': {   // ⛄
+      for (const [by, br] of [[-12, 16], [-36, 12], [-55, 9]]) { ctx.fillStyle = '#c9d8e6'; ellipse(1.5, by + 1.5, br, br); ctx.fill(); ctx.fillStyle = '#ffffff'; ellipse(0, by, br, br); ctx.fill(); }
+      ctx.fillStyle = '#222'; ellipse(-3.5, -58, 1.6, 1.6); ctx.fill(); ellipse(3.5, -58, 1.6, 1.6); ctx.fill(); for (const k of [-34, -40]) { ellipse(0, k, 1.8, 1.8); ctx.fill(); }
+      ctx.fillStyle = '#f08a24'; ctx.beginPath(); ctx.moveTo(0, -54); ctx.lineTo(12, -52); ctx.lineTo(0, -51); ctx.fill();   // Karottennase
+      ctx.fillStyle = '#d63a3a'; ctx.fillRect(-11, -48, 22, 5); ctx.fillRect(5, -46, 5, 12);   // Schal
+      ctx.fillStyle = '#222'; ctx.fillRect(-9, -72, 18, 10); ctx.fillRect(-12, -63, 24, 3);   // Hut
+      ctx.strokeStyle = '#6b4626'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(-12, -38); ctx.lineTo(-26, -48); ctx.moveTo(12, -38); ctx.lineTo(25, -46); ctx.stroke();
+      break;
+    }
+    case 'schlitten':
+      ctx.strokeStyle = '#8a8f99'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(-26, -2); ctx.lineTo(22, -2); ctx.arc(22, -9, 7, Math.PI / 2, -Math.PI / 2, true); ctx.stroke();
+      ctx.fillStyle = '#b5442e'; ctx.fillRect(-24, -16, 40, 8); ctx.fillStyle = '#8a2f1f'; for (const sx of [-18, 8]) ctx.fillRect(sx, -9, 4, 8);
+      ctx.strokeStyle = '#d9a441'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(-20, -12); ctx.lineTo(12, -12); ctx.stroke();
+      break;
+    case 'holzstapel':
+      ctx.fillStyle = '#5d3a1e'; ctx.fillRect(-28, -32, 56, 34);
+      for (let r2 = 0; r2 < 3; r2++) for (let k = 0; k < 5 - (r2 % 2); k++) { const hx = -22 + k * 11 + (r2 % 2) * 5.5, hy = -6 - r2 * 11; ctx.fillStyle = '#c9925a'; ellipse(hx, hy, 5.5, 5.5); ctx.fill(); ctx.strokeStyle = '#8a5a2b'; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(hx, hy, 2.5, 0, 7); ctx.stroke(); }
+      ctx.fillStyle = '#fff'; ctx.fillRect(-29, -36, 58, 5);   // Schnee drauf
+      break;
+    case 'lampe': {   // 🏮 Straßenlaterne mit Lichtschein
+      const f = 0.85 + Math.sin(zeit * 4 + x) * 0.06;
+      ctx.fillStyle = `rgba(255,214,120,${0.18 * f})`; ellipse(0, 0, 46, 18); ctx.fill();
+      ctx.fillStyle = '#2b2f3a'; ctx.fillRect(-2.5, -70, 5, 72); ctx.fillRect(-7, -2, 14, 4);
+      ctx.fillStyle = `rgba(255,214,120,${0.3 * f})`; ellipse(0, -76, 22, 22); ctx.fill();
+      ctx.fillStyle = '#2b2f3a'; ctx.fillRect(-8, -86, 16, 3); ctx.fillRect(-6, -68, 12, 3);
+      ctx.fillStyle = `rgba(255,224,140,${f})`; ctx.fillRect(-6, -83, 12, 15);
+      ctx.fillStyle = '#fff'; ctx.fillRect(-9, -90, 18, 4);
+      break;
+    }
+    case 'weihnachtsbaum': {   // 🎄 mit blinkenden Lichtern und Stern
+      ctx.fillStyle = '#5d3a1e'; ctx.fillRect(-6, -14, 12, 16);
+      for (const [ty, tb, th] of [[-14, 46, 40], [-40, 38, 36], [-64, 28, 32]]) { ctx.fillStyle = '#1f5d3a'; dreieck(-tb, ty, tb, ty, 0, ty - th); ctx.fillStyle = '#fff'; ctx.fillRect(-tb + 4, ty - 4, tb * 2 - 8, 3); }
+      const farben = ['#ff4d4d', '#ffd166', '#4dabf7', '#ff9ecf'];
+      for (let k = 0; k < 12; k++) { const an = Math.sin(zeit * 4 + k * 1.7) > 0; ctx.fillStyle = an ? farben[k % 4] : 'rgba(0,0,0,0.25)'; ellipse(-30 + fester(k, 3) * 60 * (1 - (k % 3) * 0.28), -20 - (k % 3) * 24 - fester(3, k) * 10, 3, 3); ctx.fill(); }
+      ctx.fillStyle = '#ffd23f'; text('★', 0, -98, 24, '#ffd23f', 'center', false);
       break;
     }
     case 'huhn': {
@@ -9089,6 +9213,33 @@ function d3WeltBauen() {
     const im = new T.InstancedMesh(new T.IcosahedronGeometry(0.42, 0), hell, buckel.length), hilf = new T.Object3D();
     buckel.forEach(([x, y, z, r], k) => { hilf.position.set(x, y + r * 0.15, z); hilf.scale.setScalar(0.8 + r * 0.5); hilf.rotation.set(r * 3, r * 5, 0); hilf.updateMatrix(); im.setMatrixAt(k, hilf.matrix); });
     G.add(im);
+  } else if (KARTE.waende && KARTE.wandStil === 'schnee') {   // ❄️ v74: Schneewälle mit Eiszapfen + Häuser mit Schneedach und leuchtenden Fenstern
+    const schnee = d3Mat('#e8f0f8'), eis = new T.MeshLambertMaterial({ color: '#bfe6ff', transparent: true, opacity: 0.85 }), zapfen = [], buckel = [];
+    const licht = new T.MeshBasicMaterial({ color: '#ffd678' }), dachMat = d3Mat('#f7fbff'), holz = d3Mat('#4a2c1a');
+    for (const w of KARTE.waende) {
+      const b = w.b * METER, t = w.h * METER, x = (w.x + w.b / 2) * METER, z = (w.y + w.h / 2) * METER;
+      if (w.haus) {
+        const hg = new T.Group(); hg.position.set(x, 0, z); G.add(hg);
+        d3Teil(hg, new T.BoxGeometry(b, 2.8, t), d3Mat(w.haus), 0, 1.4, 0);
+        const quer = b >= t, dg = new T.Group(); hg.add(dg); if (quer) dg.rotation.y = Math.PI / 2;   // (Der First läuft immer an der langen Seite entlang)
+        dach(dg, (quer ? t : b) + 0.4, (quer ? b : t) + 0.4, 1.6, 2.8, dachMat);
+        d3Teil(hg, new T.BoxGeometry(0.45, 1.2, 0.45), d3Mat('#7a4a3a'), b * 0.25, 4.0, -t * 0.1);   // Schornstein
+        for (const sz of [-1, 1]) for (const sx of [-0.3, 0.3]) d3Teil(hg, new T.BoxGeometry(0.55, 0.5, 0.04), licht, sx * b, 1.7, sz * (t / 2 + 0.02));   // Fenster (leuchten)
+        d3Teil(hg, new T.BoxGeometry(0.7, 1.3, 0.05), holz, 0, 0.65, t / 2 + 0.03);   // Tür
+      } else {
+        d3Teil(G, new T.BoxGeometry(b, 2.1, t), schnee, x, 1.05, z);
+        const lang = Math.max(b, t);
+        for (let k = 0.2; k < lang - 0.1; k += 0.45) {
+          buckel.push(b >= t ? [w.x * METER + k, 2.1, z] : [x, 2.1, w.y * METER + k]);
+          if (fester(w.x + k, w.y) < 0.6) for (const sd of [-1, 1]) zapfen.push(b >= t ? [w.x * METER + k, 1.85, z + sd * (t / 2 + 0.03), fester(k, sd)] : [x + sd * (b / 2 + 0.03), 1.85, w.y * METER + k, fester(sd, k)]);
+        }
+      }
+    }
+    const hilf = new T.Object3D();
+    const bm = new T.InstancedMesh(new T.SphereGeometry(0.35, 8, 6), schnee, buckel.length);
+    buckel.forEach(([x, y, z], k) => { hilf.position.set(x, y, z); hilf.scale.set(1, 0.55, 1); hilf.rotation.set(0, 0, 0); hilf.updateMatrix(); bm.setMatrixAt(k, hilf.matrix); }); G.add(bm);
+    const zm = new T.InstancedMesh(new T.ConeGeometry(0.05, 0.4, 5), eis, zapfen.length);
+    zapfen.forEach(([x, y, z, r], k) => { hilf.position.set(x, y - r * 0.1, z); hilf.scale.set(1, 0.6 + r, 1); hilf.rotation.set(Math.PI, 0, 0); hilf.updateMatrix(); zm.setMatrixAt(k, hilf.matrix); }); G.add(zm);
   } else if (KARTE.waende && KARTE.wandStil === 'glas') {   // 🌊 Glasröhren mit Wasser und Fischen drin
     const glas = new T.MeshLambertMaterial({ color: '#3ba3ff', emissive: '#0a3050', transparent: true, opacity: 0.45, depthWrite: false });
     const metall = d3Mat('#3f5468'), leucht = new T.MeshBasicMaterial({ color: '#7dd8ff' });
@@ -9253,6 +9404,31 @@ function d3Requisit(G, d, x, z) {   // 🌾 v71: Heuballen, Kürbisse, Hühner �
       d3Teil(t, new T.SphereGeometry(1.0, 12, 9), d3Mat('#2f7d2a'), 0, 2.1, 0);
       for (let k = 0; k < 6; k++) { const w = k * 1.05; d3Teil(t, new T.SphereGeometry(0.09, 6, 5), d3Mat('#e8322a'), Math.cos(w) * 0.85, 1.9 + Math.sin(k * 2.3) * 0.35, Math.sin(w) * 0.85); }
       break;
+    case 'schneemann':
+      for (const [y, r] of [[0.4, 0.42], [1.0, 0.3], [1.45, 0.22]]) d3Teil(t, new T.SphereGeometry(r, 12, 9), d3Mat('#ffffff'), 0, y, 0);
+      d3Teil(t, new T.ConeGeometry(0.05, 0.3, 6), d3Mat('#f08a24'), 0, 1.45, 0.3).rotation.x = Math.PI / 2;
+      d3Teil(t, new T.CylinderGeometry(0.17, 0.17, 0.25, 10), d3Mat('#222222'), 0, 1.72, 0); d3Teil(t, new T.CylinderGeometry(0.26, 0.26, 0.04, 10), d3Mat('#222222'), 0, 1.6, 0);
+      d3Teil(t, new T.TorusGeometry(0.24, 0.06, 6, 12), d3Mat('#d63a3a'), 0, 1.22, 0).rotation.x = Math.PI / 2;
+      break;
+    case 'schlitten':
+      d3Teil(t, new T.BoxGeometry(0.5, 0.08, 1.1), d3Mat('#b5442e'), 0, 0.3, 0);
+      for (const sx of [-0.22, 0.22]) { d3Teil(t, new T.BoxGeometry(0.04, 0.04, 1.3), d3Mat('#8a8f99'), sx, 0.04, 0); d3Teil(t, new T.BoxGeometry(0.06, 0.25, 0.06), d3Mat('#8a2f1f'), sx, 0.16, 0.3); d3Teil(t, new T.BoxGeometry(0.06, 0.25, 0.06), d3Mat('#8a2f1f'), sx, 0.16, -0.3); }
+      break;
+    case 'holzstapel':
+      for (let r = 0; r < 3; r++) for (let k = 0; k < 4 - (r % 2); k++) d3Teil(t, new T.CylinderGeometry(0.13, 0.13, 1.0, 8), d3Mat('#a8743e'), -0.4 + k * 0.27 + (r % 2) * 0.13, 0.13 + r * 0.24, 0).rotation.x = Math.PI / 2;
+      d3Teil(t, new T.BoxGeometry(1.15, 0.08, 1.05), d3Mat('#ffffff'), 0, 0.82, 0);
+      break;
+    case 'lampe':
+      d3Teil(t, new T.CylinderGeometry(0.05, 0.07, 2.4, 6), d3Mat('#2b2f3a'), 0, 1.2, 0);
+      d3Teil(t, new T.BoxGeometry(0.3, 0.4, 0.3), new T.MeshBasicMaterial({ color: '#ffe08c' }), 0, 2.55, 0);
+      d3Teil(t, new T.ConeGeometry(0.25, 0.2, 4), d3Mat('#ffffff'), 0, 2.85, 0);
+      break;
+    case 'weihnachtsbaum':
+      d3Teil(t, new T.CylinderGeometry(0.12, 0.16, 0.6), d3Mat('#5d3a1e'), 0, 0.3, 0);
+      [[1.1, 1.5, 1.1], [0.85, 1.3, 1.9], [0.55, 1.0, 2.6]].forEach(([r, h, y]) => d3Teil(t, new T.ConeGeometry(r, h, 9), d3Mat('#1f5d3a'), 0, y, 0));
+      for (let k = 0; k < 14; k++) { const w = k * 2.4, hh = 0.9 + (k % 5) * 0.4, rr = 1.0 - (hh - 0.9) * 0.4; d3Teil(t, new T.SphereGeometry(0.07, 6, 5), new T.MeshBasicMaterial({ color: ['#ff4d4d', '#ffd166', '#4dabf7', '#ff9ecf'][k % 4] }), Math.cos(w) * rr, hh, Math.sin(w) * rr); }
+      d3Teil(t, new T.OctahedronGeometry(0.2), new T.MeshBasicMaterial({ color: '#ffd23f' }), 0, 3.25, 0);
+      break;
     case 'huhn':
       d3Teil(t, new T.SphereGeometry(0.18, 8, 6), d3Mat('#f4f1ea'), 0, 0.22, 0).scale.set(1, 0.85, 1.25);
       d3Teil(t, new T.SphereGeometry(0.1, 8, 6), d3Mat('#f4f1ea'), 0, 0.42, 0.18);
@@ -9305,6 +9481,26 @@ function d3Ort(o) {
       const leiter = d3Teil(g, new T.BoxGeometry(0.5, 0.06, 2.0), d3Mat('#8a5a2b'), -0.7, 0.6, 2.1); leiter.rotation.x = -0.6;
       for (let k = 0; k < 5; k++) d3Teil(g, new T.SphereGeometry(0.11, 8, 6), d3Mat('#f2e9d8'), 1.0 + k * 0.25, 0.12, 2.6).scale.y = 1.3;   // Eier
       hoehe = 4.2; break;
+    }
+    case 'holzhuette': {   // 🪵 v74
+      d3Teil(g, new T.BoxGeometry(4, 2.4, 3), d3Mat('#7a4a26'), 0, 1.2, 0);
+      for (let k = 0; k < 6; k++) for (const sx of [-1, 1]) d3Teil(g, new T.CylinderGeometry(0.17, 0.17, 0.12, 8), d3Mat('#c9925a'), sx * 2.03, 0.2 + k * 0.4, 1.0).rotation.z = Math.PI / 2;   // Stamm-Enden
+      dach(g, 4.6, 3.4, 1.5, 2.4, d3Mat('#ffffff'));
+      d3Teil(g, new T.BoxGeometry(0.45, 1.2, 0.45), d3Mat('#7a4a3a'), 1.1, 3.6, -0.3);
+      d3Teil(g, new T.BoxGeometry(0.9, 1.5, 0.06), d3Mat('#3a2412'), 0, 0.75, 1.52);
+      d3Teil(g, new T.BoxGeometry(0.8, 0.6, 0.06), new T.MeshBasicMaterial({ color: '#ffd66e' }), 1.3, 1.5, 1.52);
+      d3Teil(g, new T.CylinderGeometry(0.35, 0.4, 0.5, 10), d3Mat('#8a5a2e'), -1.5, 0.25, 2.4);   // Hackklotz
+      hoehe = 4.3; break;
+    }
+    case 'marktstand': {   // 🎄 v74
+      d3Teil(g, new T.BoxGeometry(4, 0.12, 2.4), d3Mat('#5d2a1e'), 0, 2.4, 0);
+      for (const sx of [-1.9, 1.9]) for (const sz of [-1.1, 1.1]) d3Teil(g, new T.BoxGeometry(0.15, 2.4, 0.15), d3Mat('#8a3a2a'), sx, 1.2, sz);
+      d3Teil(g, new T.BoxGeometry(4, 2.4, 0.1), d3Mat('#8a3a2a'), 0, 1.2, -1.15);
+      d3Teil(g, new T.BoxGeometry(4.2, 1.0, 0.5), d3Mat('#c9925a'), 0, 0.5, 1.1);   // Theke
+      dach(g, 4.6, 2.8, 1.2, 2.45, d3Mat('#ffffff'));
+      for (let k = 0; k < 9; k++) d3Teil(g, new T.SphereGeometry(0.07, 6, 5), new T.MeshBasicMaterial({ color: ['#ff4d4d', '#ffd166', '#4dabf7', '#7be08a'][k % 4] }), -2 + k * 0.5, 2.3, 1.25);
+      for (let k = 0; k < 4; k++) d3Teil(g, new T.CylinderGeometry(0.08, 0.07, 0.15, 8), d3Mat('#e8e2d4'), -1.2 + k * 0.8, 1.08, 1.1);
+      hoehe = 4; break;
     }
     case 'obstgarten': {   // 🍎 v71
       for (const [bx, bz, r] of [[-1.8, 0.4, 1.1], [1.6, 0, 1.2], [0, -1.3, 1.0]]) {
