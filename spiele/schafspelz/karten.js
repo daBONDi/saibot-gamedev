@@ -34,6 +34,7 @@
 // "wandStil: 'burg'" = Steinmauern mit Zinnen, 'glas' = Glasröhren mit Wasser und Fischen (sonst Raumschiff-Wände).
 // "boeden" = andersfarbige Bodenstücke (Rasen im Burghof usw.): { x, y, b, h, f }.
 // "wandStil: 'hecke'" = grüne Hecken (draußen). "wege" = Sandwege als Linien [[x, y], [x, y], ...] (nur zum Anschauen).
+// "wandStil: 'raumschiff'" = Raumschiff-Wände mit Platten, Rohren, Warnstreifen und Blinklichtern.
 // "wandStil: 'insel'" = Felswände; eine Wand mit "wasser: true" ist ein Fluss/Tümpel (man kann drüber gucken, aber nicht durch); Lücken im Fluss werden Holzbrücken.
 // "wandStil: 'schnee'" = Schneewälle mit Eiszapfen; eine Wand mit "haus: Farbe" wird ein Haus mit verschneitem Dach.
 // "requisiten" = Sachen, die herumstehen: [Art, Anzahl, x0, y0, x1, y1] (heuballen, kuerbis, milchkanne, schubkarre, obstbaum, huhn, heuhaufen, schneemann, schlitten, holzstapel, lampe, weihnachtsbaum).
@@ -207,30 +208,46 @@ const KARTEN = [
     ],
   },
   {
+    // 🚀 v76: Ein großes Raumschiff mit 9 Räumen! Dicke Wände mit Schiebetüren, jeder Raum hat seinen eigenen Boden.
     name: 'Spaceship Mäh', miniFarbe: '#e3e8f0', himmel: ['#05060f', '#1b2350'], emoji: '🚀', rauswurf: 'schleuse',
-    boden: '#5b6474', weg: '#3a4150', platz: '#7c8798', rand: 'all', deko: 'raumschiff', weltall: true,
-    treffpunkt: { x: 900, y: 660 },
-    laterne: { x: 1560, y: 660 },
-    gatter: { x: 240, y: 660 },
+    boden: '#5b6474', weg: '#3a4150', platz: '#7c8798', rand: 'all', deko: 'raumschiff', weltall: true, wandStil: 'raumschiff',
+    breite: 2700, hoehe: 2000,
+    treffpunkt: { x: 1350, y: 1000 },
+    laterne: { x: 1620, y: 850 },
+    gatter: { x: 2560, y: 1000 },
+    boeden: [   // Jeder Raum hat seinen eigenen Boden
+      { x: 40, y: 40, b: 800, h: 560, f: '#6b6458' },     // Kantine
+      { x: 930, y: 40, b: 840, h: 560, f: '#4f5a6e' },    // Reaktor
+      { x: 1860, y: 40, b: 800, h: 560, f: '#4d6470' },   // Wassertank
+      { x: 40, y: 690, b: 800, h: 620, f: '#5e5a50' },    // Frachtraum
+      { x: 930, y: 690, b: 840, h: 620, f: '#636d80' },   // Brücke (Mitte)
+      { x: 1860, y: 690, b: 800, h: 620, f: '#4f6670' },  // Lebenserhaltung
+      { x: 40, y: 1400, b: 800, h: 560, f: '#4f6650' },   // Weltraumgarten
+      { x: 930, y: 1400, b: 840, h: 560, f: '#3f4660' },  // Sternwarte
+      { x: 1860, y: 1400, b: 800, h: 560, f: '#5a5470' },  // Cockpit
+    ],
+    requisiten: [
+      ['konsole', 3, 960, 720, 1740, 1280], ['putzroboter', 2, 960, 720, 1740, 1280], ['raumanzug', 3, 60, 720, 810, 1280],
+      ['gasflaschen', 2, 1890, 720, 2640, 1280], ['konsole', 2, 1890, 1420, 2640, 1940], ['konsole', 2, 960, 60, 1740, 580],
+      ['putzroboter', 1, 60, 60, 810, 580], ['gasflaschen', 2, 1890, 60, 2640, 580], ['raumanzug', 2, 960, 1420, 1740, 1940],
+      ['putzroboter', 1, 60, 1420, 810, 1940], ['konsole', 1, 60, 720, 810, 1280],
+    ],
     // Lüftungsschächte: alle direkt an den Wänden (wand: 'oben' = die Wand ist darüber, 'unten' = die Wand ist darunter)
     gruben: [
-      { x: 120, y: 442, wand: 'unten' }, { x: 760, y: 442, wand: 'unten' }, { x: 1680, y: 442, wand: 'unten' },   // obere Räume
-      { x: 620, y: 258, wand: 'oben' },                                                                           // Seitengang oben
-      { x: 600, y: 588, wand: 'oben' }, { x: 1200, y: 588, wand: 'oben' },                                       // Hauptgang
-      { x: 130, y: 908, wand: 'oben' }, { x: 1000, y: 908, wand: 'oben' }, { x: 1680, y: 908, wand: 'oben' },     // untere Räume
-      { x: 1180, y: 1028, wand: 'oben' },                                                                         // Seitengang unten
+      { x: 150, y: 572, wand: 'unten' }, { x: 1080, y: 572, wand: 'unten' }, { x: 2520, y: 572, wand: 'unten' },
+      { x: 650, y: 718, wand: 'oben' }, { x: 1640, y: 718, wand: 'oben' }, { x: 2060, y: 718, wand: 'oben' },
+      { x: 150, y: 1282, wand: 'unten' }, { x: 1100, y: 1282, wand: 'unten' }, { x: 2520, y: 1282, wand: 'unten' },
+      { x: 680, y: 1428, wand: 'oben' }, { x: 1620, y: 1428, wand: 'oben' }, { x: 2060, y: 1428, wand: 'oben' },
     ],
-    // 🧱 Oben 3 Räume, unten 3 Räume, in der Mitte der Hauptgang mit der Glocke.
-    // Jeder Raum hat eine Tür zum Hauptgang und kleine Seitengänge zum Nachbarraum.
+    // 🧱 3 × 3 Räume. Dicke Wände (90) mit Türen; in der Brücke (Mitte) ist die Glocke.
     waende: [
-      // Wand zwischen den oberen Räumen und dem Hauptgang (Türen bei x 250–390, 830–970, 1410–1550)
-      { x: 0, y: 470, b: 250, h: 90 }, { x: 390, y: 470, b: 440, h: 90 }, { x: 970, y: 470, b: 440, h: 90 }, { x: 1550, y: 470, b: 250, h: 90 },
-      // Wand zwischen dem Hauptgang und den unteren Räumen
-      { x: 0, y: 760, b: 250, h: 120 }, { x: 390, y: 760, b: 440, h: 120 }, { x: 970, y: 760, b: 440, h: 120 }, { x: 1550, y: 760, b: 250, h: 120 },
-      // Dicke Wände zwischen den oberen Räumen (mit Seitengang bei y 230–350)
-      { x: 540, y: 0, b: 160, h: 230 }, { x: 540, y: 350, b: 160, h: 120 }, { x: 1100, y: 0, b: 160, h: 230 }, { x: 1100, y: 350, b: 160, h: 120 },
-      // Dicke Wände zwischen den unteren Räumen (mit Seitengang bei y 1000–1120)
-      { x: 540, y: 880, b: 160, h: 120 }, { x: 540, y: 1120, b: 160, h: 180 }, { x: 1100, y: 880, b: 160, h: 120 }, { x: 1100, y: 1120, b: 160, h: 180 },
+      ...mauerMitToren(true, 840, 90, 0, 2000, [[230, 400], [920, 1090], [1600, 1770]]),
+      ...mauerMitToren(true, 1770, 90, 0, 2000, [[230, 400], [920, 1090], [1600, 1770]]),
+      ...mauerMitToren(false, 600, 90, 0, 840, [[330, 500]]), ...mauerMitToren(false, 600, 90, 930, 1770, [[1265, 1435]]), ...mauerMitToren(false, 600, 90, 1860, 2700, [[2200, 2370]]),
+      ...mauerMitToren(false, 1310, 90, 0, 840, [[330, 500]]), ...mauerMitToren(false, 1310, 90, 930, 1770, [[1265, 1435]]), ...mauerMitToren(false, 1310, 90, 1860, 2700, [[2200, 2370]]),
+      // Kleine Trennwände in den Räumen (damit es nicht so offen ist)
+      { x: 300, y: 860, b: 300, h: 60 }, { x: 2160, y: 860, b: 60, h: 260 }, { x: 1100, y: 1560, b: 60, h: 220 }, { x: 1540, y: 1560, b: 60, h: 220 },
+      { x: 2000, y: 200, b: 60, h: 220 }, { x: 600, y: 160, b: 60, h: 200 },
     ],
     woerter: [
       ['Die Herde ist durchs offene Gatter weggelaufen!', 'Die Herde ist durch die offene Luftschleuse ins All geflogen!'],
@@ -244,12 +261,14 @@ const KARTEN = [
       ['PLUMPS!', 'KLONK!'],
     ],
     orte: [
-      { name: 'Kantine',         bei: 'in der Kantine',       x: 320,  y: 300,  aufgabe: 'Essen aufwärmen',      labelY: -215, spiel: 'mikrowelle',    bild: 'kantine' },
-      { name: 'Reaktor',         bei: 'beim Reaktor',         x: 900,  y: 300,  aufgabe: 'Reaktor starten',    labelY: -255, spiel: 'simon', bild: 'reaktor', beweis: true },
-      { name: 'Wassertank',      bei: 'beim Wassertank',      x: 1480, y: 320,  aufgabe: 'Rohre verbinden',      labelY: -225, spiel: 'rohre',  bild: 'tank' },
-      { name: 'Frachtraum',      bei: 'im Frachtraum',        x: 320,  y: 1080, aufgabe: 'Fracht sortieren',       labelY: -215, spiel: 'sortieren',  bild: 'fracht' },
-      { name: 'Weltraumgarten',  bei: 'im Weltraumgarten',    x: 900,  y: 1110, aufgabe: 'Blumen gießen',        labelY: -205, spiel: 'blumen', bild: 'kuppel' },
-      { name: 'Cockpit',         bei: 'im Cockpit',           x: 1480, y: 1080, aufgabe: 'Kabel verbinden', labelY: -215, spiel: 'kabel',  bild: 'cockpit' },
+      { name: 'Kantine',         bei: 'in der Kantine',       x: 380,  y: 420,  aufgabe: 'Essen aufwärmen',      labelY: -215, spiel: 'mikrowelle',    bild: 'kantine' },
+      { name: 'Reaktor',         bei: 'beim Reaktor',         x: 1350, y: 380,  aufgabe: 'Reaktor starten',    labelY: -255, spiel: 'simon', bild: 'reaktor', beweis: true },
+      { name: 'Wassertank',      bei: 'beim Wassertank',      x: 2330, y: 420,  aufgabe: 'Rohre verbinden',      labelY: -225, spiel: 'rohre',  bild: 'tank' },
+      { name: 'Frachtraum',      bei: 'im Frachtraum',        x: 440,  y: 1160, aufgabe: 'Fracht sortieren',       labelY: -215, spiel: 'sortieren',  bild: 'fracht' },
+      { name: 'Lebenserhaltung', bei: 'bei der Lebenserhaltung', x: 2400, y: 1160, aufgabe: 'Sauerstoff pumpen', labelY: -215, spiel: 'sauerstoff', bild: 'sauerstoff' },
+      { name: 'Weltraumgarten',  bei: 'im Weltraumgarten',    x: 420,  y: 1800, aufgabe: 'Blumen gießen',        labelY: -205, spiel: 'blumen', bild: 'kuppel' },
+      { name: 'Sternwarte',      bei: 'in der Sternwarte',    x: 1350, y: 1820, aufgabe: 'Teleskop ausrichten', labelY: -250, spiel: 'drehen', bild: 'teleskop' },
+      { name: 'Cockpit',         bei: 'im Cockpit',           x: 2300, y: 1800, aufgabe: 'Kabel verbinden', labelY: -215, spiel: 'kabel',  bild: 'cockpit' },
     ],
   },
   {

@@ -828,7 +828,8 @@ function macheDeko() {
   if (KARTE.deko === 'raumschiff') {   // 🚀 Nieten im Metallboden und ein paar Kisten
     for (let x = 30; x < WELT_B; x += 60) for (let y = 30; y < WELT_H; y += 60) d.push({ art: 'punkt', x: x - 1, y: y - 1, f: '#8a93a3' });
     const kisten = [];
-    for (let v = 0; v < 3000 && kisten.length < 16; v++) {
+    const kistenZahl = Math.round(16 * (WELT_B * WELT_H) / (1800 * 1300));   // (Große Karten: mehr Kisten)
+    for (let v = 0; v < 6000 && kisten.length < kistenZahl; v++) {
       const p = { x: 120 + Math.random() * (WELT_B - 240), y: 160 + Math.random() * (WELT_H - 260) };
       const oben = { x: p.x, y: p.y - 30 };   // (Kisten sind hoch – nicht auf die Wege stellen)
       if (freierPlatz(p) && ORTE.every(o => abstandZurLinie(oben, GLOCKE, o) > 65) && kisten.every(b => dist(b, p) > 90)) kisten.push({ art: 'kiste', x: p.x, y: p.y, g: 0.8 + Math.random() * 0.4, f: zufall(['#e0a030', '#4a90d9', '#9b59b6', '#3fb37f']) });
@@ -6896,6 +6897,20 @@ function zeichneOrt(o) {
       ctx.fillStyle = '#f2e9d8'; for (let k = 0; k < 3; k++) { ellipse(x + 48 + k * 14, y - 30, 5, 6.5); ctx.fill(); }
       break;
     }
+    case 'teleskop': {   // 🔭 v76: Sternwarte mit großem Teleskop und Fenster ins All
+      ctx.fillStyle = 'rgba(0,0,0,0.25)'; ellipse(x, y - 30, 110, 16); ctx.fill();
+      ctx.fillStyle = '#0a0e24'; ctx.fillRect(x - 110, y - 230, 220, 90);   // großes Fenster
+      for (let k = 0; k < 18; k++) { const tw = 0.5 + Math.sin(zeit * 2 + k) * 0.5; ctx.fillStyle = `rgba(255,255,255,${0.4 + tw * 0.6})`; ctx.fillRect(x - 106 + fester(k, 1) * 212, y - 226 + fester(1, k) * 82, 2, 2); }
+      ctx.fillStyle = '#c87adf'; ellipse(x + 60, y - 200, 14, 14); ctx.fill(); ctx.strokeStyle = '#e8c0ff'; ctx.lineWidth = 2; ellipse(x + 60, y - 200, 24, 6); ctx.stroke();   // Ringplanet
+      ctx.strokeStyle = '#4a5262'; ctx.lineWidth = 8; ctx.strokeRect(x - 110, y - 230, 220, 90);
+      ctx.fillStyle = '#3a4252'; ctx.fillRect(x - 16, y - 90, 32, 60); ctx.fillRect(x - 40, y - 36, 80, 8);   // Ständer
+      ctx.save(); ctx.translate(x, y - 95); ctx.rotate(-0.55 + Math.sin(zeit * 0.4) * 0.12);
+      ctx.fillStyle = '#d8dee8'; ctx.fillRect(-30, -14, 110, 28); ctx.fillStyle = '#9aa4b5'; ctx.fillRect(78, -18, 14, 36);
+      ctx.fillStyle = '#2b3242'; ctx.fillRect(-48, -8, 20, 16); ctx.fillStyle = '#4dabf7'; ellipse(92, 0, 3, 15); ctx.fill();
+      ctx.restore();
+      ctx.fillStyle = '#2b3242'; ellipse(x, y - 95, 12, 12); ctx.fill();
+      break;
+    }
     case 'wrack': {   // 🏴‍☠️ v75: Gestrandetes Piratenschiff mit gebrochenem Mast und Kisten
       ctx.fillStyle = 'rgba(0,0,0,0.18)'; ellipse(x, y - 30, 130, 18); ctx.fill();
       ctx.save(); ctx.translate(x, y - 70); ctx.rotate(-0.12);
@@ -7341,6 +7356,7 @@ function zeichneWaende() {
   if (KARTE.wandStil === 'burg') { zeichneBurgMauern(); return; }   // 🏰
   if (KARTE.wandStil === 'hecke') { zeichneHecken(); return; }   // 🌿 v71
   if (KARTE.wandStil === 'schnee') { zeichneSchneeWaende(); return; }   // ❄️ v74
+  if (KARTE.wandStil === 'raumschiff') { for (const w of KARTE.waende) zeichneRaumschiffWand(w); return; }   // 🚀 v76
   if (KARTE.wandStil === 'insel') { for (const w of KARTE.waende) if (!w.wasser) zeichneFelswand(w); return; }   // 🪨 v75
   if (KARTE.wandStil === 'glas') { zeichneGlasRoehren(); return; }   // 🌊
   for (const w of KARTE.waende) {
@@ -7452,6 +7468,50 @@ function zeichneHecken() {
   }
 }
 const fester = (a, b) => { const v = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return v - Math.floor(v); };   // „Zufall“, der immer gleich bleibt
+
+// ----- 🚀 v76: Raumschiff-Wände mit Platten, Rohren, Warnstreifen und Blinklichtern -----
+function zeichneRaumschiffWand(w) {
+  ctx.fillStyle = 'rgba(0,0,0,0.3)'; ctx.fillRect(w.x + 6, w.y + w.h - 4, w.b, 12);   // Schatten
+  ctx.fillStyle = '#1e2330'; ctx.fillRect(w.x, w.y, w.b, w.h);
+  const oben = Math.max(4, w.h - 34);
+  ctx.fillStyle = '#3a4252'; ctx.fillRect(w.x + 4, w.y + 4, w.b - 8, oben);   // Deckplatte
+  ctx.strokeStyle = 'rgba(0,0,0,0.35)'; ctx.lineWidth = 1.5; ctx.beginPath();   // Plattenfugen
+  for (let k = 60; k < w.b - 8; k += 60) { ctx.moveTo(w.x + k, w.y + 4); ctx.lineTo(w.x + k, w.y + 4 + oben); }
+  for (let k = 60; k < oben; k += 60) { ctx.moveTo(w.x + 4, w.y + 4 + k); ctx.lineTo(w.x + w.b - 4, w.y + 4 + k); }
+  ctx.stroke();
+  ctx.fillStyle = '#5a6478';   // Nieten
+  for (let k = 12; k < w.b - 8; k += 30) { ctx.fillRect(w.x + k, w.y + 8, 3, 3); if (oben > 20) ctx.fillRect(w.x + k, w.y + oben - 2, 3, 3); }
+  const quer = w.b >= w.h;
+  if (quer && oben > 30) {   // Rohre oben drauf
+    ctx.fillStyle = '#6b7488'; ctx.fillRect(w.x + 4, w.y + oben / 2 - 4, w.b - 8, 7);
+    ctx.fillStyle = '#8a94a8'; ctx.fillRect(w.x + 4, w.y + oben / 2 - 4, w.b - 8, 2);
+    ctx.fillStyle = '#b5442e'; ctx.fillRect(w.x + 4, w.y + oben / 2 + 6, w.b - 8, 4);
+    ctx.fillStyle = '#4a5262'; for (let k = 40; k < w.b - 20; k += 90) ctx.fillRect(w.x + k, w.y + oben / 2 - 7, 8, 18);   // Rohrschellen
+  } else if (!quer && w.b > 30) {
+    ctx.fillStyle = '#6b7488'; ctx.fillRect(w.x + w.b / 2 - 4, w.y + 4, 7, w.h - 8);
+    ctx.fillStyle = '#8a94a8'; ctx.fillRect(w.x + w.b / 2 - 4, w.y + 4, 2, w.h - 8);
+    ctx.fillStyle = '#2e86c1'; ctx.fillRect(w.x + w.b / 2 + 6, w.y + 4, 4, w.h - 8);
+  }
+  // Vorderseite: Paneele, Warnstreifen an den Enden, Lichtleiste, Blinklichter
+  const vy = w.y + w.h - 28;
+  ctx.fillStyle = '#4a5262'; ctx.fillRect(w.x, vy, w.b, 28);
+  ctx.strokeStyle = '#323848'; ctx.lineWidth = 1.5; ctx.beginPath(); for (let k = 40; k < w.b; k += 40) { ctx.moveTo(w.x + k, vy + 2); ctx.lineTo(w.x + k, w.y + w.h - 2); } ctx.stroke();
+  for (const ende of [w.x, w.x + w.b - 18]) {
+    if (w.b < 60) break;
+    ctx.save(); ctx.beginPath(); ctx.rect(ende, vy, 18, 28); ctx.clip();
+    ctx.fillStyle = '#f1c40f'; ctx.fillRect(ende, vy, 18, 28); ctx.fillStyle = '#222';
+    for (let k = -28; k < 30; k += 10) { ctx.beginPath(); ctx.moveTo(ende + k, vy + 28); ctx.lineTo(ende + k + 5, vy + 28); ctx.lineTo(ende + k + 33, vy); ctx.lineTo(ende + k + 28, vy); ctx.fill(); }
+    ctx.restore();
+  }
+  ctx.fillStyle = `rgba(125,249,255,${0.55 + Math.sin(zeit * 2 + w.x * 0.01) * 0.25})`;
+  ctx.fillRect(w.x + 22, w.y + w.h - 14, Math.max(0, w.b - 44), 3);   // Lichtleiste
+  for (let k = 50; k < w.b - 40; k += 140) {   // Blinklichter (rot/grün) und kleine Bildschirme
+    const an = Math.sin(zeit * 3 + k + w.y) > 0.3;
+    ctx.fillStyle = an ? (fester(k, w.y) > 0.5 ? '#ff4d4d' : '#4ade80') : '#2a2f3a'; ellipse(w.x + k, vy + 7, 3, 3); ctx.fill();
+    if (fester(w.x, k) > 0.5) { ctx.fillStyle = '#0b1a2a'; ctx.fillRect(w.x + k + 10, vy + 3, 24, 9); ctx.fillStyle = '#4dd0e1'; for (let j = 0; j < 3; j++) ctx.fillRect(w.x + k + 12, vy + 5 + j * 2.5, 6 + ((zeit * 4 + j * 3 + k) % 14), 1.2); }
+  }
+  ctx.strokeStyle = '#11141c'; ctx.lineWidth = 2.5; ctx.strokeRect(w.x, w.y, w.b, w.h);
+}
 
 // ----- 🏝️ v75: Fluss mit Holzbrücken und Felswände (Schafsinsel) -----
 function wasserBruecken() {   // Lücken zwischen zwei Wasser-Stücken in derselben Reihe = Brücke
@@ -7591,7 +7651,7 @@ function zeichneDorfHaus(w) {
 function zeichneRequisit(d) {
   const { x, y } = d, g = d.g || 1;
   ctx.save(); ctx.translate(x, y); ctx.scale(g, g);
-  if (d.art !== 'lampe' && d.art !== 'krabbe') { ctx.fillStyle = 'rgba(0,0,0,0.2)'; ellipse(0, 4, d.art === 'obstbaum' || d.art === 'weihnachtsbaum' ? 46 : 22, d.art === 'obstbaum' ? 14 : 7); ctx.fill(); }   // Schatten
+  if (d.art !== 'lampe' && d.art !== 'krabbe' && d.art !== 'putzroboter') { ctx.fillStyle = 'rgba(0,0,0,0.2)'; ellipse(0, 4, d.art === 'obstbaum' || d.art === 'weihnachtsbaum' ? 46 : 22, d.art === 'obstbaum' ? 14 : 7); ctx.fill(); }   // Schatten
   switch (d.art) {
     case 'heuballen':
       ctx.fillStyle = '#c99a32'; ctx.fillRect(-26, -34, 34, 36);
@@ -7632,6 +7692,43 @@ function zeichneRequisit(d) {
       ctx.fillStyle = '#e8322a'; for (let k = 0; k < 7; k++) { ellipse(-22 + fester(x, k) * 44, -100 + fester(k, y) * 52, 4, 4); ctx.fill(); }
       break;
     }
+    case 'konsole': {   // 🖥️ Computer-Pult mit blinkenden Knöpfen
+      ctx.fillStyle = '#2b3242'; ctx.fillRect(-26, -30, 52, 30);
+      ctx.fillStyle = '#3a4252'; ctx.beginPath(); ctx.moveTo(-28, -30); ctx.lineTo(28, -30); ctx.lineTo(22, -52); ctx.lineTo(-22, -52); ctx.fill();
+      ctx.fillStyle = '#0b1a2a'; ctx.fillRect(-18, -50, 36, 16);
+      ctx.strokeStyle = '#4ade80'; ctx.lineWidth = 1.5; ctx.beginPath(); for (let k = 0; k <= 34; k += 2) { const yy = -42 + Math.sin(k * 0.5 + zeit * 5 + x) * 5; k ? ctx.lineTo(-17 + k, yy) : ctx.moveTo(-17, yy); } ctx.stroke();
+      for (let k = 0; k < 6; k++) { const an = Math.sin(zeit * 4 + k * 2.1 + x) > 0; ctx.fillStyle = an ? ['#ff4d4d', '#ffd166', '#4dabf7'][k % 3] : '#1a1e28'; ctx.fillRect(-20 + k * 7, -26, 5, 4); }
+      break;
+    }
+    case 'putzroboter': {   // 🤖 fährt im Kreis und putzt
+      const a = zeit * 0.6 + fester(x, y) * 6, px = Math.cos(a) * 40, py = Math.sin(a) * 20;
+      ctx.translate(px, py);
+      ctx.fillStyle = 'rgba(0,0,0,0.3)'; ellipse(0, 2, 16, 6); ctx.fill();
+      ctx.fillStyle = '#c9d2de'; ellipse(0, -6, 15, 9); ctx.fill(); ctx.fillStyle = '#8a94a8'; ctx.fillRect(-15, -6, 30, 5);
+      ctx.fillStyle = '#e8eef5'; ellipse(0, -9, 12, 6); ctx.fill();
+      ctx.fillStyle = Math.sin(zeit * 6) > 0 ? '#4ade80' : '#1a3a28'; ellipse(0, -10, 3, 2); ctx.fill();
+      ctx.fillStyle = '#222'; ellipse(-5, -10, 1.6, 1.6); ctx.fill(); ellipse(5, -10, 1.6, 1.6); ctx.fill();
+      ctx.fillStyle = 'rgba(180,230,255,0.3)'; ellipse(-Math.sin(a) * 20, Math.cos(a) * 8, 10, 4); ctx.fill();   // glänzender Boden
+      ctx.translate(-px, -py);
+      break;
+    }
+    case 'raumanzug': {   // 🧑‍🚀 Raumanzug am Ständer
+      ctx.fillStyle = '#4a5262'; ctx.fillRect(-18, -4, 36, 6); ctx.fillRect(-2, -70, 4, 66);
+      ctx.fillStyle = '#e8e8e8'; ctx.fillRect(-14, -58, 28, 34); ctx.fillRect(-12, -26, 10, 22); ctx.fillRect(2, -26, 10, 22);
+      ctx.fillRect(-22, -56, 9, 26); ctx.fillRect(13, -56, 9, 26);
+      ctx.fillStyle = '#f08a24'; ctx.fillRect(-14, -46, 28, 4);
+      ctx.fillStyle = '#e8e8e8'; ellipse(0, -70, 13, 13); ctx.fill(); ctx.fillStyle = '#2a4a7a'; ellipse(0, -70, 9, 8); ctx.fill();
+      ctx.fillStyle = 'rgba(255,255,255,0.6)'; ellipse(-3, -73, 3, 2); ctx.fill();
+      ctx.fillStyle = '#4dabf7'; ctx.fillRect(-6, -54, 6, 5); ctx.fillStyle = '#ff4d4d'; ctx.fillRect(2, -54, 5, 5);
+      break;
+    }
+    case 'gasflaschen':
+      for (const [gx, gf] of [[-14, '#2e86c1'], [0, '#27ae60'], [14, '#c0392b']]) {
+        ctx.fillStyle = gf; ctx.fillRect(gx - 6, -46, 12, 46); ellipse(gx, -46, 6, 4); ctx.fill();
+        ctx.fillStyle = '#9aa4b5'; ctx.fillRect(gx - 2, -54, 4, 7); ctx.fillStyle = 'rgba(255,255,255,0.3)'; ctx.fillRect(gx - 4, -42, 2, 38);
+      }
+      ctx.fillStyle = '#f1c40f'; ctx.fillRect(-21, -26, 42, 4);   // Sicherungsband
+      break;
     case 'sonnenschirm': {   // ⛱️ mit Handtuch
       ctx.fillStyle = fester(x, 1) > 0.5 ? '#4dabf7' : '#ff6b6b'; ctx.fillRect(4, -10, 34, 18); ctx.fillStyle = 'rgba(255,255,255,0.7)'; for (let k = 0; k < 3; k++) ctx.fillRect(8 + k * 10, -10, 4, 18);
       ctx.fillStyle = '#ddd'; ctx.fillRect(-1.5, -66, 3, 66);
@@ -9644,6 +9741,26 @@ function d3Requisit(G, d, x, z) {   // 🌾 v71: Heuballen, Kürbisse, Hühner �
       d3Teil(t, new T.SphereGeometry(1.0, 12, 9), d3Mat('#2f7d2a'), 0, 2.1, 0);
       for (let k = 0; k < 6; k++) { const w = k * 1.05; d3Teil(t, new T.SphereGeometry(0.09, 6, 5), d3Mat('#e8322a'), Math.cos(w) * 0.85, 1.9 + Math.sin(k * 2.3) * 0.35, Math.sin(w) * 0.85); }
       break;
+    case 'konsole':
+      d3Teil(t, new T.BoxGeometry(1.2, 0.8, 0.6), d3Mat('#2b3242'), 0, 0.4, 0);
+      d3Teil(t, new T.BoxGeometry(1.0, 0.5, 0.05), new T.MeshBasicMaterial({ color: '#1f6f4a' }), 0, 1.05, -0.15).rotation.x = -0.4;
+      for (let k = 0; k < 5; k++) d3Teil(t, new T.BoxGeometry(0.1, 0.04, 0.1), new T.MeshBasicMaterial({ color: ['#ff4d4d', '#ffd166', '#4dabf7'][k % 3] }), -0.4 + k * 0.2, 0.82, 0.15);
+      break;
+    case 'putzroboter':
+      d3Teil(t, new T.CylinderGeometry(0.35, 0.35, 0.15, 16), d3Mat('#c9d2de'), 0, 0.1, 0);
+      d3Teil(t, new T.SphereGeometry(0.07, 6, 5), new T.MeshBasicMaterial({ color: '#4ade80' }), 0, 0.2, 0.2);
+      break;
+    case 'raumanzug':
+      d3Teil(t, new T.BoxGeometry(0.6, 0.7, 0.35), d3Mat('#e8e8e8'), 0, 1.15, 0);
+      for (const sx of [-0.15, 0.15]) d3Teil(t, new T.BoxGeometry(0.22, 0.75, 0.25), d3Mat('#e8e8e8'), sx, 0.4, 0);
+      for (const sx of [-0.4, 0.4]) d3Teil(t, new T.BoxGeometry(0.18, 0.6, 0.2), d3Mat('#e8e8e8'), sx, 1.15, 0);
+      d3Teil(t, new T.SphereGeometry(0.28, 12, 9), d3Mat('#e8e8e8'), 0, 1.75, 0);
+      d3Teil(t, new T.SphereGeometry(0.2, 10, 8), new T.MeshBasicMaterial({ color: '#2a4a7a' }), 0, 1.75, 0.12);
+      d3Teil(t, new T.BoxGeometry(0.62, 0.08, 0.37), d3Mat('#f08a24'), 0, 1.3, 0);
+      break;
+    case 'gasflaschen':
+      for (const [gx, gf] of [[-0.3, '#2e86c1'], [0, '#27ae60'], [0.3, '#c0392b']]) d3Teil(t, new T.CylinderGeometry(0.13, 0.13, 1.2, 10), d3Mat(gf), gx, 0.6, 0);
+      break;
     case 'sonnenschirm':
       d3Teil(t, new T.CylinderGeometry(0.03, 0.03, 2.2), d3Mat('#dddddd'), 0, 1.1, 0);
       d3Teil(t, new T.ConeGeometry(1.1, 0.5, 8), d3Mat('#ff6b6b'), 0, 2.2, 0);
@@ -9742,6 +9859,16 @@ function d3Ort(o) {
       const leiter = d3Teil(g, new T.BoxGeometry(0.5, 0.06, 2.0), d3Mat('#8a5a2b'), -0.7, 0.6, 2.1); leiter.rotation.x = -0.6;
       for (let k = 0; k < 5; k++) d3Teil(g, new T.SphereGeometry(0.11, 8, 6), d3Mat('#f2e9d8'), 1.0 + k * 0.25, 0.12, 2.6).scale.y = 1.3;   // Eier
       hoehe = 4.2; break;
+    }
+    case 'teleskop': {   // 🔭 v76
+      d3Teil(g, new T.CylinderGeometry(0.3, 0.5, 1.6, 10), d3Mat('#3a4252'), 0, 0.8, 0);
+      const rohr = new T.Group(); rohr.position.set(0, 1.8, 0); rohr.rotation.z = 0.7; g.add(rohr);
+      d3Teil(rohr, new T.CylinderGeometry(0.35, 0.3, 2.8, 14), d3Mat('#d8dee8'), 0, 0.6, 0);
+      d3Teil(rohr, new T.CylinderGeometry(0.42, 0.42, 0.3, 14), d3Mat('#9aa4b5'), 0, 2.0, 0);
+      d3Teil(rohr, new T.CircleGeometry(0.34, 14), new T.MeshBasicMaterial({ color: '#4dabf7' }), 0, 2.16, 0).rotation.x = -Math.PI / 2;
+      d3Teil(g, new T.SphereGeometry(0.4, 10, 8), d3Mat('#c87adf'), 1.6, 3.6, -1.2);
+      d3Teil(g, new T.TorusGeometry(0.7, 0.05, 6, 24), new T.MeshBasicMaterial({ color: '#e8c0ff' }), 1.6, 3.6, -1.2).rotation.x = 1.2;
+      hoehe = 4; break;
     }
     case 'wrack': {   // 🏴‍☠️ v75
       const rumpf = new T.Group(); rumpf.rotation.z = 0.18; rumpf.rotation.y = 0.3; g.add(rumpf);
