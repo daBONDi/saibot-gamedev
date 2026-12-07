@@ -694,6 +694,24 @@ const NACHBARHOEFE = [
   { name: 'Hof Seeblick', bauer: 'Fischer-Bauer Flo', x: 480, z: 240, s: -1, haus: '#e0f2f1', scheune: 0x1e9aa8, gehege: 'schweinestall', hemd: '#1c7ed6', traktor: 0x2457a6,
     kauft: ['kartoffeln', 'karotte', 'fisch_forelle', 'fisch_karpfen', 'fisch_hecht'], feld: { x: 400, z: 262, b: 40, t: 50, frucht: 'kartoffel' } },
 ];
+// 🏷️ v87: Jeder Nachbarhof verkauft ein Feld! (Es wird ein ganz normales Feld wie deine eigenen)
+const NACHBAR_KAUFFELDER = [   // [Hof-Nummer, x, z, breite, tiefe, preis]
+  [0, 170, -60, 40, 45, 110000],    // Kuhglocke
+  [1, 400, 70, 40, 50, 120000],     // Windmühle
+  [2, 0, -310, 40, 45, 140000],     // Sonnenblick
+  [3, 100, 250, 40, 45, 130000],    // Eichengrund
+  [4, -300, -110, 40, 45, 125000],  // Weidenbach
+  [5, -210, 110, 40, 45, 115000],   // Rübenland
+  [6, 440, -60, 40, 45, 160000],    // Fernblick
+  [7, -440, -60, 40, 45, 155000],   // Bergwiese
+  [8, 520, -250, 40, 45, 170000],   // Talblick
+  [9, 555, 250, 40, 50, 180000],    // Seeblick
+];
+for (const [h, x, z, b, t, preis] of NACHBAR_KAUFFELDER) {
+  const F = { x, z, b, t, preis, hof: NACHBARHOEFE[h].name };
+  NACHBARHOEFE[h].kaufFeld = F;
+  FELDER.push(F);
+}
 const NEUE_WEGE = [   // [x, z, breite, tiefe]
   [245, -8, 290, 5],     // Straße nach Osten (Kuhglocke, Windmühle)
   [66, -178, 5, 231],    // Straße nach Norden (Sonnenblick)
@@ -706,7 +724,7 @@ const NEUE_WEGE = [   // [x, z, breite, tiefe]
 ];
 for (const [x, z, b, t] of NEUE_WEGE) weg(x, z, b, t);
 const aufNeuemWeg = (x, z, rand = 0) => NEUE_WEGE.some(([wx, wz, b, t]) => Math.abs(x - wx) < b / 2 + rand && Math.abs(z - wz) < t / 2 + rand);
-const beiNachbarhof = (x, z, rand = 0) => NACHBARHOEFE.some(H => (Math.abs(x - H.x) < 34 + rand && Math.abs(z - H.z) < 42 + rand) || (Math.abs(x - H.feld.x) < H.feld.b / 2 + 4 + rand && Math.abs(z - H.feld.z) < H.feld.t / 2 + 4 + rand));
+const beiNachbarhof = (x, z, rand = 0) => NACHBARHOEFE.some(H => (Math.abs(x - H.x) < 34 + rand && Math.abs(z - H.z) < 42 + rand) || (Math.abs(x - H.feld.x) < H.feld.b / 2 + 4 + rand && Math.abs(z - H.feld.z) < H.feld.t / 2 + 4 + rand) || (H.kaufFeld && Math.abs(x - H.kaufFeld.x) < H.kaufFeld.b / 2 + 4 + rand && Math.abs(z - H.kaufFeld.z) < H.kaufFeld.t / 2 + 4 + rand));
 for (let k = baumOrte.length - 1; k >= 0; k--) if (aufNeuemWeg(baumOrte[k][0], baumOrte[k][1], 4)) baumOrte.splice(k, 1);   // Keine Bäume auf den neuen Straßen
 {
   let s = 12345;
@@ -1369,17 +1387,19 @@ const felder = FELDER.map((F, nr) => {
   // Die Pflanzen: 4 kleine "Getreide-Büschel" pro Zelle, alle in einem InstancedMesh
   f.pflanzen = new THREE.InstancedMesh(pflanzenGeo, pflanzenMat, nx * nz * 4);
   f.pflanzen.castShadow = false; f.pflanzen.receiveShadow = true;   // (Schatten von tausenden Halmen wäre zu langsam)
-  f.pflanzen.frustumCulled = false;   // Sonst verschwinden sie manchmal, wenn sie größer werden
+  // 🏷️ v87: Eine feste "Blase" um das ganze Feld – so zeichnet der Computer Felder hinter dir oder weit weg gar nicht erst
+  const feldBlase = new THREE.Sphere(new THREE.Vector3(F.x, 2, F.z), Math.hypot(nx * ZELLE, nz * ZELLE) / 2 + 5);
+  f.pflanzen.boundingSphere = feldBlase;   // (Vorher frustumCulled = false: dann verschwanden sie manchmal, wenn sie größer wurden)
   scene.add(f.pflanzen);
   // Der Mais: 2 große Pflanzen pro Zelle
   f.mais = new THREE.InstancedMesh(maisGeo, maisMat, nx * nz * 2);
-  f.mais.castShadow = false; f.mais.receiveShadow = true; f.mais.frustumCulled = false;
+  f.mais.castShadow = false; f.mais.receiveShadow = true; f.mais.boundingSphere = feldBlase;
   scene.add(f.mais);
   // Kartoffeln, Rüben, Sonnenblumen und Raps: je 2 Pflanzen pro Zelle
   f.extra = {};
   for (const k of EXTRA_FRUECHTE) {
     const m = new THREE.InstancedMesh(FRUCHT_GEO[k], FRUCHT_MAT[k], nx * nz * 2);
-    m.castShadow = false; m.receiveShadow = true; m.frustumCulled = false;
+    m.castShadow = false; m.receiveShadow = true; m.boundingSphere = feldBlase;
     m.setColorAt(0, new THREE.Color(1, 1, 1));
     scene.add(m); f.extra[k] = m;
   }
@@ -1426,6 +1446,7 @@ function grasWeg(x, z, r) {   // Gras unter einem Gebäude wegmachen (z. B. dami
 }
 function schildMalen(f) {
   if (f.gekauft) f.schild.userData.malen(`✅ Feld ${f.nr + 1}`, '#b9f5a0');
+  else if (f.hof) f.schild.userData.malen(`🏷️ Zu verkaufen: ${euro(f.preis)}`, '#ffd166');   // Ein Feld vom Nachbarhof
   else f.schild.userData.malen(`Feld ${f.nr + 1}: ${euro(f.preis)}`, '#ffd166');
 }
 const dummy = new THREE.Object3D(), gruen = new THREE.Color('#5aa531'), gold = new THREE.Color('#e3b341'), farbeTmp = new THREE.Color();
@@ -5478,7 +5499,7 @@ function feldKaufen() {
   money -= f.preis; f.gekauft = true;
   malFeld(f);
   mpEvent({ t: 'feld', nr: f.nr });
-  meldung(`🎉 Feld ${f.nr + 1} gehört jetzt dir! Pflüg es mit Taste 1.`, 3.5);
+  meldung(f.hof ? `🤝 ${f.hof} hat dir Feld ${f.nr + 1} verkauft! Es gehört jetzt dir – pflüg es mit Taste 1.` : `🎉 Feld ${f.nr + 1} gehört jetzt dir! Pflüg es mit Taste 1.`, 3.5);
   sound.kaufen();
   speichern();
 }
@@ -9911,7 +9932,7 @@ function animate() {
   else if (aktiv && aktiv.typ.art === 'haecksler' && !aktiv.anh && naheAnhaengerZumKuppeln(aktiv)) zeigeHinweis('🔗 H = Anhänger ankuppeln (dann bläst der Häcksler hinein)');
   else if (aktiv && aktiv.typ.art === 'drescher' && aktiv.tank > 0 && ueberladenZiel()) zeigeHinweis('🌾➡️🚛 O = Korn überladen');
   else if (aktiv && !aktiv.anh && aktiv.typ.art !== 'drescher' && naheAnhaengerZumKuppeln(aktiv)) zeigeHinweis('🔗 H = Anhänger ankuppeln');
-  else if (fn) zeigeHinweis(`🌾 Feld ${fn.nr + 1} kaufen für ${euro(fn.preis)}? Drück K!`);
+  else if (fn) zeigeHinweis(fn.hof ? `🏷️ ${fn.hof} verkauft dieses Feld (Feld ${fn.nr + 1}) für ${euro(fn.preis)}. Drück K zum Kaufen!` : `🌾 Feld ${fn.nr + 1} kaufen für ${euro(fn.preis)}? Drück K!`);
   else if (!aktiv && beimHaendler()) zeigeHinweis('🚜 N = Fahrzeug-Händler');
   else if (!aktiv) { const fz = naechstesFahrzeug(); zeigeHinweis(fz ? (fz.typ.pferd ? `${fz.typ.emoji} E drücken: auf das ${fz.typ.name} aufsteigen` : `${fz.typ.emoji} E drücken: in den ${fz.typ.name} einsteigen`) : ''); }
   else if (aktiv.typ.pferd) zeigeHinweis(pferdHinweis());
