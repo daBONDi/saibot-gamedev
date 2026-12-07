@@ -350,6 +350,16 @@ const KARTEN = [
       ...mauerMitToren(false, 1315, 70, 0, 2700, [[560, 730], [1260, 1440], [1980, 2150]]),  // Mauer unten
       // Säulen im Thronsaal
       { x: 1000, y: 110, b: 50, h: 50 }, { x: 1000, y: 400, b: 50, h: 50 }, { x: 1650, y: 110, b: 50, h: 50 }, { x: 1650, y: 400, b: 50, h: 50 },
+      // 🧱 v78: Kleine Mauern in den Bereichen (damit es nicht so offen ist)
+      { x: 600, y: 120, b: 40, h: 180 }, { x: 1960, y: 150, b: 40, h: 180 }, { x: 560, y: 760, b: 40, h: 160 }, { x: 1950, y: 760, b: 40, h: 160 },
+      { x: 1000, y: 830, b: 40, h: 160 }, { x: 1690, y: 1080, b: 40, h: 160 }, { x: 1050, y: 1500, b: 40, h: 190 }, { x: 1640, y: 1500, b: 40, h: 190 }, { x: 2520, y: 1500, b: 40, h: 170 },
+      // 🪷 Seerosenteich im Burggarten
+      { x: 90, y: 1460, b: 210, h: 100, wasser: true, seerosen: true },
+    ],
+    requisiten: [
+      ['heuballen', 3, 40, 40, 780, 580], ['schubkarre', 1, 40, 40, 780, 580], ['ruestung', 4, 900, 60, 1800, 580], ['kerzenleuchter', 4, 900, 60, 1800, 580],
+      ['banner', 3, 900, 700, 1800, 1290], ['ruestung', 2, 900, 700, 1800, 1290], ['kerzenleuchter', 2, 40, 700, 780, 1290], ['banner', 2, 1900, 40, 2660, 580],
+      ['obstbaum', 3, 40, 1420, 780, 1960], ['kerzenleuchter', 2, 900, 1420, 1800, 1960], ['banner', 2, 1900, 1420, 2660, 1960], ['ruestung', 2, 1900, 700, 2660, 1290],
     ],
     woerter: [
       ['vom Hof gejagt', 'von der Burg katapultiert'], ['den Hof verlassen', 'die Burg verlassen'], ['Der Hof ist sicher', 'Die Burg ist sicher'],
@@ -370,25 +380,38 @@ const KARTEN = [
     ],
   },
   {
-    // 🌊 Die Unterwasser-Station am Meeresgrund: Glasröhren als Wände, draußen schwimmen Fische vorbei!
+    // 🌊 v78: Die große Unterwasser-Station: 9 Räume mit Glasröhren als Wände, draußen schwimmen Fische vorbei!
     name: 'Tiefsee-Station', miniFarbe: '#dff4ff', himmel: ['#020b1f', '#0a4a7a'], emoji: '🌊', rauswurf: 'blase',
     boden: '#4f6b80', weg: '#3a5263', platz: '#6f93aa', rand: 'tiefsee', deko: 'tiefsee', tiefsee: true, wandStil: 'glas',
-    treffpunkt: { x: 900, y: 660 },
-    laterne: { x: 1560, y: 660 },
-    gatter: { x: 240, y: 660 },
+    breite: 2700, hoehe: 2000,
+    treffpunkt: { x: 1350, y: 1000 },
+    laterne: { x: 1620, y: 850 },
+    gatter: { x: 2600, y: 1000 },
+    boeden: [
+      { x: 40, y: 40, b: 800, h: 560, f: '#4a6478' }, { x: 910, y: 40, b: 880, h: 560, f: '#4f5f7a' }, { x: 1860, y: 40, b: 800, h: 560, f: '#3f6a7a' },
+      { x: 40, y: 680, b: 800, h: 630, f: '#55697a' }, { x: 910, y: 680, b: 880, h: 630, f: '#5a7488' }, { x: 1860, y: 680, b: 800, h: 630, f: '#46705e' },
+      { x: 40, y: 1390, b: 800, h: 570, f: '#5c6a74' }, { x: 910, y: 1390, b: 880, h: 570, f: '#4a6680' }, { x: 1860, y: 1390, b: 800, h: 570, f: '#4d5f70' },
+    ],
+    requisiten: [
+      ['taucherhelm', 3, 60, 700, 820, 1290], ['qualle', 3, 930, 700, 1770, 1290], ['anker', 2, 1880, 60, 2650, 580], ['schatzkiste', 2, 60, 1410, 820, 1950],
+      ['qualle', 2, 60, 60, 820, 580], ['taucherhelm', 2, 930, 1410, 1770, 1950], ['anker', 1, 60, 1410, 820, 1950], ['qualle', 2, 1880, 1410, 2650, 1950],
+      ['schatzkiste', 1, 1880, 700, 2650, 1290], ['qualle', 2, 930, 60, 1770, 580],
+    ],
     // 🫧 Blasen-Schächte: alle an den Glaswänden
     gruben: [
-      { x: 120, y: 412, wand: 'unten' }, { x: 700, y: 412, wand: 'unten' }, { x: 1100, y: 412, wand: 'unten' }, { x: 1700, y: 412, wand: 'unten' },   // obere Räume
-      { x: 560, y: 548, wand: 'oben' }, { x: 1250, y: 548, wand: 'oben' }, { x: 700, y: 772, wand: 'unten' },                                      // Hauptgang
-      { x: 120, y: 908, wand: 'oben' }, { x: 1060, y: 908, wand: 'oben' }, { x: 1700, y: 908, wand: 'oben' },                                      // untere Räume
+      { x: 150, y: 572, wand: 'unten' }, { x: 1080, y: 572, wand: 'unten' }, { x: 2520, y: 572, wand: 'unten' },
+      { x: 650, y: 708, wand: 'oben' }, { x: 1640, y: 708, wand: 'oben' }, { x: 2060, y: 708, wand: 'oben' },
+      { x: 150, y: 1282, wand: 'unten' }, { x: 1100, y: 1282, wand: 'unten' }, { x: 2520, y: 1282, wand: 'unten' },
+      { x: 680, y: 1418, wand: 'oben' }, { x: 1620, y: 1418, wand: 'oben' }, { x: 2060, y: 1418, wand: 'oben' },
     ],
-    // 🧱 Glasröhren: oben 3 Räume, unten 3 Räume, in der Mitte der Hauptgang mit der Glocke.
-    // Zwischen den Räumen sind dünne Glaswände – unten (beim Hauptgang) ist eine Lücke zum Durchschlüpfen.
+    // 🧱 Glasröhren: 3 × 3 Räume, in der Mitte die Halle mit der Glocke.
     waende: [
-      { x: 0, y: 440, b: 240, h: 80 }, { x: 380, y: 440, b: 450, h: 80 }, { x: 970, y: 440, b: 450, h: 80 }, { x: 1560, y: 440, b: 240, h: 80 },
-      { x: 0, y: 800, b: 240, h: 80 }, { x: 380, y: 800, b: 450, h: 80 }, { x: 970, y: 800, b: 450, h: 80 }, { x: 1560, y: 800, b: 240, h: 80 },
-      { x: 580, y: 0, b: 60, h: 300 }, { x: 1160, y: 0, b: 60, h: 300 },
-      { x: 580, y: 1000, b: 60, h: 300 }, { x: 1160, y: 1000, b: 60, h: 300 },
+      ...mauerMitToren(true, 840, 70, 0, 2000, [[230, 400], [920, 1090], [1600, 1770]]),
+      ...mauerMitToren(true, 1790, 70, 0, 2000, [[230, 400], [920, 1090], [1600, 1770]]),
+      ...mauerMitToren(false, 600, 80, 0, 840, [[330, 500]]), ...mauerMitToren(false, 600, 80, 910, 1790, [[1265, 1435]]), ...mauerMitToren(false, 600, 80, 1860, 2700, [[2200, 2370]]),
+      ...mauerMitToren(false, 1310, 80, 0, 840, [[330, 500]]), ...mauerMitToren(false, 1310, 80, 910, 1790, [[1265, 1435]]), ...mauerMitToren(false, 1310, 80, 1860, 2700, [[2200, 2370]]),
+      { x: 300, y: 820, b: 260, h: 50 }, { x: 2140, y: 820, b: 50, h: 200 }, { x: 1080, y: 1520, b: 50, h: 200 }, { x: 1580, y: 1520, b: 50, h: 200 },
+      { x: 560, y: 140, b: 50, h: 180 }, { x: 2060, y: 140, b: 50, h: 180 },
     ],
     woerter: [
       ['Die Herde ist durchs offene Gatter weggelaufen!', 'Die Herde ist durch die offene Luftschleuse ins Meer geschwommen!'],
@@ -402,12 +425,14 @@ const KARTEN = [
       ['PLUMPS!', 'BLUBB!'],
     ],
     orte: [
-      { name: 'Kommandobrücke', bei: 'auf der Kommandobrücke', x: 320,  y: 300,  aufgabe: 'U-Boot andocken',   labelY: -215, spiel: 'uboot',      bild: 'cockpit' },
-      { balken: 'Strom ⚡', name: 'Turbine', bei: 'bei der Turbine', x: 900, y: 300, aufgabe: 'Turbine ankurbeln', labelY: -255, spiel: 'kurbel', bild: 'reaktor', beweis: true },
-      { name: 'Aquarium',       bei: 'beim Aquarium',          x: 1480, y: 320,  aufgabe: 'Muschel-Memory',    labelY: -225, spiel: 'memory',     bild: 'aquarium' },
-      { name: 'Muschelbank',    bei: 'bei der Muschelbank',    x: 320,  y: 1080, aufgabe: 'Perlen sammeln',    labelY: -170, spiel: 'perlen',     bild: 'muscheln' },
-      { name: 'Sauerstoffraum', bei: 'im Sauerstoffraum',      x: 900,  y: 1110, aufgabe: 'Sauerstoff pumpen', labelY: -215, spiel: 'sauerstoff', bild: 'sauerstoff' },
-      { name: 'Pumpenraum',     bei: 'im Pumpenraum',          x: 1480, y: 1080, aufgabe: 'Rohre verbinden',   labelY: -225, spiel: 'rohre',      bild: 'tank' },
+      { name: 'Kommandobrücke', bei: 'auf der Kommandobrücke', x: 420,  y: 420,  aufgabe: 'U-Boot andocken',   labelY: -215, spiel: 'uboot',      bild: 'cockpit' },
+      { balken: 'Strom ⚡', name: 'Turbine', bei: 'bei der Turbine', x: 1350, y: 380, aufgabe: 'Turbine ankurbeln', labelY: -255, spiel: 'kurbel', bild: 'reaktor', beweis: true },
+      { name: 'Aquarium',       bei: 'beim Aquarium',          x: 2300, y: 420,  aufgabe: 'Muschel-Memory',    labelY: -225, spiel: 'memory',     bild: 'aquarium' },
+      { name: 'Forschungslabor', bei: 'im Forschungslabor',    x: 430,  y: 1150, aufgabe: 'Proben merken',     labelY: -215, spiel: 'simon',      bild: 'labor' },
+      { name: 'Seegrasfarm',    bei: 'auf der Seegrasfarm',    x: 2330, y: 1150, aufgabe: 'Krebse verscheuchen', labelY: -175, spiel: 'krebse',   bild: 'seegras' },
+      { name: 'Muschelbank',    bei: 'bei der Muschelbank',    x: 420,  y: 1800, aufgabe: 'Perlen sammeln',    labelY: -170, spiel: 'perlen',     bild: 'muscheln' },
+      { name: 'Sauerstoffraum', bei: 'im Sauerstoffraum',      x: 1350, y: 1820, aufgabe: 'Sauerstoff pumpen', labelY: -215, spiel: 'sauerstoff', bild: 'sauerstoff' },
+      { name: 'Pumpenraum',     bei: 'im Pumpenraum',          x: 2280, y: 1800, aufgabe: 'Rohre verbinden',   labelY: -225, spiel: 'rohre',      bild: 'tank' },
     ],
   },
 ];
