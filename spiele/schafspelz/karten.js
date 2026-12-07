@@ -34,6 +34,7 @@
 // "wandStil: 'burg'" = Steinmauern mit Zinnen, 'glas' = Glasröhren mit Wasser und Fischen (sonst Raumschiff-Wände).
 // "boeden" = andersfarbige Bodenstücke (Rasen im Burghof usw.): { x, y, b, h, f }.
 // "wandStil: 'hecke'" = grüne Hecken (draußen). "wege" = Sandwege als Linien [[x, y], [x, y], ...] (nur zum Anschauen).
+// "wandStil: 'vulkan'" = Basaltfelsen mit glühenden Rissen; "wasser: true, lava: true" = Lavafluss (Lücken werden Steinbrücken).
 // "wandStil: 'raumschiff'" = Raumschiff-Wände mit Platten, Rohren, Warnstreifen und Blinklichtern.
 // "wandStil: 'insel'" = Felswände; eine Wand mit "wasser: true" ist ein Fluss/Tümpel (man kann drüber gucken, aber nicht durch); Lücken im Fluss werden Holzbrücken.
 // "wandStil: 'schnee'" = Schneewälle mit Eiszapfen; eine Wand mit "haus: Farbe" wird ein Haus mit verschneitem Dach.
@@ -272,21 +273,53 @@ const KARTEN = [
     ],
   },
   {
+    // 🌋 v77: Große Vulkaninsel! Basaltfelsen mit glühenden Rissen, ein Lavafluss (wasser + lava) mit Steinbrücken.
     name: 'Vulkaninsel', miniFarbe: '#ffeedd', himmel: ['#2a0f1f', '#ff6b3d'], emoji: '🌋', rauswurf: 'lava',
-    boden: '#4e7d3a', weg: '#7a6a5c', platz: '#8a7a6a', rand: 'lava', deko: 'dschungel',
-    treffpunkt: { x: 900, y: 670 },
-    laterne: { x: 1560, y: 670 },
-    gatter: { x: 230, y: 670 },
+    boden: '#4e7d3a', weg: '#7a6a5c', platz: '#8a7a6a', rand: 'lava', deko: 'dschungel', wandStil: 'vulkan',
+    breite: 2700, hoehe: 2000,
+    treffpunkt: { x: 1350, y: 1000 },
+    laterne: { x: 1600, y: 850 },
+    gatter: { x: 2600, y: 1000 },
+    boeden: [
+      { x: 940, y: 40, b: 830, h: 580, f: '#5a4a40' },   // Asche rund um den Vulkan
+      { x: 940, y: 1400, b: 830, h: 560, f: '#3f7330' },  // Dschungelgarten (dunkles Grün)
+    ],
+    wege: [
+      [[1350, 1000], [1350, 380]], [[1350, 1000], [420, 1005], [420, 1080]], [[1350, 1000], [2280, 1005], [2280, 1090]], [[1350, 1000], [1350, 1800]],
+      [[880, 335], [420, 335], [420, 420]], [[880, 335], [1350, 335]], [[1820, 265], [2270, 265], [2270, 420]], [[1350, 265], [1820, 265]],
+      [[420, 560], [420, 760]], [[2270, 560], [2270, 760]], [[645, 1250], [645, 1460]], [[2035, 1250], [2035, 1460]],
+      [[880, 1670], [420, 1670], [420, 1780]], [[880, 1670], [1350, 1670]], [[1820, 1735], [2270, 1735]], [[1350, 1735], [1820, 1735]],
+    ],
+    requisiten: [
+      ['tiki', 3, 60, 700, 840, 1280], ['fackel', 4, 960, 700, 1740, 1280], ['papagei', 2, 1880, 700, 2650, 1280],
+      ['fackel', 2, 60, 60, 840, 580], ['papagei', 2, 60, 60, 840, 580], ['tiki', 2, 1880, 60, 2650, 580],
+      ['fackel', 2, 60, 1440, 840, 1950], ['papagei', 2, 980, 1440, 1740, 1950], ['tiki', 2, 1880, 1440, 2650, 1950], ['fackel', 2, 1880, 1440, 2650, 1950],
+    ],
     // 🕳️ Hier sind die Gruben dunkle Höhlen im Fels
-    gruben: [{ x: 610, y: 480 }, { x: 1210, y: 470 }, { x: 1220, y: 890 }, { x: 590, y: 900 }, { x: 420, y: 690 }, { x: 1380, y: 690 }],
+    gruben: [
+      { x: 150, y: 150 }, { x: 1050, y: 520 }, { x: 2600, y: 150 }, { x: 150, y: 1220 }, { x: 1650, y: 1220 },
+      { x: 2600, y: 800 }, { x: 680, y: 1900 }, { x: 1650, y: 1500 }, { x: 2580, y: 1900 }, { x: 1040, y: 820 },
+    ],
+    waende: [
+      // 🪨 Basaltfelsen
+      ...mauerMitToren(false, 620, 60, 0, 2700, [[330, 510], [1260, 1440], [2180, 2360]]),
+      ...mauerMitToren(true, 870, 70, 0, 1310, [[250, 420], [920, 1100]]), ...mauerMitToren(true, 870, 70, 1400, 2000, [[1580, 1760]]),
+      ...mauerMitToren(true, 1770, 70, 0, 1310, [[180, 350], [920, 1100]]), ...mauerMitToren(true, 1770, 70, 1400, 2000, [[1650, 1820]]),
+      // 🔥 Der Lavafluss (Steinbrücken bei x 560–730, 1260–1440, 1950–2120) und ein Lavasee
+      ...mauerMitToren(false, 1310, 90, 0, 2700, [[560, 730], [1260, 1440], [1950, 2120]]).map(w => ({ ...w, wasser: true, lava: true })),
+      { x: 2330, y: 1450, b: 200, h: 100, wasser: true, lava: true },
+      { x: 120, y: 800, b: 50, h: 180 }, { x: 1900, y: 790, b: 180, h: 50 }, { x: 1120, y: 1540, b: 50, h: 180 },
+    ],
     woerter: [['Gruben', 'Höhlen'], ['Grube', 'Höhle'], ['Der Hof ist sicher', 'Die Insel ist sicher'], ['vom Hof gejagt', 'in die Lava geworfen']],
     orte: [
-      { name: 'Bananenhütte', bei: 'bei der Bananenhütte',  x: 320,  y: 300,  aufgabe: 'Bananen fangen',    labelY: -225, spiel: 'fangen',    bild: 'stall', farben: ['#b07a3a', '#6b8e23'] },
-      { balken: 'Druck 🌋', name: 'Vulkan',       bei: 'beim Vulkan',           x: 900,  y: 300,  aufgabe: 'Lava-Ventil drehen', labelY: -270, spiel: 'kurbel', bild: 'vulkan', beweis: true },
-      { name: 'Heiße Quelle', bei: 'bei der Heißen Quelle', x: 1480, y: 320,  aufgabe: 'Lava kühlen',       labelY: -210, spiel: 'lava',  bild: 'quelle' },
-      { name: 'Tempel',       bei: 'beim Tempel',           x: 320,  y: 1080, aufgabe: 'Tempel-Rätsel',      labelY: -260, spiel: 'drehen',  bild: 'tempel' },
-      { name: 'Dschungelgarten', bei: 'im Dschungelgarten', x: 900,  y: 1110, aufgabe: 'Steinturm bauen',    labelY: -145, spiel: 'stapeln', bild: 'wiese' },
-      { name: 'Hängebrücke',  bei: 'bei der Hängebrücke',   x: 1480, y: 1070, aufgabe: 'Brücke reparieren',  labelY: -210, spiel: 'bretter',   bild: 'bruecke' },
+      { name: 'Bananenhütte', bei: 'bei der Bananenhütte',  x: 420,  y: 420,  aufgabe: 'Bananen fangen',    labelY: -225, spiel: 'fangen',    bild: 'stall', farben: ['#b07a3a', '#6b8e23'] },
+      { balken: 'Druck 🌋', name: 'Vulkan',       bei: 'beim Vulkan',           x: 1350, y: 380,  aufgabe: 'Lava-Ventil drehen', labelY: -270, spiel: 'kurbel', bild: 'vulkan', beweis: true },
+      { name: 'Heiße Quelle', bei: 'bei der Heißen Quelle', x: 2270, y: 420,  aufgabe: 'Lava kühlen',       labelY: -210, spiel: 'lava',  bild: 'quelle' },
+      { name: 'Tempel',       bei: 'beim Tempel',           x: 420,  y: 1080, aufgabe: 'Tempel-Rätsel',      labelY: -260, spiel: 'drehen',  bild: 'tempel' },
+      { name: 'Wasserfall',   bei: 'beim Wasserfall',       x: 2280, y: 1090, aufgabe: 'Wasser holen',       labelY: -260, spiel: 'eimer',   bild: 'wasserfall' },
+      { name: 'Ausgrabung',   bei: 'bei der Ausgrabung',    x: 420,  y: 1780, aufgabe: 'Dino-Knochen freihämmern', labelY: -200, spiel: 'schmieden', bild: 'ausgrabung' },
+      { name: 'Dschungelgarten', bei: 'im Dschungelgarten', x: 1350, y: 1800, aufgabe: 'Steinturm bauen',    labelY: -145, spiel: 'stapeln', bild: 'wiese' },
+      { name: 'Hängebrücke',  bei: 'bei der Hängebrücke',   x: 2270, y: 1780, aufgabe: 'Brücke reparieren',  labelY: -210, spiel: 'bretter',   bild: 'bruecke' },
     ],
   },
   {
