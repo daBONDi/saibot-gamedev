@@ -33,6 +33,8 @@
 // Die Welt ist 1800 breit und 1300 hoch – außer die Karte sagt mit "breite" und "hoehe" etwas anderes!
 // "wandStil: 'burg'" = Steinmauern mit Zinnen, 'glas' = Glasröhren mit Wasser und Fischen (sonst Raumschiff-Wände).
 // "boeden" = andersfarbige Bodenstücke (Rasen im Burghof usw.): { x, y, b, h, f }.
+// "wandStil: 'hecke'" = grüne Hecken (draußen). "wege" = Sandwege als Linien [[x, y], [x, y], ...] (nur zum Anschauen).
+// "requisiten" = Sachen, die herumstehen: [Art, Anzahl, x0, y0, x1, y1] (heuballen, kuerbis, milchkanne, schubkarre, obstbaum, huhn, heuhaufen).
 // Mehr als 6 Orte gehen auch – jedes Schaf bekommt trotzdem nur 5 Aufgaben.
 
 // 🧱 Eine lange Mauer mit Toren (Lücken). senkrecht = von oben nach unten.
@@ -48,19 +50,53 @@ function mauerMitToren(senkrecht, pos, dicke, von, bis, tore) {
 
 const KARTEN = [
   {
+    // 🌾 v71: Viel größer – 9 Bereiche, getrennt durch Hecken mit Durchgängen, und ein Hecken-Labyrinth bei der Blumenwiese
     name: 'Bauernhof', himmel: ['#3b2a6b', '#ff9a62'], emoji: '🌾', rauswurf: 'katapult',
-    boden: '#6abf4b', weg: '#c8a96b', platz: '#d6bb82', rand: 'zaun', deko: 'blumen',
-    treffpunkt: { x: 900, y: 680 },
-    laterne: { x: 160, y: 690 },
-    gatter: { x: 1690, y: 690 },
-    gruben: [{ x: 600, y: 470 }, { x: 1220, y: 470 }, { x: 1220, y: 900 }, { x: 600, y: 900 }, { x: 340, y: 690 }, { x: 1470, y: 690 }],
+    boden: '#6abf4b', weg: '#c8a96b', platz: '#d6bb82', rand: 'zaun', deko: 'blumen', wandStil: 'hecke',
+    breite: 2700, hoehe: 2000,
+    treffpunkt: { x: 1350, y: 1010 },
+    laterne: { x: 1620, y: 830 },
+    gatter: { x: 2610, y: 1010 },
+    boeden: [
+      { x: 930, y: 700, b: 840, h: 620, f: '#c9b27c' },    // Hofplatz (festgetretene Erde)
+      { x: 0, y: 0, b: 870, h: 640, f: '#b9a35e' },        // Stroh beim Stall
+      { x: 1830, y: 1380, b: 870, h: 620, f: '#7a5a3a' },  // Gemüsebeete (dunkle Erde)
+      { x: 1830, y: 700, b: 870, h: 620, f: '#5fae43' },   // Obstwiese (sattes Gras)
+    ],
+    wege: [   // Sandwege (nur zum Anschauen)
+      [[1350, 1010], [1350, 380]], [[1350, 1010], [900, 990], [420, 1080]], [[1350, 1010], [1800, 1010], [2250, 1080]], [[1350, 1010], [1350, 1460]],
+      [[415, 1080], [415, 670], [430, 380]], [[2235, 1080], [2235, 670], [2260, 400]], [[645, 1080], [645, 1350], [430, 1780]], [[2035, 1080], [2035, 1350], [2260, 1780]],
+      [[430, 335], [1350, 335]], [[1350, 265], [2260, 265], [2260, 400]],
+    ],
+    requisiten: [   // [Art, Anzahl, x0, y0, x1, y1] – werden zufällig in dem Bereich verteilt
+      ['heuballen', 5, 60, 60, 860, 630], ['milchkanne', 3, 60, 60, 860, 630], ['schubkarre', 2, 940, 60, 1760, 630],
+      ['huhn', 9, 60, 720, 860, 1310], ['heuhaufen', 3, 60, 720, 860, 1310], ['obstbaum', 9, 1850, 720, 2680, 1310],
+      ['kuerbis', 10, 1850, 1400, 2680, 1980], ['heuballen', 4, 60, 1400, 860, 1980], ['schubkarre', 1, 60, 1400, 860, 1980],
+      ['milchkanne', 2, 940, 720, 1760, 1310], ['heuballen', 3, 940, 720, 1760, 1310], ['huhn', 4, 940, 720, 1760, 1310],
+    ],
+    gruben: [
+      { x: 150, y: 150 }, { x: 1050, y: 560 }, { x: 2600, y: 150 }, { x: 150, y: 1220 }, { x: 1650, y: 1230 },
+      { x: 2600, y: 780 }, { x: 760, y: 1900 }, { x: 1700, y: 1460 }, { x: 2580, y: 1900 }, { x: 1040, y: 800 },
+    ],
+    waende: [
+      ...mauerMitToren(true, 870, 60, 0, 2000, [[250, 420], [900, 1080], [1560, 1730]]),     // Hecke links
+      ...mauerMitToren(true, 1770, 60, 0, 2000, [[180, 350], [920, 1100], [1650, 1820]]),    // Hecke rechts
+      ...mauerMitToren(false, 640, 60, 0, 2700, [[330, 500], [1260, 1440], [2150, 2320]]),   // Hecke oben
+      ...mauerMitToren(false, 1320, 60, 0, 2700, [[560, 730], [1260, 1440], [1950, 2120]]),  // Hecke unten
+      // 🌀 Hecken-Labyrinth um die Blumenwiese
+      { x: 1130, y: 1500, b: 440, h: 45 }, { x: 1120, y: 1620, b: 45, h: 380 }, { x: 1580, y: 1620, b: 45, h: 380 },
+      // Kleiner Zaun beim Hühnerhaus und Hecken-Stücke im Obstgarten
+      { x: 120, y: 760, b: 40, h: 200 }, { x: 2000, y: 860, b: 300, h: 40 }, { x: 2420, y: 1150, b: 40, h: 170 },
+    ],
     orte: [
-      { name: 'Stall',        bei: 'beim Stall',          x: 320,  y: 300,  aufgabe: 'Kuh melken',      labelY: -225, spiel: 'melken',    bild: 'stall' },
-      { name: 'Mühle',        bei: 'bei der Mühle',       x: 900,  y: 300,  aufgabe: 'Korn mahlen',     labelY: -265, spiel: 'kurbel', bild: 'muehle', beweis: true },
-      { name: 'Teich',        bei: 'beim Teich',          x: 1480, y: 320,  aufgabe: 'Enten füttern',  labelY: -195, spiel: 'enten',  bild: 'teich' },
-      { name: 'Scheune',      bei: 'bei der Scheune',     x: 320,  y: 1080, aufgabe: 'Eier einsammeln',   labelY: -255, spiel: 'eier',  bild: 'scheune' },
-      { name: 'Blumenwiese',  bei: 'auf der Blumenwiese', x: 900,  y: 1120, aufgabe: 'Bienen heimbringen', labelY: -145, spiel: 'bienen', bild: 'wiese' },
-      { name: 'Gemüsegarten', bei: 'im Gemüsegarten',     x: 1480, y: 1080, aufgabe: 'Karotten ziehen', labelY: -200, spiel: 'ruebe',   bild: 'garten' },
+      { name: 'Stall',        bei: 'beim Stall',          x: 430,  y: 380,  aufgabe: 'Kuh melken',         labelY: -225, spiel: 'melken', bild: 'stall' },
+      { name: 'Mühle',        bei: 'bei der Mühle',       x: 1350, y: 380,  aufgabe: 'Korn mahlen',        labelY: -265, spiel: 'kurbel', bild: 'muehle', beweis: true },
+      { name: 'Teich',        bei: 'beim Teich',          x: 2260, y: 400,  aufgabe: 'Enten füttern',      labelY: -195, spiel: 'enten',  bild: 'teich' },
+      { name: 'Hühnerhaus',   bei: 'beim Hühnerhaus',     x: 420,  y: 1080, aufgabe: 'Eier einsammeln',    labelY: -215, spiel: 'eier',   bild: 'huehnerhaus' },
+      { name: 'Obstgarten',   bei: 'im Obstgarten',       x: 2250, y: 1080, aufgabe: 'Zaun reparieren',    labelY: -215, spiel: 'zaun',   bild: 'obstgarten' },
+      { name: 'Scheune',      bei: 'bei der Scheune',     x: 430,  y: 1780, aufgabe: 'Heu fressen',        labelY: -255, spiel: 'heu',    bild: 'scheune' },
+      { name: 'Blumenwiese',  bei: 'auf der Blumenwiese', x: 1350, y: 1830, aufgabe: 'Bienen heimbringen', labelY: -145, spiel: 'bienen', bild: 'wiese' },
+      { name: 'Gemüsegarten', bei: 'im Gemüsegarten',     x: 2260, y: 1780, aufgabe: 'Karotten ziehen',    labelY: -200, spiel: 'ruebe',  bild: 'garten' },
     ],
   },
   {

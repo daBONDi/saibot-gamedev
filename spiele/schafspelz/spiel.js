@@ -850,6 +850,19 @@ function macheDeko() {
     faesser.sort((a, b) => a.y - b.y);
     d.push(...faesser);
   }
+  if (KARTE.requisiten) {   // 🌾 v71: Heuballen, Kürbisse, Hühner …
+    const sachen = [];
+    for (const [art, anzahl, x0, y0, x1, y1] of KARTE.requisiten) {
+      let n = 0;
+      for (let v = 0; v < 600 && n < anzahl; v++) {
+        const p = { x: x0 + Math.random() * (x1 - x0), y: y0 + Math.random() * (y1 - y0) };
+        if (!freierPlatz(p) || inWand(p.x, p.y, art === 'obstbaum' ? 60 : 40) || !sachen.every(b => dist(b, p) > (art === 'huhn' ? 40 : 75))) continue;
+        sachen.push({ art, req: true, x: p.x, y: p.y, g: 0.85 + Math.random() * 0.3 }); n++;
+      }
+    }
+    sachen.sort((a, b) => a.y - b.y);
+    d.push(...sachen);
+  }
   if (KARTE.deko === 'tannen' || KARTE.deko === 'palmen') {
     const baeume = [];
     for (let v = 0; v < 3000 && baeume.length < (KARTE.deko === 'tannen' ? 40 : 26); v++) {
@@ -7082,6 +7095,7 @@ function zeichneHoehle(x, y) {   // 🕳️ Eine dunkle Höhle im Felsen
 // ----- 🧱 Wände (von oben gesehen, mit Vorderseite – damit sie dick aussehen) -----
 function zeichneWaende() {
   if (KARTE.wandStil === 'burg') { zeichneBurgMauern(); return; }   // 🏰
+  if (KARTE.wandStil === 'hecke') { zeichneHecken(); return; }   // 🌿 v71
   if (KARTE.wandStil === 'glas') { zeichneGlasRoehren(); return; }   // 🌊
   for (const w of KARTE.waende) {
     ctx.fillStyle = '#262c3a'; ctx.fillRect(w.x, w.y, w.b, w.h);
@@ -7170,6 +7184,89 @@ function zeichneWandSchaechte() {
       ctx.fillStyle = '#6b7484'; for (let k = 0; k < 3; k++) ctx.fillRect(g.x - 27, y - 19 + k * 5, 54, 2);
     }
   }
+}
+
+// ----- 🌿 v71: Hecken (Bauernhof) -----
+function zeichneHecken() {
+  for (const w of KARTE.waende) {
+    ctx.fillStyle = 'rgba(0,0,0,0.18)'; ctx.fillRect(w.x + 6, w.y + w.h - 4, w.b, 10);   // Schatten auf dem Boden
+    ctx.fillStyle = '#25561d'; ctx.fillRect(w.x, w.y, w.b, w.h);
+    ctx.fillStyle = '#3c8a2c'; ctx.fillRect(w.x + 3, w.y + 3, w.b - 6, Math.max(4, w.h - 28));   // Oben drauf
+    ctx.fillStyle = '#2d6a22'; ctx.fillRect(w.x, w.y + w.h - 26, w.b, 26);                       // Vorderseite
+    const lang = Math.max(w.b, w.h), quer = w.b >= w.h;
+    for (let k = 8; k < lang - 4; k += 13) {   // Blätter-Büschel (immer gleich, damit nichts flackert)
+      const z1 = fester(w.x + k, w.y), z2 = fester(w.y + k, w.x + 3);
+      const bx = quer ? w.x + k : w.x + 6 + z1 * (w.b - 12), by = quer ? w.y + 6 + z2 * Math.max(4, w.h - 34) : w.y + k;
+      ctx.fillStyle = z1 < 0.5 ? '#4fa03a' : '#46923a'; ellipse(bx, by, 7 + z2 * 4, 6 + z1 * 3); ctx.fill();
+      if (by < w.y + w.h - 26) { ctx.fillStyle = 'rgba(255,255,255,0.12)'; ellipse(bx - 2, by - 2, 3, 2); ctx.fill(); }
+      if (quer) { ctx.fillStyle = '#23521b'; ellipse(w.x + k, w.y + w.h - 12 + z2 * 6, 6, 5); ctx.fill(); }   // Blätter vorne
+      if (z1 > 0.86) { ctx.fillStyle = z2 < 0.5 ? '#fff6f0' : '#ff9ecf'; ellipse(bx + 3, by + 2, 2.4, 2.4); ctx.fill(); }   // Blüten
+    }
+    ctx.strokeStyle = '#1b3f15'; ctx.lineWidth = 2; ctx.strokeRect(w.x, w.y, w.b, w.h);
+  }
+}
+const fester = (a, b) => { const v = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return v - Math.floor(v); };   // „Zufall“, der immer gleich bleibt
+
+// ----- 🌾 v71: Requisiten (Sachen, die auf der Karte herumstehen) -----
+function zeichneRequisit(d) {
+  const { x, y } = d, g = d.g || 1;
+  ctx.save(); ctx.translate(x, y); ctx.scale(g, g);
+  ctx.fillStyle = 'rgba(0,0,0,0.2)'; ellipse(0, 4, d.art === 'obstbaum' ? 46 : 22, d.art === 'obstbaum' ? 14 : 7); ctx.fill();   // Schatten
+  switch (d.art) {
+    case 'heuballen':
+      ctx.fillStyle = '#c99a32'; ctx.fillRect(-26, -34, 34, 36);
+      ctx.fillStyle = '#e8bd4a'; ellipse(10, -16, 16, 18); ctx.fill();
+      ctx.strokeStyle = '#b5862a'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(10, -16, 11, 0, 5.2); ctx.arc(10, -16, 5, 0, 5.2); ctx.stroke();
+      ctx.fillStyle = '#d9a93c'; ellipse(-26, -16, 6, 18); ctx.fill();
+      ctx.strokeStyle = 'rgba(120,80,20,0.35)'; ctx.lineWidth = 1; ctx.beginPath(); for (let k = -22; k < 6; k += 6) { ctx.moveTo(k, -33); ctx.lineTo(k + 2, 1); } ctx.stroke();
+      break;
+    case 'heuhaufen':
+      ctx.fillStyle = '#d9b24a'; ctx.beginPath(); ctx.ellipse(0, 0, 30, 26, 0, Math.PI, 0); ctx.fill();
+      ctx.strokeStyle = '#f2d06b'; ctx.lineWidth = 1.5; ctx.beginPath();
+      for (let k = 0; k < 14; k++) { const a = Math.PI + k / 13 * Math.PI; ctx.moveTo(Math.cos(a) * 12, Math.sin(a) * 10); ctx.lineTo(Math.cos(a) * 30, Math.sin(a) * 26); } ctx.stroke();
+      ctx.strokeStyle = '#8a6a43'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(18, -2); ctx.lineTo(30, -44); ctx.stroke();   // Heugabel
+      ctx.beginPath(); ctx.moveTo(25, -46); ctx.lineTo(28, -56); ctx.moveTo(30, -44); ctx.lineTo(32, -55); ctx.moveTo(35, -42); ctx.lineTo(36, -53); ctx.strokeStyle = '#999'; ctx.lineWidth = 1.5; ctx.stroke();
+      break;
+    case 'kuerbis':
+      ctx.fillStyle = '#c85f12'; ellipse(-7, -10, 9, 11); ctx.fill(); ellipse(7, -10, 9, 11); ctx.fill();
+      ctx.fillStyle = '#f08a24'; ellipse(0, -10, 10, 12); ctx.fill();
+      ctx.fillStyle = 'rgba(255,255,255,0.25)'; ellipse(-3, -15, 3, 4); ctx.fill();
+      ctx.fillStyle = '#4a7a22'; ctx.fillRect(-1.5, -26, 3, 6);
+      ctx.strokeStyle = '#3d8b37'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(6, -24, 5, Math.PI, 0); ctx.stroke();
+      break;
+    case 'milchkanne':
+      ctx.fillStyle = '#8f9aa6'; ctx.fillRect(-9, -26, 18, 26); ctx.fillStyle = '#b8c2cc'; ctx.fillRect(-9, -26, 6, 26);
+      ctx.fillStyle = '#7a8591'; ctx.fillRect(-6, -34, 12, 8); ctx.fillStyle = '#5d6772'; ellipse(0, -35, 7, 3); ctx.fill();
+      ctx.strokeStyle = '#5d6772'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(0, -20, 11, Math.PI * 1.1, Math.PI * 1.9); ctx.stroke();
+      break;
+    case 'schubkarre':
+      ctx.strokeStyle = '#6b4a2a'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(-30, -18); ctx.lineTo(-6, -12); ctx.moveTo(-26, -16); ctx.lineTo(-24, 0); ctx.stroke();
+      ctx.fillStyle = '#2e7dd1'; ctx.beginPath(); ctx.moveTo(-14, -26); ctx.lineTo(22, -26); ctx.lineTo(16, -10); ctx.lineTo(-8, -10); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#7a5230'; ellipse(4, -27, 15, 4); ctx.fill();   // Erde drin
+      ctx.fillStyle = '#222'; ellipse(18, -5, 7, 7); ctx.fill(); ctx.fillStyle = '#888'; ellipse(18, -5, 2.5, 2.5); ctx.fill();
+      break;
+    case 'obstbaum': {
+      ctx.fillStyle = '#6b4626'; ctx.fillRect(-6, -50, 12, 52);
+      ctx.fillStyle = '#2f7d2a'; for (const [bx, by, br] of [[0, -78, 34], [-24, -62, 24], [24, -62, 24], [0, -100, 22]]) { ellipse(bx, by, br, br * 0.9); ctx.fill(); }
+      ctx.fillStyle = '#47a33c'; for (const [bx, by, br] of [[-8, -86, 16], [16, -72, 12], [-22, -66, 10]]) { ellipse(bx, by, br, br * 0.85); ctx.fill(); }
+      ctx.fillStyle = '#e8322a'; for (let k = 0; k < 7; k++) { ellipse(-22 + fester(x, k) * 44, -100 + fester(k, y) * 52, 4, 4); ctx.fill(); }
+      break;
+    }
+    case 'huhn': {
+      const pick = Math.max(0, Math.sin(zeit * 3 + x * 0.1)) > 0.85, r = fester(x, y) < 0.5 ? 1 : -1;
+      ctx.scale(r, 1);
+      ctx.fillStyle = '#f4f1ea'; ellipse(0, -9, 10, 8); ctx.fill();
+      ctx.fillStyle = '#e8e2d4'; ellipse(-8, -13, 5, 6); ctx.fill();   // Schwanzfedern
+      const kx = pick ? 11 : 8, ky = pick ? -6 : -17;
+      ctx.fillStyle = '#f4f1ea'; ellipse(kx, ky, 5.5, 5.5); ctx.fill();
+      ctx.fillStyle = '#e32b2b'; ellipse(kx, ky - 5, 3, 2.5); ctx.fill(); ellipse(kx + 3, ky + 3, 1.6, 2.4); ctx.fill();
+      ctx.fillStyle = '#f2a516'; ctx.beginPath(); ctx.moveTo(kx + 4, ky - 1); ctx.lineTo(kx + 9, ky + 1); ctx.lineTo(kx + 4, ky + 2); ctx.fill();
+      ctx.fillStyle = '#000'; ellipse(kx + 1.5, ky - 1, 1, 1); ctx.fill();
+      ctx.strokeStyle = '#f2a516'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(-2, -2); ctx.lineTo(-3, 3); ctx.moveTo(3, -2); ctx.lineTo(4, 3); ctx.stroke();
+      break;
+    }
+  }
+  ctx.restore();
 }
 
 // ----- 🏰 Burg-Sachen -----
@@ -7305,14 +7402,27 @@ function zeichneLaterneUndGatter() {
   text(offen ? 'Gatter (OFFEN!)' : 'Gatter', t.x, t.y - 95, 15, offen ? '#ff6b6b' : '#fff');
 }
 
+function zeichneSandwege(c) {   // 🌾 Sandwege mit hellem Rand und Kieselsteinchen
+  c.lineCap = 'round'; c.lineJoin = 'round';
+  for (const [breite, farbe] of [[46, 'rgba(0,0,0,0.10)'], [40, KARTE.weg]]) {
+    c.strokeStyle = farbe; c.lineWidth = breite;
+    for (const w of KARTE.wege) { c.beginPath(); c.moveTo(w[0][0], w[0][1]); for (const [x, y] of w.slice(1)) c.lineTo(x, y); c.stroke(); }
+  }
+  c.fillStyle = 'rgba(120,90,50,0.35)';
+  for (const w of KARTE.wege) for (let i = 1; i < w.length; i++) {
+    const [ax, ay] = w[i - 1], [bx, by] = w[i], l = Math.hypot(bx - ax, by - ay);
+    for (let k = 0; k < l; k += 23) { const z = fester(ax + k, ay - k); c.fillRect(ax + (bx - ax) * k / l + (z - 0.5) * 26, ay + (by - ay) * k / l + (fester(k, ax) - 0.5) * 26, 3, 3); }
+  }
+}
 function zeichneWelt() {
   // Boden
   ctx.fillStyle = KARTE.boden;
   ctx.fillRect(0, 0, WELT_B, WELT_H);
   for (const b of KARTE.boeden || []) { ctx.fillStyle = b.f; ctx.fillRect(b.x, b.y, b.b, b.h); }   // 🏰 Rasen, Stroh, Teppich
   for (const d of deko) if (d.art === 'punkt') { ctx.fillStyle = d.f; ctx.fillRect(d.x, d.y, 3, 3); }
-  // Wege (mit Wänden gibt es stattdessen Bodenplatten)
-  if (KARTE.waende) {
+  // Wege (mit Wänden gibt es stattdessen Bodenplatten – außer die Karte hat eigene Sandwege)
+  if (KARTE.wege) zeichneSandwege(ctx);   // 🌾 v71
+  else if (KARTE.waende) {
     ctx.strokeStyle = 'rgba(0,0,0,0.12)'; ctx.lineWidth = 2;
     ctx.beginPath();
     for (let x = 0; x <= WELT_B; x += 120) { ctx.moveTo(x, 0); ctx.lineTo(x, WELT_H); }
@@ -7368,6 +7478,7 @@ function zeichneWelt() {
     if (d.art === 'spalte') zeichneLavaSpalte(d);
     if (d.art === 'lavastein') zeichneLavastein(d);
     if (d.art === 'fass') zeichneFass(d);   // 🏰
+    if (d.req) zeichneRequisit(d);   // 🌾 v71
     if (d.art === 'seetang') zeichneSeetang(d);   // 🌊
     if (d.art === 'koralle') zeichneKoralle(d);
   }
