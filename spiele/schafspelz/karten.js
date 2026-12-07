@@ -34,6 +34,7 @@
 // "wandStil: 'burg'" = Steinmauern mit Zinnen, 'glas' = Glasröhren mit Wasser und Fischen (sonst Raumschiff-Wände).
 // "boeden" = andersfarbige Bodenstücke (Rasen im Burghof usw.): { x, y, b, h, f }.
 // "wandStil: 'hecke'" = grüne Hecken (draußen). "wege" = Sandwege als Linien [[x, y], [x, y], ...] (nur zum Anschauen).
+// "wandStil: 'insel'" = Felswände; eine Wand mit "wasser: true" ist ein Fluss/Tümpel (man kann drüber gucken, aber nicht durch); Lücken im Fluss werden Holzbrücken.
 // "wandStil: 'schnee'" = Schneewälle mit Eiszapfen; eine Wand mit "haus: Farbe" wird ein Haus mit verschneitem Dach.
 // "requisiten" = Sachen, die herumstehen: [Art, Anzahl, x0, y0, x1, y1] (heuballen, kuerbis, milchkanne, schubkarre, obstbaum, huhn, heuhaufen, schneemann, schlitten, holzstapel, lampe, weihnachtsbaum).
 // Mehr als 6 Orte gehen auch – jedes Schaf bekommt trotzdem nur 5 Aufgaben.
@@ -156,19 +157,53 @@ const KARTEN = [
     ],
   },
   {
+    // 🏝️ v75: Große Insel! Ein Fluss (wasser: true, mit Holzbrücken) und Felswände teilen sie in 9 Bereiche.
     name: 'Schafsinsel', miniFarbe: '#fff4dc', himmel: ['#2a3f7a', '#ffb36b'], emoji: '🏝️', rauswurf: 'floss',
-    boden: '#f0d9a0', weg: '#dcc086', platz: '#e6cc90', rand: 'meer', deko: 'palmen',
-    treffpunkt: { x: 900, y: 660 },
-    laterne: { x: 1560, y: 640 },
-    gatter: { x: 220, y: 660 },
-    gruben: [{ x: 600, y: 480 }, { x: 1230, y: 470 }, { x: 1230, y: 880 }, { x: 600, y: 880 }, { x: 420, y: 700 }, { x: 1380, y: 640 }],
+    boden: '#f0d9a0', weg: '#e3c98e', platz: '#e6cc90', rand: 'meer', deko: 'palmen', wandStil: 'insel',
+    breite: 2700, hoehe: 2000,
+    treffpunkt: { x: 1350, y: 1010 },
+    laterne: { x: 1600, y: 850 },
+    gatter: { x: 2610, y: 1010 },
+    boeden: [
+      { x: 940, y: 1380, b: 830, h: 580, f: '#cfdc98' },   // Palmengarten (Gras)
+      { x: 60, y: 60, b: 810, h: 580, f: '#ead39a' },
+    ],
+    wege: [
+      [[1350, 1010], [1350, 330]], [[1350, 1010], [400, 1005], [400, 1100]], [[1350, 1010], [2300, 1005], [2300, 1100]], [[1350, 1010], [1350, 1400], [1060, 1460], [1060, 1640], [1350, 1700]],
+      [[880, 335], [420, 335], [420, 420]], [[880, 335], [1350, 335]], [[1820, 265], [2270, 265], [2270, 420]], [[1350, 265], [1820, 265]],
+      [[880, 1680], [420, 1680], [420, 1760]], [[880, 1680], [1060, 1680]], [[1820, 1735], [2270, 1735]], [[1350, 1735], [1820, 1735]],
+      [[420, 590], [420, 760]], [[2270, 590], [2270, 760]], [[645, 1290], [645, 1450]], [[2035, 1290], [2035, 1450]],
+    ],
+    requisiten: [
+      ['sonnenschirm', 3, 990, 730, 1710, 1300], ['sandburg', 2, 990, 730, 1710, 1300], ['krabbe', 4, 60, 60, 860, 600],
+      ['schatzkiste', 2, 60, 760, 860, 1300], ['krabbe', 3, 60, 760, 860, 1300], ['kokosnuesse', 3, 1860, 760, 2650, 1300],
+      ['sonnenschirm', 2, 1860, 60, 2650, 600], ['krabbe', 3, 1860, 1420, 2650, 1950], ['sandburg', 2, 60, 1420, 860, 1950],
+      ['kokosnuesse', 3, 980, 1420, 1720, 1950], ['sonnenschirm', 2, 60, 1420, 860, 1950], ['schatzkiste', 1, 980, 60, 1720, 600],
+    ],
+    gruben: [
+      { x: 150, y: 150 }, { x: 1050, y: 520 }, { x: 2600, y: 150 }, { x: 150, y: 1220 }, { x: 1650, y: 1220 },
+      { x: 2600, y: 820 }, { x: 680, y: 1900 }, { x: 1680, y: 1500 }, { x: 2580, y: 1900 }, { x: 1040, y: 820 },
+    ],
+    waende: [
+      // 🌊 Der Fluss quer über die Insel (Brücken bei x 330–510, 1260–1440, 2180–2360)
+      ...mauerMitToren(false, 640, 80, 0, 2700, [[330, 510], [1260, 1440], [2180, 2360]]).map(w => ({ ...w, wasser: true })),
+      // 🪨 Felswände
+      ...mauerMitToren(true, 870, 70, 60, 640, [[250, 420]]), ...mauerMitToren(true, 870, 70, 720, 1940, [[920, 1100], [1580, 1760]]),
+      ...mauerMitToren(true, 1770, 70, 60, 640, [[180, 350]]), ...mauerMitToren(true, 1770, 70, 720, 1940, [[920, 1100], [1650, 1820]]),
+      ...mauerMitToren(false, 1330, 60, 60, 870, [[560, 730]]), ...mauerMitToren(false, 1330, 60, 940, 1770, [[1260, 1440]]), ...mauerMitToren(false, 1330, 60, 1840, 2640, [[1950, 2120]]),
+      // 🐠 Gezeitentümpel vor dem Palmengarten und ein paar Felsbrocken
+      { x: 1130, y: 1480, b: 440, h: 100, wasser: true },
+      { x: 120, y: 820, b: 50, h: 180 }, { x: 1880, y: 840, b: 200, h: 50 }, { x: 2430, y: 1150, b: 50, h: 150 }, { x: 1980, y: 420, b: 160, h: 50 },
+    ],
     orte: [
-      { name: 'Fischerhütte', bei: 'bei der Fischerhütte', x: 320,  y: 300,  aufgabe: 'Krebse verscheuchen', labelY: -225, spiel: 'krebse',    bild: 'stall', farben: ['#3a8fb7', '#1f5f7a'] },
-      { name: 'Brunnen',      bei: 'beim Brunnen',         x: 900,  y: 300,  aufgabe: 'Eimer hochziehen', labelY: -205, spiel: 'seil',  bild: 'brunnen' },
-      { balken: 'Licht 💡', name: 'Leuchtturm',   bei: 'beim Leuchtturm',      x: 1480, y: 320,  aufgabe: 'Licht kurbeln',   labelY: -290, spiel: 'kurbel', bild: 'leuchtturm', beweis: true },
-      { name: 'Muschelmarkt', bei: 'auf dem Muschelmarkt', x: 330,  y: 1060, aufgabe: 'Muschel-Memory',   labelY: -255, spiel: 'memory',  bild: 'scheune', farben: ['#e67e22', '#c0392b'] },
-      { name: 'Palmengarten', bei: 'im Palmengarten',      x: 900,  y: 1100, aufgabe: 'Schildkröten beschützen', labelY: -145, spiel: 'schildkroeten', bild: 'wiese' },
-      { name: 'Bootssteg',    bei: 'am Bootssteg',         x: 1480, y: 1060, aufgabe: 'Boot ausschöpfen', labelY: -245, spiel: 'schoepfen',   bild: 'boot' },
+      { name: 'Fischerhütte', bei: 'bei der Fischerhütte', x: 420,  y: 420,  aufgabe: 'Krebse verscheuchen', labelY: -225, spiel: 'krebse',    bild: 'stall', farben: ['#3a8fb7', '#1f5f7a'] },
+      { name: 'Brunnen',      bei: 'beim Brunnen',         x: 1350, y: 330,  aufgabe: 'Eimer hochziehen', labelY: -205, spiel: 'seil',  bild: 'brunnen' },
+      { balken: 'Licht 💡', name: 'Leuchtturm',   bei: 'beim Leuchtturm',      x: 2270, y: 420,  aufgabe: 'Licht kurbeln',   labelY: -290, spiel: 'kurbel', bild: 'leuchtturm', beweis: true },
+      { name: 'Piratenwrack', bei: 'beim Piratenwrack',    x: 400,  y: 1100, aufgabe: 'Kisten sortieren', labelY: -230, spiel: 'sortieren', bild: 'wrack' },
+      { name: 'Bananenstand', bei: 'am Bananenstand',      x: 2300, y: 1100, aufgabe: 'Bananen fangen',   labelY: -215, spiel: 'fangen',    bild: 'bananen' },
+      { name: 'Muschelmarkt', bei: 'auf dem Muschelmarkt', x: 420,  y: 1780, aufgabe: 'Muschel-Memory',   labelY: -255, spiel: 'memory',  bild: 'scheune', farben: ['#e67e22', '#c0392b'] },
+      { name: 'Palmengarten', bei: 'im Palmengarten',      x: 1350, y: 1800, aufgabe: 'Schildkröten beschützen', labelY: -145, spiel: 'schildkroeten', bild: 'wiese' },
+      { name: 'Bootssteg',    bei: 'am Bootssteg',         x: 2270, y: 1780, aufgabe: 'Boot ausschöpfen', labelY: -245, spiel: 'schoepfen',   bild: 'boot' },
     ],
   },
   {

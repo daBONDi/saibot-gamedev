@@ -690,8 +690,14 @@ function schiebe(s, dx, dy) {   // Bewegen – aber an Wänden entlangrutschen s
 }
 
 // 👀 Kann a den Punkt b sehen? (Wände sind nicht durchsichtig!)
+// 🌊 v75: Über Wasser kann man drübergucken – nur echte Wände versperren die Sicht
+let sichtWaendeCache = null, sichtWaendeVon = null;
+function sichtWaende() {
+  if (sichtWaendeVon !== KARTE.waende) { sichtWaendeVon = KARTE.waende; sichtWaendeCache = KARTE.waende && KARTE.waende.filter(w => !w.wasser); }
+  return sichtWaendeCache;
+}
 function sichtOk(a, b) {
-  const WD = KARTE.waende;
+  const WD = sichtWaende();
   if (!WD) return true;
   const dx = b.x - a.x, dy = b.y - a.y;
   for (const w of WD) {
@@ -715,7 +721,7 @@ function strahlTrifft(x, y, dx, dy, w, schrumpf = 0) {
 function sichtVieleck(px, py, weite) {
   const winkel = [];
   for (let k = 0; k < 120; k++) winkel.push(k / 120 * Math.PI * 2);
-  for (const w of KARTE.waende) for (const [ex, ey] of [[w.x, w.y], [w.x + w.b, w.y], [w.x, w.y + w.h], [w.x + w.b, w.y + w.h]]) {
+  for (const w of sichtWaende()) for (const [ex, ey] of [[w.x, w.y], [w.x + w.b, w.y], [w.x, w.y + w.h], [w.x + w.b, w.y + w.h]]) {
     if (Math.hypot(ex - px, ey - py) > weite + 200) continue;
     const a = Math.atan2(ey - py, ex - px); winkel.push(a - 0.002, a + 0.002);   // Genau an den Ecken vorbei
   }
@@ -723,7 +729,7 @@ function sichtVieleck(px, py, weite) {
   return winkel.map(a => {
     const dx = Math.cos(a), dy = Math.sin(a);
     let t = weite;
-    for (const w of KARTE.waende) { const h = strahlTrifft(px, py, dx, dy, w); if (h !== null && h + 28 < t) t = h + 28; }   // (+28: die Vorderseite der Wand sieht man noch)
+    for (const w of sichtWaende()) { const h = strahlTrifft(px, py, dx, dy, w); if (h !== null && h + 28 < t) t = h + 28; }   // (+28: die Vorderseite der Wand sieht man noch)
     return { x: px + dx * t, y: py + dy * t };
   });
 }
@@ -3027,7 +3033,7 @@ function verhoerZeichnen() {
   // Karte
   const M = { x: x0 + 20, y: y0 + 66, w: B - 40, h: 160 }, sx = M.w / WELT_B, sy = M.h / WELT_H, P = p => [M.x + p.x * sx, M.y + p.y * sy];
   ctx.fillStyle = KARTE.boden; ctx.fillRect(M.x, M.y, M.w, M.h);
-  if (KARTE.waende) { ctx.fillStyle = '#1b2030'; for (const w of KARTE.waende) { const [x, y] = P(w); ctx.fillRect(x, y, w.b * sx, w.h * sy); } }
+  if (KARTE.waende) { for (const w of KARTE.waende) { ctx.fillStyle = w.wasser ? '#3a9ad9' : '#1b2030'; const [x, y] = P(w); ctx.fillRect(x, y, w.b * sx, w.h * sy); } }
   else { ctx.strokeStyle = KARTE.weg; ctx.lineWidth = 3; for (const o of ORTE) { ctx.beginPath(); ctx.moveTo(...P(GLOCKE)); ctx.lineTo(...P(o)); ctx.stroke(); } }
   ORTE.forEach(o => { const [x, y] = P(o); ctx.fillStyle = '#6b5b4a'; ctx.beginPath(); ctx.arc(x, y, 3, 0, 7); ctx.fill(); });
   if (!v.weg) {
@@ -3578,7 +3584,7 @@ function notizKarte(M, bereich, mitNamen) {
   const sx = M.w / bereich.b, sy = M.h / bereich.h, P = p => [M.x + (p.x - bereich.x) * sx, M.y + (p.y - bereich.y) * sy];
   ctx.save(); ctx.beginPath(); ctx.rect(M.x, M.y, M.w, M.h); ctx.clip();
   ctx.fillStyle = KARTE.boden; ctx.fillRect(M.x, M.y, M.w, M.h);
-  if (KARTE.waende) { ctx.fillStyle = '#1b2030'; for (const w of KARTE.waende) { const [x, y] = P(w); ctx.fillRect(x, y, w.b * sx, w.h * sy); } }
+  if (KARTE.waende) { for (const w of KARTE.waende) { ctx.fillStyle = w.wasser ? '#3a9ad9' : '#1b2030'; const [x, y] = P(w); ctx.fillRect(x, y, w.b * sx, w.h * sy); } }
   else { ctx.strokeStyle = KARTE.weg; ctx.lineWidth = Math.max(2, 26 * sx); for (const o of ORTE) { ctx.beginPath(); ctx.moveTo(...P(GLOCKE)); ctx.lineTo(...P(o)); ctx.stroke(); } }
   tatortListe().forEach((o, i) => {
     const [x, y] = P(o), r = mitNamen ? 8 : 9;
@@ -7304,6 +7310,7 @@ function zeichneWaende() {
   if (KARTE.wandStil === 'burg') { zeichneBurgMauern(); return; }   // 🏰
   if (KARTE.wandStil === 'hecke') { zeichneHecken(); return; }   // 🌿 v71
   if (KARTE.wandStil === 'schnee') { zeichneSchneeWaende(); return; }   // ❄️ v74
+  if (KARTE.wandStil === 'insel') { for (const w of KARTE.waende) if (!w.wasser) zeichneFelswand(w); return; }   // 🪨 v75
   if (KARTE.wandStil === 'glas') { zeichneGlasRoehren(); return; }   // 🌊
   for (const w of KARTE.waende) {
     ctx.fillStyle = '#262c3a'; ctx.fillRect(w.x, w.y, w.b, w.h);
@@ -7414,6 +7421,83 @@ function zeichneHecken() {
   }
 }
 const fester = (a, b) => { const v = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return v - Math.floor(v); };   // „Zufall“, der immer gleich bleibt
+
+// ----- 🏝️ v75: Fluss mit Holzbrücken und Felswände (Schafsinsel) -----
+function wasserBruecken() {   // Lücken zwischen zwei Wasser-Stücken in derselben Reihe = Brücke
+  const br = [], ws = KARTE.waende.filter(w => w.wasser);
+  for (const a of ws) for (const b of ws) {
+    if (a === b) continue;
+    if (a.y === b.y && a.h === b.h && b.x > a.x + a.b && b.x - (a.x + a.b) < 300 && !ws.some(c => c !== a && c !== b && c.y === a.y && c.x > a.x && c.x < b.x)) br.push({ x: a.x + a.b, y: a.y, b: b.x - a.x - a.b, h: a.h, quer: true });
+    if (a.x === b.x && a.b === b.b && b.y > a.y + a.h && b.y - (a.y + a.h) < 300 && !ws.some(c => c !== a && c !== b && c.x === a.x && c.y > a.y && c.y < b.y)) br.push({ x: a.x, y: a.y + a.h, b: a.b, h: b.y - a.y - a.h, quer: false });
+  }
+  return br;
+}
+function zeichneWasserWaende(c, bewegt) {
+  if (!KARTE.waende) return;
+  const ws = KARTE.waende.filter(w => w.wasser);
+  if (!ws.length) return;
+  const t = bewegt ? zeit : 0;
+  for (const w of ws) {   // Nasser Sand am Ufer, dann Wasser
+    c.fillStyle = '#c9ad72'; c.fillRect(w.x - 8, w.y - 8, w.b + 16, w.h + 16);
+    c.fillStyle = '#2f8fcc'; c.fillRect(w.x, w.y, w.b, w.h);
+    c.fillStyle = '#4fb0e6'; c.fillRect(w.x, w.y + 6, w.b, w.h - 12);
+    c.strokeStyle = 'rgba(255,255,255,0.55)'; c.lineWidth = 2; c.beginPath();   // Wellen
+    for (let yy = w.y + 16; yy < w.y + w.h - 8; yy += 22) for (let xx = w.x + 10; xx < w.x + w.b - 24; xx += 46) {
+      const v = Math.sin(t * 2 + xx * 0.05 + yy) * 6, z = fester(xx, yy);
+      c.moveTo(xx + v + z * 10, yy); c.quadraticCurveTo(xx + v + z * 10 + 8, yy - 4, xx + v + z * 10 + 16, yy);
+    }
+    c.stroke();
+    c.fillStyle = 'rgba(255,255,255,0.8)'; for (let k = 6; k < w.b; k += 14) { c.fillRect(w.x + k, w.y + 1, 6, 2); c.fillRect(w.x + k + 7, w.y + w.h - 3, 6, 2); }   // Schaum am Rand
+    if (bewegt) for (let k = 0; k < Math.floor(w.b / 300) + 1; k++) {   // 🐟 Fisch-Schatten schwimmen vorbei
+      const p = ((zeit * 0.06 + fester(w.x, k)) % 1), fx = w.x + 20 + p * (w.b - 40), fy = w.y + w.h * (0.3 + fester(k, w.y) * 0.4) + Math.sin(zeit * 3 + k) * 4;
+      c.fillStyle = 'rgba(20,70,110,0.45)'; ellipse(fx, fy, 10, 4); c.fill(); c.beginPath(); c.moveTo(fx - 9, fy); c.lineTo(fx - 16, fy - 5); c.lineTo(fx - 16, fy + 5); c.fill();
+    }
+  }
+  for (const b of wasserBruecken()) {   // 🪵 Holzbrücken über die Lücken
+    const x0 = b.quer ? b.x : b.x - 12, y0 = b.quer ? b.y - 12 : b.y;
+    c.fillStyle = 'rgba(0,0,0,0.2)'; c.fillRect(x0 + 5, y0 + 6, b.quer ? b.b : b.b + 24, b.quer ? b.h + 24 : b.h);
+    for (let k = 0; k < (b.quer ? b.b : b.h); k += 14) {
+      c.fillStyle = (k / 14) % 2 ? '#a87a4a' : '#9a6c3e';
+      if (b.quer) c.fillRect(b.x + k, y0, 12, b.h + 24); else c.fillRect(x0, b.y + k, b.b + 24, 12);
+    }
+    c.fillStyle = '#6b4626';   // Geländer-Pfosten
+    if (b.quer) for (let k = 0; k <= b.b; k += Math.max(30, b.b / 4)) { c.fillRect(b.x + k - 3, y0 - 4, 6, 8); c.fillRect(b.x + k - 3, y0 + b.h + 20, 6, 8); }
+    else for (let k = 0; k <= b.h; k += Math.max(30, b.h / 4)) { c.fillRect(x0 - 4, b.y + k - 3, 8, 6); c.fillRect(x0 + b.b + 20, b.y + k - 3, 8, 6); }
+    c.strokeStyle = '#6b4626'; c.lineWidth = 3; c.beginPath();
+    if (b.quer) { c.moveTo(b.x, y0); c.lineTo(b.x + b.b, y0); c.moveTo(b.x, y0 + b.h + 24); c.lineTo(b.x + b.b, y0 + b.h + 24); }
+    else { c.moveTo(x0, b.y); c.lineTo(x0, b.y + b.h); c.moveTo(x0 + b.b + 24, b.y); c.lineTo(x0 + b.b + 24, b.y + b.h); }
+    c.stroke();
+  }
+}
+function zeichneFelswand(w) {
+  ctx.fillStyle = 'rgba(60,40,20,0.22)'; ctx.fillRect(w.x + 8, w.y + w.h - 6, w.b, 14);   // Schatten
+  ctx.fillStyle = '#6e6459'; ctx.fillRect(w.x, w.y, w.b, w.h);
+  ctx.fillStyle = '#8f8478'; ctx.fillRect(w.x + 3, w.y + 3, w.b - 6, Math.max(4, w.h - 24));
+  ctx.fillStyle = '#5c534a'; ctx.fillRect(w.x, w.y + w.h - 22, w.b, 22);   // Felswand vorne
+  ctx.strokeStyle = 'rgba(40,32,26,0.5)'; ctx.lineWidth = 1.5; ctx.beginPath();   // Gesteinsschichten + Risse
+  ctx.moveTo(w.x, w.y + w.h - 11); for (let k = 0; k <= w.b; k += 12) ctx.lineTo(w.x + k, w.y + w.h - 11 + (fester(k, w.y) - 0.5) * 5);
+  for (let k = 20; k < w.b - 10; k += 37) { ctx.moveTo(w.x + k, w.y + w.h - 22); ctx.lineTo(w.x + k + 4, w.y + w.h - 12); ctx.lineTo(w.x + k - 2, w.y + w.h); }
+  ctx.stroke();
+  const quer = w.b >= w.h, lang = quer ? w.b : w.h;
+  for (let k = 8; k < lang - 4; k += 20) {   // 🪨 Felsbrocken oben drauf
+    const z = fester(w.x + k, w.y + k), z2 = fester(k, w.x);
+    const bx = quer ? w.x + k : w.x + 8 + z * (w.b - 16), by = quer ? w.y + 6 + z * Math.max(2, w.h - 34) : w.y + k;
+    const r = 9 + z2 * 8;
+    ctx.fillStyle = '#7d7266'; ellipse(bx + 2, by + 3, r, r * 0.75); ctx.fill();
+    ctx.fillStyle = z2 > 0.5 ? '#a1968a' : '#968b7f'; ellipse(bx, by, r, r * 0.75); ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,0.25)'; ellipse(bx - r * 0.35, by - r * 0.3, r * 0.35, r * 0.2); ctx.fill();
+    if (z > 0.72) { ctx.fillStyle = '#6f9a3c'; ellipse(bx + r * 0.3, by - r * 0.45, r * 0.5, r * 0.25); ctx.fill(); }   // Moos
+    if (z2 > 0.9) { ctx.strokeStyle = '#5b8a2c'; ctx.lineWidth = 2; ctx.beginPath(); for (const s2 of [-4, 0, 4]) { ctx.moveTo(bx + s2, by - r * 0.5); ctx.lineTo(bx + s2 * 1.6, by - r * 0.5 - 9); } ctx.stroke(); }   // Grasbüschel
+  }
+  if (fester(w.x, w.y) > 0.4) {   // 🐦 Eine Möwe sitzt drauf und schaut sich um
+    const mx = w.x + w.b * (quer ? 0.3 + fester(w.y, 1) * 0.4 : 0.5), my = w.y + (quer ? 6 : w.h * (0.3 + fester(w.y, 1) * 0.4)), dreh = Math.sin(zeit * 0.8 + w.x) > 0 ? 1 : -1;
+    ctx.fillStyle = '#ffffff'; ellipse(mx, my, 8, 5); ctx.fill(); ellipse(mx + dreh * 6, my - 5, 4, 4); ctx.fill();
+    ctx.fillStyle = '#9aa4b0'; ellipse(mx - dreh * 2, my - 1, 6, 3); ctx.fill();
+    ctx.fillStyle = '#f2b134'; ctx.beginPath(); ctx.moveTo(mx + dreh * 9, my - 6); ctx.lineTo(mx + dreh * 14, my - 5); ctx.lineTo(mx + dreh * 9, my - 4); ctx.fill();
+    ctx.fillStyle = '#222'; ellipse(mx + dreh * 7, my - 6, 1, 1); ctx.fill();
+  }
+  ctx.strokeStyle = '#4a4239'; ctx.lineWidth = 2; ctx.strokeRect(w.x, w.y, w.b, w.h);
+}
 
 // ----- ❄️ v74: Schneewälle mit Eiszapfen und Häuser mit verschneitem Dach (Winterdorf) -----
 function zeichneSchneeWaende() {
@@ -7734,6 +7818,7 @@ function zeichneWelt() {
     ctx.strokeStyle = KARTE.weg; ctx.lineWidth = 34; ctx.lineCap = 'round';
     for (const o of ORTE) { ctx.beginPath(); ctx.moveTo(GLOCKE.x, GLOCKE.y); ctx.lineTo(o.x, o.y); ctx.stroke(); }
   }
+  zeichneWasserWaende(ctx, true);   // 🌊 v75
   ctx.fillStyle = KARTE.platz; ellipse(GLOCKE.x, GLOCKE.y, 150, KARTE.waende ? 90 : 110); ctx.fill();
   // Rand: Zaun, Meer oder Raumschiff-Wand
   if (KARTE.rand === 'all') {
@@ -8226,7 +8311,7 @@ function zeichneSchachtKarte() {
   ctx.strokeStyle = '#ffd166'; ctx.lineWidth = 2; rundesRechteck(K.x, K.y, K.w, K.h, 12); ctx.stroke();
   text('🗺️ Schacht-Karte', K.x + K.w / 2, K.y + 18, 14, '#ffd166', 'center', false);
   const P = g => [K.x + 10 + g.x * sk, K.y + 26 + g.y * sk];
-  if (KARTE.waende) { ctx.fillStyle = 'rgba(160,170,200,0.35)'; for (const w of KARTE.waende) ctx.fillRect(K.x + 10 + w.x * sk, K.y + 26 + w.y * sk, Math.max(1, w.b * sk), Math.max(1, w.h * sk)); }
+  if (KARTE.waende) { for (const w of KARTE.waende) ctx.fillStyle = w.wasser ? 'rgba(58,154,217,0.6)' : 'rgba(160,170,200,0.35)', ctx.fillRect(K.x + 10 + w.x * sk, K.y + 26 + w.y * sk, Math.max(1, w.b * sk), Math.max(1, w.h * sk)); }
   const [ix, iy] = P(ich);
   ctx.setLineDash([5, 4]); ctx.strokeStyle = 'rgba(255,209,102,0.8)'; ctx.lineWidth = 2;
   for (const z of ziele) if (z.px === z.kx) { ctx.beginPath(); ctx.moveTo(ix, iy); ctx.lineTo(z.kx, z.ky); ctx.stroke(); }
@@ -9208,6 +9293,7 @@ function d3WeltBauen() {
     g.strokeStyle = KARTE.weg; g.lineWidth = 34; g.lineCap = 'round';
     for (const o of ORTE) { g.beginPath(); g.moveTo(GLOCKE.x, GLOCKE.y); g.lineTo(o.x, o.y); g.stroke(); }
   }
+  zeichneWasserWaende(g, false);   // 🌊 v75
   g.fillStyle = KARTE.platz; g.beginPath(); g.ellipse(GLOCKE.x, GLOCKE.y, 150, KARTE.waende ? 90 : 110, 0, 0, 7); g.fill();
   if (station()) {   // 🚀 Lüftungsschächte mit Gitter und Warnstreifen am Rand
     for (const gr of KARTE.gruben) {
@@ -10070,7 +10156,7 @@ function d3Minikarte() {
   const M = MINIKARTE, sx = M.w / WELT_B, sy = M.h / WELT_H, P = p => [M.x + p.x * sx, M.y + p.y * sy];
   ctx.fillStyle = 'rgba(20,20,50,0.8)'; rundesRechteck(M.x - 5, M.y - 5, M.w + 10, M.h + 10, 8); ctx.fill();
   ctx.fillStyle = KARTE.boden; ctx.fillRect(M.x, M.y, M.w, M.h);
-  if (KARTE.waende) { ctx.fillStyle = '#1b2030'; for (const w of KARTE.waende) { const [x, y] = P(w); ctx.fillRect(x, y, w.b * sx, w.h * sy); } }
+  if (KARTE.waende) { for (const w of KARTE.waende) { ctx.fillStyle = w.wasser ? '#3a9ad9' : '#1b2030'; const [x, y] = P(w); ctx.fillRect(x, y, w.b * sx, w.h * sy); } }
   else {
     ctx.strokeStyle = KARTE.weg; ctx.lineWidth = 3;
     for (const o of ORTE) { ctx.beginPath(); ctx.moveTo(...P(GLOCKE)); ctx.lineTo(...P(o)); ctx.stroke(); }
