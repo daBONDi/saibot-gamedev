@@ -816,10 +816,11 @@ function macheDeko() {
   if (KARTE.deko === 'dschungel') {   // 🌋 Dschungel mit Palmen, glühenden Lavasteinen und Lava-Spalten im Boden
     punkte(160, ['#2f5f28', '#6fa84a', '#ffd23f', '#ff7a1f']);
     const sachen = [];
-    for (let v = 0; v < 3000 && sachen.length < 34; v++) {
+    const sachenZahl = Math.min(60, Math.round(34 * (WELT_B * WELT_H) / (1800 * 1300)));   // (Große Karten: mehr Dschungel)
+    for (let v = 0; v < 6000 && sachen.length < sachenZahl; v++) {
       const p = { x: 90 + Math.random() * (WELT_B - 180), y: 140 + Math.random() * (WELT_H - 220) };
       if (!freierPlatz(p) || !sachen.every(b => dist(b, p) > 75)) continue;
-      const art = sachen.length < 8 ? 'spalte' : (sachen.length % 3 === 0 ? 'lavastein' : 'palmen');
+      const art = sachen.length < Math.round(sachenZahl / 4) ? 'spalte' : (sachen.length % 3 === 0 ? 'lavastein' : 'palmen');
       sachen.push({ art, x: p.x, y: p.y, g: 0.8 + Math.random() * 0.5, w: Math.random() * Math.PI, l: 70 + Math.random() * 50 });
     }
     sachen.sort((a, b) => (a.art === 'spalte' ? -1e5 : a.y) - (b.art === 'spalte' ? -1e5 : b.y));   // Spalten zuerst (die liegen flach am Boden)
@@ -3034,7 +3035,7 @@ function verhoerZeichnen() {
   // Karte
   const M = { x: x0 + 20, y: y0 + 66, w: B - 40, h: 160 }, sx = M.w / WELT_B, sy = M.h / WELT_H, P = p => [M.x + p.x * sx, M.y + p.y * sy];
   ctx.fillStyle = KARTE.boden; ctx.fillRect(M.x, M.y, M.w, M.h);
-  if (KARTE.waende) { for (const w of KARTE.waende) { ctx.fillStyle = w.wasser ? '#3a9ad9' : '#1b2030'; const [x, y] = P(w); ctx.fillRect(x, y, w.b * sx, w.h * sy); } }
+  if (KARTE.waende) { for (const w of KARTE.waende) { ctx.fillStyle = w.wasser ? (w.lava ? '#ff6b3d' : '#3a9ad9') : '#1b2030'; const [x, y] = P(w); ctx.fillRect(x, y, w.b * sx, w.h * sy); } }
   else { ctx.strokeStyle = KARTE.weg; ctx.lineWidth = 3; for (const o of ORTE) { ctx.beginPath(); ctx.moveTo(...P(GLOCKE)); ctx.lineTo(...P(o)); ctx.stroke(); } }
   ORTE.forEach(o => { const [x, y] = P(o); ctx.fillStyle = '#6b5b4a'; ctx.beginPath(); ctx.arc(x, y, 3, 0, 7); ctx.fill(); });
   if (!v.weg) {
@@ -3585,7 +3586,7 @@ function notizKarte(M, bereich, mitNamen) {
   const sx = M.w / bereich.b, sy = M.h / bereich.h, P = p => [M.x + (p.x - bereich.x) * sx, M.y + (p.y - bereich.y) * sy];
   ctx.save(); ctx.beginPath(); ctx.rect(M.x, M.y, M.w, M.h); ctx.clip();
   ctx.fillStyle = KARTE.boden; ctx.fillRect(M.x, M.y, M.w, M.h);
-  if (KARTE.waende) { for (const w of KARTE.waende) { ctx.fillStyle = w.wasser ? '#3a9ad9' : '#1b2030'; const [x, y] = P(w); ctx.fillRect(x, y, w.b * sx, w.h * sy); } }
+  if (KARTE.waende) { for (const w of KARTE.waende) { ctx.fillStyle = w.wasser ? (w.lava ? '#ff6b3d' : '#3a9ad9') : '#1b2030'; const [x, y] = P(w); ctx.fillRect(x, y, w.b * sx, w.h * sy); } }
   else { ctx.strokeStyle = KARTE.weg; ctx.lineWidth = Math.max(2, 26 * sx); for (const o of ORTE) { ctx.beginPath(); ctx.moveTo(...P(GLOCKE)); ctx.lineTo(...P(o)); ctx.stroke(); } }
   tatortListe().forEach((o, i) => {
     const [x, y] = P(o), r = mitNamen ? 8 : 9;
@@ -6897,6 +6898,33 @@ function zeichneOrt(o) {
       ctx.fillStyle = '#f2e9d8'; for (let k = 0; k < 3; k++) { ellipse(x + 48 + k * 14, y - 30, 5, 6.5); ctx.fill(); }
       break;
     }
+    case 'wasserfall': {   // 💦 v77: Wasserfall aus dem Felsen mit Becken und Regenbogen
+      ctx.fillStyle = '#3b3634'; ctx.beginPath(); ctx.moveTo(x - 110, y - 40); ctx.lineTo(x - 90, y - 230); ctx.lineTo(x - 30, y - 250); ctx.lineTo(x + 40, y - 245); ctx.lineTo(x + 100, y - 220); ctx.lineTo(x + 115, y - 40); ctx.fill();
+      ctx.fillStyle = '#4a4442'; ctx.beginPath(); ctx.moveTo(x - 90, y - 230); ctx.lineTo(x - 30, y - 250); ctx.lineTo(x + 40, y - 245); ctx.lineTo(x + 30, y - 225); ctx.lineTo(x - 60, y - 215); ctx.fill();
+      ctx.fillStyle = '#3f8a2f'; for (const [mx, my] of [[-85, -200], [80, -190], [-95, -120], [95, -100]]) { ellipse(x + mx, y + my, 16, 10); ctx.fill(); }
+      ctx.fillStyle = '#4fb0e6'; ctx.fillRect(x - 30, y - 230, 60, 180);   // fallendes Wasser
+      ctx.strokeStyle = 'rgba(255,255,255,0.7)'; ctx.lineWidth = 2; ctx.beginPath();
+      for (let k = -24; k <= 24; k += 8) { const v = (zeit * 120 + k * 13) % 40; for (let yy = -230 + v; yy < -60; yy += 40) { ctx.moveTo(x + k, y + yy); ctx.lineTo(x + k, y + yy + 16); } }
+      ctx.stroke();
+      ctx.fillStyle = '#2f8fcc'; ellipse(x, y - 40, 95, 26); ctx.fill(); ctx.fillStyle = '#4fb0e6'; ellipse(x, y - 42, 80, 18); ctx.fill();
+      for (let k = 0; k < 6; k++) { const p = (zeit * 1.5 + k / 6) % 1; ctx.fillStyle = `rgba(255,255,255,${0.7 * (1 - p)})`; ellipse(x - 25 + k * 10, y - 50 - p * 14, 4 + p * 6, 3 + p * 4); ctx.fill(); }   // Gischt
+      ctx.lineWidth = 3; ['#ff4d4d', '#ffd166', '#7be08a', '#4dabf7'].forEach((f, i) => { ctx.strokeStyle = f + '88'; ctx.beginPath(); ctx.arc(x + 40, y - 40, 60 - i * 4, Math.PI * 1.1, Math.PI * 1.6); ctx.stroke(); });   // Regenbogen
+      break;
+    }
+    case 'ausgrabung': {   // 🦴 v77: Dino-Skelett in der Grube mit Werkzeug
+      ctx.fillStyle = '#8a6a4a'; ellipse(x, y - 60, 120, 50); ctx.fill();
+      ctx.fillStyle = '#6b5035'; ellipse(x, y - 56, 104, 40); ctx.fill();
+      ctx.strokeStyle = '#f0c040'; ctx.lineWidth = 2; ctx.setLineDash([8, 6]); ctx.strokeRect(x - 115, y - 115, 230, 105); ctx.setLineDash([]);   // Absperrband
+      ctx.fillStyle = '#efe6d2'; ctx.strokeStyle = '#b5a888'; ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.ellipse(x - 50, y - 70, 22, 14, -0.2, 0, 7); ctx.fill(); ctx.stroke();   // Schädel
+      ctx.fillStyle = '#3a2c1e'; ellipse(x - 56, y - 73, 4, 4); ctx.fill(); ctx.fillStyle = '#efe6d2';
+      for (let k = 0; k < 4; k++) { ctx.fillRect(x - 68 + k * 5, y - 60, 3, 5); }   // Zähne
+      for (let k = 0; k < 8; k++) { ctx.beginPath(); ctx.ellipse(x - 22 + k * 11, y - 64 + Math.sin(k * 0.6) * 3, 5, 4, 0, 0, 7); ctx.fill(); ctx.stroke(); }   // Wirbelsäule
+      for (let k = 0; k < 4; k++) { ctx.strokeStyle = '#efe6d2'; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(x + k * 12, y - 52, 14, 0.2, Math.PI - 0.2); ctx.stroke(); }   // Rippen
+      ctx.strokeStyle = '#8a5a2e'; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(x + 80, y - 30); ctx.lineTo(x + 100, y - 100); ctx.stroke(); ctx.fillStyle = '#9aa4b5'; ctx.fillRect(x + 92, y - 112, 18, 12);   // Schaufel
+      ctx.fillStyle = '#c9925a'; ctx.fillRect(x - 110, y - 32, 30, 18); ctx.fillStyle = '#f5f0e0'; ctx.fillRect(x - 106, y - 28, 10, 8);   // Kiste
+      break;
+    }
     case 'teleskop': {   // 🔭 v76: Sternwarte mit großem Teleskop und Fenster ins All
       ctx.fillStyle = 'rgba(0,0,0,0.25)'; ellipse(x, y - 30, 110, 16); ctx.fill();
       ctx.fillStyle = '#0a0e24'; ctx.fillRect(x - 110, y - 230, 220, 90);   // großes Fenster
@@ -7358,6 +7386,7 @@ function zeichneWaende() {
   if (KARTE.wandStil === 'schnee') { zeichneSchneeWaende(); return; }   // ❄️ v74
   if (KARTE.wandStil === 'raumschiff') { for (const w of KARTE.waende) zeichneRaumschiffWand(w); return; }   // 🚀 v76
   if (KARTE.wandStil === 'insel') { for (const w of KARTE.waende) if (!w.wasser) zeichneFelswand(w); return; }   // 🪨 v75
+  if (KARTE.wandStil === 'vulkan') { for (const w of KARTE.waende) if (!w.wasser) zeichneBasaltwand(w); return; }   // 🌋 v77
   if (KARTE.wandStil === 'glas') { zeichneGlasRoehren(); return; }   // 🌊
   for (const w of KARTE.waende) {
     ctx.fillStyle = '#262c3a'; ctx.fillRect(w.x, w.y, w.b, w.h);
@@ -7518,8 +7547,8 @@ function wasserBruecken() {   // Lücken zwischen zwei Wasser-Stücken in dersel
   const br = [], ws = KARTE.waende.filter(w => w.wasser);
   for (const a of ws) for (const b of ws) {
     if (a === b) continue;
-    if (a.y === b.y && a.h === b.h && b.x > a.x + a.b && b.x - (a.x + a.b) < 300 && !ws.some(c => c !== a && c !== b && c.y === a.y && c.x > a.x && c.x < b.x)) br.push({ x: a.x + a.b, y: a.y, b: b.x - a.x - a.b, h: a.h, quer: true });
-    if (a.x === b.x && a.b === b.b && b.y > a.y + a.h && b.y - (a.y + a.h) < 300 && !ws.some(c => c !== a && c !== b && c.x === a.x && c.y > a.y && c.y < b.y)) br.push({ x: a.x, y: a.y + a.h, b: a.b, h: b.y - a.y - a.h, quer: false });
+    if (a.y === b.y && a.h === b.h && b.x > a.x + a.b && b.x - (a.x + a.b) < 300 && !ws.some(c => c !== a && c !== b && c.y === a.y && c.x > a.x && c.x < b.x)) br.push({ x: a.x + a.b, y: a.y, b: b.x - a.x - a.b, h: a.h, quer: true, lava: !!a.lava });
+    if (a.x === b.x && a.b === b.b && b.y > a.y + a.h && b.y - (a.y + a.h) < 300 && !ws.some(c => c !== a && c !== b && c.x === a.x && c.y > a.y && c.y < b.y)) br.push({ x: a.x, y: a.y + a.h, b: a.b, h: b.y - a.y - a.h, quer: false, lava: !!a.lava });
   }
   return br;
 }
@@ -7528,7 +7557,9 @@ function zeichneWasserWaende(c, bewegt) {
   const ws = KARTE.waende.filter(w => w.wasser);
   if (!ws.length) return;
   const t = bewegt ? zeit : 0;
-  for (const w of ws) {   // Nasser Sand am Ufer, dann Wasser
+  for (const w of ws) {
+    if (w.lava) { zeichneLavaFluss(c, w, t, bewegt); continue; }   // 🔥 v77
+    // Nasser Sand am Ufer, dann Wasser
     c.fillStyle = '#c9ad72'; c.fillRect(w.x - 8, w.y - 8, w.b + 16, w.h + 16);
     c.fillStyle = '#2f8fcc'; c.fillRect(w.x, w.y, w.b, w.h);
     c.fillStyle = '#4fb0e6'; c.fillRect(w.x, w.y + 6, w.b, w.h - 12);
@@ -7545,6 +7576,7 @@ function zeichneWasserWaende(c, bewegt) {
     }
   }
   for (const b of wasserBruecken()) {   // 🪵 Holzbrücken über die Lücken
+    if (b.lava) { zeichneSteinBruecke(c, b); continue; }   // 🪨 v77
     const x0 = b.quer ? b.x : b.x - 12, y0 = b.quer ? b.y - 12 : b.y;
     c.fillStyle = 'rgba(0,0,0,0.2)'; c.fillRect(x0 + 5, y0 + 6, b.quer ? b.b : b.b + 24, b.quer ? b.h + 24 : b.h);
     for (let k = 0; k < (b.quer ? b.b : b.h); k += 14) {
@@ -7560,6 +7592,62 @@ function zeichneWasserWaende(c, bewegt) {
     c.stroke();
   }
 }
+// ----- 🌋 v77: Lavafluss, Steinbrücken und Basaltfelsen (Vulkaninsel) -----
+function zeichneLavaFluss(c, w, t, bewegt) {
+  c.fillStyle = '#2b211d'; c.fillRect(w.x - 10, w.y - 10, w.b + 20, w.h + 20);   // verkohltes Ufer
+  c.fillStyle = 'rgba(255,90,20,0.35)'; c.fillRect(w.x - 5, w.y - 5, w.b + 10, w.h + 10);   // Glühen
+  c.fillStyle = '#c0300f'; c.fillRect(w.x, w.y, w.b, w.h);
+  c.fillStyle = '#ff6b1f'; c.fillRect(w.x, w.y + 8, w.b, w.h - 16);
+  for (let yy = w.y + 14; yy < w.y + w.h - 8; yy += 20) for (let xx = w.x + 6; xx < w.x + w.b - 20; xx += 38) {   // fließende helle Adern
+    const z = fester(xx, yy), v = ((t * 18 + z * 38) % 38);
+    c.fillStyle = z > 0.5 ? '#ffd23f' : '#ffa53a'; c.fillRect(xx + v - 19, yy, 16 + z * 10, 3);
+  }
+  c.fillStyle = 'rgba(60,30,20,0.55)';   // schwimmende Krusten
+  for (let k = 20; k < w.b - 20; k += 70) { const z = fester(k, w.x), v = (t * 12 + z * 70) % 70; ellipse(w.x + k + v - 35, w.y + w.h * (0.3 + z * 0.4), 12 + z * 8, 5 + z * 3); c.fill(); }
+  if (bewegt) for (let k = 0; k < Math.floor(w.b / 150) + 1; k++) {   // 🫧 Blasen ploppen
+    const p = (zeit * 0.8 + fester(w.x, k)) % 1, bx = w.x + 15 + fester(k, w.y) * (w.b - 30), by = w.y + w.h * (0.25 + fester(w.y, k) * 0.5);
+    if (p < 0.7) { c.fillStyle = '#ffb347'; ellipse(bx, by, 3 + p * 8, 3 + p * 8); c.fill(); c.fillStyle = '#ffe08a'; ellipse(bx - p * 2, by - p * 2, 1 + p * 2, 1 + p * 2); c.fill(); }
+    else { c.strokeStyle = `rgba(255,220,120,${(1 - p) * 3})`; c.lineWidth = 2; c.beginPath(); c.arc(bx, by, 9 + (p - 0.7) * 30, 0, 7); c.stroke(); }
+  }
+}
+function zeichneSteinBruecke(c, b) {
+  const x0 = b.quer ? b.x : b.x - 12, y0 = b.quer ? b.y - 12 : b.y, bb = b.quer ? b.b : b.b + 24, hh = b.quer ? b.h + 24 : b.h;
+  c.fillStyle = 'rgba(0,0,0,0.3)'; c.fillRect(x0 + 5, y0 + 6, bb, hh);
+  c.fillStyle = '#6b6460'; c.fillRect(x0, y0, bb, hh);
+  for (let yy = 0; yy < hh; yy += 18) for (let xx = (yy / 18) % 2 ? -14 : 0; xx < bb; xx += 28) {   // Pflastersteine
+    c.fillStyle = fester(xx + x0, yy + y0) > 0.5 ? '#7d7570' : '#746c67'; c.fillRect(x0 + Math.max(0, xx) + 1, y0 + yy + 1, Math.min(26, bb - Math.max(0, xx) - 2), 16);
+  }
+  c.fillStyle = '#4a4440';   // Brüstung
+  if (b.quer) { c.fillRect(x0, y0 - 6, bb, 8); c.fillRect(x0, y0 + hh - 2, bb, 8); } else { c.fillRect(x0 - 6, y0, 8, hh); c.fillRect(x0 + bb - 2, y0, 8, hh); }
+}
+function zeichneBasaltwand(w) {
+  ctx.fillStyle = 'rgba(0,0,0,0.3)'; ctx.fillRect(w.x + 8, w.y + w.h - 6, w.b, 14);
+  ctx.fillStyle = '#1f1b1a'; ctx.fillRect(w.x, w.y, w.b, w.h);
+  const quer = w.b >= w.h, oben = Math.max(4, w.h - 24);
+  // Basaltsäulen von oben: Sechsecke
+  ctx.save(); ctx.beginPath(); ctx.rect(w.x, w.y, w.b, oben + 2); ctx.clip();
+  for (let yy = w.y + 8; yy < w.y + oben + 10; yy += 16) for (let xx = w.x + ((yy - w.y) / 16 % 2 ? 9 : 0); xx < w.x + w.b + 10; xx += 18) {
+    const z = fester(xx, yy);
+    ctx.fillStyle = z > 0.66 ? '#4a4442' : z > 0.33 ? '#433d3b' : '#3b3634';
+    ctx.beginPath(); for (let k = 0; k < 6; k++) { const a = k * Math.PI / 3 + Math.PI / 6; ctx.lineTo(xx + Math.cos(a) * 9, yy + Math.sin(a) * 8); } ctx.fill();
+    ctx.strokeStyle = '#1f1b1a'; ctx.lineWidth = 1.2; ctx.stroke();
+  }
+  ctx.restore();
+  // Vorderseite: senkrechte Säulen mit glühenden Rissen
+  const vy = w.y + w.h - 24;
+  for (let k = 0; k < w.b; k += 12) { ctx.fillStyle = (k / 12) % 2 ? '#2e2928' : '#363130'; ctx.fillRect(w.x + k, vy, Math.min(12, w.b - k), 24); }
+  const glut = 0.6 + Math.sin(zeit * 2.5 + w.x * 0.02) * 0.35;
+  ctx.strokeStyle = `rgba(255,${110 + glut * 60},30,${glut})`; ctx.lineWidth = 2; ctx.beginPath();
+  for (let k = 25; k < w.b - 10; k += 55) { const z = fester(k, w.y); ctx.moveTo(w.x + k, vy); ctx.lineTo(w.x + k + 5 * (z - 0.5), vy + 9); ctx.lineTo(w.x + k - 4, vy + 16); ctx.lineTo(w.x + k + 2, vy + 24); }
+  if (!quer) for (let k = 30; k < w.h - 30; k += 70) { const z = fester(w.x, k); ctx.moveTo(w.x + w.b * 0.3, w.y + k); ctx.lineTo(w.x + w.b * (0.4 + z * 0.3), w.y + k + 14); ctx.lineTo(w.x + w.b * 0.7, w.y + k + 26); }
+  ctx.stroke();
+  for (let k = 40; k < Math.max(w.b, w.h) - 20; k += 160) {   // 💨 Rauchfaden steigt auf
+    const p = (zeit * 0.3 + fester(k, w.x)) % 1, rx = quer ? w.x + k : w.x + w.b / 2, ry = quer ? w.y + 6 : w.y + k;
+    ctx.fillStyle = `rgba(90,85,85,${0.35 * (1 - p)})`; ellipse(rx + Math.sin(p * 6 + k) * 6, ry - p * 50, 5 + p * 10, 4 + p * 8); ctx.fill();
+  }
+  ctx.strokeStyle = '#120f0e'; ctx.lineWidth = 2; ctx.strokeRect(w.x, w.y, w.b, w.h);
+}
+
 function zeichneFelswand(w) {
   ctx.fillStyle = 'rgba(60,40,20,0.22)'; ctx.fillRect(w.x + 8, w.y + w.h - 6, w.b, 14);   // Schatten
   ctx.fillStyle = '#6e6459'; ctx.fillRect(w.x, w.y, w.b, w.h);
@@ -7690,6 +7778,36 @@ function zeichneRequisit(d) {
       ctx.fillStyle = '#2f7d2a'; for (const [bx, by, br] of [[0, -78, 34], [-24, -62, 24], [24, -62, 24], [0, -100, 22]]) { ellipse(bx, by, br, br * 0.9); ctx.fill(); }
       ctx.fillStyle = '#47a33c'; for (const [bx, by, br] of [[-8, -86, 16], [16, -72, 12], [-22, -66, 10]]) { ellipse(bx, by, br, br * 0.85); ctx.fill(); }
       ctx.fillStyle = '#e8322a'; for (let k = 0; k < 7; k++) { ellipse(-22 + fester(x, k) * 44, -100 + fester(k, y) * 52, 4, 4); ctx.fill(); }
+      break;
+    }
+    case 'tiki': {   // 🗿 geschnitzter Holz-Kopf
+      ctx.fillStyle = '#6b4626'; ctx.fillRect(-14, -64, 28, 64);
+      ctx.fillStyle = '#8a5a2e'; ctx.fillRect(-14, -64, 28, 6); ctx.fillRect(-14, -32, 28, 4);
+      ctx.fillStyle = '#2a1a0e'; ctx.fillRect(-10, -52, 8, 6); ctx.fillRect(2, -52, 8, 6); ctx.fillRect(-8, -42, 16, 6);   // Augen + Mund
+      ctx.fillStyle = '#fff'; for (let k = 0; k < 4; k++) ctx.fillRect(-7 + k * 4, -42, 2, 3);
+      ctx.fillStyle = '#3f8a2f'; for (let k = -2; k <= 2; k++) { ctx.save(); ctx.translate(k * 6, -64); ctx.rotate(k * 0.3); ctx.fillRect(-2, -14, 4, 14); ctx.restore(); }
+      ctx.fillStyle = '#c0392b'; ctx.fillRect(-14, -22, 28, 3);
+      break;
+    }
+    case 'fackel': {   // 🔥 flackernde Fackel
+      const f = Math.sin(zeit * 13 + x) * 2, g2 = 0.8 + Math.sin(zeit * 9 + y) * 0.2;
+      ctx.fillStyle = `rgba(255,150,40,${0.18 * g2})`; ellipse(0, -60, 34, 34); ctx.fill();
+      ctx.fillStyle = '#5d3a1e'; ctx.fillRect(-3, -54, 6, 54); ctx.fillStyle = '#3a2412'; ctx.fillRect(-5, -58, 10, 8);
+      ctx.fillStyle = '#ff6b1f'; ctx.beginPath(); ctx.moveTo(-7, -58); ctx.quadraticCurveTo(-8 + f, -72, 0 + f, -82 * g2); ctx.quadraticCurveTo(8 + f, -70, 7, -58); ctx.fill();
+      ctx.fillStyle = '#ffd23f'; ctx.beginPath(); ctx.moveTo(-3, -58); ctx.quadraticCurveTo(-3 + f, -66, 0 + f, -72 * g2); ctx.quadraticCurveTo(4 + f, -65, 3, -58); ctx.fill();
+      break;
+    }
+    case 'papagei': {   // 🦜 auf einer Stange, wippt und schaut herum
+      const wipp = Math.sin(zeit * 2 + x) * 2, dreh = Math.sin(zeit * 0.7 + y) > 0 ? 1 : -1;
+      ctx.fillStyle = '#6b4626'; ctx.fillRect(-2, -50, 4, 50); ctx.fillRect(-14, -50, 28, 4);
+      ctx.translate(0, wipp);
+      ctx.fillStyle = '#2e86c1'; ctx.beginPath(); ctx.moveTo(-dreh * 2, -54); ctx.lineTo(-dreh * 8, -36); ctx.lineTo(dreh * 2, -40); ctx.fill();   // Schwanz
+      ctx.fillStyle = '#e8322a'; ellipse(0, -60, 7, 10); ctx.fill();
+      ctx.fillStyle = '#ffd23f'; ellipse(-dreh * 3, -58, 3, 6); ctx.fill();   // Flügel
+      ctx.fillStyle = '#e8322a'; ellipse(dreh * 2, -72, 6, 6); ctx.fill();
+      ctx.fillStyle = '#fff'; ellipse(dreh * 4, -73, 2.5, 2.5); ctx.fill(); ctx.fillStyle = '#222'; ellipse(dreh * 4.5, -73, 1.2, 1.2); ctx.fill();
+      ctx.fillStyle = '#333'; ctx.beginPath(); ctx.moveTo(dreh * 6, -73); ctx.quadraticCurveTo(dreh * 12, -72, dreh * 7, -66); ctx.fill();
+      ctx.translate(0, -wipp);
       break;
     }
     case 'konsole': {   // 🖥️ Computer-Pult mit blinkenden Knöpfen
@@ -8476,7 +8594,7 @@ function zeichneSchachtKarte() {
   ctx.strokeStyle = '#ffd166'; ctx.lineWidth = 2; rundesRechteck(K.x, K.y, K.w, K.h, 12); ctx.stroke();
   text('🗺️ Schacht-Karte', K.x + K.w / 2, K.y + 18, 14, '#ffd166', 'center', false);
   const P = g => [K.x + 10 + g.x * sk, K.y + 26 + g.y * sk];
-  if (KARTE.waende) { for (const w of KARTE.waende) ctx.fillStyle = w.wasser ? 'rgba(58,154,217,0.6)' : 'rgba(160,170,200,0.35)', ctx.fillRect(K.x + 10 + w.x * sk, K.y + 26 + w.y * sk, Math.max(1, w.b * sk), Math.max(1, w.h * sk)); }
+  if (KARTE.waende) { for (const w of KARTE.waende) ctx.fillStyle = w.wasser ? (w.lava ? 'rgba(255,107,61,0.7)' : 'rgba(58,154,217,0.6)') : 'rgba(160,170,200,0.35)', ctx.fillRect(K.x + 10 + w.x * sk, K.y + 26 + w.y * sk, Math.max(1, w.b * sk), Math.max(1, w.h * sk)); }
   const [ix, iy] = P(ich);
   ctx.setLineDash([5, 4]); ctx.strokeStyle = 'rgba(255,209,102,0.8)'; ctx.lineWidth = 2;
   for (const z of ziele) if (z.px === z.kx) { ctx.beginPath(); ctx.moveTo(ix, iy); ctx.lineTo(z.kx, z.ky); ctx.stroke(); }
@@ -9556,9 +9674,15 @@ function d3WeltBauen() {
     buckel.forEach(([x, y, z], k) => { hilf.position.set(x, y, z); hilf.scale.set(1, 0.55, 1); hilf.rotation.set(0, 0, 0); hilf.updateMatrix(); bm.setMatrixAt(k, hilf.matrix); }); G.add(bm);
     const zm = new T.InstancedMesh(new T.ConeGeometry(0.05, 0.4, 5), eis, zapfen.length);
     zapfen.forEach(([x, y, z, r], k) => { hilf.position.set(x, y - r * 0.1, z); hilf.scale.set(1, 0.6 + r, 1); hilf.rotation.set(Math.PI, 0, 0); hilf.updateMatrix(); zm.setMatrixAt(k, hilf.matrix); }); G.add(zm);
-  } else if (KARTE.waende && KARTE.wandStil === 'insel') {   // 🏝️ v75: Felswände mit Brocken, flaches Wasser, Holzbrücken
-    const fels = d3Mat('#7d7266'), hell = d3Mat('#968b7f'), brocken = [];
-    const wasser = new T.MeshLambertMaterial({ color: '#3a9ad9', transparent: true, opacity: 0.8 }), holz = d3Mat('#9a6c3e'), pfosten = d3Mat('#6b4626');
+  } else if (KARTE.waende && (KARTE.wandStil === 'insel' || KARTE.wandStil === 'vulkan')) {   // 🏝️ v75: Felswände mit Brocken, flaches Wasser, Holzbrücken (🌋 v77: Basalt, Lava, Steinbrücken)
+    const vulkan = KARTE.wandStil === 'vulkan';
+    const fels = d3Mat(vulkan ? '#2e2928' : '#7d7266'), hell = d3Mat(vulkan ? '#433d3b' : '#968b7f'), brocken = [];
+    const wasser = vulkan ? new T.MeshBasicMaterial({ color: '#ff6b1f' }) : new T.MeshLambertMaterial({ color: '#3a9ad9', transparent: true, opacity: 0.8 }), holz = d3Mat(vulkan ? '#746c67' : '#9a6c3e'), pfosten = d3Mat(vulkan ? '#4a4440' : '#6b4626');
+    if (vulkan) for (const w of KARTE.waende) if (!w.wasser) {   // glühende Risse vorne/hinten
+      const b = w.b * METER, t = w.h * METER, x = (w.x + w.b / 2) * METER, z = (w.y + w.h / 2) * METER, glut = new T.MeshBasicMaterial({ color: '#ff7a1f' });
+      if (b >= t) for (const sd of [-1, 1]) for (let k = 0.6; k < b - 0.3; k += 1.4) d3Teil(G, new T.BoxGeometry(0.06, 1.2 + fester(k, w.y), 0.02), glut, w.x * METER + k, 0.9, z + sd * (t / 2 + 0.01));
+      else for (const sd of [-1, 1]) for (let k = 0.6; k < t - 0.3; k += 1.4) d3Teil(G, new T.BoxGeometry(0.02, 1.2 + fester(w.x, k), 0.06), glut, x + sd * (b / 2 + 0.01), 0.9, w.y * METER + k);
+    }
     for (const w of KARTE.waende) {
       const b = w.b * METER, t = w.h * METER, x = (w.x + w.b / 2) * METER, z = (w.y + w.h / 2) * METER;
       if (w.wasser) { d3Teil(G, new T.PlaneGeometry(b, t), wasser, x, 0.06, z).rotation.x = -Math.PI / 2; continue; }
@@ -9741,6 +9865,22 @@ function d3Requisit(G, d, x, z) {   // 🌾 v71: Heuballen, Kürbisse, Hühner �
       d3Teil(t, new T.SphereGeometry(1.0, 12, 9), d3Mat('#2f7d2a'), 0, 2.1, 0);
       for (let k = 0; k < 6; k++) { const w = k * 1.05; d3Teil(t, new T.SphereGeometry(0.09, 6, 5), d3Mat('#e8322a'), Math.cos(w) * 0.85, 1.9 + Math.sin(k * 2.3) * 0.35, Math.sin(w) * 0.85); }
       break;
+    case 'tiki':
+      d3Teil(t, new T.BoxGeometry(0.6, 1.7, 0.5), d3Mat('#6b4626'), 0, 0.85, 0);
+      for (const sx of [-0.14, 0.14]) d3Teil(t, new T.BoxGeometry(0.16, 0.12, 0.05), d3Mat('#2a1a0e'), sx, 1.35, 0.26);
+      d3Teil(t, new T.BoxGeometry(0.36, 0.14, 0.05), d3Mat('#2a1a0e'), 0, 1.05, 0.26);
+      break;
+    case 'fackel':
+      d3Teil(t, new T.CylinderGeometry(0.05, 0.06, 1.5), d3Mat('#5d3a1e'), 0, 0.75, 0);
+      d3Teil(t, new T.ConeGeometry(0.15, 0.4, 7), new T.MeshBasicMaterial({ color: '#ff8a1f' }), 0, 1.7, 0);
+      break;
+    case 'papagei':
+      d3Teil(t, new T.CylinderGeometry(0.03, 0.03, 1.4), d3Mat('#6b4626'), 0, 0.7, 0);
+      d3Teil(t, new T.SphereGeometry(0.16, 8, 6), d3Mat('#e8322a'), 0, 1.6, 0).scale.set(0.8, 1.3, 0.8);
+      d3Teil(t, new T.SphereGeometry(0.12, 8, 6), d3Mat('#e8322a'), 0, 1.9, 0.04);
+      d3Teil(t, new T.BoxGeometry(0.05, 0.3, 0.2), d3Mat('#ffd23f'), 0.13, 1.6, 0);
+      d3Teil(t, new T.BoxGeometry(0.08, 0.4, 0.05), d3Mat('#2e86c1'), 0, 1.3, -0.1);
+      break;
     case 'konsole':
       d3Teil(t, new T.BoxGeometry(1.2, 0.8, 0.6), d3Mat('#2b3242'), 0, 0.4, 0);
       d3Teil(t, new T.BoxGeometry(1.0, 0.5, 0.05), new T.MeshBasicMaterial({ color: '#1f6f4a' }), 0, 1.05, -0.15).rotation.x = -0.4;
@@ -9859,6 +9999,22 @@ function d3Ort(o) {
       const leiter = d3Teil(g, new T.BoxGeometry(0.5, 0.06, 2.0), d3Mat('#8a5a2b'), -0.7, 0.6, 2.1); leiter.rotation.x = -0.6;
       for (let k = 0; k < 5; k++) d3Teil(g, new T.SphereGeometry(0.11, 8, 6), d3Mat('#f2e9d8'), 1.0 + k * 0.25, 0.12, 2.6).scale.y = 1.3;   // Eier
       hoehe = 4.2; break;
+    }
+    case 'wasserfall': {   // 💦 v77
+      d3Teil(g, new T.BoxGeometry(4, 5, 1.8), d3Mat('#3b3634'), 0, 2.5, -1);
+      d3Teil(g, new T.BoxGeometry(1.4, 4.6, 0.1), new T.MeshLambertMaterial({ color: '#7fc8f0', transparent: true, opacity: 0.85 }), 0, 2.5, -0.05);
+      d3Teil(g, new T.CylinderGeometry(2, 2, 0.15, 20), new T.MeshLambertMaterial({ color: '#3a9ad9' }), 0, 0.08, 1);
+      for (const sx of [-1.6, 1.6]) d3Teil(g, new T.SphereGeometry(0.5, 7, 5), d3Mat('#3f8a2f'), sx, 4.2, -0.2);
+      hoehe = 5.5; break;
+    }
+    case 'ausgrabung': {   // 🦴 v77
+      d3Teil(g, new T.CylinderGeometry(2.6, 2.6, 0.06, 20), d3Mat('#6b5035'), 0, 0.03, 0);
+      const knochen = d3Mat('#efe6d2');
+      d3Teil(g, new T.SphereGeometry(0.45, 10, 8), knochen, -1.3, 0.25, 0).scale.set(1.4, 0.6, 0.9);
+      for (let k = 0; k < 8; k++) d3Teil(g, new T.SphereGeometry(0.14, 6, 5), knochen, -0.7 + k * 0.28, 0.12, 0);
+      for (let k = 0; k < 4; k++) { const r = d3Teil(g, new T.TorusGeometry(0.35, 0.05, 5, 12, Math.PI), knochen, -0.3 + k * 0.3, 0.05, 0); r.rotation.y = Math.PI / 2; r.rotation.x = -Math.PI / 2; }
+      d3Teil(g, new T.CylinderGeometry(0.04, 0.04, 1.6), d3Mat('#8a5a2e'), 2, 0.8, 0.6).rotation.z = 0.3;
+      hoehe = 2; break;
     }
     case 'teleskop': {   // 🔭 v76
       d3Teil(g, new T.CylinderGeometry(0.3, 0.5, 1.6, 10), d3Mat('#3a4252'), 0, 0.8, 0);
@@ -10416,7 +10572,7 @@ function d3Minikarte() {
   const M = MINIKARTE, sx = M.w / WELT_B, sy = M.h / WELT_H, P = p => [M.x + p.x * sx, M.y + p.y * sy];
   ctx.fillStyle = 'rgba(20,20,50,0.8)'; rundesRechteck(M.x - 5, M.y - 5, M.w + 10, M.h + 10, 8); ctx.fill();
   ctx.fillStyle = KARTE.boden; ctx.fillRect(M.x, M.y, M.w, M.h);
-  if (KARTE.waende) { for (const w of KARTE.waende) { ctx.fillStyle = w.wasser ? '#3a9ad9' : '#1b2030'; const [x, y] = P(w); ctx.fillRect(x, y, w.b * sx, w.h * sy); } }
+  if (KARTE.waende) { for (const w of KARTE.waende) { ctx.fillStyle = w.wasser ? (w.lava ? '#ff6b3d' : '#3a9ad9') : '#1b2030'; const [x, y] = P(w); ctx.fillRect(x, y, w.b * sx, w.h * sy); } }
   else {
     ctx.strokeStyle = KARTE.weg; ctx.lineWidth = 3;
     for (const o of ORTE) { ctx.beginPath(); ctx.moveTo(...P(GLOCKE)); ctx.lineTo(...P(o)); ctx.stroke(); }
