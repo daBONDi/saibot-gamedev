@@ -6,6 +6,7 @@
 // ===== Die Liste: oben das Neueste =====
 // "video" = Name von einem Video unten in VIDEOS
 const NEUIGKEITEN = [
+  { v: 79, emoji: '🔍', titel: 'Neue Rolle: Snitch', text: 'Schaf-Rolle (Idee von Tobias): Mach ALLE Aufgaben – dann sieht JEDER, wer die Wölfe sind! Aber bei der letzten Aufgabe wissen die Wölfe, wer du bist …', video: 'snitch', trailer: 'snitchTrailer' },
   { v: 78, emoji: '🌊', titel: 'Die Tiefsee-Station ist jetzt riesig!', text: 'Die Station hat jetzt 9 Räume mit Glasröhren als Wände und 12 Blasen-Schächte. Neue Orte: 🔬 Forschungslabor (Proben merken) und 🌿 Seegrasfarm (Krebse verscheuchen). Überall schweben leuchtende Quallen, und es liegen alte Taucherhelme, Anker und Schatzkisten herum. Damit sind ALLE 7 Karten groß! 🎉' },
   { v: 78, emoji: '🏰', titel: 'Schafsburg: weniger offen', text: 'In der Burg stehen jetzt mehr kleine Mauern, man kann sich also besser verstecken. Im Burggarten gibt es einen Seerosenteich. Überall stehen Ritterrüstungen mit Schild, Kerzenleuchter mit flackernden Kerzen und wehende Banner mit Schaf-Wappen.' },
   { v: 77, emoji: '🌋', titel: 'Die Vulkaninsel ist jetzt riesig!', text: 'Die Vulkaninsel ist viel größer und hat jetzt Wände: schwarze Basaltfelsen mit glühenden Rissen, aus denen Rauch aufsteigt. Quer über die Insel fließt ein LAVAFLUSS mit blubbernden Blasen. Rüber kommt man nur über 3 Steinbrücken, drübergucken geht aber! Neue Orte: 💦 Wasserfall (Wasser holen) mit Regenbogen und 🦴 Ausgrabung (Dino-Knochen freihämmern). Überall gibt es Tiki-Figuren, flackernde Fackeln und Papageien.' },
@@ -1718,6 +1719,77 @@ VIDEOS.alarmTrailer = {
   ],
 };
 
+
+// ===== 🔍 Snitch (Idee von Tobias) =====
+function vAufgabenZettel(x, y, fertig, gesamt = 4) {   // Zettel mit Häkchen
+  ctx.fillStyle = '#fdf6e3'; ctx.fillRect(x, y, 150, 30 + gesamt * 26); ctx.strokeStyle = '#c9b58a'; ctx.lineWidth = 2; ctx.strokeRect(x, y, 150, 30 + gesamt * 26);
+  text('📋 Aufgaben', x + 75, y + 18, 15, '#5a4a2a');
+  for (let i = 0; i < gesamt; i++) {
+    ctx.strokeStyle = '#5a4a2a'; ctx.strokeRect(x + 14, y + 34 + i * 26, 16, 16);
+    if (i < fertig) text('✅', x + 22, y + 43 + i * 26, 16, '#fff', 'center', false);
+    ctx.fillStyle = i < fertig ? '#aaa' : '#5a4a2a'; ctx.fillRect(x + 40, y + 40 + i * 26, 90, 4);
+  }
+}
+VIDEOS.snitch = {
+  titel: '🔍 Der Snitch',
+  szenen: [
+    { dauer: 5, text: 'Der Snitch ist ein Schaf. Er macht seine Aufgaben – eine nach der anderen.',
+      toene: [[1.2, () => sound.geschafft()], [2.6, () => sound.geschafft()], [4.0, () => sound.geschafft()]],
+      malen(s) { vWiese(); vAufgabenZettel(620, 120, Math.min(3, Math.floor(s / 1.4)));
+        vSchaf(vMisch(160, 420, vPhase(s, 0, 1)), 300, '#ffffff', 1.5, 1, s < 1); text('🔍', vMisch(160, 420, vPhase(s, 0, 1)), 220, 30, '#fff', 'center', false); } },
+    { dauer: 5.5, text: 'Achtung: Hat er nur noch 1 Aufgabe übrig, SEHEN die Wölfe, wer der Snitch ist! Jetzt jagen sie ihn!',
+      toene: [[0.8, () => sound.alarm()]],
+      malen(s) { vWiese(); vAufgabenZettel(40, 100, 3);
+        vSchaf(vMisch(420, 700, vPhase(s, 1.5, 5)), 300, '#ffffff', 1.4, 1, s > 1.5); text('🔍', vMisch(420, 700, vPhase(s, 1.5, 5)), 225, 30, '#fff', 'center', false);
+        vSchaf(vMisch(240, 600, vPhase(s, 1.5, 5)), 320, '#20202a', 1.5, 1, s > 1.5);
+        if (s > 0.8) text('😈 DA ist der Snitch!', 330, 150, 22, '#ff6b6b'); } },
+    { dauer: 6, text: 'Schafft er ALLE Aufgaben, sieht JEDER, wer die Wölfe sind – sie leuchten ROT! Ab zum Herden-Treffen! 🐺🔴',
+      toene: [[0.8, () => sound.geschafft()], [1.0, () => sound.alarm()]],
+      malen(s) { vWiese(); vAufgabenZettel(40, 100, s > 0.8 ? 4 : 3);
+        const b = 0.5 + Math.sin(zeit * 8) * 0.5;
+        if (s > 1) { ctx.strokeStyle = `rgba(255,60,60,${0.5 + b * 0.5})`; ctx.lineWidth = 5; ellipse(600, 330, 60, 18); ctx.stroke(); text('🐺', 600, 220, 30, '#fff', 'center', false); }
+        vSchaf(600, 300, '#20202a', 1.5, -1);
+        [VFARBEN.lotte, VFARBEN.bolle, VFARBEN.wolke].forEach((f, i) => vSchaf(vMisch(260 + i * 50, 430 + i * 30, vPhase(s, 1.2, 4)), 260 + i * 40, f, 1.1, 1, s > 1.2 && s < 4));
+        if (s > 1) text('DER IST ES! 😠', 380, 200, 22, '#fff'); } },
+  ],
+};
+VIDEOS.snitchTrailer = {
+  titel: '🔍 Der Snitch – Trailer', trailer: true,
+  musik: [
+    [0.1, () => DROHN(6)], ...Array.from({ length: 10 }, (_, i) => [3.4 + i * 0.35, TICK]),
+    [7.2, () => sound.alarm()], [7.3, () => BUMM()], [8.0, () => fressTon.knurren()],
+    [10.6, () => sound.geschafft()], [10.8, () => BUMM()],
+    [14.0, TRAILER_FINALE(123)],
+  ],
+  szenen: [
+    trSchwarz('Die Wölfe haben ein Geheimnis ...'),
+    { dauer: 3.8, untertitel: 'Ein Schaf will es verraten.', malen(s) {
+      nachtWiese(0.3);
+      trSchaf(260 + Math.min(1, s / 2) * 200, 460, '#ffffff', 1.8, 1, s < 2);
+      text('🔍', 260 + Math.min(1, s / 2) * 200, 330, 40, '#fff', 'center', false);
+      ctx.fillStyle = '#fdf6e3'; ctx.fillRect(650, 330, 110, 130); for (let i = 0; i < 4; i++) text(i < 1 + Math.floor(s) ? '✅' : '⬜', 680, 360 + i * 28, 18, '#fff', 'center', false);
+    } },
+    { dauer: 3.4, harterSchnitt: true, untertitel: 'Nur noch EINE Aufgabe ...', malen(s) {
+      trRaum('#1a0808', '#000');
+      trSchaf(W / 2, 450, '#ffffff', 2.2);
+      const b = 0.5 + Math.sin(zeit * 10) * 0.5;
+      ctx.strokeStyle = `rgba(255,224,102,${b})`; ctx.lineWidth = 5; ellipse(W / 2, 430, 130, 100); ctx.stroke();
+      for (const x of [120, W - 120]) { trSchaf(x, 470, '#20202a', 1.7, x < W / 2 ? 1 : -1); text('👀', x, 360, 30, '#fff', 'center', false); }
+    } },
+    { dauer: 3.2, untertitel: '... und die Wölfe WISSEN es.', malen(s) {
+      nachtWiese(0.5);
+      trSchaf(620 + s * 60, 460, '#ffffff', 1.6, 1, true);
+      trSchaf(260 + s * 110, 470, '#20202a', 1.8, 1, true);
+      trSchaf(80 + s * 120, 480, '#20202a', 1.6, 1, true);
+    } },
+    { dauer: 3.4, harterSchnitt: true, untertitel: 'Geschafft. Jetzt sieht JEDER, wer ihr seid.', malen(s) {
+      const b = 0.5 + Math.sin(zeit * 8) * 0.5;
+      nachtWiese(0.2);
+      for (const x of [W / 2 - 150, W / 2 + 150]) { ctx.strokeStyle = `rgba(255,50,50,${0.5 + b * 0.5})`; ctx.lineWidth = 6; ellipse(x, 470, 80, 22); ctx.stroke(); trSchaf(x, 450, '#20202a', 1.9); text('🐺', x, 330, 40, '#fff', 'center', false); }
+    } },
+    trLogo('🔍 DER SNITCH', '#ffe066', 'Neue Schaf-Rolle'),
+  ],
+};
 
 // ===== 🕵️ Mordschaf (Idee von Tobias) =====
 function vLupe(x, y, gr = 1) {
