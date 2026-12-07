@@ -547,6 +547,7 @@ const sound = {
   // 🚀 Luftschleuse: Tür zu (schhhk-KLONG) und alles wird rausgesaugt (SSSSST!)
   schleuseZu() { ton(200, 0, 0.5, 'sawtooth', 0.06, 90); ton(90, 0.5, 0.25, 'square', 0.15, 50); },
   zisch() { rauschen(1.4, 3000, 400, 0.35); },
+  dash() { rauschen(0.18, 600, 4000, 0.35); ton(300, 0, 0.12, 'sawtooth', 0.08, 900); },   // 💨 v72: ZACK – der Wolf springt hin
   // 🌾 Katapult: Holz knarzt ... BOING!
   knarz() { wackelTon([[0, 95], [0.7, 75]], 0, 0.7, 'sawtooth', 0.07, 30, 12); },
   foto() { rauschen(0.08, 3000, 6000, 0.25); ton(1200, 0.02, 0.05, 'square', 0.08); ton(2400, 0.12, 0.25, 'sine', 0.05, 900); },   // 📸 KLICK – sssst
@@ -895,7 +896,7 @@ function neuesSpiel() {
   zielModus = false;
   ladeKarte(kartenNr);
   sabotage = null; sabotagePause = 30; sicht = SICHT;
-  schafe = []; wolle = []; effekte = []; alarmMeldung = null; verhoerAnzeige = null; kopien = []; notizOffen = false; treffenPopup = null;
+  schafe = []; wolle = []; effekte = []; dashSpuren = []; alarmMeldung = null; verhoerAnzeige = null; kopien = []; notizOffen = false; treffenPopup = null;
   treffen = null; ende = null; klickZiel = null; miniSpiel = null;
   glockeGenutzt = false;
   beweisWahl = null; geschenkAnzeige = null; meinTreffenPaket = null; verkleidWahl = false;
@@ -1693,7 +1694,7 @@ function wolfLogik(w, dt) {
     const z = w.jagt;
     if (!z.lebt || z.inGrube != null || dist(w, z) > 450 || !snsDarfFressen(w, z)) { w.jagt = null; w.ziel = null; return; }
     if (!snsMatch() && wolfRisiko(w, z, z) > erlaubtesRisiko(w)) { w.jagt = null; w.ziel = null; w.pirsch = { z, t: 0 }; return; }   // Huch, Zuschauer! Lieber unauffällig weiter
-    if (dist(w, z) < 32) { const ok = fressen(z, w); if (ok !== false) w.pirsch = null; return; }
+    if (dist(w, z) < FRESS_WEITE_BOT) { const ok = fressen(z, w); if (ok !== false) w.pirsch = null; return; }
     laufeZu(w, z, TEMPO_WOLF, dt);
     return;
   }
@@ -1742,13 +1743,14 @@ function fressen(opfer, w) {
     return;
   }
   opfer.lebt = false;
+  wolfDash(w, opfer);   // 💨 v72: Wie in Among Us – der Wolf springt blitzschnell auf das Opfer drauf!
   geistAufgaben(opfer);   // 👻 Als Geist geht's mit den Aufgaben weiter
   w.jagt = null; w.ziel = null;
   const turbo = w.rolle === 'turbo' ? 0.6 : 1;
   w.kills = (w.kills || 0) + 1;   // 🔪 (Der Schlachter darf dann öfter raten)
   w.frassZeit = zeit;   // 📸 (Für den Fotografen: Wer frisst gerade?)
   if (w === spieler) kosmetikPunkt('gefressen');   // 🪙
-  if (w.mensch) mpSendeAn(mpGastVon(w), { t: 'kill' });   // (Der Mitspieler-Wolf bekommt auch seine Wolltaler)
+  if (w.mensch) mpSendeAn(mpGastVon(w), { t: 'kill', x: w.x, y: w.y, vx: w.dashVon ? w.dashVon.x : w.x, vy: w.dashVon ? w.dashVon.y : w.y });   // (Der Mitspieler-Wolf bekommt auch seine Wolltaler – und springt hin 💨)
   w.cooldown = (w.istSpieler ? SPIELER_WOLF_PAUSE : WOLF_PAUSE + Math.random() * 3) * turbo * STUFEN[E.fressPause].w;
 
   const ort = naechsterOrt(opfer);
@@ -2175,7 +2177,7 @@ function alleAktionen() {
     aktionDazu(L, 'benutzen', { text: reparierText(), tun: () => { miniSpiel = sabotageMiniSpiel(); klickZiel = null; } }, '🛠️');   // 🎮
   }
   if (spielerIstWolf && spieler.cooldown <= 0) {
-    const opfer = schafe.find(s => s.lebt && !s.istSpieler && !s.istWolf && s.inGrube == null && dist(s, spieler) < 50 && snsDarfFressen(spieler, s));
+    const opfer = schafe.find(s => s.lebt && !s.istSpieler && !s.istWolf && s.inGrube == null && dist(s, spieler) < FRESS_WEITE && snsDarfFressen(spieler, s));
     if (opfer) aktionDazu(L, 'fressen', { text: 'Fressen!', tun: () => fressen(opfer, spieler) });
   }
   if (darfInGrube(spieler)) {   // 🕳️ Wölfe und der Mäh-negeur 🪛
@@ -6668,17 +6670,84 @@ function zeichneWolle(w) {
   text(`🐍 ${['', '1/3', '2/3', '🦴'][stufe]} · ${Math.ceil(w.aufloesen)}`, w.x, w.y + 30, 13, '#9be89b');
 }
 
-function zeichneWollHaufen(w) {
-  ctx.fillStyle = 'rgba(0,0,0,0.3)';
-  ellipse(w.x, w.y + 6, 26, 8); ctx.fill();
-  const flocken = [[-14, 2, 8], [-3, -3, 10], [10, 1, 9], [3, 8, 7], [-10, 9, 6], [18, 8, 5]];
-  for (const [fx, fy, r] of flocken) {
-    ctx.fillStyle = 'rgba(0,0,0,0.3)';
-    ellipse(w.x + fx, w.y + fy, r + 2, r + 2); ctx.fill();
-    ctx.fillStyle = w.opfer.farbe;
-    ellipse(w.x + fx, w.y + fy, r, r); ctx.fill();
+// 💨 v72: Anspringen wie in Among Us
+let dashSpuren = [];
+const FRESS_WEITE = 90, FRESS_WEITE_BOT = 55;   // So weit weg darf das Opfer sein – der Wolf springt dann hin (vorher 50 / 32)
+const DASH_ZEIT = 0.45;   // So lange sieht man die Speed-Streifen
+function dashSpurDazu(x1, y1, x2, y2, farbe) {
+  dashSpuren.push({ x1, y1, x2, y2, farbe, t: DASH_ZEIT });
+  funken(x1, y1 + 14, 8, ['#d8c9a8', '#bfae8a'], 60, 5, 0.5, -40);   // Staubwolke beim Absprung
+}
+function wolfDash(w, opfer) {
+  const vx = w.x, vy = w.y;
+  w.dashVon = { x: vx, y: vy };
+  w.x = opfer.x; w.y = opfer.y;   // Zack – genau da, wo das Opfer war
+  if (Math.abs(opfer.x - vx) > 2) w.richtung = opfer.x > vx ? 1 : -1;
+  w.laeuft = false; w.ziel = null;
+  dashSpurDazu(vx, vy, w.x, w.y, w.verkleidet ? w.verkleidet.als.farbe : w.farbe);
+  if (w.istSpieler || dist(w, spieler) < sicht + 60) sound.dash();
+}
+function dashUpdate(dt) { for (const d of dashSpuren) d.t -= dt; dashSpuren = dashSpuren.filter(d => d.t > 0); }
+function zeichneDashSpuren() {
+  for (const d of dashSpuren) {
+    const k = d.t / DASH_ZEIT, dx = d.x2 - d.x1, dy = d.y2 - d.y1, l = Math.hypot(dx, dy) || 1, nx = -dy / l, ny = dx / l;
+    ctx.save(); ctx.globalAlpha = k; ctx.lineCap = 'round';
+    for (let i = -2; i <= 2; i++) {   // Speed-Streifen
+      const o = i * 7, kurz = 0.25 + Math.abs(i) * 0.12;
+      ctx.strokeStyle = i === 0 ? '#ffffff' : d.farbe; ctx.lineWidth = i === 0 ? 4 : 2.5;
+      ctx.beginPath(); ctx.moveTo(d.x1 + dx * kurz + nx * o, d.y1 + dy * kurz + ny * o - 8); ctx.lineTo(d.x2 - dx * 0.08 + nx * o, d.y2 - dy * 0.08 + ny * o - 8); ctx.stroke();
+    }
+    ctx.fillStyle = 'rgba(255,255,255,0.5)'; ellipse(d.x2, d.y2 - 6, 30 * (1.4 - k), 20 * (1.4 - k)); ctx.fill();   // Aufprall-Wölkchen
+    ctx.restore();
   }
-  text('❗', w.x, w.y - 26 + Math.sin(zeit * 5) * 3, 22);
+}
+
+// 🐑 v72: Was übrig bleibt – die hintere Hälfte vom Schaf mit Bissrand und Knochen (wie in Among Us), drumherum ausgerissene Wolle
+function wollReste(w) {   // Feste Zufallswerte pro Haufen (damit nichts flackert)
+  if (!w.reste) {   // (Aus der Position berechnet – so sieht es bei allen Mitspielern gleich aus)
+    const z = i => fester(Math.round(w.x) + i * 13.7, Math.round(w.y) - i * 7.3);
+    const r = z(0) < 0.5 ? 1 : -1, fetzen = [];
+    for (let i = 1; i <= 9; i++) { const a = z(i) * Math.PI * 2, d = 24 + z(i + 20) * 30; fetzen.push([Math.cos(a) * d, Math.sin(a) * d * 0.55 + 6, 3 + z(i + 40) * 4, z(i + 60) * 6]); }
+    w.reste = { r, fetzen };
+  }
+  return w.reste;
+}
+function zeichneWollHaufen(w) {
+  const R = wollReste(w), r = R.r, farbe = w.opfer.farbe, T = schafToene(farbe);
+  ctx.save(); ctx.translate(w.x, w.y);
+  ctx.fillStyle = 'rgba(0,0,0,0.3)'; ellipse(-r * 4, 18, 26, 7); ctx.fill();   // Schatten
+  // Ausgerissene Wollfetzen rundherum (mit Fäden)
+  for (const [fx, fy, fr, fw] of R.fetzen) {
+    ctx.fillStyle = T.dunkel; ellipse(fx + 0.8, fy + 1, fr + 1, fr * 0.8 + 1); ctx.fill();
+    ctx.fillStyle = farbe; ellipse(fx, fy, fr, fr * 0.8); ctx.fill();
+    ctx.strokeStyle = T.mittel; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(fx, fy); ctx.lineTo(fx + Math.cos(fw) * (fr + 6), fy + Math.sin(fw) * (fr + 3)); ctx.stroke();
+  }
+  ctx.scale(r, 1);
+  // Zwei steife Hinterbeine mit Hufen
+  for (const bx of [-14, -6]) { ctx.fillStyle = '#2f2f2f'; ctx.fillRect(bx - 2.2, 4, 4.4, 13); ctx.fillStyle = '#121212'; ctx.fillRect(bx - 2.6, 15, 5.2, 3.5); }
+  // Schwänzchen
+  ctx.fillStyle = T.dunkel; ellipse(-25, -3, 6, 5); ctx.fill(); ctx.fillStyle = farbe; ellipse(-25, -4, 4.5, 4); ctx.fill();
+  // Die halbe Wolle (nur die hintere Hälfte ist noch da)
+  const halb = [[-14, 0, 12], [-5, -4, 12], [-8, 6, 11], [1, 3, 9]];
+  ctx.fillStyle = 'rgba(0,0,0,0.3)'; for (const [hx, hy, hr] of halb) { ellipse(hx, hy, hr + 2, hr + 2); ctx.fill(); }
+  ctx.fillStyle = T.mittel; for (const [hx, hy, hr] of halb) { ellipse(hx, hy + 1.5, hr, hr); ctx.fill(); }
+  ctx.fillStyle = farbe; for (const [hx, hy, hr] of halb) { ellipse(hx, hy - 0.5, hr - 1.2, hr - 1.2); ctx.fill(); }
+  ctx.fillStyle = T.hell; for (const [hx, hy] of [[-15, -6], [-6, -10], [-1, -2]]) { ellipse(hx, hy, 2.6, 2); ctx.fill(); }
+  // Bissrand: Zacken (abgebissen!) mit dunkler Wolle innen
+  ctx.fillStyle = T.dunkel;
+  ctx.beginPath(); ctx.moveTo(4, -14);
+  for (let i = 0; i <= 8; i++) ctx.lineTo(i % 2 ? 11 : 5, -14 + i * 3.6);
+  ctx.lineTo(1, 15); ctx.lineTo(1, -14); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = mischFarbe(T.dunkel.startsWith('#') ? T.dunkel : '#555555', '#000000', 0.35); ellipse(6, 0, 4, 11); ctx.fill();
+  // 🦴 Knochen schaut raus
+  ctx.save(); ctx.translate(14, -2); ctx.rotate(-0.25);
+  ctx.fillStyle = '#f3ecd8'; ctx.strokeStyle = '#b9ad8f'; ctx.lineWidth = 1.5;
+  ctx.fillRect(-8, -2.6, 16, 5.2); ctx.strokeRect(-8, -2.6, 16, 5.2);
+  for (const sy of [-1, 1]) { ellipse(9, sy * 3, 4, 4); ctx.fill(); ctx.stroke(); }
+  ctx.fillRect(-8, -2, 15, 4);
+  ctx.restore();
+  ctx.restore();
+  text('❗', w.x, w.y - 30 + Math.sin(zeit * 5) * 3, 22);
 }
 
 function dreieck(x1, y1, x2, y2, x3, y3) {
@@ -8754,6 +8823,7 @@ function zeichne() {
   ctx.translate(-kamera.x, -kamera.y);
   zeichneWelt();
   for (const w of wolle) if (sichtbar(w)) zeichneWolle(w);
+  zeichneDashSpuren();   // 💨 v72
   const zuSehen = [...schafe.filter(s => s.lebt && (s.istSpieler || sichtbar(s))), ...kopien.filter(k => sichtbar(k))].sort((a, b) => a.y - b.y);   // (👥 Die Kopien sehen aus wie echte Tiere!)
   for (const s of schafe) if (tierZeigen(s) && (s === spieler || sichtbar(s.tier))) zeichneHaustier(s);   // 🐾 Haustiere
   for (const s of zuSehen) { zeichneSchaf(s); if (s.kopieVon && spielerIstWolf) text('👥', s.x, s.y - 52, 16, '#fff', 'center', false); }   // (Nur Wölfe erkennen die Kopie)
@@ -9586,7 +9656,17 @@ function d3WolleZeigen() {   // Wollhaufen (da wurde jemand gefressen ...)
   const T = D3.T;
   while (D3.wolle.length < wolle.length) {
     const g = new T.Group();
-    for (let k = 0; k < 7; k++) d3Teil(g, new T.SphereGeometry(0.18 + Math.random() * 0.1, 8, 6), new T.MeshLambertMaterial({ color: '#ffffff' }), (Math.random() - 0.5) * 0.8, 0.1, (Math.random() - 0.5) * 0.6);
+    // 🐑 v72: Die hintere Hälfte vom Schaf (mit Bissrand und Knochen) + ausgerissene Wollfetzen rundherum
+    const wm = () => new T.MeshLambertMaterial({ color: '#ffffff' }), fest = m => { m.userData.fest = true; return m; };
+    for (const [x, y, z, r] of [[0, 0.62, -0.12, 0.36], [0.2, 0.64, -0.22, 0.28], [-0.2, 0.64, -0.22, 0.28], [0, 0.82, -0.1, 0.26], [0.22, 0.7, 0.02, 0.2], [-0.22, 0.7, 0.02, 0.2]]) d3Teil(g, new T.SphereGeometry(r, 10, 8), wm(), x, y, z);
+    d3Teil(g, new T.SphereGeometry(0.11, 8, 6), wm(), 0, 0.7, -0.52);   // Schwänzchen
+    for (let k = 0; k < 8; k++) { const a = k / 8 * Math.PI * 2 + 0.4, d = 0.7 + (k % 3) * 0.25; d3Teil(g, new T.SphereGeometry(0.08 + (k % 2) * 0.05, 6, 5), wm(), Math.cos(a) * d, 0.06, Math.sin(a) * d * 0.8); }   // Fetzen
+    fest(d3Teil(g, new T.CircleGeometry(0.33, 14), d3Mat('#3a3030'), 0, 0.66, 0.2));   // Bissrand (innen dunkel)
+    for (const x of [-0.18, 0.18]) { fest(d3Teil(g, new T.CylinderGeometry(0.055, 0.05, 0.42, 6), d3Mat('#2b2b2b'), x, 0.21, -0.22)); fest(d3Teil(g, new T.CylinderGeometry(0.062, 0.066, 0.07, 6), d3Mat('#111111'), x, 0.02, -0.22)); }
+    const halbKn = new T.Group(); halbKn.position.set(0.05, 0.68, 0.36); halbKn.rotation.x = 0.3; g.add(halbKn); halbKn.userData.fest = true;   // 🦴 schaut vorne raus
+    const knm = d3Mat('#f3ecd8');
+    fest(d3Teil(halbKn, new T.CylinderGeometry(0.04, 0.04, 0.35, 8), knm, 0, 0, 0)).rotation.x = Math.PI / 2;
+    for (const sx of [-1, 1]) fest(d3Teil(halbKn, new T.SphereGeometry(0.06, 8, 6), knm, sx * 0.04, 0, 0.18));
     // 🐍 Für den Schlangenwolf: grüne Pfütze und ein Knochen (erst unsichtbar)
     const pf = d3Teil(g, new T.CircleGeometry(0.7, 16), new T.MeshBasicMaterial({ color: '#4ade80', transparent: true, opacity: 0.7 }), 0, 0.02, 0); pf.rotation.x = -Math.PI / 2; pf.userData.pfuetze = true; pf.visible = false;
     const kn = new T.Group(); kn.userData.knochen = true; kn.visible = false; kn.position.y = 0.08; kn.rotation.y = 0.5; g.add(kn);
@@ -9607,6 +9687,7 @@ function d3WolleZeigen() {   // Wollhaufen (da wurde jemand gefressen ...)
       if (c.userData.knochen) { c.visible = stufe === 3; return; }
       if (c.userData.pfuetze) { c.visible = stufe > 0; return; }
       c.visible = stufe !== 3;
+      if (c.userData.fest) return;   // (Beine, Knochen und Bissrand behalten ihre Farbe)
       c.material.color.set(stufe ? (stufe === 1 ? '#bff0b0' : '#8fe08a') : w.opfer ? w.opfer.farbe : '#ffffff');
     });
   });
@@ -10091,7 +10172,7 @@ function mpVomGast(g, d) {
     case 'aufgabe': if ((s.lebt || !jagdZ) && s.aufgaben.includes(d.nr)) { s.aufgaben = s.aufgaben.filter(i => i !== d.nr); s.erledigt++; if (jagdZ) jagdAufgabeGeschafft(s); else beweisAufgabe(s, d.nr); } break;
     case 'melden': { const w = wolle[d.w]; if (zustand === 'spiel' && !snsMatch() && s.lebt && w && dist(s, w) < 130 && !fluchAktiv()) starteTreffen(s, w); break; }
     case 'glocke': if (zustand === 'spiel' && !snsMatch() && s.lebt && !glockeGenutzt && dist(s, GLOCKE) < 120 && !fluchAktiv()) { glockeGenutzt = true; starteTreffen(s, null); } break;
-    case 'fressen': { const o = schafe[d.z]; if (zustand === 'spiel' && s.istWolf && s.lebt && s.cooldown <= 0 && o && o.lebt && !o.istWolf && dist(s, o) < 80 && snsDarfFressen(s, o)) fressen(o, s); break; }
+    case 'fressen': { const o = schafe[d.z]; if (zustand === 'spiel' && s.istWolf && s.lebt && s.cooldown <= 0 && o && o.lebt && !o.istWolf && dist(s, o) < FRESS_WEITE + 40 && snsDarfFressen(s, o)) fressen(o, s); break; }
     case 'beweisItem':   // 📦 Ein gefressener Gast-Beweiser schickt sein Item
       if (!s.lebt && s.rolle === 'beweiser' && typeof d.art === 'string') geschenkMachen(s, schafe[d.an], d.art);
       break;
@@ -10217,7 +10298,12 @@ function mpVomHost(d) {
       return;
     case 'chat': chatZeigeNachricht(d); return;
     case 'start': mpGastStart(d); return;
-    case 'kill': kosmetikPunkt('gefressen'); return;   // 🪙 HAPS!
+    case 'kill': {   // 🪙 HAPS! (💨 und du springst aufs Opfer)
+      kosmetikPunkt('gefressen');
+      const x = Number(d.x), y = Number(d.y);
+      if (isFinite(x) && isFinite(y) && spieler) { dashSpurDazu(Number(d.vx) || x, Number(d.vy) || y, x, y, spieler.farbe); spieler.x = x; spieler.y = y; sound.dash(); }
+      return;
+    }
     case 'nachricht': zeigeNachricht(d.text, 3); return;
     case 'geier': if (spieler) spieler.geierWolle = Number(d.n) || 0; return;
     case 'kenntWolf': if (schafe[d.z]) spieler.kenntWolf = schafe[d.z]; return;   // 🍀🩺
@@ -10393,7 +10479,7 @@ function alleAktionenGast() {
     aktionDazu(L, 'benutzen', { text: reparierText(), tun: () => { miniSpiel = sabotageMiniSpiel(); klickZiel = null; } }, '🛠️');   // 🎮 (Am Ende schickt es 'reparieren')
   }
   if (spielerIstWolf && spieler.cooldown <= 0) {
-    const opfer = schafe.find(s => s.lebt && s !== spieler && !s.istWolf && s.inGrube == null && dist(s, spieler) < 50 && snsDarfFressen(spieler, s));
+    const opfer = schafe.find(s => s.lebt && s !== spieler && !s.istWolf && s.inGrube == null && dist(s, spieler) < FRESS_WEITE && snsDarfFressen(spieler, s));
     if (opfer) aktionDazu(L, 'fressen', { text: 'Fressen!', tun: () => { mpSende({ t: 'fressen', z: schafe.indexOf(opfer) }); spieler.cooldown = 2; } });
   }
   if (darfInGrube(spieler)) {   // 🕳️ Durch die Gruben schleichen (Wolf und Mäh-negeur)
@@ -10533,7 +10619,7 @@ function schleife(jetzt) {
   letzte = jetzt;
   zeit += dt;
   update(dt);
-  finaleUpdate(dt); snsMatchUpdate(dt); gestaltUpdate(dt); musikUpdate(); detektorUpdate(dt); lassoUpdate(); schlachtUpdate(); tiereUpdate(dt);
+  finaleUpdate(dt); snsMatchUpdate(dt); gestaltUpdate(dt); dashUpdate(dt); musikUpdate(); detektorUpdate(dt); lassoUpdate(); schlachtUpdate(); tiereUpdate(dt);
   mpTick(dt);
   zeichne();
   if (fotoAnfrage) fotoAufnehmen();   // 📸 (gleich nach dem Malen – dann ist auch das 3D-Bild noch da)
