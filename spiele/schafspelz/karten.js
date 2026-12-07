@@ -86,7 +86,7 @@ const KARTEN = [
       // 🌀 Hecken-Labyrinth um die Blumenwiese
       { x: 1130, y: 1500, b: 440, h: 45 }, { x: 1120, y: 1620, b: 45, h: 380 }, { x: 1580, y: 1620, b: 45, h: 380 },
       // Kleiner Zaun beim Hühnerhaus und Hecken-Stücke im Obstgarten
-      { x: 120, y: 760, b: 40, h: 200 }, { x: 2000, y: 860, b: 300, h: 40 }, { x: 2420, y: 1150, b: 40, h: 170 },
+      { x: 120, y: 760, b: 40, h: 200 }, { x: 1880, y: 790, b: 220, h: 40 }, { x: 2420, y: 1150, b: 40, h: 170 },
     ],
     orte: [
       { name: 'Stall',        bei: 'beim Stall',          x: 430,  y: 380,  aufgabe: 'Kuh melken',         labelY: -225, spiel: 'melken', bild: 'stall' },
