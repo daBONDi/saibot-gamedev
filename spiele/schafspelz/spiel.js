@@ -2234,6 +2234,7 @@ function starteTreffen(melder, fund) {
   // 🎭 Beim Treffen fällt jede Verkleidung LEISE ab (wie in Among Us) – sonst puffst du danach vor allen an der Glocke und wirst verpetzt
   for (const s of schafe) { s.verkleidet = null; s.laden = 0; }
   if (fund) sound.wolle(); else sound.glocke();
+  if (fund) entgegenAuswerten(fund);   // 🤨 v74: Kam mir da nicht jemand aus DER Richtung entgegen?
   const lebende = schafe.filter(s => s.lebt);
   const aussagen = new Map();
   const anklaeger = [];
@@ -2269,6 +2270,14 @@ function starteTreffen(melder, fund) {
         teile.push(v.wer.istSpieler && !mp.aktiv
           ? `DU warst ${v.ort.bei} bei „${v.ort.aufgabe}“ – aber nichts hat geleuchtet! Nur Wölfe tun so! 🤨`
           : `${v.wer.name} war ${v.ort.bei} bei „${v.ort.aufgabe}“ – aber nichts hat geleuchtet! Nur Wölfe tun so! 🤨`);
+      } else if (v.flucht) {   // 🏃 v74
+        teile.push(v.wer.istSpieler && !mp.aktiv
+          ? `Ich hab gesehen, wie DU ${v.ort.bei} von der Wolle WEGGELAUFEN bist! 🏃💨`
+          : `Ich hab gesehen, wie ${v.wer.name} ${v.ort.bei} von der Wolle WEGGELAUFEN ist! 🏃💨`);
+      } else if (v.entgegen) {   // 🤨 v74
+        teile.push(v.wer.istSpieler && !mp.aktiv
+          ? `DU bist mir vor ${v.vor} Sekunden entgegengekommen – genau aus der Richtung, wo die Wolle lag! Sus! 🤨`
+          : `${v.wer.name} ist mir vor ${v.vor} Sekunden entgegengekommen – genau aus der Richtung, wo die Wolle lag! Sus! 🤨`);
       } else if (v.komisch) {
         teile.push(v.wer.istSpieler && !mp.aktiv
           ? `DU hast dich ${v.ort.bei} total komisch benommen! Verdächtig! 🤨`
@@ -4102,7 +4111,7 @@ function updateFaehigkeiten(dt) {
     // Computer-Schäfer jagen Tiere, die sie für den Wolf halten
     if (!s.istSpieler && !s.mensch && s.lebt && !s.istWolf && s.rolle === 'schaefer' && s.faehigkeit <= 0 && zustand === 'spiel' && !gebannt(s)) {
       const v = s.verdacht;
-      if (v && !v.komisch && v.wer.lebt && v.wer.inGrube == null && !(v.wer.unsichtbar > 0)) {
+      if (v && !v.komisch && !v.entgegen && v.wer.lebt && v.wer.inGrube == null && !(v.wer.unsichtbar > 0)) {   // (🤨 Nur „entgegengekommen“ ist zu unsicher für den Hirtenstab)
         s.ziel = { x: v.wer.x, y: v.wer.y, ort: null }; s.warte = 0; s.amOrt = null;
         if (dist(s, v.wer) < 45) hirtenstab(s, v.wer);
       }
@@ -6230,6 +6239,7 @@ function update(dt) {
   wolle = wolle.filter(w => w.aufloesen == null || w.aufloesen > 0);
 
   neueRollenBots();   // 🩺🚨
+  susUpdate(dt);   // 🤨 v74: Wer kommt mir da entgegen?
   kopienUpdate(dt);   // 👥
   // 🦅 Computer-Geier fliegen zur Wolle und fressen sie
   for (const s of schafe) {
@@ -6669,6 +6679,61 @@ function zeichneWolle(w) {
   ctx.fillStyle = 'rgba(190,255,150,0.8)';   // Blubb
   for (let i = 0; i < 3; i++) { const p = (zeit * 1.4 + i / 3) % 1; ellipse(w.x - 12 + i * 12, w.y - p * 22, 2 + p * 3, 2 + p * 3); ctx.fill(); }
   text(`🐍 ${['', '1/3', '2/3', '🦴'][stufe]} · ${Math.ceil(w.aufloesen)}`, w.x, w.y + 30, 13, '#9be89b');
+}
+
+// 🤨 v74: Schlaue Schafe – „Der kam mir doch von DA entgegen, wo die Wolle lag!“
+const SUS_TAKT = 0.3;        // So oft schauen die Schafe sich um (Sekunden)
+const SUS_SICHT = 320;       // So nah muss jemand sein, damit man ihn bemerkt
+const SUS_MERKEN = 40;       // So lange merkt sich ein Schaf eine Begegnung
+const SUS_NACH_HAPS = 25;    // Begegnungen bis so viele Sekunden nach dem Fressen zählen
+const SUS_RICHTUNG = 0.8;    // Wie genau die Richtung stimmen muss (1 = ganz genau)
+const SUS_WEIT = 800;        // So weit darf die Wolle weg sein
+let susTakt = 0;
+function susUpdate(dt) {
+  if ((susTakt -= dt) > 0 || zustand !== 'spiel' || jagdZ || snsMatch()) return;
+  susTakt = SUS_TAKT;
+  const alle = [...schafe.filter(o => o.lebt && o.inGrube == null && !(o.unsichtbar > 0))];
+  for (const o of alle) {   // Wohin läuft jeder gerade? (Bewegung seit dem letzten Mal)
+    o.susBew = o.susPos ? { x: o.x - o.susPos.x, y: o.y - o.susPos.y } : { x: 0, y: 0 };
+    o.susPos = { x: o.x, y: o.y };
+  }
+  for (const s of schafe) {
+    if (s.istSpieler || s.mensch || !s.lebt || s.istWolf || s.inGrube != null) continue;
+    s.begegnungen = (s.begegnungen || []).filter(b => zeit - b.t < SUS_MERKEN);
+    for (const o of alle) {
+      if (o === s || !o.susBew) continue;
+      const d = dist(s, o), bl = Math.hypot(o.susBew.x, o.susBew.y);
+      if (d > SUS_SICHT + 160 || bl < 8 || !sichtOk(s, o)) continue;   // (Wegrennen sieht man auch von etwas weiter weg)
+      // Kommt o auf MICH zu? (Die Bewegung zeigt ungefähr zu mir)
+      const zuMir = (o.susBew.x * (s.x - o.x) + o.susBew.y * (s.y - o.y)) / (bl * (d || 1));
+      if (d <= SUS_SICHT && zuMir > 0.6 && !s.begegnungen.some(b => b.wer === o && zeit - b.t < 4))
+        s.begegnungen.push({ wer: o, t: zeit, x: o.x, y: o.y, rx: -o.susBew.x / bl, ry: -o.susBew.y / bl });   // r = Richtung, aus der o kam
+      // 🏃 Sehe ich frische Wolle – und o rennt gerade davon weg?
+      if (!s.verdacht || s.verdacht.komisch || s.verdacht.entgegen) {
+        for (const w of wolle) {
+          if (!w.opfer || w.opfer.lebt || zeit - (w.t ?? zeit) > 8 || dist(s, w) > SUS_SICHT + 80 || !sichtOk(s, w) || dist(o, w) > 220) continue;
+          const weg = (o.susBew.x * (o.x - w.x) + o.susBew.y * (o.y - w.y)) / (bl * (dist(o, w) || 1));
+          if (weg > 0.7) { s.verdacht = { wer: o, ort: naechsterOrt(w), flucht: true }; effektAn(s, 'icon', 1.5, { text: '😳' }); break; }
+        }
+      }
+    }
+  }
+}
+function entgegenAuswerten(fund) {   // Beim Treffen: Wer kam aus der Richtung der Wolle?
+  const hapsT = fund.t ?? zeit;
+  for (const s of schafe) {
+    if (s.istSpieler || s.mensch || !s.lebt || s.istWolf || (s.verdacht && !s.verdacht.komisch && s.verdacht.wer.lebt)) continue;
+    let best = null, bestWert = SUS_RICHTUNG;
+    for (const b of s.begegnungen || []) {
+      if (!b.wer.lebt || b.wer === fund.opfer || b.t < hapsT - 1 || b.t > hapsT + SUS_NACH_HAPS) continue;
+      const dx = fund.x - b.x, dy = fund.y - b.y, d = Math.hypot(dx, dy);
+      if (d > SUS_WEIT || d < 1) continue;
+      const wert = (b.rx * dx + b.ry * dy) / d;   // 1 = kam genau aus der Richtung der Wolle
+      if (wert > bestWert) { bestWert = wert; best = b; }
+    }
+    if (best) s.verdacht = { wer: best.wer, ort: naechsterOrt(best), entgegen: true, vor: Math.max(1, Math.round(zeit - best.t)) };
+  }
+  for (const s of schafe) s.begegnungen = [];
 }
 
 // 💨 v72: Anspringen wie in Among Us
