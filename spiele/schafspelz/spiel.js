@@ -841,7 +841,8 @@ function macheDeko() {
   if (KARTE.deko === 'tiefsee') {   // 🌊 Sand, Muschelchen, Seetang und Korallen
     punkte(260, ['#d9c9a3', '#c2b28a', '#ffc6d9', '#ffffff']);
     const pfl = [];
-    for (let v = 0; v < 3000 && pfl.length < 18; v++) {
+    const pflZahl = Math.min(36, Math.round(18 * (WELT_B * WELT_H) / (1800 * 1300)));   // (Große Karten: mehr Pflanzen)
+    for (let v = 0; v < 6000 && pfl.length < pflZahl; v++) {
       const p = { x: 120 + Math.random() * (WELT_B - 240), y: 160 + Math.random() * (WELT_H - 260) };
       const oben = { x: p.x, y: p.y - 30 };
       if (freierPlatz(p) && ORTE.every(o => abstandZurLinie(oben, GLOCKE, o) > 65) && pfl.every(b => dist(b, p) > 90)) pfl.push({ art: pfl.length % 3 ? 'seetang' : 'koralle', x: p.x, y: p.y, g: 0.8 + Math.random() * 0.4, f: zufall(['#ff6b9d', '#ff8a5c', '#c77dff', '#ffd166']) });
@@ -6898,6 +6899,31 @@ function zeichneOrt(o) {
       ctx.fillStyle = '#f2e9d8'; for (let k = 0; k < 3; k++) { ellipse(x + 48 + k * 14, y - 30, 5, 6.5); ctx.fill(); }
       break;
     }
+    case 'labor': {   // 🔬 v78: Forschungslabor mit Reagenzgläsern, Mikroskop und blubberndem Glas
+      ctx.fillStyle = 'rgba(0,0,0,0.2)'; ellipse(x, y - 30, 120, 14); ctx.fill();
+      ctx.fillStyle = '#d8dee8'; ctx.fillRect(x - 110, y - 90, 220, 14); ctx.fillStyle = '#9aa4b5'; ctx.fillRect(x - 104, y - 76, 10, 46); ctx.fillRect(x + 94, y - 76, 10, 46);   // Tisch
+      ctx.fillStyle = '#3f5468'; ctx.fillRect(x - 90, y - 210, 180, 90); ctx.fillStyle = '#0b2a3a'; ctx.fillRect(x - 82, y - 202, 164, 74);   // Bildschirm
+      ctx.strokeStyle = '#4ade80'; ctx.lineWidth = 2; ctx.beginPath(); for (let k = 0; k <= 160; k += 4) { const yy = y - 165 + Math.sin(k * 0.12 + zeit * 3) * 14 * Math.sin(k * 0.03); k ? ctx.lineTo(x - 80 + k, yy) : ctx.moveTo(x - 80, yy); } ctx.stroke();
+      text('🧬', x + 60, y - 182, 18, '#fff', 'center', false);
+      for (let k = 0; k < 4; k++) { const f = ['#ff6b9d', '#4ade80', '#ffd166', '#4dabf7'][k]; ctx.fillStyle = 'rgba(255,255,255,0.4)'; ctx.fillRect(x - 96 + k * 14, y - 124, 8, 34); ctx.fillStyle = f; ctx.fillRect(x - 96 + k * 14, y - 110, 8, 20); }   // Reagenzgläser
+      ctx.fillStyle = '#2b3242'; ctx.fillRect(x + 50, y - 96, 30, 6); ctx.fillRect(x + 62, y - 130, 6, 34); ctx.save(); ctx.translate(x + 70, y - 128); ctx.rotate(0.5); ctx.fillRect(-4, -22, 9, 26); ctx.restore();   // Mikroskop
+      ctx.fillStyle = 'rgba(160,255,200,0.6)'; ctx.beginPath(); ctx.arc(x, y - 106, 14, 0, 7); ctx.fill(); ctx.fillRect(x - 4, y - 132, 8, 16);   // Kolben
+      for (let k = 0; k < 3; k++) { const p = (zeit + k / 3) % 1; ctx.fillStyle = `rgba(200,255,220,${1 - p})`; ellipse(x + Math.sin(k * 2 + zeit) * 3, y - 134 - p * 30, 2 + p * 3, 2 + p * 3); ctx.fill(); }
+      break;
+    }
+    case 'seegras': {   // 🌿 v78: Seegrasfarm – Beete mit wogendem Seegras
+      ctx.fillStyle = 'rgba(0,0,0,0.2)'; ellipse(x, y - 30, 130, 16); ctx.fill();
+      for (let r = 0; r < 3; r++) {
+        ctx.fillStyle = '#c2b28a'; ctx.fillRect(x - 120, y - 140 + r * 38, 240, 26); ctx.strokeStyle = '#8a7a5a'; ctx.lineWidth = 2; ctx.strokeRect(x - 120, y - 140 + r * 38, 240, 26);
+        for (let k = 0; k < 10; k++) {
+          const bx = x - 110 + k * 24, by = y - 124 + r * 38, wog = Math.sin(zeit * 1.6 + k * 0.7 + r) * 7;
+          ctx.strokeStyle = k % 2 ? '#2f8a4a' : '#4caf50'; ctx.lineWidth = 4; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(bx, by); ctx.quadraticCurveTo(bx + wog, by - 18, bx + wog * 1.6, by - 34); ctx.stroke();
+        }
+      }
+      ctx.lineCap = 'butt';
+      ctx.fillStyle = '#9aa4b5'; ctx.fillRect(x + 100, y - 170, 8, 40); ctx.fillStyle = '#7dd8ff'; ellipse(x + 104, y - 172, 8, 5); ctx.fill();   // Wasserdüse
+      break;
+    }
     case 'wasserfall': {   // 💦 v77: Wasserfall aus dem Felsen mit Becken und Regenbogen
       ctx.fillStyle = '#3b3634'; ctx.beginPath(); ctx.moveTo(x - 110, y - 40); ctx.lineTo(x - 90, y - 230); ctx.lineTo(x - 30, y - 250); ctx.lineTo(x + 40, y - 245); ctx.lineTo(x + 100, y - 220); ctx.lineTo(x + 115, y - 40); ctx.fill();
       ctx.fillStyle = '#4a4442'; ctx.beginPath(); ctx.moveTo(x - 90, y - 230); ctx.lineTo(x - 30, y - 250); ctx.lineTo(x + 40, y - 245); ctx.lineTo(x + 30, y - 225); ctx.lineTo(x - 60, y - 215); ctx.fill();
@@ -7570,6 +7596,11 @@ function zeichneWasserWaende(c, bewegt) {
     }
     c.stroke();
     c.fillStyle = 'rgba(255,255,255,0.8)'; for (let k = 6; k < w.b; k += 14) { c.fillRect(w.x + k, w.y + 1, 6, 2); c.fillRect(w.x + k + 7, w.y + w.h - 3, 6, 2); }   // Schaum am Rand
+    if (w.seerosen) for (let k = 0; k < 6; k++) {   // 🪷 v78: Seerosen
+      const sx = w.x + 18 + fester(k, w.x) * (w.b - 36), sy = w.y + 16 + fester(w.y, k) * (w.h - 32), wipp = Math.sin(t + k) * 1.5;
+      c.fillStyle = '#3f8a2f'; c.beginPath(); c.moveTo(sx, sy + wipp); c.arc(sx, sy + wipp, 13, 0.3, Math.PI * 2 - 0.1); c.fill();
+      if (k % 2 === 0) { c.fillStyle = '#ffb3d1'; for (let j = 0; j < 5; j++) { c.beginPath(); c.ellipse(sx + Math.cos(j * 1.26) * 4, sy + wipp + Math.sin(j * 1.26) * 4, 4, 2.5, j * 1.26, 0, 7); c.fill(); } c.fillStyle = '#ffd23f'; c.beginPath(); c.arc(sx, sy + wipp, 2.5, 0, 7); c.fill(); }
+    }
     if (bewegt) for (let k = 0; k < Math.floor(w.b / 300) + 1; k++) {   // 🐟 Fisch-Schatten schwimmen vorbei
       const p = ((zeit * 0.06 + fester(w.x, k)) % 1), fx = w.x + 20 + p * (w.b - 40), fy = w.y + w.h * (0.3 + fester(k, w.y) * 0.4) + Math.sin(zeit * 3 + k) * 4;
       c.fillStyle = 'rgba(20,70,110,0.45)'; ellipse(fx, fy, 10, 4); c.fill(); c.beginPath(); c.moveTo(fx - 9, fy); c.lineTo(fx - 16, fy - 5); c.lineTo(fx - 16, fy + 5); c.fill();
@@ -7739,7 +7770,7 @@ function zeichneDorfHaus(w) {
 function zeichneRequisit(d) {
   const { x, y } = d, g = d.g || 1;
   ctx.save(); ctx.translate(x, y); ctx.scale(g, g);
-  if (d.art !== 'lampe' && d.art !== 'krabbe' && d.art !== 'putzroboter') { ctx.fillStyle = 'rgba(0,0,0,0.2)'; ellipse(0, 4, d.art === 'obstbaum' || d.art === 'weihnachtsbaum' ? 46 : 22, d.art === 'obstbaum' ? 14 : 7); ctx.fill(); }   // Schatten
+  if (d.art !== 'lampe' && d.art !== 'krabbe' && d.art !== 'putzroboter' && d.art !== 'qualle') { ctx.fillStyle = 'rgba(0,0,0,0.2)'; ellipse(0, 4, d.art === 'obstbaum' || d.art === 'weihnachtsbaum' ? 46 : 22, d.art === 'obstbaum' ? 14 : 7); ctx.fill(); }   // Schatten
   switch (d.art) {
     case 'heuballen':
       ctx.fillStyle = '#c99a32'; ctx.fillRect(-26, -34, 34, 36);
@@ -7780,6 +7811,67 @@ function zeichneRequisit(d) {
       ctx.fillStyle = '#e8322a'; for (let k = 0; k < 7; k++) { ellipse(-22 + fester(x, k) * 44, -100 + fester(k, y) * 52, 4, 4); ctx.fill(); }
       break;
     }
+    case 'ruestung': {   // 🛡️ Ritterrüstung auf Sockel
+      ctx.fillStyle = '#5e574d'; ctx.fillRect(-16, -8, 32, 10);
+      ctx.fillStyle = '#b8c0cc'; ctx.fillRect(-7, -38, 6, 30); ctx.fillRect(1, -38, 6, 30);   // Beine
+      ctx.fillStyle = '#d0d6de'; ctx.beginPath(); ctx.moveTo(-14, -66); ctx.lineTo(14, -66); ctx.lineTo(10, -36); ctx.lineTo(-10, -36); ctx.fill();   // Brust
+      ctx.fillStyle = '#9aa4b0'; ctx.fillRect(-20, -66, 7, 24); ctx.fillRect(13, -66, 7, 24);   // Arme
+      ctx.fillStyle = '#d0d6de'; ellipse(0, -76, 10, 11); ctx.fill(); ctx.fillStyle = '#2a2f3a'; ctx.fillRect(-7, -79, 14, 3);   // Helm + Sehschlitz
+      ctx.fillStyle = '#c0392b'; ctx.beginPath(); ctx.moveTo(0, -87); ctx.quadraticCurveTo(10, -98, 14, -84); ctx.quadraticCurveTo(6, -90, 0, -85); ctx.fill();   // Feder
+      ctx.fillStyle = '#2e5fa8'; ctx.beginPath(); ctx.moveTo(14, -62); ctx.lineTo(30, -62); ctx.lineTo(30, -46); ctx.lineTo(22, -38); ctx.lineTo(14, -46); ctx.fill();   // Schild
+      ctx.fillStyle = '#ffd23f'; ctx.fillRect(21, -60, 2, 18); ctx.fillRect(16, -54, 12, 2);
+      ctx.fillStyle = 'rgba(255,255,255,0.5)'; ctx.fillRect(-10, -62, 3, 20);
+      break;
+    }
+    case 'kerzenleuchter': {   // 🕯️ mit 3 flackernden Kerzen
+      ctx.fillStyle = '#c9a227'; ctx.fillRect(-2, -50, 4, 50); ctx.fillRect(-10, -4, 20, 4); ctx.fillRect(-16, -50, 32, 3);
+      ctx.fillStyle = `rgba(255,200,90,${0.15 + Math.sin(zeit * 7 + x) * 0.05})`; ellipse(0, -66, 30, 22); ctx.fill();
+      for (const kx of [-14, 0, 14]) {
+        ctx.fillStyle = '#f5f0e0'; ctx.fillRect(kx - 2.5, -64 + (kx ? 4 : 0), 5, 14 - (kx ? 4 : 0));
+        const f = Math.sin(zeit * 12 + kx + x) * 1.2;
+        ctx.fillStyle = '#ffb030'; ellipse(kx + f * 0.5, -69 + (kx ? 4 : 0), 2.5, 5); ctx.fill(); ctx.fillStyle = '#fff3b0'; ellipse(kx + f * 0.5, -68 + (kx ? 4 : 0), 1.2, 2.5); ctx.fill();
+      }
+      break;
+    }
+    case 'banner': {   // 🚩 Fahne an der Stange, weht im Wind
+      const farbe = ['#9c2a35', '#2e5fa8', '#2f7a3a'][Math.floor(fester(x, y) * 3)];
+      ctx.fillStyle = '#5d3a1e'; ctx.fillRect(-2, -90, 4, 90); ctx.fillStyle = '#c9a227'; ellipse(0, -92, 4, 4); ctx.fill();
+      ctx.fillStyle = farbe; ctx.beginPath(); ctx.moveTo(2, -86);
+      for (let k = 0; k <= 30; k += 5) ctx.lineTo(2 + k, -86 + Math.sin(zeit * 4 + k * 0.2) * 3);
+      for (let k = 30; k >= 0; k -= 5) ctx.lineTo(2 + k, -50 + Math.sin(zeit * 4 + k * 0.2) * 3 + (k === 15 ? -8 : 0));
+      ctx.fill();
+      text('🐑', 17, -64 + Math.sin(zeit * 4 + 3) * 3, 14, '#fff', 'center', false);
+      break;
+    }
+    case 'taucherhelm': {   // 🤿 alter Messing-Taucherhelm
+      ctx.fillStyle = '#b5833a'; ellipse(0, -22, 20, 20); ctx.fill();
+      ctx.fillStyle = '#8a6228'; ctx.fillRect(-22, -6, 44, 8);
+      ctx.fillStyle = '#1a3a5a'; ellipse(0, -24, 10, 10); ctx.fill(); ctx.strokeStyle = '#d9a441'; ctx.lineWidth = 3; ctx.stroke();
+      ctx.strokeStyle = '#8a6228'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(-10, -24); ctx.lineTo(10, -24); ctx.moveTo(0, -34); ctx.lineTo(0, -14); ctx.stroke();
+      ctx.fillStyle = 'rgba(255,255,255,0.5)'; ellipse(-8, -32, 4, 3); ctx.fill();
+      for (const sx of [-17, 17]) { ctx.fillStyle = '#1a3a5a'; ellipse(sx, -20, 4, 4); ctx.fill(); }
+      const p = (zeit * 0.5 + fester(x, y)) % 1; ctx.strokeStyle = `rgba(200,240,255,${1 - p})`; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(6, -46 - p * 40, 3 + p * 2, 0, 7); ctx.stroke();
+      break;
+    }
+    case 'qualle': {   // 🪼 schwebt auf und ab und leuchtet
+      const hoch = Math.sin(zeit * 1.3 + fester(x, y) * 6) * 10, puls = 1 + Math.sin(zeit * 3 + x) * 0.08, farbe = fester(y, x) > 0.5 ? '255,130,220' : '140,200,255';
+      ctx.fillStyle = 'rgba(0,0,0,0.15)'; ellipse(0, 2, 14, 5); ctx.fill();
+      ctx.translate(0, -60 + hoch);
+      ctx.fillStyle = `rgba(${farbe},0.25)`; ellipse(0, 0, 30 * puls, 26); ctx.fill();
+      ctx.strokeStyle = `rgba(${farbe},0.7)`; ctx.lineWidth = 2; ctx.beginPath();
+      for (let k = -12; k <= 12; k += 6) { ctx.moveTo(k, 0); ctx.quadraticCurveTo(k + Math.sin(zeit * 3 + k) * 6, 16, k, 30); } ctx.stroke();
+      ctx.fillStyle = `rgba(${farbe},0.75)`; ctx.beginPath(); ctx.ellipse(0, 0, 16 * puls, 13, 0, Math.PI, 0); ctx.fill();
+      ctx.fillStyle = 'rgba(255,255,255,0.5)'; ellipse(-5, -6, 4, 3); ctx.fill();
+      ctx.translate(0, 60 - hoch);
+      break;
+    }
+    case 'anker':
+      ctx.save(); ctx.rotate(-0.3);
+      ctx.strokeStyle = '#4a5262'; ctx.lineWidth = 6; ctx.beginPath(); ctx.moveTo(0, -60); ctx.lineTo(0, -6); ctx.moveTo(-14, -48); ctx.lineTo(14, -48); ctx.stroke();
+      ctx.beginPath(); ctx.arc(0, -22, 18, 0.2, Math.PI - 0.2); ctx.stroke();
+      ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(0, -66, 6, 0, 7); ctx.stroke();
+      ctx.fillStyle = '#3f8a2f'; ellipse(-6, -30, 4, 6); ctx.fill(); ctx.restore();   // etwas Algen
+      break;
     case 'tiki': {   // 🗿 geschnitzter Holz-Kopf
       ctx.fillStyle = '#6b4626'; ctx.fillRect(-14, -64, 28, 64);
       ctx.fillStyle = '#8a5a2e'; ctx.fillRect(-14, -64, 28, 6); ctx.fillRect(-14, -32, 28, 4);
@@ -7941,6 +8033,7 @@ function zeichneRequisit(d) {
 // ----- 🏰 Burg-Sachen -----
 function zeichneBurgMauern() {
   for (const w of KARTE.waende) {
+    if (w.wasser) continue;   // 🪷 v78 (Teich wird beim Boden gemalt)
     ctx.fillStyle = '#5e574d'; ctx.fillRect(w.x, w.y, w.b, w.h);
     ctx.fillStyle = '#8a8274'; ctx.fillRect(w.x + 4, w.y + 4, w.b - 8, Math.max(4, w.h - 34));   // Oben drauf (Wehrgang)
     ctx.fillStyle = '#756d60'; ctx.fillRect(w.x, w.y + w.h - 30, w.b, 30);                       // Vorderseite
@@ -9628,6 +9721,11 @@ function d3WeltBauen() {
     const stein = d3Mat('#8a8274'), oben = d3Mat('#6e675b'), zinnen = [];
     for (const w of KARTE.waende) {
       const b = w.b * METER, t = w.h * METER, x = (w.x + w.b / 2) * METER, z = (w.y + w.h / 2) * METER;
+      if (w.wasser) {   // 🪷 v78: Teich mit Seerosen
+        d3Teil(G, new T.PlaneGeometry(b, t), new T.MeshLambertMaterial({ color: '#3a9ad9', transparent: true, opacity: 0.85 }), x, 0.06, z).rotation.x = -Math.PI / 2;
+        if (w.seerosen) for (let k = 0; k < 5; k++) d3Teil(G, new T.CylinderGeometry(0.3, 0.3, 0.03, 10), d3Mat('#3f8a2f'), w.x * METER + 0.4 + fester(k, 1) * (b - 0.8), 0.08, w.y * METER + 0.4 + fester(1, k) * (t - 0.8));
+        continue;
+      }
       d3Teil(G, new T.BoxGeometry(b, 3.4, t), stein, x, 1.7, z);
       d3Teil(G, new T.BoxGeometry(b + 0.02, 0.08, t + 0.02), oben, x, 3.4, z);
       const lang = Math.max(b, t);
@@ -9865,6 +9963,34 @@ function d3Requisit(G, d, x, z) {   // 🌾 v71: Heuballen, Kürbisse, Hühner �
       d3Teil(t, new T.SphereGeometry(1.0, 12, 9), d3Mat('#2f7d2a'), 0, 2.1, 0);
       for (let k = 0; k < 6; k++) { const w = k * 1.05; d3Teil(t, new T.SphereGeometry(0.09, 6, 5), d3Mat('#e8322a'), Math.cos(w) * 0.85, 1.9 + Math.sin(k * 2.3) * 0.35, Math.sin(w) * 0.85); }
       break;
+    case 'ruestung':
+      d3Teil(t, new T.BoxGeometry(0.6, 0.15, 0.6), d3Mat('#5e574d'), 0, 0.07, 0);
+      for (const sx of [-0.12, 0.12]) d3Teil(t, new T.BoxGeometry(0.16, 0.8, 0.18), d3Mat('#b8c0cc'), sx, 0.55, 0);
+      d3Teil(t, new T.BoxGeometry(0.55, 0.7, 0.32), d3Mat('#d0d6de'), 0, 1.3, 0);
+      d3Teil(t, new T.SphereGeometry(0.2, 10, 8), d3Mat('#d0d6de'), 0, 1.85, 0);
+      d3Teil(t, new T.BoxGeometry(0.06, 0.5, 0.4), d3Mat('#2e5fa8'), 0.36, 1.25, 0.05);
+      break;
+    case 'kerzenleuchter':
+      d3Teil(t, new T.CylinderGeometry(0.03, 0.12, 1.3, 8), d3Mat('#c9a227'), 0, 0.65, 0);
+      for (const sx of [-0.25, 0, 0.25]) { d3Teil(t, new T.CylinderGeometry(0.04, 0.04, 0.25, 6), d3Mat('#f5f0e0'), sx, 1.42, 0); d3Teil(t, new T.SphereGeometry(0.05, 5, 4), new T.MeshBasicMaterial({ color: '#ffb030' }), sx, 1.6, 0); }
+      break;
+    case 'banner':
+      d3Teil(t, new T.CylinderGeometry(0.04, 0.04, 2.4), d3Mat('#5d3a1e'), 0, 1.2, 0);
+      d3Teil(t, new T.PlaneGeometry(0.8, 0.9), new T.MeshLambertMaterial({ color: '#9c2a35', side: T.DoubleSide }), 0.42, 1.9, 0);
+      break;
+    case 'taucherhelm':
+      d3Teil(t, new T.SphereGeometry(0.4, 12, 9), d3Mat('#b5833a'), 0, 0.45, 0);
+      d3Teil(t, new T.CircleGeometry(0.2, 12), new T.MeshBasicMaterial({ color: '#1a3a5a' }), 0, 0.48, 0.4);
+      d3Teil(t, new T.CylinderGeometry(0.45, 0.45, 0.12, 12), d3Mat('#8a6228'), 0, 0.06, 0);
+      break;
+    case 'qualle':
+      d3Teil(t, new T.SphereGeometry(0.35, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2), new T.MeshBasicMaterial({ color: '#ff9edc', transparent: true, opacity: 0.6 }), 0, 1.6, 0);
+      for (let k = 0; k < 5; k++) d3Teil(t, new T.CylinderGeometry(0.015, 0.015, 0.7), new T.MeshBasicMaterial({ color: '#ffc0ea', transparent: true, opacity: 0.6 }), Math.cos(k * 1.26) * 0.2, 1.25, Math.sin(k * 1.26) * 0.2);
+      break;
+    case 'anker':
+      d3Teil(t, new T.BoxGeometry(0.1, 1.4, 0.1), d3Mat('#4a5262'), 0, 0.7, 0).rotation.z = -0.3;
+      d3Teil(t, new T.TorusGeometry(0.4, 0.05, 6, 16, Math.PI), d3Mat('#4a5262'), -0.1, 0.4, 0).rotation.z = Math.PI;
+      break;
     case 'tiki':
       d3Teil(t, new T.BoxGeometry(0.6, 1.7, 0.5), d3Mat('#6b4626'), 0, 0.85, 0);
       for (const sx of [-0.14, 0.14]) d3Teil(t, new T.BoxGeometry(0.16, 0.12, 0.05), d3Mat('#2a1a0e'), sx, 1.35, 0.26);
@@ -9999,6 +10125,23 @@ function d3Ort(o) {
       const leiter = d3Teil(g, new T.BoxGeometry(0.5, 0.06, 2.0), d3Mat('#8a5a2b'), -0.7, 0.6, 2.1); leiter.rotation.x = -0.6;
       for (let k = 0; k < 5; k++) d3Teil(g, new T.SphereGeometry(0.11, 8, 6), d3Mat('#f2e9d8'), 1.0 + k * 0.25, 0.12, 2.6).scale.y = 1.3;   // Eier
       hoehe = 4.2; break;
+    }
+    case 'labor': {   // 🔬 v78
+      d3Teil(g, new T.BoxGeometry(4, 0.15, 1.4), d3Mat('#d8dee8'), 0, 1.0, 0);
+      for (const sx of [-1.8, 1.8]) d3Teil(g, new T.BoxGeometry(0.15, 1.0, 1.2), d3Mat('#9aa4b5'), sx, 0.5, 0);
+      d3Teil(g, new T.BoxGeometry(2.4, 1.3, 0.1), d3Mat('#3f5468'), 0, 2.2, -0.6);
+      d3Teil(g, new T.PlaneGeometry(2.2, 1.1), new T.MeshBasicMaterial({ color: '#1f6f4a' }), 0, 2.2, -0.54);
+      for (let k = 0; k < 4; k++) d3Teil(g, new T.CylinderGeometry(0.07, 0.07, 0.4, 8), new T.MeshBasicMaterial({ color: ['#ff6b9d', '#4ade80', '#ffd166', '#4dabf7'][k] }), -1.5 + k * 0.25, 1.28, 0.2);
+      d3Teil(g, new T.SphereGeometry(0.25, 10, 8), new T.MeshLambertMaterial({ color: '#a0ffc8', transparent: true, opacity: 0.6 }), 0.6, 1.33, 0.1);
+      hoehe = 3.2; break;
+    }
+    case 'seegras': {   // 🌿 v78
+      const gras = d3Mat('#3a9a50');
+      for (let r = 0; r < 3; r++) {
+        d3Teil(g, new T.BoxGeometry(5, 0.25, 0.8), d3Mat('#c2b28a'), 0, 0.12, -1 + r * 1);
+        for (let k = 0; k < 9; k++) d3Teil(g, new T.ConeGeometry(0.08, 1.0 + fester(k, r) * 0.6, 4), gras, -2.2 + k * 0.55, 0.7, -1 + r * 1).rotation.z = (fester(r, k) - 0.5) * 0.4;
+      }
+      hoehe = 2; break;
     }
     case 'wasserfall': {   // 💦 v77
       d3Teil(g, new T.BoxGeometry(4, 5, 1.8), d3Mat('#3b3634'), 0, 2.5, -1);
