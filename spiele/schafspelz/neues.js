@@ -6,6 +6,8 @@
 // ===== Die Liste: oben das Neueste =====
 // "video" = Name von einem Video unten in VIDEOS
 const NEUIGKEITEN = [
+  { v: 74, emoji: '🤨', titel: 'Schlauere Schafe', text: 'Die Computer-Schafe passen jetzt auf, wer ihnen entgegenkommt. Wird danach Wolle gefunden und du kamst aus genau DER Richtung, sagen sie im Treffen: „Du bist mir entgegengekommen – Sus!“ Und wer von frischer Wolle wegrennt, wird auch verpetzt. Also: Nach dem Fressen nicht einfach geradeaus zu den anderen laufen!' },
+  { v: 74, emoji: '❄️', titel: 'Das Winterdorf ist jetzt riesig!', text: 'Das Winterdorf ist viel größer: Bunte Häuser mit verschneiten Dächern, rauchenden Schornsteinen und leuchtenden Fenstern, dazu Schneewälle mit Eiszapfen. In der Mitte steht ein Dorfplatz mit Weihnachtsbaum. Neue Orte: 🪵 Holzhütte und 🎄 Weihnachtsmarkt mit Punsch. Überall stehen Schneemänner, Schlitten, Holzstapel und Laternen.' },
   { v: 73, emoji: '🫨', titel: 'Die Wolle kippt um!', text: 'Nach dem Fressen wackelt die halbe Schaf-Hälfte kurz – und dann kippt sie PLUMPS um, federt nach und eine Staubwolke fliegt hoch. Danach liegt sie mit den Beinen zur Seite da.' },
   { v: 72, emoji: '💨', titel: 'Anspringen wie in Among Us', text: 'Wenn der Wolf frisst, springt er jetzt blitzschnell auf das Opfer drauf – mit Speed-Streifen und Staubwolke! Dafür darf er auch aus etwas weiterer Entfernung fressen (aber nicht durch Wände).' },
   { v: 72, emoji: '🦴', titel: 'Neue Wolle', text: 'Vom gefressenen Tier bleibt jetzt die hintere Hälfte stehen – mit Bissrand und einem Knochen, der rausschaut. Rundherum liegen ausgerissene Wollfetzen. Der Wolf war NICHT gründlich!' },
