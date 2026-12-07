@@ -1757,7 +1757,7 @@ function fressen(opfer, w) {
   const schlange = w.rolle === 'schlange';
   const haufen = { x: opfer.x, y: opfer.y, opfer, ort, aufloesen: schlange ? E.aufloesen : null, aufloeseMax: E.aufloesen };
   haufen.wo = schafe.map(o => o.lebt || o === opfer ? { x: o.x, y: o.y } : null);   // 🕵️ Wer war wo beim HAPS?
-  haufen.wolf = w; haufen.t = zeit;
+  haufen.wolf = w; haufen.t = zeit; haufen.seit = zeit;   // (seit: 🦴 v73 fürs Umkippen)
   haufen.spuren = spurenMachen(w, opfer);   // 🔎 v70: Was der Wolf am Tatort zurücklässt (fürs Notizbuch vom Mordschaf)   // 🩺 (🕵️ und wann es passiert ist) (Wer's war, weiß das Opfer, wenn es wiederbelebt wird)
   wolle.push(haufen);
   if (!jagdZ) alarmPruefen(haufen);   // 🚨
@@ -6703,6 +6703,17 @@ function zeichneDashSpuren() {
 }
 
 // 🐑 v72: Was übrig bleibt – die hintere Hälfte vom Schaf mit Bissrand und Knochen (wie in Among Us), drumherum ausgerissene Wolle
+// 🦴 v73: Die halbe Schaf-Hälfte kippt um! (0,15 s stehen + wackeln, 0,45 s fallen, dann nachfedern)
+const KIPP_WARTEN = 0.25, KIPP_FALLEN = 0.45, KIPP_WINKEL = 1.42;
+function umkippWinkel(w) {
+  const seit = typeof w.seit === 'number' ? zeit - w.seit : 99;
+  if (seit < KIPP_WARTEN) return { winkel: Math.sin(seit * 60) * 0.06, staub: 0 };   // wackel, wackel …
+  const f = (seit - KIPP_WARTEN) / KIPP_FALLEN;
+  if (f < 1) return { winkel: KIPP_WINKEL * f * f, staub: 0 };   // … und immer schneller umfallen
+  const n = seit - KIPP_WARTEN - KIPP_FALLEN;   // Aufgeschlagen: kurz nachfedern
+  if (!w.plumps && n < 1) { w.plumps = true; if (dist(w, spieler) < sicht + 60) { ton(140, 0, 0.18, 'sine', 0.16, 60); rauschen(0.15, 300, 900, 0.12); } }
+  return { winkel: KIPP_WINKEL - Math.abs(Math.sin(n * 14)) * Math.exp(-n * 6) * 0.25, staub: Math.max(0, 1 - n / 0.6) };
+}
 function wollReste(w) {   // Feste Zufallswerte pro Haufen (damit nichts flackert)
   if (!w.reste) {   // (Aus der Position berechnet – so sieht es bei allen Mitspielern gleich aus)
     const z = i => fester(Math.round(w.x) + i * 13.7, Math.round(w.y) - i * 7.3);
@@ -6723,6 +6734,10 @@ function zeichneWollHaufen(w) {
     ctx.strokeStyle = T.mittel; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(fx, fy); ctx.lineTo(fx + Math.cos(fw) * (fr + 6), fy + Math.sin(fw) * (fr + 3)); ctx.stroke();
   }
   ctx.scale(r, 1);
+  // 🦴 v73: Erst wackeln, dann umkippen (nach vorne, auf die Biss-Seite) und nachfedern
+  const kipp = umkippWinkel(w);
+  if (kipp.staub > 0) { ctx.fillStyle = `rgba(210,195,160,${kipp.staub * 0.6})`; for (const sx of [-1, 1]) { ellipse(18 + sx * (14 + (1 - kipp.staub) * 22), 14, 9 * kipp.staub + 3, 5 * kipp.staub + 2); ctx.fill(); } }
+  ctx.translate(2, 17); ctx.rotate(kipp.winkel); ctx.translate(-2, -17);
   // Zwei steife Hinterbeine mit Hufen
   for (const bx of [-14, -6]) { ctx.fillStyle = '#2f2f2f'; ctx.fillRect(bx - 2.2, 4, 4.4, 13); ctx.fillStyle = '#121212'; ctx.fillRect(bx - 2.6, 15, 5.2, 3.5); }
   // Schwänzchen
@@ -9658,12 +9673,15 @@ function d3WolleZeigen() {   // Wollhaufen (da wurde jemand gefressen ...)
     const g = new T.Group();
     // 🐑 v72: Die hintere Hälfte vom Schaf (mit Bissrand und Knochen) + ausgerissene Wollfetzen rundherum
     const wm = () => new T.MeshLambertMaterial({ color: '#ffffff' }), fest = m => { m.userData.fest = true; return m; };
-    for (const [x, y, z, r] of [[0, 0.62, -0.12, 0.36], [0.2, 0.64, -0.22, 0.28], [-0.2, 0.64, -0.22, 0.28], [0, 0.82, -0.1, 0.26], [0.22, 0.7, 0.02, 0.2], [-0.22, 0.7, 0.02, 0.2]]) d3Teil(g, new T.SphereGeometry(r, 10, 8), wm(), x, y, z);
-    d3Teil(g, new T.SphereGeometry(0.11, 8, 6), wm(), 0, 0.7, -0.52);   // Schwänzchen
+    const kg = new T.Group(); kg.userData.koerper = true; g.add(kg);   // 🦴 v73: Der Körper kippt um (Drehpunkt unten am Boden)
+    const kipp = new T.Group(); kipp.position.z = 0.15; kg.add(kipp);
+    const K = new T.Group(); K.position.z = -0.15; kipp.add(K); kg.userData.kipp = kipp;
+    for (const [x, y, z, r] of [[0, 0.62, -0.12, 0.36], [0.2, 0.64, -0.22, 0.28], [-0.2, 0.64, -0.22, 0.28], [0, 0.82, -0.1, 0.26], [0.22, 0.7, 0.02, 0.2], [-0.22, 0.7, 0.02, 0.2]]) d3Teil(K, new T.SphereGeometry(r, 10, 8), wm(), x, y, z);
+    d3Teil(K, new T.SphereGeometry(0.11, 8, 6), wm(), 0, 0.7, -0.52);   // Schwänzchen
     for (let k = 0; k < 8; k++) { const a = k / 8 * Math.PI * 2 + 0.4, d = 0.7 + (k % 3) * 0.25; d3Teil(g, new T.SphereGeometry(0.08 + (k % 2) * 0.05, 6, 5), wm(), Math.cos(a) * d, 0.06, Math.sin(a) * d * 0.8); }   // Fetzen
-    fest(d3Teil(g, new T.CircleGeometry(0.33, 14), d3Mat('#3a3030'), 0, 0.66, 0.2));   // Bissrand (innen dunkel)
-    for (const x of [-0.18, 0.18]) { fest(d3Teil(g, new T.CylinderGeometry(0.055, 0.05, 0.42, 6), d3Mat('#2b2b2b'), x, 0.21, -0.22)); fest(d3Teil(g, new T.CylinderGeometry(0.062, 0.066, 0.07, 6), d3Mat('#111111'), x, 0.02, -0.22)); }
-    const halbKn = new T.Group(); halbKn.position.set(0.05, 0.68, 0.36); halbKn.rotation.x = 0.3; g.add(halbKn); halbKn.userData.fest = true;   // 🦴 schaut vorne raus
+    fest(d3Teil(K, new T.CircleGeometry(0.33, 14), d3Mat('#3a3030'), 0, 0.66, 0.2));   // Bissrand (innen dunkel)
+    for (const x of [-0.18, 0.18]) { fest(d3Teil(K, new T.CylinderGeometry(0.055, 0.05, 0.42, 6), d3Mat('#2b2b2b'), x, 0.21, -0.22)); fest(d3Teil(K, new T.CylinderGeometry(0.062, 0.066, 0.07, 6), d3Mat('#111111'), x, 0.02, -0.22)); }
+    const halbKn = new T.Group(); halbKn.position.set(0.05, 0.68, 0.36); halbKn.rotation.x = 0.3; K.add(halbKn); halbKn.userData.fest = true;   // 🦴 schaut vorne raus
     const knm = d3Mat('#f3ecd8');
     fest(d3Teil(halbKn, new T.CylinderGeometry(0.04, 0.04, 0.35, 8), knm, 0, 0, 0)).rotation.x = Math.PI / 2;
     for (const sx of [-1, 1]) fest(d3Teil(halbKn, new T.SphereGeometry(0.06, 8, 6), knm, sx * 0.04, 0, 0.18));
@@ -9687,8 +9705,9 @@ function d3WolleZeigen() {   // Wollhaufen (da wurde jemand gefressen ...)
       if (c.userData.knochen) { c.visible = stufe === 3; return; }
       if (c.userData.pfuetze) { c.visible = stufe > 0; return; }
       c.visible = stufe !== 3;
-      if (c.userData.fest) return;   // (Beine, Knochen und Bissrand behalten ihre Farbe)
-      c.material.color.set(stufe ? (stufe === 1 ? '#bff0b0' : '#8fe08a') : w.opfer ? w.opfer.farbe : '#ffffff');
+      if (c.userData.kipp) c.userData.kipp.rotation.x = umkippWinkel(w).winkel;   // 🦴 v73: umkippen!
+      const farbe = stufe ? (stufe === 1 ? '#bff0b0' : '#8fe08a') : w.opfer ? w.opfer.farbe : '#ffffff';
+      c.traverse(m => { if (m.isMesh && !m.userData.fest) m.material.color.set(farbe); });   // (Beine, Knochen und Bissrand behalten ihre Farbe)
     });
   });
 }
@@ -10456,7 +10475,9 @@ function mpSchnappschuss(d) {
     k.x = a[0]; k.y = a[1]; k.richtung = a[2]; k.laeuft = !!a[3];
     return k;
   }).filter(Boolean);
-  wolle = d.wo.map(a => ({ x: a[0], y: a[1], opfer: schafe[a[2]] || spieler, angst: !!a[3], aufloesen: a[4] >= 0 ? a[4] : null, aufloeseMax: E.aufloesen, ort: naechsterOrt({ x: a[0], y: a[1] }) }));
+  { const alt = wolle;   // 🦴 v73: Wann ist der Haufen aufgetaucht? (fürs Umkippen – sonst kippt er bei jedem Paket neu)
+  wolle = d.wo.map(a => ({ x: a[0], y: a[1], opfer: schafe[a[2]] || spieler, angst: !!a[3], aufloesen: a[4] >= 0 ? a[4] : null, aufloeseMax: E.aufloesen, ort: naechsterOrt({ x: a[0], y: a[1] }),
+    seit: (alt.find(w => w.x === a[0] && w.y === a[1]) || {}).seit ?? zeit, plumps: !!(alt.find(w => w.x === a[0] && w.y === a[1]) || {}).plumps })); }
   sabotage = d.sab ? { art: d.sab[0], t: d.sab[1] } : null;
   mp.fortschritt = d.fo;
   glockeGenutzt = !!d.gl;
