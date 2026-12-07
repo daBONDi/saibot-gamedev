@@ -828,7 +828,7 @@ function macheDeko() {
   if (KARTE.deko === 'raumschiff') {   // 🚀 Nieten im Metallboden und ein paar Kisten
     for (let x = 30; x < WELT_B; x += 60) for (let y = 30; y < WELT_H; y += 60) d.push({ art: 'punkt', x: x - 1, y: y - 1, f: '#8a93a3' });
     const kisten = [];
-    const kistenZahl = Math.round(16 * (WELT_B * WELT_H) / (1800 * 1300));   // (Große Karten: mehr Kisten)
+    const kistenZahl = Math.min(24, Math.round(16 * (WELT_B * WELT_H) / (1800 * 1300)));   // (Große Karten: mehr Kisten)
     for (let v = 0; v < 6000 && kisten.length < kistenZahl; v++) {
       const p = { x: 120 + Math.random() * (WELT_B - 240), y: 160 + Math.random() * (WELT_H - 260) };
       const oben = { x: p.x, y: p.y - 30 };   // (Kisten sind hoch – nicht auf die Wege stellen)
