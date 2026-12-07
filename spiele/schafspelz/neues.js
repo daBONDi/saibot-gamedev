@@ -6,6 +6,8 @@
 // ===== Die Liste: oben das Neueste =====
 // "video" = Name von einem Video unten in VIDEOS
 const NEUIGKEITEN = [
+  { v: 72, emoji: '💨', titel: 'Anspringen wie in Among Us', text: 'Wenn der Wolf frisst, springt er jetzt blitzschnell auf das Opfer drauf – mit Speed-Streifen und Staubwolke! Dafür darf er auch aus etwas weiterer Entfernung fressen (aber nicht durch Wände).' },
+  { v: 72, emoji: '🦴', titel: 'Neue Wolle', text: 'Vom gefressenen Tier bleibt jetzt die hintere Hälfte stehen – mit Bissrand und einem Knochen, der rausschaut. Rundherum liegen ausgerissene Wollfetzen. Der Wolf war NICHT gründlich!' },
   { v: 71, emoji: '🌾', titel: 'Neuer großer Bauernhof', text: 'Der Bauernhof ist jetzt viel größer: 9 Bereiche mit Hecken dazwischen, ein Hecken-Labyrinth bei der Blumenwiese, Sandwege, Heuballen, Kürbisse, Hühner und 2 neue Orte: 🐔 Hühnerhaus und 🍎 Obstgarten!' },
   { v: 71, emoji: '🐑', titel: 'Schönere Schafe und Wölfe', text: 'Die Schafe haben jetzt Locken mit Glanz, Hufe, ein Schwänzchen, rosa Ohren und blinzeln sogar! Der Wolf hat einen echten Wolfskopf mit gelben Augen und Zähnen und einen buschigen Schwanz.' },
   { v: 70, emoji: '📒', titel: 'Detektiv-Notizbuch mit Seiten', text: 'Das Mordschaf-Notizbuch hat jetzt 5 Seiten (Taste N): Fall mit Tatort-Foto und Spuren, Tatort-Karte, Täter-Art, Verdächtige (😇/😈 ankreuzen) und Verhöre. Das Spiel verrät nichts mehr – du musst SELBST rausfinden, wo es war und welcher Wolf! Am Ende wird aufgelöst.' },

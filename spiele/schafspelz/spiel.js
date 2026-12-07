@@ -1694,7 +1694,7 @@ function wolfLogik(w, dt) {
     const z = w.jagt;
     if (!z.lebt || z.inGrube != null || dist(w, z) > 450 || !snsDarfFressen(w, z)) { w.jagt = null; w.ziel = null; return; }
     if (!snsMatch() && wolfRisiko(w, z, z) > erlaubtesRisiko(w)) { w.jagt = null; w.ziel = null; w.pirsch = { z, t: 0 }; return; }   // Huch, Zuschauer! Lieber unauffällig weiter
-    if (dist(w, z) < FRESS_WEITE_BOT) { const ok = fressen(z, w); if (ok !== false) w.pirsch = null; return; }
+    if (dist(w, z) < FRESS_WEITE_BOT && sichtOk(w, z)) { const ok = fressen(z, w); if (ok !== false) w.pirsch = null; return; }
     laufeZu(w, z, TEMPO_WOLF, dt);
     return;
   }
@@ -2177,7 +2177,7 @@ function alleAktionen() {
     aktionDazu(L, 'benutzen', { text: reparierText(), tun: () => { miniSpiel = sabotageMiniSpiel(); klickZiel = null; } }, '🛠️');   // 🎮
   }
   if (spielerIstWolf && spieler.cooldown <= 0) {
-    const opfer = schafe.find(s => s.lebt && !s.istSpieler && !s.istWolf && s.inGrube == null && dist(s, spieler) < FRESS_WEITE && snsDarfFressen(spieler, s));
+    const opfer = schafe.find(s => s.lebt && !s.istSpieler && !s.istWolf && s.inGrube == null && dist(s, spieler) < FRESS_WEITE && sichtOk(spieler, s) && snsDarfFressen(spieler, s));
     if (opfer) aktionDazu(L, 'fressen', { text: 'Fressen!', tun: () => fressen(opfer, spieler) });
   }
   if (darfInGrube(spieler)) {   // 🕳️ Wölfe und der Mäh-negeur 🪛
@@ -10172,7 +10172,7 @@ function mpVomGast(g, d) {
     case 'aufgabe': if ((s.lebt || !jagdZ) && s.aufgaben.includes(d.nr)) { s.aufgaben = s.aufgaben.filter(i => i !== d.nr); s.erledigt++; if (jagdZ) jagdAufgabeGeschafft(s); else beweisAufgabe(s, d.nr); } break;
     case 'melden': { const w = wolle[d.w]; if (zustand === 'spiel' && !snsMatch() && s.lebt && w && dist(s, w) < 130 && !fluchAktiv()) starteTreffen(s, w); break; }
     case 'glocke': if (zustand === 'spiel' && !snsMatch() && s.lebt && !glockeGenutzt && dist(s, GLOCKE) < 120 && !fluchAktiv()) { glockeGenutzt = true; starteTreffen(s, null); } break;
-    case 'fressen': { const o = schafe[d.z]; if (zustand === 'spiel' && s.istWolf && s.lebt && s.cooldown <= 0 && o && o.lebt && !o.istWolf && dist(s, o) < FRESS_WEITE + 40 && snsDarfFressen(s, o)) fressen(o, s); break; }
+    case 'fressen': { const o = schafe[d.z]; if (zustand === 'spiel' && s.istWolf && s.lebt && s.cooldown <= 0 && o && o.lebt && !o.istWolf && dist(s, o) < FRESS_WEITE + 40 && sichtOk(s, o) && snsDarfFressen(s, o)) fressen(o, s); break; }
     case 'beweisItem':   // 📦 Ein gefressener Gast-Beweiser schickt sein Item
       if (!s.lebt && s.rolle === 'beweiser' && typeof d.art === 'string') geschenkMachen(s, schafe[d.an], d.art);
       break;
@@ -10479,7 +10479,7 @@ function alleAktionenGast() {
     aktionDazu(L, 'benutzen', { text: reparierText(), tun: () => { miniSpiel = sabotageMiniSpiel(); klickZiel = null; } }, '🛠️');   // 🎮 (Am Ende schickt es 'reparieren')
   }
   if (spielerIstWolf && spieler.cooldown <= 0) {
-    const opfer = schafe.find(s => s.lebt && s !== spieler && !s.istWolf && s.inGrube == null && dist(s, spieler) < FRESS_WEITE && snsDarfFressen(spieler, s));
+    const opfer = schafe.find(s => s.lebt && s !== spieler && !s.istWolf && s.inGrube == null && dist(s, spieler) < FRESS_WEITE && sichtOk(spieler, s) && snsDarfFressen(spieler, s));
     if (opfer) aktionDazu(L, 'fressen', { text: 'Fressen!', tun: () => { mpSende({ t: 'fressen', z: schafe.indexOf(opfer) }); spieler.cooldown = 2; } });
   }
   if (darfInGrube(spieler)) {   // 🕳️ Durch die Gruben schleichen (Wolf und Mäh-negeur)
