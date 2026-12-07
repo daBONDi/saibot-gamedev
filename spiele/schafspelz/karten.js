@@ -34,7 +34,8 @@
 // "wandStil: 'burg'" = Steinmauern mit Zinnen, 'glas' = Glasröhren mit Wasser und Fischen (sonst Raumschiff-Wände).
 // "boeden" = andersfarbige Bodenstücke (Rasen im Burghof usw.): { x, y, b, h, f }.
 // "wandStil: 'hecke'" = grüne Hecken (draußen). "wege" = Sandwege als Linien [[x, y], [x, y], ...] (nur zum Anschauen).
-// "requisiten" = Sachen, die herumstehen: [Art, Anzahl, x0, y0, x1, y1] (heuballen, kuerbis, milchkanne, schubkarre, obstbaum, huhn, heuhaufen).
+// "wandStil: 'schnee'" = Schneewälle mit Eiszapfen; eine Wand mit "haus: Farbe" wird ein Haus mit verschneitem Dach.
+// "requisiten" = Sachen, die herumstehen: [Art, Anzahl, x0, y0, x1, y1] (heuballen, kuerbis, milchkanne, schubkarre, obstbaum, huhn, heuhaufen, schneemann, schlitten, holzstapel, lampe, weihnachtsbaum).
 // Mehr als 6 Orte gehen auch – jedes Schaf bekommt trotzdem nur 5 Aufgaben.
 
 // 🧱 Eine lange Mauer mit Toren (Lücken). senkrecht = von oben nach unten.
@@ -100,19 +101,58 @@ const KARTEN = [
     ],
   },
   {
+    // ❄️ v74: Ein richtiges Dorf! Häuser (haus: Farbe) und Schneewälle trennen 9 Bereiche, dazwischen Gassen.
     name: 'Winterdorf', miniFarbe: '#eef6ff', himmel: ['#0f1a33', '#5a76a8'], emoji: '❄️', rauswurf: 'schlitten',
-    boden: '#eef4fa', weg: '#b8c7d6', platz: '#d5e1ec', rand: 'zaun', deko: 'tannen', schnee: true,
-    treffpunkt: { x: 880, y: 650 },
-    laterne: { x: 560, y: 420 },
-    gatter: { x: 1690, y: 640 },
-    gruben: [{ x: 230, y: 300 }, { x: 1230, y: 560 }, { x: 1650, y: 1180 }, { x: 720, y: 900 }, { x: 1180, y: 250 }, { x: 170, y: 1180 }],
+    boden: '#eef4fa', weg: '#b8c7d6', platz: '#d5e1ec', rand: 'zaun', deko: 'tannen', schnee: true, wandStil: 'schnee',
+    breite: 2700, hoehe: 2000,
+    treffpunkt: { x: 1350, y: 1010 },
+    laterne: { x: 1600, y: 850 },
+    gatter: { x: 2610, y: 1010 },
+    boeden: [
+      { x: 970, y: 700, b: 760, h: 640, f: '#dfe8f1' },    // Dorfplatz (festgetretener Schnee)
+      { x: 1910, y: 0, b: 790, h: 590, f: '#cfe6f5' },     // Zugefrorener See
+    ],
+    wege: [   // Geräumte Wege
+      [[1350, 1010], [1350, 330]], [[1350, 1010], [380, 1005], [380, 1080]], [[1350, 1010], [2300, 1005], [2300, 1080]], [[1350, 1010], [1350, 1780]],
+      [[880, 315], [380, 315], [380, 420]], [[880, 315], [1350, 315]], [[1820, 315], [2300, 315], [2300, 420]], [[1350, 315], [1820, 315]],
+      [[880, 1635], [400, 1635], [400, 1760]], [[880, 1635], [1350, 1635]], [[1820, 1735], [2300, 1735]], [[1350, 1735], [1820, 1735]],
+      [[385, 590], [385, 760]], [[2315, 590], [2315, 760]], [[405, 1290], [405, 1450]], [[2295, 1290], [2295, 1450]],
+    ],
+    requisiten: [
+      ['weihnachtsbaum', 1, 1050, 760, 1200, 860], ['lampe', 4, 990, 720, 1710, 1320], ['schlitten', 2, 990, 720, 1710, 1320],
+      ['schneemann', 3, 40, 40, 780, 580], ['holzstapel', 3, 40, 760, 780, 1280], ['lampe', 2, 40, 760, 780, 1280],
+      ['schneemann', 2, 1930, 40, 2680, 570], ['schlitten', 2, 1930, 40, 2680, 570], ['lampe', 3, 1930, 760, 2680, 1280],
+      ['schneemann', 3, 40, 1460, 780, 1980], ['holzstapel', 2, 990, 1420, 1710, 1980], ['schlitten', 2, 1930, 1460, 2680, 1980], ['lampe', 3, 980, 40, 1720, 600],
+    ],
+    gruben: [
+      { x: 150, y: 150 }, { x: 1050, y: 560 }, { x: 2600, y: 150 }, { x: 150, y: 1200 }, { x: 1650, y: 1220 },
+      { x: 2600, y: 790 }, { x: 680, y: 1900 }, { x: 1650, y: 1480 }, { x: 2580, y: 1900 }, { x: 1040, y: 800 },
+    ],
+    waende: [
+      // 🏠 Häuser und Schneewälle zwischen links und Mitte
+      { x: 790, y: 40, b: 180, h: 190, haus: '#b5533c' }, { x: 790, y: 400, b: 180, h: 230, haus: '#3c6e9e' }, { x: 850, y: 630, b: 60, h: 290 },
+      { x: 790, y: 1090, b: 180, h: 230, haus: '#6b8f3c' }, { x: 850, y: 1320, b: 60, h: 230 }, { x: 790, y: 1720, b: 180, h: 230, haus: '#9e3c6e' },
+      // … zwischen Mitte und rechts
+      { x: 1730, y: 40, b: 180, h: 190, haus: '#3c9e8a' }, { x: 1730, y: 400, b: 180, h: 230, haus: '#c78a2e' }, { x: 1790, y: 630, b: 60, h: 290 },
+      { x: 1730, y: 1090, b: 180, h: 230, haus: '#8a4fb5' }, { x: 1790, y: 1320, b: 60, h: 230 }, { x: 1730, y: 1720, b: 180, h: 230, haus: '#b5533c' },
+      // … oben/Mitte
+      { x: 0, y: 640, b: 300, h: 60 }, { x: 470, y: 590, b: 320, h: 150, haus: '#d9a441' },
+      { x: 970, y: 640, b: 290, h: 60 }, { x: 1440, y: 640, b: 290, h: 60 },
+      { x: 1910, y: 590, b: 320, h: 150, haus: '#4f7fbf' }, { x: 2400, y: 640, b: 300, h: 60 },
+      // … Mitte/unten
+      { x: 0, y: 1290, b: 320, h: 150, haus: '#c0563a' }, { x: 490, y: 1340, b: 300, h: 60 },
+      { x: 970, y: 1340, b: 290, h: 60 }, { x: 1440, y: 1340, b: 290, h: 60 },
+      { x: 1910, y: 1340, b: 300, h: 60 }, { x: 2380, y: 1290, b: 320, h: 150, haus: '#5e9e4f' },
+    ],
     orte: [
-      { name: 'Futterkrippe',      bei: 'bei der Futterkrippe',   x: 300,  y: 640,  aufgabe: 'Futter auftauen',      labelY: -175, spiel: 'auftauen',    bild: 'krippe' },
-      { balken: 'Mehl 🌾', name: 'Windrad',           bei: 'beim Windrad',           x: 900,  y: 290,  aufgabe: 'Korn mahlen',          labelY: -265, spiel: 'kurbel', bild: 'muehle', beweis: true },
-      { name: 'Eisloch',           bei: 'beim Eisloch',           x: 1450, y: 300,  aufgabe: 'Fische angeln',         labelY: -195, spiel: 'angeln',  bild: 'teich', farben: ['#7fb8d8', '#bfe3f5'] },
-      { name: 'Iglu',              bei: 'beim Iglu',              x: 420,  y: 1080, aufgabe: 'Schneemann bauen',        labelY: -165, spiel: 'schneemann',  bild: 'iglu' },
-      { name: 'Gewächshaus',       bei: 'im Gewächshaus',         x: 1020, y: 1110, aufgabe: 'Fenster freikratzen',  labelY: -225, spiel: 'kratzen', bild: 'glashaus' },
-      { name: 'Schlittenschuppen', bei: 'beim Schlittenschuppen', x: 1500, y: 960,  aufgabe: 'Schnee schaufeln', labelY: -255, spiel: 'schaufeln',   bild: 'scheune', farben: ['#6b4f3a', '#ffffff'] },
+      { name: 'Futterkrippe',      bei: 'bei der Futterkrippe',   x: 380,  y: 420,  aufgabe: 'Futter auftauen',     labelY: -175, spiel: 'auftauen',   bild: 'krippe' },
+      { balken: 'Mehl 🌾', name: 'Windrad', bei: 'beim Windrad',  x: 1350, y: 330,  aufgabe: 'Korn mahlen',         labelY: -265, spiel: 'kurbel',     bild: 'muehle', beweis: true },
+      { name: 'Eisloch',           bei: 'beim Eisloch',           x: 2300, y: 420,  aufgabe: 'Fische angeln',       labelY: -195, spiel: 'angeln',     bild: 'teich', farben: ['#7fb8d8', '#bfe3f5'] },
+      { name: 'Holzhütte',         bei: 'bei der Holzhütte',      x: 380,  y: 1080, aufgabe: 'Hütte reparieren',    labelY: -230, spiel: 'zaun',       bild: 'holzhuette' },
+      { name: 'Weihnachtsmarkt',   bei: 'am Weihnachtsmarkt',     x: 2300, y: 1080, aufgabe: 'Punsch einschenken',  labelY: -215, spiel: 'eimer',      bild: 'marktstand' },
+      { name: 'Iglu',              bei: 'beim Iglu',              x: 400,  y: 1780, aufgabe: 'Schneemann bauen',    labelY: -165, spiel: 'schneemann', bild: 'iglu' },
+      { name: 'Gewächshaus',       bei: 'im Gewächshaus',         x: 1350, y: 1800, aufgabe: 'Fenster freikratzen', labelY: -225, spiel: 'kratzen',    bild: 'glashaus' },
+      { name: 'Schlittenschuppen', bei: 'beim Schlittenschuppen', x: 2300, y: 1780, aufgabe: 'Schnee schaufeln',    labelY: -255, spiel: 'schaufeln',  bild: 'scheune', farben: ['#6b4f3a', '#ffffff'] },
     ],
   },
   {
