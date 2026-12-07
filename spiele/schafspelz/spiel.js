@@ -3484,10 +3484,10 @@ const SPUREN = {
   haare:   '🐺 Graue Wolfshaare',
   geruch:  '👃 Es riecht nach nassem Wolf',
   saeure:  '🟢 Grüne Flecken – es zischt noch!',
-  nichts:  '👻 Pfotenabdrücke, die aus dem NICHTS kommen',
+  nichts:  '👻 Pfotenspuren kommen aus dem NICHTS',
   fasern:  '🧶 Wollfasern in einer FREMDEN Farbe:',
   doppel:  '👣 Zwei GLEICHE Spuren nebeneinander',
-  blitz:   '⚡ Riesige Sprungspuren – der hatte es eilig!',
+  blitz:   '⚡ Riesige Sprungspuren – war in Eile!',
   kratzer: '🔪 Feine Kratzer, wie von einem Messer',
   zettel:  '📜 Ein Zettel: „Das war {n}!“',
 };
@@ -3508,7 +3508,7 @@ function spurenMachen(w, opfer) {
   if (art && art.spur && Math.random() < SPUR_CHANCE) {
     const sp = { k: art.spur };
     if (art.spur === 'fasern') { const als = w.verkleidet ? w.verkleidet.als : mischen(schafe.filter(o => o !== w && o !== opfer))[0]; sp.farbe = als ? als.farbe : '#ff6fb5'; }
-    if (art.spur === 'zettel') { const z = mischen(schafe.filter(o => o.lebt && !o.istWolf && o !== opfer))[0]; sp.n = z ? z.name : '???'; }
+    if (art.spur === 'zettel') { const z = mischen(schafe.filter(o => o.lebt && !o.istWolf && o !== opfer))[0]; sp.n = !z ? '???' : z.istSpieler && !mp.aktiv ? 'DU' : z.name; }
     liste.push(sp);
   }
   const normale = mischen(NORMALE_SPUREN);
@@ -3614,8 +3614,8 @@ function notizSeiteFall(a, L, y, D) {
   zeile(`⏱️ Gefressen: vor ${a.vor} Sekunden`);
   zeile('🔎 Spuren am Tatort:', '#7a1f1f', 16);
   for (const sp of a.spuren || []) {
-    text('   ' + spurText(sp), L, y, 14, D, 'left', false);
-    if (sp.k === 'fasern') { ctx.font = 'bold 14px system-ui, sans-serif'; const b = ctx.measureText('   ' + spurText(sp)).width; ctx.fillStyle = sp.farbe || '#f0f'; ellipse(L + b + 14, y, 8, 8); ctx.fill(); ctx.strokeStyle = D; ctx.lineWidth = 1.5; ctx.stroke(); }
+    text('   ' + spurText(sp), L, y, 13, D, 'left', false);
+    if (sp.k === 'fasern') { ctx.font = 'bold 13px system-ui, sans-serif'; const b = ctx.measureText('   ' + spurText(sp)).width; ctx.fillStyle = sp.farbe || '#f0f'; ellipse(L + b + 14, y, 8, 8); ctx.fill(); ctx.strokeStyle = D; ctx.lineWidth = 1.5; ctx.stroke(); }
     y += 26;
   }
   zeile('👀 War in der Nähe:', '#7a1f1f', 16);
@@ -3633,7 +3633,9 @@ function notizSeiteFall(a, L, y, D) {
   // ✏️ Was du schon eingetragen hast
   const t = a.tipps, liste = tatortListe(), ort = t.ort != null ? liste[t.ort] : null, wa = t.rolle ? ROLLEN[t.rolle] : null, boese = notizTaeterTipp(a);
   zeile('✏️ Meine Tipps:', '#1f4a7a', 16);
-  zeile(`   📍 Tatort: ${ort ? ort.name : '?'}   🐺 Wolf-Art: ${wa ? wa.emoji + ' ' + wa.name : '?'}   😈 Täter: ${boese || '?'}`, '#1f4a7a', 14);
+  zeile(`   📍 Tatort: ${ort ? ort.name : '?'}`, '#1f4a7a', 14);
+  zeile(`   🐺 Wolf-Art: ${wa ? wa.emoji + ' ' + wa.name : '?'}`, '#1f4a7a', 14);
+  zeile(`   😈 Täter: ${boese || '?'}`, '#1f4a7a', 14);
   // 📷 Tatort-Foto (ohne Namen!)
   const F = { x: N.x + N.w - 268, y: N.y + 108, w: 240, h: 170 };
   ctx.save(); ctx.translate(F.x + F.w / 2, F.y + F.h / 2); ctx.rotate(0.03); ctx.translate(-(F.x + F.w / 2), -(F.y + F.h / 2));
