@@ -1741,7 +1741,8 @@ function fressen(opfer, w) {
   const schlange = w.rolle === 'schlange';
   const haufen = { x: opfer.x, y: opfer.y, opfer, ort, aufloesen: schlange ? E.aufloesen : null, aufloeseMax: E.aufloesen };
   haufen.wo = schafe.map(o => o.lebt || o === opfer ? { x: o.x, y: o.y } : null);   // 🕵️ Wer war wo beim HAPS?
-  haufen.wolf = w; haufen.t = zeit;   // 🩺 (🕵️ und wann es passiert ist) (Wer's war, weiß das Opfer, wenn es wiederbelebt wird)
+  haufen.wolf = w; haufen.t = zeit;
+  haufen.spuren = spurenMachen(w, opfer);   // 🔎 v70: Was der Wolf am Tatort zurücklässt (fürs Notizbuch vom Mordschaf)   // 🩺 (🕵️ und wann es passiert ist) (Wer's war, weiß das Opfer, wenn es wiederbelebt wird)
   wolle.push(haufen);
   if (!jagdZ) alarmPruefen(haufen);   // 🚨
   effekte.push({ x: opfer.x, y: opfer.y, t: 1.2, max: 1.2 });
@@ -2935,12 +2936,15 @@ function neueAkte(s, w, melder) {
   const ort = w.ort || naechsterOrt(w);
   const a = { nr: s.akten.length + 1, opfer: w.opfer, opferName: w.opfer.name, opferFarbe: w.opfer.farbe, opferRolle: w.opfer.rolle, bei: ort.bei, x: w.x, y: w.y, wo: w.wo || null,
     vor: Math.max(0, Math.round(zeit - (w.t ?? zeit))), melderName: melder ? melder.name : null,
-    verdaechtige: mischen(verd).map(o => ({ name: o.name, farbe: o.farbe })), verhoert: [], verhoere: [] };
+    verdaechtige: mischen(verd).map(o => ({ name: o.name, farbe: o.farbe })), verhoert: [], verhoere: [],
+    spuren: w.spuren || [],   // 🔎 v70
+    wahr: { ort: ortNummer(ort), rolle: w.wolf ? w.wolf.rolle : null, taeter: w.wolf ? w.wolf.name : null },   // (Wird erst am Ende verraten!)
+    tipps: { ort: null, rolle: null, marken: {} } };   // ✏️ Das trägt das Mordschaf selbst ein
   s.akten.push(a);
   return a;
 }
 function akteDaten(a) {   // (Für Mitspieler im Internet: ohne die Schaf-Objekte)
-  return { nr: a.nr, opferName: a.opferName, opferFarbe: a.opferFarbe, opferRolle: a.opferRolle, bei: a.bei, vor: a.vor, melderName: a.melderName, verdaechtige: a.verdaechtige, verhoere: a.verhoere.map(v => ({ name: v.name, ort: v.ort, nah: v.nah, opfer: v.opfer, weg: v.weg })) };
+  return { nr: a.nr, opferName: a.opferName, opferFarbe: a.opferFarbe, opferRolle: a.opferRolle, bei: a.bei, x: a.x, y: a.y, vor: a.vor, melderName: a.melderName, verdaechtige: a.verdaechtige, verhoere: a.verhoere.map(v => ({ name: v.name, ort: v.ort, x: v.x, y: v.y, nah: v.nah, opfer: v.opfer, weg: v.weg })), spuren: a.spuren, wahr: a.wahr };
 }
 function akteFertig(s) { return s.spur && s.spur.verhoert.length >= AKTE_VERHOERE; }
 // Beim Herden-Treffen: Jedes Mordschaf bekommt die ganze Akte zum Fund!
@@ -2970,7 +2974,7 @@ function verhoeren(s, z) {
   sp.verhoert.push(z);
   (sp.verhoere ||= []).push(erg);   // 📒 Ins Notizbuch!
   effektAn(z, 'icon', 2, { text: erg.nah ? '😰' : '🗣️' });
-  if (s.istSpieler) { verhoerAnzeige = erg; sound.klack(); if (erg.nah) sound.alarm(); else sound.pling(); if (erg.nah) spieler.kenntWolf = z; }
+  if (s.istSpieler) { verhoerAnzeige = erg; sound.klack(); sound.pling(); }   // (v70: Ob das nah am Tatort war, musst du SELBST rausfinden!)
   else if (s.mensch) mpSendeAn(mpGastVon(s), { t: 'verhoer', ...erg, z: schafe.indexOf(z) });
   else if (erg.nah && z.lebt) s.verdacht = { wer: z, ort: naechsterOrt(z), nase: true };   // Computer-Mordschaf merkt sich das!
   return erg;
@@ -2991,7 +2995,7 @@ function verhoerZeichnen() {
   ctx.save(); ctx.globalAlpha = a;
   const B = 420, Hh = 300, x0 = W / 2 - B / 2, y0 = 66;
   ctx.fillStyle = 'rgba(20,16,36,0.94)'; rundesRechteck(x0, y0, B, Hh, 14); ctx.fill();
-  ctx.strokeStyle = v.nah ? '#ff4d4d' : '#c9a0ff'; ctx.lineWidth = 3; ctx.stroke();
+  ctx.strokeStyle = '#c9a0ff'; ctx.lineWidth = 3; ctx.stroke();
   text(`🕵️ VERHÖR: ${v.name}`, W / 2, y0 + 24, 20, '#ffd166');
   text(`„Wo warst du, als ${v.opferName} gefressen wurde?“`, W / 2, y0 + 50, 13, '#fff', 'center', false);
   // Karte
@@ -3000,14 +3004,12 @@ function verhoerZeichnen() {
   if (KARTE.waende) { ctx.fillStyle = '#1b2030'; for (const w of KARTE.waende) { const [x, y] = P(w); ctx.fillRect(x, y, w.b * sx, w.h * sy); } }
   else { ctx.strokeStyle = KARTE.weg; ctx.lineWidth = 3; for (const o of ORTE) { ctx.beginPath(); ctx.moveTo(...P(GLOCKE)); ctx.lineTo(...P(o)); ctx.stroke(); } }
   ORTE.forEach(o => { const [x, y] = P(o); ctx.fillStyle = '#6b5b4a'; ctx.beginPath(); ctx.arc(x, y, 3, 0, 7); ctx.fill(); });
-  const [tx, ty] = P({ x: v.tx, y: v.ty });
-  ctx.strokeStyle = '#ff4d4d'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(tx - 7, ty - 7); ctx.lineTo(tx + 7, ty + 7); ctx.moveTo(tx + 7, ty - 7); ctx.lineTo(tx - 7, ty + 7); ctx.stroke();
-  text('Tatort', tx, ty + 15, 10, '#ff8a8a', 'center', false);
   if (!v.weg) {
     const k = Math.min(1, alt / 1.2);   // Der Punkt „fliegt“ zum Ort – spannend!
-    const [px, py] = P({ x: v.tx + (v.x - v.tx) * k, y: v.ty + (v.y - v.ty) * k });
+    const sx0 = WELT_B / 2, sy0 = WELT_H / 2;   // (v70: fliegt von der Mitte los – nicht vom Tatort, sonst wäre es verraten!)
+    const [px, py] = P({ x: sx0 + (v.x - sx0) * k, y: sy0 + (v.y - sy0) * k });
     if (k < 1) { ctx.fillStyle = '#ffffff'; text('❓', px, py, 16, '#fff', 'center', false); }
-    else { ctx.fillStyle = v.nah ? '#ff4d4d' : '#4ade80'; ctx.beginPath(); ctx.arc(px, py, 7 + Math.sin(zeit * 8) * 1.5, 0, 7); ctx.fill(); ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.stroke(); text(v.name, px, py - 14, 11, '#fff', 'center', false); }
+    else { ctx.fillStyle = '#ffd166'; ctx.beginPath(); ctx.arc(px, py, 7 + Math.sin(zeit * 8) * 1.5, 0, 7); ctx.fill(); ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.stroke(); text(v.name, px, py - 14, 11, '#fff', 'center', false); }
   }
   // Antwort
   if (alt > 1.2) {
@@ -3016,8 +3018,7 @@ function verhoerZeichnen() {
     else if (v.weg) text(`„Da war ich gar nicht mehr da …“ 👻`, W / 2, y, 15, '#fff');
     else {
       text(`„Ich war hier: ${v.ort}!“`, W / 2, y, 15, '#fff');
-      if (v.nah) text(`😱 GENAU AM TATORT! ${v.name} ist verdächtig! 🐺`, W / 2, y + 26, 15, '#ff6b6b');
-      else text('✅ Weit weg vom Tatort – Alibi!', W / 2, y + 26, 14, '#4ade80');
+      text('📒 Steht jetzt im Notizbuch (Taste N) – war das nah am Tatort? 🤔', W / 2, y + 26, 13, '#c9c3ff', 'center', false);
     }
   }
   ctx.restore();
@@ -9736,14 +9737,15 @@ function mpVomHost(d) {
       const a = d.a; if (!a || typeof a.opferName !== 'string') return;
       spieler.akten ||= [];
       const i = spieler.akten.findIndex(x => x.opferName === a.opferName);
-      if (i >= 0) { a.verhoere = spieler.akten[i].verhoere; spieler.akten[i] = a; notizSeite = i; } else { spieler.akten.push(a); notizSeite = spieler.akten.length - 1; }
-      a.verhoere ||= []; notizOffen = true;
+      a.tipps = { ort: null, rolle: null, marken: {} }; a.spuren = Array.isArray(a.spuren) ? a.spuren : [];
+      if (i >= 0) { a.verhoere = spieler.akten[i].verhoere; a.tipps = spieler.akten[i].tipps || a.tipps; spieler.akten[i] = a; notizSeite = i; } else { spieler.akten.push(a); notizSeite = spieler.akten.length - 1; }
+      a.verhoere ||= []; notizOffen = true; notizReiter = 'fall';
       return;
     }
     case 'verhoer': {   // 🕵️ Ergebnis vom Verhör
-      { const a = (spieler.akten || []).find(x => x.opferName === d.opferName); if (a) (a.verhoere ||= []).push({ name: String(d.name || '?'), ort: d.ort, nah: !!d.nah, opfer: !!d.opfer, weg: !!d.weg }); }   // 📒
+      { const a = (spieler.akten || []).find(x => x.opferName === d.opferName); if (a) (a.verhoere ||= []).push({ name: String(d.name || '?'), ort: d.ort, x: Number(d.x) || 0, y: Number(d.y) || 0, nah: !!d.nah, opfer: !!d.opfer, weg: !!d.weg }); }   // 📒
       verhoerAnzeige = { name: String(d.name || '?'), opferName: String(d.opferName || '?'), ort: String(d.ort || '?'), x: Number(d.x) || 0, y: Number(d.y) || 0, tx: Number(d.tx) || 0, ty: Number(d.ty) || 0, nah: !!d.nah, opfer: !!d.opfer, weg: !!d.weg, t: zeit };
-      sound.klack(); if (d.nah) { sound.alarm(); if (schafe[d.z]) spieler.kenntWolf = schafe[d.z]; } else sound.pling();
+      sound.klack(); sound.pling();   // (v70: selbst rausfinden!)
       return;
     }
     case 'alarm': alarmMeldung = { x: Number(d.x) || 0, y: Number(d.y) || 0, t: zeit, ort: ORTE[d.ort] || null }; sound.alarm(); zeigeNachricht(`🚨 ALARM! ${ORTE[d.ort] ? 'Bei ' + ORTE[d.ort].name : 'Irgendwo'} hat ein Wolf zugeschlagen!`, 4); return;   // 🦅 So viel Wolle hast du gefressen
