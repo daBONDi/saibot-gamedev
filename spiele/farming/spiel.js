@@ -9717,7 +9717,7 @@ function karteMalen() {
     c.fillStyle = '#333'; c.font = 'bold 10px sans-serif'; c.textAlign = 'center'; c.fillText(`⛰️ ${B.name}`, x, z + 3);
   }
   c.fillStyle = '#7a5a3a';   // Deine Felder
-  for (const f of felder) { const [x, z] = zuKarte(f.x - f.b / 2, f.z - f.t / 2); c.fillRect(x, z, f.b * m, f.t * m); if (f.gekauft) { c.strokeStyle = '#ffd43b'; c.lineWidth = 1.5; c.strokeRect(x, z, f.b * m, f.t * m); } }
+  for (const f of felder) { const [x, z] = zuKarte(f.x - f.b / 2, f.z - f.t / 2); c.fillStyle = '#7a5a3a'; c.fillRect(x, z, f.b * m, f.t * m); if (f.gekauft) { c.strokeStyle = '#ffd43b'; c.lineWidth = 1.5; c.strokeRect(x, z, f.b * m, f.t * m); } else if (f.hof) { c.strokeStyle = '#ff6b6b'; c.lineWidth = 1.5; c.setLineDash([3, 2]); c.strokeRect(x, z, f.b * m, f.t * m); c.setLineDash([]); c.font = '12px sans-serif'; c.textAlign = 'center'; c.fillText('🏷️', x + f.b * m / 2, z + f.t * m / 2 + 4); } }
   c.fillStyle = '#d8c79a';   // Wege
   for (const [wx, wz, b, t] of alleWege) { const [x, z] = zuKarte(wx - b / 2, wz - t / 2); c.fillRect(x, z, Math.max(2, b * m), Math.max(2, t * m)); }
   c.font = '11px sans-serif'; c.textAlign = 'center';
@@ -9754,6 +9754,21 @@ function karteListe() {
     b.addEventListener('click', e => { e.currentTarget.blur(); teleportZu(fz); });
     liste.appendChild(b);
   }
+  // 🏷️ v87: Auch zu Feldern teleportieren (deine eigenen + die, die ein Nachbar verkauft)
+  const ueber = document.createElement('div'); ueber.style.cssText = 'margin:10px 0 2px;font-weight:bold'; ueber.textContent = '🌾 Felder'; liste.appendChild(ueber);
+  const feldZiele = felder.filter(f => f.gekauft || f.hof).map(f => ({ f, d: Math.hypot(f.x - p.x, f.z - p.z) })).sort((a, b) => a.d - b.d);
+  for (const { f, d } of feldZiele) {
+    const b = document.createElement('button');
+    b.style.cssText = 'display:block;width:100%;text-align:left;margin:3px 0';
+    b.textContent = f.gekauft ? `✅ Feld ${f.nr + 1}${f.hof ? ` (bei ${f.hof})` : ''} · ${Math.round(d)} m` : `🏷️ Feld ${f.nr + 1} zu verkaufen (${f.hof}) · ${euro(f.preis)} · ${Math.round(d)} m`;
+    b.addEventListener('click', e => { e.currentTarget.blur(); teleportZuFeld(f); });
+    liste.appendChild(b);
+  }
+}
+function teleportZuFeld(f) {   // An den Rand vom Feld, direkt zum Schild
+  const ziel = { g: { position: { x: f.x, z: f.z0 + f.nz * ZELLE + 4 }, rotation: { y: 0 } }, radius: 0, typ: { emoji: '🌾', name: `Feld ${f.nr + 1}` } };
+  teleportZu(ziel, f.gekauft ? `✨ ZACK! Du bist bei Feld ${f.nr + 1}.` : `✨ ZACK! Hier ist Feld ${f.nr + 1} von ${f.hof} – drück K zum Kaufen (${euro(f.preis)})!`);
+  if (Math.hypot(player.position.x - ziel.g.position.x, player.position.z - ziel.g.position.z) < 20) yaw = Math.atan2(player.position.x - f.x, player.position.z - f.z);   // Zum Feld schauen
 }
 karteBild.addEventListener('click', e => {
   const r = karteBild.getBoundingClientRect(), px = (e.clientX - r.left) * KARTE_PX / r.width, pz = (e.clientY - r.top) * KARTE_PX / r.height;
@@ -9763,7 +9778,7 @@ karteBild.addEventListener('click', e => {
 });
 kartePanel.querySelector('#karte-zu').addEventListener('click', e => { e.currentTarget.blur(); karteZeigen(false); });
 function karteUpdate(dt) { if (kartePanel.style.display === 'block' && (karteTakt -= dt) <= 0) { karteTakt = 0.25; karteMalen(); } }
-function teleportZu(fz) {   // ✨ Zack – du bist beim Fahrzeug!
+function teleportZu(fz, text = null) {   // ✨ Zack – du bist beim Fahrzeug! (oder bei einem Feld, dann mit eigenem text)
   if (ragdoll) { meldung('🪆 Erst landen – du fliegst gerade durch die Luft!', 2); sound.nein(); return; }
   if (melk || emote) { meldung('✋ Mach erst fertig, was du gerade machst!', 2); sound.nein(); return; }
   if (aktiv && aktiv.flug && aktiv.flug.hoehe > 0) { meldung('🪂 Nicht in der Luft! Erst landen.', 2); sound.nein(); return; }
@@ -9784,7 +9799,7 @@ function teleportZu(fz) {   // ✨ Zack – du bist beim Fahrzeug!
   for (let k = 0; k < 14; k++) staub(player.position.x + zufall(-1, 1), player.position.z + zufall(-1, 1), [0x9b5de5, 0xf15bb5, 0x00bbf9][k % 3], 0.5, 2, 1.2);
   tonGleiten(300, 1400, 0, 0.35, 'sine', 0.06); tonGleiten(1400, 600, 0.3, 0.2, 'triangle', 0.04);
   karteZeigen(false);
-  meldung(`✨ ZACK! Du bist bei: ${fz.typ.emoji} ${fz.typ.name} – E = ${fz.typ.pferd ? 'aufsteigen' : 'einsteigen'}`, 3);
+  meldung(text || `✨ ZACK! Du bist bei: ${fz.typ.emoji} ${fz.typ.name} – E = ${fz.typ.pferd ? 'aufsteigen' : 'einsteigen'}`, 3.5);
 }
 const clock = new THREE.Clock();
 const kamPos = new THREE.Vector3(0, 8, 20);
