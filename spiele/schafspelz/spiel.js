@@ -4469,8 +4469,11 @@ const MOEBEL_START = 1.3, MOEBEL_ABSTAND = 0.22, MOEBEL_FALL = 0.35;
 
 // Ein Wolf im Schafspelz: Schafkörper mit Wolfskopf
 function zeichneWolfFigur(x, y, w, richtung, phase, laeuft, groesse) {
+  // Buschiger Wolfsschwanz schaut hinten aus dem Schafspelz raus
+  ctx.save(); ctx.translate(x - richtung * 26 * groesse, y - 2 * groesse); ctx.rotate(-richtung * (0.5 + Math.sin(zeit * 6) * 0.15)); ctx.scale(richtung * groesse, groesse);
+  ctx.fillStyle = '#5b5f6b'; ellipse(-10, 0, 13, 6); ctx.fill(); ctx.fillStyle = '#d9dce3'; ellipse(-20, 0, 5, 4); ctx.fill(); ctx.restore();
   zeichneSchafKoerper(x, y, w.farbe, richtung, phase, laeuft, groesse);
-  text('🐺', x + richtung * 22 * groesse, y - 9 * groesse, 26 * groesse, '#fff', 'center', false);
+  zeichneWolfsKopf(x + richtung * 22 * groesse, y - 8 * groesse, richtung, 1.15 * groesse);
 }
 
 // 💥 Wolle fliegt in alle Richtungen (k = Sekunden seit dem Aufprall)
@@ -6237,38 +6240,98 @@ function update(dt) {
 }
 
 // ===== Zeichnen =====
+// 🐑 v71: Detaillierteres Schaf – Locken mit Schatten und Glanz, Hufe, Schwänzchen, Stirnlocke, rosa Ohren, Nase, Blinzeln
+const schafFarbCache = new Map();
+function schafToene(farbe) {   // Dunkle und helle Variante der Wollfarbe (gemerkt, damit es schnell geht)
+  let t = schafFarbCache.get(farbe);
+  if (!t) {
+    const ok = /^#[0-9a-f]{6}$/i.test(farbe);
+    t = ok ? { dunkel: mischFarbe(farbe, '#000000', 0.28), mittel: mischFarbe(farbe, '#000000', 0.12), hell: mischFarbe(farbe, '#ffffff', 0.45) } : { dunkel: 'rgba(0,0,0,0.3)', mittel: farbe, hell: 'rgba(255,255,255,0.5)' };
+    schafFarbCache.set(farbe, t);
+  }
+  return t;
+}
+const WOLL_LOCKEN = [[-13, 0, 12], [0, -5, 14], [13, 0, 12], [-7, 6, 11], [7, 6, 11]];
+const WOLL_KRINGEL = [[-16, -4, 5], [-8, -10, 5.5], [2, -14, 6], [11, -10, 5.5], [18, -3, 5], [-12, 8, 4.5], [0, 10, 5], [12, 8, 4.5], [-4, -2, 4.5], [7, 0, 4.5]];
 function zeichneSchafKoerper(x, y, farbe, richtung, phase, laeuft, groesse = 1, geist = false, outfit = null) {   // outfit = 🛍️ Hut, Brille, Halsschmuck
   if (rwLeerFarben && !rwLeerFarben.has(farbe)) return;   // ⏭️ Das unsichtbare Schaf beim Überspringen
+  const T = schafToene(farbe), r = richtung;
   ctx.save();
   ctx.translate(x, y);
   ctx.scale(groesse, groesse);
   // Schatten
-  ctx.fillStyle = 'rgba(0,0,0,0.2)';
-  if (!geist) { ellipse(0, 21, 24, 6); ctx.fill(); }   // Geister schweben, die haben keinen Schatten hier
-  // Beine (Geister haben keine!)
-  ctx.fillStyle = '#333';
+  ctx.fillStyle = 'rgba(0,0,0,0.22)';
+  if (!geist) { ellipse(0, 21, 25, 6.5); ctx.fill(); }   // Geister schweben, die haben keinen Schatten hier
+  // Beine mit Hufen (Geister haben keine!)
   if (!geist) [-12, -5, 5, 12].forEach((bx, i) => {
-    const h = laeuft ? Math.sin(phase + i * Math.PI / 2) * 3 : 0;
-    ctx.fillRect(bx - 2, 6, 4, 13 + h);
+    const h = laeuft ? Math.sin(phase + i * Math.PI / 2) * 3 : 0, hinten = i === 1 || i === 2;
+    ctx.fillStyle = hinten ? '#262626' : '#353535'; ctx.fillRect(bx - 2.2, 6, 4.4, 12 + h);
+    ctx.fillStyle = '#121212'; ctx.fillRect(bx - 2.6, 16 + h, 5.2, 3.5);   // Huf
+    ctx.fillStyle = 'rgba(255,255,255,0.18)'; ctx.fillRect(bx - 1.6, 7, 1.2, 8 + h);   // Licht am Bein
   });
   // Wollkörper
   ctx.translate(0, laeuft ? -Math.abs(Math.sin(phase)) * 3 : 0);
-  const wolken = [[-13, 0, 12], [0, -5, 14], [13, 0, 12], [-7, 6, 11], [7, 6, 11]];
-  if (outfit) zeichneOutfit(outfit, richtung, 'hinten');   // 🦸 (Der Umhang ist hinter dem Schaf)
+  if (outfit) zeichneOutfit(outfit, r, 'hinten');   // 🦸 (Der Umhang ist hinter dem Schaf)
+  // Schwänzchen hinten
+  ctx.fillStyle = T.dunkel; ellipse(-r * 25, -3 + (laeuft ? Math.sin(phase * 2) * 1.5 : 0), 6, 5); ctx.fill();
+  ctx.fillStyle = farbe; ellipse(-r * 25, -4 + (laeuft ? Math.sin(phase * 2) * 1.5 : 0), 4.5, 4); ctx.fill();
   ctx.fillStyle = 'rgba(0,0,0,0.3)';
-  for (const [wx, wy, r] of wolken) { ellipse(wx, wy, r + 2, r + 2); ctx.fill(); }
+  for (const [wx, wy, rr] of WOLL_LOCKEN) { ellipse(wx, wy, rr + 2, rr + 2); ctx.fill(); }
+  ctx.fillStyle = T.mittel;
+  for (const [wx, wy, rr] of WOLL_LOCKEN) { ellipse(wx, wy + 1.5, rr, rr); ctx.fill(); }   // Unten etwas dunkler
   ctx.fillStyle = farbe;
-  for (const [wx, wy, r] of wolken) { ellipse(wx, wy, r, r); ctx.fill(); }
+  for (const [wx, wy, rr] of WOLL_LOCKEN) { ellipse(wx, wy - 0.5, rr - 1.2, rr - 1.2); ctx.fill(); }
+  // Kleine Kringel-Locken (mit Glanzpunkt oben links)
+  for (const [wx, wy, rr] of WOLL_KRINGEL) {
+    ctx.fillStyle = T.mittel; ellipse(wx + 0.8, wy + 1, rr, rr); ctx.fill();
+    ctx.fillStyle = farbe; ellipse(wx, wy, rr - 0.8, rr - 0.8); ctx.fill();
+    ctx.fillStyle = T.hell; ellipse(wx - rr * 0.35, wy - rr * 0.35, rr * 0.38, rr * 0.3); ctx.fill();
+  }
   // Kopf
-  ctx.fillStyle = '#2b2b2b';
-  ellipse(richtung * 21, -7, 10, 12); ctx.fill();
-  ellipse(richtung * 13, -14, 7, 3); ctx.fill();   // Ohr
-  // Auge
-  ctx.fillStyle = '#fff';
-  ellipse(richtung * 25, -10, 3.2, 3.2); ctx.fill();
-  ctx.fillStyle = '#000';
-  ellipse(richtung * 26, -10, 1.6, 1.6); ctx.fill();
-  if (outfit) zeichneOutfit(outfit, richtung, 'vorne');   // 🛍️
+  const kx = r * 21, ky = -7;
+  ctx.fillStyle = '#1e1e1e'; ellipse(kx, ky + 1, 10.5, 12.5); ctx.fill();
+  ctx.fillStyle = '#2f2f2f'; ellipse(kx, ky, 10, 12); ctx.fill();
+  ctx.fillStyle = '#3d3d3d'; ellipse(kx + r * 4, ky + 5, 6, 5); ctx.fill();   // Schnauze
+  ctx.fillStyle = '#111'; ellipse(kx + r * 8, ky + 4, 1.3, 1); ctx.fill();   // Nasenloch
+  ctx.strokeStyle = '#111'; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(kx + r * 5, ky + 7, 2.5, r > 0 ? 0.2 : Math.PI - 1.4, r > 0 ? 1.4 : Math.PI - 0.2); ctx.stroke();   // Mund
+  // Ohr (mit rosa innen) – wackelt beim Laufen
+  const ow = laeuft ? Math.sin(phase * 2) * 0.15 : 0;
+  ctx.save(); ctx.translate(kx - r * 8, ky - 7); ctx.rotate(r * (0.35 + ow));
+  ctx.fillStyle = '#2b2b2b'; ellipse(-r * 5, 0, 7.5, 3.5); ctx.fill();
+  ctx.fillStyle = '#e8a0b0'; ellipse(-r * 5, 0, 5, 1.8); ctx.fill();
+  ctx.restore();
+  // Stirnlocke in Wollfarbe
+  ctx.fillStyle = T.mittel; ellipse(kx - r * 2, ky - 11, 5.5, 4); ctx.fill();
+  ctx.fillStyle = farbe; ellipse(kx - r * 1, ky - 12, 4.5, 3.4); ctx.fill(); ellipse(kx - r * 6, ky - 10, 3.6, 3); ctx.fill();
+  ctx.fillStyle = T.hell; ellipse(kx - r * 2, ky - 13.5, 1.8, 1.2); ctx.fill();
+  // Auge (blinzelt ab und zu)
+  const blinzel = ((zeit + Math.abs(x) * 0.013 + Math.abs(y) * 0.007) % 4.3) < 0.13;
+  if (blinzel) { ctx.strokeStyle = '#000'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(kx + r * 1.5, ky - 3); ctx.lineTo(kx + r * 6.5, ky - 3); ctx.stroke(); }
+  else {
+    ctx.fillStyle = '#fff'; ellipse(kx + r * 4, ky - 3, 3.4, 3.6); ctx.fill();
+    ctx.fillStyle = '#000'; ellipse(kx + r * 5, ky - 2.8, 1.8, 2); ctx.fill();
+    ctx.fillStyle = '#fff'; ellipse(kx + r * 4.4, ky - 3.8, 0.7, 0.7); ctx.fill();   // Glanz im Auge
+  }
+  if (outfit) zeichneOutfit(outfit, r, 'vorne');   // 🛍️
+  ctx.restore();
+}
+// 🐺 v71: Ein echter gezeichneter Wolfskopf (Wolf im Schafspelz!) statt nur 🐺
+function zeichneWolfsKopf(x, y, r, g = 1) {
+  ctx.save(); ctx.translate(x, y); ctx.scale(g * r, g);
+  ctx.fillStyle = '#5b5f6b';   // Ohren
+  ctx.beginPath(); ctx.moveTo(-9, -6); ctx.lineTo(-6, -22); ctx.lineTo(1, -9); ctx.fill();
+  ctx.beginPath(); ctx.moveTo(-1, -9); ctx.lineTo(4, -23); ctx.lineTo(9, -6); ctx.fill();
+  ctx.fillStyle = '#c98a9a'; ctx.beginPath(); ctx.moveTo(-6, -9); ctx.lineTo(-5.5, -18); ctx.lineTo(-1, -10); ctx.fill();
+  ctx.beginPath(); ctx.moveTo(2, -10); ctx.lineTo(4.5, -19); ctx.lineTo(6.5, -9); ctx.fill();
+  ctx.fillStyle = '#6e7380'; ellipse(0, 0, 13, 12); ctx.fill();   // Kopf
+  ctx.fillStyle = '#d9dce3'; ellipse(2, 5, 8, 6); ctx.fill();   // helle Wangen
+  ctx.fillStyle = '#80858f'; ctx.beginPath(); ctx.moveTo(4, -3); ctx.lineTo(20, 2); ctx.lineTo(19, 8); ctx.lineTo(4, 9); ctx.closePath(); ctx.fill();   // Schnauze
+  ctx.fillStyle = '#111'; ellipse(19.5, 3, 3, 2.4); ctx.fill();   // Nase
+  ctx.fillStyle = '#fffbe8';   // Zähne
+  for (const zx of [8, 12, 16]) { ctx.beginPath(); ctx.moveTo(zx - 1.6, 8); ctx.lineTo(zx + 1.6, 8); ctx.lineTo(zx, 12.5); ctx.fill(); }
+  ctx.fillStyle = '#ffd23f'; ellipse(2, -3, 3.6, 3); ctx.fill();   // böses gelbes Auge
+  ctx.fillStyle = '#000'; ellipse(2.6, -3, 1.2, 2.5); ctx.fill();
+  ctx.strokeStyle = '#2a2d35'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(-3, -8); ctx.lineTo(6, -5.5); ctx.stroke();   // Böse Augenbraue
   ctx.restore();
 }
 
@@ -9224,6 +9287,18 @@ function d3SchafBauen() {
     d3Teil(kopf, new T.SphereGeometry(0.02, 6, 5), d3Mat('#000000'), s * 0.08, 0.06, 0.275);
   }
   d3Teil(kopf, new T.SphereGeometry(0.12, 10, 8), woll, 0, 0.17, -0.02);   // Wuschel auf dem Kopf
+  // 🐑 v71: mehr Details – Schnauze, Nase, rosa Ohren, Glanz in den Augen, Locken, Schwänzchen
+  d3Teil(kopf, new T.SphereGeometry(0.11, 10, 8), d3Mat('#3d3d3d'), 0, -0.07, 0.2).scale.set(1, 0.8, 1);
+  for (const s2 of [-1, 1]) {
+    d3Teil(kopf, new T.SphereGeometry(0.018, 6, 4), d3Mat('#111111'), s2 * 0.035, -0.04, 0.3);   // Nasenlöcher
+    d3Teil(kopf, new T.SphereGeometry(0.045, 8, 6), d3Mat('#e8a0b0'), s2 * 0.2, 0.08, 0.0).scale.set(1.5, 0.4, 0.6);   // rosa innen im Ohr
+    d3Teil(kopf, new T.SphereGeometry(0.009, 5, 4), auge, s2 * 0.075, 0.075, 0.292);   // Glanz im Auge
+  }
+  for (let i = 0; i < 10; i++) {   // Kleine Locken rundherum
+    const w = i / 10 * Math.PI * 2;
+    d3Teil(g, new T.SphereGeometry(0.15, 9, 7), woll, Math.sin(w) * 0.36, 0.72 + (i % 2) * 0.12, Math.cos(w) * 0.36);
+  }
+  d3Teil(g, new T.SphereGeometry(0.11, 9, 7), woll, 0, 0.72, -0.5);   // Schwänzchen
   // 🌕 Nur für den Werwolf: spitze Ohren, lange Schnauze und ein buschiger Schwanz (erst mal versteckt)
   const wolfTeile = new T.Group(); wolfTeile.visible = false; g.add(wolfTeile);
   const wolfFell = d3Mat('#3a3440');
@@ -9235,6 +9310,7 @@ function d3SchafBauen() {
   for (const [x, z] of [[0.18, 0.22], [-0.18, 0.22], [0.18, -0.22], [-0.18, -0.22]]) {
     const b = new T.Group(); b.position.set(x, 0.42, z); g.add(b);
     d3Teil(b, new T.CylinderGeometry(0.055, 0.05, 0.42, 6), dunkel, 0, -0.21, 0);
+    d3Teil(b, new T.CylinderGeometry(0.062, 0.066, 0.07, 6), d3Mat('#111111'), 0, -0.4, 0.005);   // Huf
     beine.push(b);
   }
   const label = d3Schild('', '#ffffff', 2.2, 44, false); label.position.y = 1.45; g.add(label);   // (Verschwindet im Dunkeln – sonst wäre es geschummelt!)
