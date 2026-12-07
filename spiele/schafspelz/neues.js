@@ -6,6 +6,8 @@
 // ===== Die Liste: oben das Neueste =====
 // "video" = Name von einem Video unten in VIDEOS
 const NEUIGKEITEN = [
+  { v: 71, emoji: '🌾', titel: 'Neuer großer Bauernhof', text: 'Der Bauernhof ist jetzt viel größer: 9 Bereiche mit Hecken dazwischen, ein Hecken-Labyrinth bei der Blumenwiese, Sandwege, Heuballen, Kürbisse, Hühner und 2 neue Orte: 🐔 Hühnerhaus und 🍎 Obstgarten!' },
+  { v: 71, emoji: '🐑', titel: 'Schönere Schafe und Wölfe', text: 'Die Schafe haben jetzt Locken mit Glanz, Hufe, ein Schwänzchen, rosa Ohren und blinzeln sogar! Der Wolf hat einen echten Wolfskopf mit gelben Augen und Zähnen und einen buschigen Schwanz.' },
   { v: 70, emoji: '📒', titel: 'Detektiv-Notizbuch mit Seiten', text: 'Das Mordschaf-Notizbuch hat jetzt 5 Seiten (Taste N): Fall mit Tatort-Foto und Spuren, Tatort-Karte, Täter-Art, Verdächtige (😇/😈 ankreuzen) und Verhöre. Das Spiel verrät nichts mehr – du musst SELBST rausfinden, wo es war und welcher Wolf! Am Ende wird aufgelöst.' },
   { v: 68, emoji: '💥', titel: 'Pop-up beim Treffen!', text: 'Wie in Among Us: Wenn jemand Wolle findet oder die Glocke läutet, springt ein großes Kästchen auf – „WOLLE GEFUNDEN!“ oder „HERDEN-TREFFEN!“' },
   { v: 68, emoji: '📒', titel: 'Mordschaf-Notizbuch', text: 'Bei jedem Treffen mit Wolle bekommt das Mordschaf einen Fall-Eintrag: Opfer, Fundort, wer gemeldet hat, wann es passiert ist und wer in der Nähe war. Danach: 3 Verhöre pro Fall – alles kommt ins Notizbuch!' },
