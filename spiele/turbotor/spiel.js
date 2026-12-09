@@ -3,6 +3,7 @@
 //  Eigenes Spiel (Three.js). Blau spielt nach +Z, Orange nach -Z.
 // =====================================================================
 import * as THREE from 'three';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 
 const $ = id => document.getElementById(id);
 const rnd = (a, b) => a + Math.random() * (b - a);
@@ -607,108 +608,232 @@ const MODELLE = {
   kleinwagen: { unten: -0.3, breit: 1.9, kBreit: 1.68, koerper: [[1.98, -0.3], [2.04, 0.06], [1.8, 0.2], [1.05, 0.3], [-1.9, 0.33], [-2.0, 0.0], [-1.98, -0.3]], kabine: [[1.02, 0.28], [0.35, 0.86], [-1.55, 0.86], [-1.9, 0.35]] },
   rallye: { unten: -0.3, breit: 1.98, kBreit: 1.62, koerper: [[2.1, -0.3], [2.16, 0.04], [1.9, 0.17], [0.7, 0.3], [-1.92, 0.33], [-2.08, 0.12], [-2.06, -0.3]], kabine: [[0.72, 0.28], [0.1, 0.8], [-1.15, 0.8], [-1.82, 0.36]] },
 };
+// Feinschliff je Modell (abgeschaut bei echten Autos – aber ohne Marken!):
+//  glatt = wie stark die Ecken abgerundet werden, schulter = Karosserie oben schmaler,
+//  kabEin = Fenster neigen sich nach innen, rund = Bug/Heck von oben gesehen rund
+const FORM = {
+  sportwagen: { glatt: 0.25, iter: 3, schulter: 0.12, kabEin: 0.34, rund: 0.22, speichen: 10, sattel: 0xe02a2a, licht: 'schmal', rueck: 'balken', tueren: 2, auspuff: 4 },
+  gelaende: { glatt: 0.1, iter: 2, schulter: 0.04, kabEin: 0.12, rund: 0.08, speichen: 6, sattel: 0x555a63, licht: 'rund', rueck: 'ecken', tueren: 4, auspuff: 1 },
+  pickup: { glatt: 0.1, iter: 2, schulter: 0.04, kabEin: 0.12, rund: 0.07, speichen: 6, sattel: 0x555a63, licht: 'eckig', rueck: 'hoch', tueren: 4, auspuff: 1 },
+  kombi: { glatt: 0.22, iter: 3, schulter: 0.08, kabEin: 0.24, rund: 0.16, speichen: 5, sattel: 0x555a63, licht: 'eckig', rueck: 'balken', tueren: 4, auspuff: 2 },
+  kleinwagen: { glatt: 0.25, iter: 3, schulter: 0.07, kabEin: 0.2, rund: 0.2, speichen: 4, sattel: 0x555a63, licht: 'rund', rueck: 'ecken', tueren: 2, auspuff: 1 },
+  rallye: { glatt: 0.2, iter: 3, schulter: 0.08, kabEin: 0.26, rund: 0.16, speichen: 6, sattel: 0xffcc33, licht: 'eckig', rueck: 'ecken', tueren: 2, auspuff: 1 },
+};
 const RAD_R = 0.42, RAD_Y = -0.13, RAD_Z = 1.3;
+// Ecken rund machen (Chaikin): Anfang und Ende bleiben, wo sie sind
+function glaetten(p, iter, r) {
+  for (let n = 0; n < iter; n++) {
+    const q = [p[0]];
+    for (let i = 0; i < p.length - 1; i++) {
+      const [a, b] = [p[i], p[i + 1]];
+      if (i > 0) q.push([a[0] + (b[0] - a[0]) * r, a[1] + (b[1] - a[1]) * r]);
+      if (i < p.length - 2) q.push([a[0] + (b[0] - a[0]) * (1 - r), a[1] + (b[1] - a[1]) * (1 - r)]);
+    }
+    q.push(p[p.length - 1]); p = q;
+  }
+  return p;
+}
+// Wo ist die Karosserie bei Höhe y ganz vorne (vorne=true) bzw. ganz hinten?
+function zBeiY(p, y, vorne) {
+  let best = null;
+  for (let i = 0; i < p.length - 1; i++) {
+    const [a, b] = [p[i], p[i + 1]];
+    if ((a[1] - y) * (b[1] - y) <= 0 && a[1] !== b[1]) { const z = a[0] + (b[0] - a[0]) * (y - a[1]) / (b[1] - a[1]); if (best === null || (vorne ? z > best : z < best)) best = z; }
+  }
+  return best ?? (vorne ? Math.max(...p.map(q => q[0])) : Math.min(...p.map(q => q[0])));
+}
 function profilForm(punkte, unten, boegen) {
   const sh = new THREE.Shape(), letzter = punkte[punkte.length - 1];
   sh.moveTo(letzter[0], unten);
-  if (boegen) for (const zc of [-RAD_Z, RAD_Z]) { sh.lineTo(zc - 0.52, unten); sh.absarc(zc, RAD_Y, 0.52, Math.PI, 0, true); sh.lineTo(zc + 0.52, unten); }
+  if (boegen) for (const zc of [-RAD_Z, RAD_Z]) { sh.lineTo(zc - 0.54, unten); sh.absarc(zc, RAD_Y, 0.54, Math.PI, 0, true); sh.lineTo(zc + 0.54, unten); }
   for (const [z, y] of punkte) sh.lineTo(z, y);
   return sh;
 }
-function ausziehen(form, breite, mat, fase = 0.05) {
-  const geo = new THREE.ExtrudeGeometry(form, { depth: breite - fase * 2, bevelEnabled: true, bevelThickness: fase, bevelSize: fase, bevelSegments: 2, curveSegments: 10 });
+// Breite je nach Höhe und Länge (so wird aus einem "Brett" eine echte Auto-Form)
+function breitenFaktor(y, z, yA, yB, schulter, mz, hl, rund) {
+  const t = clamp((y - yA) / (yB - yA), 0, 1), u = Math.abs(z - mz) / hl;
+  let s = 1 - schulter * t * t;
+  if (u > 0.7) { const w = (u - 0.7) / 0.3; s *= 1 - rund * w * w; }
+  return s;
+}
+function ausziehen(form, breite, mat, fase, verzug) {
+  const geo = new THREE.ExtrudeGeometry(form, { depth: breite - fase * 2, bevelEnabled: true, bevelThickness: fase, bevelSize: fase, bevelSegments: 3, curveSegments: 14 });
   geo.translate(0, 0, -(breite - fase * 2) / 2); geo.rotateY(-Math.PI / 2);
+  if (verzug) { const p = geo.attributes.position; for (let i = 0; i < p.count; i++) p.setX(i, p.getX(i) * verzug(p.getY(i), p.getZ(i))); geo.computeVertexNormals(); }
   const m = new THREE.Mesh(geo, mat); m.castShadow = true; return m;
+}
+// Spiegelnde Umgebung für glänzenden Lack und Chrom (einmal berechnet)
+let umgebung;
+function umgebungHolen() {
+  if (umgebung === undefined) { umgebung = null; try { if (renderer) { const pm = new THREE.PMREMGenerator(renderer); umgebung = pm.fromScene(new RoomEnvironment(), 0.04).texture; pm.dispose(); } } catch (e) { umgebung = null; } }
+  return umgebung;
+}
+const autoTeile = {};   // gemeinsame Formen für alle Autos (spart Speicher)
+function reifenGeo() {
+  if (autoTeile.reifen) return autoTeile.reifen;
+  const pr = [[0.27, -0.165], [0.36, -0.17], [0.4, -0.155], [0.42, -0.11], [0.42, 0.11], [0.4, 0.155], [0.36, 0.17], [0.27, 0.165]].map(([r, y]) => new THREE.Vector2(r, y));
+  const g = new THREE.LatheGeometry(pr, 28); g.rotateZ(Math.PI / 2);
+  return (autoTeile.reifen = g);
 }
 function baueAuto(typ, teamFarbe, kos) {
   const K = kosPruefen(kos), akzentFarbe = shopTeil('akzent', K.akzent)[3];
-  const M = MODELLE[typ] || MODELLE.sportwagen;
+  const M = MODELLE[typ] || MODELLE.sportwagen, F = FORM[typ] || FORM.sportwagen, env = umgebungHolen();
   const g = new THREE.Group(), k = new THREE.Group(); g.add(k);
-  const lack = new THREE.MeshPhongMaterial({ color: teamFarbe, shininess: 90, specular: 0x777777 });
+  const phys = (o) => new THREE.MeshPhysicalMaterial(Object.assign({ envMap: env, envMapIntensity: 0.9 }, o));
+  const lack = phys({ color: teamFarbe, metalness: 0.35, roughness: 0.32, clearcoat: 1, clearcoatRoughness: 0.06 });
   if (K.muster !== 'keins') { lack.map = musterTextur(K.muster, teamFarbe, akzentFarbe); lack.color.set(0xffffff); }
-  const akzentMat = new THREE.MeshPhongMaterial({ color: akzentFarbe, shininess: 100, specular: 0x888888 });
-  const felgeMat = K.felge === 'regenbogen' ? new THREE.MeshNormalMaterial() : new THREE.MeshPhongMaterial({ color: { chrom: 0xd0d6e0, schwarz: 0x222228, rot: 0xe02a2a, gold: 0xffcc33, neon: teamFarbe }[K.felge], shininess: 140, specular: 0xffffff, emissive: K.felge === 'neon' ? teamFarbe : 0x000000, emissiveIntensity: 0.6 });
-  const plastik = new THREE.MeshPhongMaterial({ color: 0x1d1f26, shininess: 20 });
-  const glas = new THREE.MeshPhongMaterial({ color: 0x1a2a40, shininess: 120, specular: 0xaaccff });
-  const chrom = new THREE.MeshPhongMaterial({ color: 0xd0d6e0, shininess: 140, specular: 0xffffff });
-  const weiss = new THREE.MeshPhongMaterial({ color: 0xf4f6fa, shininess: 60 });
+  const akzentMat = phys({ color: akzentFarbe, metalness: 0.4, roughness: 0.3, clearcoat: 1 });
+  const felgeMat = K.felge === 'regenbogen' ? new THREE.MeshNormalMaterial() : phys({ color: { chrom: 0xdfe4ea, schwarz: 0x222228, rot: 0xe02a2a, gold: 0xffcc33, neon: teamFarbe }[K.felge], metalness: K.felge === 'schwarz' ? 0.4 : 0.9, roughness: 0.18, emissive: K.felge === 'neon' ? teamFarbe : 0x000000, emissiveIntensity: 0.5 });
+  const plastik = phys({ color: 0x1b1d22, roughness: 0.75, metalness: 0 });
+  const klavierlack = phys({ color: 0x0c0d10, roughness: 0.15, metalness: 0.2, clearcoat: 1 });
+  const glas = phys({ color: 0x0f1a28, roughness: 0.04, metalness: 0.6, envMapIntensity: 1.4 });
+  const chrom = phys({ color: 0xe8ecf2, metalness: 1, roughness: 0.12 });
+  const weiss = phys({ color: 0xf4f6fa, roughness: 0.5 });
+  const gummi = phys({ color: 0x141417, roughness: 0.9 });
   const box = (b, h, t, mat, x, y, z, eltern = k) => { const m = new THREE.Mesh(new THREE.BoxGeometry(b, h, t), mat); m.position.set(x, y, z); m.castShadow = true; eltern.add(m); return m; };
-  // Karosserie + Kabine
-  k.add(ausziehen(profilForm(M.koerper, M.unten, true), M.breit, lack, 0.07));
-  const kab = M.kabine;
-  k.add(ausziehen(profilForm(kab, kab[0][1], false), M.kBreit, glas, 0.04));
-  const vorneZ = Math.max(...M.koerper.map(p => p[0])), hintenZ = Math.min(...M.koerper.map(p => p[0]));
-  const hauben = M.koerper.find(p => p[0] < vorneZ - 0.1 && p[1] > 0) || [vorneZ, 0.1];
-  // Dach (Lack) und Säulen
-  const [d1, d2] = [kab[1], kab[2]];
-  box(M.kBreit + 0.06, 0.07, d1[0] - d2[0] + 0.1, lack, 0, d1[1] + 0.03, (d1[0] + d2[0]) / 2);
-  const mitte = (kab[0][0] + kab[3][0]) / 2;
-  for (const x of [-1, 1]) box(0.04, (d1[1] - kab[0][1]) * 0.95, 0.14, lack, x * (M.kBreit / 2 + 0.03), (d1[1] + kab[0][1]) / 2, mitte);   // Mittelsäule
+  const stab = (a, b, d, mat, eltern = k) => { const v = b.clone().sub(a), m = new THREE.Mesh(new THREE.BoxGeometry(d, d, v.length()), mat); m.position.copy(a).add(b).multiplyScalar(0.5); m.lookAt(b.x, b.y, b.z); eltern.add(m); return m; };
+  const V = (x, y, z) => new THREE.Vector3(x, y, z);
+  // --- Karosserie ---
+  const koerper = glaetten(M.koerper, F.iter, F.glatt), kab = M.kabine, kabGlatt = glaetten(kab, 2, F.glatt * 0.6);
+  const vorneZ = Math.max(...koerper.map(p => p[0])), hintenZ = Math.min(...koerper.map(p => p[0]));
+  const mz = (vorneZ + hintenZ) / 2, hl = (vorneZ - hintenZ) / 2, obenY = Math.max(...koerper.map(p => p[1]));
+  const fK = (y, z) => breitenFaktor(y, z, M.unten, obenY, F.schulter, mz, hl, F.rund);
+  const halb = (y, z) => M.breit / 2 * fK(y, z);   // halbe Breite an dieser Stelle
+  k.add(ausziehen(profilForm(koerper, M.unten, true), M.breit, lack, 0.08, fK));
+  const kabUnten = kab[0][1], kabOben = kab[1][1], kabFak = y => (1 - F.kabEin * clamp((y - kabUnten) / (kabOben - kabUnten), 0, 1)) * (halb(kabUnten, mz) * 2 - 0.06) / M.kBreit;
+  k.add(ausziehen(profilForm(kabGlatt, kabUnten, false), M.kBreit, glas, 0.05, (y) => kabFak(y)));
+  const kabHalb = y => M.kBreit / 2 * kabFak(y);
+  // Radkästen innen schwarz (man sieht nicht mehr durchs Auto)
+  for (const zc of [-RAD_Z, RAD_Z]) { const rk = new THREE.Mesh(new THREE.CylinderGeometry(0.535, 0.535, M.breit * 0.86, 20, 1, true, 0, Math.PI), new THREE.MeshBasicMaterial({ color: 0x050506, side: THREE.DoubleSide })); rk.rotation.z = Math.PI / 2; rk.position.set(0, RAD_Y, zc); k.add(rk); }
+  // Dach in Wagenfarbe + Säulen (A vorne, B Mitte, C hinten) wie bei echten Autos
+  const [d1, d2] = [kab[1], kab[2]], dachB = kabHalb(kabOben) * 2 + 0.03;
+  const dach = box(dachB, 0.06, d1[0] - d2[0] + 0.12, typ === 'kleinwagen' ? akzentMat : lack, 0, kabOben + 0.02, (d1[0] + d2[0]) / 2);
+  dach.scale.y = 1;
   for (const x of [-1, 1]) {
-    const sp = box(0.18, 0.12, 0.08, akzentMat, x * (M.kBreit / 2 + 0.12), kab[0][1] + 0.12, kab[0][0] - 0.15);   // Spiegel
-    box(0.12, 0.1, 0.02, chrom, 0, 0, -0.05, sp);
-    box(0.02, 0.04, 0.3, chrom, x * (M.breit / 2 + 0.06), (M.unten + kab[0][1]) / 2 + 0.12, 0.2);   // Türgriff
+    stab(V(x * kabHalb(kabUnten), kabUnten, kab[0][0] - 0.03), V(x * kabHalb(kabOben), kabOben, d1[0]), 0.09, lack);   // A-Säule
+    stab(V(x * (kabHalb(kabUnten) + 0.005), kabUnten + 0.005, kab[3][0] + 0.06), V(x * (kabHalb(kabOben) + 0.005), kabOben, d2[0] - 0.02), typ === 'kombi' || typ === 'gelaende' ? 0.12 : 0.22, lack);   // C-Säule
+    const mitteZ = typ === 'sportwagen' ? null : (kab[0][0] * 0.45 + kab[3][0] * 0.55);
+    if (mitteZ !== null) stab(V(x * (kabHalb(kabUnten) + 0.01), kabUnten, mitteZ), V(x * (kabHalb(kabOben) + 0.01), kabOben, mitteZ - 0.06), 0.08, klavierlack);   // B-Säule
+    stab(V(x * (kabHalb(kabUnten) + 0.02), kabUnten + 0.02, kab[0][0] - 0.1), V(x * (kabHalb(kabUnten) + 0.02), kabUnten + 0.02, kab[3][0] + 0.15), 0.035, typ === 'sportwagen' || typ === 'rallye' ? klavierlack : chrom);   // Fensterleiste
+    // Außenspiegel am Türeck
+    const sx = x * (halb(kabUnten, kab[0][0]) + 0.08), sp = new THREE.Group(); sp.position.set(sx, kabUnten + 0.12, kab[0][0] - 0.22); k.add(sp);
+    box(0.24, 0.14, 0.14, akzentFarbe === '#f4f6fa' ? lack : akzentMat, x * 0.07, 0, 0, sp); box(0.18, 0.1, 0.02, chrom, x * 0.07, 0, -0.075, sp); box(0.1, 0.04, 0.06, plastik, -x * 0.06, -0.03, 0.02, sp);
+    // Türfugen, Türgriffe, Seitenschweller
+    const tY = (M.unten + kabUnten) / 2 + 0.04, fx = y => x * (halb(y, 0) + 0.004);
+    const fugen = F.tueren === 4 ? [kab[0][0] - 0.05, mitteZ ?? 0, kab[3][0] + 0.25] : [kab[0][0] - 0.05, kab[3][0] + 0.35];
+    for (const z of fugen) { const f = box(0.01, kabUnten - M.unten - 0.12, 0.018, plastik, fx(tY), tY, z); f.position.x = x * (halb(tY, z) + 0.004); }
+    for (const z of F.tueren === 4 ? [(fugen[0] + fugen[1]) / 2 - 0.15, (fugen[1] + fugen[2]) / 2 - 0.15] : [fugen[1] + 0.25]) box(0.03, 0.04, 0.24, typ === 'sportwagen' ? lack : chrom, x * (halb(kabUnten - 0.12, z) + 0.015), kabUnten - 0.12, z);
+    box(0.08, 0.1, RAD_Z * 2 - 1.15, typ === 'gelaende' || typ === 'pickup' ? chrom : plastik, x * (M.breit / 2 - 0.02), M.unten + 0.06, 0);
   }
-  // Lichter, Kühlergrill, Stoßstangen, Nummernschilder
-  const lichtY = (M.koerper[0][1] + M.koerper[1][1]) / 2 + 0.12;
+  // --- Gesicht: Scheinwerfer, Kühlergrill, Rücklichter ---
+  const lichtY = M.koerper[1][1] - 0.02, vz = zBeiY(koerper, lichtY, true), hz = zBeiY(koerper, lichtY + 0.04, false);
+  const weissLicht = new THREE.MeshBasicMaterial({ color: 0xfffbea }), tagLicht = new THREE.MeshBasicMaterial({ color: 0xdff3ff }), rotLicht = new THREE.MeshBasicMaterial({ color: 0xff1e2a }), rotDunkel = phys({ color: 0x5a0a10, roughness: 0.1, transmission: 0, clearcoat: 1 });
   for (const x of [-1, 1]) {
-    box(0.42, 0.13, 0.08, leucht(0xfff6d8), x * (M.breit / 2 - 0.32), lichtY, vorneZ - 0.02);
-    box(0.4, 0.12, 0.08, leucht(0xff2a2a), x * (M.breit / 2 - 0.3), lichtY + 0.06, hintenZ + 0.02);
+    const lx = x * (halb(lichtY, vz) - 0.34);
+    if (F.licht === 'rund') {
+      const r = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.15, 0.08, 20), weissLicht); r.rotation.x = Math.PI / 2; r.position.set(lx, lichtY, vz - 0.02); k.add(r);
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.16, 0.025, 8, 24), chrom); ring.position.set(lx, lichtY, vz + 0.02); k.add(ring);
+      box(0.12, 0.05, 0.04, tagLicht, lx - x * 0.27, lichtY - 0.1, vz - 0.03);   // Blinker/Tagfahrlicht
+    } else {
+      const schmal = F.licht === 'schmal';
+      const gehaeuse = box(schmal ? 0.5 : 0.46, schmal ? 0.1 : 0.17, 0.08, klavierlack, lx, lichtY, vz - 0.03);
+      gehaeuse.rotation.z = schmal ? -x * 0.12 : 0;
+      box(schmal ? 0.46 : 0.42, 0.025, 0.02, tagLicht, 0, schmal ? -0.035 : 0.055, 0.04, gehaeuse);   // LED-Leiste
+      for (const i of [0, 1]) { const l = new THREE.Mesh(new THREE.SphereGeometry(schmal ? 0.035 : 0.05, 10, 8), weissLicht); l.position.set((i ? 0.1 : -0.06) * x, schmal ? 0.01 : -0.02, 0.04); gehaeuse.add(l); }
+    }
+    // Rücklichter
+    if (F.rueck === 'hoch') { box(0.1, 0.42, 0.06, rotDunkel, x * (halb(lichtY, hz) - 0.05), lichtY + 0.08, hz + 0.01); box(0.06, 0.36, 0.02, rotLicht, x * (halb(lichtY, hz) - 0.05), lichtY + 0.08, hz - 0.03); }
+    else { box(0.42, 0.14, 0.06, rotDunkel, x * (halb(lichtY + 0.06, hz) - 0.3), lichtY + 0.06, hz + 0.01); box(0.36, 0.035, 0.02, rotLicht, x * (halb(lichtY + 0.06, hz) - 0.3), lichtY + 0.07, hz - 0.03); }
   }
-  box(0.75, 0.16, 0.06, plastik, 0, lichtY - 0.02, vorneZ - 0.0);
-  for (let i = 0; i < 3; i++) box(0.7, 0.02, 0.07, chrom, 0, lichtY - 0.07 + i * 0.05, vorneZ + 0.005);
-  box(M.breit + 0.08, 0.16, 0.24, plastik, 0, M.unten + 0.1, vorneZ - 0.02);
-  box(M.breit + 0.08, 0.16, 0.24, plastik, 0, M.unten + 0.1, hintenZ + 0.04);
-  for (const z of [vorneZ + 0.11, hintenZ - 0.09]) box(0.52, 0.13, 0.02, weiss, 0, M.unten + 0.26, z);
-  box(M.breit - 0.3, 0.18, 3.4, plastik, 0, M.unten + 0.02, 0);   // Unterboden
-  // Extras je Auto-Typ (nur Deko!)
+  if (F.rueck === 'balken') box(halb(lichtY, hz) * 2 - 0.7, 0.03, 0.03, rotLicht, 0, lichtY + 0.07, hz - 0.02);   // durchgehender Leuchtbalken
+  // Kühlergrill je nach Auto
+  const grillY = lichtY - (typ === 'sportwagen' ? 0.2 : 0.12), grillZ = zBeiY(koerper, grillY, true);
+  if (typ === 'sportwagen') { box(1.3, 0.16, 0.06, plastik, 0, M.unten + 0.14, zBeiY(koerper, M.unten + 0.14, true) - 0.02); for (const x of [-1, 1]) box(0.32, 0.14, 0.06, plastik, x * 0.68, M.unten + 0.2, zBeiY(koerper, M.unten + 0.2, true) - 0.03); box(M.breit - 0.1, 0.03, 0.2, klavierlack, 0, M.unten + 0.01, vorneZ - 0.06); }
+  else if (typ === 'gelaende' || typ === 'pickup') {
+    const gb = typ === 'pickup' ? 1.2 : 0.9, gh = typ === 'pickup' ? 0.34 : 0.26;
+    box(gb, gh, 0.06, klavierlack, 0, grillY + 0.06, grillZ - 0.01);
+    const n = typ === 'pickup' ? 3 : 7;
+    for (let i = 0; i < n; i++) typ === 'pickup' ? box(gb, 0.035, 0.04, chrom, 0, grillY + 0.06 - gh / 2 + (i + 0.5) * gh / n, grillZ + 0.03) : box(0.04, gh - 0.04, 0.04, chrom, -gb / 2 + (i + 0.5) * gb / n, grillY + 0.06, grillZ + 0.03);
+    box(M.breit + 0.06, 0.2, 0.22, plastik, 0, M.unten + 0.12, vorneZ - 0.04); box(0.7, 0.06, 0.1, chrom, 0, M.unten + 0.06, vorneZ + 0.06);   // Rammschutz
+    for (const x of [-0.5, 0.5]) { const h = new THREE.Mesh(new THREE.TorusGeometry(0.05, 0.015, 6, 12), phys({ color: 0xd22, roughness: 0.4 })); h.position.set(x, M.unten + 0.06, vorneZ + 0.08); h.rotation.y = Math.PI / 2; k.add(h); }   // Abschlepphaken
+  } else {
+    const gb = typ === 'kleinwagen' ? 0.75 : 0.95;
+    box(gb, 0.1, 0.06, klavierlack, 0, grillY + 0.02, grillZ - 0.01);
+    box(gb * 1.15, 0.16, 0.06, plastik, 0, M.unten + 0.14, zBeiY(koerper, M.unten + 0.14, true) - 0.02);
+    if (typ === 'kombi') box(gb, 0.02, 0.03, chrom, 0, grillY + 0.08, grillZ + 0.02);
+  }
+  // Nummernschilder (ohne echte Kennzeichen)
+  const schild = leinwand(128, 32, (c, w, h) => { c.fillStyle = '#f4f4ef'; c.fillRect(0, 0, w, h); c.fillStyle = '#2050c0'; c.fillRect(0, 0, 14, h); c.fillStyle = '#111'; c.font = 'bold 22px monospace'; c.textAlign = 'center'; c.fillText('TT-' + (100 + Math.floor(Math.random() * 900)), 70, 24); });
+  const schildMat = new THREE.MeshBasicMaterial({ map: schild, color: 0xcccccc });
+  const sV = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 0.12), schildMat); sV.position.set(0, M.unten + 0.3, zBeiY(koerper, M.unten + 0.3, true) + 0.015); k.add(sV);
+  const sH = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 0.12), schildMat); sH.position.set(0, lichtY - 0.12, zBeiY(koerper, lichtY - 0.12, false) - 0.015); sH.rotation.y = Math.PI; k.add(sH);
+  box(M.breit + 0.02, 0.18, 0.2, plastik, 0, M.unten + 0.1, hintenZ + 0.06);   // hintere Stoßstange
+  box(M.breit - 0.3, 0.16, 3.2, plastik, 0, M.unten + 0.04, 0);   // Unterboden
+  // --- Extras je Auto-Typ (nur Deko!) ---
   if (typ === 'sportwagen') {
-    box(1.7, 0.04, 0.25, lack, 0, 0.36, hintenZ + 0.15);
-    for (const x of [-1, 1]) box(0.12, 0.08, 0.4, plastik, x * 0.55, -0.02 + 0.3, vorneZ - 0.6);   // Lufteinlässe
+    const fl = box(1.6, 0.03, 0.22, lack, 0, obenY + 0.05, hintenZ + 0.2); fl.rotation.x = -0.12;   // Abrisskante
+    for (const x of [-1, 1]) { box(0.05, 0.18, 0.42, klavierlack, x * (halb(0.1, -0.4) + 0.005), 0.08, -0.35); }   // seitliche Lufteinlässe
+    for (let i = 0; i < 5; i++) box(0.02, 0.12, 0.3, plastik, -0.5 + i * 0.25, M.unten + 0.03, hintenZ + 0.12);   // Diffusor-Finnen
+    for (const x of [-1, 1]) box(0.08, 0.02, 0.5, klavierlack, x * 0.45, obenY - 0.02, vorneZ - 0.75);   // Hauben-Schlitze
   } else if (typ === 'gelaende') {
-    for (const x of [-1, 1]) { box(0.06, 0.06, 2.0, plastik, x * 0.75, 1.06, -0.75); for (const z of [-1.6, -0.2]) box(0.06, 0.08, 0.06, plastik, x * 0.75, 1.02, z); }
-    for (const z of [-1.2, -0.4]) box(1.5, 0.04, 0.05, plastik, 0, 1.08, z);
-    for (const zc of [-RAD_Z, RAD_Z]) for (const x of [-1, 1]) box(0.08, 0.12, 1.15, plastik, x * (M.breit / 2 + 0.02), RAD_Y + 0.5, zc);   // Kotflügel-Verbreiterung
-    const rr = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.38, 0.24, 18), plastik); rr.rotation.x = Math.PI / 2; rr.position.set(0, 0.25, hintenZ - 0.14); k.add(rr);
-    box(1.8, 0.1, 0.12, chrom, 0, M.unten + 0.28, vorneZ + 0.08);
+    for (const x of [-1, 1]) stab(V(x * 0.72, kabOben + 0.1, d1[0] - 0.1), V(x * 0.72, kabOben + 0.1, d2[0] + 0.05), 0.05, plastik);
+    for (const z of [d1[0] - 0.3, (d1[0] + d2[0]) / 2, d2[0] + 0.3]) box(1.44, 0.035, 0.05, plastik, 0, kabOben + 0.12, z);   // Dachträger
+    for (const zc of [-RAD_Z, RAD_Z]) for (const x of [-1, 1]) { const v = new THREE.Mesh(new THREE.TorusGeometry(0.56, 0.06, 6, 20, Math.PI), plastik); v.position.set(x * (M.breit / 2 + 0.01), RAD_Y, zc); v.rotation.y = Math.PI / 2; k.add(v); }   // Kotflügel-Verbreiterung
+    const ers = new THREE.Group(); ers.position.set(0, 0.25, hintenZ - 0.2); k.add(ers);   // Reserverad hinten
+    const rr = new THREE.Mesh(reifenGeo(), gummi); rr.rotation.y = Math.PI / 2; ers.add(rr);
+    const rf = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.26, 0.3, 16), felgeMat); rf.rotation.x = Math.PI / 2; ers.add(rf);
+    const hd = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.05, 20), lack); hd.rotation.x = Math.PI / 2; hd.position.z = -0.16; ers.add(hd);
+    for (const x of [-1, 1]) box(0.25, 0.05, 1.3, plastik, x * (M.breit / 2 + 0.06), M.unten + 0.06, 0);   // Trittbretter
   } else if (typ === 'pickup') {
-    box(M.breit - 0.24, 0.05, 1.45, plastik, 0, 0.42, -1.3);   // Ladefläche (vertieft)
-    for (const x of [-1, 1]) box(0.05, 0.55, 0.05, chrom, x * 0.8, 0.7, -0.65);
-    box(1.65, 0.05, 0.05, chrom, 0, 0.98, -0.65);   // Überrollbügel
-    box(1.2, 0.3, 0.6, new THREE.MeshPhongMaterial({ color: 0x8a6a40 }), 0, 0.6, -1.5);   // Kiste auf der Ladefläche
+    const ladeZ = (kab[3][0] + hintenZ) / 2, ladeL = kab[3][0] - hintenZ - 0.25;
+    box(M.breit - 0.34, 0.02, ladeL, plastik, 0, obenY + 0.005, ladeZ - 0.02);   // offene Ladefläche
+    box(M.breit - 0.34, 0.015, 0.04, chrom, 0, obenY + 0.01, hintenZ + 0.14);
+    for (const x of [-1, 1]) box(0.06, 0.03, ladeL, plastik, x * (M.breit / 2 - 0.12), obenY + 0.02, ladeZ);   // Ladeflächen-Kanten
+    for (const x of [-1, 1]) stab(V(x * 0.78, obenY, kab[3][0] - 0.15), V(x * 0.78, kabOben + 0.02, kab[3][0] - 0.15), 0.06, chrom);
+    stab(V(-0.78, kabOben + 0.02, kab[3][0] - 0.15), V(0.78, kabOben + 0.02, kab[3][0] - 0.15), 0.06, chrom);   // Überrollbügel
+    box(1.1, 0.28, 0.55, phys({ color: 0x8a6a40, roughness: 0.8 }), 0, obenY + 0.15, ladeZ - 0.1);   // Kiste
+    box(0.12, 0.1, 0.22, chrom, 0, M.unten + 0.02, hintenZ - 0.1);   // Anhängerkupplung
+    for (const zc of [-RAD_Z, RAD_Z]) for (const x of [-1, 1]) { const v = new THREE.Mesh(new THREE.TorusGeometry(0.56, 0.05, 6, 20, Math.PI), plastik); v.position.set(x * (M.breit / 2 + 0.005), RAD_Y, zc); v.rotation.y = Math.PI / 2; k.add(v); }
   } else if (typ === 'kombi') {
-    for (const x of [-1, 1]) box(0.05, 0.06, 1.9, chrom, x * 0.72, 0.84, -0.85);   // Dachreling
+    for (const x of [-1, 1]) { stab(V(x * 0.68, kabOben + 0.07, d1[0] - 0.15), V(x * 0.68, kabOben + 0.07, d2[0] + 0.05), 0.045, chrom); for (const z of [d1[0] - 0.2, d2[0] + 0.1]) box(0.05, 0.07, 0.08, plastik, x * 0.68, kabOben + 0.04, z); }   // Dachreling
+    box(0.9, 0.04, 0.3, lack, 0, kabOben + 0.01, d2[0] - 0.05).rotation.x = 0.15;   // kleiner Dachspoiler
   } else if (typ === 'kleinwagen') {
-    box(M.kBreit + 0.07, 0.03, 1.2, akzentMat, 0, 0.91, -0.55);   // Dach in der Zweitfarbe
+    const an = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.5, 6), plastik); an.position.set(0, kabOben + 0.28, d2[0] + 0.1); an.rotation.x = -0.4; k.add(an);   // Antenne
   } else if (typ === 'rallye') {
-    box(1.9, 0.05, 0.4, plastik, 0, 0.62, hintenZ + 0.25);   // großer Heckflügel
-    for (const x of [-1, 1]) box(0.05, 0.28, 0.2, plastik, x * 0.7, 0.47, hintenZ + 0.25);
-    box(0.5, 0.12, 0.5, lack, 0, 0.88, -0.35);   // Dach-Lufthutze
-    for (let i = 0; i < 4; i++) box(0.22, 0.18, 0.05, leucht(0xffe680), -0.48 + i * 0.32, hauben[1] + 0.12, vorneZ - 0.35);   // Zusatzscheinwerfer
-    const nummer = leinwand(128, 128, (c, w, h) => { c.fillStyle = '#fff'; c.beginPath(); c.arc(64, 64, 60, 0, 7); c.fill(); c.fillStyle = '#111'; c.font = 'bold 76px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(String(1 + Math.floor(Math.random() * 99)), 64, 68); });
-    for (const x of [-1, 1]) { const n = new THREE.Mesh(new THREE.CircleGeometry(0.28, 20), new THREE.MeshBasicMaterial({ map: nummer })); n.position.set(x * (M.breit / 2 + 0.035), 0.03, 0.15); n.rotation.y = x * Math.PI / 2; k.add(n); }
-    for (const x of [-1, 1]) box(0.3, 0.3, 0.03, plastik, x * 0.8, M.unten - 0.02, -RAD_Z - 0.6);   // Schmutzfänger
+    const fl = box(1.9, 0.05, 0.42, klavierlack, 0, kabOben - 0.05, hintenZ + 0.3); fl.rotation.x = -0.1;   // großer Heckflügel
+    for (const x of [-1, 1]) box(0.05, 0.28, 0.24, klavierlack, x * 0.7, kabOben - 0.2, hintenZ + 0.3);
+    for (const x of [-1, 1]) box(0.04, 0.3, 0.5, klavierlack, x * 0.95, kabOben - 0.05, hintenZ + 0.3);
+    box(0.5, 0.12, 0.5, lack, 0, kabOben + 0.07, -0.35);   // Dach-Lufthutze
+    const balken = box(1.3, 0.2, 0.12, klavierlack, 0, zBeiY(koerper, obenY - 0.05, true) > 0 ? obenY + 0.12 : obenY + 0.12, vorneZ - 0.55);
+    for (let i = 0; i < 4; i++) { const l = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 0.05, 16), new THREE.MeshBasicMaterial({ color: 0xffeeaa })); l.rotation.x = Math.PI / 2; l.position.set(-0.48 + i * 0.32, 0, 0.07); balken.add(l); }   // Zusatzscheinwerfer
+    const nummer = leinwand(128, 128, (c) => { c.fillStyle = '#fff'; c.beginPath(); c.arc(64, 64, 60, 0, 7); c.fill(); c.fillStyle = '#111'; c.font = 'bold 76px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(String(1 + Math.floor(Math.random() * 99)), 64, 68); });
+    for (const x of [-1, 1]) { const n = new THREE.Mesh(new THREE.CircleGeometry(0.26, 20), new THREE.MeshBasicMaterial({ map: nummer })); n.position.set(x * (halb(0.0, 0.1) + 0.02), 0.0, 0.1); n.rotation.y = x * Math.PI / 2; k.add(n); }
+    for (const x of [-1, 1]) box(0.32, 0.3, 0.03, plastik, x * 0.78, M.unten - 0.04, -RAD_Z - 0.6);   // Schmutzfänger
+    for (const zc of [-RAD_Z, RAD_Z]) for (const x of [-1, 1]) { const v = new THREE.Mesh(new THREE.TorusGeometry(0.56, 0.07, 6, 20, Math.PI), lack); v.position.set(x * (M.breit / 2 - 0.01), RAD_Y, zc); v.rotation.y = Math.PI / 2; k.add(v); }   // breite Backen
   }
-  aufsatzBauen(K.aufsatz, k, akzentMat, lack, d1[1] + 0.07, (d1[0] + d2[0]) / 2, hintenZ, teamFarbe);
-  // Räder mit Reifen, Felge und Speichen (bei allen gleich groß)
-  const raeder = [];
-  const reifenMat = new THREE.MeshPhongMaterial({ color: 0x18181c, shininess: 8 });
-  const reifenGeo = new THREE.CylinderGeometry(RAD_R, RAD_R, 0.32, 22), felgeGeo = new THREE.CylinderGeometry(RAD_R * 0.62, RAD_R * 0.62, 0.34, 18);
+  aufsatzBauen(K.aufsatz, k, akzentMat, lack, kabOben + 0.07, (d1[0] + d2[0]) / 2, hintenZ, teamFarbe);
+  // --- Räder: Reifen mit runder Flanke, Felge mit Speichen, Bremsscheibe + Bremssattel ---
+  const raeder = [], sattelMat = phys({ color: F.sattel, roughness: 0.35 }), scheibeMat = phys({ color: 0x8a8f98, metalness: 0.8, roughness: 0.4 });
   for (const [x, z] of [[-1, RAD_Z], [1, RAD_Z], [-1, -RAD_Z], [1, -RAD_Z]]) {
-    const halter = new THREE.Group(); halter.position.set(x * (M.breit / 2 - 0.08), RAD_Y, z); k.add(halter);
+    const halter = new THREE.Group(); halter.position.set(x * (M.breit / 2 - 0.1), RAD_Y, z); k.add(halter);
     const dreh = new THREE.Group(); halter.add(dreh);
-    const r = new THREE.Mesh(reifenGeo, reifenMat); r.rotation.z = Math.PI / 2; r.castShadow = true; dreh.add(r);
-    const fe = new THREE.Mesh(felgeGeo, felgeMat); fe.rotation.z = Math.PI / 2; dreh.add(fe);
-    for (let i = 0; i < 5; i++) { const sp = box(0.04, RAD_R * 1.15, 0.07, felgeMat, x * 0.175, 0, 0, dreh); sp.rotation.x = i / 5 * Math.PI; }
-    box(0.05, 0.1, 0.1, plastik, x * 0.18, 0, 0, dreh);
+    const r = new THREE.Mesh(reifenGeo(), gummi); r.castShadow = true; dreh.add(r);
+    const innen = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, 0.3, 20), plastik); innen.rotation.z = Math.PI / 2; dreh.add(innen);
+    const scheibe = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 0.03, 20), scheibeMat); scheibe.rotation.z = Math.PI / 2; scheibe.position.x = x * 0.05; dreh.add(scheibe);
+    const sattel = box(0.08, 0.12, 0.16, sattelMat, x * 0.08, 0.16, -0.1 * Math.sign(z), halter); sattel.rotation.x = 0.5 * Math.sign(z);   // dreht sich nicht mit
+    const lippe = new THREE.Mesh(new THREE.TorusGeometry(0.285, 0.022, 8, 28), felgeMat); lippe.rotation.y = Math.PI / 2; lippe.position.x = x * 0.15; dreh.add(lippe);
+    const n = F.speichen, dick = n >= 10 ? 0.035 : n <= 4 ? 0.1 : 0.06;
+    for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2, sp = box(0.04, 0.25, dick, felgeMat, x * 0.14, Math.cos(a) * 0.14, Math.sin(a) * 0.14, dreh); sp.rotation.x = a; }
+    const kappe = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.07, 0.05, 12), felgeMat); kappe.rotation.z = Math.PI / 2; kappe.position.x = x * 0.16; dreh.add(kappe);
     raeder.push({ halter, dreh, vorne: z > 0, r: RAD_R });
   }
-  // Boost-Flamme aus dem Auspuff
+  // Boost-Flamme + Auspuff
   const flamme = new THREE.Group(); flamme.position.set(0, M.unten + 0.15, hintenZ - 0.1); k.add(flamme);
   const f1 = new THREE.Mesh(new THREE.ConeGeometry(0.35, 1.6, 12), new THREE.MeshBasicMaterial({ color: 0xffb13b, transparent: true, opacity: 0.85 })); f1.rotation.x = -Math.PI / 2; f1.position.z = -0.8; flamme.add(f1);
   const f2 = new THREE.Mesh(new THREE.ConeGeometry(0.18, 1.0, 10), leucht(0xffffff)); f2.rotation.x = -Math.PI / 2; f2.position.z = -0.5; flamme.add(f2);
   flamme.visible = false;
-  for (const x of [-0.45, 0.45]) { const rohr = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.25, 10), chrom); rohr.rotation.x = Math.PI / 2; rohr.position.set(x, M.unten + 0.1, hintenZ - 0.02); k.add(rohr); }
+  const rohre = { 4: [-0.62, -0.46, 0.46, 0.62], 2: [-0.55, 0.55], 1: [0.55] }[F.auspuff];
+  for (const x of rohre) { const rohr = new THREE.Mesh(new THREE.CylinderGeometry(typ === 'rallye' ? 0.1 : 0.06, 0.06, 0.25, 12, 1, true), chrom); rohr.material.side = THREE.DoubleSide; rohr.rotation.x = Math.PI / 2; rohr.position.set(x, M.unten + 0.08, hintenZ - 0.02); k.add(rohr); }
   return { g, k, raeder, flamme };
 }
 
