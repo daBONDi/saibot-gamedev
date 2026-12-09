@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Turbo-Tor</title>
+  <style>
+    * { box-sizing: border-box; }
+    html, body { margin: 0; height: 100%; overflow: hidden; background: #0b1020; font-family: 'Segoe UI', system-ui, sans-serif; color: #fff; user-select: none; }
+    canvas { display: block; }
+    .versteckt { display: none !important; }
+    .overlay { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; background: rgba(8,12,28,.78); z-index: 10; text-align: center; }
+    h1 { font-size: 84px; margin: 0; font-style: italic; letter-spacing: 3px; color: #fff;
+      text-shadow: -4px 0 0 #2f8fff, 4px 0 0 #ff8a1f, 0 8px 24px rgba(0,0,0,.6); }
+    h2 { font-size: 44px; margin: 0 0 14px; font-style: italic; }
+    p { color: #cfd8ff; }
+    button { font: italic bold 24px 'Segoe UI', sans-serif; padding: 12px 38px; margin: 8px; border: 0; border-radius: 12px; background: linear-gradient(90deg, #2f8fff, #ff8a1f); color: #fff; cursor: pointer; box-shadow: 0 5px 0 #1b2a55; text-shadow: 0 2px 2px rgba(0,0,0,.4); transition: transform .1s; }
+    button:hover { transform: scale(1.07); }
+    button.aus { background: #3a4266; }
+    select { font-size: 18px; padding: 6px 10px; border-radius: 8px; margin: 4px; }
+    .einst { margin: 12px; font-size: 18px; line-height: 2.2; }
+    .steuerung { margin-top: 14px; font-size: 15px; line-height: 1.8; color: #cfd8ff; background: rgba(255,255,255,.06); padding: 12px 22px; border-radius: 12px; }
+    kbd { background: #fff; color: #222; border-radius: 4px; padding: 1px 6px; font-weight: bold; font-size: 13px; }
+    #statistik { font-size: 15px; color: #9fb0e0; }
+
+    #hud { position: fixed; inset: 0; pointer-events: none; z-index: 5; }
+    #tafel { position: absolute; top: 10px; left: 50%; transform: translateX(-50%); display: flex; align-items: stretch; font: italic 900 34px 'Segoe UI'; filter: drop-shadow(0 4px 8px rgba(0,0,0,.5)); }
+    #tafel div { padding: 4px 18px; }
+    #toreBlau { background: #2f8fff; border-radius: 10px 0 0 10px; min-width: 70px; }
+    #toreOrange { background: #ff8a1f; border-radius: 0 10px 10px 0; min-width: 70px; }
+    #uhr { background: rgba(10,14,30,.85); min-width: 120px; font-size: 30px; }
+    #uhr.ot { color: #ffd23f; }
+    #meldung { position: absolute; top: 26%; width: 100%; text-align: center; font: italic 900 72px 'Segoe UI'; text-shadow: 0 5px 0 rgba(0,0,0,.45); opacity: 0; transition: opacity .25s; }
+    #untermeldung { position: absolute; top: 40%; width: 100%; text-align: center; font: italic bold 28px 'Segoe UI'; text-shadow: 0 3px 4px #000; }
+    #boost { position: absolute; right: 30px; bottom: 30px; width: 130px; height: 130px; }
+    #boost svg { position: absolute; inset: 0; transform: rotate(135deg); }
+    #boost .bg { fill: rgba(0,0,0,.5); stroke: rgba(255,255,255,.15); stroke-width: 10; stroke-dasharray: 207 276.5; }
+    #boost .ring { fill: none; stroke: #ffb13b; stroke-width: 10; stroke-dasharray: 0 276.5; stroke-linecap: round; }
+    #boostZahl { position: absolute; width: 100%; top: 38px; text-align: center; font: italic 900 40px 'Segoe UI'; text-shadow: 0 2px 4px #000; }
+    #boostText { position: absolute; width: 100%; top: 84px; text-align: center; font: bold 13px 'Segoe UI'; color: #ffd98a; }
+    #tempo { position: absolute; left: 30px; bottom: 30px; font: italic 900 30px 'Segoe UI'; text-shadow: 0 2px 4px #000; }
+    #tempo small { font-size: 16px; opacity: .8; }
+    #kamera { position: absolute; left: 30px; bottom: 76px; font: bold 15px 'Segoe UI'; color: #cfd8ff; text-shadow: 0 2px 3px #000; }
+    #ticker { position: absolute; top: 70px; right: 16px; display: flex; flex-direction: column; gap: 5px; align-items: flex-end; }
+    .tick { background: rgba(0,0,0,.55); padding: 4px 12px; border-radius: 6px; font-weight: bold; font-size: 15px; }
+    #endeStats { font-size: 22px; margin: 14px; line-height: 1.7; }
+  </style>
+</head>
+<body>
+  <div id="hud" class="versteckt">
+    <div id="tafel"><div id="toreBlau">0</div><div id="uhr">3:00</div><div id="toreOrange">0</div></div>
+    <div id="ticker"></div>
+    <div id="meldung"></div>
+    <div id="untermeldung"></div>
+    <div id="kamera"></div>
+    <div id="tempo"></div>
+    <div id="boost">
+      <svg viewBox="0 0 100 100"><circle class="bg" cx="50" cy="50" r="44"/><circle id="boostRing" class="ring" cx="50" cy="50" r="44"/></svg>
+      <div id="boostZahl">33</div><div id="boostText">BOOST</div>
+    </div>
+  </div>
+
+  <div id="titel" class="overlay">
+    <h1>⚽ TURBO-TOR 🚗</h1>
+    <p style="font-size:21px">Auto-Fußball! Fahr, spring, flieg mit Boost – und schieß den Riesenball ins Tor!</p>
+    <div class="einst">
+      Spiel: <select id="wahlModus"><option value="1">1 gegen 1</option><option value="2" selected>2 gegen 2</option><option value="3">3 gegen 3</option></select>
+      &nbsp; Zeit: <select id="wahlZeit"><option value="120">2 Minuten</option><option value="180" selected>3 Minuten</option><option value="300">5 Minuten</option></select>
+      &nbsp; Bots: <select id="wahlBots"><option value="0">😊 Leicht</option><option value="1" selected>😐 Mittel</option><option value="2">😈 Profi</option></select><br>
+      Dein Auto: <select id="wahlAuto"><option value="flitzer">🏎️ Flitzer</option><option value="brummer">🚙 Brummer</option><option value="flunder">🛸 Flunder</option></select>
+    </div>
+    <button id="spielen">LOS GEHT'S!</button>
+    <div class="steuerung">
+      <kbd>W</kbd><kbd>S</kbd> Gas / Bremse · <kbd>A</kbd><kbd>D</kbd> lenken · <kbd>Leertaste</kbd> springen (2× = Salto in die Richtung!)<br>
+      <kbd>Shift</kbd> BOOST (damit kannst du fliegen!) · <kbd>X</kbd> driften · In der Luft: <kbd>W</kbd><kbd>S</kbd><kbd>A</kbd><kbd>D</kbd> drehen, <kbd>Q</kbd><kbd>E</kbd> rollen<br>
+      <kbd>C</kbd> Ball-Kamera an/aus · <kbd>Esc</kbd> Pause · 🎮 Gamepad geht auch (RT Gas, A Springen, B Boost)
+    </div>
+    <p id="statistik"></p>
+  </div>
+
+  <div id="pause" class="overlay versteckt">
+    <h2>Pause</h2>
+    <button id="weiter">WEITER</button>
+    <button id="zumMenue" class="aus">Zum Menü</button>
+  </div>
+
+  <div id="ende" class="overlay versteckt">
+    <h1 id="endeText"></h1>
+    <div id="endeStats"></div>
+    <div>
+      <button id="nochmal">NOCHMAL</button>
+      <button id="menue" class="aus">Zum Menü</button>
+    </div>
+  </div>
+
+  <script type="importmap">
+  { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/" } }
+  </script>
+  <script type="module" src="spiel.js?v=1"></script>
+</body>
+</html>
