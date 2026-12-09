@@ -1,0 +1,968 @@
+// =====================================================================
+//  ⚽🚗 TURBO-TOR – Auto-Fußball mit Boost, Sprüngen und Salto
+//  Eigenes Spiel (Three.js). Blau spielt nach +Z, Orange nach -Z.
+// =====================================================================
+import * as THREE from 'three';
+
+const $ = id => document.getElementById(id);
+const rnd = (a, b) => a + Math.random() * (b - a);
+const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+const winkelDiff = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
+
+// ---------------- Spielfeld ----------------
+const BREIT = 40, LANG = 60, HOCH = 24;       // halbe Breite (x), halbe Länge (z), Deckenhöhe
+const ECKE = 88;                               // Ecken sind abgeschrägt: |x| + |z| <= ECKE
+const TOR_B = 9, TOR_H = 8, TOR_T = 9;        // halbe Torbreite, Torhöhe, Tortiefe
+const G = 25;                                  // Schwerkraft
+// ---------------- Ball ----------------
+const BALL_R = 1.7, BALL_MAX = 62, BALL_PRALL = 0.62;
+// ---------------- Autos ----------------
+const AUTO_H = { x: 1.05, y: 0.55, z: 2.1 };   // halbe Größe der Auto-Kiste
+const MAX_V = 23, BOOST_V = 46, SUPER_V = 40, ACC = 20, BOOST_ACC = 30, BREMS = 45, ROLL_BREMS = 5, RUECK_V = 13;
+const SPRUNG = 9.5, DOPPEL = 8, SALTO = 12, SALTO_ZEIT = 0.6, BOOST_VERBRAUCH = 33;
+const TEAMFARBE = { blau: 0x2f8fff, orange: 0xff8a1f };
+const TEAMCSS = { blau: '#2f8fff', orange: '#ff8a1f' };
+const TEAMNAME = { blau: 'Blau', orange: 'Orange' };
+const BOT_NAMEN = ['Turbo', 'Blitzi', 'Rumpel', 'Flitz', 'Zisch', 'Bummi', 'Kurve', 'Hupe', 'Sause', 'Brumm', 'Rakete', 'Düse'];
+const SKILL = [
+  { denken: 0.45, boost: false, salto: false, luft: false, fehler: 4, tempo: 0.82 },
+  { denken: 0.22, boost: true, salto: true, luft: false, fehler: 2, tempo: 0.93 },
+  { denken: 0.1, boost: true, salto: true, luft: true, fehler: 0.6, tempo: 1 },
+];
+
+// =====================================================================
+//  TON (alles mit Web Audio erzeugt)
+// =====================================================================
+let ac = null, master = null, rauschBuf = null, motor = null;
+function audioStart() {
+  if (ac) { if (ac.state === 'suspended') ac.resume(); return; }
+  try { ac = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { return; }
+  master = ac.createGain(); master.gain.value = 0.5; master.connect(ac.destination);
+  rauschBuf = ac.createBuffer(1, ac.sampleRate * 2, ac.sampleRate);
+  const d = rauschBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  // Motor + Boost-Zischen (laufen immer, Lautstärke wird geregelt)
+  const o = ac.createOscillator(), f = ac.createBiquadFilter(), g = ac.createGain();
+  o.type = 'sawtooth'; o.frequency.value = 50; f.type = 'lowpass'; f.frequency.value = 500; g.gain.value = 0;
+  o.connect(f); f.connect(g); g.connect(master); o.start();
+  const r = ac.createBufferSource(), rf = ac.createBiquadFilter(), rg = ac.createGain();
+  r.buffer = rauschBuf; r.loop = true; rf.type = 'bandpass'; rf.frequency.value = 1400; rg.gain.value = 0;
+  r.connect(rf); rf.connect(rg); rg.connect(master); r.start();
+  motor = { o, f, g, rg };
+}
+function ton(f, dauer, typ, laut, f2 = null, verz = 0) {
+  if (!ac || laut < 0.003) return;
+  const t = ac.currentTime + verz, o = ac.createOscillator(), g = ac.createGain();
+  o.type = typ; o.frequency.setValueAtTime(f, t); if (f2) o.frequency.exponentialRampToValueAtTime(f2, t + dauer);
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(laut, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + dauer);
+  o.connect(g); g.connect(master); o.start(t); o.stop(t + dauer + 0.05);
+}
+function rausch(dauer, laut, freq, typ = 'bandpass', verz = 0) {
+  if (!ac || laut < 0.003) return;
+  const t = ac.currentTime + verz, s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain();
+  s.buffer = rauschBuf; f.type = typ; f.frequency.value = freq;
+  g.gain.setValueAtTime(laut, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dauer);
+  s.connect(f); f.connect(g); g.connect(master); s.start(t); s.stop(t + dauer + 0.05);
+}
+const lautVon = p => !ich ? 1 : clamp(1 - p.distanceTo(ich.pos) / 90, 0.08, 1);
+const SFX = {
+  schuss: (v, l) => { ton(180 + v * 4, 0.18, 'sine', 0.35 * l, 70); rausch(0.12, 0.25 * l * Math.min(1, v / 30), 900); },
+  sprung: l => ton(260, 0.14, 'triangle', 0.12 * l, 520),
+  salto: l => rausch(0.25, 0.15 * l, 2500, 'highpass'),
+  kugel: () => ton(900, 0.1, 'sine', 0.12, 1500),
+  grosseKugel: () => { ton(600, 0.25, 'triangle', 0.15, 1400); ton(900, 0.25, 'sine', 0.08, 1800, 0.06); },
+  piep: () => ton(620, 0.18, 'square', 0.12),
+  los: () => ton(1240, 0.45, 'square', 0.14),
+  tor: () => { for (const [f, v] of [[220, 0], [277, 0], [330, 0], [440, 0.35]]) ton(f, 1.3, 'sawtooth', 0.1, null, v); rausch(2.5, 0.4, 700, 'lowpass', 0.1); },
+  bumm: l => { ton(70, 0.6, 'sine', 0.5 * l, 30); rausch(0.7, 0.5 * l, 400); },
+  rumms: l => { ton(110, 0.15, 'square', 0.12 * l, 60); rausch(0.1, 0.15 * l, 600); },
+  pfiff: () => { ton(2300, 0.25, 'sine', 0.12); ton(2300, 0.5, 'sine', 0.12, null, 0.32); },
+};
+
+// =====================================================================
+//  3D-GRUNDGERÜST
+// =====================================================================
+let renderer = null;
+try {
+  renderer = new THREE.WebGLRenderer({ antialias: true });
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
+  renderer.setSize(innerWidth, innerHeight);
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  document.body.prepend(renderer.domElement);
+} catch (e) { renderer = null; console.warn('Kein WebGL:', e && e.message); }
+const scene = new THREE.Scene();
+scene.fog = new THREE.Fog(0x1a2140, 140, 330);
+const kamera = new THREE.PerspectiveCamera(78, innerWidth / innerHeight, 0.1, 900);
+addEventListener('resize', () => { kamera.aspect = innerWidth / innerHeight; kamera.updateProjectionMatrix(); if (renderer) renderer.setSize(innerWidth, innerHeight); });
+const toon = (farbe, extra = {}) => new THREE.MeshToonMaterial(Object.assign({ color: farbe }, extra));
+const leucht = farbe => new THREE.MeshBasicMaterial({ color: farbe });
+function leinwand(w, h, malen) {
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  let g = null; try { g = c.getContext('2d'); } catch (e) { g = null; }
+  if (g) malen(g, w, h);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+  return t;
+}
+
+// Licht & Himmel (Abend-Stadion)
+scene.add(new THREE.HemisphereLight(0xbcd0ff, 0x2a3a20, 1.0));
+const sonne = new THREE.DirectionalLight(0xfff2dd, 1.6);
+sonne.position.set(40, 90, 30); sonne.castShadow = true;
+sonne.shadow.mapSize.set(2048, 2048);
+Object.assign(sonne.shadow.camera, { left: -80, right: 80, top: 90, bottom: -90, near: 10, far: 250 });
+scene.add(sonne);
+const himmel = new THREE.Mesh(new THREE.SphereGeometry(600, 32, 16), new THREE.ShaderMaterial({
+  side: THREE.BackSide, depthWrite: false,
+  uniforms: { oben: { value: new THREE.Color(0x0d1433) }, unten: { value: new THREE.Color(0x6a4a8a) } },
+  vertexShader: 'varying vec3 p; void main(){ p = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
+  fragmentShader: 'uniform vec3 oben; uniform vec3 unten; varying vec3 p; void main(){ float h = clamp(normalize(p).y * 1.6 + 0.15, 0.0, 1.0); vec3 c = mix(unten, oben, h); float s = step(0.997, fract(sin(dot(floor(normalize(p).xz * 300.0), vec2(12.9898, 78.233))) * 43758.5453)) * h; gl_FragColor = vec4(c + s, 1.0); }',
+}));
+scene.add(himmel);
+
+// =====================================================================
+//  ARENA
+// =====================================================================
+const arena = new THREE.Group(); scene.add(arena);
+const zuschauer = [];
+(function baueArena() {
+  // Rasen mit Streifen und Linien
+  const rasen = leinwand(512, 768, (g, w, h) => {
+    for (let i = 0; i < 12; i++) { g.fillStyle = i % 2 ? '#3f8f3a' : '#47a042'; g.fillRect(0, i * h / 12, w, h / 12); }
+    const grd = g.createLinearGradient(0, 0, 0, h); grd.addColorStop(0, 'rgba(255,138,31,.18)'); grd.addColorStop(0.5, 'rgba(0,0,0,0)'); grd.addColorStop(1, 'rgba(47,143,255,.18)');
+    g.fillStyle = grd; g.fillRect(0, 0, w, h);
+    g.strokeStyle = 'rgba(255,255,255,.85)'; g.lineWidth = 5;
+    g.strokeRect(6, 6, w - 12, h - 12);
+    g.beginPath(); g.moveTo(0, h / 2); g.lineTo(w, h / 2); g.stroke();
+    g.beginPath(); g.arc(w / 2, h / 2, 70, 0, Math.PI * 2); g.stroke();
+    g.fillStyle = '#fff'; g.beginPath(); g.arc(w / 2, h / 2, 8, 0, Math.PI * 2); g.fill();
+    for (const y of [6, h - 6]) { const s = y < h / 2 ? 1 : -1; g.strokeRect(w / 2 - 130, y, 260, s * 90); g.strokeRect(w / 2 - 70, y, 140, s * 40); }
+  });
+  const boden = new THREE.Mesh(new THREE.PlaneGeometry(BREIT * 2, LANG * 2), new THREE.MeshToonMaterial({ map: rasen }));
+  boden.rotation.x = -Math.PI / 2; boden.rotation.z = Math.PI; boden.receiveShadow = true; arena.add(boden);
+  // Rasen in den Toren
+  for (const s of [-1, 1]) {
+    const tb = new THREE.Mesh(new THREE.PlaneGeometry(TOR_B * 2, TOR_T), toon(0x3a8236)); tb.rotation.x = -Math.PI / 2; tb.position.set(0, 0.01, s * (LANG + TOR_T / 2)); tb.receiveShadow = true; arena.add(tb);
+  }
+  // Glaswände
+  const glas = new THREE.MeshBasicMaterial({ color: 0x9fd8ff, transparent: true, opacity: 0.08, side: THREE.DoubleSide, depthWrite: false });
+  const rahmen = toon(0x2b3350);
+  const wand = (b, h, x, y, z, ry) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(b, h), glas); m.position.set(x, y, z); m.rotation.y = ry; arena.add(m); };
+  const kante = (x1, z1, x2, z2, y, farbe) => {
+    const l = Math.hypot(x2 - x1, z2 - z1), m = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.5, l), farbe ? leucht(farbe) : rahmen);
+    m.position.set((x1 + x2) / 2, y, (z1 + z2) / 2); m.rotation.y = Math.atan2(x2 - x1, z2 - z1); arena.add(m);
+  };
+  const ecken = [];   // Umriss des Feldes (Grundriss, ohne Tore)
+  const ez = ECKE - BREIT, ex = ECKE - LANG;
+  ecken.push([BREIT, -ez], [BREIT, ez], [ex, LANG], [-ex, LANG], [-BREIT, ez], [-BREIT, -ez], [-ex, -LANG], [ex, -LANG]);
+  for (let i = 0; i < ecken.length; i++) {
+    const [x1, z1] = ecken[i], [x2, z2] = ecken[(i + 1) % ecken.length];
+    const l = Math.hypot(x2 - x1, z2 - z1), mx = (x1 + x2) / 2, mz = (z1 + z2) / 2, ry = Math.atan2(x2 - x1, z2 - z1) + Math.PI / 2;
+    const istTorWand = Math.abs(mz) === LANG && Math.abs(mx) < 1;
+    if (istTorWand) {   // Wand mit Toröffnung
+      const s = Math.sign(mz), teil = (ex - TOR_B);
+      for (const sx of [-1, 1]) wand(teil, HOCH, sx * (TOR_B + teil / 2), HOCH / 2, s * LANG, 0);
+      wand(TOR_B * 2, HOCH - TOR_H, 0, TOR_H + (HOCH - TOR_H) / 2, s * LANG, 0);
+    } else wand(l, HOCH, mx, HOCH / 2, mz, ry);
+    const farbe = mz > 1 ? TEAMFARBE.orange : mz < -1 ? TEAMFARBE.blau : 0xffffff;
+    kante(x1, z1, x2, z2, HOCH, null);
+    kante(x1, z1, x2, z2, 0.25, farbe);
+    const pf = new THREE.Mesh(new THREE.BoxGeometry(0.6, HOCH, 0.6), rahmen); pf.position.set(x1, HOCH / 2, z1); arena.add(pf);
+  }
+  // Tore: leuchtende Pfosten + Netz
+  for (const [team, s] of [['blau', -1], ['orange', 1]]) {
+    const f = TEAMFARBE[team], z0 = s * LANG, z1 = s * (LANG + TOR_T);
+    for (const x of [-TOR_B, TOR_B]) { const p = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.35, TOR_H, 12), leucht(f)); p.position.set(x, TOR_H / 2, z0); arena.add(p); }
+    const latte = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.35, TOR_B * 2, 12), leucht(f)); latte.rotation.z = Math.PI / 2; latte.position.set(0, TOR_H, z0); arena.add(latte);
+    const netzMat = new THREE.MeshBasicMaterial({ color: 0xffffff, wireframe: true, transparent: true, opacity: 0.35 });
+    const hinten = new THREE.Mesh(new THREE.PlaneGeometry(TOR_B * 2, TOR_H, 18, 8), netzMat); hinten.position.set(0, TOR_H / 2, z1); arena.add(hinten);
+    const dach = new THREE.Mesh(new THREE.PlaneGeometry(TOR_B * 2, TOR_T, 18, 8), netzMat); dach.rotation.x = Math.PI / 2; dach.position.set(0, TOR_H, (z0 + z1) / 2); arena.add(dach);
+    for (const x of [-TOR_B, TOR_B]) { const sw = new THREE.Mesh(new THREE.PlaneGeometry(TOR_T, TOR_H, 8, 8), netzMat); sw.rotation.y = Math.PI / 2; sw.position.set(x, TOR_H / 2, (z0 + z1) / 2); arena.add(sw); }
+    const glow = new THREE.Mesh(new THREE.PlaneGeometry(TOR_B * 2, TOR_H), new THREE.MeshBasicMaterial({ color: f, transparent: true, opacity: 0.12, side: THREE.DoubleSide, depthWrite: false }));
+    glow.position.set(0, TOR_H / 2, z0); arena.add(glow);
+  }
+  // Tribünen mit Zuschauern (als InstancedMesh, damit es schnell bleibt)
+  const plaetze = [];
+  for (let reihe = 0; reihe < 7; reihe++) {
+    const abstand = 8 + reihe * 2.4, y = 3 + reihe * 2.2;
+    for (let i = 0; i < ecken.length; i++) {
+      const [x1, z1] = ecken[i], [x2, z2] = ecken[(i + 1) % ecken.length];
+      const l = Math.hypot(x2 - x1, z2 - z1), nx = (z2 - z1) / l, nz = -(x2 - x1) / l;   // nach außen
+      for (let t = 1.2; t < l; t += 1.6) {
+        const px = x1 + (x2 - x1) * t / l + nx * abstand, pz = z1 + (z2 - z1) * t / l + nz * abstand;
+        plaetze.push({ x: px, y, z: pz, team: pz > 0 ? 'orange' : 'blau' });
+      }
+    }
+  }
+  // Tribünen-Stufen unter den Zuschauern (entlang derselben Kanten)
+  const stufe = toon(0x2a3150), stufe2 = toon(0x353d62);
+  for (let reihe = 0; reihe < 7; reihe++) {
+    const abstand = 8 + reihe * 2.4, oben = 3 + reihe * 2.2 - 0.55;
+    for (let i = 0; i < ecken.length; i++) {
+      const [x1, z1] = ecken[i], [x2, z2] = ecken[(i + 1) % ecken.length];
+      const l = Math.hypot(x2 - x1, z2 - z1), nx = (z2 - z1) / l, nz = -(x2 - x1) / l;
+      const m = new THREE.Mesh(new THREE.BoxGeometry(l + abstand * 0.85, oben, 2.4), reihe % 2 ? stufe : stufe2);
+      m.position.set((x1 + x2) / 2 + nx * abstand, oben / 2, (z1 + z2) / 2 + nz * abstand);
+      m.rotation.y = Math.atan2(x2 - x1, z2 - z1) + Math.PI / 2; m.receiveShadow = true; arena.add(m);
+    }
+  }
+  const fan = new THREE.InstancedMesh(new THREE.BoxGeometry(0.7, 1.1, 0.5), new THREE.MeshToonMaterial(), plaetze.length);
+  const farbenFan = [0xffd9b8, 0xe0a878, 0x8a5a3a, 0xffe0c8];
+  const mat = new THREE.Matrix4(), col = new THREE.Color();
+  plaetze.forEach((p, i) => {
+    mat.makeTranslation(p.x, p.y, p.z); fan.setMatrixAt(i, mat);
+    col.setHex(Math.random() < 0.6 ? TEAMFARBE[p.team] : farbenFan[i % 4]); fan.setColorAt(i, col);
+    zuschauer.push({ ...p, phase: Math.random() * 6 });
+  });
+  arena.add(fan);
+  arena.userData.fans = fan;
+  // Flutlicht-Masten
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+    const x = sx * (BREIT + 30), z = sz * (LANG + 26);
+    const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.6, 0.9, 50, 8), toon(0x5a6070)); mast.position.set(x, 25, z); arena.add(mast);
+    const kopf = new THREE.Mesh(new THREE.BoxGeometry(8, 4, 1), leucht(0xfff6dd)); kopf.position.set(x, 50, z); kopf.lookAt(0, 0, 0); arena.add(kopf);
+  }
+})();
+let jubel = 0;
+function fansUpdate(dt) {
+  const fan = arena.userData.fans; if (!fan) return;
+  jubel = Math.max(0, jubel - dt * 0.25);
+  const m = new THREE.Matrix4(), t = performance.now() / 1000;
+  for (let i = 0; i < zuschauer.length; i += 1) {
+    const p = zuschauer[i];
+    const h = Math.abs(Math.sin(t * (3 + jubel * 6) + p.phase)) * (0.15 + jubel * 1.2);
+    m.makeTranslation(p.x, p.y + h, p.z); fan.setMatrixAt(i, m);
+  }
+  fan.instanceMatrix.needsUpdate = true;
+}
+
+// =====================================================================
+//  BOOST-KUGELN
+// =====================================================================
+const POLSTER = [];
+(function boostPolster() {
+  const gross = [[-34, 0], [34, 0], [-31, -48], [31, -48], [-31, 48], [31, 48]];
+  const klein = [[0, -40], [0, 40], [-14, -24], [14, -24], [-14, 24], [14, 24], [-22, 0], [22, 0], [0, -14], [0, 14], [-26, -36], [26, -36], [-26, 36], [26, 36], [-10, -50], [10, -50], [-10, 50], [10, 50]];
+  for (const [x, z] of gross) POLSTER.push({ x, z, gross: true });
+  for (const [x, z] of klein) POLSTER.push({ x, z, gross: false });
+  for (const P of POLSTER) {
+    const g = new THREE.Group(); g.position.set(P.x, 0, P.z);
+    const sockel = new THREE.Mesh(new THREE.CylinderGeometry(P.gross ? 1.6 : 1, P.gross ? 1.8 : 1.1, 0.25, 20), toon(0x3a3f55)); sockel.position.y = 0.12; g.add(sockel);
+    const kugel = new THREE.Mesh(P.gross ? new THREE.SphereGeometry(0.9, 18, 14) : new THREE.CylinderGeometry(0.7, 0.7, 0.12, 16), leucht(0xffb13b));
+    kugel.position.y = P.gross ? 1.6 : 0.32; g.add(kugel);
+    arena.add(g); P.kugel = kugel; P.weg = 0;
+  }
+})();
+
+// =====================================================================
+//  BALL
+// =====================================================================
+const ball = { pos: new THREE.Vector3(0, BALL_R, 0), vel: new THREE.Vector3(), letzter: null, vorletzter: null, mesh: null, schatten: null, sichtbar: true };
+(function baueBall() {
+  const tex = leinwand(512, 256, (g, w, h) => {
+    g.fillStyle = '#f2f4f8'; g.fillRect(0, 0, w, h);
+    g.fillStyle = '#2b3350';
+    for (let i = 0; i < 6; i++) for (let j = 0; j < 3; j++) { const x = (i + (j % 2) * 0.5) * w / 6, y = (j + 0.5) * h / 3; g.beginPath(); for (let k = 0; k < 6; k++) { const a = k / 6 * Math.PI * 2; g.lineTo(x + Math.cos(a) * 26, y + Math.sin(a) * 26); } g.fill(); }
+    g.strokeStyle = '#46e6ff'; g.lineWidth = 6; g.beginPath(); g.moveTo(0, h / 2); g.lineTo(w, h / 2); g.stroke();
+  });
+  ball.mesh = new THREE.Mesh(new THREE.SphereGeometry(BALL_R, 32, 24), new THREE.MeshToonMaterial({ map: tex }));
+  ball.mesh.castShadow = true; scene.add(ball.mesh);
+  const leuchtring = new THREE.Mesh(new THREE.TorusGeometry(BALL_R * 1.02, 0.06, 8, 40), leucht(0x46e6ff)); ball.mesh.add(leuchtring);
+  ball.schatten = new THREE.Mesh(new THREE.CircleGeometry(BALL_R, 24), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.35, depthWrite: false }));
+  ball.schatten.rotation.x = -Math.PI / 2; scene.add(ball.schatten);
+})();
+
+// =====================================================================
+//  AUTOS – drei eigene Modelle
+// =====================================================================
+const AUTO_TYPEN = { flitzer: '🏎️ Flitzer', brummer: '🚙 Brummer', flunder: '🛸 Flunder' };
+function baueAuto(typ, teamFarbe) {
+  const g = new THREE.Group(), k = new THREE.Group(); g.add(k);
+  const lack = toon(teamFarbe), dunkel = toon(0x23263a), glas = new THREE.MeshToonMaterial({ color: 0x9fd8ff, transparent: true, opacity: 0.7 }), weiss = toon(0xf2f4f8);
+  const box = (b, h, t, mat, x, y, z) => { const m = new THREE.Mesh(new THREE.BoxGeometry(b, h, t), mat); m.position.set(x, y, z); m.castShadow = true; k.add(m); return m; };
+  let radR = 0.45, radY = -0.2;
+  if (typ === 'brummer') {
+    radR = 0.58; radY = -0.12;
+    box(2.1, 0.75, 3.9, lack, 0, 0.12, 0);
+    box(1.8, 0.7, 1.9, lack, 0, 0.8, -0.35);
+    box(1.82, 0.5, 0.05, glas, 0, 0.85, 0.62);
+    box(0.05, 0.45, 1.6, glas, 0.92, 0.85, -0.35); box(0.05, 0.45, 1.6, glas, -0.92, 0.85, -0.35);
+    box(2.2, 0.25, 0.3, dunkel, 0, -0.15, 2.0);            // Rammbügel
+    for (const x of [-0.7, 0, 0.7]) box(0.12, 0.5, 0.12, dunkel, x, 0.15, 2.05);
+    box(1.6, 0.12, 0.3, weiss, 0, 1.2, -0.4);               // Dachleiste
+  } else if (typ === 'flunder') {
+    const geo = new THREE.BoxGeometry(2.2, 0.5, 4.3);
+    const p = geo.attributes.position;
+    for (let i = 0; i < p.count; i++) if (p.getZ(i) > 0 && p.getY(i) > 0) p.setY(i, -0.1);   // vorne flach wie ein Keil
+    geo.computeVertexNormals();
+    const m = new THREE.Mesh(geo, lack); m.position.y = 0.05; m.castShadow = true; k.add(m);
+    const kuppel = new THREE.Mesh(new THREE.SphereGeometry(0.75, 18, 10, 0, Math.PI * 2, 0, Math.PI / 2), glas); kuppel.scale.set(1, 0.7, 1.4); kuppel.position.set(0, 0.3, -0.4); k.add(kuppel);
+    box(0.1, 0.8, 0.9, lack, 0, 0.6, -1.7);                // Flosse
+    box(2.4, 0.06, 0.5, dunkel, 0, 0.3, -2.0);
+  } else {
+    box(2.0, 0.5, 4.1, lack, 0, 0, 0);
+    box(1.5, 0.45, 1.7, lack, 0, 0.45, -0.3);
+    box(1.52, 0.38, 0.05, glas, 0, 0.47, 0.57);
+    box(2.1, 0.06, 0.45, dunkel, 0, 0.62, -1.9);           // Heckflügel
+    for (const x of [-0.8, 0.8]) box(0.08, 0.35, 0.2, dunkel, x, 0.42, -1.9);
+    box(0.25, 0.52, 4.12, weiss, 0, 0.01, 0);              // Rennstreifen
+  }
+  for (const x of [-0.6, 0.6]) { const s = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.14, 0.05), leucht(0xfff6cc)); s.position.set(x, typ === 'brummer' ? 0.25 : 0.05, typ === 'flunder' ? 2.16 : 2.06); k.add(s); }
+  for (const x of [-0.65, 0.65]) { const s = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.12, 0.05), leucht(0xff3030)); s.position.set(x, typ === 'brummer' ? 0.25 : 0.05, -2.08); k.add(s); }
+  const raeder = [];
+  for (const [x, z] of [[-1.05, 1.35], [1.05, 1.35], [-1.05, -1.35], [1.05, -1.35]]) {
+    const halter = new THREE.Group(); halter.position.set(x, radY, z); k.add(halter);
+    const r = new THREE.Mesh(new THREE.CylinderGeometry(radR, radR, 0.42, 16), dunkel); r.rotation.z = Math.PI / 2; r.castShadow = true;
+    const felge = new THREE.Mesh(new THREE.CylinderGeometry(radR * 0.55, radR * 0.55, 0.44, 8), toon(0xb8c0d0)); felge.rotation.z = Math.PI / 2;
+    const dreh = new THREE.Group(); dreh.add(r, felge); halter.add(dreh);
+    raeder.push({ halter, dreh, vorne: z > 0, r: radR });
+  }
+  const flamme = new THREE.Group(); flamme.position.set(0, 0.05, -2.2); k.add(flamme);
+  const f1 = new THREE.Mesh(new THREE.ConeGeometry(0.35, 1.6, 12), new THREE.MeshBasicMaterial({ color: 0xffb13b, transparent: true, opacity: 0.85 })); f1.rotation.x = -Math.PI / 2; f1.position.z = -0.8; flamme.add(f1);
+  const f2 = new THREE.Mesh(new THREE.ConeGeometry(0.18, 1.0, 10), leucht(0xffffff)); f2.rotation.x = -Math.PI / 2; f2.position.z = -0.5; flamme.add(f2);
+  flamme.visible = false;
+  return { g, k, raeder, flamme };
+}
+
+// =====================================================================
+//  SPIELER & BOTS
+// =====================================================================
+const spiel = { zustand: 'titel', phase: 'anstoss', phaseT: 0, autos: [], tore: { blau: 0, orange: 0 }, zeit: 180, verlaengerung: false, pause: false, groesse: 2, skill: 1, effekte: [], zeitlupe: 1, kickoffNr: 0 };
+let ich = null;
+const STARTPLAETZE = { 1: [[-12, -36]], 2: [[-12, -36], [0, -52]], 3: [[-12, -36], [12, -36], [0, -52]] };
+
+function neuesAuto(team, typ, name, mensch) {
+  const m = baueAuto(typ, TEAMFARBE[team]);
+  scene.add(m.g);
+  const a = {
+    team, typ, name, mensch, modell: m,
+    pos: new THREE.Vector3(), vel: new THREE.Vector3(), q: new THREE.Quaternion(), yaw: 0, dreh: new THREE.Vector3(),
+    boden: true, sprungT: 0, sprungDa: true, doppelDa: false, saltoT: 0, boost: 33, kaputt: 0, trefferCd: 0, lenkAnz: 0,
+    ein: { gas: 0, lenk: 0, sprung: false, boost: false, drift: false, nick: 0, gier: 0, roll: 0 }, sprungAlt: false,
+    bot: { denkT: 0, ziel: null, rolle: 'angriff' }, stat: { tore: 0, schuesse: 0, ballkontakte: 0 },
+  };
+  spiel.autos.push(a);
+  return a;
+}
+function aufstellen(a, slot) {
+  const [x, z] = STARTPLAETZE[spiel.groesse][slot], s = a.team === 'blau' ? 1 : -1;
+  a.pos.set(x * s, AUTO_H.y, z * s); a.vel.set(0, 0, 0); a.dreh.set(0, 0, 0);
+  a.yaw = Math.atan2(-a.pos.x, -a.pos.z); a.q.setFromEuler(new THREE.Euler(0, a.yaw, 0));
+  a.boden = true; a.saltoT = 0; a.doppelDa = false; a.sprungDa = true; a.boost = 33; a.kaputt = 0; a.modell.g.visible = true;
+}
+const vorne = a => new THREE.Vector3(0, 0, 1).applyQuaternion(a.q);
+const oben = a => new THREE.Vector3(0, 1, 0).applyQuaternion(a.q);
+const tempo = a => a.vel.length();
+
+// =====================================================================
+//  EINGABE: Tastatur + Gamepad
+// =====================================================================
+const tasten = {}, neu = {};
+let ballKamera = true;
+addEventListener('keydown', e => {
+  if (!tasten[e.code]) neu[e.code] = true;
+  tasten[e.code] = true;
+  if (['Space', 'ShiftLeft', 'ShiftRight', 'ArrowUp', 'ArrowDown'].includes(e.code) && spiel.zustand === 'spiel') e.preventDefault();
+  audioStart();
+});
+addEventListener('keyup', e => { tasten[e.code] = false; });
+addEventListener('mousedown', () => audioStart());
+let padAlt = {};
+function spielerEingabe(a) {
+  const e = a.ein;
+  let gas = (tasten.KeyW || tasten.ArrowUp ? 1 : 0) - (tasten.KeyS || tasten.ArrowDown ? 1 : 0);
+  let lenk = (tasten.KeyD || tasten.ArrowRight ? 1 : 0) - (tasten.KeyA || tasten.ArrowLeft ? 1 : 0);
+  let sprung = !!tasten.Space, boost = !!(tasten.ShiftLeft || tasten.ShiftRight), drift = !!(tasten.KeyX || tasten.ControlLeft);
+  let roll = (tasten.KeyE ? 1 : 0) - (tasten.KeyQ ? 1 : 0), nick = gas;
+  if (neu.KeyC) ballKamera = !ballKamera;
+  // 🎮 Gamepad
+  const pads = navigator.getGamepads ? navigator.getGamepads() : [];
+  const p = pads && [...pads].find(x => x);
+  if (p) {
+    const ax = x => Math.abs(x) > 0.15 ? x : 0, kn = i => p.buttons[i] && (p.buttons[i].pressed || p.buttons[i].value > 0.3);
+    const pg = (p.buttons[7] ? p.buttons[7].value : 0) - (p.buttons[6] ? p.buttons[6].value : 0);
+    if (Math.abs(pg) > 0.05) gas = pg;
+    if (ax(p.axes[0])) lenk = ax(p.axes[0]);
+    if (ax(p.axes[1])) nick = -ax(p.axes[1]); else if (!tasten.KeyW && !tasten.KeyS) nick = 0;
+    if (kn(0)) sprung = true; if (kn(1)) boost = true;
+    if (kn(2)) { drift = true; if (!a.boden) { roll = lenk; } }
+    if (kn(3) && !padAlt[3]) ballKamera = !ballKamera;
+    if (kn(9) && !padAlt[9]) pausieren();
+    padAlt = { 3: kn(3), 9: kn(9) };
+  }
+  Object.assign(e, { gas, lenk, sprung, boost, drift, nick, gier: drift && !a.boden && p ? 0 : lenk, roll });
+}
+
+// =====================================================================
+//  PHYSIK: AUTOS
+// =====================================================================
+const tmpV = new THREE.Vector3(), tmpQ = new THREE.Quaternion(), achse = new THREE.Vector3();
+function drehLokal(q, wx, wy, wz, dt) {
+  const w = Math.hypot(wx, wy, wz); if (w < 1e-6) return;
+  tmpQ.setFromAxisAngle(achse.set(wx / w, wy / w, wz / w), w * dt); q.multiply(tmpQ); q.normalize();
+}
+function autoUpdate(a, dt, eingefroren) {
+  const e = a.ein;
+  a.trefferCd -= dt;
+  if (a.kaputt > 0) {   // explodiert – wartet auf Neustart
+    a.kaputt -= dt;
+    if (a.kaputt <= 0) {
+      const s = a.team === 'blau' ? -1 : 1;
+      a.pos.set(rnd(-10, 10), AUTO_H.y, s * (LANG - 8)); a.vel.set(0, 0, 0); a.yaw = s < 0 ? 0 : Math.PI;
+      a.q.setFromEuler(new THREE.Euler(0, a.yaw, 0)); a.boden = true; a.boost = 33; a.modell.g.visible = true;
+    }
+    return;
+  }
+  if (eingefroren) { a.vel.set(0, 0, 0); return; }
+  const sprungKante = e.sprung && !a.sprungAlt; a.sprungAlt = e.sprung;
+  const f = vorne(a);
+  // Boost
+  const boostet = e.boost && a.boost > 0;
+  if (boostet) { a.boost = Math.max(0, a.boost - BOOST_VERBRAUCH * dt); }
+  a.boostet = boostet;
+  if (a.boden) {
+    // ---- Fahren ----
+    const fl = new THREE.Vector3(Math.sin(a.yaw), 0, Math.cos(a.yaw)), rechts = new THREE.Vector3(-Math.cos(a.yaw), 0, Math.sin(a.yaw));
+    let vf = a.vel.dot(fl), vs = a.vel.dot(rechts);
+    if (boostet) vf = Math.min(BOOST_V, vf + BOOST_ACC * dt);
+    if (e.gas > 0.05) { if (vf < 0) vf = Math.min(0, vf + BREMS * dt); else if (vf < MAX_V) vf = Math.min(MAX_V, vf + ACC * e.gas * dt); }
+    else if (e.gas < -0.05) { if (vf > 0) vf = Math.max(0, vf - BREMS * dt); else vf = Math.max(-RUECK_V, vf + ACC * e.gas * dt); }
+    else if (!boostet) vf -= Math.sign(vf) * Math.min(Math.abs(vf), ROLL_BREMS * dt);
+    if (vf > MAX_V && !boostet) vf = Math.max(MAX_V, vf - 8 * dt);
+    vs *= Math.exp(-dt * (e.drift ? 1.6 : 11));
+    const dreh = (e.drift ? 1.5 : 1) * (3.0 - 1.5 * Math.min(1, Math.abs(vf) / BOOST_V)) * Math.min(1, Math.abs(vf) / 4);
+    a.yaw -= e.lenk * dreh * Math.sign(vf || 1) * dt;
+    const nf = new THREE.Vector3(Math.sin(a.yaw), 0, Math.cos(a.yaw)), nr = new THREE.Vector3(-Math.cos(a.yaw), 0, Math.sin(a.yaw));
+    a.vel.copy(nf.multiplyScalar(vf)).addScaledVector(nr, vs);
+    a.q.setFromEuler(new THREE.Euler(0, a.yaw, 0));
+    a.lenkAnz += (e.lenk - a.lenkAnz) * Math.min(1, dt * 10);
+    if (sprungKante) {
+      a.vel.y = SPRUNG; a.boden = false; a.sprungT = 0; a.doppelDa = true;
+      SFX.sprung(lautVon(a.pos));
+    }
+  } else {
+    // ---- In der Luft ----
+    a.sprungT += dt;
+    a.vel.y -= G * dt;
+    if (boostet) a.vel.addScaledVector(f, BOOST_ACC * dt);
+    if (a.saltoT > 0) {
+      a.saltoT -= dt;
+      drehLokal(a.q, a.dreh.x, a.dreh.y, a.dreh.z, dt);
+      if (a.saltoT <= 0) a.dreh.set(0, 0, 0);
+    } else {
+      // Luftsteuerung: W/S nicken, A/D drehen, Q/E rollen
+      const ziel = new THREE.Vector3(e.nick * 5.5, -e.gier * 4.5, e.roll * 5.5);
+      a.dreh.lerp(ziel, Math.min(1, dt * 6));
+      drehLokal(a.q, a.dreh.x, a.dreh.y, a.dreh.z, dt);
+      if (sprungKante && a.doppelDa && a.sprungT < 1.6) {
+        a.doppelDa = false;
+        const richt = Math.hypot(e.gas, e.lenk);
+        if (richt > 0.3) {
+          // 🤸 Salto in die gedrückte Richtung
+          const fl = new THREE.Vector3(f.x, 0, f.z).normalize(), r = new THREE.Vector3(-fl.z, 0, fl.x);
+          const dir = fl.clone().multiplyScalar(e.gas).addScaledVector(r, e.lenk).normalize();
+          a.vel.x += dir.x * SALTO; a.vel.z += dir.z * SALTO; a.vel.y *= 0.3;
+          const w = Math.PI * 2 / SALTO_ZEIT;
+          a.dreh.set(e.gas / richt * w, 0, e.lenk / richt * w);
+          a.saltoT = SALTO_ZEIT;
+          SFX.salto(lautVon(a.pos));
+        } else { a.vel.y = Math.max(a.vel.y, 0) + DOPPEL; SFX.sprung(lautVon(a.pos)); }
+      }
+    }
+  }
+  const v = a.vel.length(); if (v > BOOST_V) a.vel.multiplyScalar(BOOST_V / v);
+  a.pos.addScaledVector(a.vel, dt);
+  autoWaende(a);
+}
+// Arena-Grenzen für Autos (als Kugel mit r=1.5)
+function autoWaende(a) {
+  const r = 1.5, p = a.pos, v = a.vel;
+  const imTor = Math.abs(p.x) < TOR_B - r && p.y < TOR_H - 0.8;
+  if (Math.abs(p.z) > LANG - r && !imTor) { p.z = Math.sign(p.z) * (LANG - r); if (v.z * Math.sign(p.z) > 0) v.z *= -0.25; }
+  if (Math.abs(p.z) > LANG + TOR_T - r) { p.z = Math.sign(p.z) * (LANG + TOR_T - r); v.z *= -0.25; }
+  if (Math.abs(p.z) > LANG) { if (Math.abs(p.x) > TOR_B - r) { p.x = Math.sign(p.x) * (TOR_B - r); v.x *= -0.25; } if (p.y > TOR_H - 0.8) { p.y = TOR_H - 0.8; v.y = Math.min(0, v.y); } }
+  if (Math.abs(p.x) > BREIT - r) { p.x = Math.sign(p.x) * (BREIT - r); if (v.x * Math.sign(p.x) > 0) v.x *= -0.25; }
+  if (Math.abs(p.z) < LANG) {
+    const s = Math.abs(p.x) + Math.abs(p.z), grenze = ECKE - r * Math.SQRT2;
+    if (s > grenze) {
+      const nx = Math.sign(p.x) / Math.SQRT2, nz = Math.sign(p.z) / Math.SQRT2, zuviel = (s - grenze) / Math.SQRT2;
+      p.x -= nx * zuviel; p.z -= nz * zuviel;
+      const vn = v.x * nx + v.z * nz; if (vn > 0) { v.x -= nx * vn * 1.25; v.z -= nz * vn * 1.25; }
+    }
+  }
+  if (p.y > HOCH - 1) { p.y = HOCH - 1; v.y = Math.min(0, v.y); }
+  if (p.y <= AUTO_H.y) {
+    p.y = AUTO_H.y;
+    if (!a.boden) {   // Landung: wieder gerade auf die Räder
+      const f = vorne(a);
+      if (Math.abs(f.x) + Math.abs(f.z) > 0.15) a.yaw = Math.atan2(f.x, f.z);
+      else if (Math.hypot(v.x, v.z) > 1) a.yaw = Math.atan2(v.x, v.z);
+      a.q.setFromEuler(new THREE.Euler(0, a.yaw, 0));
+      a.dreh.set(0, 0, 0); a.saltoT = 0; a.boden = true;
+      if (v.y < -8) SFX.rumms(lautVon(p) * 0.6);
+    }
+    v.y = Math.max(0, v.y);
+  }
+}
+
+// =====================================================================
+//  PHYSIK: BALL
+// =====================================================================
+function ballUpdate(dt) {
+  const b = ball, p = b.pos, v = b.vel;
+  v.y -= G * dt;
+  v.multiplyScalar(1 - 0.03 * dt);
+  const sp = v.length(); if (sp > BALL_MAX) v.multiplyScalar(BALL_MAX / sp);
+  p.addScaledVector(v, dt);
+  const r = BALL_R;
+  let prall = 0;
+  if (p.y < r) { p.y = r; if (v.y < 0) { prall = Math.max(prall, -v.y); v.y = -v.y * BALL_PRALL; if (v.y < 1.2) v.y = 0; } v.x *= 1 - 0.35 * dt; v.z *= 1 - 0.35 * dt; }
+  if (p.y > HOCH - r) { p.y = HOCH - r; if (v.y > 0) { prall = Math.max(prall, v.y); v.y = -v.y * BALL_PRALL; } }
+  if (Math.abs(p.x) > BREIT - r) { p.x = Math.sign(p.x) * (BREIT - r); if (v.x * Math.sign(p.x) > 0) { prall = Math.max(prall, Math.abs(v.x)); v.x = -v.x * BALL_PRALL; } }
+  const imTorLoch = Math.abs(p.x) < TOR_B - r * 0.6 && p.y < TOR_H - r * 0.6;
+  if (Math.abs(p.z) > LANG - r && Math.abs(p.z) < LANG + r && !imTorLoch) {
+    // gegen die Stirnwand oder den Pfosten
+    if (Math.abs(p.z) < LANG + 0.3 || Math.abs(p.x) > TOR_B + r) { p.z = Math.sign(p.z) * (LANG - r); if (v.z * Math.sign(p.z) > 0) { prall = Math.max(prall, Math.abs(v.z)); v.z = -v.z * BALL_PRALL; } }
+  }
+  if (Math.abs(p.z) > LANG) {   // im Tor drin
+    if (Math.abs(p.x) > TOR_B - r) { p.x = Math.sign(p.x) * (TOR_B - r); v.x = -v.x * 0.5; }
+    if (p.y > TOR_H - r) { p.y = TOR_H - r; v.y = -Math.abs(v.y) * 0.5; }
+    if (Math.abs(p.z) > LANG + TOR_T - r) { p.z = Math.sign(p.z) * (LANG + TOR_T - r); v.z = -v.z * 0.3; }
+  } else {
+    const s = Math.abs(p.x) + Math.abs(p.z), grenze = ECKE - r * Math.SQRT2;
+    if (s > grenze) {
+      const nx = Math.sign(p.x) / Math.SQRT2, nz = Math.sign(p.z) / Math.SQRT2, zuviel = (s - grenze) / Math.SQRT2;
+      p.x -= nx * zuviel; p.z -= nz * zuviel;
+      const vn = v.x * nx + v.z * nz; if (vn > 0) { prall = Math.max(prall, vn); v.x -= nx * vn * (1 + BALL_PRALL); v.z -= nz * vn * (1 + BALL_PRALL); }
+    }
+  }
+  if (prall > 6) SFX.rumms(lautVon(p) * Math.min(1, prall / 30));
+}
+// Auto gegen Ball: Ball als Kugel, Auto als gedrehte Kiste
+const invQ = new THREE.Quaternion();
+function autoBall(a) {
+  if (a.kaputt > 0 || !ball.sichtbar) return;
+  if (a.pos.distanceTo(ball.pos) > BALL_R + 3) return;
+  invQ.copy(a.q).invert();
+  const lokal = ball.pos.clone().sub(a.pos).applyQuaternion(invQ);
+  const nah = new THREE.Vector3(clamp(lokal.x, -AUTO_H.x, AUTO_H.x), clamp(lokal.y, -AUTO_H.y, AUTO_H.y), clamp(lokal.z, -AUTO_H.z, AUTO_H.z));
+  const d = lokal.clone().sub(nah), dist = d.length();
+  if (dist >= BALL_R) return;
+  const n = (dist > 1e-4 ? d.divideScalar(dist) : new THREE.Vector3(0, 1, 0)).applyQuaternion(a.q);
+  ball.pos.addScaledVector(n, BALL_R - dist + 0.01);
+  const vrel = ball.vel.clone().sub(a.vel), vn = vrel.dot(n);
+  if (vn < 0 && a.trefferCd <= 0) {
+    ball.vel.addScaledVector(n, -vn * 1.55);
+    const schub = Math.max(0, a.vel.dot(n));
+    const richtung = n.clone().lerp(vorne(a), 0.3).normalize();
+    ball.vel.addScaledVector(richtung, 3 + schub * 0.45 + (a.saltoT > 0 ? 6 : 0));
+    a.vel.addScaledVector(n, -schub * 0.15);
+    a.trefferCd = 0.08;
+    if (ball.letzter !== a) { ball.vorletzter = ball.letzter; ball.letzter = a; }
+    a.stat.ballkontakte++;
+    const zielTor = new THREE.Vector3(0, 0, a.team === 'blau' ? LANG : -LANG);
+    if (ball.vel.length() > 25 && ball.vel.clone().normalize().dot(zielTor.clone().sub(ball.pos).normalize()) > 0.85) a.stat.schuesse++;
+    SFX.schuss(-vn + schub, lautVon(ball.pos));
+    funken(ball.pos.clone().addScaledVector(n, -BALL_R), 0xffffff, Math.min(14, 3 + Math.floor(-vn / 4)));
+  } else if (vn < 0) ball.vel.addScaledVector(n, -vn);
+}
+// Auto gegen Auto: anrempeln – oder mit Überschall EXPLODIEREN lassen 💥
+function autoAuto(a, b) {
+  if (a.kaputt > 0 || b.kaputt > 0) return;
+  const d = b.pos.clone().sub(a.pos), l = d.length();
+  if (l > 3 || l < 1e-4) return;
+  const n = d.divideScalar(l);
+  for (const [t, o, s] of [[a, b, 1], [b, a, -1]]) {
+    if (t.team !== o.team && tempo(t) > SUPER_V && vorne(t).dot(n.clone().multiplyScalar(s)) > 0.6) { zerstoeren(o, t); return; }
+  }
+  const zuviel = 3 - l;
+  a.pos.addScaledVector(n, -zuviel / 2); b.pos.addScaledVector(n, zuviel / 2);
+  const vn = b.vel.clone().sub(a.vel).dot(n);
+  if (vn < 0) { a.vel.addScaledVector(n, vn * 0.7); b.vel.addScaledVector(n, -vn * 0.7); if (-vn > 8) SFX.rumms(lautVon(a.pos)); }
+}
+function zerstoeren(opfer, taeter) {
+  opfer.kaputt = 3; opfer.modell.g.visible = false; opfer.modell.flamme.visible = false;
+  explosion(opfer.pos.clone(), TEAMFARBE[opfer.team], 40);
+  SFX.bumm(lautVon(opfer.pos));
+  ticker(`💥 ${taeter.name} ➜ ${opfer.name}`, taeter.team);
+  if (opfer === ich) { meldung('💥 KAPUTT!', '#ff5a4a', 1.5); untermeldung('Gleich bist du wieder da …', 2.5); }
+}
+
+// =====================================================================
+//  EFFEKTE
+// =====================================================================
+const funkGeo = new THREE.BoxGeometry(0.25, 0.25, 0.25);
+function effekt(obj, life, upd) { scene.add(obj); spiel.effekte.push({ obj, t: 0, life, upd }); }
+function funken(pos, farbe, n, kraft = 10) {
+  for (let i = 0; i < n; i++) {
+    const m = new THREE.Mesh(funkGeo, new THREE.MeshBasicMaterial({ color: farbe, transparent: true }));
+    m.position.copy(pos);
+    const v = new THREE.Vector3(rnd(-1, 1), rnd(0, 1.2), rnd(-1, 1)).normalize().multiplyScalar(rnd(0.4, 1) * kraft);
+    effekt(m, rnd(0.4, 0.9), (e, k, dt) => { m.position.addScaledVector(v, dt); v.y -= 20 * dt; m.rotation.x += dt * 8; m.material.opacity = 1 - k; });
+  }
+}
+function explosion(pos, farbe, n) {
+  funken(pos, farbe, n, 22); funken(pos, 0xffffff, n / 2, 16);
+  const k = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 14), new THREE.MeshBasicMaterial({ color: farbe, transparent: true }));
+  k.position.copy(pos);
+  effekt(k, 0.6, (e, t) => { k.scale.setScalar(1 + t * 9); k.material.opacity = 0.8 * (1 - t); });
+}
+function effekteUpdate(dt) {
+  for (const e of spiel.effekte) { e.t += dt; e.upd(e, Math.min(1, e.t / e.life), dt); if (e.t >= e.life) { scene.remove(e.obj); if (e.obj.material) e.obj.material.dispose(); } }
+  spiel.effekte = spiel.effekte.filter(e => e.t < e.life);
+}
+// Boost-Spur hinter schnellen Autos
+function spurUpdate(a, dt) {
+  if (a.kaputt > 0 || !(a.boostet || tempo(a) > SUPER_V)) return;
+  a.spurT = (a.spurT || 0) - dt;
+  if (a.spurT > 0) return;
+  a.spurT = 0.03;
+  const p = a.pos.clone().addScaledVector(vorne(a), -2.4);
+  const m = new THREE.Mesh(funkGeo, new THREE.MeshBasicMaterial({ color: tempo(a) > SUPER_V ? 0xffffff : TEAMFARBE[a.team], transparent: true }));
+  m.position.copy(p); m.scale.setScalar(tempo(a) > SUPER_V ? 2 : 1.4);
+  effekt(m, 0.45, (e, k) => { m.material.opacity = 0.7 * (1 - k); m.scale.multiplyScalar(0.97); });
+}
+
+// =====================================================================
+//  BOTS
+// =====================================================================
+function ballVorhersage(t) {   // Wo ist der Ball in t Sekunden? (einfach gerechnet, mit Bodensprüngen)
+  const p = ball.pos.clone(), v = ball.vel.clone(), dt = 0.05;
+  for (let s = 0; s < t; s += dt) {
+    v.y -= G * dt; p.addScaledVector(v, dt);
+    if (p.y < BALL_R) { p.y = BALL_R; v.y = -v.y * BALL_PRALL; }
+    if (Math.abs(p.x) > BREIT - BALL_R) { p.x = Math.sign(p.x) * (BREIT - BALL_R); v.x *= -BALL_PRALL; }
+    if (Math.abs(p.z) > LANG - BALL_R && Math.abs(p.x) > TOR_B) { p.z = Math.sign(p.z) * (LANG - BALL_R); v.z *= -BALL_PRALL; }
+  }
+  return p;
+}
+function fahreZu(a, ziel, S, eilig = true, stopp = false) {
+  const e = a.ein, dx = ziel.x - a.pos.x, dz = ziel.z - a.pos.z, dist = Math.hypot(dx, dz);
+  const wunsch = Math.atan2(dx, dz), diff = winkelDiff(wunsch, a.yaw);
+  e.lenk = clamp(-diff * 3, -1, 1);
+  e.gas = stopp && dist < 4 ? 0 : 1;
+  if (stopp && dist < 10) e.gas = dist / 10;
+  e.drift = Math.abs(diff) > 1.3 && tempo(a) > 10;
+  e.boost = S.boost && eilig && Math.abs(diff) < 0.25 && dist > 18 && a.boost > 10 && tempo(a) < BOOST_V * S.tempo;
+  if (tempo(a) > MAX_V * S.tempo && !e.boost) e.gas = 0;
+  return { dist, diff };
+}
+function rollenVerteilen(team) {
+  const autos = spiel.autos.filter(a => a.team === team && !a.mensch && a.kaputt <= 0);
+  const alle = spiel.autos.filter(a => a.team === team && a.kaputt <= 0);
+  const eigenesTor = new THREE.Vector3(0, 0, team === 'blau' ? -LANG : LANG);
+  const zeit = a => a.pos.distanceTo(ball.pos) / Math.max(10, tempo(a) + 5) + (a.mensch ? 0.3 : 0);
+  const sortiert = [...alle].sort((x, y) => zeit(x) - zeit(y));
+  const naechster = sortiert[0];
+  for (const a of autos) a.bot.rolle = 'hilfe';
+  if (naechster && !naechster.mensch) naechster.bot.rolle = 'angriff';
+  if (alle.length >= 2) {
+    const torwart = [...autos].filter(a => a.bot.rolle !== 'angriff').sort((x, y) => x.pos.distanceTo(eigenesTor) - y.pos.distanceTo(eigenesTor))[0];
+    if (torwart) torwart.bot.rolle = 'tor';
+  }
+  if (alle.length === 1 && autos[0]) autos[0].bot.rolle = 'angriff';
+}
+function botDenken(a, dt) {
+  const S = SKILL[spiel.skill], e = a.ein, B = a.bot;
+  Object.assign(e, { gas: 0, lenk: 0, sprung: false, boost: false, drift: false, nick: 0, gier: 0, roll: 0 });
+  if (a.kaputt > 0) return;
+  const s = a.team === 'blau' ? 1 : -1;
+  const gegnerTor = new THREE.Vector3(0, 2, s * (LANG + 2)), eigenesTor = new THREE.Vector3(0, 0, -s * LANG);
+  B.denkT -= dt;
+  if (B.denkT <= 0 || !B.ballZiel) {
+    B.denkT = S.denken;
+    const t = clamp(a.pos.distanceTo(ball.pos) / Math.max(15, tempo(a) + 8), 0, 2);
+    B.ballZiel = ballVorhersage(t);
+    B.fehler = new THREE.Vector3(rnd(-1, 1), 0, rnd(-1, 1)).multiplyScalar(S.fehler);
+  }
+  const bz = B.ballZiel.clone().add(B.fehler);
+  // In der Luft: Nase zum Ball und evtl. boosten (Profi-Bots fliegen!)
+  if (!a.boden) {
+    const f = vorne(a), zu = ball.pos.clone().sub(a.pos).normalize();
+    const lokal = zu.clone().applyQuaternion(invQ.copy(a.q).invert());
+    e.nick = clamp(-lokal.y * 3, -1, 1); e.gier = clamp(-lokal.x * 3, -1, 1);
+    e.boost = B.fliegt && a.boost > 0 && f.dot(zu) > 0.8;
+    if (B.saltoBereit && a.pos.distanceTo(ball.pos) < 4.5 && a.sprungT > 0.12 && a.sprungT < 1) { e.sprung = true; e.gas = 1; B.saltoBereit = false; }
+    if (a.sprungT > 0.2 && a.sprungT < 0.3 && B.doppelSprung) e.sprung = true;
+    return;
+  }
+  B.fliegt = false; B.doppelSprung = false;
+  const zumTor = gegnerTor.clone().sub(bz).setY(0).normalize();
+  if (B.rolle === 'angriff') {
+    // Hinter den Ball fahren und ihn Richtung Tor schieben
+    const hinter = bz.clone().addScaledVector(zumTor, -2.8);
+    const vorDemBall = a.pos.clone().sub(bz).setY(0).dot(zumTor) > 1;
+    let ziel = hinter;
+    if (vorDemBall) {   // falsche Seite: außen herum fahren
+      const seite = Math.sign((a.pos.x - bz.x) || 1);
+      ziel = bz.clone().addScaledVector(zumTor, -9); ziel.x += seite * 7;
+    }
+    const { dist, diff } = fahreZu(a, ziel, S, true);
+    const ballDist = Math.hypot(ball.pos.x - a.pos.x, ball.pos.z - a.pos.z);
+    if (!vorDemBall && ballDist < 14) e.boost = e.boost || (S.boost && Math.abs(diff) < 0.2 && a.boost > 0);
+    // springen, wenn der Ball hoch ist
+    if (ballDist < 6 && ball.pos.y > 3.2 && ball.pos.y < 8 && Math.abs(diff) < 0.6) { e.sprung = true; B.doppelSprung = ball.pos.y > 5.5; B.saltoBereit = S.salto && ball.pos.y < 5.5; }
+    // Salto in den Ball
+    else if (S.salto && ballDist < 7 && ball.pos.y < 3 && Math.abs(diff) < 0.25 && tempo(a) > 14 && !vorDemBall) { e.sprung = true; B.saltoBereit = true; }
+    // Profi: Flugkopfball!
+    else if (S.luft && ball.pos.y > 9 && ballDist < 16 && a.boost > 35 && Math.abs(diff) < 0.4 && ball.vel.y < 4) { e.sprung = true; B.fliegt = true; B.doppelSprung = true; }
+  } else if (B.rolle === 'tor') {
+    // Zwischen Ball und eigenem Tor bleiben
+    const ziel = eigenesTor.clone().lerp(bz, 0.18); ziel.x = clamp(ziel.x, -TOR_B, TOR_B); ziel.z = -s * (LANG - 6);
+    const gefahr = ball.pos.distanceTo(eigenesTor) < 28;
+    if (gefahr) { const hinter = bz.clone().addScaledVector(zumTor, -2.5); fahreZu(a, hinter, S, true); }
+    else {
+      const { dist } = fahreZu(a, ziel, S, false, true);
+      if (dist < 4) { const zuBall = Math.atan2(ball.pos.x - a.pos.x, ball.pos.z - a.pos.z); e.lenk = clamp(-winkelDiff(zuBall, a.yaw) * 2, -1, 1); e.gas = Math.abs(winkelDiff(zuBall, a.yaw)) > 0.4 ? 0.3 : 0; }
+    }
+    if (gefahr && ball.pos.y > 3 && a.pos.distanceTo(ball.pos) < 7) e.sprung = true;
+  } else {
+    // Helfer: etwas hinter dem Ball warten, Boost sammeln
+    let ziel = bz.clone().addScaledVector(zumTor, -22); ziel.x *= 0.6;
+    ziel.z = clamp(ziel.z, -LANG + 8, LANG - 8);
+    if (a.boost < 40) {
+      const pad = POLSTER.filter(P => P.gross && P.weg <= 0).sort((x, y) => Math.hypot(x.x - a.pos.x, x.z - a.pos.z) - Math.hypot(y.x - a.pos.x, y.z - a.pos.z))[0];
+      if (pad && Math.hypot(pad.x - a.pos.x, pad.z - a.pos.z) < 30) ziel = new THREE.Vector3(pad.x, 0, pad.z);
+    }
+    fahreZu(a, ziel, S, false, true);
+  }
+}
+
+// =====================================================================
+//  SPIELABLAUF
+// =====================================================================
+let meldungT = 0, untermeldungT = 0;
+function meldung(text, farbe = '#fff', dauer = 1.2) { const m = $('meldung'); m.textContent = text; m.style.color = farbe; m.style.opacity = 1; meldungT = dauer; }
+function untermeldung(text, dauer = 2) { $('untermeldung').textContent = text; untermeldungT = dauer; }
+function ticker(text, team) {
+  const el = document.createElement('div'); el.className = 'tick'; el.style.color = TEAMCSS[team] || '#fff'; el.textContent = text;
+  $('ticker').prepend(el); setTimeout(() => el.remove(), 5000);
+}
+function neuesSpiel() {
+  for (const a of spiel.autos) scene.remove(a.modell.g);
+  for (const e of spiel.effekte) scene.remove(e.obj);
+  Object.assign(spiel, { autos: [], effekte: [], tore: { blau: 0, orange: 0 }, verlaengerung: false, pause: false, zeitlupe: 1, kickoffNr: 0 });
+  spiel.groesse = +$('wahlModus').value; spiel.zeit = +$('wahlZeit').value; spiel.skill = +$('wahlBots').value;
+  const namen = [...BOT_NAMEN].sort(() => Math.random() - 0.5);
+  const typen = Object.keys(AUTO_TYPEN);
+  ich = neuesAuto('blau', $('wahlAuto').value, 'Du', true);
+  for (let i = 1; i < spiel.groesse; i++) neuesAuto('blau', typen[i % 3], namen.pop(), false);
+  for (let i = 0; i < spiel.groesse; i++) neuesAuto('orange', typen[(i + 1) % 3], namen.pop(), false);
+  for (const P of POLSTER) P.weg = 0;
+  spiel.zustand = 'spiel';
+  $('titel').classList.add('versteckt'); $('ende').classList.add('versteckt'); $('hud').classList.remove('versteckt');
+  $('ticker').innerHTML = '';
+  anstoss();
+}
+function anstoss() {
+  ['blau', 'orange'].forEach(t => spiel.autos.filter(a => a.team === t).forEach((a, i) => aufstellen(a, i)));
+  ball.pos.set(0, BALL_R, 0); ball.vel.set(0, 0, 0); ball.letzter = ball.vorletzter = null; ball.sichtbar = true; ball.mesh.visible = true;
+  spiel.phase = 'anstoss'; spiel.phaseT = 3; spiel.zeitlupe = 1; spiel.kickoffNr++;
+  rollenVerteilen('blau'); rollenVerteilen('orange');
+  meldung('3', '#fff', 1);
+  SFX.piep();
+}
+function torGefallen(team) {
+  const schuetze = ball.letzter && ball.letzter.team === team ? ball.letzter : (ball.vorletzter && ball.vorletzter.team === team ? ball.vorletzter : null);
+  spiel.tore[team]++;
+  if (schuetze) schuetze.stat.tore++;
+  explosion(ball.pos.clone(), TEAMFARBE[team], 70);
+  for (const a of spiel.autos) {   // Druckwelle schubst die Autos weg
+    const d = a.pos.clone().sub(ball.pos); const l = d.length();
+    if (l < 25 && a.kaputt <= 0) { a.vel.addScaledVector(d.normalize(), (25 - l) * 1.4); a.vel.y += (25 - l) * 0.5; a.boden = false; }
+  }
+  ball.sichtbar = false; ball.mesh.visible = false;
+  spiel.phase = 'tor'; spiel.phaseT = 3.2; spiel.zeitlupe = 0.35;
+  SFX.tor(); jubel = 1;
+  const wir = team === ich.team;
+  meldung(wir ? '⚽ TOR! ⚽' : '😱 GEGENTOR!', TEAMCSS[team], 2.5);
+  untermeldung(schuetze ? `${schuetze === ich ? 'DU' : schuetze.name} hat getroffen!` : `Tor für ${TEAMNAME[team]}!`, 3);
+  ticker(`⚽ ${schuetze ? schuetze.name : TEAMNAME[team]} – ${spiel.tore.blau}:${spiel.tore.orange}`, team);
+}
+function spielEnde() {
+  spiel.zustand = 'ende'; spiel.phase = 'ende';
+  const b = spiel.tore.blau, o = spiel.tore.orange, sieg = b > o;
+  $('endeText').textContent = sieg ? '🏆 GEWONNEN! 🏆' : '💥 VERLOREN';
+  $('endeText').style.color = sieg ? '#ffd23f' : '#ff7a6a';
+  const zeile = a => `<span style="color:${TEAMCSS[a.team]}">${a.name}</span>: ⚽ ${a.stat.tore} · 🎯 ${a.stat.schuesse} Schüsse · 👟 ${a.stat.ballkontakte} Ballkontakte`;
+  const bester = [...spiel.autos].sort((x, y) => (y.stat.tore * 100 + y.stat.schuesse * 20 + y.stat.ballkontakte) - (x.stat.tore * 100 + x.stat.schuesse * 20 + x.stat.ballkontakte))[0];
+  $('endeStats').innerHTML = `<span style="color:${TEAMCSS.blau}">Blau ${b}</span> : <span style="color:${TEAMCSS.orange}">${o} Orange</span><br><br>${spiel.autos.map(zeile).join('<br>')}<br><br>⭐ Bester Spieler: <b>${bester.name}</b>`;
+  $('ende').classList.remove('versteckt'); $('hud').classList.add('versteckt');
+  if (sieg) { jubel = 1; for (let i = 0; i < 6; i++) setTimeout(() => explosion(new THREE.Vector3(rnd(-30, 30), rnd(10, 20), rnd(-40, 40)), [0xffd23f, 0x2f8fff, 0xff8a1f][i % 3], 30), i * 300); }
+  const st = statistikLaden(); st.spiele++; if (sieg) st.siege++; st.tore += ich.stat.tore; statistikSpeichern(st);
+  SFX.pfiff();
+}
+function statistikLaden() { try { return Object.assign({ spiele: 0, siege: 0, tore: 0 }, JSON.parse(localStorage.getItem('turbotor-statistik') || '{}')); } catch (e) { return { spiele: 0, siege: 0, tore: 0 }; } }
+function statistikSpeichern(s) { try { localStorage.setItem('turbotor-statistik', JSON.stringify(s)); } catch (e) { /* egal */ } }
+function statistikZeigen() { const s = statistikLaden(); $('statistik').textContent = s.spiele ? `🏆 ${s.siege} Siege aus ${s.spiele} Spielen · ⚽ ${s.tore} eigene Tore` : ''; }
+
+function phaseUpdate(dt) {
+  if (spiel.phase === 'anstoss') {
+    const vorher = Math.ceil(spiel.phaseT);
+    spiel.phaseT -= dt;
+    if (spiel.phaseT <= 0) { spiel.phase = 'spiel'; meldung('LOS!', '#ffd23f', 0.8); SFX.los(); }
+    else if (Math.ceil(spiel.phaseT) !== vorher) { meldung(String(Math.ceil(spiel.phaseT)), '#fff', 1); SFX.piep(); }
+  } else if (spiel.phase === 'spiel') {
+    if (!spiel.verlaengerung) {
+      spiel.zeit -= dt;
+      if (spiel.zeit <= 0) {
+        spiel.zeit = 0;
+        if (spiel.tore.blau === spiel.tore.orange) { spiel.verlaengerung = true; meldung('⏱ VERLÄNGERUNG!', '#ffd23f', 2); untermeldung('Das nächste Tor gewinnt!', 3); SFX.pfiff(); }
+        else { spielEnde(); return; }
+      }
+    } else spiel.zeit += dt;
+    // Tor?
+    if (Math.abs(ball.pos.z) > LANG + BALL_R) torGefallen(ball.pos.z > 0 ? 'blau' : 'orange');
+  } else if (spiel.phase === 'tor') {
+    spiel.phaseT -= dt / Math.max(0.01, spiel.zeitlupe);
+    spiel.zeitlupe = Math.min(1, spiel.zeitlupe + dt * 0.6);
+    if (spiel.phaseT <= 0) { if (spiel.verlaengerung || (spiel.zeit <= 0)) spielEnde(); else anstoss(); }
+  }
+}
+function polsterUpdate(dt) {
+  for (const P of POLSTER) {
+    if (P.weg > 0) { P.weg -= dt; P.kugel.visible = P.weg <= 0; continue; }
+    P.kugel.rotation.y += dt * 2; if (P.gross) P.kugel.position.y = 1.6 + Math.sin(performance.now() / 300 + P.x) * 0.2;
+    for (const a of spiel.autos) {
+      if (a.kaputt > 0 || a.boost >= 100 || a.pos.y > 3) continue;
+      if (Math.hypot(a.pos.x - P.x, a.pos.z - P.z) < (P.gross ? 2.6 : 1.8)) {
+        a.boost = Math.min(100, a.boost + (P.gross ? 100 : 12)); P.weg = P.gross ? 10 : 4; P.kugel.visible = false;
+        if (a === ich) P.gross ? SFX.grosseKugel() : SFX.kugel();
+        break;
+      }
+    }
+  }
+}
+
+// =====================================================================
+//  ANZEIGE, KAMERA, MODELLE
+// =====================================================================
+function modelleUpdate(dt) {
+  for (const a of spiel.autos) {
+    const m = a.modell; if (a.kaputt > 0) continue;
+    m.g.position.copy(a.pos); m.g.quaternion.copy(a.q);
+    const vf = a.vel.dot(vorne(a));
+    for (const r of m.raeder) { r.dreh.rotation.x += vf * dt / r.r; if (r.vorne) r.halter.rotation.y = -a.lenkAnz * 0.45; }
+    m.flamme.visible = !!a.boostet;
+    if (a.boostet) m.flamme.scale.set(1, 1, 0.8 + Math.random() * 0.5);
+    m.k.position.y = a.boden ? Math.sin(performance.now() / 60 + a.pos.x) * 0.015 * Math.min(1, tempo(a) / 10) : 0;
+    spurUpdate(a, dt);
+  }
+  ball.mesh.position.copy(ball.pos);
+  const v = Math.hypot(ball.vel.x, ball.vel.z);
+  if (v > 0.1) { achse.set(ball.vel.z, 0, -ball.vel.x).normalize(); ball.mesh.rotateOnWorldAxis(achse, v * dt / BALL_R); }
+  ball.schatten.position.set(ball.pos.x, 0.03, ball.pos.z);
+  ball.schatten.scale.setScalar(clamp(1.2 - ball.pos.y / 25, 0.35, 1.2));
+  ball.schatten.visible = ball.sichtbar && Math.abs(ball.pos.z) < LANG + TOR_T;
+}
+const kamZiel = new THREE.Vector3(), kamBlick = new THREE.Vector3(0, 0, 0);
+function kameraUpdate(dt) {
+  if (!ich) return;
+  const a = ich;
+  let pos, blick;
+  if (ballKamera && ball.sichtbar) {
+    const zu = ball.pos.clone().sub(a.pos); zu.y = 0; if (zu.lengthSq() < 0.01) zu.set(0, 0, 1); zu.normalize();
+    pos = a.pos.clone().addScaledVector(zu, -10); pos.y = a.pos.y + 4.2;
+    blick = a.pos.clone().lerp(ball.pos, 0.35); blick.y = Math.max(blick.y, a.pos.y) + 1.2;
+  } else {
+    const f = a.boden ? new THREE.Vector3(Math.sin(a.yaw), 0, Math.cos(a.yaw)) : (a.vel.lengthSq() > 4 ? a.vel.clone().setY(0).normalize() : new THREE.Vector3(Math.sin(a.yaw), 0, Math.cos(a.yaw)));
+    pos = a.pos.clone().addScaledVector(f, -10); pos.y = a.pos.y + 4;
+    blick = a.pos.clone().addScaledVector(f, 5); blick.y += 1.3;
+  }
+  // nicht durch die Wände/Boden
+  pos.x = clamp(pos.x, -BREIT - 6, BREIT + 6); pos.z = clamp(pos.z, -LANG - TOR_T, LANG + TOR_T); pos.y = clamp(pos.y, 1.5, HOCH + 4);
+  kamZiel.lerp(pos, Math.min(1, dt * 7)); kamBlick.lerp(blick, Math.min(1, dt * 9));
+  kamera.position.copy(kamZiel); kamera.lookAt(kamBlick);
+  const fov = 74 + clamp(tempo(a) / BOOST_V, 0, 1) * 14;
+  if (Math.abs(kamera.fov - fov) > 0.1) { kamera.fov += (fov - kamera.fov) * Math.min(1, dt * 4); kamera.updateProjectionMatrix(); }
+}
+const uhr = t => { t = Math.max(0, Math.ceil(t)); return Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0'); };
+function hudUpdate(dt) {
+  $('toreBlau').textContent = spiel.tore.blau; $('toreOrange').textContent = spiel.tore.orange;
+  $('uhr').textContent = spiel.verlaengerung ? '+' + uhr(spiel.zeit) : uhr(spiel.zeit);
+  $('uhr').classList.toggle('ot', spiel.verlaengerung);
+  const b = Math.round(ich.boost);
+  $('boostZahl').textContent = b;
+  $('boostRing').style.strokeDasharray = `${207 * b / 100} 276.5`;
+  $('boostRing').style.stroke = b > 60 ? '#ffb13b' : b > 25 ? '#ffd23f' : '#ff5a4a';
+  const kmh = Math.round(tempo(ich) * 3.6);
+  $('tempo').innerHTML = `${kmh} <small>km/h${tempo(ich) > SUPER_V ? ' ⚡ ÜBERSCHALL' : ''}</small>`;
+  $('kamera').textContent = (ballKamera ? '📷 Ball-Kamera' : '📷 Auto-Kamera') + ' (C)';
+  if (meldungT > 0) { meldungT -= dt; if (meldungT <= 0) $('meldung').style.opacity = 0; }
+  if (untermeldungT > 0) { untermeldungT -= dt; if (untermeldungT <= 0) $('untermeldung').textContent = ''; }
+}
+function motorTon() {
+  if (!motor) return;
+  const an = spiel.zustand === 'spiel' && !spiel.pause && ich && ich.kaputt <= 0;
+  const v = ich ? tempo(ich) : 0;
+  motor.o.frequency.value = 45 + v * 3.2;
+  motor.f.frequency.value = 300 + v * 25;
+  motor.g.gain.value = an ? 0.035 + Math.min(0.05, v * 0.0015) : 0;
+  motor.rg.gain.value = an && ich.boostet ? 0.12 : 0;
+}
+
+// =====================================================================
+//  MENÜS
+// =====================================================================
+function pausieren() {
+  if (spiel.zustand !== 'spiel') return;
+  spiel.pause = !spiel.pause;
+  $('pause').classList.toggle('versteckt', !spiel.pause);
+}
+addEventListener('keydown', e => { if (e.code === 'Escape' || e.code === 'KeyP') pausieren(); });
+$('spielen').onclick = () => { audioStart(); neuesSpiel(); };
+$('weiter').onclick = () => pausieren();
+$('zumMenue').onclick = () => { spiel.pause = false; $('pause').classList.add('versteckt'); zumMenue(); };
+$('nochmal').onclick = () => { audioStart(); neuesSpiel(); };
+$('menue').onclick = () => zumMenue();
+function zumMenue() {
+  spiel.zustand = 'titel';
+  $('hud').classList.add('versteckt'); $('ende').classList.add('versteckt'); $('titel').classList.remove('versteckt');
+  statistikZeigen();
+}
+statistikZeigen();
+
+// =====================================================================
+//  HAUPTSCHLEIFE
+// =====================================================================
+function update(dtEcht) {
+  const laeuft = spiel.zustand === 'spiel' && !spiel.pause;
+  if (laeuft) {
+    const dt = dtEcht * spiel.zeitlupe;
+    if (ich) spielerEingabe(ich);
+    const teams = ['blau', 'orange']; if (spiel.kickoffNr && Math.random() < dtEcht * 3) teams.forEach(rollenVerteilen);
+    for (const a of spiel.autos) if (!a.mensch) botDenken(a, dt);
+    const eingefroren = spiel.phase === 'anstoss';
+    const SUB = 2, h = dt / SUB;
+    for (let s = 0; s < SUB; s++) {
+      for (const a of spiel.autos) autoUpdate(a, h, eingefroren);
+      if (!eingefroren && ball.sichtbar) ballUpdate(h);
+      for (const a of spiel.autos) autoBall(a);
+      for (let i = 0; i < spiel.autos.length; i++) for (let j = i + 1; j < spiel.autos.length; j++) autoAuto(spiel.autos[i], spiel.autos[j]);
+    }
+    polsterUpdate(dt);
+    phaseUpdate(dtEcht);
+  }
+  if (spiel.zustand === 'spiel' || spiel.zustand === 'ende') {
+    modelleUpdate(dtEcht * (laeuft ? spiel.zeitlupe : 0));
+    if (spiel.zustand === 'spiel') { kameraUpdate(dtEcht); hudUpdate(dtEcht); }
+    else { const t = performance.now() / 4000; kamera.position.set(Math.cos(t) * 70, 30, Math.sin(t) * 90); kamera.lookAt(0, 0, 0); }
+  } else {
+    const t = performance.now() / 6000;
+    kamera.position.set(Math.cos(t) * 75, 32, Math.sin(t) * 95); kamera.lookAt(0, 2, 0);
+    ball.mesh.position.set(0, BALL_R + Math.abs(Math.sin(performance.now() / 400)) * 3, 0);
+  }
+  effekteUpdate(dtEcht);
+  fansUpdate(dtEcht);
+  motorTon();
+  for (const k in neu) delete neu[k];
+}
+let letzte = performance.now();
+function schleife(t) {
+  const dt = Math.min(0.05, (t - letzte) / 1000); letzte = t;
+  update(dt);
+  if (renderer) renderer.render(scene, kamera);
+  requestAnimationFrame(schleife);
+}
+requestAnimationFrame(schleife);
+
+window.TT = { spiel, ball, get ich() { return ich; }, update, neuesSpiel, tasten, neu, POLSTER };
