@@ -14,6 +14,7 @@ const BREIT = 40, LANG = 60, HOCH = 24;       // halbe Breite (x), halbe Länge 
 const ECKE = 88;                               // Ecken sind abgeschrägt: |x| + |z| <= ECKE
 const TOR_B = 9, TOR_H = 8, TOR_T = 9;        // halbe Torbreite, Torhöhe, Tortiefe
 const G = 25;                                  // Schwerkraft
+const RAMPE = 7, RAMPE_OBEN = 5, TOR_RAMPE = 2; // Rundungen am Rand (zum Hochfahren!)
 // ---------------- Ball ----------------
 const BALL_R = 1.7, BALL_MAX = 62, BALL_PRALL = 0.62;
 // ---------------- Autos ----------------
@@ -32,11 +33,11 @@ const SKILL = [
 
 // ---------------- Online ----------------
 const PEERJS_URL = 'https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js';
-const VORSILBE = 'turbotor-raum-', MAX_SPIELER = 6, SPIEL_VERSION = 2;
+const VORSILBE = 'turbotor-raum-', MAX_SPIELER = 10, SPIEL_VERSION = 3;
 const netz = {
   aktiv: false, host: false, gast: false, peer: null, conn: null, code: '', name: '', gaeste: new Map(), laeuft: false,
   evt: [], sendT: 0, snapT: 0, seq: 0, sendZeiten: new Map(), verlauf: [], rtt: 0.1, sprungKante: false, sprungAlt: false,
-  einst: { teams: 'gegen', groesse: 2, zeit: 180, skill: 1 }, lobby: null, meinAuto: 'flitzer',
+  einst: { teams: 'gegen', groesse: 2, zeit: 180, skill: 1 }, lobby: null, meinAuto: 'sportwagen',
 };
 // Ereignisse (Tor, Explosion, Countdown …) passieren beim Host und werden an alle Gäste geschickt
 function ev(typ, ...args) {
@@ -135,6 +136,29 @@ const himmel = new THREE.Mesh(new THREE.SphereGeometry(600, 32, 16), new THREE.S
 scene.add(himmel);
 
 // =====================================================================
+//  SPIELFELD-FORM: Wie weit ist es von einem Punkt bis zur nächsten Fläche?
+//  (positiv = im Feld). Ränder sind rund wie eine Halfpipe → man kann hochfahren!
+// =====================================================================
+function rund(a, b, R) { return (a < R && b < R) ? R - Math.hypot(R - a, R - b) : Math.min(a, b); }
+function feldAbstand(x, y, z) {
+  const ax = Math.abs(x), az = Math.abs(z);
+  const w = Math.min(BREIT - ax, LANG - az, (ECKE - ax - az) / Math.SQRT2);   // nächste Wand
+  let d = Math.min(rund(y, w, RAMPE), rund(HOCH - y, w, RAMPE_OBEN));
+  if (az > LANG - RAMPE - 2) {   // das Tor ist ein Kasten, der an das Feld angebaut ist
+    const wg = Math.min(TOR_B - ax, LANG + TOR_T - az);
+    const dt = Math.min(rund(y, wg, TOR_RAMPE), TOR_H - y, az - (LANG - RAMPE - 1));
+    if (dt > d) d = dt;
+  }
+  return d;
+}
+function feldNormale(p, out) {   // zeigt von der Fläche weg ins Feld hinein
+  const e = 0.04;
+  out.set(feldAbstand(p.x + e, p.y, p.z) - feldAbstand(p.x - e, p.y, p.z), feldAbstand(p.x, p.y + e, p.z) - feldAbstand(p.x, p.y - e, p.z), feldAbstand(p.x, p.y, p.z + e) - feldAbstand(p.x, p.y, p.z - e));
+  const l = out.length();
+  return l > 1e-6 ? out.divideScalar(l) : out.set(0, 1, 0);
+}
+
+// =====================================================================
 //  ARENA
 // =====================================================================
 const arena = new THREE.Group(); scene.add(arena);
@@ -159,13 +183,29 @@ const zuschauer = [];
     const tb = new THREE.Mesh(new THREE.PlaneGeometry(TOR_B * 2, TOR_T), toon(0x3a8236)); tb.rotation.x = -Math.PI / 2; tb.position.set(0, 0.01, s * (LANG + TOR_T / 2)); tb.receiveShadow = true; arena.add(tb);
   }
   // Glaswände
-  const glas = new THREE.MeshBasicMaterial({ color: 0x9fd8ff, transparent: true, opacity: 0.08, side: THREE.DoubleSide, depthWrite: false });
+  const glas = new THREE.MeshBasicMaterial({ color: 0x9fd8ff, transparent: true, opacity: 0.13, side: THREE.DoubleSide, depthWrite: false });
   const rahmen = toon(0x2b3350);
   const wand = (b, h, x, y, z, ry) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(b, h), glas); m.position.set(x, y, z); m.rotation.y = ry; arena.add(m); };
   const kante = (x1, z1, x2, z2, y, farbe) => {
     const l = Math.hypot(x2 - x1, z2 - z1), m = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.5, l), farbe ? leucht(farbe) : rahmen);
     m.position.set((x1 + x2) / 2, y, (z1 + z2) / 2); m.rotation.y = Math.atan2(x2 - x1, z2 - z1); arena.add(m);
   };
+  const rampenMat = new THREE.MeshToonMaterial({ color: 0x3b7d3a, side: THREE.DoubleSide });
+  const linienMat = leucht(0xe8f0ff);
+  function rampe(x1, z1, x2, z2, extA, extB) {
+    const l = Math.hypot(x2 - x1, z2 - z1), tx = (x2 - x1) / l, tz = (z2 - z1) / l;
+    let nx = -tz, nz = tx; if (nx * (x1 + x2) + nz * (z1 + z2) > 0) { nx = -nx; nz = -nz; }   // nach innen
+    const S = 12, pos = [], idx = [];
+    for (const s of [-extA, l + extB]) for (let j = 0; j <= S; j++) {
+      const phi = j / S * Math.PI / 2, off = RAMPE * (1 - Math.sin(phi)), h = RAMPE * (1 - Math.cos(phi));
+      pos.push(x1 + tx * s + nx * off, h, z1 + tz * s + nz * off);
+    }
+    for (let j = 0; j < S; j++) idx.push(j, j + 1, S + 1 + j, j + 1, S + 2 + j, S + 1 + j);
+    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setIndex(idx); geo.computeVertexNormals();
+    const m = new THREE.Mesh(geo, rampenMat); m.receiveShadow = true; arena.add(m);
+    const linie = new THREE.Mesh(new THREE.BoxGeometry(0.25, 0.05, l + extA + extB), linienMat);   // weiße Linie, wo die Rampe anfängt
+    linie.position.set(x1 + tx * (l + extB - extA) / 2 + nx * RAMPE, 0.03, z1 + tz * (l + extB - extA) / 2 + nz * RAMPE); linie.rotation.y = Math.atan2(tx, tz); arena.add(linie);
+  }
   const ecken = [];   // Umriss des Feldes (Grundriss, ohne Tore)
   const ez = ECKE - BREIT, ex = ECKE - LANG;
   ecken.push([BREIT, -ez], [BREIT, ez], [ex, LANG], [-ex, LANG], [-BREIT, ez], [-BREIT, -ez], [-ex, -LANG], [ex, -LANG]);
@@ -180,7 +220,10 @@ const zuschauer = [];
     } else wand(l, HOCH, mx, HOCH / 2, mz, ry);
     const farbe = mz > 1 ? TEAMFARBE.orange : mz < -1 ? TEAMFARBE.blau : 0xffffff;
     kante(x1, z1, x2, z2, HOCH, null);
-    kante(x1, z1, x2, z2, 0.25, farbe);
+    kante(x1, z1, x2, z2, RAMPE + 0.25, farbe);
+    // Rampe (Viertel-Röhre) unten an der Wand – beim Tor ist eine Lücke
+    if (istTorWand) { const s = Math.sign(mz); rampe(ex, s * LANG, TOR_B, s * LANG, 0.8, 0); rampe(-TOR_B, s * LANG, -ex, s * LANG, 0, 0.8); }
+    else rampe(x1, z1, x2, z2, 0.8, 0.8);
     const pf = new THREE.Mesh(new THREE.BoxGeometry(0.6, HOCH, 0.6), rahmen); pf.position.set(x1, HOCH / 2, z1); arena.add(pf);
   }
   // Tore: leuchtende Pfosten + Netz
@@ -255,7 +298,7 @@ function fansUpdate(dt) {
 // =====================================================================
 const POLSTER = [];
 (function boostPolster() {
-  const gross = [[-34, 0], [34, 0], [-31, -48], [31, -48], [-31, 48], [31, 48]];
+  const gross = [[-31, 0], [31, 0], [-29, -46], [29, -46], [-29, 46], [29, 46]];
   const klein = [[0, -40], [0, 40], [-14, -24], [14, -24], [-14, 24], [14, 24], [-22, 0], [22, 0], [0, -14], [0, 14], [-26, -36], [26, -36], [-26, 36], [26, 36], [-10, -50], [10, -50], [-10, 50], [10, 50]];
   for (const [x, z] of gross) POLSTER.push({ x, z, gross: true });
   for (const [x, z] of klein) POLSTER.push({ x, z, gross: false });
@@ -289,52 +332,115 @@ const ball = { pos: new THREE.Vector3(0, BALL_R, 0), vel: new THREE.Vector3(), l
 // =====================================================================
 //  AUTOS – drei eigene Modelle
 // =====================================================================
-const AUTO_TYPEN = { flitzer: '🏎️ Flitzer', brummer: '🚙 Brummer', flunder: '🛸 Flunder' };
+// Echte Auto-Typen (ohne Marken). WICHTIG: Alle fahren gleich schnell und haben dieselbe
+// Kollisions-Kiste (AUTO_H) – das Aussehen ist der einzige Unterschied. Keiner hat einen Vorteil!
+const AUTO_TYPEN = { sportwagen: '🏎️ Sportwagen', gelaende: '🚙 Geländewagen', pickup: '🛻 Pickup', kombi: '🚗 Kombi', kleinwagen: '🚘 Kleinwagen', rallye: '🏁 Rallye-Auto' };
+// Seitenprofile: [z (vorne +), y] – unten Karosserie bis zur Fensterlinie, darüber die Kabine (Glas)
+const MODELLE = {
+  sportwagen: { unten: -0.32, breit: 1.95, kBreit: 1.55, koerper: [[2.12, -0.3], [2.2, -0.04], [2.0, 0.08], [1.1, 0.18], [0.55, 0.24], [-1.4, 0.3], [-2.05, 0.32], [-2.18, 0.12], [-2.15, -0.3]], kabine: [[0.6, 0.22], [-0.1, 0.62], [-0.75, 0.62], [-1.7, 0.29]] },
+  gelaende: { unten: -0.22, breit: 2.0, kBreit: 1.86, koerper: [[2.1, -0.22], [2.16, 0.3], [1.98, 0.42], [0.9, 0.46], [-2.02, 0.46], [-2.12, 0.38], [-2.12, -0.22]], kabine: [[0.88, 0.44], [0.42, 0.98], [-1.95, 0.98], [-2.04, 0.44]] },
+  pickup: { unten: -0.22, breit: 2.0, kBreit: 1.84, koerper: [[2.12, -0.22], [2.18, 0.28], [1.98, 0.4], [0.95, 0.44], [-2.1, 0.44], [-2.14, -0.22]], kabine: [[0.9, 0.42], [0.45, 0.96], [-0.45, 0.96], [-0.55, 0.42]] },
+  kombi: { unten: -0.3, breit: 1.95, kBreit: 1.7, koerper: [[2.12, -0.3], [2.2, 0.04], [1.95, 0.18], [0.8, 0.3], [-2.05, 0.32], [-2.15, 0.1], [-2.15, -0.3]], kabine: [[0.82, 0.28], [0.15, 0.78], [-1.85, 0.76], [-2.05, 0.31]] },
+  kleinwagen: { unten: -0.3, breit: 1.9, kBreit: 1.68, koerper: [[1.98, -0.3], [2.04, 0.06], [1.8, 0.2], [1.05, 0.3], [-1.9, 0.33], [-2.0, 0.0], [-1.98, -0.3]], kabine: [[1.02, 0.28], [0.35, 0.86], [-1.55, 0.86], [-1.9, 0.35]] },
+  rallye: { unten: -0.3, breit: 1.98, kBreit: 1.62, koerper: [[2.1, -0.3], [2.16, 0.04], [1.9, 0.17], [0.7, 0.3], [-1.92, 0.33], [-2.08, 0.12], [-2.06, -0.3]], kabine: [[0.72, 0.28], [0.1, 0.8], [-1.15, 0.8], [-1.82, 0.36]] },
+};
+const RAD_R = 0.42, RAD_Y = -0.13, RAD_Z = 1.3;
+function profilForm(punkte, unten, boegen) {
+  const sh = new THREE.Shape(), letzter = punkte[punkte.length - 1];
+  sh.moveTo(letzter[0], unten);
+  if (boegen) for (const zc of [-RAD_Z, RAD_Z]) { sh.lineTo(zc - 0.52, unten); sh.absarc(zc, RAD_Y, 0.52, Math.PI, 0, true); sh.lineTo(zc + 0.52, unten); }
+  for (const [z, y] of punkte) sh.lineTo(z, y);
+  return sh;
+}
+function ausziehen(form, breite, mat, fase = 0.05) {
+  const geo = new THREE.ExtrudeGeometry(form, { depth: breite - fase * 2, bevelEnabled: true, bevelThickness: fase, bevelSize: fase, bevelSegments: 2, curveSegments: 10 });
+  geo.translate(0, 0, -(breite - fase * 2) / 2); geo.rotateY(-Math.PI / 2);
+  const m = new THREE.Mesh(geo, mat); m.castShadow = true; return m;
+}
 function baueAuto(typ, teamFarbe) {
+  const M = MODELLE[typ] || MODELLE.sportwagen;
   const g = new THREE.Group(), k = new THREE.Group(); g.add(k);
-  const lack = toon(teamFarbe), dunkel = toon(0x23263a), glas = new THREE.MeshToonMaterial({ color: 0x9fd8ff, transparent: true, opacity: 0.7 }), weiss = toon(0xf2f4f8);
-  const box = (b, h, t, mat, x, y, z) => { const m = new THREE.Mesh(new THREE.BoxGeometry(b, h, t), mat); m.position.set(x, y, z); m.castShadow = true; k.add(m); return m; };
-  let radR = 0.45, radY = -0.2;
-  if (typ === 'brummer') {
-    radR = 0.58; radY = -0.12;
-    box(2.1, 0.75, 3.9, lack, 0, 0.12, 0);
-    box(1.8, 0.7, 1.9, lack, 0, 0.8, -0.35);
-    box(1.82, 0.5, 0.05, glas, 0, 0.85, 0.62);
-    box(0.05, 0.45, 1.6, glas, 0.92, 0.85, -0.35); box(0.05, 0.45, 1.6, glas, -0.92, 0.85, -0.35);
-    box(2.2, 0.25, 0.3, dunkel, 0, -0.15, 2.0);            // Rammbügel
-    for (const x of [-0.7, 0, 0.7]) box(0.12, 0.5, 0.12, dunkel, x, 0.15, 2.05);
-    box(1.6, 0.12, 0.3, weiss, 0, 1.2, -0.4);               // Dachleiste
-  } else if (typ === 'flunder') {
-    const geo = new THREE.BoxGeometry(2.2, 0.5, 4.3);
-    const p = geo.attributes.position;
-    for (let i = 0; i < p.count; i++) if (p.getZ(i) > 0 && p.getY(i) > 0) p.setY(i, -0.1);   // vorne flach wie ein Keil
-    geo.computeVertexNormals();
-    const m = new THREE.Mesh(geo, lack); m.position.y = 0.05; m.castShadow = true; k.add(m);
-    const kuppel = new THREE.Mesh(new THREE.SphereGeometry(0.75, 18, 10, 0, Math.PI * 2, 0, Math.PI / 2), glas); kuppel.scale.set(1, 0.7, 1.4); kuppel.position.set(0, 0.3, -0.4); k.add(kuppel);
-    box(0.1, 0.8, 0.9, lack, 0, 0.6, -1.7);                // Flosse
-    box(2.4, 0.06, 0.5, dunkel, 0, 0.3, -2.0);
-  } else {
-    box(2.0, 0.5, 4.1, lack, 0, 0, 0);
-    box(1.5, 0.45, 1.7, lack, 0, 0.45, -0.3);
-    box(1.52, 0.38, 0.05, glas, 0, 0.47, 0.57);
-    box(2.1, 0.06, 0.45, dunkel, 0, 0.62, -1.9);           // Heckflügel
-    for (const x of [-0.8, 0.8]) box(0.08, 0.35, 0.2, dunkel, x, 0.42, -1.9);
-    box(0.25, 0.52, 4.12, weiss, 0, 0.01, 0);              // Rennstreifen
+  const lack = new THREE.MeshPhongMaterial({ color: teamFarbe, shininess: 90, specular: 0x777777 });
+  const plastik = new THREE.MeshPhongMaterial({ color: 0x1d1f26, shininess: 20 });
+  const glas = new THREE.MeshPhongMaterial({ color: 0x1a2a40, shininess: 120, specular: 0xaaccff });
+  const chrom = new THREE.MeshPhongMaterial({ color: 0xd0d6e0, shininess: 140, specular: 0xffffff });
+  const weiss = new THREE.MeshPhongMaterial({ color: 0xf4f6fa, shininess: 60 });
+  const box = (b, h, t, mat, x, y, z, eltern = k) => { const m = new THREE.Mesh(new THREE.BoxGeometry(b, h, t), mat); m.position.set(x, y, z); m.castShadow = true; eltern.add(m); return m; };
+  // Karosserie + Kabine
+  k.add(ausziehen(profilForm(M.koerper, M.unten, true), M.breit, lack, 0.07));
+  const kab = M.kabine;
+  k.add(ausziehen(profilForm(kab, kab[0][1], false), M.kBreit, glas, 0.04));
+  const vorneZ = Math.max(...M.koerper.map(p => p[0])), hintenZ = Math.min(...M.koerper.map(p => p[0]));
+  const hauben = M.koerper.find(p => p[0] < vorneZ - 0.1 && p[1] > 0) || [vorneZ, 0.1];
+  // Dach (Lack) und Säulen
+  const [d1, d2] = [kab[1], kab[2]];
+  box(M.kBreit + 0.06, 0.07, d1[0] - d2[0] + 0.1, lack, 0, d1[1] + 0.03, (d1[0] + d2[0]) / 2);
+  const mitte = (kab[0][0] + kab[3][0]) / 2;
+  for (const x of [-1, 1]) box(0.04, (d1[1] - kab[0][1]) * 0.95, 0.14, lack, x * (M.kBreit / 2 + 0.03), (d1[1] + kab[0][1]) / 2, mitte);   // Mittelsäule
+  for (const x of [-1, 1]) {
+    const sp = box(0.18, 0.12, 0.08, lack, x * (M.kBreit / 2 + 0.12), kab[0][1] + 0.12, kab[0][0] - 0.15);   // Spiegel
+    box(0.12, 0.1, 0.02, chrom, 0, 0, -0.05, sp);
+    box(0.02, 0.04, 0.3, chrom, x * (M.breit / 2 + 0.06), (M.unten + kab[0][1]) / 2 + 0.12, 0.2);   // Türgriff
   }
-  for (const x of [-0.6, 0.6]) { const s = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.14, 0.05), leucht(0xfff6cc)); s.position.set(x, typ === 'brummer' ? 0.25 : 0.05, typ === 'flunder' ? 2.16 : 2.06); k.add(s); }
-  for (const x of [-0.65, 0.65]) { const s = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.12, 0.05), leucht(0xff3030)); s.position.set(x, typ === 'brummer' ? 0.25 : 0.05, -2.08); k.add(s); }
+  // Lichter, Kühlergrill, Stoßstangen, Nummernschilder
+  const lichtY = (M.koerper[0][1] + M.koerper[1][1]) / 2 + 0.12;
+  for (const x of [-1, 1]) {
+    box(0.42, 0.13, 0.08, leucht(0xfff6d8), x * (M.breit / 2 - 0.32), lichtY, vorneZ - 0.02);
+    box(0.4, 0.12, 0.08, leucht(0xff2a2a), x * (M.breit / 2 - 0.3), lichtY + 0.06, hintenZ + 0.02);
+  }
+  box(0.75, 0.16, 0.06, plastik, 0, lichtY - 0.02, vorneZ - 0.0);
+  for (let i = 0; i < 3; i++) box(0.7, 0.02, 0.07, chrom, 0, lichtY - 0.07 + i * 0.05, vorneZ + 0.005);
+  box(M.breit + 0.08, 0.16, 0.24, plastik, 0, M.unten + 0.1, vorneZ - 0.02);
+  box(M.breit + 0.08, 0.16, 0.24, plastik, 0, M.unten + 0.1, hintenZ + 0.04);
+  for (const z of [vorneZ + 0.11, hintenZ - 0.09]) box(0.52, 0.13, 0.02, weiss, 0, M.unten + 0.26, z);
+  box(M.breit - 0.3, 0.18, 3.4, plastik, 0, M.unten + 0.02, 0);   // Unterboden
+  // Extras je Auto-Typ (nur Deko!)
+  if (typ === 'sportwagen') {
+    box(1.7, 0.04, 0.25, lack, 0, 0.36, hintenZ + 0.15);
+    for (const x of [-1, 1]) box(0.12, 0.08, 0.4, plastik, x * 0.55, -0.02 + 0.3, vorneZ - 0.6);   // Lufteinlässe
+  } else if (typ === 'gelaende') {
+    for (const x of [-1, 1]) { box(0.06, 0.06, 2.0, plastik, x * 0.75, 1.06, -0.75); for (const z of [-1.6, -0.2]) box(0.06, 0.08, 0.06, plastik, x * 0.75, 1.02, z); }
+    for (const z of [-1.2, -0.4]) box(1.5, 0.04, 0.05, plastik, 0, 1.08, z);
+    for (const zc of [-RAD_Z, RAD_Z]) for (const x of [-1, 1]) box(0.08, 0.12, 1.15, plastik, x * (M.breit / 2 + 0.02), RAD_Y + 0.5, zc);   // Kotflügel-Verbreiterung
+    const rr = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.38, 0.24, 18), plastik); rr.rotation.x = Math.PI / 2; rr.position.set(0, 0.25, hintenZ - 0.14); k.add(rr);
+    box(1.8, 0.1, 0.12, chrom, 0, M.unten + 0.28, vorneZ + 0.08);
+  } else if (typ === 'pickup') {
+    box(M.breit - 0.24, 0.05, 1.45, plastik, 0, 0.42, -1.3);   // Ladefläche (vertieft)
+    for (const x of [-1, 1]) box(0.05, 0.55, 0.05, chrom, x * 0.8, 0.7, -0.65);
+    box(1.65, 0.05, 0.05, chrom, 0, 0.98, -0.65);   // Überrollbügel
+    box(1.2, 0.3, 0.6, new THREE.MeshPhongMaterial({ color: 0x8a6a40 }), 0, 0.6, -1.5);   // Kiste auf der Ladefläche
+  } else if (typ === 'kombi') {
+    for (const x of [-1, 1]) box(0.05, 0.06, 1.9, chrom, x * 0.72, 0.84, -0.85);   // Dachreling
+  } else if (typ === 'kleinwagen') {
+    box(M.kBreit + 0.07, 0.03, 1.2, weiss, 0, 0.91, -0.55);   // weißes Dach
+  } else if (typ === 'rallye') {
+    box(1.9, 0.05, 0.4, plastik, 0, 0.62, hintenZ + 0.25);   // großer Heckflügel
+    for (const x of [-1, 1]) box(0.05, 0.28, 0.2, plastik, x * 0.7, 0.47, hintenZ + 0.25);
+    box(0.5, 0.12, 0.5, lack, 0, 0.88, -0.35);   // Dach-Lufthutze
+    for (let i = 0; i < 4; i++) box(0.22, 0.18, 0.05, leucht(0xffe680), -0.48 + i * 0.32, hauben[1] + 0.12, vorneZ - 0.35);   // Zusatzscheinwerfer
+    const nummer = leinwand(128, 128, (c, w, h) => { c.fillStyle = '#fff'; c.beginPath(); c.arc(64, 64, 60, 0, 7); c.fill(); c.fillStyle = '#111'; c.font = 'bold 76px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(String(1 + Math.floor(Math.random() * 99)), 64, 68); });
+    for (const x of [-1, 1]) { const n = new THREE.Mesh(new THREE.CircleGeometry(0.28, 20), new THREE.MeshBasicMaterial({ map: nummer })); n.position.set(x * (M.breit / 2 + 0.035), 0.03, 0.15); n.rotation.y = x * Math.PI / 2; k.add(n); }
+    for (const x of [-1, 1]) box(0.3, 0.3, 0.03, plastik, x * 0.8, M.unten - 0.02, -RAD_Z - 0.6);   // Schmutzfänger
+  }
+  // Räder mit Reifen, Felge und Speichen (bei allen gleich groß)
   const raeder = [];
-  for (const [x, z] of [[-1.05, 1.35], [1.05, 1.35], [-1.05, -1.35], [1.05, -1.35]]) {
-    const halter = new THREE.Group(); halter.position.set(x, radY, z); k.add(halter);
-    const r = new THREE.Mesh(new THREE.CylinderGeometry(radR, radR, 0.42, 16), dunkel); r.rotation.z = Math.PI / 2; r.castShadow = true;
-    const felge = new THREE.Mesh(new THREE.CylinderGeometry(radR * 0.55, radR * 0.55, 0.44, 8), toon(0xb8c0d0)); felge.rotation.z = Math.PI / 2;
-    const dreh = new THREE.Group(); dreh.add(r, felge); halter.add(dreh);
-    raeder.push({ halter, dreh, vorne: z > 0, r: radR });
+  const reifenMat = new THREE.MeshPhongMaterial({ color: 0x18181c, shininess: 8 });
+  const reifenGeo = new THREE.CylinderGeometry(RAD_R, RAD_R, 0.32, 22), felgeGeo = new THREE.CylinderGeometry(RAD_R * 0.62, RAD_R * 0.62, 0.34, 18);
+  for (const [x, z] of [[-1, RAD_Z], [1, RAD_Z], [-1, -RAD_Z], [1, -RAD_Z]]) {
+    const halter = new THREE.Group(); halter.position.set(x * (M.breit / 2 - 0.08), RAD_Y, z); k.add(halter);
+    const dreh = new THREE.Group(); halter.add(dreh);
+    const r = new THREE.Mesh(reifenGeo, reifenMat); r.rotation.z = Math.PI / 2; r.castShadow = true; dreh.add(r);
+    const fe = new THREE.Mesh(felgeGeo, typ === 'gelaende' || typ === 'pickup' ? plastik : chrom); fe.rotation.z = Math.PI / 2; dreh.add(fe);
+    for (let i = 0; i < 5; i++) { const sp = box(0.04, RAD_R * 1.15, 0.07, chrom, x * 0.175, 0, 0, dreh); sp.rotation.x = i / 5 * Math.PI; }
+    box(0.05, 0.1, 0.1, plastik, x * 0.18, 0, 0, dreh);
+    raeder.push({ halter, dreh, vorne: z > 0, r: RAD_R });
   }
-  const flamme = new THREE.Group(); flamme.position.set(0, 0.05, -2.2); k.add(flamme);
+  // Boost-Flamme aus dem Auspuff
+  const flamme = new THREE.Group(); flamme.position.set(0, M.unten + 0.15, hintenZ - 0.1); k.add(flamme);
   const f1 = new THREE.Mesh(new THREE.ConeGeometry(0.35, 1.6, 12), new THREE.MeshBasicMaterial({ color: 0xffb13b, transparent: true, opacity: 0.85 })); f1.rotation.x = -Math.PI / 2; f1.position.z = -0.8; flamme.add(f1);
   const f2 = new THREE.Mesh(new THREE.ConeGeometry(0.18, 1.0, 10), leucht(0xffffff)); f2.rotation.x = -Math.PI / 2; f2.position.z = -0.5; flamme.add(f2);
   flamme.visible = false;
+  for (const x of [-0.45, 0.45]) { const rohr = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.25, 10), chrom); rohr.rotation.x = Math.PI / 2; rohr.position.set(x, M.unten + 0.1, hintenZ - 0.02); k.add(rohr); }
   return { g, k, raeder, flamme };
 }
 
@@ -343,7 +449,8 @@ function baueAuto(typ, teamFarbe) {
 // =====================================================================
 const spiel = { zustand: 'titel', phase: 'anstoss', phaseT: 0, autos: [], tore: { blau: 0, orange: 0 }, zeit: 180, verlaengerung: false, pause: false, groesse: 2, skill: 1, effekte: [], zeitlupe: 1, kickoffNr: 0 };
 let ich = null;
-const STARTPLAETZE = { 1: [[-12, -36]], 2: [[-12, -36], [0, -52]], 3: [[-12, -36], [12, -36], [0, -52]] };
+const STARTPLAETZE = { 1: [[-12, -36]], 2: [[-12, -36], [0, -52]], 3: [[-12, -36], [12, -36], [0, -52]],
+  4: [[-12, -36], [12, -36], [0, -52], [-26, -46]], 5: [[-12, -36], [12, -36], [0, -52], [-26, -46], [26, -46]] };
 
 function neuesAuto(team, typ, name, mensch) {
   const m = baueAuto(typ, TEAMFARBE[team]);
@@ -355,7 +462,7 @@ function neuesAuto(team, typ, name, mensch) {
   }
   const a = {
     team, typ, name, mensch, modell: m,
-    pos: new THREE.Vector3(), vel: new THREE.Vector3(), q: new THREE.Quaternion(), yaw: 0, dreh: new THREE.Vector3(),
+    pos: new THREE.Vector3(), vel: new THREE.Vector3(), q: new THREE.Quaternion(), yaw: 0, dreh: new THREE.Vector3(), f: new THREE.Vector3(0, 0, 1), n: new THREE.Vector3(0, 1, 0),
     boden: true, sprungT: 0, sprungDa: true, doppelDa: false, saltoT: 0, boost: 33, kaputt: 0, trefferCd: 0, lenkAnz: 0,
     ein: { gas: 0, lenk: 0, sprung: false, boost: false, drift: false, nick: 0, gier: 0, roll: 0 }, sprungAlt: false,
     bot: { denkT: 0, ziel: null, rolle: 'angriff' }, stat: { tore: 0, schuesse: 0, ballkontakte: 0 },
@@ -366,10 +473,19 @@ function neuesAuto(team, typ, name, mensch) {
 function aufstellen(a, slot) {
   const [x, z] = STARTPLAETZE[spiel.groesse][slot], s = a.team === 'blau' ? 1 : -1;
   a.pos.set(x * s, AUTO_H.y, z * s); a.vel.set(0, 0, 0); a.dreh.set(0, 0, 0);
-  a.yaw = Math.atan2(-a.pos.x, -a.pos.z); a.q.setFromEuler(new THREE.Euler(0, a.yaw, 0));
+  a.yaw = Math.atan2(-a.pos.x, -a.pos.z); aufYaw(a);
   a.boden = true; a.saltoT = 0; a.doppelDa = false; a.sprungDa = true; a.boost = 33; a.kaputt = 0; a.modell.g.visible = true;
 }
 const vorne = a => new THREE.Vector3(0, 0, 1).applyQuaternion(a.q);
+const _m4 = new THREE.Matrix4(), _x = new THREE.Vector3();
+function ausrichten(a) {   // Drehung des Autos aus Fahrtrichtung f und Untergrund n
+  _x.crossVectors(a.n, a.f);
+  if (_x.lengthSq() < 1e-6) { a.f.set(0, 0, 1); _x.crossVectors(a.n, a.f); if (_x.lengthSq() < 1e-6) { a.f.set(1, 0, 0); _x.crossVectors(a.n, a.f); } }
+  _x.normalize(); a.f.crossVectors(_x, a.n).normalize();
+  a.q.setFromRotationMatrix(_m4.makeBasis(_x, a.n, a.f));
+  if (Math.abs(a.f.x) + Math.abs(a.f.z) > 0.3) a.yaw = Math.atan2(a.f.x, a.f.z);
+}
+function aufYaw(a) { a.n.set(0, 1, 0); a.f.set(Math.sin(a.yaw), 0, Math.cos(a.yaw)); ausrichten(a); }
 const oben = a => new THREE.Vector3(0, 1, 0).applyQuaternion(a.q);
 const tempo = a => a.vel.length();
 
@@ -428,8 +544,8 @@ function autoUpdate(a, dt, eingefroren) {
     a.kaputt -= dt;
     if (a.kaputt <= 0) {
       const s = a.team === 'blau' ? -1 : 1;
-      a.pos.set(rnd(-10, 10), AUTO_H.y, s * (LANG - 8)); a.vel.set(0, 0, 0); a.yaw = s < 0 ? 0 : Math.PI;
-      a.q.setFromEuler(new THREE.Euler(0, a.yaw, 0)); a.boden = true; a.boost = 33; a.modell.g.visible = true;
+      a.pos.set(rnd(-10, 10), AUTO_H.y, s * (LANG - 12)); a.vel.set(0, 0, 0); a.yaw = s < 0 ? 0 : Math.PI;
+      aufYaw(a); a.boden = true; a.boost = 33; a.modell.g.visible = true;
     }
     return;
   }
@@ -441,9 +557,10 @@ function autoUpdate(a, dt, eingefroren) {
   if (boostet) { a.boost = Math.max(0, a.boost - BOOST_VERBRAUCH * dt); }
   a.boostet = boostet;
   if (a.boden) {
-    // ---- Fahren ----
-    const fl = new THREE.Vector3(Math.sin(a.yaw), 0, Math.cos(a.yaw)), rechts = new THREE.Vector3(-Math.cos(a.yaw), 0, Math.sin(a.yaw));
-    let vf = a.vel.dot(fl), vs = a.vel.dot(rechts);
+    // ---- Fahren (auf Boden, Rampe oder Wand) ----
+    const n = a.n, rechts = new THREE.Vector3().crossVectors(a.f, n);
+    let vf = a.vel.dot(a.f), vs = a.vel.dot(rechts);
+    vf -= G * a.f.y * dt; vs -= G * rechts.y * dt;   // an der Wand zieht die Schwerkraft nach unten
     if (boostet) vf = Math.min(BOOST_V, vf + BOOST_ACC * dt);
     if (e.gas > 0.05) { if (vf < 0) vf = Math.min(0, vf + BREMS * dt); else if (vf < MAX_V) vf = Math.min(MAX_V, vf + ACC * e.gas * dt); }
     else if (e.gas < -0.05) { if (vf > 0) vf = Math.max(0, vf - BREMS * dt); else vf = Math.max(-RUECK_V, vf + ACC * e.gas * dt); }
@@ -451,13 +568,13 @@ function autoUpdate(a, dt, eingefroren) {
     if (vf > MAX_V && !boostet) vf = Math.max(MAX_V, vf - 8 * dt);
     vs *= Math.exp(-dt * (e.drift ? 1.6 : 11));
     const dreh = (e.drift ? 1.5 : 1) * (3.0 - 1.5 * Math.min(1, Math.abs(vf) / BOOST_V)) * Math.min(1, Math.abs(vf) / 4);
-    a.yaw -= e.lenk * dreh * Math.sign(vf || 1) * dt;
-    const nf = new THREE.Vector3(Math.sin(a.yaw), 0, Math.cos(a.yaw)), nr = new THREE.Vector3(-Math.cos(a.yaw), 0, Math.sin(a.yaw));
-    a.vel.copy(nf.multiplyScalar(vf)).addScaledVector(nr, vs);
-    a.q.setFromEuler(new THREE.Euler(0, a.yaw, 0));
+    a.f.applyAxisAngle(n, -e.lenk * dreh * Math.sign(vf || 1) * dt);
+    ausrichten(a);
+    rechts.crossVectors(a.f, n);
+    a.vel.copy(a.f).multiplyScalar(vf).addScaledVector(rechts, vs);
     a.lenkAnz += (e.lenk - a.lenkAnz) * Math.min(1, dt * 10);
-    if (sprungKante) {
-      a.vel.y = SPRUNG; a.boden = false; a.sprungT = 0; a.doppelDa = true;
+    if (sprungKante) {   // weg von der Fläche springen – auch von der Wand!
+      a.vel.addScaledVector(n, SPRUNG); a.boden = false; a.sprungT = 0; a.doppelDa = true;
       SFX.sprung(lautVon(a.pos));
     }
   } else {
@@ -479,7 +596,10 @@ function autoUpdate(a, dt, eingefroren) {
         const richt = Math.hypot(e.gas, e.lenk);
         if (richt > 0.3) {
           // 🤸 Salto in die gedrückte Richtung
-          const fl = new THREE.Vector3(f.x, 0, f.z).normalize(), r = new THREE.Vector3(-fl.z, 0, fl.x);
+          const fl = new THREE.Vector3(f.x, 0, f.z);
+          if (fl.lengthSq() < 0.04) fl.copy(oben(a)).setY(0);
+          if (fl.lengthSq() < 0.04) fl.set(0, 0, 1);
+          fl.normalize(); const r = new THREE.Vector3(-fl.z, 0, fl.x);
           const dir = fl.clone().multiplyScalar(e.gas).addScaledVector(r, e.lenk).normalize();
           a.vel.x += dir.x * SALTO; a.vel.z += dir.z * SALTO; a.vel.y *= 0.3;
           const w = Math.PI * 2 / SALTO_ZEIT;
@@ -492,36 +612,36 @@ function autoUpdate(a, dt, eingefroren) {
   }
   const v = a.vel.length(); if (v > BOOST_V) a.vel.multiplyScalar(BOOST_V / v);
   a.pos.addScaledVector(a.vel, dt);
-  autoWaende(a);
+  autoFlaeche(a);
 }
-// Arena-Grenzen für Autos (als Kugel mit r=1.5)
-function autoWaende(a) {
-  const r = 1.5, p = a.pos, v = a.vel;
-  const imTor = Math.abs(p.x) < TOR_B - r && p.y < TOR_H - 0.8;
-  if (Math.abs(p.z) > LANG - r && !imTor) { p.z = Math.sign(p.z) * (LANG - r); if (v.z * Math.sign(p.z) > 0) v.z *= -0.25; }
-  if (Math.abs(p.z) > LANG + TOR_T - r) { p.z = Math.sign(p.z) * (LANG + TOR_T - r); v.z *= -0.25; }
-  if (Math.abs(p.z) > LANG) { if (Math.abs(p.x) > TOR_B - r) { p.x = Math.sign(p.x) * (TOR_B - r); v.x *= -0.25; } if (p.y > TOR_H - 0.8) { p.y = TOR_H - 0.8; v.y = Math.min(0, v.y); } }
-  if (Math.abs(p.x) > BREIT - r) { p.x = Math.sign(p.x) * (BREIT - r); if (v.x * Math.sign(p.x) > 0) v.x *= -0.25; }
-  if (Math.abs(p.z) < LANG) {
-    const s = Math.abs(p.x) + Math.abs(p.z), grenze = ECKE - r * Math.SQRT2;
-    if (s > grenze) {
-      const nx = Math.sign(p.x) / Math.SQRT2, nz = Math.sign(p.z) / Math.SQRT2, zuviel = (s - grenze) / Math.SQRT2;
-      p.x -= nx * zuviel; p.z -= nz * zuviel;
-      const vn = v.x * nx + v.z * nz; if (vn > 0) { v.x -= nx * vn * 1.25; v.z -= nz * vn * 1.25; }
+// Auto auf der Fläche halten, Landen, Runterfallen
+const tmpN = new THREE.Vector3(), tmpN2 = new THREE.Vector3();
+function autoFlaeche(a) {
+  const p = a.pos, v = a.vel, H = AUTO_H.y;
+  const d = feldAbstand(p.x, p.y, p.z);
+  if (a.boden) {
+    if (d > H + 0.9) { a.boden = false; a.sprungT = 0; a.doppelDa = true; return; }   // über eine Kante gefahren
+    const n = feldNormale(p, tmpN);
+    if (n.y < -0.5 || (n.y < 0.35 && tempo(a) < 5)) {   // an der Decke oder zu langsam an der Wand → runterfallen
+      a.boden = false; a.sprungT = 0; a.doppelDa = true; p.addScaledVector(n, 0.15); v.addScaledVector(n, 2); return;
     }
-  }
-  if (p.y > HOCH - 1) { p.y = HOCH - 1; v.y = Math.min(0, v.y); }
-  if (p.y <= AUTO_H.y) {
-    p.y = AUTO_H.y;
-    if (!a.boden) {   // Landung: wieder gerade auf die Räder
-      const f = vorne(a);
-      if (Math.abs(f.x) + Math.abs(f.z) > 0.15) a.yaw = Math.atan2(f.x, f.z);
-      else if (Math.hypot(v.x, v.z) > 1) a.yaw = Math.atan2(v.x, v.z);
-      a.q.setFromEuler(new THREE.Euler(0, a.yaw, 0));
-      a.dreh.set(0, 0, 0); a.saltoT = 0; a.boden = true;
-      if (v.y < -8) SFX.rumms(lautVon(p) * 0.6);
-    }
-    v.y = Math.max(0, v.y);
+    a.n.copy(n); p.addScaledVector(n, H - d);
+    v.addScaledVector(n, -v.dot(n));
+    ausrichten(a);
+  } else if (d < H) {
+    const n = feldNormale(p, tmpN);
+    p.addScaledVector(n, H - d);
+    const vn = v.dot(n);
+    if (vn < 0) v.addScaledVector(n, -vn);
+    if (n.y < -0.5) return;   // an die Decke gestoßen
+    // Landung: immer auf die Räder (so ist es leichter)
+    if (vn < -8) SFX.rumms(lautVon(p) * 0.6);
+    a.n.copy(n);
+    const f = vorne(a); f.addScaledVector(n, -f.dot(n));
+    if (f.lengthSq() < 0.02) f.copy(v).addScaledVector(n, -v.dot(n));
+    if (f.lengthSq() > 0.02) a.f.copy(f.normalize());
+    ausrichten(a);
+    a.dreh.set(0, 0, 0); a.saltoT = 0; a.boden = true;
   }
 }
 
@@ -536,25 +656,18 @@ function ballUpdate(dt) {
   p.addScaledVector(v, dt);
   const r = BALL_R;
   let prall = 0;
-  if (p.y < r) { p.y = r; if (v.y < 0) { prall = Math.max(prall, -v.y); v.y = -v.y * BALL_PRALL; if (v.y < 1.2) v.y = 0; } v.x *= 1 - 0.35 * dt; v.z *= 1 - 0.35 * dt; }
-  if (p.y > HOCH - r) { p.y = HOCH - r; if (v.y > 0) { prall = Math.max(prall, v.y); v.y = -v.y * BALL_PRALL; } }
-  if (Math.abs(p.x) > BREIT - r) { p.x = Math.sign(p.x) * (BREIT - r); if (v.x * Math.sign(p.x) > 0) { prall = Math.max(prall, Math.abs(v.x)); v.x = -v.x * BALL_PRALL; } }
-  const imTorLoch = Math.abs(p.x) < TOR_B - r * 0.6 && p.y < TOR_H - r * 0.6;
-  if (Math.abs(p.z) > LANG - r && Math.abs(p.z) < LANG + r && !imTorLoch) {
-    // gegen die Stirnwand oder den Pfosten
-    if (Math.abs(p.z) < LANG + 0.3 || Math.abs(p.x) > TOR_B + r) { p.z = Math.sign(p.z) * (LANG - r); if (v.z * Math.sign(p.z) > 0) { prall = Math.max(prall, Math.abs(v.z)); v.z = -v.z * BALL_PRALL; } }
-  }
-  if (Math.abs(p.z) > LANG) {   // im Tor drin
-    if (Math.abs(p.x) > TOR_B - r) { p.x = Math.sign(p.x) * (TOR_B - r); v.x = -v.x * 0.5; }
-    if (p.y > TOR_H - r) { p.y = TOR_H - r; v.y = -Math.abs(v.y) * 0.5; }
-    if (Math.abs(p.z) > LANG + TOR_T - r) { p.z = Math.sign(p.z) * (LANG + TOR_T - r); v.z = -v.z * 0.3; }
-  } else {
-    const s = Math.abs(p.x) + Math.abs(p.z), grenze = ECKE - r * Math.SQRT2;
-    if (s > grenze) {
-      const nx = Math.sign(p.x) / Math.SQRT2, nz = Math.sign(p.z) / Math.SQRT2, zuviel = (s - grenze) / Math.SQRT2;
-      p.x -= nx * zuviel; p.z -= nz * zuviel;
-      const vn = v.x * nx + v.z * nz; if (vn > 0) { prall = Math.max(prall, vn); v.x -= nx * vn * (1 + BALL_PRALL); v.z -= nz * vn * (1 + BALL_PRALL); }
+  const d = feldAbstand(p.x, p.y, p.z);
+  if (d < r) {
+    const n = feldNormale(p, tmpN2);
+    p.addScaledVector(n, r - d);
+    const vn = v.dot(n);
+    if (vn < 0) {
+      prall = -vn;
+      let zurueck = -vn * BALL_PRALL; if (zurueck < 1.2 && n.y > 0.5) zurueck = 0;
+      v.addScaledVector(n, -vn + zurueck);
     }
+    const vt = v.clone().addScaledVector(n, -v.dot(n));   // rollen bremst ein bisschen
+    v.addScaledVector(vt, -Math.min(1, 0.35 * dt));
   }
   if (prall > 6) SFX.rumms(lautVon(p) * Math.min(1, prall / 30));
 }
@@ -653,15 +766,15 @@ function ballVorhersage(t) {   // Wo ist der Ball in t Sekunden? (einfach gerech
   const p = ball.pos.clone(), v = ball.vel.clone(), dt = 0.05;
   for (let s = 0; s < t; s += dt) {
     v.y -= G * dt; p.addScaledVector(v, dt);
-    if (p.y < BALL_R) { p.y = BALL_R; v.y = -v.y * BALL_PRALL; }
-    if (Math.abs(p.x) > BREIT - BALL_R) { p.x = Math.sign(p.x) * (BREIT - BALL_R); v.x *= -BALL_PRALL; }
-    if (Math.abs(p.z) > LANG - BALL_R && Math.abs(p.x) > TOR_B) { p.z = Math.sign(p.z) * (LANG - BALL_R); v.z *= -BALL_PRALL; }
+    const d = feldAbstand(p.x, p.y, p.z);
+    if (d < BALL_R) { const n = feldNormale(p, tmpV); p.addScaledVector(n, BALL_R - d); const vn = v.dot(n); if (vn < 0) v.addScaledVector(n, -vn * (1 + BALL_PRALL)); }
   }
   return p;
 }
 function fahreZu(a, ziel, S, eilig = true, stopp = false) {
   const e = a.ein, dx = ziel.x - a.pos.x, dz = ziel.z - a.pos.z, dist = Math.hypot(dx, dz);
-  const wunsch = Math.atan2(dx, dz), diff = winkelDiff(wunsch, a.yaw);
+  const zu = new THREE.Vector3(dx, (ziel.y || 0) - a.pos.y, dz); zu.addScaledVector(a.n, -zu.dot(a.n));   // Richtung auf der Fläche
+  const diff = Math.atan2(new THREE.Vector3().crossVectors(a.f, zu).dot(a.n), a.f.dot(zu));
   e.lenk = clamp(-diff * 3, -1, 1);
   e.gas = stopp && dist < 4 ? 0 : 1;
   if (stopp && dist < 10) e.gas = dist / 10;
@@ -678,6 +791,7 @@ function rollenVerteilen(team) {
   const sortiert = [...alle].sort((x, y) => zeit(x) - zeit(y));
   const naechster = sortiert[0];
   for (const a of autos) a.bot.rolle = 'hilfe';
+  const helfer = autos.filter(a => a !== naechster); helfer.sort((x, y) => x.pos.x - y.pos.x).forEach((a, i) => { a.bot.platz = i - (helfer.length - 1) / 2; });
   if (naechster && !naechster.mensch) naechster.bot.rolle = 'angriff';
   if (alle.length >= 2) {
     const torwart = [...autos].filter(a => a.bot.rolle !== 'angriff').sort((x, y) => x.pos.distanceTo(eigenesTor) - y.pos.distanceTo(eigenesTor))[0];
@@ -713,7 +827,7 @@ function botDenken(a, dt) {
   const zumTor = gegnerTor.clone().sub(bz).setY(0).normalize();
   if (B.rolle === 'angriff') {
     // Hinter den Ball fahren und ihn Richtung Tor schieben
-    const hinter = bz.clone().addScaledVector(zumTor, -2.8);
+    const hinter = bz.clone().addScaledVector(zumTor, -2.8); hinter.y = 0;
     const vorDemBall = a.pos.clone().sub(bz).setY(0).dot(zumTor) > 1;
     let ziel = hinter;
     if (vorDemBall) {   // falsche Seite: außen herum fahren
@@ -741,7 +855,7 @@ function botDenken(a, dt) {
     if (gefahr && ball.pos.y > 3 && a.pos.distanceTo(ball.pos) < 7) e.sprung = true;
   } else {
     // Helfer: etwas hinter dem Ball warten, Boost sammeln
-    let ziel = bz.clone().addScaledVector(zumTor, -22); ziel.x *= 0.6;
+    let ziel = bz.clone().addScaledVector(zumTor, -22); ziel.x = clamp(ziel.x * 0.6 + (B.platz || 0) * 13, -BREIT + 10, BREIT - 10); ziel.y = 0;
     ziel.z = clamp(ziel.z, -LANG + 8, LANG - 8);
     if (a.boost < 40) {
       const pad = POLSTER.filter(P => P.gross && P.weg <= 0).sort((x, y) => Math.hypot(x.x - a.pos.x, x.z - a.pos.z) - Math.hypot(y.x - a.pos.x, y.z - a.pos.z))[0];
@@ -781,10 +895,10 @@ function spielStarten(cfg, meinWer) {
   for (const a of spiel.autos) { scene.remove(a.modell.g); if (a.modell.schild) scene.remove(a.modell.schild); }
   for (const e of spiel.effekte) scene.remove(e.obj);
   Object.assign(spiel, { autos: [], effekte: [], tore: { blau: 0, orange: 0 }, verlaengerung: false, pause: false, zeitlupe: 1, kickoffNr: 0 });
-  spiel.groesse = clamp(+cfg.groesse || 2, 1, 3); spiel.zeit = +cfg.zeit || 180; spiel.skill = clamp(+cfg.skill || 0, 0, 2);
+  spiel.groesse = clamp(+cfg.groesse || 2, 1, 5); spiel.zeit = +cfg.zeit || 180; spiel.skill = clamp(+cfg.skill || 0, 0, 2);
   ich = null;
   cfg.liste.forEach((c, i) => {
-    const a = neuesAuto(c.team === 'orange' ? 'orange' : 'blau', AUTO_TYPEN[c.typ] ? c.typ : 'flitzer', String(c.name).slice(0, 12), c.wer !== 'bot');
+    const a = neuesAuto(c.team === 'orange' ? 'orange' : 'blau', AUTO_TYPEN[c.typ] ? c.typ : 'sportwagen', String(c.name).slice(0, 12), c.wer !== 'bot');
     a.id = i; a.wer = c.wer;
     if (c.wer === meinWer) ich = a;
   });
@@ -1142,7 +1256,7 @@ function hostEmpfangen(conn, d) {
   if (d.t === 'hallo') {
     if (g) return;
     if (netz.gaeste.size + 1 >= MAX_SPIELER) { senden(conn, { t: 'voll' }); setTimeout(() => conn.close(), 500); return; }
-    g = { pid: conn.peer, conn, name: String(d.n || 'Gast').slice(0, 12), typ: AUTO_TYPEN[d.typ] ? d.typ : 'flitzer', idx: null, seq: 0, empfT: performance.now() };
+    g = { pid: conn.peer, conn, name: String(d.n || 'Gast').slice(0, 12), typ: AUTO_TYPEN[d.typ] ? d.typ : 'sportwagen', idx: null, seq: 0, empfT: performance.now() };
     netz.gaeste.set(conn.peer, g);
     if (d.v !== SPIEL_VERSION) senden(conn, { t: 'version' });
     lobbyAktualisieren();
@@ -1173,7 +1287,7 @@ function gastWeg(pid) {
 }
 function teamsVerteilen() {
   const leute = [{ wer: 'host', name: netz.name, typ: netz.meinAuto }, ...[...netz.gaeste.values()].map(g => ({ wer: g.pid, name: g.name, typ: g.typ }))];
-  return leute.map((l, i) => ({ ...l, team: netz.einst.teams === 'zusammen' ? (i < 3 ? 'blau' : 'orange') : (i % 2 ? 'orange' : 'blau') }));
+  return leute.map((l, i) => ({ ...l, team: netz.einst.teams === 'zusammen' ? (i < 5 ? 'blau' : 'orange') : (i % 2 ? 'orange' : 'blau') }));
 }
 function lobbyAktualisieren(zurueck = false) {
   if (!netz.host) return;
@@ -1202,7 +1316,7 @@ function lobbyZeichnen() {
   const sel = (id, opts, wert) => `<select id="${id}"${netz.host ? '' : ' disabled'}>${opts.map(([v, t]) => `<option value="${v}"${String(v) === String(wert) ? ' selected' : ''}>${t}</option>`).join('')}</select>`;
   $('lobEinst').innerHTML =
     sel('lobTeams', [['gegen', '⚔️ Gegeneinander'], ['zusammen', '🤝 Zusammen gegen Bots']], E.teams) +
-    sel('lobGroesse', [[1, '1 gegen 1'], [2, '2 gegen 2'], [3, '3 gegen 3']], E.groesse) +
+    sel('lobGroesse', [[1, '1 gegen 1'], [2, '2 gegen 2'], [3, '3 gegen 3'], [4, '4 gegen 4'], [5, '5 gegen 5']], E.groesse) +
     sel('lobZeit', [[120, '2 Minuten'], [180, '3 Minuten'], [300, '5 Minuten']], E.zeit) +
     sel('lobSkill', [[0, '😊 Leichte Bots'], [1, '😐 Mittlere Bots'], [2, '😈 Profi-Bots']], E.skill);
   if (netz.host) {
@@ -1218,7 +1332,7 @@ function lobbyZeichnen() {
 }
 function groesseFuer(L) {
   const proTeam = Math.max(...['blau', 'orange'].map(t => L.spieler.filter(s => s.team === t).length));
-  return clamp(Math.max(L.einst.groesse, proTeam), 1, 3);
+  return clamp(Math.max(L.einst.groesse, proTeam), 1, 5);
 }
 function lobbyStarten() {
   if (!netz.host) return;
@@ -1294,7 +1408,7 @@ function gastEmpfangen(d) {
     if (d.zurueck || spiel.zustand === 'titel' || spiel.zustand === 'lobby') { if (d.zurueck) netz.wartet = false; lobbyZeigen(); }
   } else if (d.t === 'start' && d.cfg && Array.isArray(d.cfg.liste)) { netz.wartet = false; spielStarten(d.cfg, netz.peer.id); }
   else if (d.t === 'wartet') { netz.wartet = true; lobbyZeichnen(); }
-  else if (d.t === 'voll') onlineVerlassen('Der Raum ist schon voll (6 Spieler).');
+  else if (d.t === 'voll') onlineVerlassen('Der Raum ist schon voll (10 Spieler).');
   else if (d.t === 'version') onlineVerlassen('Du hast eine andere Spiel-Version – lade die Seite neu (F5)!');
   else if (d.t === 'tschuess') onlineVerlassen('Der Host hat den Raum zugemacht.');
 }
@@ -1316,7 +1430,7 @@ function snapAnwenden(d) {
     a.pos.copy(hp); a.vel.copy(hv);
     if (a !== ich) a.pos.addScaledVector(hv, Math.min(0.15, netz.rtt / 2));
     a.q.set(+z[6] || 0, +z[7] || 0, +z[8] || 0, +z[9] || 1).normalize(); a.yaw = +z[10] || 0;
-    a.boden = !!(fl & 1); a.doppelDa = !!(fl & 16); a.saltoT = +z[19] || 0; a.dreh.set(+z[20] || 0, +z[21] || 0, +z[22] || 0); a.sprungT = +z[23] || 0;
+    a.boden = !!(fl & 1); a.f.copy(vorne(a)); if (a.boden) a.n.copy(oben(a)); else a.n.set(0, 1, 0); a.doppelDa = !!(fl & 16); a.saltoT = +z[19] || 0; a.dreh.set(+z[20] || 0, +z[21] || 0, +z[22] || 0); a.sprungT = +z[23] || 0;
     if (a !== ich) {
       a.boostet = !!(fl & 2); a.sprungAlt = !!(fl & 32);
       Object.assign(a.ein, { gas: zahl(z[14]), lenk: zahl(z[15]), sprung: !!(fl & 4), boost: !!(fl & 64), drift: !!(fl & 8), nick: zahl(z[16]), gier: zahl(z[17]), roll: zahl(z[18]) });
@@ -1348,7 +1462,7 @@ function abgleichen(a, hp, hv, hyaw, hboden, k, w, jetzt) {
   const K = 0.4; dp.multiplyScalar(K); dv.multiplyScalar(K);
   a.pos.add(dp); a.vel.add(dv);
   let dyaw = 0;
-  if (hboden && h.boden && a.boden) { dyaw = winkelDiff(hyaw, h.yaw) * K; a.yaw += dyaw; a.q.setFromEuler(new THREE.Euler(0, a.yaw, 0)); }
+  if (hboden && h.boden && a.boden && a.n.y > 0.95) { dyaw = winkelDiff(hyaw, h.yaw) * K; a.yaw += dyaw; aufYaw(a); }
   for (const v of netz.verlauf) if (v.t > h.t) { v.pos.add(dp); v.vel.add(dv); v.yaw += dyaw; }
   netz.verlauf = netz.verlauf.filter(v => v.t >= h.t);
 }
@@ -1400,7 +1514,7 @@ $('onCode').addEventListener('keydown', e => { if (e.key === 'Enter') beitreten(
 $('lobStart').onclick = () => { audioStart(); lobbyStarten(); };
 $('lobVerlassen').onclick = () => onlineVerlassen();
 $('lobAuto').onchange = e => {
-  netz.meinAuto = AUTO_TYPEN[e.target.value] ? e.target.value : 'flitzer';
+  netz.meinAuto = AUTO_TYPEN[e.target.value] ? e.target.value : 'sportwagen';
   if (netz.gast) senden(netz.conn, { t: 'auto', typ: netz.meinAuto }); else lobbyAktualisieren();
 };
 

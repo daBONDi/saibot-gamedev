@@ -70,15 +70,15 @@
     <h1>⚽ TURBO-TOR 🚗</h1>
     <p style="font-size:21px">Auto-Fußball! Fahr, spring, flieg mit Boost – und schieß den Riesenball ins Tor!</p>
     <div class="einst">
-      Spiel: <select id="wahlModus"><option value="1">1 gegen 1</option><option value="2" selected>2 gegen 2</option><option value="3">3 gegen 3</option></select>
+      Spiel: <select id="wahlModus"><option value="1">1 gegen 1</option><option value="2" selected>2 gegen 2</option><option value="3">3 gegen 3</option><option value="4">4 gegen 4</option><option value="5">5 gegen 5</option></select>
       &nbsp; Zeit: <select id="wahlZeit"><option value="120">2 Minuten</option><option value="180" selected>3 Minuten</option><option value="300">5 Minuten</option></select>
       &nbsp; Bots: <select id="wahlBots"><option value="0">😊 Leicht</option><option value="1" selected>😐 Mittel</option><option value="2">😈 Profi</option></select><br>
-      Dein Auto: <select id="wahlAuto"><option value="flitzer">🏎️ Flitzer</option><option value="brummer">🚙 Brummer</option><option value="flunder">🛸 Flunder</option></select>
+      Dein Auto: <select id="wahlAuto"><option value="sportwagen">🏎️ Sportwagen</option><option value="gelaende">🚙 Geländewagen</option><option value="pickup">🛻 Pickup</option><option value="kombi">🚗 Kombi</option><option value="kleinwagen">🚘 Kleinwagen</option><option value="rallye">🏁 Rallye-Auto</option></select> <small>(alle Autos sind gleich schnell – nur das Aussehen ist anders)</small>
     </div>
     <div><button id="spielen">LOS GEHT'S!</button><button id="onlineKnopf">🌐 ONLINE</button></div>
     <div class="steuerung">
       <kbd>W</kbd><kbd>S</kbd> Gas / Bremse · <kbd>A</kbd><kbd>D</kbd> lenken · <kbd>Leertaste</kbd> springen (2× = Salto in die Richtung!)<br>
-      <kbd>Shift</kbd> BOOST (damit kannst du fliegen!) · <kbd>X</kbd> driften · In der Luft: <kbd>W</kbd><kbd>S</kbd><kbd>A</kbd><kbd>D</kbd> drehen, <kbd>Q</kbd><kbd>E</kbd> rollen<br>
+      <kbd>Shift</kbd> BOOST (damit kannst du fliegen!) · 🛹 Fahr am Rand die Rampen und Wände hoch! · <kbd>X</kbd> driften · In der Luft: <kbd>W</kbd><kbd>S</kbd><kbd>A</kbd><kbd>D</kbd> drehen, <kbd>Q</kbd><kbd>E</kbd> rollen<br>
       <kbd>C</kbd> Ball-Kamera an/aus · <kbd>Esc</kbd> Pause · 🎮 Gamepad geht auch (RT Gas, A Springen, B Boost)
     </div>
     <p id="statistik"></p>
@@ -102,7 +102,7 @@
     <div id="lobCode">----</div>
     <div class="kasten" id="lobSpieler"></div>
     <div class="kasten" id="lobEinst"></div>
-    <div class="kasten">Dein Auto: <select id="lobAuto"><option value="flitzer">🏎️ Flitzer</option><option value="brummer">🚙 Brummer</option><option value="flunder">🛸 Flunder</option></select></div>
+    <div class="kasten">Dein Auto: <select id="lobAuto"><option value="sportwagen">🏎️ Sportwagen</option><option value="gelaende">🚙 Geländewagen</option><option value="pickup">🛻 Pickup</option><option value="kombi">🚗 Kombi</option><option value="kleinwagen">🚘 Kleinwagen</option><option value="rallye">🏁 Rallye-Auto</option></select></div>
     <div id="lobInfo"></div>
     <div><button id="lobStart">ANPFIFF!</button><button id="lobVerlassen" class="aus">Raum verlassen</button></div>
   </div>
@@ -125,6 +125,6 @@
   <script type="importmap">
   { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/" } }
   </script>
-  <script type="module" src="spiel.js?v=2"></script>
+  <script type="module" src="spiel.js?v=3"></script>
 </body>
 </html>
