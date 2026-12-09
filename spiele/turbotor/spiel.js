@@ -661,13 +661,13 @@ function ballUpdate(dt) {
     const n = feldNormale(p, tmpN2);
     p.addScaledVector(n, r - d);
     const vn = v.dot(n);
-    if (vn < 0) {
+    if (vn < -3) {   // richtiger Aufprall: abprallen
       prall = -vn;
       let zurueck = -vn * BALL_PRALL; if (zurueck < 1.2 && n.y > 0.5) zurueck = 0;
       v.addScaledVector(n, -vn + zurueck);
-    }
+    } else if (vn < 0) v.addScaledVector(n, -vn);   // nur rollen: der Kurve folgen, ohne Schwung zu verlieren
     const vt = v.clone().addScaledVector(n, -v.dot(n));   // rollen bremst ein bisschen
-    v.addScaledVector(vt, -Math.min(1, 0.35 * dt));
+    v.addScaledVector(vt, -Math.min(1, 0.22 * dt));
   }
   if (prall > 6) SFX.rumms(lautVon(p) * Math.min(1, prall / 30));
 }
@@ -767,7 +767,7 @@ function ballVorhersage(t) {   // Wo ist der Ball in t Sekunden? (einfach gerech
   for (let s = 0; s < t; s += dt) {
     v.y -= G * dt; p.addScaledVector(v, dt);
     const d = feldAbstand(p.x, p.y, p.z);
-    if (d < BALL_R) { const n = feldNormale(p, tmpV); p.addScaledVector(n, BALL_R - d); const vn = v.dot(n); if (vn < 0) v.addScaledVector(n, -vn * (1 + BALL_PRALL)); }
+    if (d < BALL_R) { const n = feldNormale(p, tmpV); p.addScaledVector(n, BALL_R - d); const vn = v.dot(n); if (vn < -3) v.addScaledVector(n, -vn * (1 + BALL_PRALL)); else if (vn < 0) v.addScaledVector(n, -vn); }
   }
   return p;
 }
@@ -1518,4 +1518,4 @@ $('lobAuto').onchange = e => {
   if (netz.gast) senden(netz.conn, { t: 'auto', typ: netz.meinAuto }); else lobbyAktualisieren();
 };
 
-window.TT = { spiel, ball, get ich() { return ich; }, update, neuesSpiel, tasten, neu, POLSTER, netz, raumErstellen, beitreten, lobbyStarten, zurueckInDenRaum, onlineVerlassen };
+window.TT = { baueAuto, AUTO_TYPEN, feldAbstand, spiel, ball, get ich() { return ich; }, update, neuesSpiel, tasten, neu, POLSTER, netz, raumErstellen, beitreten, lobbyStarten, zurueckInDenRaum, onlineVerlassen };
