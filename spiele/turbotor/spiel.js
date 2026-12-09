@@ -38,11 +38,11 @@ const SKILL = [
 
 // ---------------- Online ----------------
 const PEERJS_URL = 'https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js';
-const VORSILBE = 'turbotor-raum-', MAX_SPIELER = 10, SPIEL_VERSION = 5;
+const VORSILBE = 'turbotor-raum-', MAX_SPIELER = 10, SPIEL_VERSION = 6;
 const netz = {
   aktiv: false, host: false, gast: false, peer: null, conn: null, code: '', name: '', gaeste: new Map(), laeuft: false,
   evt: [], sendT: 0, snapT: 0, seq: 0, sendZeiten: new Map(), verlauf: [], rtt: 0.1, sprungKante: false, sprungAlt: false,
-  einst: { teams: 'gegen', groesse: 2, zeit: 180, skill: 1 }, lobby: null, meinAuto: 'sportwagen',
+  einst: { teams: 'gegen', groesse: 2, zeit: 180, skill: 1, modus: 'fussball' }, lobby: null, meinAuto: 'sportwagen',
 };
 // Ereignisse (Tor, Explosion, Countdown …) passieren beim Host und werden an alle Gäste geschickt
 function ev(typ, ...args) {
@@ -1219,7 +1219,7 @@ function spielStarten(cfg, meinWer) {
   if (!ich) ich = spiel.autos[0];
   for (const P of POLSTER) P.weg = 0;
   spiel.zustand = 'spiel';
-  for (const id of ['titel', 'ende', 'online', 'lobby', 'pause']) $(id).classList.add('versteckt');
+  for (const id of ['titel', 'ende', 'online', 'lobby', 'pause', 'garage', 'erfolge', 'turnier', 'trainingMenue']) $(id).classList.add('versteckt');
   $('hud').classList.remove('versteckt');
   $('ticker').innerHTML = '';
   netz.verlauf = []; netz.sendZeiten.clear();
@@ -1408,6 +1408,14 @@ function hudUpdate(dt) {
   $('kamera').textContent = (ballKamera ? '📷 Ball-Kamera' : '📷 Auto-Kamera') + ' (C) · ' + (musik.an ? '🎵' : '🔇') + ' Musik (M)';
   if (meldungT > 0) { meldungT -= dt; if (meldungT <= 0) $('meldung').style.opacity = 0; }
   if (untermeldungT > 0) { untermeldungT -= dt; if (untermeldungT <= 0) $('untermeldung').textContent = ''; }
+  $('chaosAnzeige').classList.toggle('versteckt', !spiel.chaos);
+  if (spiel.chaos) $('chaosAnzeige').textContent = CHAOS[spiel.chaos][0] + (netz.gast ? '' : ' ' + Math.max(0, Math.ceil(spiel.chaosT)) + ' s');
+  if (spiel.training) {
+    const tr = spiel.training;
+    $('toreBlau').textContent = tr.art === 'schuss' ? `${tr.treffer}/${Math.min(10, tr.nr)}` : `${tr.nr}/${tr.ziele.length}`;
+    $('uhr').textContent = tr.art === 'schuss' ? Math.ceil(Math.max(0, tr.ballT)) + ' s' : uhr(tr.zeit); $('toreOrange').textContent = '🤖';
+  }
+  karteZeichnen();
 }
 function motorTon() {
   if (!motor) return;
@@ -1619,6 +1627,7 @@ function chaosZeigen(name) {
 const REPLAY_DAUER = 6.5;
 const replay = { frames: [], acc: 0, aktiv: false, t: 0, ende: 0, knall: false, tor: null, spurT: 0, kamPos: new THREE.Vector3(), winkel: 0 };
 function replayAufnehmen(dt) {
+  if (spiel.phase === 'anstoss') { replay.frames.length = 0; return; }
   if (spiel.phase !== 'spiel' || spiel.training) return;
   replay.acc += dt; if (replay.acc < 1 / 30) return; replay.acc = 0;
   const t = performance.now() / 1000;
@@ -1882,16 +1891,36 @@ addEventListener('keydown', e => {
 $('spielen').onclick = () => { audioStart(); neuesSpiel(); };
 $('weiter').onclick = () => pausieren();
 $('zumMenue').onclick = () => { spiel.pause = false; $('pause').classList.add('versteckt'); if (netz.aktiv) onlineVerlassen(); else zumMenue(); };
-$('nochmal').onclick = () => { audioStart(); if (netz.host) zurueckInDenRaum(); else if (!netz.aktiv) neuesSpiel(); };
+$('nochmal').onclick = () => { audioStart(); if (netz.host) zurueckInDenRaum(); else if (netz.aktiv) return; else if (spiel.turnierAktiv) turnierZeigen(); else if (spiel.nochmal) spiel.nochmal(); else neuesSpiel(); };
+$('turnierKnopf').onclick = () => { audioStart(); turnierZeigen(); };
+$('turnierStart').onclick = () => { audioStart(); turnierSpielen(); };
+$('turnierZurueck').onclick = () => zumMenue();
+$('trainingKnopf').onclick = () => {
+  audioStart(); $('titel').classList.add('versteckt'); $('trainingMenue').classList.remove('versteckt');
+  $('trainingListe').innerHTML = Object.entries(TRAINING).map(([k, t]) => `<button class="trainBtn" data-art="${k}">${t.titel}<br><small>${t.info}<br>Rekord: ${profil.training[k] ? '⭐'.repeat(profil.training[k].sterne) : '–'}</small></button>`).join('');
+};
+$('trainingListe').onclick = e => { const b = e.target.closest && e.target.closest('[data-art]'); if (b) trainingStarten(b.dataset.art); };
+$('trainingZurueck').onclick = () => zumMenue();
+$('garageKnopf').onclick = () => { audioStart(); garageOeffnen(); };
+$('garageTabs').onclick = e => { const b = e.target.closest && e.target.closest('[data-kat]'); if (b) { garageKat = b.dataset.kat; $('garageInfo').textContent = ''; garageZeichnen(); } };
+$('garageListe').onclick = e => { const b = e.target.closest && e.target.closest('[data-id]'); if (b) garageKlick(b.dataset.id); };
+$('garageTyp').onchange = e => { $('wahlAuto').value = e.target.value; garageAutoBauen(); };
+$('garageTest').onclick = () => { if (garageAuto) torExplosion(profil.aus.explo, garageAuto.g.position.clone().add(new THREE.Vector3(0, 2, 0)), TEAMFARBE.blau); };
+$('garageFertig').onclick = () => garageSchliessen();
+$('erfolgeKnopf').onclick = () => { audioStart(); erfolgeZeigen(); };
+$('erfolgeZurueck').onclick = () => zumMenue();
 $('menue').onclick = () => { if (netz.aktiv) onlineVerlassen(); else zumMenue(); };
 function zumMenue() {
   spiel.zustand = 'titel'; spiel.pause = false;
-  for (const id of ['hud', 'ende', 'online', 'lobby', 'pause']) $(id).classList.add('versteckt');
+  trainingAufraeumen(); replayStoppen(); weltSetzen(null);
+  toreOffen = true; arena.userData.torGruppe.visible = true; arena.userData.korbGruppe.visible = false; spiel.modus = 'fussball';
+  if (garageAuto) { scene.remove(garageAuto.g); garageAuto = null; }
+  for (const id of ['hud', 'ende', 'online', 'lobby', 'pause', 'garage', 'erfolge', 'turnier', 'trainingMenue']) $(id).classList.add('versteckt');
   $('titel').classList.remove('versteckt'); musikSpielen('menue');
   $('nochmal').classList.remove('versteckt'); $('nochmal').textContent = 'NOCHMAL'; $('menue').textContent = 'Zum Menü';
-  statistikZeigen();
+  statistikZeigen(); profilZeigen();
 }
-statistikZeigen();
+statistikZeigen(); profilZeigen();
 
 // =====================================================================
 //  HAUPTSCHLEIFE
@@ -1907,7 +1936,7 @@ function update(dtEcht) {
     }
     const eingefroren = spiel.phase === 'anstoss';
     const SUB = 2, h = dt / SUB;
-    for (let s = 0; s < SUB; s++) {
+    for (let s = 0; s < (spiel.phase === 'wiederholung' ? 0 : SUB); s++) {   // während der Wiederholung steht alles still
       for (const a of spiel.autos) autoUpdate(a, h, eingefroren);
       if (!eingefroren && ball.sichtbar) ballUpdate(h);
       for (const a of spiel.autos) autoBall(a);
@@ -1915,13 +1944,19 @@ function update(dtEcht) {
     }
     polsterUpdate(dt);
     if (netz.gast) gastPhase(dtEcht); else phaseUpdate(dtEcht);
+    if (spiel.phase === 'wiederholung' && neu.Space && !netz.gast) spiel.phaseT = 0;   // Wiederholung überspringen
+    if (replay.aktiv && spiel.phase !== 'wiederholung') replayStoppen();
+    replayAufnehmen(dtEcht);
+    if (ich && ich.boden && ich.n.y < 0.5 && spiel.phase === 'spiel' && zaehle('wand', dt) >= 60) erfolg('wand');
   }
   if (netz.aktiv) netzUpdate(dtEcht);
   if (spiel.zustand === 'spiel' || spiel.zustand === 'ende') {
-    modelleUpdate(dtEcht * (laeuft ? spiel.zeitlupe : 0));
-    if (spiel.zustand === 'spiel') { kameraUpdate(dtEcht); hudUpdate(dtEcht); }
+    const imReplay = replay.aktiv && spiel.phase === 'wiederholung' && spiel.zustand === 'spiel';
+    if (imReplay) replayUpdate(dtEcht); else modelleUpdate(dtEcht * (laeuft ? spiel.zeitlupe : 0));
+    if (spiel.zustand === 'spiel') { if (!imReplay) kameraUpdate(dtEcht); hudUpdate(dtEcht); }
     else { const t = performance.now() / 4000; kamera.position.set(Math.cos(t) * 92, 40, Math.sin(t) * 118); kamera.lookAt(0, 0, 0); }
-  } else {
+  } else if (spiel.zustand === 'garage') garageUpdate(dtEcht);
+  else {
     const t = performance.now() / 6000;
     kamera.position.set(Math.cos(t) * 98, 42, Math.sin(t) * 124); kamera.lookAt(0, 2, 0);
     ball.mesh.position.set(0, BALL_R + Math.abs(Math.sin(performance.now() / 400)) * 3, 0);
@@ -1950,6 +1985,8 @@ const EV = {
   los: () => { meldung('LOS!', '#ffd23f', 0.8); SFX.los(); },
   ot: () => { meldung('⏱ VERLÄNGERUNG!', '#ffd23f', 2); untermeldung('Das nächste Tor gewinnt!', 3); SFX.pfiff(); musikSpielen('verlaengerung'); },
   tor: (...x) => torZeigen(...x),
+  chaos: n => chaosZeigen(n),
+  wdh: () => replayStarten(),
   demo: (...x) => demoZeigen(...x),
   ende: (...x) => endeZeigen(...x),
   kugel: (i, gross) => { if (spiel.autos[i] === ich) gross ? SFX.grosseKugel() : SFX.kugel(); },
@@ -2042,7 +2079,7 @@ function hostEmpfangen(conn, d) {
   if (d.t === 'hallo') {
     if (g) return;
     if (netz.gaeste.size + 1 >= MAX_SPIELER) { senden(conn, { t: 'voll' }); setTimeout(() => conn.close(), 500); return; }
-    g = { pid: conn.peer, conn, name: String(d.n || 'Gast').slice(0, 12), typ: AUTO_TYPEN[d.typ] ? d.typ : 'sportwagen', idx: null, seq: 0, empfT: performance.now() };
+    g = { pid: conn.peer, conn, name: String(d.n || 'Gast').slice(0, 12), typ: AUTO_TYPEN[d.typ] ? d.typ : 'sportwagen', kos: kosPruefen(d.kos), idx: null, seq: 0, empfT: performance.now() };
     netz.gaeste.set(conn.peer, g);
     if (d.v !== SPIEL_VERSION) senden(conn, { t: 'version' });
     lobbyAktualisieren();
@@ -2072,7 +2109,7 @@ function gastWeg(pid) {
   if (!netz.laeuft) lobbyAktualisieren();
 }
 function teamsVerteilen() {
-  const leute = [{ wer: 'host', name: netz.name, typ: netz.meinAuto }, ...[...netz.gaeste.values()].map(g => ({ wer: g.pid, name: g.name, typ: g.typ }))];
+  const leute = [{ wer: 'host', name: netz.name, typ: netz.meinAuto, kos: profil.aus }, ...[...netz.gaeste.values()].map(g => ({ wer: g.pid, name: g.name, typ: g.typ, kos: g.kos }))];
   return leute.map((l, i) => ({ ...l, team: netz.einst.teams === 'zusammen' ? (i < 5 ? 'blau' : 'orange') : (i % 2 ? 'orange' : 'blau') }));
 }
 function lobbyAktualisieren(zurueck = false) {
@@ -2101,12 +2138,14 @@ function lobbyZeichnen() {
   $('lobSpieler').innerHTML = spalte('blau') + spalte('orange');
   const sel = (id, opts, wert) => `<select id="${id}"${netz.host ? '' : ' disabled'}>${opts.map(([v, t]) => `<option value="${v}"${String(v) === String(wert) ? ' selected' : ''}>${t}</option>`).join('')}</select>`;
   $('lobEinst').innerHTML =
+    sel('lobSpielmodus', [['fussball', '⚽ Fußball'], ['korb', '🏀 Korb-Ball'], ['chaos', '🎲 Chaos']], E.modus || 'fussball') +
     sel('lobTeams', [['gegen', '⚔️ Gegeneinander'], ['zusammen', '🤝 Zusammen gegen Bots']], E.teams) +
     sel('lobGroesse', [[1, '1 gegen 1'], [2, '2 gegen 2'], [3, '3 gegen 3'], [4, '4 gegen 4'], [5, '5 gegen 5']], E.groesse) +
     sel('lobZeit', [[120, '2 Minuten'], [180, '3 Minuten'], [300, '5 Minuten']], E.zeit) +
     sel('lobSkill', [[0, '😊 Leichte Bots'], [1, '😐 Mittlere Bots'], [2, '😈 Profi-Bots']], E.skill);
   if (netz.host) {
     $('lobTeams').onchange = e => { netz.einst.teams = e.target.value; lobbyAktualisieren(); };
+    $('lobSpielmodus').onchange = e => { netz.einst.modus = e.target.value; lobbyAktualisieren(); };
     $('lobGroesse').onchange = e => { netz.einst.groesse = +e.target.value; lobbyAktualisieren(); };
     $('lobZeit').onchange = e => { netz.einst.zeit = +e.target.value; lobbyAktualisieren(); };
     $('lobSkill').onchange = e => { netz.einst.skill = +e.target.value; lobbyAktualisieren(); };
@@ -2124,7 +2163,7 @@ function lobbyStarten() {
   if (!netz.host) return;
   lobbyAktualisieren();
   const L = netz.lobby, groesse = groesseFuer(L);
-  const cfg = { liste: autoListe(L.spieler.map(s => ({ team: s.team, typ: s.typ, name: s.name, wer: s.wer })), groesse), groesse, zeit: L.einst.zeit, skill: L.einst.skill };
+  const cfg = { liste: autoListe(L.spieler.map(s => ({ team: s.team, typ: s.typ, name: s.name, wer: s.wer, kos: s.kos })), groesse), groesse, zeit: L.einst.zeit, skill: L.einst.skill, modus: L.einst.modus };
   netz.laeuft = true; netz.evt = []; netz.snapT = 0;
   for (const g of netz.gaeste.values()) {
     g.idx = cfg.liste.findIndex(c => c.wer === g.pid); if (g.idx < 0) g.idx = null;
@@ -2150,7 +2189,7 @@ function hostSenden() {
   const basis = {
     t: 's', a: autos, b: [r2(ball.pos.x), r2(ball.pos.y), r2(ball.pos.z), r2(ball.vel.x), r2(ball.vel.y), r2(ball.vel.z)], bs: ball.sichtbar ? 1 : 0,
     ph: spiel.phase, pt: r2(spiel.phaseT), z: r2(spiel.zeit), ot: spiel.verlaengerung ? 1 : 0, zl: r2(spiel.zeitlupe), to: [spiel.tore.blau, spiel.tore.orange],
-    pd: POLSTER.map(P => P.weg > 0 ? 1 : 0).join(''), e: netz.evt,
+    pd: POLSTER.map(P => P.weg > 0 ? 1 : 0).join(''), e: netz.evt, ch: spiel.chaos || '', ct: Math.round(spiel.chaosT || 0),
   };
   netz.evt = [];
   const jetzt = performance.now();
@@ -2175,7 +2214,7 @@ async function beitreten() {
       clearTimeout(abbruch);
       Object.assign(netz, { aktiv: true, host: false, gast: true, code, wartet: false });
       netz.meinAuto = $('lobAuto').value = $('wahlAuto').value;
-      senden(conn, { t: 'hallo', n: netz.name, v: SPIEL_VERSION, typ: netz.meinAuto });
+      senden(conn, { t: 'hallo', n: netz.name, v: SPIEL_VERSION, typ: netz.meinAuto, kos: profil.aus });
       onStatus('✅ Verbunden!');
     });
     conn.on('data', d => {
@@ -2204,6 +2243,7 @@ function snapAnwenden(d) {
   if (netz.sendZeiten.has(d.k)) netz.rtt = netz.rtt * 0.8 + 0.2 * clamp((jetzt - netz.sendZeiten.get(d.k)) / 1000 - (+d.w || 0), 0, 1);
   spiel.phase = String(d.ph); spiel.phaseT = +d.pt || 0; spiel.zeit = +d.z || 0; spiel.verlaengerung = !!d.ot; spiel.zeitlupe = clamp(+d.zl || 1, 0.1, 1);
   if (Array.isArray(d.to)) { spiel.tore.blau = d.to[0] | 0; spiel.tore.orange = d.to[1] | 0; }
+  if (typeof d.ch === 'string' && (d.ch || null) !== spiel.chaos) weltSetzen(d.ch);
   d.a.forEach((z, i) => {
     const a = spiel.autos[i]; if (!a || !Array.isArray(z)) return;
     const warKaputt = a.kaputt > 0;
@@ -2304,4 +2344,4 @@ $('lobAuto').onchange = e => {
   if (netz.gast) senden(netz.conn, { t: 'auto', typ: netz.meinAuto }); else lobbyAktualisieren();
 };
 
-window.TT = { maus, musik, baueAuto, AUTO_TYPEN, feldAbstand, spiel, ball, get ich() { return ich; }, update, neuesSpiel, tasten, neu, POLSTER, netz, raumErstellen, beitreten, lobbyStarten, zurueckInDenRaum, onlineVerlassen };
+window.TT = { get toreOffen() { return toreOffen; }, W, SHOP, ERFOLGE, profil, trainingStarten, turnierZeigen, garageKlick, setGarageKat: k => { garageKat = k; }, maus, musik, baueAuto, AUTO_TYPEN, feldAbstand, spiel, ball, get ich() { return ich; }, update, neuesSpiel, tasten, neu, POLSTER, netz, raumErstellen, beitreten, lobbyStarten, zurueckInDenRaum, onlineVerlassen };

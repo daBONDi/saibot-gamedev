@@ -49,12 +49,49 @@
     .kasten { background: rgba(255,255,255,.07); border-radius: 14px; padding: 14px 26px; margin: 8px; min-width: 420px; }
     #lobCode { font: italic 900 54px 'Segoe UI'; letter-spacing: 10px; color: #ffd23f; }
     .lobTeam { display: inline-block; vertical-align: top; min-width: 190px; margin: 0 10px; text-align: left; font-size: 19px; line-height: 1.8; }
+    .klein button, button.klein { font-size: 18px; padding: 9px 20px; margin: 5px; }
+    #profilZeile { margin: 8px 0 2px; font-size: 18px; color: #ffe9a8; }
+    .balken { display: inline-block; width: 120px; height: 10px; background: rgba(255,255,255,.15); border-radius: 5px; vertical-align: middle; overflow: hidden; }
+    .balken span { display: block; height: 100%; background: linear-gradient(90deg, #ffd23f, #ff8a1f); }
+    #toasts { position: fixed; top: 80px; left: 50%; transform: translateX(-50%); z-index: 50; display: flex; flex-direction: column; gap: 8px; pointer-events: none; }
+    .toast { background: linear-gradient(90deg, #2b1f55, #3d2a10); border: 2px solid #ffd23f; padding: 10px 22px; border-radius: 12px; font-size: 19px; text-align: center; animation: rein .4s; box-shadow: 0 6px 20px rgba(0,0,0,.5); }
+    @keyframes rein { from { transform: translateY(-30px); opacity: 0; } }
+    #karte { position: absolute; right: 18px; bottom: 175px; width: 150px; height: 215px; border-radius: 10px; }
+    #tafelText { position: absolute; top: 62px; left: 50%; transform: translateX(-50%); font: italic bold 16px 'Segoe UI'; color: #ffe9a8; text-shadow: 0 2px 3px #000; }
+    #chaosAnzeige { position: absolute; top: 90px; left: 50%; transform: translateX(-50%); background: rgba(120,20,140,.8); padding: 5px 16px; border-radius: 20px; font: bold 18px 'Segoe UI'; }
+    #replayBanner { position: absolute; top: 14%; width: 100%; text-align: center; font: italic 900 46px 'Segoe UI'; color: #ffd23f; text-shadow: 0 4px 0 rgba(0,0,0,.5); }
+    #replayBanner small { display: block; font: bold 17px 'Segoe UI'; color: #fff; }
+    .belohnung { margin-top: 12px; font-size: 22px; color: #ffe9a8; }
+    #garage { position: fixed; right: 0; top: 0; bottom: 0; width: 470px; background: rgba(8,12,28,.9); z-index: 10; padding: 18px; overflow-y: auto; text-align: center; }
+    #garageTabs { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; margin: 10px 0; }
+    .tab { font-size: 15px !important; padding: 7px 10px !important; margin: 0 !important; background: #3a4266 !important; box-shadow: none !important; }
+    .tab.an { background: linear-gradient(90deg, #2f8fff, #ff8a1f) !important; }
+    #garageListe { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .teil { background: rgba(255,255,255,.08); border: 2px solid transparent; border-radius: 10px; padding: 10px; cursor: pointer; font-size: 16px; }
+    .teil:hover { border-color: #ffd23f; } .teil.an { border-color: #5dff4a; background: rgba(93,255,74,.12); }
+    .farbe { display: inline-block; width: 16px; height: 16px; border-radius: 50%; vertical-align: middle; margin-right: 6px; border: 1px solid #fff; }
+    #garageMuenzen { font-size: 26px; font-weight: bold; color: #ffd23f; }
+    #garageInfo { min-height: 24px; color: #ffd98a; margin: 8px; }
+    #erfolgeListe { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; max-width: 980px; max-height: 55vh; overflow-y: auto; text-align: left; }
+    .erf { background: rgba(255,255,255,.06); padding: 8px 12px; border-radius: 10px; opacity: .55; font-size: 15px; } .erf.ok { opacity: 1; background: rgba(93,255,74,.12); }
+    #erfolgeRang { display: flex; gap: 8px; margin: 10px; } #erfolgeRang span { padding: 6px 12px; border-radius: 10px; background: rgba(255,255,255,.06); opacity: .6; }
+    #erfolgeRang span.ok { opacity: .9; } #erfolgeRang span.an { opacity: 1; background: rgba(255,210,63,.3); border: 2px solid #ffd23f; }
+    #turnierBaum { display: flex; align-items: center; gap: 6px; margin: 18px; }
+    .runde { background: rgba(255,255,255,.07); border-radius: 12px; padding: 12px 16px; min-width: 130px; opacity: .6; font-size: 16px; }
+    .runde.geschafft { opacity: 1; background: rgba(93,255,74,.15); } .runde.jetzt { opacity: 1; border: 2px solid #ffd23f; background: rgba(255,210,63,.15); }
+    .pfeil { font-size: 26px; opacity: .6; }
+    .trainBtn { display: block; width: 520px; font-size: 22px !important; margin: 10px auto !important; }
+    .trainBtn small { font-size: 15px; font-weight: normal; }
     #onStatus, #lobInfo { min-height: 26px; color: #ffd98a; font-weight: bold; }
   </style>
 </head>
 <body>
   <div id="hud" class="versteckt">
     <div id="tafel"><div id="toreBlau">0</div><div id="uhr">3:00</div><div id="toreOrange">0</div></div>
+    <div id="tafelText"></div>
+    <div id="chaosAnzeige" class="versteckt"></div>
+    <div id="replayBanner" class="versteckt">🎬 WIEDERHOLUNG<small id="replayTipp"></small></div>
+    <canvas id="karte" width="150" height="215"></canvas>
     <div id="ticker"></div>
     <div id="meldung"></div>
     <div id="untermeldung"></div>
@@ -68,20 +105,57 @@
 
   <div id="titel" class="overlay">
     <h1>⚽ TURBO-TOR 🚗</h1>
+    <div id="profilZeile"></div>
     <p style="font-size:21px">Auto-Fußball! Fahr, spring, flieg mit Boost – und schieß den Riesenball ins Tor!</p>
     <div class="einst">
-      Spiel: <select id="wahlModus"><option value="1">1 gegen 1</option><option value="2" selected>2 gegen 2</option><option value="3">3 gegen 3</option><option value="4">4 gegen 4</option><option value="5">5 gegen 5</option></select>
+      Modus: <select id="wahlSpielmodus"><option value="fussball">⚽ Fußball</option><option value="korb">🏀 Korb-Ball</option><option value="chaos">🎲 Chaos</option></select>
+      &nbsp; Spiel: <select id="wahlModus"><option value="1">1 gegen 1</option><option value="2" selected>2 gegen 2</option><option value="3">3 gegen 3</option><option value="4">4 gegen 4</option><option value="5">5 gegen 5</option></select>
       &nbsp; Zeit: <select id="wahlZeit"><option value="120">2 Minuten</option><option value="180" selected>3 Minuten</option><option value="300">5 Minuten</option></select>
       &nbsp; Bots: <select id="wahlBots"><option value="0">😊 Leicht</option><option value="1" selected>😐 Mittel</option><option value="2">😈 Profi</option></select><br>
       Dein Auto: <select id="wahlAuto"><option value="sportwagen">🏎️ Sportwagen</option><option value="gelaende">🚙 Geländewagen</option><option value="pickup">🛻 Pickup</option><option value="kombi">🚗 Kombi</option><option value="kleinwagen">🚘 Kleinwagen</option><option value="rallye">🏁 Rallye-Auto</option></select> <small>(alle Autos sind gleich schnell – nur das Aussehen ist anders)</small>
     </div>
     <div><button id="spielen">LOS GEHT'S!</button><button id="onlineKnopf">🌐 ONLINE</button></div>
+    <div class="klein"><button id="turnierKnopf">🏁 Turnier</button><button id="trainingKnopf">🤖 Training</button><button id="garageKnopf">🛒 Garage</button><button id="erfolgeKnopf">🏅 Erfolge</button></div>
     <div class="steuerung">
       <kbd>W</kbd><kbd>S</kbd> Gas / Bremse · <kbd>A</kbd><kbd>D</kbd> lenken · <kbd>Leertaste</kbd> springen (2× = Salto in die Richtung!)<br>
       <kbd>Shift</kbd> BOOST (damit kannst du fliegen!) · 🛹 Fahr am Rand die Rampen und Wände hoch! · 🖱️ <kbd>linke Maustaste</kbd> driften (oder <kbd>X</kbd>) · In der Luft: <kbd>W</kbd><kbd>S</kbd><kbd>A</kbd><kbd>D</kbd> drehen, <kbd>Q</kbd><kbd>E</kbd> rollen<br>
       <kbd>C</kbd> Ball-Kamera an/aus · <kbd>M</kbd> Musik an/aus · <kbd>Esc</kbd> Pause · 🎮 Gamepad geht auch (RT Gas, A Springen, B Boost)
     </div>
     <p id="statistik"></p>
+  </div>
+
+  <div id="toasts"></div>
+
+  <div id="garage" class="versteckt">
+    <h2>🛒 Garage</h2>
+    <div id="garageMuenzen">🪙 0</div>
+    <div>Auto: <select id="garageTyp"><option value="sportwagen">🏎️ Sportwagen</option><option value="gelaende">🚙 Geländewagen</option><option value="pickup">🛻 Pickup</option><option value="kombi">🚗 Kombi</option><option value="kleinwagen">🚘 Kleinwagen</option><option value="rallye">🏁 Rallye-Auto</option></select></div>
+    <div id="garageTabs"></div>
+    <div id="garageListe"></div>
+    <div id="garageInfo"></div>
+    <button id="garageTest" class="klein versteckt">💥 Explosion testen</button>
+    <button id="garageFertig">FERTIG</button>
+    <p><small>Münzen bekommst du für jedes Spiel, für Tore, Explosionen und Erfolge. Alles ist nur Deko – kein Auto wird dadurch besser!</small></p>
+  </div>
+
+  <div id="erfolge" class="overlay versteckt">
+    <h2>🏅 Erfolge & Ränge</h2>
+    <div id="erfolgeRang"></div>
+    <div id="erfolgeListe"></div>
+    <button id="erfolgeZurueck">ZURÜCK</button>
+  </div>
+
+  <div id="turnier" class="overlay versteckt">
+    <h2>🏁 Turnier</h2>
+    <div id="turnierBaum"></div>
+    <p id="turnierInfo"></p>
+    <div><button id="turnierStart">LOS!</button><button id="turnierZurueck" class="aus">Zum Menü</button></div>
+  </div>
+
+  <div id="trainingMenue" class="overlay versteckt">
+    <h2>🤖 Training</h2>
+    <div id="trainingListe"></div>
+    <button id="trainingZurueck" class="aus">Zurück</button>
   </div>
 
   <div id="online" class="overlay versteckt">
@@ -125,6 +199,6 @@
   <script type="importmap">
   { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/" } }
   </script>
-  <script type="module" src="spiel.js?v=7"></script>
+  <script type="module" src="spiel.js?v=8"></script>
 </body>
 </html>
