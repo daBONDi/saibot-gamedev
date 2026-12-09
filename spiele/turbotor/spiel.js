@@ -10,11 +10,11 @@ const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const winkelDiff = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
 
 // ---------------- Spielfeld ----------------
-const BREIT = 40, LANG = 60, HOCH = 24;       // halbe Breite (x), halbe Länge (z), Deckenhöhe
-const ECKE = 88;                               // Ecken sind abgeschrägt: |x| + |z| <= ECKE
-const TOR_B = 9, TOR_H = 8, TOR_T = 9;        // halbe Torbreite, Torhöhe, Tortiefe
+const BREIT = 52, LANG = 78, HOCH = 34;       // halbe Breite (x), halbe Länge (z), Deckenhöhe
+const ECKE = 114;                              // Ecken sind abgeschrägt: |x| + |z| <= ECKE
+const TOR_B = 12, TOR_H = 11, TOR_T = 11;        // halbe Torbreite, Torhöhe, Tortiefe
 const G = 25;                                  // Schwerkraft
-const RAMPE = 7, RAMPE_OBEN = 5, TOR_RAMPE = 2; // Rundungen am Rand (zum Hochfahren!)
+const RAMPE = 8.5, RAMPE_OBEN = 6, TOR_RAMPE = 2; // Rundungen am Rand (zum Hochfahren!)
 // ---------------- Ball ----------------
 const BALL_R = 1.7, BALL_MAX = 62, BALL_PRALL = 0.62;
 // ---------------- Autos ----------------
@@ -33,7 +33,7 @@ const SKILL = [
 
 // ---------------- Online ----------------
 const PEERJS_URL = 'https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js';
-const VORSILBE = 'turbotor-raum-', MAX_SPIELER = 10, SPIEL_VERSION = 3;
+const VORSILBE = 'turbotor-raum-', MAX_SPIELER = 10, SPIEL_VERSION = 4;
 const netz = {
   aktiv: false, host: false, gast: false, peer: null, conn: null, code: '', name: '', gaeste: new Map(), laeuft: false,
   evt: [], sendT: 0, snapT: 0, seq: 0, sendZeiten: new Map(), verlauf: [], rtt: 0.1, sprungKante: false, sprungAlt: false,
@@ -85,7 +85,7 @@ function rausch(dauer, laut, freq, typ = 'bandpass', verz = 0) {
   g.gain.setValueAtTime(laut, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dauer);
   s.connect(f); f.connect(g); g.connect(master); s.start(t); s.stop(t + dauer + 0.05);
 }
-const lautVon = p => !ich ? 1 : clamp(1 - p.distanceTo(ich.pos) / 90, 0.08, 1);
+const lautVon = p => !ich ? 1 : clamp(1 - p.distanceTo(ich.pos) / 115, 0.08, 1);
 const SFX = {
   schuss: (v, l) => { ton(180 + v * 4, 0.18, 'sine', 0.35 * l, 70); rausch(0.12, 0.25 * l * Math.min(1, v / 30), 900); },
   sprung: l => ton(260, 0.14, 'triangle', 0.12 * l, 520),
@@ -345,7 +345,7 @@ try {
   document.body.prepend(renderer.domElement);
 } catch (e) { renderer = null; console.warn('Kein WebGL:', e && e.message); }
 const scene = new THREE.Scene();
-scene.fog = new THREE.Fog(0x1a2140, 140, 330);
+scene.fog = new THREE.Fog(0x1a2140, 190, 440);
 const kamera = new THREE.PerspectiveCamera(78, innerWidth / innerHeight, 0.1, 900);
 addEventListener('resize', () => { kamera.aspect = innerWidth / innerHeight; kamera.updateProjectionMatrix(); if (renderer) renderer.setSize(innerWidth, innerHeight); });
 const toon = (farbe, extra = {}) => new THREE.MeshToonMaterial(Object.assign({ color: farbe }, extra));
@@ -361,9 +361,9 @@ function leinwand(w, h, malen) {
 // Licht & Himmel (Abend-Stadion)
 scene.add(new THREE.HemisphereLight(0xbcd0ff, 0x2a3a20, 1.0));
 const sonne = new THREE.DirectionalLight(0xfff2dd, 1.6);
-sonne.position.set(40, 90, 30); sonne.castShadow = true;
+sonne.position.set(50, 120, 40); sonne.castShadow = true;
 sonne.shadow.mapSize.set(2048, 2048);
-Object.assign(sonne.shadow.camera, { left: -80, right: 80, top: 90, bottom: -90, near: 10, far: 250 });
+Object.assign(sonne.shadow.camera, { left: -100, right: 100, top: 115, bottom: -115, near: 10, far: 320 });
 scene.add(sonne);
 const himmel = new THREE.Mesh(new THREE.SphereGeometry(600, 32, 16), new THREE.ShaderMaterial({
   side: THREE.BackSide, depthWrite: false,
@@ -536,8 +536,8 @@ function fansUpdate(dt) {
 // =====================================================================
 const POLSTER = [];
 (function boostPolster() {
-  const gross = [[-31, 0], [31, 0], [-29, -46], [29, -46], [-29, 46], [29, 46]];
-  const klein = [[0, -40], [0, 40], [-14, -24], [14, -24], [-14, 24], [14, 24], [-22, 0], [22, 0], [0, -14], [0, 14], [-26, -36], [26, -36], [-26, 36], [26, 36], [-10, -50], [10, -50], [-10, 50], [10, 50]];
+  const gross = [[-40, 0], [40, 0], [-38, -60], [38, -60], [-38, 60], [38, 60]];
+  const klein = [[0, -52], [0, 52], [-18, -31], [18, -31], [-18, 31], [18, 31], [-29, 0], [29, 0], [0, -18], [0, 18], [-34, -47], [34, -47], [-34, 47], [34, 47], [-13, -65], [13, -65], [-13, 65], [13, 65]];
   for (const [x, z] of gross) POLSTER.push({ x, z, gross: true });
   for (const [x, z] of klein) POLSTER.push({ x, z, gross: false });
   for (const P of POLSTER) {
@@ -687,8 +687,8 @@ function baueAuto(typ, teamFarbe) {
 // =====================================================================
 const spiel = { zustand: 'titel', phase: 'anstoss', phaseT: 0, autos: [], tore: { blau: 0, orange: 0 }, zeit: 180, verlaengerung: false, pause: false, groesse: 2, skill: 1, effekte: [], zeitlupe: 1, kickoffNr: 0 };
 let ich = null;
-const STARTPLAETZE = { 1: [[-12, -36]], 2: [[-12, -36], [0, -52]], 3: [[-12, -36], [12, -36], [0, -52]],
-  4: [[-12, -36], [12, -36], [0, -52], [-26, -46]], 5: [[-12, -36], [12, -36], [0, -52], [-26, -46], [26, -46]] };
+const STARTPLAETZE = { 1: [[-16, -47]], 2: [[-16, -47], [0, -68]], 3: [[-16, -47], [16, -47], [0, -68]],
+  4: [[-16, -47], [16, -47], [0, -68], [-34, -60]], 5: [[-16, -47], [16, -47], [0, -68], [-34, -60], [34, -60]] };
 
 function neuesAuto(team, typ, name, mensch) {
   const m = baueAuto(typ, TEAMFARBE[team]);
@@ -1103,7 +1103,7 @@ function botDenken(a, dt) {
   } else if (B.rolle === 'tor') {
     // Zwischen Ball und eigenem Tor bleiben
     const ziel = eigenesTor.clone().lerp(bz, 0.18); ziel.x = clamp(ziel.x, -TOR_B, TOR_B); ziel.z = -s * (LANG - 6);
-    const gefahr = ball.pos.distanceTo(eigenesTor) < 28;
+    const gefahr = ball.pos.distanceTo(eigenesTor) < 36;
     if (gefahr) { const hinter = bz.clone().addScaledVector(zumTor, -2.5); fahreZu(a, hinter, S, true); }
     else {
       const { dist } = fahreZu(a, ziel, S, false, true);
@@ -1112,11 +1112,11 @@ function botDenken(a, dt) {
     if (gefahr && ball.pos.y > 3 && a.pos.distanceTo(ball.pos) < 7) e.sprung = true;
   } else {
     // Helfer: etwas hinter dem Ball warten, Boost sammeln
-    let ziel = bz.clone().addScaledVector(zumTor, -22); ziel.x = clamp(ziel.x * 0.6 + (B.platz || 0) * 13, -BREIT + 10, BREIT - 10); ziel.y = 0;
+    let ziel = bz.clone().addScaledVector(zumTor, -28); ziel.x = clamp(ziel.x * 0.6 + (B.platz || 0) * 17, -BREIT + 10, BREIT - 10); ziel.y = 0;
     ziel.z = clamp(ziel.z, -LANG + 8, LANG - 8);
     if (a.boost < 40) {
       const pad = POLSTER.filter(P => P.gross && P.weg <= 0).sort((x, y) => Math.hypot(x.x - a.pos.x, x.z - a.pos.z) - Math.hypot(y.x - a.pos.x, y.z - a.pos.z))[0];
-      if (pad && Math.hypot(pad.x - a.pos.x, pad.z - a.pos.z) < 30) ziel = new THREE.Vector3(pad.x, 0, pad.z);
+      if (pad && Math.hypot(pad.x - a.pos.x, pad.z - a.pos.z) < 38) ziel = new THREE.Vector3(pad.x, 0, pad.z);
     }
     fahreZu(a, ziel, S, false, true);
   }
@@ -1220,7 +1220,7 @@ function endeZeigen(b, o, stats) {
   const bester = [...spiel.autos].sort((x, y) => (y.stat.tore * 100 + y.stat.schuesse * 20 + y.stat.ballkontakte) - (x.stat.tore * 100 + x.stat.schuesse * 20 + x.stat.ballkontakte))[0];
   $('endeStats').innerHTML = `<span style="color:${TEAMCSS.blau}">Blau ${b}</span> : <span style="color:${TEAMCSS.orange}">${o} Orange</span><br><br>${spiel.autos.map(zeile).join('<br>')}<br><br>⭐ Bester Spieler: <b>${bester.name}</b>`;
   $('ende').classList.remove('versteckt'); $('hud').classList.add('versteckt');
-  if (sieg) { jubel = 1; for (let i = 0; i < 6; i++) setTimeout(() => explosion(new THREE.Vector3(rnd(-30, 30), rnd(10, 20), rnd(-40, 40)), [0xffd23f, 0x2f8fff, 0xff8a1f][i % 3], 30), i * 300); }
+  if (sieg) { jubel = 1; for (let i = 0; i < 6; i++) setTimeout(() => explosion(new THREE.Vector3(rnd(-40, 40), rnd(12, 28), rnd(-52, 52)), [0xffd23f, 0x2f8fff, 0xff8a1f][i % 3], 30), i * 300); }
   const st = statistikLaden(); st.spiele++; if (sieg) st.siege++; st.tore += ich.stat.tore; statistikSpeichern(st);
   SFX.pfiff();
   musikSpielen(null); if (sieg) siegMelodie(); else niederlageMelodie();
@@ -1343,7 +1343,7 @@ function motorTon() {
   motor.g.gain.value = an ? 0.035 + Math.min(0.05, v * 0.0015) : 0;
   motor.rg.gain.value = an && ich.boostet ? 0.12 : 0;
   // Zuschauer: lauter, wenn der Ball nah an einem Tor ist
-  const torNah = ball.sichtbar ? clamp(1 - (LANG - Math.abs(ball.pos.z)) / 35, 0, 1) : 0;
+  const torNah = ball.sichtbar ? clamp(1 - (LANG - Math.abs(ball.pos.z)) / 45, 0, 1) : 0;
   const imSpiel = spiel.zustand === 'spiel', aufregung = imSpiel ? clamp(torNah * torNah + jubel * 0.5, 0, 1) : 0;
   const ziel = imSpiel ? 0.006 + aufregung * 0.02 : 0.003;   // nur noch ganz leises Rauschen darunter
   motor.mg.gain.value += (ziel - motor.mg.gain.value) * 0.05;
@@ -1404,10 +1404,10 @@ function update(dtEcht) {
   if (spiel.zustand === 'spiel' || spiel.zustand === 'ende') {
     modelleUpdate(dtEcht * (laeuft ? spiel.zeitlupe : 0));
     if (spiel.zustand === 'spiel') { kameraUpdate(dtEcht); hudUpdate(dtEcht); }
-    else { const t = performance.now() / 4000; kamera.position.set(Math.cos(t) * 70, 30, Math.sin(t) * 90); kamera.lookAt(0, 0, 0); }
+    else { const t = performance.now() / 4000; kamera.position.set(Math.cos(t) * 92, 40, Math.sin(t) * 118); kamera.lookAt(0, 0, 0); }
   } else {
     const t = performance.now() / 6000;
-    kamera.position.set(Math.cos(t) * 75, 32, Math.sin(t) * 95); kamera.lookAt(0, 2, 0);
+    kamera.position.set(Math.cos(t) * 98, 42, Math.sin(t) * 124); kamera.lookAt(0, 2, 0);
     ball.mesh.position.set(0, BALL_R + Math.abs(Math.sin(performance.now() / 400)) * 3, 0);
   }
   effekteUpdate(dtEcht);
