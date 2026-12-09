@@ -33,6 +33,7 @@ const SKILL = [
   { denken: 0.45, boost: false, salto: false, luft: false, fehler: 4, tempo: 0.82 },
   { denken: 0.22, boost: true, salto: true, luft: false, fehler: 2, tempo: 0.93 },
   { denken: 0.1, boost: true, salto: true, luft: true, fehler: 0.6, tempo: 1 },
+  { denken: 0.06, boost: true, salto: true, luft: true, fehler: 0.25, tempo: 1 },   // 👑 Turnier-Finale
 ];
 
 // ---------------- Online ----------------
@@ -619,10 +620,14 @@ function ausziehen(form, breite, mat, fase = 0.05) {
   geo.translate(0, 0, -(breite - fase * 2) / 2); geo.rotateY(-Math.PI / 2);
   const m = new THREE.Mesh(geo, mat); m.castShadow = true; return m;
 }
-function baueAuto(typ, teamFarbe) {
+function baueAuto(typ, teamFarbe, kos) {
+  const K = kosPruefen(kos), akzentFarbe = shopTeil('akzent', K.akzent)[3];
   const M = MODELLE[typ] || MODELLE.sportwagen;
   const g = new THREE.Group(), k = new THREE.Group(); g.add(k);
   const lack = new THREE.MeshPhongMaterial({ color: teamFarbe, shininess: 90, specular: 0x777777 });
+  if (K.muster !== 'keins') { lack.map = musterTextur(K.muster, teamFarbe, akzentFarbe); lack.color.set(0xffffff); }
+  const akzentMat = new THREE.MeshPhongMaterial({ color: akzentFarbe, shininess: 100, specular: 0x888888 });
+  const felgeMat = K.felge === 'regenbogen' ? new THREE.MeshNormalMaterial() : new THREE.MeshPhongMaterial({ color: { chrom: 0xd0d6e0, schwarz: 0x222228, rot: 0xe02a2a, gold: 0xffcc33, neon: teamFarbe }[K.felge], shininess: 140, specular: 0xffffff, emissive: K.felge === 'neon' ? teamFarbe : 0x000000, emissiveIntensity: 0.6 });
   const plastik = new THREE.MeshPhongMaterial({ color: 0x1d1f26, shininess: 20 });
   const glas = new THREE.MeshPhongMaterial({ color: 0x1a2a40, shininess: 120, specular: 0xaaccff });
   const chrom = new THREE.MeshPhongMaterial({ color: 0xd0d6e0, shininess: 140, specular: 0xffffff });
@@ -640,7 +645,7 @@ function baueAuto(typ, teamFarbe) {
   const mitte = (kab[0][0] + kab[3][0]) / 2;
   for (const x of [-1, 1]) box(0.04, (d1[1] - kab[0][1]) * 0.95, 0.14, lack, x * (M.kBreit / 2 + 0.03), (d1[1] + kab[0][1]) / 2, mitte);   // Mittelsäule
   for (const x of [-1, 1]) {
-    const sp = box(0.18, 0.12, 0.08, lack, x * (M.kBreit / 2 + 0.12), kab[0][1] + 0.12, kab[0][0] - 0.15);   // Spiegel
+    const sp = box(0.18, 0.12, 0.08, akzentMat, x * (M.kBreit / 2 + 0.12), kab[0][1] + 0.12, kab[0][0] - 0.15);   // Spiegel
     box(0.12, 0.1, 0.02, chrom, 0, 0, -0.05, sp);
     box(0.02, 0.04, 0.3, chrom, x * (M.breit / 2 + 0.06), (M.unten + kab[0][1]) / 2 + 0.12, 0.2);   // Türgriff
   }
@@ -674,7 +679,7 @@ function baueAuto(typ, teamFarbe) {
   } else if (typ === 'kombi') {
     for (const x of [-1, 1]) box(0.05, 0.06, 1.9, chrom, x * 0.72, 0.84, -0.85);   // Dachreling
   } else if (typ === 'kleinwagen') {
-    box(M.kBreit + 0.07, 0.03, 1.2, weiss, 0, 0.91, -0.55);   // weißes Dach
+    box(M.kBreit + 0.07, 0.03, 1.2, akzentMat, 0, 0.91, -0.55);   // Dach in der Zweitfarbe
   } else if (typ === 'rallye') {
     box(1.9, 0.05, 0.4, plastik, 0, 0.62, hintenZ + 0.25);   // großer Heckflügel
     for (const x of [-1, 1]) box(0.05, 0.28, 0.2, plastik, x * 0.7, 0.47, hintenZ + 0.25);
@@ -684,6 +689,7 @@ function baueAuto(typ, teamFarbe) {
     for (const x of [-1, 1]) { const n = new THREE.Mesh(new THREE.CircleGeometry(0.28, 20), new THREE.MeshBasicMaterial({ map: nummer })); n.position.set(x * (M.breit / 2 + 0.035), 0.03, 0.15); n.rotation.y = x * Math.PI / 2; k.add(n); }
     for (const x of [-1, 1]) box(0.3, 0.3, 0.03, plastik, x * 0.8, M.unten - 0.02, -RAD_Z - 0.6);   // Schmutzfänger
   }
+  aufsatzBauen(K.aufsatz, k, akzentMat, lack, d1[1] + 0.07, (d1[0] + d2[0]) / 2, hintenZ, teamFarbe);
   // Räder mit Reifen, Felge und Speichen (bei allen gleich groß)
   const raeder = [];
   const reifenMat = new THREE.MeshPhongMaterial({ color: 0x18181c, shininess: 8 });
@@ -692,8 +698,8 @@ function baueAuto(typ, teamFarbe) {
     const halter = new THREE.Group(); halter.position.set(x * (M.breit / 2 - 0.08), RAD_Y, z); k.add(halter);
     const dreh = new THREE.Group(); halter.add(dreh);
     const r = new THREE.Mesh(reifenGeo, reifenMat); r.rotation.z = Math.PI / 2; r.castShadow = true; dreh.add(r);
-    const fe = new THREE.Mesh(felgeGeo, typ === 'gelaende' || typ === 'pickup' ? plastik : chrom); fe.rotation.z = Math.PI / 2; dreh.add(fe);
-    for (let i = 0; i < 5; i++) { const sp = box(0.04, RAD_R * 1.15, 0.07, chrom, x * 0.175, 0, 0, dreh); sp.rotation.x = i / 5 * Math.PI; }
+    const fe = new THREE.Mesh(felgeGeo, felgeMat); fe.rotation.z = Math.PI / 2; dreh.add(fe);
+    for (let i = 0; i < 5; i++) { const sp = box(0.04, RAD_R * 1.15, 0.07, felgeMat, x * 0.175, 0, 0, dreh); sp.rotation.x = i / 5 * Math.PI; }
     box(0.05, 0.1, 0.1, plastik, x * 0.18, 0, 0, dreh);
     raeder.push({ halter, dreh, vorne: z > 0, r: RAD_R });
   }
@@ -714,8 +720,8 @@ let ich = null;
 const STARTPLAETZE = { 1: [[-16, -47]], 2: [[-16, -47], [0, -68]], 3: [[-16, -47], [16, -47], [0, -68]],
   4: [[-16, -47], [16, -47], [0, -68], [-34, -60]], 5: [[-16, -47], [16, -47], [0, -68], [-34, -60], [34, -60]] };
 
-function neuesAuto(team, typ, name, mensch) {
-  const m = baueAuto(typ, TEAMFARBE[team]);
+function neuesAuto(team, typ, name, mensch, kos) {
+  const ks = kosPruefen(kos), m = baueAuto(typ, TEAMFARBE[team], ks);
   scene.add(m.g);
   if (netz.aktiv) {   // online: Namensschild über dem Auto
     const tex = leinwand(256, 64, (g, w, h) => { g.font = 'italic bold 34px Segoe UI, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineWidth = 7; g.strokeStyle = 'rgba(0,0,0,.75)'; g.strokeText(name, w / 2, h / 2); g.fillStyle = TEAMCSS[team]; g.fillText(name, w / 2, h / 2); });
@@ -723,7 +729,7 @@ function neuesAuto(team, typ, name, mensch) {
     sp.scale.set(4.4, 1.1, 1); sp.renderOrder = 5; scene.add(sp); m.schild = sp;
   }
   const a = {
-    team, typ, name, mensch, modell: m,
+    team, typ, name, mensch, modell: m, kos: ks,
     pos: new THREE.Vector3(), vel: new THREE.Vector3(), q: new THREE.Quaternion(), yaw: 0, dreh: new THREE.Vector3(), f: new THREE.Vector3(0, 0, 1), n: new THREE.Vector3(0, 1, 0),
     boden: true, sprungT: 0, sprungDa: true, doppelDa: false, saltoT: 0, boost: 33, kaputt: 0, trefferCd: 0, lenkAnz: 0,
     ein: { gas: 0, lenk: 0, sprung: false, boost: false, drift: false, nick: 0, gier: 0, roll: 0 }, sprungAlt: false,
@@ -985,6 +991,7 @@ function autoBall(a) {
     a.trefferCd = 0.08;
     if (ball.letzter !== a) { ball.vorletzter = ball.letzter; ball.letzter = a; }
     a.stat.ballkontakte++;
+    a.info = (a.pos.y > HOCH - 6 || (a.boden && a.n.y < 0.5) ? 'w' : '') + (!a.boden && a.pos.y > 6 ? 'l' : '') + (a.saltoT > 0 ? 's' : '');
     const zielTor = new THREE.Vector3(0, 0, a.team === 'blau' ? LANG : -LANG);
     if (ball.vel.length() > 25 && ball.vel.clone().normalize().dot(zielTor.clone().sub(ball.pos).normalize()) > 0.85) a.stat.schuesse++;
     SFX.schuss(-vn + schub, lautVon(ball.pos));
@@ -1014,6 +1021,7 @@ function demoZeigen(oi, ti) {
   SFX.bumm(lautVon(opfer.pos));
   ticker(`💥 ${taeter.name} ➜ ${opfer.name}`, taeter.team);
   if (opfer === ich) { meldung('💥 KAPUTT!', '#ff5a4a', 1.5); untermeldung('Gleich bist du wieder da …', 2.5); }
+  if (taeter === ich && spiel.meine) { spiel.meine.demos++; erfolg('demo1'); if (spiel.meine.demos >= 3) erfolg('demo3'); }
 }
 
 // =====================================================================
@@ -1055,10 +1063,7 @@ function spurUpdate(a, dt) {
   a.spurT = (a.spurT || 0) - dt;
   if (a.spurT > 0) return;
   a.spurT = 0.03;
-  const p = a.pos.clone().addScaledVector(vorne(a), -2.4);
-  const m = new THREE.Mesh(funkGeo, new THREE.MeshBasicMaterial({ color: tempo(a) > SUPER_V ? 0xffffff : TEAMFARBE[a.team], transparent: true }));
-  m.position.copy(p); m.scale.setScalar(tempo(a) > SUPER_V ? 2 : 1.4);
-  effekt(m, 0.45, (e, k) => { m.material.opacity = 0.7 * (1 - k); m.scale.multiplyScalar(0.97); });
+  spurPartikel(a.kos.spur, a.pos.clone().addScaledVector(vorne(a), -2.4 * W.autoSkala), a.team, tempo(a) > SUPER_V);
 }
 
 // =====================================================================
@@ -1073,6 +1078,7 @@ function ballVorhersage(t) {   // Wo ist der Ball in t Sekunden? (einfach gerech
   }
   return p;
 }
+const B_SKILL = a => a.bot.skill !== undefined ? a.bot.skill : spiel.skill;
 function fahreZu(a, ziel, S, eilig = true, stopp = false) {
   const e = a.ein, dx = ziel.x - a.pos.x, dz = ziel.z - a.pos.z, dist = Math.hypot(dx, dz);
   const zu = new THREE.Vector3(dx, (ziel.y || 0) - a.pos.y, dz); zu.addScaledVector(a.n, -zu.dot(a.n));   // Richtung auf der Fläche
@@ -1102,11 +1108,11 @@ function rollenVerteilen(team) {
   if (alle.length === 1 && autos[0]) autos[0].bot.rolle = 'angriff';
 }
 function botDenken(a, dt) {
-  const S = SKILL[spiel.skill], e = a.ein, B = a.bot;
+  const S = SKILL[B_SKILL(a)], e = a.ein, B = a.bot;
   Object.assign(e, { gas: 0, lenk: 0, sprung: false, boost: false, drift: false, nick: 0, gier: 0, roll: 0 });
   if (a.kaputt > 0) return;
   const s = a.team === 'blau' ? 1 : -1;
-  const gegnerTor = new THREE.Vector3(0, 2, s * (LANG + 2)), eigenesTor = new THREE.Vector3(0, 0, -s * LANG);
+  const gegnerTor = spiel.modus === 'korb' ? new THREE.Vector3(0, 0, s * (LANG - KORB_ABST + 3)) : new THREE.Vector3(0, 2, s * (LANG + 2)), eigenesTor = new THREE.Vector3(0, 0, -s * LANG);
   B.denkT -= dt;
   if (B.denkT <= 0 || !B.ballZiel) {
     B.denkT = S.denken;
@@ -1183,25 +1189,31 @@ function autoListe(menschen, groesse) {
   for (const team of ['blau', 'orange']) {
     const hier = menschen.filter(m => m.team === team);
     for (let i = 0; i < Math.max(groesse, hier.length); i++) {
-      if (hier[i]) liste.push({ team, typ: hier[i].typ, name: hier[i].name, wer: hier[i].wer });
-      else liste.push({ team, typ: typen[(i + (team === 'orange' ? 1 : 0)) % 3], name: namen.pop() || 'Bot', wer: 'bot' });
+      if (hier[i]) liste.push({ team, typ: hier[i].typ, name: hier[i].name, wer: hier[i].wer, kos: kosPruefen(hier[i].kos) });
+      else liste.push({ team, typ: typen[Math.floor(Math.random() * typen.length)], name: namen.pop() || 'Bot', wer: 'bot', kos: zufallsKos() });
     }
   }
   return liste;
 }
 function neuesSpiel() {   // offline gegen Bots
   const groesse = +$('wahlModus').value;
-  spielStarten({ liste: autoListe([{ team: 'blau', typ: $('wahlAuto').value, name: 'Du', wer: 'ich' }], groesse), groesse, zeit: +$('wahlZeit').value, skill: +$('wahlBots').value }, 'ich');
+  spielStarten({ liste: autoListe([{ team: 'blau', typ: $('wahlAuto').value, name: 'Du', wer: 'ich', kos: profil.aus }], groesse), groesse, zeit: +$('wahlZeit').value, skill: +$('wahlBots').value, modus: $('wahlSpielmodus').value }, 'ich');
 }
 function spielStarten(cfg, meinWer) {
   for (const a of spiel.autos) { scene.remove(a.modell.g); if (a.modell.schild) scene.remove(a.modell.schild); }
   for (const e of spiel.effekte) scene.remove(e.obj);
   Object.assign(spiel, { autos: [], effekte: [], tore: { blau: 0, orange: 0 }, verlaengerung: false, pause: false, zeitlupe: 1, kickoffNr: 0 });
   spiel.groesse = clamp(+cfg.groesse || 2, 1, 5); spiel.zeit = +cfg.zeit || 180; spiel.skill = clamp(+cfg.skill || 0, 0, 2);
+  trainingAufraeumen(); replayStoppen(); $('replayBanner').classList.add('versteckt');
+  spiel.modus = ['fussball', 'korb', 'chaos'].includes(cfg.modus) ? cfg.modus : 'fussball';
+  toreOffen = spiel.modus !== 'korb'; arena.userData.torGruppe.visible = toreOffen; arena.userData.korbGruppe.visible = !toreOffen;
+  weltSetzen(null); spiel.chaosT = 12; spiel.letztesChaos = null;
+  spiel.meine = { tore: 0, demos: 0 }; spiel.turnierAktiv = false; spiel.nochmal = null; ball.korbFuer = null;
+  $('tafelText').textContent = { fussball: '', korb: '🏀 KORB-BALL', chaos: '🎲 CHAOS' }[spiel.modus];
   ich = null;
   cfg.liste.forEach((c, i) => {
-    const a = neuesAuto(c.team === 'orange' ? 'orange' : 'blau', AUTO_TYPEN[c.typ] ? c.typ : 'sportwagen', String(c.name).slice(0, 12), c.wer !== 'bot');
-    a.id = i; a.wer = c.wer;
+    const a = neuesAuto(c.team === 'orange' ? 'orange' : 'blau', AUTO_TYPEN[c.typ] ? c.typ : 'sportwagen', String(c.name).slice(0, 12), c.wer !== 'bot', c.kos);
+    a.id = i; a.wer = c.wer; if (c.skill !== undefined) a.bot.skill = clamp(c.skill | 0, 0, 3);
     if (c.wer === meinWer) ich = a;
   });
   if (!ich) ich = spiel.autos[0];
@@ -1237,16 +1249,22 @@ function torGefallen(team) {
   }
   spiel.phase = 'tor'; spiel.phaseT = 3.2; spiel.zeitlupe = 0.35;
   const r2 = x => Math.round(x * 100) / 100;
-  ev('tor', team, schuetze ? schuetze.id : -1, r2(ball.pos.x), r2(ball.pos.y), r2(ball.pos.z), spiel.tore.blau, spiel.tore.orange);
+  ev('tor', team, schuetze ? schuetze.id : -1, r2(ball.pos.x), r2(ball.pos.y), r2(ball.pos.z), spiel.tore.blau, spiel.tore.orange, schuetze && schuetze === ball.letzter ? schuetze.info || '' : '');
 }
-function torZeigen(team, si, x, y, z, tb, to) {
-  const schuetze = spiel.autos[si];
+function torZeigen(team, si, x, y, z, tb, to, flags = '') {
+  const schuetze = spiel.autos[si], stil = schuetze ? schuetze.kos.explo : 'standard', korb = spiel.modus === 'korb';
   spiel.tore.blau = tb; spiel.tore.orange = to;
-  explosion(new THREE.Vector3(x, y, z), TEAMFARBE[team], 70);
+  torExplosion(stil, new THREE.Vector3(x, y, z), TEAMFARBE[team]);
+  replay.tor = { pos: new THREE.Vector3(x, y, z), team, stil };
+  if (schuetze && schuetze === ich && ich.team === team) {   // 🏅 Erfolge für dein Tor
+    spiel.meine.tore++; erfolg('erstesTor'); if (spiel.meine.tore >= 3) erfolg('hattrick');
+    if (String(flags).includes('w')) erfolg('deckenTor'); if (String(flags).includes('s')) erfolg('saltoTor'); if (String(flags).includes('l')) erfolg('flugTor');
+    if (korb) erfolg('korb');
+  }
   ball.sichtbar = false; ball.mesh.visible = false;
   const wir = team === ich.team;
   torSound(wir); jubel = 1;
-  meldung(wir ? '⚽ TOR! ⚽' : '😱 GEGENTOR!', TEAMCSS[team], 2.5);
+  meldung(wir ? (korb ? '🏀 KORB! 🏀' : '⚽ TOR! ⚽') : (korb ? '😱 GEGNER-KORB!' : '😱 GEGENTOR!'), TEAMCSS[team], 2.5);
   untermeldung(schuetze ? (schuetze === ich ? 'DU hast getroffen!' : `${schuetze.name} hat getroffen!`) : `Tor für ${TEAMNAME[team]}!`, 3);
   ticker(`⚽ ${schuetze ? schuetze.name : TEAMNAME[team]} – ${tb}:${to}`, team);
 }
@@ -1263,7 +1281,7 @@ function endeZeigen(b, o, stats) {
   $('endeText').style.color = sieg ? '#ffd23f' : '#ff7a6a';
   const zeile = a => `<span style="color:${TEAMCSS[a.team]}">${a.name}</span>: ⚽ ${a.stat.tore} · 🎯 ${a.stat.schuesse} Schüsse · 👟 ${a.stat.ballkontakte} Ballkontakte`;
   const bester = [...spiel.autos].sort((x, y) => (y.stat.tore * 100 + y.stat.schuesse * 20 + y.stat.ballkontakte) - (x.stat.tore * 100 + x.stat.schuesse * 20 + x.stat.ballkontakte))[0];
-  $('endeStats').innerHTML = `<span style="color:${TEAMCSS.blau}">Blau ${b}</span> : <span style="color:${TEAMCSS.orange}">${o} Orange</span><br><br>${spiel.autos.map(zeile).join('<br>')}<br><br>⭐ Bester Spieler: <b>${bester.name}</b>`;
+  $('endeStats').innerHTML = `<span style="color:${TEAMCSS.blau}">Blau ${b}</span> : <span style="color:${TEAMCSS.orange}">${o} Orange</span><br><br>${spiel.autos.map(zeile).join('<br>')}<br><br>⭐ Bester Spieler: <b>${bester.name}</b>` + belohnung(sieg, meine, deren);
   $('ende').classList.remove('versteckt'); $('hud').classList.add('versteckt');
   if (sieg) { jubel = 1; for (let i = 0; i < 6; i++) setTimeout(() => explosion(new THREE.Vector3(rnd(-40, 40), rnd(12, 28), rnd(-52, 52)), [0xffd23f, 0x2f8fff, 0xff8a1f][i % 3], 30), i * 300); }
   const st = statistikLaden(); st.spiele++; if (sieg) st.siege++; st.tore += ich.stat.tore; statistikSpeichern(st);
@@ -1272,7 +1290,9 @@ function endeZeigen(b, o, stats) {
   setTimeout(() => { if (spiel.zustand === 'ende') musikSpielen('menue'); }, 3500);
   // Knöpfe am Ende: online geht's zurück in den Raum
   $('nochmal').classList.toggle('versteckt', netz.gast);
-  $('nochmal').textContent = netz.host ? 'ZURÜCK IN DEN RAUM' : 'NOCHMAL';
+  $('nochmal').textContent = netz.host ? 'ZURÜCK IN DEN RAUM' : spiel.turnierAktiv ? (sieg && spiel.turnier.runde < 4 ? `WEITER ➜ ${TURNIER[spiel.turnier.runde][0].toUpperCase()}` : 'ZUM TURNIER') : 'NOCHMAL';
+  if (spiel.turnierAktiv && spiel.turnier.runde >= 4) { $('endeText').textContent = '🏆 TURNIERSIEGER! 🏆'; menge(5, 0.35); }
+  profilZeigen();
   $('menue').textContent = netz.aktiv ? 'Raum verlassen' : 'Zum Menü';
   if (netz.gast) $('endeStats').innerHTML += '<br><br><i>Warte, bis der Host weitermacht …</i>';
 }
@@ -1287,6 +1307,8 @@ function phaseUpdate(dt) {
     if (spiel.phaseT <= 0) { spiel.phase = 'spiel'; ev('los'); }
     else if (Math.ceil(spiel.phaseT) !== vorher) ev('zahl', Math.ceil(spiel.phaseT));
   } else if (spiel.phase === 'spiel') {
+    if (spiel.training) { trainingUpdate(dt); return; }
+    chaosUpdate(dt);
     if (!spiel.verlaengerung) {
       spiel.zeit -= dt;
       if (spiel.zeit <= 0) {
@@ -1301,7 +1323,13 @@ function phaseUpdate(dt) {
   } else if (spiel.phase === 'tor') {
     spiel.phaseT -= dt / Math.max(0.01, spiel.zeitlupe);
     spiel.zeitlupe = Math.min(1, spiel.zeitlupe + dt * 0.6);
-    if (spiel.phaseT <= 0) { if (spiel.verlaengerung || (spiel.zeit <= 0)) spielEnde(); else anstoss(); }
+    if (spiel.phaseT <= 0) {
+      if (replay.frames.length >= 15) { spiel.phase = 'wiederholung'; spiel.phaseT = REPLAY_DAUER; spiel.zeitlupe = 1; ev('wdh'); }
+      else if (spiel.verlaengerung || (spiel.zeit <= 0)) spielEnde(); else anstoss();
+    }
+  } else if (spiel.phase === 'wiederholung') {
+    spiel.phaseT -= dt;
+    if (spiel.phaseT <= 0) { replayStoppen(); if (spiel.verlaengerung || (spiel.zeit <= 0)) spielEnde(); else anstoss(); }
   }
 }
 function polsterUpdate(dt) {
@@ -1395,6 +1423,447 @@ function motorTon() {
   const ziel = imSpiel ? 0.006 + aufregung * 0.02 : 0.003;   // nur noch ganz leises Rauschen darunter
   motor.mg.gain.value += (ziel - motor.mg.gain.value) * 0.05;
   zuschauerUpdate(aufregung, imSpiel ? 0.022 + aufregung * 0.05 : spiel.zustand === 'ende' ? 0.02 : 0.008);
+}
+
+// =====================================================================
+//  🪙 PROFIL: Münzen, Garage, Erfolge, Ränge (gespeichert im Browser)
+// =====================================================================
+const SHOP = {
+  muster: { titel: '🎨 Muster', teile: [['keins', 'Ohne', 0], ['streifen', 'Streifen', 100], ['punkte', 'Punkte', 100], ['karo', 'Karo', 150], ['sterne', 'Sterne', 200], ['tarn', 'Tarnmuster', 200], ['flammen', 'Flammen', 250], ['blitze', 'Blitze', 250]] },
+  akzent: { titel: '🖌️ Zweitfarbe', teile: [['weiss', 'Weiß', 0, '#f4f6fa'], ['schwarz', 'Schwarz', 50, '#1d1f26'], ['silber', 'Silber', 80, '#c9d1dc'], ['pink', 'Pink', 80, '#ff5fb0'], ['lila', 'Lila', 80, '#9a5cff'], ['gruen', 'Giftgrün', 80, '#5dff4a'], ['tuerkis', 'Türkis', 80, '#33e0d0'], ['rot', 'Rot', 80, '#ff3a3a'], ['gold', 'Gold', 200, '#ffcc33']] },
+  felge: { titel: '🛞 Felgen', teile: [['chrom', 'Chrom', 0], ['schwarz', 'Schwarz', 60], ['rot', 'Rot', 60], ['gold', 'Gold', 150], ['neon', 'Neon (Teamfarbe)', 120], ['regenbogen', 'Regenbogen', 300]] },
+  aufsatz: { titel: '🎩 Aufsatz', teile: [['keins', 'Ohne', 0], ['fahne', 'Antenne mit Fahne', 80], ['fluegel', 'Heckflügel', 120], ['flosse', 'Haifischflosse', 200], ['riesenfluegel', 'Riesenflügel', 250], ['propeller', 'Propeller-Mütze', 250], ['hut', 'Zylinder-Hut', 300], ['krone', 'Krone', 400]] },
+  spur: { titel: '💨 Boost-Spur', teile: [['standard', 'Standard', 0], ['herzen', '💖 Herzen', 150], ['blasen', '🫧 Blasen', 150], ['schnee', '❄️ Schnee', 150], ['sterne', '⭐ Sterne', 200], ['feuer', '🔥 Feuer', 200], ['blitze', '⚡ Blitze', 250], ['regenbogen', '🌈 Regenbogen', 300]] },
+  explo: { titel: '💥 Tor-Explosion', teile: [['standard', 'Standard', 0], ['konfetti', '🎉 Konfetti', 250], ['herzen', '💖 Herzen', 250], ['feuerwerk', '🎆 Feuerwerk', 300], ['pizza', '🍕 Pizza-Regen', 350], ['fische', '🐟 Fisch-Regen', 350], ['vulkan', '🌋 Vulkan', 400], ['gewitter', '⚡ Gewitter', 400]] },
+};
+const KOS_STANDARD = { muster: 'keins', akzent: 'weiss', felge: 'chrom', aufsatz: 'keins', spur: 'standard', explo: 'standard' };
+const shopTeil = (kat, id) => SHOP[kat] && SHOP[kat].teile.find(t => t[0] === id);
+function kosPruefen(k) { const r = {}; for (const kat in KOS_STANDARD) r[kat] = k && shopTeil(kat, k[kat]) ? k[kat] : KOS_STANDARD[kat]; return r; }
+function zufallsKos() { const r = {}; for (const kat in KOS_STANDARD) { const t = SHOP[kat].teile; r[kat] = Math.random() < 0.4 ? KOS_STANDARD[kat] : t[Math.floor(Math.random() * t.length)][0]; } return r; }
+const profil = (() => {
+  let p = null; try { p = JSON.parse(localStorage.getItem('turbotor-profil') || 'null'); } catch (e) { p = null; }
+  p = p && typeof p === 'object' ? p : { muenzen: 150 };   // 150 Start-Münzen als Geschenk
+  return { muenzen: Math.max(0, +p.muenzen || 0), besitz: Array.isArray(p.besitz) ? p.besitz : [], aus: kosPruefen(p.aus), erfolge: p.erfolge && typeof p.erfolge === 'object' ? p.erfolge : {}, rang: Math.max(0, +p.rang || 0), zaehler: p.zaehler && typeof p.zaehler === 'object' ? p.zaehler : {}, training: p.training && typeof p.training === 'object' ? p.training : {} };
+})();
+function profilSpeichern() { try { localStorage.setItem('turbotor-profil', JSON.stringify(profil)); } catch (e) { /* egal */ } }
+const besitzt = (kat, id) => (shopTeil(kat, id) || [0, 0, 1])[2] === 0 || profil.besitz.includes(kat + ':' + id);
+const zaehle = (was, n = 1) => { profil.zaehler[was] = (+profil.zaehler[was] || 0) + n; return profil.zaehler[was]; };
+
+const ERFOLGE = [
+  ['erstesTor', '⚽ Erstes Tor', 'Schieß dein erstes Tor', 50], ['hattrick', '🎩 Hattrick', '3 Tore in einem Spiel', 150],
+  ['deckenTor', '🦇 Von oben!', 'Tor, nachdem du den Ball von der Wand oder Decke aus getroffen hast', 150], ['saltoTor', '🤸 Salto-Tor', 'Tor mit einem Salto-Schuss', 100],
+  ['flugTor', '✈️ Flugkopfball', 'Tor, nachdem du den Ball hoch in der Luft getroffen hast', 150], ['demo1', '💥 Bumm!', 'Lass ein Gegner-Auto explodieren', 50],
+  ['demo3', '💥💥💥 Abrissbirne', '3 Explosionen in einem Spiel', 200], ['sieg1', '🏆 Erster Sieg', 'Gewinne ein Spiel', 50],
+  ['sieg10', '🏆 Zehn Siege', 'Gewinne 10 Spiele', 300], ['profi', '😈 Profi-Bezwinger', 'Gewinne gegen Profi-Bots', 200],
+  ['zuNull', '🧤 Zu Null', 'Gewinne ohne Gegentor', 150], ['verlaengerung', '⏱ Nervenstark', 'Gewinne in der Verlängerung', 150],
+  ['korb', '🏀 Korbjäger', 'Wirf einen Korb im Korb-Ball', 100], ['chaos', '🎲 Chaos-König', 'Gewinne ein Chaos-Spiel', 150],
+  ['wand', '🛹 Wandfahrer', 'Fahre insgesamt 60 Sekunden an Wänden', 100], ['training', '🤖 Fleißig', 'Schaffe alle 3 Trainings', 200],
+  ['turnier', '🏁 Turniersieger', 'Gewinne das Turnier', 500], ['gold', '🥇 Gold-Rang', 'Erreiche den Gold-Rang', 200],
+  ['sammler', '🛒 Sammler', 'Kaufe 10 Sachen in der Garage', 200], ['online', '🌐 Mit Freunden', 'Spiele ein Online-Spiel zu Ende', 100],
+];
+const RAENGE = [['🥉 Bronze', 0], ['🥈 Silber', 100], ['🥇 Gold', 250], ['💎 Platin', 500], ['💠 Diamant', 800], ['👑 Turbo-Champion', 1200]];
+const rangNr = p => { let r = 0; RAENGE.forEach(([, ab], i) => { if (p >= ab) r = i; }); return r; };
+function toast(titel, text) {
+  const el = document.createElement('div'); el.className = 'toast'; el.innerHTML = `<b>${titel}</b><br><small>${text}</small>`;
+  $('toasts').appendChild(el); setTimeout(() => el.remove(), 4500);
+  if (ac) { ton(880, 0.12, 'triangle', 0.08); ton(1320, 0.25, 'triangle', 0.08, null, 0.1); }
+}
+function erfolg(id) {
+  if (profil.erfolge[id]) return;
+  const e = ERFOLGE.find(x => x[0] === id); if (!e) return;
+  profil.erfolge[id] = Date.now(); profil.muenzen += e[3]; profilSpeichern();
+  toast('🏅 Erfolg: ' + e[1], `${e[2]} · +${e[3]} 🪙`);
+}
+function profilZeigen() {
+  const r = rangNr(profil.rang), naechster = RAENGE[r + 1];
+  const balken = naechster ? Math.round((profil.rang - RAENGE[r][1]) / (naechster[1] - RAENGE[r][1]) * 100) : 100;
+  $('profilZeile').innerHTML = `<b>${RAENGE[r][0]}</b> <span class="balken"><span style="width:${balken}%"></span></span> ${naechster ? `${profil.rang}/${naechster[1]}` : profil.rang} · <b>🪙 ${profil.muenzen}</b> · 🏅 ${Object.keys(profil.erfolge).length}/${ERFOLGE.length}`;
+}
+
+// ---------------- Muster-Texturen für den Lack ----------------
+const musterCache = {};
+function musterTextur(muster, team, akzent) {
+  const key = muster + team + akzent; if (musterCache[key]) return musterCache[key];
+  const tex = leinwand(256, 256, (g, w, h) => {
+    g.fillStyle = '#' + team.toString(16).padStart(6, '0'); g.fillRect(0, 0, w, h); g.fillStyle = akzent; g.strokeStyle = akzent;
+    if (muster === 'streifen') { g.lineWidth = 30; for (let i = -2; i < 4; i++) { g.beginPath(); g.moveTo(i * 110, h); g.lineTo(i * 110 + h, 0); g.stroke(); } }
+    else if (muster === 'punkte') { for (let y = 0; y < 4; y++) for (let x = 0; x < 4; x++) { g.beginPath(); g.arc(32 + x * 64 + (y % 2) * 32, 32 + y * 64, 15, 0, 7); g.fill(); } }
+    else if (muster === 'karo') { for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) if ((x + y) % 2) g.fillRect(x * 32, y * 32, 32, 32); }
+    else if (muster === 'sterne') { for (let i = 0; i < 6; i++) { const cx = (i * 97) % 256 + 20, cy = (i * 53) % 256 + 20; g.beginPath(); for (let k = 0; k < 10; k++) { const r = k % 2 ? 8 : 20, a = k / 10 * Math.PI * 2 - Math.PI / 2; g.lineTo(cx + Math.cos(a) * r, cy + Math.sin(a) * r); } g.fill(); } }
+    else if (muster === 'tarn') { g.globalAlpha = 0.85; for (let i = 0; i < 14; i++) { g.beginPath(); g.ellipse((i * 71) % 256, (i * 43) % 256, 30, 18, i, 0, 7); g.fill(); } g.fillStyle = 'rgba(0,0,0,.35)'; for (let i = 0; i < 10; i++) { g.beginPath(); g.ellipse((i * 113 + 40) % 256, (i * 29 + 90) % 256, 22, 12, -i, 0, 7); g.fill(); } }
+    else if (muster === 'flammen') { for (let i = 0; i < 4; i++) { const y = 32 + i * 64; g.beginPath(); g.moveTo(0, y - 22); for (let x = 0; x <= 256; x += 32) g.quadraticCurveTo(x + 16, y - 30 + (x / 256) * 22, x + 32, y - 4 + Math.sin(x) * 6); g.lineTo(256, y + 8); g.quadraticCurveTo(120, y + 30, 0, y + 22); g.fill(); } }
+    else if (muster === 'blitze') { g.lineWidth = 9; for (let i = 0; i < 3; i++) { const x0 = 40 + i * 85; g.beginPath(); g.moveTo(x0, 0); g.lineTo(x0 - 25, 90); g.lineTo(x0 + 15, 110); g.lineTo(x0 - 20, 256); g.stroke(); } }
+  });
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.repeat.set(0.45, 0.45);
+  return (musterCache[key] = tex);
+}
+function aufsatzBauen(art, k, akzentMat, lack, dachY, dachZ, hintenZ, teamFarbe) {
+  const m = (geo, mat, x, y, z) => { const o = new THREE.Mesh(geo, mat); o.position.set(x, y, z); o.castShadow = true; k.add(o); return o; };
+  if (art === 'fluegel') { m(new THREE.BoxGeometry(1.9, 0.06, 0.45), akzentMat, 0, 0.72, hintenZ + 0.3); for (const x of [-0.7, 0.7]) m(new THREE.BoxGeometry(0.06, 0.32, 0.18), akzentMat, x, 0.55, hintenZ + 0.3); }
+  else if (art === 'riesenfluegel') { m(new THREE.BoxGeometry(2.4, 0.08, 0.7), akzentMat, 0, 1.3, hintenZ + 0.35); for (const x of [-0.8, 0.8]) m(new THREE.BoxGeometry(0.08, 0.95, 0.25), akzentMat, x, 0.85, hintenZ + 0.35); for (const x of [-1.2, 1.2]) m(new THREE.BoxGeometry(0.06, 0.4, 0.7), akzentMat, x, 1.45, hintenZ + 0.35); }
+  else if (art === 'fahne') { m(new THREE.CylinderGeometry(0.02, 0.02, 1.4, 6), akzentMat, -0.6, dachY + 0.7, hintenZ + 0.6); const f = m(new THREE.PlaneGeometry(0.6, 0.38), new THREE.MeshBasicMaterial({ color: teamFarbe, side: THREE.DoubleSide }), -0.6, dachY + 1.2, hintenZ + 0.3); f.rotation.y = Math.PI / 2; }
+  else if (art === 'flosse') { const s = new THREE.Shape(); s.moveTo(0.6, 0); s.quadraticCurveTo(0, 0.3, -0.5, 1.0); s.quadraticCurveTo(-0.45, 0.4, -0.7, 0); s.lineTo(0.6, 0); const g = new THREE.ExtrudeGeometry(s, { depth: 0.1, bevelEnabled: false }); g.translate(0, 0, -0.05); g.rotateY(-Math.PI / 2); const o = m(g, akzentMat, 0, dachY, dachZ); o.rotation.y = 0; }
+  else if (art === 'krone') { m(new THREE.CylinderGeometry(0.42, 0.42, 0.22, 16, 1, true), new THREE.MeshPhongMaterial({ color: 0xffcc33, shininess: 140, side: THREE.DoubleSide }), 0, dachY + 0.12, dachZ); for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2; m(new THREE.ConeGeometry(0.1, 0.3, 6), new THREE.MeshPhongMaterial({ color: 0xffcc33, shininess: 140 }), Math.cos(a) * 0.4, dachY + 0.36, dachZ + Math.sin(a) * 0.4); } m(new THREE.SphereGeometry(0.09, 10, 8), leucht(0xff3060), 0, dachY + 0.2, dachZ + 0.42); }
+  else if (art === 'hut') { const schwarz = new THREE.MeshPhongMaterial({ color: 0x15151a, shininess: 30 }); m(new THREE.CylinderGeometry(0.62, 0.62, 0.05, 20), schwarz, 0, dachY + 0.03, dachZ); m(new THREE.CylinderGeometry(0.38, 0.4, 0.75, 20), schwarz, 0, dachY + 0.42, dachZ); m(new THREE.CylinderGeometry(0.405, 0.405, 0.12, 20), akzentMat, 0, dachY + 0.15, dachZ); }
+  else if (art === 'propeller') { m(new THREE.SphereGeometry(0.42, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2), lack, 0, dachY, dachZ); m(new THREE.CylinderGeometry(0.03, 0.03, 0.25, 6), akzentMat, 0, dachY + 0.5, dachZ); const p = new THREE.Group(); p.position.set(0, dachY + 0.62, dachZ); k.add(p); for (const r of [0, Math.PI / 2]) { const b = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.02, 0.14), akzentMat); b.rotation.y = r; p.add(b); } k.userData.propeller = p; }
+}
+
+// ---------------- Boost-Spuren ----------------
+const emojiCache = {};
+function emojiSprite(e, groesse) {
+  if (!emojiCache[e]) emojiCache[e] = new THREE.SpriteMaterial({ map: leinwand(64, 64, (g) => { g.font = '52px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(e, 32, 36); }), transparent: true, depthWrite: false });
+  const s = new THREE.Sprite(emojiCache[e].clone()); s.scale.setScalar(groesse); return s;
+}
+function spurPartikel(stil, p, team, ueberschall) {
+  const flug = (obj, life, v, extra) => { obj.position.copy(p); effekt(obj, life, (e, k, dt) => { obj.position.addScaledVector(v, dt); if (extra) extra(obj, k, dt); else if (obj.material) obj.material.opacity = 0.8 * (1 - k); }); };
+  const kugel = (farbe, r, op = 0.8) => new THREE.Mesh(r ? new THREE.SphereGeometry(r, 8, 6) : funkGeo, new THREE.MeshBasicMaterial({ color: farbe, transparent: true, opacity: op, depthWrite: false }));
+  if (stil === 'feuer') { const m = kugel(Math.random() < 0.5 ? 0xff7a1a : 0xffd23f, 0.35); flug(m, 0.5, new THREE.Vector3(rnd(-1, 1), rnd(1, 3), rnd(-1, 1)), (o, k) => { o.scale.setScalar(1 + k * 2); o.material.opacity = 0.85 * (1 - k); o.material.color.lerp(new THREE.Color(0x552211), 0.05); }); }
+  else if (stil === 'regenbogen') { const m = kugel(new THREE.Color().setHSL((performance.now() / 600) % 1, 1, 0.55), 0); m.scale.setScalar(2.2); flug(m, 0.7, new THREE.Vector3(), (o, k) => { o.material.opacity = 0.85 * (1 - k); }); }
+  else if (stil === 'blitze') { const m = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.08, 1.4), new THREE.MeshBasicMaterial({ color: Math.random() < 0.5 ? 0xbfe6ff : 0xffffff, transparent: true })); m.rotation.set(rnd(0, 3), rnd(0, 3), rnd(0, 3)); flug(m, 0.18, new THREE.Vector3(rnd(-3, 3), rnd(-3, 3), rnd(-3, 3))); }
+  else if (stil === 'sterne' || stil === 'herzen' || stil === 'schnee') { const s = emojiSprite({ sterne: '⭐', herzen: '💖', schnee: '❄️' }[stil], 0.9); flug(s, 0.8, new THREE.Vector3(rnd(-1, 1), stil === 'schnee' ? -0.8 : rnd(0.5, 1.5), rnd(-1, 1)), (o, k) => { o.material.opacity = 1 - k; o.material.rotation += 0.05; }); }
+  else if (stil === 'blasen') { const m = new THREE.Mesh(new THREE.SphereGeometry(rnd(0.2, 0.45), 10, 8), new THREE.MeshPhongMaterial({ color: 0xbfefff, transparent: true, opacity: 0.45, shininess: 120, depthWrite: false })); const ph = Math.random() * 6; flug(m, 1.0, new THREE.Vector3(0, 1.5, 0), (o, k) => { o.position.x += Math.sin(k * 12 + ph) * 0.02; o.material.opacity = 0.45 * (1 - k); }); }
+  else { const m = kugel(ueberschall ? 0xffffff : TEAMFARBE[team], 0, 0.7); m.scale.setScalar(ueberschall ? 2 : 1.4); flug(m, 0.45, new THREE.Vector3(), (o, k) => { o.material.opacity = 0.7 * (1 - k); o.scale.multiplyScalar(0.97); }); }
+}
+
+// ---------------- Tor-Explosionen ----------------
+function spaeter(sek, fn) { effekt(new THREE.Object3D(), sek, (e, k) => { if (k >= 1 && !e.fertig) { e.fertig = true; fn(); } }); }
+function regen(emoji, pos, n, groesse) {
+  for (let i = 0; i < n; i++) {
+    const s = emojiSprite(emoji, groesse); s.position.set(pos.x + rnd(-14, 14), rnd(14, 28), pos.z + rnd(-14, 14) * 0.6);
+    const v = new THREE.Vector3(rnd(-1, 1), rnd(-4, 0), rnd(-1, 1)), dreh = rnd(-4, 4);
+    effekt(s, 3.2, (e, k, dt) => { v.y -= 14 * dt; s.position.addScaledVector(v, dt); if (s.position.y < groesse / 2) { s.position.y = groesse / 2; v.y = Math.abs(v.y) * 0.4; } s.material.rotation += dreh * dt; s.material.opacity = k > 0.75 ? (1 - k) * 4 : 1; });
+  }
+}
+function torExplosion(stil, pos, farbe) {
+  const p = pos.clone();
+  if (stil === 'feuerwerk') {
+    explosion(p, farbe, 30);
+    for (let i = 0; i < 7; i++) {
+      const rak = new THREE.Mesh(new THREE.SphereGeometry(0.35, 8, 6), leucht(0xffffff)), v = new THREE.Vector3(rnd(-8, 8), rnd(22, 30), rnd(-8, 8)), z = rnd(0.55, 0.9);
+      rak.position.copy(p);
+      effekt(rak, z, (e, k, dt) => { rak.position.addScaledVector(v, dt); v.y -= 20 * dt; if (k >= 1 && !e.knall) { e.knall = true; const f = [0xff3a3a, 0xffd23f, 0x5dff4a, 0x33e0d0, 0xff5fb0, 0x9a5cff][i % 6]; funken(rak.position.clone(), f, 45, 18); funken(rak.position.clone(), 0xffffff, 12, 10); if (ac) rausch(0.35, 0.25, 1200, 'bandpass'); } });
+    }
+  } else if (stil === 'vulkan') {
+    explosion(p, 0xff5a1a, 30);
+    const glut = new THREE.Mesh(new THREE.CircleGeometry(9, 32), new THREE.MeshBasicMaterial({ color: 0xff5a1a, transparent: true, opacity: 0.7 })); glut.rotation.x = -Math.PI / 2; glut.position.set(p.x, 0.06, p.z);
+    effekt(glut, 3, (e, k) => { glut.material.opacity = 0.7 * (1 - k); });
+    for (let i = 0; i < 90; i++) {
+      const m = new THREE.Mesh(new THREE.SphereGeometry(rnd(0.3, 0.7), 8, 6), new THREE.MeshBasicMaterial({ color: [0xff3a00, 0xff8a1f, 0xffd23f][i % 3], transparent: true }));
+      m.position.set(p.x, 0.5, p.z); const v = new THREE.Vector3(rnd(-6, 6), rnd(18, 34), rnd(-6, 6)), start = rnd(0, 1.2);
+      effekt(m, 3 + start, (e, k, dt) => { if (e.t < start) { m.visible = false; return; } m.visible = true; v.y -= 22 * dt; m.position.addScaledVector(v, dt); if (m.position.y < 0.4) { m.position.y = 0.4; v.set(0, 0, 0); } m.material.color.lerp(new THREE.Color(0x331100), 0.01); });
+    }
+    for (let i = 0; i < 20; i++) { const r = new THREE.Mesh(new THREE.SphereGeometry(rnd(1.5, 3), 10, 8), new THREE.MeshBasicMaterial({ color: 0x333338, transparent: true, opacity: 0.5, depthWrite: false })); r.position.set(p.x + rnd(-2, 2), rnd(1, 4), p.z + rnd(-2, 2)); effekt(r, 3.5, (e, k, dt) => { r.position.y += 6 * dt; r.scale.setScalar(1 + k * 2); r.material.opacity = 0.5 * (1 - k); }); }
+    if (ac) { ton(55, 1.5, 'sawtooth', 0.15, 30); rausch(2.5, 0.3, 300, 'lowpass'); }
+  } else if (stil === 'pizza') { explosion(p, farbe, 25); regen('🍕', p, 45, 2.4); }
+  else if (stil === 'fische') { explosion(p, farbe, 25); regen('🐟', p, 45, 2.4); if (ac) for (let i = 0; i < 8; i++) ton(rnd(300, 600), 0.08, 'sine', 0.05, 150, 1 + i * 0.2); }
+  else if (stil === 'herzen') {
+    explosion(p, 0xff5fb0, 25);
+    for (let i = 0; i < 45; i++) { const s = emojiSprite('💖', rnd(1.2, 2.6)); s.position.copy(p); const v = new THREE.Vector3(rnd(-6, 6), rnd(4, 12), rnd(-6, 6)), ph = rnd(0, 6); effekt(s, 3, (e, k, dt) => { v.multiplyScalar(1 - dt * 1.2); s.position.addScaledVector(v, dt); s.position.y += dt * 2; s.position.x += Math.sin(e.t * 4 + ph) * dt; s.material.opacity = 1 - k * k; }); }
+  } else if (stil === 'konfetti') {
+    explosion(p, farbe, 20);
+    for (let i = 0; i < 150; i++) {
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(0.35, 0.22), new THREE.MeshBasicMaterial({ color: new THREE.Color().setHSL(Math.random(), 1, 0.55), side: THREE.DoubleSide, transparent: true }));
+      m.position.copy(p); const v = new THREE.Vector3(rnd(-14, 14), rnd(10, 26), rnd(-14, 14)), w = new THREE.Vector3(rnd(-8, 8), rnd(-8, 8), rnd(-8, 8));
+      effekt(m, 4, (e, k, dt) => { v.y -= 9 * dt; v.multiplyScalar(1 - dt * 1.8); m.position.addScaledVector(v, dt); m.rotation.x += w.x * dt; m.rotation.y += w.y * dt; m.material.opacity = k > 0.8 ? (1 - k) * 5 : 1; });
+    }
+  } else if (stil === 'gewitter') {
+    explosion(p, 0xbfe6ff, 30);
+    for (let i = 0; i < 7; i++) spaeter(i * 0.28, () => {
+      const punkte = [], x0 = p.x + rnd(-10, 10), z0 = p.z + rnd(-8, 8); let x = x0 + rnd(-4, 4), z = z0;
+      for (let y = HOCH + 6; y > 0; y -= 2.5) { punkte.push(new THREE.Vector3(x, y, z)); x += rnd(-1.6, 1.6); z += rnd(-1.2, 1.2); }
+      punkte.push(new THREE.Vector3(x0, 0, z0));
+      const blitz = new THREE.Line(new THREE.BufferGeometry().setFromPoints(punkte), new THREE.LineBasicMaterial({ color: 0xe8f6ff, transparent: true }));
+      effekt(blitz, 0.3, (e, k) => { blitz.material.opacity = Math.random() < 0.5 ? 1 - k : 0.2; });
+      const licht = new THREE.Mesh(new THREE.SphereGeometry(6, 12, 8), new THREE.MeshBasicMaterial({ color: 0xcfe8ff, transparent: true, opacity: 0.5, depthWrite: false })); licht.position.set(x0, 2, z0);
+      effekt(licht, 0.25, (e, k) => { licht.material.opacity = 0.5 * (1 - k); });
+      funken(new THREE.Vector3(x0, 0.5, z0), 0xbfe6ff, 15, 12);
+      if (ac) { rausch(0.15, 0.3, 3000, 'highpass'); rausch(1.6, 0.35, 180, 'lowpass', 0.15); }
+    });
+  } else explosion(p, farbe, 70);
+}
+
+// =====================================================================
+//  🎲 CHAOS-MODUS
+// =====================================================================
+const CHAOS = {
+  riesenball: ['🎈 RIESENBALL!', 'Der Ball ist doppelt so groß!', () => { W.ballR = BALL_R * 2.2; }],
+  miniball: ['🔹 MINI-BALL!', 'Der Ball ist winzig klein!', () => { W.ballR = BALL_R * 0.55; }],
+  mond: ['🌙 MOND-SCHWERKRAFT!', 'Alles fliegt ganz langsam …', () => { W.g = G * 0.3; }],
+  gummi: ['🏀 GUMMIBALL!', 'Der Ball springt wie verrückt!', () => { W.prall = 1.0; }],
+  boost: ['🔥 ENDLOS-BOOST!', 'Boost ohne Ende – flieg los!', () => { W.boostFrei = true; }],
+  miniautos: ['🐜 MINI-AUTOS!', 'Alle Autos sind geschrumpft!', () => { W.autoSkala = 0.55; }],
+  riesenautos: ['🦖 RIESEN-AUTOS!', 'Alle Autos sind riesig!', () => { W.autoSkala = 1.7; }],
+  supersprung: ['🦘 SUPER-SPRUNG!', 'Springen geht doppelt so hoch!', () => { W.sprung = 2; }],
+};
+function weltSetzen(name) {
+  Object.assign(W, { g: G, ballR: BALL_R, prall: BALL_PRALL, sprung: 1, boostFrei: false, autoSkala: 1 });
+  spiel.chaos = CHAOS[name] ? name : null;
+  if (spiel.chaos) CHAOS[name][2]();
+}
+function chaosUpdate(dt) {   // nur beim Host / offline
+  if (spiel.modus !== 'chaos' || spiel.phase !== 'spiel') return;
+  spiel.chaosT -= dt;
+  if (spiel.chaosT > 0) return;
+  if (spiel.chaos) { ev('chaos', ''); spiel.chaosT = 10; }
+  else { const n = Object.keys(CHAOS).filter(x => x !== spiel.letztesChaos); const wahl = n[Math.floor(Math.random() * n.length)]; spiel.letztesChaos = wahl; ev('chaos', wahl); spiel.chaosT = 15; }
+}
+function chaosZeigen(name) {
+  weltSetzen(name);
+  if (spiel.chaos) { const c = CHAOS[name]; meldung(c[0], '#ff7af0', 2); untermeldung('🎲 ' + c[1], 3); if (ac) { for (let i = 0; i < 6; i++) ton(400 + i * 120, 0.09, 'square', 0.06, null, i * 0.06); } }
+  else untermeldung('🎲 Chaos vorbei – alles wieder normal', 2);
+}
+
+// =====================================================================
+//  🎬 TOR-WIEDERHOLUNG
+// =====================================================================
+const REPLAY_DAUER = 6.5;
+const replay = { frames: [], acc: 0, aktiv: false, t: 0, ende: 0, knall: false, tor: null, spurT: 0, kamPos: new THREE.Vector3(), winkel: 0 };
+function replayAufnehmen(dt) {
+  if (spiel.phase !== 'spiel' || spiel.training) return;
+  replay.acc += dt; if (replay.acc < 1 / 30) return; replay.acc = 0;
+  const t = performance.now() / 1000;
+  replay.frames.push({ t, s: W.autoSkala, b: [ball.pos.x, ball.pos.y, ball.pos.z, W.ballR, ball.sichtbar ? 1 : 0], a: spiel.autos.map(a => [a.pos.x, a.pos.y, a.pos.z, a.q.x, a.q.y, a.q.z, a.q.w, a.boostet ? 1 : 0, a.kaputt > 0 ? 0 : 1]) });
+  while (replay.frames.length && replay.frames[0].t < t - 7) replay.frames.shift();
+}
+function replayStarten() {
+  if (replay.frames.length < 15 || !replay.tor) { replay.aktiv = false; return; }
+  const letzte = replay.frames[replay.frames.length - 1].t;
+  replay.ende = letzte; replay.t = Math.max(replay.frames[0].t, letzte - 4.5); replay.knall = false; replay.aktiv = true;
+  replay.winkel = 0; replay.kamPos.set(replay.tor.pos.x, 12, replay.tor.pos.z - Math.sign(replay.tor.pos.z || 1) * 30);
+  ball.mesh.visible = true;
+  $('replayBanner').classList.remove('versteckt');
+  $('replayTipp').textContent = netz.gast ? '' : 'Leertaste = überspringen';
+}
+function replayStoppen() {
+  if (!replay.aktiv && replay.frames.length === 0) return;
+  replay.aktiv = false; replay.frames = []; $('replayBanner').classList.add('versteckt');
+}
+const qa = new THREE.Quaternion(), qb = new THREE.Quaternion();
+function replayUpdate(dt) {
+  if (!replay.aktiv) return;
+  replay.t = Math.min(replay.ende, replay.t + dt * 0.75);
+  const F = replay.frames; let i = 0; while (i < F.length - 2 && F[i + 1].t < replay.t) i++;
+  const A = F[i], B = F[i + 1] || A, k = B.t > A.t ? clamp((replay.t - A.t) / (B.t - A.t), 0, 1) : 0, L = (x, y) => x + (y - x) * k;
+  spiel.autos.forEach((a, j) => {
+    const fa = A.a[j], fb = B.a[j] || fa; if (!fa) return;
+    const m = a.modell; m.g.visible = !!fa[8];
+    m.g.position.set(L(fa[0], fb[0]), L(fa[1], fb[1]), L(fa[2], fb[2]));
+    qa.set(fa[3], fa[4], fa[5], fa[6]); qb.set(fb[3], fb[4], fb[5], fb[6]); m.g.quaternion.copy(qa.slerp(qb, k)); m.g.scale.setScalar(A.s || 1);
+    m.flamme.visible = !!fa[7] && !!fa[8];
+    if (m.schild) m.schild.visible = false;
+    if (fa[7] && fa[8] && replay.spurT <= 0) spurPartikel(a.kos.spur, m.g.position.clone().addScaledVector(new THREE.Vector3(0, 0, 1).applyQuaternion(m.g.quaternion), -2.4), a.team, false);
+  });
+  replay.spurT = replay.spurT <= 0 ? 0.04 : replay.spurT - dt;
+  const bp = new THREE.Vector3(L(A.b[0], B.b[0]), L(A.b[1], B.b[1]), L(A.b[2], B.b[2]));
+  ball.mesh.position.copy(bp); ball.mesh.scale.setScalar((A.b[3] || BALL_R) / BALL_R); ball.mesh.visible = !replay.knall;
+  if (replay.t >= replay.ende && !replay.knall) { replay.knall = true; torExplosion(replay.tor.stil, replay.tor.pos, TEAMFARBE[replay.tor.team]); SFX.bumm(1); jubel = 1; }
+  // Kino-Kamera: dreht sich langsam um den Ball
+  replay.winkel += dt * 0.25;
+  const zuTor = Math.sign(replay.tor.pos.z || 1), ziel = bp.clone().add(new THREE.Vector3(Math.sin(replay.winkel) * 16, 6 + Math.sin(replay.winkel * 0.7) * 2, -zuTor * Math.cos(replay.winkel) * 16));
+  ziel.x = clamp(ziel.x, -BREIT + 2, BREIT - 2); ziel.z = clamp(ziel.z, -LANG - TOR_T + 2, LANG + TOR_T - 2); ziel.y = clamp(ziel.y, 2, HOCH - 2);
+  replay.kamPos.lerp(ziel, Math.min(1, dt * 3));
+  kamera.position.copy(replay.kamPos); kamera.lookAt(bp);
+}
+
+// =====================================================================
+//  🗺️ MINI-KARTE
+// =====================================================================
+function karteZeichnen() {
+  const c = $('karte'); let g = null; try { g = c.getContext && c.getContext('2d'); } catch (e) { g = null; }
+  if (!g || !ich || typeof g.beginPath !== 'function') return;
+  const w = c.width, h = c.height, s = Math.min((w - 10) / (BREIT * 2), (h - 24) / ((LANG + TOR_T) * 2)), dreh = ich.team === 'blau' ? 1 : -1;
+  const P = (x, z) => [w / 2 - x * s * dreh, h / 2 - z * s * dreh];
+  g.clearRect(0, 0, w, h);
+  g.fillStyle = 'rgba(10,20,40,.6)'; g.strokeStyle = 'rgba(255,255,255,.7)'; g.lineWidth = 1.5;
+  const ez = ECKE - BREIT, ex = ECKE - LANG, um = [[BREIT, -ez], [BREIT, ez], [ex, LANG], [-ex, LANG], [-BREIT, ez], [-BREIT, -ez], [-ex, -LANG], [ex, -LANG]];
+  g.beginPath(); um.forEach(([x, z], i) => { const [px, py] = P(x, z); i ? g.lineTo(px, py) : g.moveTo(px, py); }); g.closePath(); g.fill(); g.stroke();
+  g.beginPath(); g.moveTo(...P(-BREIT, 0)); g.lineTo(...P(BREIT, 0)); g.stroke();
+  for (const [team, zs] of [['blau', -1], ['orange', 1]]) {
+    g.fillStyle = TEAMCSS[team];
+    if (spiel.modus === 'korb') { const [px, py] = P(0, zs * (LANG - KORB_ABST)); g.beginPath(); g.arc(px, py, KORB_R * s, 0, 7); g.strokeStyle = TEAMCSS[team]; g.stroke(); }
+    else { const [x1, y1] = P(-TOR_B, zs * LANG), [x2, y2] = P(TOR_B, zs * (LANG + TOR_T)); g.fillRect(Math.min(x1, x2), Math.min(y1, y2), Math.abs(x2 - x1), Math.abs(y2 - y1)); }
+  }
+  for (const a of spiel.autos) {
+    if (a.kaputt > 0) continue;
+    const [px, py] = P(a.pos.x, a.pos.z), f = a.f, wi = Math.atan2(-f.x * dreh, -f.z * dreh) + Math.PI;
+    g.save(); g.translate(px, py); g.rotate(-wi); g.fillStyle = TEAMCSS[a.team]; g.strokeStyle = a === ich ? '#fff' : 'rgba(0,0,0,.6)'; g.lineWidth = a === ich ? 2 : 1;
+    const r = a === ich ? 7 : 5; g.beginPath(); g.moveTo(0, -r); g.lineTo(r * 0.7, r); g.lineTo(-r * 0.7, r); g.closePath(); g.fill(); g.stroke(); g.restore();
+  }
+  if (ball.sichtbar) { const [px, py] = P(ball.pos.x, ball.pos.z); g.fillStyle = '#fff'; g.strokeStyle = '#000'; g.beginPath(); g.arc(px, py, 4 + Math.min(4, ball.pos.y / 6), 0, 7); g.fill(); g.stroke(); }
+}
+
+// =====================================================================
+//  🤖 TRAINING
+// =====================================================================
+const TRAINING = {
+  schuss: { titel: '🎯 Schuss-Training', info: 'Schieß 10 Bälle ins leere Tor!', sterne: [3, 6, 9] },
+  wand: { titel: '🛹 Wand-Training', info: 'Fahr an Wänden und Rampen durch alle 8 Lichter!', sterne: [999, 80, 50] },
+  flug: { titel: '✈️ Flug-Training', info: 'Flieg mit Boost durch alle 8 Ringe!', sterne: [999, 90, 55] },
+};
+const WAND_ZIELE = [[-BREIT + 2, 6, -40], [-BREIT + 2, 18, -10], [-BREIT + 2, 26, 25], [-25, 14, LANG - 2], [25, 22, LANG - 2], [42.4, 10, 68.4], [BREIT - 2, 24, 20], [BREIT - 2, 8, -30]];
+const FLUG_ZIELE = [[0, 8, -30], [0, 14, -5], [12, 20, 15], [25, 16, 35], [10, 24, 55], [-15, 18, 40], [-30, 12, 10], [-10, 26, -20]];
+function trainingStarten(art) {
+  const T = TRAINING[art]; if (!T) return;
+  spielStarten({ liste: [{ team: 'blau', typ: $('wahlAuto').value, name: 'Du', wer: 'ich', kos: profil.aus }], groesse: 1, zeit: 999, skill: 0, modus: 'fussball' }, 'ich');
+  const tr = spiel.training = { art, nr: 0, treffer: 0, zeit: 0, ballT: 0, gruppe: new THREE.Group(), ziele: [], fertig: false };
+  scene.add(tr.gruppe);
+  spiel.nochmal = () => trainingStarten(art);
+  $('tafelText').textContent = T.titel; untermeldung(T.info, 4);
+  if (art === 'schuss') trainingBall();
+  else {
+    ball.sichtbar = false; ball.mesh.visible = false;
+    const liste = art === 'wand' ? WAND_ZIELE : FLUG_ZIELE;
+    liste.forEach(([x, y, z], i) => {
+      const g = new THREE.Group(); g.position.set(x, y, z);
+      if (art === 'wand') { g.add(new THREE.Mesh(new THREE.SphereGeometry(2.4, 18, 12), new THREE.MeshBasicMaterial({ color: 0x5dff4a, transparent: true, opacity: 0.45, depthWrite: false }))); g.add(new THREE.Mesh(new THREE.TorusGeometry(3, 0.2, 8, 30), leucht(0x5dff4a))); }
+      else { const r = new THREE.Mesh(new THREE.TorusGeometry(4.5, 0.4, 10, 40), new THREE.MeshPhongMaterial({ color: 0xffd23f, emissive: 0x664400 })); g.add(r); const n = liste[(i + 1) % liste.length]; g.lookAt(n[0], n[1], n[2]); }
+      tr.gruppe.add(g); tr.ziele.push(g);
+    });
+    ich.boost = 100;
+    tr.pfeil = new THREE.Mesh(new THREE.ConeGeometry(0.6, 1.8, 10), leucht(0x5dff4a)); tr.pfeil.geometry.rotateX(Math.PI / 2); tr.gruppe.add(tr.pfeil);
+  }
+}
+function trainingBall() {
+  const tr = spiel.training, x = rnd(-25, 25), z = rnd(5, 40), luft = Math.random() < 0.35;
+  ball.pos.set(x, luft ? rnd(6, 12) : W.ballR, z); ball.vel.set(rnd(-4, 4), luft ? rnd(2, 6) : 0, rnd(-6, 2)); ball.sichtbar = true; ball.mesh.visible = true;
+  ich.pos.set(x * 0.6, AUTO_H.y, z - 28); ich.vel.set(0, 0, 0); ich.yaw = Math.atan2(x - ich.pos.x, z - ich.pos.z); aufYaw(ich); ich.boden = true; ich.boost = Math.max(ich.boost, 50);
+  tr.ballT = 10; tr.nr++;
+}
+function trainingUpdate(dt) {
+  const tr = spiel.training; if (tr.fertig) return;
+  tr.zeit += dt;
+  if (tr.art === 'schuss') {
+    tr.ballT -= dt;
+    if (Math.abs(ball.pos.z) > LANG + W.ballR && ball.pos.z > 0) { tr.treffer++; explosion(ball.pos.clone(), TEAMFARBE.blau, 40); SFX.bumm(0.6); menge(2, 0.2); meldung('⚽ TREFFER!', TEAMCSS.blau, 1); if (tr.nr >= 10) trainingEnde(); else trainingBall(); }
+    else if (ball.pos.z < -LANG) { if (tr.nr >= 10) trainingEnde(); else trainingBall(); }
+    else if (tr.ballT <= 0) { untermeldung('⏱ Zu langsam – nächster Ball!', 1.5); if (tr.nr >= 10) trainingEnde(); else trainingBall(); }
+    return;
+  }
+  const ziel = tr.ziele[tr.nr];
+  tr.ziele.forEach((g, i) => { g.visible = i >= tr.nr; g.scale.setScalar(i === tr.nr ? 1 + Math.sin(tr.zeit * 6) * 0.08 : 0.7); });
+  if (tr.art === 'flug' && ich.boden && ich.boost < 30) ich.boost = Math.min(100, ich.boost + dt * 25);   // am Boden langsam Boost auffüllen
+  if (ziel) {
+    tr.pfeil.position.copy(ich.pos).add(new THREE.Vector3(0, 3.2, 0)); tr.pfeil.lookAt(ziel.position);
+    if (ich.pos.distanceTo(ziel.position) < (tr.art === 'wand' ? 4.5 : 5)) {
+      tr.nr++; funken(ziel.position.clone(), 0x5dff4a, 25, 12); ton(660 + tr.nr * 60, 0.15, 'triangle', 0.1);
+      if (tr.art === 'flug') ich.boost = Math.min(100, ich.boost + 40);
+      if (tr.nr >= tr.ziele.length) trainingEnde();
+    }
+  }
+}
+function trainingEnde() {
+  const tr = spiel.training; tr.fertig = true;
+  const T = TRAINING[tr.art], wert = tr.art === 'schuss' ? tr.treffer : Math.round(tr.zeit);
+  const sterne = tr.art === 'schuss' ? T.sterne.filter(g => wert >= g).length : 1 + T.sterne.slice(1).filter(g => wert <= g).length;
+  const alt = profil.training[tr.art] || { sterne: 0 }, neuBest = sterne > alt.sterne;
+  const lohn = neuBest ? (sterne - alt.sterne) * 25 : 0;
+  if (neuBest) { profil.training[tr.art] = { sterne, wert }; profil.muenzen += lohn; }
+  profilSpeichern();
+  if (Object.keys(TRAINING).every(k => profil.training[k] && profil.training[k].sterne > 0)) erfolg('training');
+  spiel.zustand = 'ende'; spiel.phase = 'ende';
+  $('endeText').textContent = T.titel; $('endeText').style.color = '#5dff4a';
+  $('endeStats').innerHTML = `${tr.art === 'schuss' ? `🎯 ${wert} von 10 Treffern` : `⏱ Zeit: ${wert} Sekunden`}<br><span style="font-size:46px">${'⭐'.repeat(sterne)}${'☆'.repeat(3 - sterne)}</span><br>${neuBest ? `Neuer Rekord! +${lohn} 🪙` : `Dein Rekord: ${'⭐'.repeat(alt.sterne)}`}<br><small>${tr.art === 'schuss' ? 'Sterne bei 3 / 6 / 9 Treffern' : `Sterne: geschafft / unter ${T.sterne[1]} s / unter ${T.sterne[2]} s`}</small>`;
+  $('ende').classList.remove('versteckt'); $('hud').classList.add('versteckt');
+  $('nochmal').textContent = 'NOCHMAL'; $('menue').textContent = 'Zum Menü';
+  if (sterne === 3) siegMelodie(); SFX.pfiff(); profilZeigen();
+}
+function trainingAufraeumen() { if (spiel.training) { scene.remove(spiel.training.gruppe); spiel.training = null; } }
+
+// =====================================================================
+//  🏁 TURNIER: 4 Runden gegen immer stärkere Teams
+// =====================================================================
+const TURNIER = [['Achtelfinale', 'Rostlauben FC', 0], ['Viertelfinale', 'Turbo-Schnecken', 1], ['Halbfinale', 'Blitz-Brüder', 2], ['Finale', 'Die Champions', 3]];
+function turnierZeigen() {
+  spiel.zustand = 'titel';
+  for (const id of ['titel', 'ende', 'hud']) $(id).classList.add('versteckt');
+  $('turnier').classList.remove('versteckt');
+  const r = spiel.turnier ? spiel.turnier.runde : 0, aus = spiel.turnier && spiel.turnier.aus;
+  $('turnierBaum').innerHTML = TURNIER.map(([runde, gegner, sk], i) => `<div class="runde ${i < r ? 'geschafft' : i === r && !aus ? 'jetzt' : ''}">${i < r ? '✅' : i === r ? (aus ? '❌' : '▶️') : '🔒'} <b>${runde}</b><br>gegen <i>${gegner}</i><br><small>${['😊', '😐', '😈', '👑'][sk]}</small></div>`).join('<span class="pfeil">➜</span>') + `<span class="pfeil">➜</span><div class="runde pokal ${r >= 4 ? 'jetzt' : ''}">🏆<br><b>Pokal</b><br><small>+500 🪙</small></div>`;
+  $('turnierStart').textContent = r >= 4 || aus || !spiel.turnier ? 'NEUES TURNIER' : `${TURNIER[r][0].toUpperCase()} SPIELEN!`;
+  $('turnierInfo').textContent = r >= 4 ? '🏆 Du hast das Turnier gewonnen! 🏆' : aus ? 'Ausgeschieden … versuch es nochmal!' : `Spiel ${$('wahlModus').value} gegen ${$('wahlModus').value}, deine Teamkollegen sind mittelstarke Bots.`;
+}
+function turnierSpielen() {
+  if (!spiel.turnier || spiel.turnier.aus || spiel.turnier.runde >= 4) spiel.turnier = { runde: 0, aus: false };
+  const [runde, gegner, sk] = TURNIER[spiel.turnier.runde], groesse = +$('wahlModus').value;
+  const liste = autoListe([{ team: 'blau', typ: $('wahlAuto').value, name: 'Du', wer: 'ich', kos: profil.aus }], groesse).map(c => c.wer === 'bot' ? { ...c, skill: c.team === 'orange' ? sk : 1 } : c);
+  spielStarten({ liste, groesse, zeit: +$('wahlZeit').value, skill: 1, modus: 'fussball' }, 'ich');
+  spiel.turnierAktiv = true; untermeldung(`🏁 ${runde} gegen ${gegner}!`, 4);
+}
+
+// =====================================================================
+//  🛒 GARAGE und 🏅 ERFOLGE (Menüs)
+// =====================================================================
+let garageKat = 'muster', garageAuto = null, garageWinkel = 0, garageSpurT = 0;
+function garageOeffnen() {
+  spiel.zustand = 'garage';
+  $('titel').classList.add('versteckt'); $('garage').classList.remove('versteckt');
+  $('garageTyp').value = $('wahlAuto').value;
+  garageAutoBauen(); garageZeichnen();
+}
+function garageAutoBauen() {
+  if (garageAuto) scene.remove(garageAuto.g);
+  garageAuto = baueAuto($('wahlAuto').value, TEAMFARBE.blau, profil.aus);
+  garageAuto.g.position.set(0, AUTO_H.y, 30); scene.add(garageAuto.g);
+}
+function garageZeichnen() {
+  $('garageMuenzen').textContent = `🪙 ${profil.muenzen}`;
+  $('garageTabs').innerHTML = Object.entries(SHOP).map(([k, v]) => `<button data-kat="${k}" class="tab ${k === garageKat ? 'an' : ''}">${v.titel}</button>`).join('');
+  $('garageListe').innerHTML = SHOP[garageKat].teile.map(([id, name, preis, farbe]) => {
+    const hat = besitzt(garageKat, id), an = profil.aus[garageKat] === id;
+    return `<div class="teil ${an ? 'an' : ''}" data-id="${id}">${farbe ? `<span class="farbe" style="background:${farbe}"></span>` : ''}<b>${name}</b><br><small>${an ? '✅ ausgerüstet' : hat ? 'Anziehen' : `🪙 ${preis}`}</small></div>`;
+  }).join('');
+  $('garageTest').classList.toggle('versteckt', garageKat !== 'explo');
+}
+function garageKlick(id) {
+  const t = shopTeil(garageKat, id); if (!t) return;
+  if (!besitzt(garageKat, id)) {
+    if (profil.muenzen < t[2]) { $('garageInfo').textContent = `Dafür brauchst du noch ${t[2] - profil.muenzen} 🪙 – spiel ein paar Spiele!`; ton(200, 0.2, 'square', 0.06); return; }
+    profil.muenzen -= t[2]; profil.besitz.push(garageKat + ':' + id); $('garageInfo').textContent = `🎉 Gekauft: ${t[1]}!`; ton(880, 0.1, 'triangle', 0.08); ton(1320, 0.2, 'triangle', 0.08, null, 0.08);
+    if (profil.besitz.length >= 10) erfolg('sammler');
+  } else $('garageInfo').textContent = '';
+  profil.aus[garageKat] = id; profilSpeichern();
+  garageAutoBauen(); garageZeichnen();
+  if (garageKat === 'explo') torExplosion(id, garageAuto.g.position.clone().add(new THREE.Vector3(0, 2, 0)), TEAMFARBE.blau);
+}
+function garageUpdate(dt) {
+  if (!garageAuto) return;
+  garageWinkel += dt * 0.4;
+  garageAuto.g.rotation.y = garageWinkel * 0.8;
+  for (const r of garageAuto.raeder) r.dreh.rotation.x += dt * (garageKat === 'spur' ? 12 : 1);
+  if (garageAuto.k.userData.propeller) garageAuto.k.userData.propeller.rotation.y += dt * 12;
+  const p = garageAuto.g.position;
+  kamera.position.set(p.x + Math.cos(garageWinkel * 0.3 + 0.8) * 8, 3.2, p.z + Math.sin(garageWinkel * 0.3 + 0.8) * 8); kamera.lookAt(p.x, p.y + 0.5, p.z);
+  garageAuto.flamme.visible = garageKat === 'spur';
+  if (garageKat === 'spur' && (garageSpurT -= dt) <= 0) { garageSpurT = 0.04; spurPartikel(profil.aus.spur, p.clone().addScaledVector(new THREE.Vector3(0, 0, 1).applyQuaternion(garageAuto.g.quaternion), -2.4), 'blau', false); }
+}
+function garageSchliessen() { if (garageAuto) { scene.remove(garageAuto.g); garageAuto = null; } $('garage').classList.add('versteckt'); zumMenue(); }
+function erfolgeZeigen() {
+  $('titel').classList.add('versteckt'); $('erfolge').classList.remove('versteckt');
+  const r = rangNr(profil.rang);
+  $('erfolgeRang').innerHTML = RAENGE.map(([n, ab], i) => `<span class="${i === r ? 'an' : i < r ? 'ok' : ''}">${n}<br><small>${ab}</small></span>`).join('');
+  $('erfolgeListe').innerHTML = ERFOLGE.map(([id, n, t, m]) => `<div class="erf ${profil.erfolge[id] ? 'ok' : ''}">${profil.erfolge[id] ? '✅' : '🔒'} <b>${n}</b><br><small>${t} · ${m} 🪙</small></div>`).join('');
+}
+
+// ---------------- Belohnung nach einem Spiel ----------------
+function belohnung(sieg, meine, deren) {
+  if (spiel.training) return '';
+  const m = spiel.meine, skill = spiel.turnierAktiv ? TURNIER[Math.min(3, spiel.turnier.runde)][2] : spiel.skill;
+  let muenzen = (sieg ? 50 : 20) + m.tore * 10 + m.demos * 10 + Math.min(20, Math.floor((ich ? ich.stat.ballkontakte : 0) / 2));
+  let punkte = sieg ? 20 + skill * 5 : 5; punkte += m.tore * 2;
+  const rangVorher = rangNr(profil.rang);
+  profil.rang += punkte; profil.muenzen += muenzen;
+  if (sieg) { const n = zaehle('siege'); erfolg('sieg1'); if (n >= 10) erfolg('sieg10'); if (deren === 0) erfolg('zuNull'); if (spiel.verlaengerung) erfolg('verlaengerung'); if (!netz.aktiv && skill >= 2) erfolg('profi'); if (spiel.modus === 'chaos') erfolg('chaos'); }
+  if (netz.aktiv) erfolg('online');
+  let extra = '';
+  if (spiel.turnierAktiv) {
+    const T = spiel.turnier;
+    if (sieg) { T.runde++; if (T.runde >= 4) { profil.muenzen += 500; muenzen += 500; erfolg('turnier'); extra = '<br><span style="font-size:40px">🏆</span><br><b style="color:#ffd23f">TURNIERSIEGER!</b>'; } }
+    else T.aus = true;
+  }
+  if (rangNr(profil.rang) >= 2) erfolg('gold');
+  profilSpeichern();
+  const rangNeu = rangNr(profil.rang);
+  return `<div class="belohnung">+${muenzen} 🪙 · +${punkte} Rangpunkte${rangNeu > rangVorher ? `<br><b style="color:#ffd23f">⬆️ AUFGESTIEGEN: ${RAENGE[rangNeu][0]}!</b>` : ''}${extra}</div>`;
 }
 
 // =====================================================================
