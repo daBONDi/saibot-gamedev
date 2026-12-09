@@ -604,6 +604,42 @@ function wegstossen(h, von, staerke, hoch = 5) {
 // =====================================================================
 //  HANDELN (gilt für Spieler UND Bots)
 // =====================================================================
+function tempoVon(a) {
+  let tempo = a.def.tempo;
+  if (a.unsichtbar > 0) tempo *= 1.3;
+  if (a.schild && a.schild.aktiv) tempo *= 0.65;
+  if (a.zoom) tempo *= 0.55;
+  if (a.verlangsamt > 0) tempo *= 0.5;
+  if (a.tempoT > 0) tempo *= a.tempoMult;
+  if (a.rollen > 0) tempo *= 1.9;
+  if (a.riese > 0) tempo *= 0.9;
+  if (a.klingen > 0) tempo *= 1.2;
+  if (a.steinhaut > 0) tempo *= 0.7;
+  if (a.rutschen > 0) tempo *= 2.2;
+  return tempo;
+}
+// 🌐 Gast: die eigene Bewegung schon mal selbst vorausrechnen (damit Laufen sich nicht "gummiartig" anfühlt).
+// Der Gastgeber hat aber immer recht – passt etwas nicht, wird sanft korrigiert.
+function vorhersage(a, dt) {
+  const e = a.ein;
+  if (!a.lebt) return;
+  const fremd = a.sprintT > 0 || a.ansturm > 0;
+  if (fremd) { /* Sprint/Ansturm: genau der Gastgeber-Bewegung folgen */ }
+  else if (a.betaeubt > 0 || a.eisblock > 0 || a.gefangen > 0) { a.vel.x *= 0.85; a.vel.z *= 0.85; }
+  else {
+    const tempo = tempoVon(a), k = Math.min(1, dt * (a.amBoden ? 12 : 2.5));
+    a.vel.x += (e.vx * tempo - a.vel.x) * k; a.vel.z += (e.vz * tempo - a.vel.z) * k;
+    if (e.springen && a.amBoden) { a.vel.y = SPRUNG * (a.held === 'fritzi' ? 1.12 : 1); a.amBoden = false; }
+  }
+  if (!fremd) a.vel.y -= SCHWERKRAFT * (a.gleiten > 0 && a.vel.y < 0 ? 0.25 : 1) * dt;
+  a.pos.x += a.vel.x * dt; a.pos.z += a.vel.z * dt;
+  aufloesen(a);
+  a.pos.y += a.vel.y * dt;
+  if (a.pos.y > 30) { a.pos.y = 30; a.vel.y = Math.min(0, a.vel.y); }
+  const b = bodenUnter(a);
+  if (a.pos.y <= b) { a.pos.y = b; a.vel.y = Math.max(0, a.vel.y); a.amBoden = true; } else a.amBoden = false;
+  if (a.amBoden && Math.hypot(a.vel.x, a.vel.z) > 0.5) a.laufPhase += dt * Math.hypot(a.vel.x, a.vel.z) * 1.6;
+}
 function handeln(a, dt) {
   const d = a.def, e = a.ein;
   for (const k in a.cd) a.cd[k] = Math.max(0, a.cd[k] - dt);
@@ -620,17 +656,7 @@ function handeln(a, dt) {
   const kann = a.betaeubt <= 0 && a.eisblock <= 0;
 
   // --- Laufen ---
-  let tempo = d.tempo;
-  if (a.unsichtbar > 0) tempo *= 1.3;
-  if (a.schild && a.schild.aktiv) tempo *= 0.65;
-  if (a.zoom) tempo *= 0.55;
-  if (a.verlangsamt > 0) tempo *= 0.5;
-  if (a.tempoT > 0) tempo *= a.tempoMult;
-  if (a.rollen > 0) tempo *= 1.9;
-  if (a.riese > 0) tempo *= 0.9;
-  if (a.klingen > 0) tempo *= 1.2;
-  if (a.steinhaut > 0) tempo *= 0.7;
-  if (a.rutschen > 0) tempo *= 2.2;
+  const tempo = tempoVon(a);
   let schwerkraft = true;
   if (a.sprintT > 0) {
     a.sprintT -= dt; schwerkraft = false;
@@ -1587,6 +1613,7 @@ document.addEventListener('pointerlockchange', () => {
     maus.links = maus.rechts = false;
   }
 });
+function leereEingabe(a) { if (a) Object.assign(a.ein, { vx: 0, vz: 0, springen: false, feuer: false, rmb: false, shift: false, e: false, q: false, r: false }); }
 function spielerSteuerung() {
   const a = ich, e = a.ein;
   let f = 0, s = 0;
@@ -1949,23 +1976,37 @@ function zumMenue() {
 // =====================================================================
 function update(dt) {
   spiel.zeit += dt;
-  if (spiel.zustand === 'spiel' && !spiel.pause) {
-    if (neu.KeyH && (!ich.lebt || imSpawn(ich))) {
+  if (spiel.zustand === 'spiel' && !spiel.pause && neu.KeyH) {
+    if (!ich.lebt || imSpawn(ich)) {
       spiel.pause = true; maus.links = maus.rechts = false;
       $('heldwahl').classList.add('sichtbar-wahl');
       if (document.exitPointerLock && gesperrt()) document.exitPointerLock();
       zeigeHeldwahl();
-    } else if (neu.KeyH) meldung('Held wechseln geht nur im Spawn!', '#fff');
-    if (ich.lebt) spielerSteuerung();
+    } else meldung('Held wechseln geht nur im Spawn!', '#fff');
+  }
+  if (spiel.zustand === 'spiel' && netz.gast) {
+    // 🌐 Gast: nur eigene Tasten schicken, eigene Bewegung vorausrechnen, den Rest vom Gastgeber anzeigen
+    if (ich.lebt && !spiel.pause) spielerSteuerung(); else leereEingabe(ich);
+    gastSteuerung(dt);
+    vorhersage(ich, dt);
+    gastHeldenGlaetten(dt);
+    projektileGast(dt);
+    zonenGast(dt);
+  } else if (spiel.zustand === 'spiel' && (!spiel.pause || netz.host)) {
+    // Online läuft das Spiel weiter, auch wenn der Gastgeber gerade im Menü ist
+    if (ich.lebt && !spiel.pause) spielerSteuerung(); else leereEingabe(ich);
+    if (netz.host) gastEingabenAnwenden();
     for (const a of spiel.helden) if (!a.istSpieler) botDenken(a, dt);
     for (const a of spiel.helden) {
       handeln(a, dt);
       if (!a.lebt) { a.respawnT -= dt; if (a.respawnT <= 0) spawnen(a); }
     }
+    if (netz.host) gastKantenLoeschen();
     auseinander();
     projektileUpdate(dt);
     zonenUpdate(dt);
-    punktUpdate(dt);
+    if (spiel.zustand === 'spiel') punktUpdate(dt);
+    if (netz.host && spiel.zustand === 'spiel') hostSenden(dt);
   }
   const P = spiel.punkt;
   const pf = P.besitzer ? TEAMFARBE[P.besitzer] : 0xffffff;
