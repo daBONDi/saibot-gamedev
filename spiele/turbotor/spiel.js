@@ -1112,7 +1112,7 @@ async function raumErstellen(versuch = 0) {
   if (netz.peer && versuch === 0) return;
   netz.name = meinName();
   onStatus('⏳ Raum wird erstellt …');
-  try { await ladePeerJS(); } catch (e) { onStatus('❌ Online konnte nicht geladen werden (Internet?)'); return; }
+  if (!window.Peer) { try { await ladePeerJS(); } catch (e) { onStatus('❌ Online konnte nicht geladen werden (Internet?)'); return; } }
   const code = neuerCode();
   const peer = new window.Peer(VORSILBE + code);
   netz.peer = peer;
@@ -1264,7 +1264,7 @@ async function beitreten() {
   if (code.length !== 4) { onStatus('Der Code hat 4 Zeichen!'); return; }
   netz.name = meinName();
   onStatus('⏳ Verbinde …');
-  try { await ladePeerJS(); } catch (e) { onStatus('❌ Online konnte nicht geladen werden (Internet?)'); return; }
+  if (!window.Peer) { try { await ladePeerJS(); } catch (e) { onStatus('❌ Online konnte nicht geladen werden (Internet?)'); return; } }
   const peer = new window.Peer();
   netz.peer = peer;
   const abbruch = setTimeout(() => { if (!netz.aktiv && netz.peer === peer) { peer.destroy(); netz.peer = null; onStatus('❌ Keine Antwort – stimmt der Code?'); } }, 12000);
