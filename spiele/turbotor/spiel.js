@@ -16,11 +16,11 @@ const TOR_B = 12, TOR_H = 11, TOR_T = 11;        // halbe Torbreite, Torhöhe, T
 const G = 25;                                  // Schwerkraft
 const RAMPE = 8.5, RAMPE_OBEN = 6, TOR_RAMPE = 2; // Rundungen am Rand (zum Hochfahren!)
 // ---------------- Ball ----------------
-const BALL_R = 1.7, BALL_MAX = 62, BALL_PRALL = 0.62;
+const BALL_R = 1.7, BALL_MAX = 74, BALL_PRALL = 0.62;
 // ---------------- Autos ----------------
 const AUTO_H = { x: 1.05, y: 0.55, z: 2.1 };   // halbe Größe der Auto-Kiste
-const MAX_V = 23, BOOST_V = 46, SUPER_V = 40, ACC = 20, BOOST_ACC = 30, BREMS = 45, ROLL_BREMS = 5, RUECK_V = 13;
-const SPRUNG = 9.5, DOPPEL = 8, SALTO = 12, SALTO_ZEIT = 0.6, BOOST_VERBRAUCH = 33;
+const MAX_V = 28, BOOST_V = 55, SUPER_V = 48, ACC = 25, BOOST_ACC = 36, BREMS = 52, ROLL_BREMS = 5, RUECK_V = 15;
+const SPRUNG = 10, DOPPEL = 8.5, SALTO = 14, SALTO_ZEIT = 0.6, BOOST_VERBRAUCH = 33;
 const TEAMFARBE = { blau: 0x2f8fff, orange: 0xff8a1f };
 const TEAMCSS = { blau: '#2f8fff', orange: '#ff8a1f' };
 const TEAMNAME = { blau: 'Blau', orange: 'Orange' };
@@ -33,7 +33,7 @@ const SKILL = [
 
 // ---------------- Online ----------------
 const PEERJS_URL = 'https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js';
-const VORSILBE = 'turbotor-raum-', MAX_SPIELER = 10, SPIEL_VERSION = 4;
+const VORSILBE = 'turbotor-raum-', MAX_SPIELER = 10, SPIEL_VERSION = 5;
 const netz = {
   aktiv: false, host: false, gast: false, peer: null, conn: null, code: '', name: '', gaeste: new Map(), laeuft: false,
   evt: [], sendT: 0, snapT: 0, seq: 0, sendZeiten: new Map(), verlauf: [], rtt: 0.1, sprungKante: false, sprungAlt: false,
