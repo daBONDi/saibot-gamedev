@@ -15,7 +15,7 @@ const mischen = arr => [...arr].sort(() => Math.random() - 0.5);
 // 🌐 ONLINE (v4): Der Gastgeber rechnet das ganze Spiel. Gäste schicken nur ihre Tasten
 // und bekommen 15-mal pro Sekunde ein "Bild" vom Spiel zurück (Positionen, Lebenspunkte, Effekte, Töne).
 const netz = { aktiv: false, host: false, gast: false, peer: null, conn: null, code: '', name: '', gaeste: new Map(), evt: [], laeuft: false,
-  einst: { modus: 'zusammen', karte: 'zufall', schw: 1 }, spieler: [], seq: 0, verlauf: [], kanten: {}, sendeT: 0, snapT: 0, statT: 0, letzterSnap: 0 };
+  einst: { modus: 'zusammen', karte: 'zufall', schw: 1, spielmodus: 'punkt' }, spieler: [], seq: 0, verlauf: [], kanten: {}, sendeT: 0, snapT: 0, statT: 0, letzterSnap: 0 };
 let fxStumm = 0;
 const rd = v => Math.round(v * 100) / 100;
 const v3 = p => [rd(p.x), rd(p.y), rd(p.z)];
@@ -336,7 +336,7 @@ function ladeKarte(i) {
 const spiel = {
   zustand: 'titel', helden: [], projektile: [], zonen: [], effekte: [], zeit: 0,
   punkt: { x: 0, z: 0, r: 5.8, besitzer: null, einnahme: { blau: 0, rot: 0 }, prozent: { blau: 0, rot: 0 }, offenT: 15 },
-  schwierigkeit: 1, pause: false, karteIndex: 0,
+  schwierigkeit: 1, pause: false, karteIndex: 0, modus: 'punkt', m: null,
 };
 let ich = null;
 let naechsteId = 1;
@@ -602,6 +602,7 @@ function ausschalten(z, q) {
   z.schnaufen = 0; z.walze = 0; z.blubbern = 0; z.lichtstrahl = 0; z.nesselZiel = null;
   if (z.schild) z.schild.aktiv = false;
   if (q && q !== z) { q.statistik.elims++; if (q.held === 'kai') q.cd.shift = 0; }
+  modusTod(z);
   killfeed(q, z);
   if (q && q !== z) pers(q, 'kill', z.name);
   pers(z, 'tod', q ? q.id : 0);
@@ -1572,7 +1573,8 @@ function navZiel(a) {
     if (!B.platz || B.platzArt !== 'warten') { B.platz = zufallsFeld(p => Math.abs(p.x - (P.x + seite * 14)) < 6); B.platzArt = 'warten'; }
     return B.platz;
   }
-  if (a.held === 'nox') {
+  if (spiel.modus !== 'punkt') { const w = modusBotZiel(a, true); if (w) return w; }
+  if (a.held === 'nox' && spiel.modus !== 'teamkampf') {
     if (!B.platz || B.platzArt !== 'sniper') { B.platz = zufallsFeld(p => (p.x - P.x) * seite > 12 && (p.x - P.x) * seite < 26); B.platzArt = 'sniper'; }
     return B.platz;
   }
@@ -1580,6 +1582,7 @@ function navZiel(a) {
     const freund = verbuendete.filter(h => !istHeiler(h)).sort((x, y) => x.pos.distanceTo(P) - y.pos.distanceTo(P))[0];
     if (freund) return { x: freund.pos.x + seite * 3, z: freund.pos.z + rnd(-1, 1) };
   }
+  if (spiel.modus !== 'punkt') { const w = modusBotZiel(a, false); if (w) return w; }
   if (!B.platz || B.platzArt !== 'punkt' || Math.hypot(a.pos.x - B.platz.x, a.pos.z - B.platz.z) < 1.2) {
     B.platz = zufallsFeld(p => Math.hypot(p.x - P.x, p.z - P.z) < P.r - 0.5); B.platzArt = 'punkt';
   }
@@ -1828,6 +1831,287 @@ function spielerSteuerung() {
 }
 
 // =====================================================================
+//  🎮 SPIELMODI (v6): Punkt erobern, Teamkampf, Robo-Schieben, Flaggenjagd
+// =====================================================================
+const MODI = {
+  punkt: { name: 'Punkt erobern', symbol: '🎯', ziel: 'Erobert den Punkt!', warten: 15 },
+  teamkampf: { name: 'Teamkampf', symbol: '⚔️', ziel: 'Als Erstes 25 Ausschaltungen!', warten: 8, zeit: 420 },
+  schieben: { name: 'Robo-Schieben', symbol: '🤖', ziel: 'Schiebt den Roboter zur gegnerischen Basis!', warten: 12, zeit: 360 },
+  flagge: { name: 'Flaggenjagd', symbol: '🚩', ziel: 'Klaut die Flagge der Gegner! 3 Punkte gewinnen.', warten: 10, zeit: 420 },
+};
+const TK_ZIEL = 25, FLAGGEN_ZIEL = 3, SCHIEBE_TEMPO = 1.25;
+const anderesTeam = t => t === 'blau' ? 'rot' : 'blau';
+let modusObj = null;   // 3D-Sachen des Modus (Roboter, Flaggen, Weg)
+
+// Weg durch die Karte: von der blauen Basis über die Mitte zur roten Basis (nur flacher Boden)
+function bodenWeg() {
+  const frei0 = (cx, cz) => { const c = zelle(cx, cz); return c !== '#' && c !== 'b' && c !== 'h' && c !== 'B' && c !== 'R' && zellHoehe(cx, cz) === 0; };
+  let start = zelleVon(MITTE);
+  if (!frei0(...start)) {
+    let best = null, bd = Infinity;
+    for (let cz = 0; cz < TIEFE; cz++) for (let cx = 0; cx < BREITE; cx++) if (frei0(cx, cz)) { const d = (cx - start[0]) ** 2 + (cz - start[1]) ** 2; if (d < bd) { bd = d; best = [cx, cz]; } }
+    start = best;
+  }
+  const key = (x, z) => z * BREITE + x, von = new Map([[key(...start), -1]]), schlange = [start];
+  while (schlange.length) {
+    const [x, z] = schlange.shift();
+    for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const nx = x + dx, nz = z + dz, k = key(nx, nz);
+      if (!von.has(k) && frei0(nx, nz)) { von.set(k, key(x, z)); schlange.push([nx, nz]); }
+    }
+  }
+  const ende = team => {
+    const sp = SPAWNS[team], mx = sp.reduce((s, c) => s + c[0], 0) / sp.length, mz = sp.reduce((s, c) => s + c[1], 0) / sp.length;
+    let best = null, bd = Infinity;
+    for (const k of von.keys()) { const x = k % BREITE, z = Math.floor(k / BREITE), d = (x - mx) ** 2 + (z - mz) ** 2; if (d < bd) { bd = d; best = k; } }
+    const weg = []; let k = best;
+    while (k !== -1) { weg.push(zellMitte(k % BREITE, Math.floor(k / BREITE))); k = von.get(k); }
+    return weg;   // von der Basis zur Mitte
+  };
+  const blau = ende('blau'), rot = ende('rot').reverse();
+  const pfad = [...blau, ...rot.slice(1)];
+  const laengen = [0];
+  for (let i = 1; i < pfad.length; i++) laengen.push(laengen[i - 1] + Math.hypot(pfad[i].x - pfad[i - 1].x, pfad[i].z - pfad[i - 1].z));
+  return { pfad, laengen, L: laengen[laengen.length - 1], mitteS: laengen[blau.length - 1] };
+}
+function wegPunkt(W, s) {
+  s = clamp(s, 0, W.L);
+  let i = 1; while (i < W.laengen.length - 1 && W.laengen[i] < s) i++;
+  const a = W.pfad[i - 1], b = W.pfad[i], seg = W.laengen[i] - W.laengen[i - 1] || 1, k = (s - W.laengen[i - 1]) / seg;
+  return { x: a.x + (b.x - a.x) * k, z: a.z + (b.z - a.z) * k, winkel: Math.atan2(-(b.x - a.x), -(b.z - a.z)) };
+}
+
+function modusStarten(modus) {
+  spiel.modus = MODI[modus] ? modus : 'punkt';
+  const M = MODI[spiel.modus];
+  spiel.punkt.offenT = M.warten;
+  if (modusObj) scene.remove(modusObj);
+  modusObj = new THREE.Group(); scene.add(modusObj);
+  punktObj.g.visible = spiel.modus === 'punkt';
+  const m = spiel.m = { zeit: M.zeit || 0 };
+  if (spiel.modus === 'teamkampf') m.kills = { blau: 0, rot: 0 };
+  if (spiel.modus === 'schieben' || spiel.modus === 'flagge') {
+    m.weg = bodenWeg();
+    // Wegmarkierung auf dem Boden
+    const W = m.weg;
+    for (let s0 = 0; s0 <= W.L; s0 += 2.5) {
+      const p = wegPunkt(W, s0), f = s0 < W.mitteS ? TEAMFARBE.blau : TEAMFARBE.rot;
+      const d = new THREE.Mesh(new THREE.CircleGeometry(spiel.modus === 'schieben' ? 0.28 : 0.15, 10), new THREE.MeshBasicMaterial({ color: f, transparent: true, opacity: 0.55, depthWrite: false }));
+      d.rotation.x = -Math.PI / 2; d.position.set(p.x, 0.04, p.z); modusObj.add(d);
+    }
+  }
+  if (spiel.modus === 'schieben') {
+    m.s = m.weg.mitteS; m.richtung = 0;
+    m.robo = baueSchiebeRobo(); modusObj.add(m.robo.g);
+    for (const [team, s0] of [['blau', 0], ['rot', m.weg.L]]) {   // Ziel-Ringe
+      const p = wegPunkt(m.weg, s0), r = new THREE.Mesh(new THREE.RingGeometry(2.4, 3, 40), new THREE.MeshBasicMaterial({ color: TEAMFARBE[team], side: THREE.DoubleSide, transparent: true, opacity: 0.8 }));
+      r.rotation.x = -Math.PI / 2; r.position.set(p.x, 0.05, p.z); modusObj.add(r);
+    }
+  }
+  if (spiel.modus === 'flagge') {
+    m.punkte = { blau: 0, rot: 0 };
+    m.flaggen = {};
+    for (const [team, s0] of [['blau', 10], ['rot', m.weg.L - 10]]) {
+      const b = wegPunkt(m.weg, s0);
+      const F = { team, basis: new THREE.Vector3(b.x, 0, b.z), pos: new THREE.Vector3(b.x, 0, b.z), traeger: null, zuhause: true, liegtT: 0 };
+      F.mesh = baueFlagge(TEAMFARBE[team]); modusObj.add(F.mesh.g);
+      const ring = new THREE.Mesh(new THREE.RingGeometry(2.2, 2.6, 40), new THREE.MeshBasicMaterial({ color: TEAMFARBE[team], side: THREE.DoubleSide, transparent: true, opacity: 0.8 }));
+      ring.rotation.x = -Math.PI / 2; ring.position.set(b.x, 0.05, b.z); modusObj.add(ring);
+      m.flaggen[team] = F;
+    }
+  }
+}
+function baueSchiebeRobo() {
+  const g = new THREE.Group(), drin = new THREE.Group(); g.add(drin);
+  const weiss = toon(0xe8ecf2), grau = toon(0x5a6070), dunkel = toon(0x2b2f3a);
+  const k = new THREE.Mesh(new THREE.BoxGeometry(2, 1.1, 2.6), weiss); k.position.y = 0.95; k.castShadow = true; drin.add(k);
+  const streifen = new THREE.Mesh(new THREE.BoxGeometry(2.05, 0.18, 2.65), toon(0xffb13b)); streifen.position.y = 0.75; drin.add(streifen);
+  for (const x of [-1.05, 1.05]) for (const z of [-0.85, 0.85]) { const r = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.3, 16), dunkel); r.rotation.z = Math.PI / 2; r.position.set(x, 0.42, z); drin.add(r); }
+  const kopf = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.9, 1), weiss); kopf.position.set(0, 1.95, -0.6); kopf.castShadow = true; drin.add(kopf);
+  const schirm = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 0.7), new THREE.MeshBasicMaterial({ color: 0x1a2030 })); schirm.position.set(0, 1.95, -1.11); schirm.rotation.y = Math.PI; drin.add(schirm);
+  const augen = [];
+  for (const x of [-0.25, 0.25]) { const a = new THREE.Mesh(new THREE.CircleGeometry(0.13, 14), new THREE.MeshBasicMaterial({ color: 0xffffff })); a.position.set(x, 2.0, -1.12); a.rotation.y = Math.PI; drin.add(a); augen.push(a); }
+  const mund = new THREE.Mesh(new THREE.RingGeometry(0.1, 0.15, 14, 1, Math.PI, Math.PI), new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide })); mund.position.set(0, 1.8, -1.12); drin.add(mund);
+  const antenne = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.6, 6), grau); antenne.position.set(0, 2.7, -0.6); drin.add(antenne);
+  const lampe = new THREE.Mesh(new THREE.SphereGeometry(0.16, 12, 10), new THREE.MeshBasicMaterial({ color: 0xffffff })); lampe.position.set(0, 3.05, -0.6); drin.add(lampe);
+  const kreis = new THREE.Mesh(new THREE.RingGeometry(4.7, 5, 48), new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide, transparent: true, opacity: 0.5, depthWrite: false })); kreis.rotation.x = -Math.PI / 2; kreis.position.y = 0.06; g.add(kreis);
+  return { g, drin, augen, lampe, kreis };
+}
+function baueFlagge(farbe) {
+  const g = new THREE.Group();
+  const stange = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 2.6, 8), toon(0xd9d9e0)); stange.position.y = 1.3; g.add(stange);
+  const tuch = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 0.7, 8, 1), new THREE.MeshBasicMaterial({ color: farbe, side: THREE.DoubleSide })); tuch.position.set(0.55, 2.2, 0); g.add(tuch);
+  const knauf = new THREE.Mesh(new THREE.SphereGeometry(0.1, 10, 8), toon(0xffd23f)); knauf.position.y = 2.65; g.add(knauf);
+  const glanz = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.5, 6, 16, 1, true), new THREE.MeshBasicMaterial({ color: farbe, transparent: true, opacity: 0.12, depthWrite: false, side: THREE.DoubleSide })); glanz.position.y = 3; g.add(glanz);
+  return { g, tuch, glanz };
+}
+// Nachricht für alle – aber jeder sieht sie aus Sicht seines Teams
+function teamMeldung(team, wir, die, farbe) {
+  fx('tm', team, wir, die, farbe);
+  if (ich) meldung(team === ich.team ? wir : die, farbe || TEAMCSS[team]);
+  SFX.punkt();
+}
+function modusTod(z) {   // wird beim Ausschalten aufgerufen (nur Gastgeber)
+  if (spiel.modus === 'teamkampf' && spiel.m.kills) {
+    spiel.m.kills[anderesTeam(z.team)]++;
+  }
+}
+function modusUpdate(dt) {
+  const P = spiel.punkt;
+  if (spiel.modus === 'punkt') { punktUpdate(dt); return; }
+  if (P.offenT > 0) {
+    const vorher = Math.ceil(P.offenT);
+    P.offenT -= dt;
+    if (P.offenT <= 0) allenMelden('LOS GEHT\'S!', '#ffb13b', true);
+    else if (Math.ceil(P.offenT) !== vorher && P.offenT < 5.5) allenMelden(String(Math.ceil(P.offenT)), '#fff', false);
+    return;
+  }
+  const m = spiel.m;
+  m.zeit -= dt;
+  if (spiel.modus === 'teamkampf') for (const t of ['blau', 'rot']) if (m.kills[t] >= TK_ZIEL && spiel.zustand === 'spiel') spielEnde(t);
+  if (spiel.modus === 'schieben') schiebenUpdate(dt);
+  if (spiel.modus === 'flagge') flaggenUpdate(dt);
+  if (spiel.zustand === 'spiel' && m.zeit <= 0) {
+    // Zeit um: wer vorne liegt, gewinnt
+    let sieger = null;
+    if (spiel.modus === 'teamkampf') sieger = m.kills.blau > m.kills.rot ? 'blau' : m.kills.rot > m.kills.blau ? 'rot' : null;
+    if (spiel.modus === 'schieben') sieger = m.s > m.weg.mitteS + 0.5 ? 'blau' : m.s < m.weg.mitteS - 0.5 ? 'rot' : null;
+    if (spiel.modus === 'flagge') sieger = m.punkte.blau > m.punkte.rot ? 'blau' : m.punkte.rot > m.punkte.blau ? 'rot' : null;
+    spielEnde(sieger);
+  }
+}
+function schiebenUpdate(dt) {
+  const m = spiel.m, rp = wegPunkt(m.weg, m.s), n = { blau: 0, rot: 0 };
+  for (const h of spiel.helden) if (h.lebt && Math.hypot(h.pos.x - rp.x, h.pos.z - rp.z) < 5 && h.pos.y < 3) n[h.team]++;
+  const vorher = m.richtung;
+  m.richtung = n.blau > 0 && n.rot === 0 ? 1 : n.rot > 0 && n.blau === 0 ? -1 : 0;
+  m.umkaempft = n.blau > 0 && n.rot > 0;
+  if (m.richtung) {
+    const k = Math.min(3, n[m.richtung > 0 ? 'blau' : 'rot']);
+    m.s = clamp(m.s + m.richtung * SCHIEBE_TEMPO * (1 + 0.15 * (k - 1)) * dt, 0, m.weg.L);
+  }
+  if (m.richtung && m.richtung !== vorher) { const t = m.richtung > 0 ? 'blau' : 'rot'; teamMeldung(t, '🤖 WIR SCHIEBEN!', '🤖 DIE GEGNER SCHIEBEN!'); }
+  if (m.s >= m.weg.L - 0.01) spielEnde('blau');
+  else if (m.s <= 0.01) spielEnde('rot');
+}
+function flaggenUpdate(dt) {
+  const m = spiel.m;
+  for (const team of ['blau', 'rot']) {
+    const F = m.flaggen[team], gegner = anderesTeam(team);
+    if (F.traeger) {
+      const t = F.traeger;
+      if (!t.lebt || !spiel.helden.includes(t)) { F.traeger = null; F.liegtT = 12; F.pos.y = bodenUnterPunkt(F.pos); teamMeldung(team, '🚩 Unsere Flagge liegt am Boden – schnell zurückholen!', '🚩 Die gegnerische Flagge wurde fallen gelassen!', '#fff'); continue; }
+      F.pos.copy(t.pos); t.unsichtbar = Math.min(t.unsichtbar, 0);
+      const meine = m.flaggen[gegner];
+      if (meine.zuhause && Math.hypot(t.pos.x - meine.basis.x, t.pos.z - meine.basis.z) < 2.6 && Math.abs(t.pos.y - meine.basis.y) < 2.5) {
+        m.punkte[gegner]++; F.traeger = null; F.zuhause = true; F.pos.copy(F.basis);
+        t.statistik.elims += 0; t.ult = Math.min(t.def.ultKosten, t.ult + 300);
+        teamMeldung(gegner, `🚩 PUNKT FÜR UNS! (${m.punkte[gegner]}/${FLAGGEN_ZIEL})`, `🚩 Die Gegner haben gepunktet! (${m.punkte[gegner]}/${FLAGGEN_ZIEL})`);
+        if (m.punkte[gegner] >= FLAGGEN_ZIEL) { spielEnde(gegner); return; }
+      }
+      continue;
+    }
+    if (!F.zuhause) { F.liegtT -= dt; if (F.liegtT <= 0) { F.zuhause = true; F.pos.copy(F.basis); teamMeldung(team, '🚩 Unsere Flagge ist wieder zu Hause.', '🚩 Die gegnerische Flagge ist zurück.', '#fff'); continue; } }
+    for (const h of spiel.helden) {
+      if (!h.lebt || Math.hypot(h.pos.x - F.pos.x, h.pos.z - F.pos.z) > 1.6 || Math.abs(h.pos.y - F.pos.y) > 2.2) continue;
+      if (h.team === gegner) { F.traeger = h; F.zuhause = false; teamMeldung(team, `🚩 ${h.name} hat UNSERE FLAGGE geklaut!`, `🚩 ${h.name} hat die Flagge! Beschützt ihn!`); break; }
+      if (!F.zuhause) { F.zuhause = true; F.pos.copy(F.basis); teamMeldung(team, `🚩 ${h.name} hat unsere Flagge zurückgebracht!`, '🚩 Die Gegner haben ihre Flagge zurückgeholt.', '#fff'); break; }
+    }
+  }
+}
+// Sieht hübsch aus – läuft bei allen (auch Gästen)
+function modusOptik(dt) {
+  const m = spiel.m; if (!m || !modusObj) return;
+  if (spiel.modus === 'schieben' && m.robo) {
+    const p = wegPunkt(m.weg, m.s), R = m.robo;
+    R.g.position.set(p.x, 0, p.z);
+    let dw = (m.richtung < 0 ? p.winkel + Math.PI : p.winkel) - R.drin.rotation.y; dw = Math.atan2(Math.sin(dw), Math.cos(dw));
+    R.drin.rotation.y += dw * Math.min(1, dt * 3);
+    const f = m.richtung > 0 ? TEAMFARBE.blau : m.richtung < 0 ? TEAMFARBE.rot : m.umkaempft ? 0xffb13b : 0xffffff;
+    R.lampe.material.color.setHex(f); R.kreis.material.color.setHex(f);
+    R.drin.position.y = m.richtung ? Math.abs(Math.sin(spiel.zeit * 8)) * 0.06 : 0;
+    const blinzeln = Math.sin(spiel.zeit * 1.3) > 0.97 ? 0.1 : 1;
+    for (const a of R.augen) a.scale.y = blinzeln;
+  }
+  if (spiel.modus === 'flagge' && m.flaggen) for (const team of ['blau', 'rot']) {
+    const F = m.flaggen[team], M = F.mesh;
+    const t = F.traeger;
+    if (t) M.g.position.set(t.pos.x, t.pos.y + t.def.hoehe * gr(t) * 0.55, t.pos.z); else M.g.position.copy(F.pos);
+    M.g.rotation.y = t ? t.yaw + Math.PI / 2 : M.g.rotation.y + dt * 0.6;
+    M.glanz.visible = !t;
+    const pos = M.tuch.geometry.attributes.position;
+    for (let i = 0; i < pos.count; i++) { const x = pos.getX(i) + 0.55; pos.setZ(i, Math.sin(spiel.zeit * 6 + x * 5) * 0.08 * x); }
+    pos.needsUpdate = true;
+  }
+}
+// Wohin sollen Bots in den anderen Modi?
+function modusBotZiel(a, wichtig) {
+  const m = spiel.m, B = a.bot;
+  if (!B.versatz) B.versatz = { x: rnd(-3, 3), z: rnd(-3, 3) };
+  if (spiel.modus === 'flagge' && m.flaggen) {
+    const gegnerF = m.flaggen[anderesTeam(a.team)], meineF = m.flaggen[a.team];
+    if (gegnerF.traeger === a) return { x: meineF.basis.x, z: meineF.basis.z };
+    if (wichtig) return (!meineF.zuhause && a.id % 3 === 0) ? { x: meineF.pos.x, z: meineF.pos.z } : null;
+    if (!meineF.zuhause && a.id % 2 === 0) return { x: meineF.pos.x, z: meineF.pos.z };
+    if (gegnerF.traeger) return { x: gegnerF.traeger.pos.x + B.versatz.x, z: gegnerF.traeger.pos.z + B.versatz.z };
+    if (a.id % 4 === 1) return { x: meineF.basis.x + B.versatz.x, z: meineF.basis.z + B.versatz.z };   // Verteidiger
+    return { x: gegnerF.pos.x, z: gegnerF.pos.z };
+  }
+  if (wichtig) return null;
+  if (spiel.modus === 'schieben' && m.weg) { const p = wegPunkt(m.weg, m.s); return { x: p.x + B.versatz.x, z: p.z + B.versatz.z }; }
+  if (spiel.modus === 'teamkampf') {
+    const f = feinde(a).sort((x, y) => x.pos.distanceTo(a.pos) - y.pos.distanceTo(a.pos))[0];
+    return f ? { x: f.pos.x + B.versatz.x * 0.5, z: f.pos.z + B.versatz.z * 0.5 } : { x: MITTE.x, z: MITTE.z };
+  }
+  return null;
+}
+// Für die Gäste: Modus-Zustand in einem kleinen Paket
+function modusPaket() {
+  const m = spiel.m; if (!m) return null;
+  if (spiel.modus === 'teamkampf') return [rd(m.zeit), m.kills.blau, m.kills.rot];
+  if (spiel.modus === 'schieben') return [rd(m.zeit), rd(m.s), m.richtung, m.umkaempft ? 1 : 0];
+  if (spiel.modus === 'flagge') return [rd(m.zeit), m.punkte.blau, m.punkte.rot, ...['blau', 'rot'].flatMap(t => { const F = m.flaggen[t]; return [...v3(F.pos), F.traeger ? F.traeger.id : 0, F.zuhause ? 1 : 0]; })];
+  return null;
+}
+function modusPaketAnwenden(d) {
+  const m = spiel.m; if (!m || !d) return;
+  m.zeit = d[0];
+  if (spiel.modus === 'teamkampf') m.kills = { blau: d[1], rot: d[2] };
+  if (spiel.modus === 'schieben') { m.s = d[1]; m.richtung = d[2]; m.umkaempft = !!d[3]; }
+  if (spiel.modus === 'flagge') {
+    m.punkte = { blau: d[1], rot: d[2] };
+    ['blau', 'rot'].forEach((t, i) => { const o = 3 + i * 5, F = m.flaggen[t]; F.pos.set(d[o], d[o + 1], d[o + 2]); F.traeger = d[o + 3] ? heldNr(d[o + 3]) : null; F.zuhause = !!d[o + 4]; });
+  }
+}
+const uhr = t => { t = Math.max(0, Math.ceil(t)); return Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0'); };
+// Anzeige oben für die neuen Modi
+function modusHud() {
+  const m = spiel.m, P = spiel.punkt;
+  const warten = P.offenT > 0 ? `Los geht's in ${Math.ceil(P.offenT)} s` : '';
+  if (spiel.modus === 'teamkampf') {
+    $('pBlau').textContent = m.kills.blau; $('pRot').textContent = m.kills.rot;
+    $('punktText').textContent = '⚔️'; $('punktkreis').style.borderColor = '#fff'; $('punktkreis').style.background = 'rgba(0,0,0,.4)';
+    $('einnahmeFuell').style.width = '0%';
+    $('punktInfo').textContent = warten || `Ziel: ${TK_ZIEL} · ⏱ ${uhr(m.zeit)}`;
+  } else if (spiel.modus === 'schieben') {
+    const W = m.weg, blauW = Math.max(0, (m.s - W.mitteS) / (W.L - W.mitteS)), rotW = Math.max(0, (W.mitteS - m.s) / W.mitteS);
+    $('pBlau').textContent = Math.floor(blauW * 100) + '%'; $('pRot').textContent = Math.floor(rotW * 100) + '%';
+    $('punktText').textContent = '🤖';
+    const f = m.richtung > 0 ? TEAMCSS.blau : m.richtung < 0 ? TEAMCSS.rot : '#fff';
+    $('punktkreis').style.borderColor = f; $('punktkreis').style.background = m.richtung ? f + '88' : 'rgba(0,0,0,.4)';
+    $('einnahmeFuell').style.width = (m.s / W.L * 100) + '%'; $('einnahmeFuell').style.background = TEAMCSS.blau;
+    $('punktInfo').textContent = warten || (m.umkaempft ? 'UMKÄMPFT!' : m.richtung ? (((m.richtung > 0) === (ich.team === 'blau')) ? 'Wir schieben!' : 'Die Gegner schieben!') : 'Geh zum Roboter!') + ` · ⏱ ${uhr(m.zeit)}`;
+  } else if (spiel.modus === 'flagge') {
+    $('pBlau').textContent = m.punkte.blau + ' 🚩'; $('pRot').textContent = m.punkte.rot + ' 🚩';
+    $('punktText').textContent = '🚩'; $('punktkreis').style.borderColor = '#fff'; $('punktkreis').style.background = 'rgba(0,0,0,.4)';
+    $('einnahmeFuell').style.width = '0%';
+    const meine = m.flaggen[ich.team], ihre = m.flaggen[anderesTeam(ich.team)];
+    let info = ihre.traeger === ich ? '🏃 Du hast die Flagge! Bring sie zu deiner Basis!' : !meine.zuhause ? '⚠️ Unsere Flagge ist weg!' : ihre.traeger ? 'Beschützt euren Flaggenträger!' : 'Hol die gegnerische Flagge!';
+    $('punktInfo').textContent = warten || `${info} · ⏱ ${uhr(m.zeit)}`;
+  }
+}
+
+// =====================================================================
 //  KONTROLLPUNKT
 // =====================================================================
 function punktUpdate(dt) {
@@ -1932,6 +2216,7 @@ function hudUpdate(dt) {
   if (ich.held === 'kai' && ich.klingen > 0) mun = `<small style="color:#ff7a90">⚔️ ${Math.ceil(ich.klingen)} s</small>`;
   $('munition').innerHTML = mun;
   const P = spiel.punkt;
+  if (spiel.modus !== 'punkt' && spiel.m) modusHud(); else {
   $('pBlau').textContent = Math.floor(P.prozent.blau) + '%';
   $('pRot').textContent = Math.floor(P.prozent.rot) + '%';
   const pk = $('punktkreis');
@@ -1942,6 +2227,7 @@ function hudUpdate(dt) {
   $('einnahmeFuell').style.width = (ein * 100) + '%';
   $('einnahmeFuell').style.background = P.einnahme.blau >= P.einnahme.rot ? TEAMCSS.blau : TEAMCSS.rot;
   $('punktInfo').textContent = P.offenT > 0 ? `Punkt öffnet in ${Math.ceil(P.offenT)} s` : P.umkaempft ? 'UMKÄMPFT!' : ein > 0 ? 'Wird eingenommen …' : '';
+  }
   if (meldungT > 0) { meldungT -= dt; if (meldungT <= 0) $('meldung').style.opacity = 0; }
   if (elimT > 0) { elimT -= dt; if (elimT <= 0) $('elimMeldung').textContent = ''; }
   if (trefferT > 0) { trefferT -= dt; if (trefferT <= 0) $('treffer').style.opacity = 0; }
@@ -1960,7 +2246,7 @@ function hudUpdate(dt) {
   if (tasten.Tab) {
     tab.classList.remove('versteckt');
     const zeile = h => `<tr class="${h.team}${h === ich ? ' ich' : ''}"><td>${h.def.symbol}</td><td>${h.name}</td><td>${h.statistik.elims}</td><td>${h.statistik.tode}</td><td>${Math.round(h.statistik.schaden)}</td><td>${Math.round(h.statistik.heilung)}</td></tr>`;
-    tab.innerHTML = `<div style="text-align:center;margin-bottom:6px">${KARTE.symbol} ${KARTE.name}</div><table><tr><th></th><th>Name</th><th>Elims</th><th>Tode</th><th>Schaden</th><th>Heilung</th></tr>`
+    tab.innerHTML = `<div style="text-align:center;margin-bottom:6px">${MODI[spiel.modus].symbol} ${MODI[spiel.modus].name} · ${KARTE.symbol} ${KARTE.name}</div><table><tr><th></th><th>Name</th><th>Elims</th><th>Tode</th><th>Schaden</th><th>Heilung</th></tr>`
       + spiel.helden.filter(h => h.team === 'blau').map(zeile).join('') + '<tr><td colspan=6>&nbsp;</td></tr>'
       + spiel.helden.filter(h => h.team === 'rot').map(zeile).join('') + '</table>';
   } else tab.classList.add('versteckt');
@@ -2060,7 +2346,7 @@ function spawnen(a) {
 function aufstellung() {
   return [wahl(ROLLEN.Tank), ...mischen(ROLLEN.Schaden).slice(0, 2), ...mischen(ROLLEN['Unterstützung']).slice(0, 2)];
 }
-function spielVorbereiten(karteIndex) {
+function spielVorbereiten(karteIndex, modus = 'punkt') {
   for (const h of spiel.helden) entferneModell(h);
   for (const p of spiel.projektile) scene.remove(p.mesh);
   for (const z of spiel.zonen) scene.remove(z.mesh);
@@ -2074,10 +2360,11 @@ function spielVorbereiten(karteIndex) {
   ladeKarte(spiel.karteIndex);
   Object.assign(spiel, { helden: [], projektile: [], zonen: [], effekte: [], zeit: 0, pause: false });
   spiel.punkt = { x: MITTE.x, z: MITTE.z, r: 5.8, besitzer: null, einnahme: { blau: 0, rot: 0 }, prozent: { blau: 0, rot: 0 }, offenT: 15, umkaempft: false };
+  modusStarten(modus);
 }
 function neuesSpiel(heldId) {
   const wahlK = $('karteWahl') ? $('karteWahl').value : 'zufall';
-  spielVorbereiten(wahlK === 'zufall' ? Math.floor(Math.random() * KARTEN.length) : +wahlK);
+  spielVorbereiten(wahlK === 'zufall' ? Math.floor(Math.random() * KARTEN.length) : +wahlK, $('modusWahl') ? $('modusWahl').value : 'punkt');
   const namen = mischen(BOT_NAMEN);
   ich = null;
   ich = neuerHeld(heldId, 'blau', true, 'Du');
@@ -2093,7 +2380,7 @@ function neuesSpiel(heldId) {
   $('killfeed').innerHTML = '';
   spiel.zustand = 'spiel';
   $('hud').classList.remove('versteckt');
-  meldung(`${KARTE.symbol} ${KARTE.name} – Erobert den Punkt!`, '#ffb13b');
+  meldung(`${MODI[spiel.modus].symbol} ${MODI[spiel.modus].ziel}`, '#ffb13b');
 }
 function spielEnde(sieger) {
   if (netz.host) hostSpielEnde(sieger);
@@ -2101,12 +2388,12 @@ function spielEnde(sieger) {
   $('nochmal').textContent = netz.aktiv ? 'ZUR LOBBY' : 'NOCHMAL';
   if (document.exitPointerLock && gesperrt()) document.exitPointerLock();
   const gewonnen = sieger === ich.team;
-  $('endeText').textContent = gewonnen ? '🏆 SIEG! 🏆' : '💥 NIEDERLAGE';
-  $('endeText').style.color = gewonnen ? '#ffb13b' : '#ff7a6a';
+  $('endeText').textContent = !sieger ? '🤝 UNENTSCHIEDEN' : gewonnen ? '🏆 SIEG! 🏆' : '💥 NIEDERLAGE';
+  $('endeText').style.color = !sieger ? '#cfd8ff' : gewonnen ? '#ffb13b' : '#ff7a6a';
   const s = ich.statistik;
   const wert = h => h.statistik.elims * 100 + h.statistik.schaden + h.statistik.heilung;
   const bester = [...spiel.helden].sort((a, b) => wert(b) - wert(a))[0];
-  $('endeStats').innerHTML = `${KARTE.symbol} ${KARTE.name}<br>Du hast als <b>${ich.def.symbol} ${ich.def.name}</b> gespielt:<br>
+  $('endeStats').innerHTML = `${MODI[spiel.modus].symbol} ${MODI[spiel.modus].name} · ${KARTE.symbol} ${KARTE.name}<br>Du hast als <b>${ich.def.symbol} ${ich.def.name}</b> gespielt:<br>
     🎯 ${s.elims} Ausschaltungen · 💀 ${s.tode} Tode<br>💥 ${Math.round(s.schaden)} Schaden · 💚 ${Math.round(s.heilung)} Heilung<br><br>
     ⭐ Bester Spieler: <b style="color:${TEAMCSS[bester.team]}">${bester.name}</b> (${bester.def.symbol} ${bester.def.name})`;
   $('ende').classList.remove('versteckt');
@@ -2177,6 +2464,7 @@ function heldGewaehlt(id) {
   } else neuesSpiel(id);
   sperren();
 }
+$('modusWahl').innerHTML = Object.entries(MODI).map(([id, m]) => `<option value="${id}">${m.symbol} ${m.name}</option>`).join('');
 $('karteWahl').innerHTML = '<option value="zufall">🎲 Zufall</option>' + KARTEN.map((k, i) => `<option value="${i}">${k.symbol} ${k.name}</option>`).join('');
 $('spielen').onclick = () => { spiel.schwierigkeit = +$('schwierigkeit').value; $('titel').classList.add('versteckt'); zeigeHeldwahl(); };
 $('weiter').onclick = () => { $('pause').classList.add('versteckt'); spiel.pause = false; sperren(); };
@@ -2224,7 +2512,7 @@ function update(dt) {
     auseinander();
     projektileUpdate(dt);
     zonenUpdate(dt);
-    if (spiel.zustand === 'spiel') punktUpdate(dt);
+    if (spiel.zustand === 'spiel') modusUpdate(dt);
     if (netz.host && spiel.zustand === 'spiel') hostSenden(dt);
   }
   const P = spiel.punkt;
@@ -2235,6 +2523,7 @@ function update(dt) {
   punktObj.lichtsaeule.material.color.setHex(pf);
   punktObj.holo.rotation.y += dt * 1.5; punktObj.holo.position.y = 3.2 + Math.sin(spiel.zeit * 2) * 0.25;
   if (kartenObj) kartenObj.update(dt, spiel.zeit);
+  modusOptik(dt);
   effekteUpdate(dt);
   if (spiel.zustand === 'spiel' || spiel.zustand === 'ende') { modelleUpdate(dt); kameraUpdate(dt); hudUpdate(dt); }
   else {
@@ -2431,7 +2720,7 @@ function onlineStarten() {
   const liste = lobbyListe(), teams = teamsVerteilen(liste.length);
   spiel.schwierigkeit = netz.einst.schw;
   const k = netz.einst.karte === 'zufall' ? Math.floor(Math.random() * KARTEN.length) : +netz.einst.karte;
-  spielVorbereiten(k);
+  spielVorbereiten(k, netz.einst.spielmodus);
   const namen = mischen(BOT_NAMEN), startHeld = () => wahl(Object.keys(HELDEN));
   ich = null;
   ich = neuerHeld(startHeld(), teams[0], true, netz.name);
@@ -2451,7 +2740,7 @@ function onlineStarten() {
   baueFaehigkeitenAnzeige();
   netz.laeuft = true; netz.evt = []; netz.snapT = 0; netz.statT = 0;
   const h = spiel.helden.map(a => [a.id, a.held, a.team, a.name]);
-  for (const s of liste.slice(1)) senden(s.g.conn, { t: 'start', k, schw: spiel.schwierigkeit, h, du: s.g.held.id });
+  for (const s of liste.slice(1)) senden(s.g.conn, { t: 'start', k, mo: spiel.modus, schw: spiel.schwierigkeit, h, du: s.g.held.id });
   lobbySenden();
   onlineSpielBeginnt();
 }
@@ -2460,7 +2749,7 @@ function onlineSpielBeginnt() {
   $('killfeed').innerHTML = '';
   spiel.zustand = 'spiel';
   $('hud').classList.remove('versteckt');
-  meldung(`${KARTE.symbol} ${KARTE.name} – Erobert den Punkt!`, '#ffb13b');
+  meldung(`${MODI[spiel.modus].symbol} ${MODI[spiel.modus].ziel}`, '#ffb13b');
   spiel.pause = true;   // erst Helden wählen
   zeigeHeldwahl();
 }
@@ -2496,6 +2785,7 @@ function hostSenden(dt) {
     pf: spiel.projektile.filter(p => p.art === 'haft' && (p.klebt || p.liegt)).map(p => [p.id, ...v3(p.pos)]),
     pv: spiel.projektile.filter(p => p.art === 'qualle').map(p => [p.id, ...v3(p.pos), ...v3(p.vel)]),
     tu: spiel.zonen.filter(z => z.art === 'turm').map(z => [z.id, rd(z.kopf.rotation.y)]),
+    mo: modusPaket(),
   };
   if (netz.statT <= 0) { netz.statT = 1; basis.st = statZeilen(); }
   for (const g of netz.gaeste.values()) {
@@ -2557,7 +2847,7 @@ function gastEmpfangen(d) {
 }
 function gastStart(d) {
   if (!KARTEN[d.k] || !Array.isArray(d.h)) return;
-  spielVorbereiten(d.k);
+  spielVorbereiten(d.k, d.mo);
   spiel.schwierigkeit = d.schw;
   ich = null;
   for (const [id, held, team, name] of d.h) {
@@ -2608,6 +2898,7 @@ const EV = {
   kf: (q, z) => { const zz = heldNr(z); if (zz) killfeed(heldNr(q), zz); },
   m: (t, f, mitTon) => { meldung(t, f); if (mitTon) SFX.punkt(); },
   pk: t => punktMeldung(t),
+  tm: (t, wir, die, f) => teamMeldung(t, wir, die, f),
   pn: (id, art, p, v, g, r) => { const mesh = projektilMesh(art, r); mesh.position.set(p[0], p[1], p[2]); scene.add(mesh); spiel.projektile.push({ id, art, pos: V3(p), vel: V3(v), g, r, t: 0, mesh }); },
   pw: id => { const p = spiel.projektile.find(x => x.id === id); if (p) p.weg = true; },
   zn: (id, art, p, team) => neueZone(art, V3(p), { team }, id),
@@ -2646,6 +2937,7 @@ function bildAnwenden(d) {
   }
   if (d.me && ich) { const m = d.me; ich.ult = m[0]; ich.respawnT = m[1]; ich.eulenblick = m[2]; ich.cd.rmb = m[3]; ich.cd.shift = m[4]; ich.cd.e = m[5]; if (ich.schild) ich.schild.brechT = m[6]; }
   for (const [id, x, y, z] of d.pf || []) { const pr = spiel.projektile.find(q => q.id === id); if (pr) { pr.fest = true; pr.pos.set(x, y, z); } }
+  modusPaketAnwenden(d.mo);
   for (const [id, x, y, z, vx, vy, vz] of d.pv || []) { const pr = spiel.projektile.find(q => q.id === id); if (pr) { pr.pos.set(x, y, z); pr.vel.set(vx, vy, vz); } }
   for (const [id, w] of d.tu || []) { const z = spiel.zonen.find(q => q.id === id); if (z) z.kopfYaw = w; }
   statsAnwenden(d.st);
@@ -2730,13 +3022,15 @@ function lobbyZeigen() {
   $('lobSpieler').innerHTML = liste.map(([n, t]) => `<div class="lobSp ${t === 'rot' ? 'rot' : 'blau'}">${t === 'rot' ? '🔴' : '🔵'} ${esc(n)}</div>`).join('') || '<div class="lobSp">⏳ …</div>';
   const E = netz.einst;
   const karteName = E.karte === 'zufall' ? '🎲 Zufall' : KARTEN[+E.karte] ? KARTEN[+E.karte].symbol + ' ' + KARTEN[+E.karte].name : '?';
-  const modusName = E.modus === 'gegeneinander' ? '⚔️ Gegeneinander' : '🤝 Zusammen gegen Bots';
+  const modusName = (E.modus === 'gegeneinander' ? '⚔️ Gegeneinander' : '🤝 Zusammen gegen Bots') + ' · ' + (MODI[E.spielmodus] ? MODI[E.spielmodus].symbol + ' ' + MODI[E.spielmodus].name : '');
   const schwName = ['😊 Leicht', '😐 Mittel', '😈 Schwer'][E.schw] || '';
   if (netz.host) {
-    $('lobEinst').innerHTML = `Modus: <select id="lobModus"><option value="zusammen">🤝 Zusammen gegen Bots</option><option value="gegeneinander">⚔️ Gegeneinander</option></select>
+    $('lobEinst').innerHTML = `Spiel: <select id="lobSpielmodus">${Object.entries(MODI).map(([id, m]) => `<option value="${id}">${m.symbol} ${m.name}</option>`).join('')}</select><br><br>
+      Teams: <select id="lobModus"><option value="zusammen">🤝 Zusammen gegen Bots</option><option value="gegeneinander">⚔️ Gegeneinander</option></select>
       &nbsp; Karte: <select id="lobKarte"><option value="zufall">🎲 Zufall</option>${KARTEN.map((k, i) => `<option value="${i}">${k.symbol} ${k.name}</option>`).join('')}</select>
       &nbsp; Bots: <select id="lobSchw"><option value="0">😊 Leicht</option><option value="1">😐 Mittel</option><option value="2">😈 Schwer</option></select>`;
-    $('lobModus').value = E.modus; $('lobKarte').value = E.karte; $('lobSchw').value = E.schw;
+    $('lobModus').value = E.modus; $('lobKarte').value = E.karte; $('lobSchw').value = E.schw; $('lobSpielmodus').value = E.spielmodus || 'punkt';
+    $('lobSpielmodus').onchange = () => { E.spielmodus = $('lobSpielmodus').value; lobbySenden(); };
     $('lobModus').onchange = () => { E.modus = $('lobModus').value; lobbySenden(); lobbyZeigen(); };
     $('lobKarte').onchange = () => { E.karte = $('lobKarte').value; lobbySenden(); };
     $('lobSchw').onchange = () => { E.schw = +$('lobSchw').value; lobbySenden(); };
