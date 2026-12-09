@@ -30,6 +30,21 @@ const SKILL = [
   { denken: 0.1, boost: true, salto: true, luft: true, fehler: 0.6, tempo: 1 },
 ];
 
+// ---------------- Online ----------------
+const PEERJS_URL = 'https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js';
+const VORSILBE = 'turbotor-raum-', MAX_SPIELER = 6, SPIEL_VERSION = 2;
+const netz = {
+  aktiv: false, host: false, gast: false, peer: null, conn: null, code: '', name: '', gaeste: new Map(), laeuft: false,
+  evt: [], sendT: 0, snapT: 0, seq: 0, sendZeiten: new Map(), verlauf: [], rtt: 0.1, sprungKante: false, sprungAlt: false,
+  einst: { teams: 'gegen', groesse: 2, zeit: 180, skill: 1 }, lobby: null, meinAuto: 'flitzer',
+};
+// Ereignisse (Tor, Explosion, Countdown …) passieren beim Host und werden an alle Gäste geschickt
+function ev(typ, ...args) {
+  if (netz.gast) return;
+  EV[typ](...args);
+  if (netz.host && netz.laeuft) netz.evt.push([typ, ...args]);
+}
+
 // =====================================================================
 //  TON (alles mit Web Audio erzeugt)
 // =====================================================================
@@ -333,6 +348,11 @@ const STARTPLAETZE = { 1: [[-12, -36]], 2: [[-12, -36], [0, -52]], 3: [[-12, -36
 function neuesAuto(team, typ, name, mensch) {
   const m = baueAuto(typ, TEAMFARBE[team]);
   scene.add(m.g);
+  if (netz.aktiv) {   // online: Namensschild über dem Auto
+    const tex = leinwand(256, 64, (g, w, h) => { g.font = 'italic bold 34px Segoe UI, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineWidth = 7; g.strokeStyle = 'rgba(0,0,0,.75)'; g.strokeText(name, w / 2, h / 2); g.fillStyle = TEAMCSS[team]; g.fillText(name, w / 2, h / 2); });
+    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthTest: false, transparent: true }));
+    sp.scale.set(4.4, 1.1, 1); sp.renderOrder = 5; scene.add(sp); m.schild = sp;
+  }
   const a = {
     team, typ, name, mensch, modell: m,
     pos: new THREE.Vector3(), vel: new THREE.Vector3(), q: new THREE.Quaternion(), yaw: 0, dreh: new THREE.Vector3(),
@@ -404,6 +424,7 @@ function autoUpdate(a, dt, eingefroren) {
   const e = a.ein;
   a.trefferCd -= dt;
   if (a.kaputt > 0) {   // explodiert – wartet auf Neustart
+    if (netz.gast) return;   // online entscheidet der Host, wo das Auto wieder auftaucht
     a.kaputt -= dt;
     if (a.kaputt <= 0) {
       const s = a.team === 'blau' ? -1 : 1;
@@ -572,7 +593,7 @@ function autoAuto(a, b) {
   const d = b.pos.clone().sub(a.pos), l = d.length();
   if (l > 3 || l < 1e-4) return;
   const n = d.divideScalar(l);
-  for (const [t, o, s] of [[a, b, 1], [b, a, -1]]) {
+  if (!netz.gast) for (const [t, o, s] of [[a, b, 1], [b, a, -1]]) {
     if (t.team !== o.team && tempo(t) > SUPER_V && vorne(t).dot(n.clone().multiplyScalar(s)) > 0.6) { zerstoeren(o, t); return; }
   }
   const zuviel = 3 - l;
@@ -580,7 +601,9 @@ function autoAuto(a, b) {
   const vn = b.vel.clone().sub(a.vel).dot(n);
   if (vn < 0) { a.vel.addScaledVector(n, vn * 0.7); b.vel.addScaledVector(n, -vn * 0.7); if (-vn > 8) SFX.rumms(lautVon(a.pos)); }
 }
-function zerstoeren(opfer, taeter) {
+function zerstoeren(opfer, taeter) { ev('demo', opfer.id, taeter.id); }
+function demoZeigen(oi, ti) {
+  const opfer = spiel.autos[oi], taeter = spiel.autos[ti]; if (!opfer || !taeter) return;
   opfer.kaputt = 3; opfer.modell.g.visible = false; opfer.modell.flamme.visible = false;
   explosion(opfer.pos.clone(), TEAMFARBE[opfer.team], 40);
   SFX.bumm(lautVon(opfer.pos));
@@ -738,50 +761,87 @@ function ticker(text, team) {
   const el = document.createElement('div'); el.className = 'tick'; el.style.color = TEAMCSS[team] || '#fff'; el.textContent = text;
   $('ticker').prepend(el); setTimeout(() => el.remove(), 5000);
 }
-function neuesSpiel() {
-  for (const a of spiel.autos) scene.remove(a.modell.g);
+// Liste aller Autos bauen: erst die Menschen, dann mit Bots auffüllen
+function autoListe(menschen, groesse) {
+  const namen = [...BOT_NAMEN].sort(() => Math.random() - 0.5), typen = Object.keys(AUTO_TYPEN), liste = [];
+  for (const team of ['blau', 'orange']) {
+    const hier = menschen.filter(m => m.team === team);
+    for (let i = 0; i < Math.max(groesse, hier.length); i++) {
+      if (hier[i]) liste.push({ team, typ: hier[i].typ, name: hier[i].name, wer: hier[i].wer });
+      else liste.push({ team, typ: typen[(i + (team === 'orange' ? 1 : 0)) % 3], name: namen.pop() || 'Bot', wer: 'bot' });
+    }
+  }
+  return liste;
+}
+function neuesSpiel() {   // offline gegen Bots
+  const groesse = +$('wahlModus').value;
+  spielStarten({ liste: autoListe([{ team: 'blau', typ: $('wahlAuto').value, name: 'Du', wer: 'ich' }], groesse), groesse, zeit: +$('wahlZeit').value, skill: +$('wahlBots').value }, 'ich');
+}
+function spielStarten(cfg, meinWer) {
+  for (const a of spiel.autos) { scene.remove(a.modell.g); if (a.modell.schild) scene.remove(a.modell.schild); }
   for (const e of spiel.effekte) scene.remove(e.obj);
   Object.assign(spiel, { autos: [], effekte: [], tore: { blau: 0, orange: 0 }, verlaengerung: false, pause: false, zeitlupe: 1, kickoffNr: 0 });
-  spiel.groesse = +$('wahlModus').value; spiel.zeit = +$('wahlZeit').value; spiel.skill = +$('wahlBots').value;
-  const namen = [...BOT_NAMEN].sort(() => Math.random() - 0.5);
-  const typen = Object.keys(AUTO_TYPEN);
-  ich = neuesAuto('blau', $('wahlAuto').value, 'Du', true);
-  for (let i = 1; i < spiel.groesse; i++) neuesAuto('blau', typen[i % 3], namen.pop(), false);
-  for (let i = 0; i < spiel.groesse; i++) neuesAuto('orange', typen[(i + 1) % 3], namen.pop(), false);
+  spiel.groesse = clamp(+cfg.groesse || 2, 1, 3); spiel.zeit = +cfg.zeit || 180; spiel.skill = clamp(+cfg.skill || 0, 0, 2);
+  ich = null;
+  cfg.liste.forEach((c, i) => {
+    const a = neuesAuto(c.team === 'orange' ? 'orange' : 'blau', AUTO_TYPEN[c.typ] ? c.typ : 'flitzer', String(c.name).slice(0, 12), c.wer !== 'bot');
+    a.id = i; a.wer = c.wer;
+    if (c.wer === meinWer) ich = a;
+  });
+  if (!ich) ich = spiel.autos[0];
   for (const P of POLSTER) P.weg = 0;
   spiel.zustand = 'spiel';
-  $('titel').classList.add('versteckt'); $('ende').classList.add('versteckt'); $('hud').classList.remove('versteckt');
+  for (const id of ['titel', 'ende', 'online', 'lobby', 'pause']) $(id).classList.add('versteckt');
+  $('hud').classList.remove('versteckt');
   $('ticker').innerHTML = '';
-  anstoss();
+  netz.verlauf = []; netz.sendZeiten.clear();
+  if (netz.gast) { alleAufstellen(); spiel.phase = 'anstoss'; spiel.phaseT = 3; }
+  else anstoss();
+}
+function alleAufstellen() {
+  ['blau', 'orange'].forEach(t => spiel.autos.filter(a => a.team === t).forEach((a, i) => aufstellen(a, Math.min(i, spiel.groesse - 1))));
+  // mehr Menschen als Plätze (z. B. 4 Freunde gegen 2 Bots)? Dann etwas daneben aufstellen
+  ['blau', 'orange'].forEach(t => spiel.autos.filter(a => a.team === t).forEach((a, i) => { if (i >= spiel.groesse) a.pos.x += (a.team === 'blau' ? 1 : -1) * (6 + 6 * (i - spiel.groesse)); }));
+  ball.pos.set(0, BALL_R, 0); ball.vel.set(0, 0, 0); ball.letzter = ball.vorletzter = null; ball.sichtbar = true; ball.mesh.visible = true;
 }
 function anstoss() {
-  ['blau', 'orange'].forEach(t => spiel.autos.filter(a => a.team === t).forEach((a, i) => aufstellen(a, i)));
-  ball.pos.set(0, BALL_R, 0); ball.vel.set(0, 0, 0); ball.letzter = ball.vorletzter = null; ball.sichtbar = true; ball.mesh.visible = true;
+  alleAufstellen();
   spiel.phase = 'anstoss'; spiel.phaseT = 3; spiel.zeitlupe = 1; spiel.kickoffNr++;
   rollenVerteilen('blau'); rollenVerteilen('orange');
-  meldung('3', '#fff', 1);
-  SFX.piep();
+  ev('zahl', 3);
 }
 function torGefallen(team) {
   const schuetze = ball.letzter && ball.letzter.team === team ? ball.letzter : (ball.vorletzter && ball.vorletzter.team === team ? ball.vorletzter : null);
   spiel.tore[team]++;
   if (schuetze) schuetze.stat.tore++;
-  explosion(ball.pos.clone(), TEAMFARBE[team], 70);
   for (const a of spiel.autos) {   // Druckwelle schubst die Autos weg
     const d = a.pos.clone().sub(ball.pos); const l = d.length();
     if (l < 25 && a.kaputt <= 0) { a.vel.addScaledVector(d.normalize(), (25 - l) * 1.4); a.vel.y += (25 - l) * 0.5; a.boden = false; }
   }
-  ball.sichtbar = false; ball.mesh.visible = false;
   spiel.phase = 'tor'; spiel.phaseT = 3.2; spiel.zeitlupe = 0.35;
+  const r2 = x => Math.round(x * 100) / 100;
+  ev('tor', team, schuetze ? schuetze.id : -1, r2(ball.pos.x), r2(ball.pos.y), r2(ball.pos.z), spiel.tore.blau, spiel.tore.orange);
+}
+function torZeigen(team, si, x, y, z, tb, to) {
+  const schuetze = spiel.autos[si];
+  spiel.tore.blau = tb; spiel.tore.orange = to;
+  explosion(new THREE.Vector3(x, y, z), TEAMFARBE[team], 70);
+  ball.sichtbar = false; ball.mesh.visible = false;
   SFX.tor(); jubel = 1;
   const wir = team === ich.team;
   meldung(wir ? '⚽ TOR! ⚽' : '😱 GEGENTOR!', TEAMCSS[team], 2.5);
-  untermeldung(schuetze ? `${schuetze === ich ? 'DU' : schuetze.name} hat getroffen!` : `Tor für ${TEAMNAME[team]}!`, 3);
-  ticker(`⚽ ${schuetze ? schuetze.name : TEAMNAME[team]} – ${spiel.tore.blau}:${spiel.tore.orange}`, team);
+  untermeldung(schuetze ? (schuetze === ich ? 'DU hast getroffen!' : `${schuetze.name} hat getroffen!`) : `Tor für ${TEAMNAME[team]}!`, 3);
+  ticker(`⚽ ${schuetze ? schuetze.name : TEAMNAME[team]} – ${tb}:${to}`, team);
 }
 function spielEnde() {
+  ev('ende', spiel.tore.blau, spiel.tore.orange, spiel.autos.map(a => [a.stat.tore, a.stat.schuesse, a.stat.ballkontakte]));
+  if (netz.host) { hostSenden(); netz.laeuft = false; }
+}
+function endeZeigen(b, o, stats) {
   spiel.zustand = 'ende'; spiel.phase = 'ende';
-  const b = spiel.tore.blau, o = spiel.tore.orange, sieg = b > o;
+  stats.forEach((st, i) => { const a = spiel.autos[i]; if (a && Array.isArray(st)) Object.assign(a.stat, { tore: +st[0] || 0, schuesse: +st[1] || 0, ballkontakte: +st[2] || 0 }); });
+  spiel.tore.blau = b; spiel.tore.orange = o;
+  const meinTeam = ich ? ich.team : 'blau', meine = meinTeam === 'blau' ? b : o, deren = meinTeam === 'blau' ? o : b, sieg = meine > deren;
   $('endeText').textContent = sieg ? '🏆 GEWONNEN! 🏆' : '💥 VERLOREN';
   $('endeText').style.color = sieg ? '#ffd23f' : '#ff7a6a';
   const zeile = a => `<span style="color:${TEAMCSS[a.team]}">${a.name}</span>: ⚽ ${a.stat.tore} · 🎯 ${a.stat.schuesse} Schüsse · 👟 ${a.stat.ballkontakte} Ballkontakte`;
@@ -791,6 +851,11 @@ function spielEnde() {
   if (sieg) { jubel = 1; for (let i = 0; i < 6; i++) setTimeout(() => explosion(new THREE.Vector3(rnd(-30, 30), rnd(10, 20), rnd(-40, 40)), [0xffd23f, 0x2f8fff, 0xff8a1f][i % 3], 30), i * 300); }
   const st = statistikLaden(); st.spiele++; if (sieg) st.siege++; st.tore += ich.stat.tore; statistikSpeichern(st);
   SFX.pfiff();
+  // Knöpfe am Ende: online geht's zurück in den Raum
+  $('nochmal').classList.toggle('versteckt', netz.gast);
+  $('nochmal').textContent = netz.host ? 'ZURÜCK IN DEN RAUM' : 'NOCHMAL';
+  $('menue').textContent = netz.aktiv ? 'Raum verlassen' : 'Zum Menü';
+  if (netz.gast) $('endeStats').innerHTML += '<br><br><i>Warte, bis der Host weitermacht …</i>';
 }
 function statistikLaden() { try { return Object.assign({ spiele: 0, siege: 0, tore: 0 }, JSON.parse(localStorage.getItem('turbotor-statistik') || '{}')); } catch (e) { return { spiele: 0, siege: 0, tore: 0 }; } }
 function statistikSpeichern(s) { try { localStorage.setItem('turbotor-statistik', JSON.stringify(s)); } catch (e) { /* egal */ } }
@@ -800,14 +865,14 @@ function phaseUpdate(dt) {
   if (spiel.phase === 'anstoss') {
     const vorher = Math.ceil(spiel.phaseT);
     spiel.phaseT -= dt;
-    if (spiel.phaseT <= 0) { spiel.phase = 'spiel'; meldung('LOS!', '#ffd23f', 0.8); SFX.los(); }
-    else if (Math.ceil(spiel.phaseT) !== vorher) { meldung(String(Math.ceil(spiel.phaseT)), '#fff', 1); SFX.piep(); }
+    if (spiel.phaseT <= 0) { spiel.phase = 'spiel'; ev('los'); }
+    else if (Math.ceil(spiel.phaseT) !== vorher) ev('zahl', Math.ceil(spiel.phaseT));
   } else if (spiel.phase === 'spiel') {
     if (!spiel.verlaengerung) {
       spiel.zeit -= dt;
       if (spiel.zeit <= 0) {
         spiel.zeit = 0;
-        if (spiel.tore.blau === spiel.tore.orange) { spiel.verlaengerung = true; meldung('⏱ VERLÄNGERUNG!', '#ffd23f', 2); untermeldung('Das nächste Tor gewinnt!', 3); SFX.pfiff(); }
+        if (spiel.tore.blau === spiel.tore.orange) { spiel.verlaengerung = true; ev('ot'); }
         else { spielEnde(); return; }
       }
     } else spiel.zeit += dt;
@@ -821,13 +886,15 @@ function phaseUpdate(dt) {
 }
 function polsterUpdate(dt) {
   for (const P of POLSTER) {
-    if (P.weg > 0) { P.weg -= dt; P.kugel.visible = P.weg <= 0; continue; }
+    if (P.weg > 0) { if (!netz.gast) P.weg -= dt; P.kugel.visible = P.weg <= 0; continue; }
+    P.kugel.visible = true;
     P.kugel.rotation.y += dt * 2; if (P.gross) P.kugel.position.y = 1.6 + Math.sin(performance.now() / 300 + P.x) * 0.2;
+    if (netz.gast) continue;
     for (const a of spiel.autos) {
       if (a.kaputt > 0 || a.boost >= 100 || a.pos.y > 3) continue;
       if (Math.hypot(a.pos.x - P.x, a.pos.z - P.z) < (P.gross ? 2.6 : 1.8)) {
         a.boost = Math.min(100, a.boost + (P.gross ? 100 : 12)); P.weg = P.gross ? 10 : 4; P.kugel.visible = false;
-        if (a === ich) P.gross ? SFX.grosseKugel() : SFX.kugel();
+        ev('kugel', a.id, P.gross ? 1 : 0);
         break;
       }
     }
@@ -839,7 +906,9 @@ function polsterUpdate(dt) {
 // =====================================================================
 function modelleUpdate(dt) {
   for (const a of spiel.autos) {
-    const m = a.modell; if (a.kaputt > 0) continue;
+    const m = a.modell;
+    if (m.schild) { m.schild.visible = a !== ich && a.kaputt <= 0; m.schild.position.set(a.pos.x, a.pos.y + 2.6, a.pos.z); }
+    if (a.kaputt > 0) continue;
     m.g.position.copy(a.pos); m.g.quaternion.copy(a.q);
     const vf = a.vel.dot(vorne(a));
     for (const r of m.raeder) { r.dreh.rotation.x += vf * dt / r.r; if (r.vorne) r.halter.rotation.y = -a.lenkAnz * 0.45; }
@@ -906,18 +975,21 @@ function motorTon() {
 // =====================================================================
 function pausieren() {
   if (spiel.zustand !== 'spiel') return;
-  spiel.pause = !spiel.pause;
+  spiel.pause = !spiel.pause;   // online läuft das Spiel trotzdem weiter!
   $('pause').classList.toggle('versteckt', !spiel.pause);
+  $('weiter').textContent = 'WEITER'; $('zumMenue').textContent = netz.aktiv ? 'Raum verlassen' : 'Zum Menü';
 }
 addEventListener('keydown', e => { if (e.code === 'Escape' || e.code === 'KeyP') pausieren(); });
 $('spielen').onclick = () => { audioStart(); neuesSpiel(); };
 $('weiter').onclick = () => pausieren();
-$('zumMenue').onclick = () => { spiel.pause = false; $('pause').classList.add('versteckt'); zumMenue(); };
-$('nochmal').onclick = () => { audioStart(); neuesSpiel(); };
-$('menue').onclick = () => zumMenue();
+$('zumMenue').onclick = () => { spiel.pause = false; $('pause').classList.add('versteckt'); if (netz.aktiv) onlineVerlassen(); else zumMenue(); };
+$('nochmal').onclick = () => { audioStart(); if (netz.host) zurueckInDenRaum(); else if (!netz.aktiv) neuesSpiel(); };
+$('menue').onclick = () => { if (netz.aktiv) onlineVerlassen(); else zumMenue(); };
 function zumMenue() {
-  spiel.zustand = 'titel';
-  $('hud').classList.add('versteckt'); $('ende').classList.add('versteckt'); $('titel').classList.remove('versteckt');
+  spiel.zustand = 'titel'; spiel.pause = false;
+  for (const id of ['hud', 'ende', 'online', 'lobby', 'pause']) $(id).classList.add('versteckt');
+  $('titel').classList.remove('versteckt');
+  $('nochmal').classList.remove('versteckt'); $('nochmal').textContent = 'NOCHMAL'; $('menue').textContent = 'Zum Menü';
   statistikZeigen();
 }
 statistikZeigen();
@@ -926,12 +998,14 @@ statistikZeigen();
 //  HAUPTSCHLEIFE
 // =====================================================================
 function update(dtEcht) {
-  const laeuft = spiel.zustand === 'spiel' && !spiel.pause;
+  const laeuft = spiel.zustand === 'spiel' && (!spiel.pause || netz.aktiv);
   if (laeuft) {
     const dt = dtEcht * spiel.zeitlupe;
-    if (ich) spielerEingabe(ich);
-    const teams = ['blau', 'orange']; if (spiel.kickoffNr && Math.random() < dtEcht * 3) teams.forEach(rollenVerteilen);
-    for (const a of spiel.autos) if (!a.mensch) botDenken(a, dt);
+    if (ich) { if (spiel.pause) leereEingabe(ich); else spielerEingabe(ich); }
+    if (!netz.gast) {
+      const teams = ['blau', 'orange']; if (spiel.kickoffNr && Math.random() < dtEcht * 3) teams.forEach(rollenVerteilen);
+      for (const a of spiel.autos) if (!a.mensch) botDenken(a, dt);
+    }
     const eingefroren = spiel.phase === 'anstoss';
     const SUB = 2, h = dt / SUB;
     for (let s = 0; s < SUB; s++) {
@@ -941,8 +1015,9 @@ function update(dtEcht) {
       for (let i = 0; i < spiel.autos.length; i++) for (let j = i + 1; j < spiel.autos.length; j++) autoAuto(spiel.autos[i], spiel.autos[j]);
     }
     polsterUpdate(dt);
-    phaseUpdate(dtEcht);
+    if (netz.gast) gastPhase(dtEcht); else phaseUpdate(dtEcht);
   }
+  if (netz.aktiv) netzUpdate(dtEcht);
   if (spiel.zustand === 'spiel' || spiel.zustand === 'ende') {
     modelleUpdate(dtEcht * (laeuft ? spiel.zeitlupe : 0));
     if (spiel.zustand === 'spiel') { kameraUpdate(dtEcht); hudUpdate(dtEcht); }
@@ -966,4 +1041,367 @@ function schleife(t) {
 }
 requestAnimationFrame(schleife);
 
-window.TT = { spiel, ball, get ich() { return ich; }, update, neuesSpiel, tasten, neu, POLSTER };
+// =====================================================================
+//  🌐 ONLINE – mit Freunden über Raum-Codes (PeerJS). Der Host rechnet das Spiel,
+//  die Gäste schicken ihre Tasten und rechnen ihr eigenes Auto voraus.
+// =====================================================================
+const EV = {
+  zahl: n => { meldung(String(n), '#fff', 1); SFX.piep(); },
+  los: () => { meldung('LOS!', '#ffd23f', 0.8); SFX.los(); },
+  ot: () => { meldung('⏱ VERLÄNGERUNG!', '#ffd23f', 2); untermeldung('Das nächste Tor gewinnt!', 3); SFX.pfiff(); },
+  tor: (...x) => torZeigen(...x),
+  demo: (...x) => demoZeigen(...x),
+  ende: (...x) => endeZeigen(...x),
+  kugel: (i, gross) => { if (spiel.autos[i] === ich) gross ? SFX.grosseKugel() : SFX.kugel(); },
+};
+function leereEingabe(a) { Object.assign(a.ein, { gas: 0, lenk: 0, sprung: false, boost: false, drift: false, nick: 0, gier: 0, roll: 0 }); }
+const zahl = (x, a = -1, b = 1) => clamp(Number.isFinite(+x) ? +x : 0, a, b);
+const V3 = (z, i) => new THREE.Vector3(+z[i] || 0, +z[i + 1] || 0, +z[i + 2] || 0);
+
+function ladePeerJS() {
+  if (window.Peer) return Promise.resolve();
+  return new Promise((ok, fehler) => {
+    const sc = document.createElement('script');
+    sc.src = PEERJS_URL; sc.onload = ok; sc.onerror = () => fehler(new Error('PeerJS nicht geladen'));
+    document.head.appendChild(sc);
+  });
+}
+function neuerCode() {
+  const z = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  let c = ''; for (let k = 0; k < 4; k++) c += z[Math.floor(Math.random() * z.length)];
+  return c;
+}
+function fehlerText(e) {
+  if (e && e.type === 'peer-unavailable') return 'Raum nicht gefunden – stimmt der Code?';
+  if (e && (e.type === 'network' || e.type === 'server-error')) return 'Keine Verbindung zum Vermittlungs-Server (Internet?)';
+  return (e && (e.type || e.message)) || 'unbekannter Fehler';
+}
+// PeerJS verschickt JSON nur bis ca. 16 KB – größere Nachrichten werden in Stücke geteilt
+const STUECK = 4000;
+let teilNr = 0;
+function senden(conn, n) {
+  try {
+    if (!conn || !conn.open) return;
+    const text = JSON.stringify(n);
+    if (text.length <= STUECK) { conn.send(n); return; }
+    const id = ++teilNr, anzahl = Math.ceil(text.length / STUECK);
+    for (let k = 0; k < anzahl; k++) conn.send({ t: 'teil', id, k, n: anzahl, s: text.slice(k * STUECK, (k + 1) * STUECK) });
+  } catch (e) { /* egal */ }
+}
+const halbeTeile = new Map();
+function teilEmpfangen(d, von, weiter) {
+  const key = von + '-' + d.id;
+  let T = halbeTeile.get(key);
+  if (!T) { T = { st: [], da: 0 }; halbeTeile.set(key, T); }
+  if (typeof d.s !== 'string' || T.st[d.k] !== undefined) return;
+  T.st[d.k] = d.s; T.da++;
+  if (T.da < d.n) return;
+  halbeTeile.delete(key);
+  let ganz; try { ganz = JSON.parse(T.st.join('')); } catch (e) { return; }
+  if (ganz && ganz.t !== 'teil') weiter(ganz);
+}
+function onStatus(t) { $('onStatus').textContent = t; }
+function meinName() {
+  const n = ($('onName').value || '').trim().slice(0, 12) || 'Fahrer' + Math.floor(rnd(10, 99));
+  try { localStorage.setItem('turbotor-name', n); } catch (e) { /* egal */ }
+  return n;
+}
+
+// ---------------- Gastgeber (Host) ----------------
+async function raumErstellen(versuch = 0) {
+  if (netz.peer && versuch === 0) return;
+  netz.name = meinName();
+  onStatus('⏳ Raum wird erstellt …');
+  try { await ladePeerJS(); } catch (e) { onStatus('❌ Online konnte nicht geladen werden (Internet?)'); return; }
+  const code = neuerCode();
+  const peer = new window.Peer(VORSILBE + code);
+  netz.peer = peer;
+  peer.on('open', () => {
+    Object.assign(netz, { aktiv: true, host: true, gast: false, code, laeuft: false });
+    netz.meinAuto = $('lobAuto').value = $('wahlAuto').value;
+    lobbyAktualisieren(); lobbyZeigen();
+  });
+  peer.on('connection', conn => neuerGast(conn));
+  peer.on('disconnected', () => { try { if (netz.peer === peer) peer.reconnect(); } catch (e) { /* egal */ } });
+  peer.on('error', e => {
+    if (e.type === 'unavailable-id' && versuch < 3) { peer.destroy(); netz.peer = null; raumErstellen(versuch + 1); return; }
+    if (!netz.aktiv) { peer.destroy(); netz.peer = null; onStatus('❌ ' + fehlerText(e)); }
+  });
+}
+function neuerGast(conn) {
+  conn.on('data', d => {
+    if (d && d.t === 'teil') { teilEmpfangen(d, conn.peer, x => hostEmpfangen(conn, x)); return; }
+    hostEmpfangen(conn, d);
+  });
+  conn.on('close', () => gastWeg(conn.peer));
+  conn.on('error', () => gastWeg(conn.peer));
+}
+function hostEmpfangen(conn, d) {
+  if (!d || typeof d !== 'object' || !netz.host) return;
+  let g = netz.gaeste.get(conn.peer);
+  if (d.t === 'hallo') {
+    if (g) return;
+    if (netz.gaeste.size + 1 >= MAX_SPIELER) { senden(conn, { t: 'voll' }); setTimeout(() => conn.close(), 500); return; }
+    g = { pid: conn.peer, conn, name: String(d.n || 'Gast').slice(0, 12), typ: AUTO_TYPEN[d.typ] ? d.typ : 'flitzer', idx: null, seq: 0, empfT: performance.now() };
+    netz.gaeste.set(conn.peer, g);
+    if (d.v !== SPIEL_VERSION) senden(conn, { t: 'version' });
+    lobbyAktualisieren();
+    if (netz.laeuft) { senden(conn, { t: 'wartet' }); ticker(`👋 ${g.name} wartet im Raum`, 'blau'); }
+    SFX.kugel();
+    return;
+  }
+  if (!g) return;
+  if (d.t === 'tschuess') { gastWeg(conn.peer); return; }
+  if (d.t === 'auto') { if (AUTO_TYPEN[d.typ]) { g.typ = d.typ; if (!netz.laeuft) lobbyAktualisieren(); } return; }
+  if (d.t === 'i') {
+    const a = g.idx !== null ? spiel.autos[g.idx] : null;
+    if (!netz.laeuft || !a || a.wer !== g.pid) return;
+    Object.assign(a.ein, { gas: zahl(d.g), lenk: zahl(d.l), sprung: !!d.sp, boost: !!d.b, drift: !!d.d, nick: zahl(d.n), gier: zahl(d.y), roll: zahl(d.r) });
+    g.seq = d.s | 0; g.empfT = performance.now();
+  }
+}
+function gastWeg(pid) {
+  const g = netz.gaeste.get(pid);
+  if (!g) return;
+  netz.gaeste.delete(pid);
+  const a = g.idx !== null ? spiel.autos[g.idx] : null;
+  if (netz.laeuft && a && a.wer === pid) {   // sein Auto fährt als Bot weiter
+    a.mensch = false; a.wer = 'bot'; a.name = g.name + ' 🤖';
+    ticker(`👋 ${g.name} ist weg – ein Bot fährt weiter`, a.team);
+  }
+  if (!netz.laeuft) lobbyAktualisieren();
+}
+function teamsVerteilen() {
+  const leute = [{ wer: 'host', name: netz.name, typ: netz.meinAuto }, ...[...netz.gaeste.values()].map(g => ({ wer: g.pid, name: g.name, typ: g.typ }))];
+  return leute.map((l, i) => ({ ...l, team: netz.einst.teams === 'zusammen' ? (i < 3 ? 'blau' : 'orange') : (i % 2 ? 'orange' : 'blau') }));
+}
+function lobbyAktualisieren(zurueck = false) {
+  if (!netz.host) return;
+  netz.lobby = { code: netz.code, spieler: teamsVerteilen(), einst: { ...netz.einst } };
+  for (const g of netz.gaeste.values()) senden(g.conn, { t: 'lobby', L: netz.lobby, zurueck });
+  if (!$('lobby').classList.contains('versteckt')) lobbyZeichnen();
+}
+function lobbyZeigen() {
+  spiel.zustand = 'lobby'; spiel.pause = false;
+  for (const id of ['hud', 'ende', 'titel', 'online', 'pause']) $(id).classList.add('versteckt');
+  $('lobby').classList.remove('versteckt');
+  lobbyZeichnen();
+}
+function lobbyZeichnen() {
+  const L = netz.lobby; if (!L) return;
+  $('lobCode').textContent = L.code;
+  const E = L.einst, groesse = groesseFuer(L);
+  const spalte = team => {
+    const leute = L.spieler.filter(s => s.team === team);
+    let h = `<div class="lobTeam"><b style="color:${TEAMCSS[team]}">Team ${TEAMNAME[team]}</b><br>`;
+    for (const s of leute) h += `${s.wer === 'host' ? '👑 ' : '🙂 '}${s.name.replace(/[<>&]/g, '')} <small>${AUTO_TYPEN[s.typ] || ''}</small><br>`;
+    for (let i = leute.length; i < groesse; i++) h += '🤖 <i>Bot</i><br>';
+    return h + '</div>';
+  };
+  $('lobSpieler').innerHTML = spalte('blau') + spalte('orange');
+  const sel = (id, opts, wert) => `<select id="${id}"${netz.host ? '' : ' disabled'}>${opts.map(([v, t]) => `<option value="${v}"${String(v) === String(wert) ? ' selected' : ''}>${t}</option>`).join('')}</select>`;
+  $('lobEinst').innerHTML =
+    sel('lobTeams', [['gegen', '⚔️ Gegeneinander'], ['zusammen', '🤝 Zusammen gegen Bots']], E.teams) +
+    sel('lobGroesse', [[1, '1 gegen 1'], [2, '2 gegen 2'], [3, '3 gegen 3']], E.groesse) +
+    sel('lobZeit', [[120, '2 Minuten'], [180, '3 Minuten'], [300, '5 Minuten']], E.zeit) +
+    sel('lobSkill', [[0, '😊 Leichte Bots'], [1, '😐 Mittlere Bots'], [2, '😈 Profi-Bots']], E.skill);
+  if (netz.host) {
+    $('lobTeams').onchange = e => { netz.einst.teams = e.target.value; lobbyAktualisieren(); };
+    $('lobGroesse').onchange = e => { netz.einst.groesse = +e.target.value; lobbyAktualisieren(); };
+    $('lobZeit').onchange = e => { netz.einst.zeit = +e.target.value; lobbyAktualisieren(); };
+    $('lobSkill').onchange = e => { netz.einst.skill = +e.target.value; lobbyAktualisieren(); };
+  }
+  $('lobStart').classList.toggle('versteckt', !netz.host);
+  $('lobInfo').textContent = netz.host
+    ? (netz.gaeste.size ? `${netz.gaeste.size + 1} Spieler im Raum – drück ANPFIFF, wenn alle da sind!` : 'Sag deinen Freunden den Code! Du kannst auch alleine anpfeifen.')
+    : (netz.wartet ? 'Das Spiel läuft gerade – du bist beim nächsten Anpfiff dabei!' : 'Warte, bis der Host anpfeift …');
+}
+function groesseFuer(L) {
+  const proTeam = Math.max(...['blau', 'orange'].map(t => L.spieler.filter(s => s.team === t).length));
+  return clamp(Math.max(L.einst.groesse, proTeam), 1, 3);
+}
+function lobbyStarten() {
+  if (!netz.host) return;
+  lobbyAktualisieren();
+  const L = netz.lobby, groesse = groesseFuer(L);
+  const cfg = { liste: autoListe(L.spieler.map(s => ({ team: s.team, typ: s.typ, name: s.name, wer: s.wer })), groesse), groesse, zeit: L.einst.zeit, skill: L.einst.skill };
+  netz.laeuft = true; netz.evt = []; netz.snapT = 0;
+  for (const g of netz.gaeste.values()) {
+    g.idx = cfg.liste.findIndex(c => c.wer === g.pid); if (g.idx < 0) g.idx = null;
+    g.seq = 0; senden(g.conn, { t: 'start', cfg });
+  }
+  spielStarten(cfg, 'host');
+}
+function zurueckInDenRaum() {
+  if (!netz.host) return;
+  netz.laeuft = false;
+  for (const g of netz.gaeste.values()) g.idx = null;
+  lobbyZeigen(); lobbyAktualisieren(true);
+}
+// Zustand aller Autos + Ball an die Gäste schicken (20× pro Sekunde)
+function hostSenden() {
+  const r2 = x => Math.round(x * 100) / 100, r3 = x => Math.round(x * 1000) / 1000;
+  const autos = spiel.autos.map(a => {
+    const e = a.ein;
+    const fl = (a.boden ? 1 : 0) | (a.boostet ? 2 : 0) | (e.sprung ? 4 : 0) | (e.drift ? 8 : 0) | (a.doppelDa ? 16 : 0) | (a.sprungAlt ? 32 : 0) | (e.boost ? 64 : 0);
+    return [r2(a.pos.x), r2(a.pos.y), r2(a.pos.z), r2(a.vel.x), r2(a.vel.y), r2(a.vel.z), r3(a.q.x), r3(a.q.y), r3(a.q.z), r3(a.q.w), r3(a.yaw),
+      Math.round(a.boost), r2(a.kaputt), fl, r2(e.gas), r2(e.lenk), r2(e.nick), r2(e.gier), r2(e.roll), r2(a.saltoT), r2(a.dreh.x), r2(a.dreh.y), r2(a.dreh.z), r2(a.sprungT)];
+  });
+  const basis = {
+    t: 's', a: autos, b: [r2(ball.pos.x), r2(ball.pos.y), r2(ball.pos.z), r2(ball.vel.x), r2(ball.vel.y), r2(ball.vel.z)], bs: ball.sichtbar ? 1 : 0,
+    ph: spiel.phase, pt: r2(spiel.phaseT), z: r2(spiel.zeit), ot: spiel.verlaengerung ? 1 : 0, zl: r2(spiel.zeitlupe), to: [spiel.tore.blau, spiel.tore.orange],
+    pd: POLSTER.map(P => P.weg > 0 ? 1 : 0).join(''), e: netz.evt,
+  };
+  netz.evt = [];
+  const jetzt = performance.now();
+  for (const g of netz.gaeste.values()) if (g.idx !== null) senden(g.conn, { ...basis, k: g.seq, w: r3((jetzt - g.empfT) / 1000) });
+}
+
+// ---------------- Gast ----------------
+async function beitreten() {
+  if (netz.peer) return;
+  const code = ($('onCode').value || '').trim().toUpperCase();
+  if (code.length !== 4) { onStatus('Der Code hat 4 Zeichen!'); return; }
+  netz.name = meinName();
+  onStatus('⏳ Verbinde …');
+  try { await ladePeerJS(); } catch (e) { onStatus('❌ Online konnte nicht geladen werden (Internet?)'); return; }
+  const peer = new window.Peer();
+  netz.peer = peer;
+  const abbruch = setTimeout(() => { if (!netz.aktiv && netz.peer === peer) { peer.destroy(); netz.peer = null; onStatus('❌ Keine Antwort – stimmt der Code?'); } }, 12000);
+  peer.on('open', () => {
+    const conn = peer.connect(VORSILBE + code, { serialization: 'json', reliable: true });
+    netz.conn = conn;
+    conn.on('open', () => {
+      clearTimeout(abbruch);
+      Object.assign(netz, { aktiv: true, host: false, gast: true, code, wartet: false });
+      netz.meinAuto = $('lobAuto').value = $('wahlAuto').value;
+      senden(conn, { t: 'hallo', n: netz.name, v: SPIEL_VERSION, typ: netz.meinAuto });
+      onStatus('✅ Verbunden!');
+    });
+    conn.on('data', d => {
+      if (d && d.t === 'teil') { teilEmpfangen(d, 'host', gastEmpfangen); return; }
+      gastEmpfangen(d);
+    });
+    conn.on('close', () => { if (netz.aktiv && netz.gast) onlineVerlassen('Die Verbindung zum Host ist weg.'); });
+  });
+  peer.on('error', e => { if (!netz.aktiv) { clearTimeout(abbruch); peer.destroy(); netz.peer = null; onStatus('❌ ' + fehlerText(e)); } });
+}
+function gastEmpfangen(d) {
+  if (!d || typeof d !== 'object' || !netz.gast) return;
+  if (d.t === 's') snapAnwenden(d);
+  else if (d.t === 'lobby' && d.L && Array.isArray(d.L.spieler)) {
+    netz.lobby = d.L;
+    if (d.zurueck || spiel.zustand === 'titel' || spiel.zustand === 'lobby') { if (d.zurueck) netz.wartet = false; lobbyZeigen(); }
+  } else if (d.t === 'start' && d.cfg && Array.isArray(d.cfg.liste)) { netz.wartet = false; spielStarten(d.cfg, netz.peer.id); }
+  else if (d.t === 'wartet') { netz.wartet = true; lobbyZeichnen(); }
+  else if (d.t === 'voll') onlineVerlassen('Der Raum ist schon voll (6 Spieler).');
+  else if (d.t === 'version') onlineVerlassen('Du hast eine andere Spiel-Version – lade die Seite neu (F5)!');
+  else if (d.t === 'tschuess') onlineVerlassen('Der Host hat den Raum zugemacht.');
+}
+function snapAnwenden(d) {
+  if (spiel.zustand !== 'spiel' || !Array.isArray(d.a)) return;
+  const jetzt = performance.now();
+  if (netz.sendZeiten.has(d.k)) netz.rtt = netz.rtt * 0.8 + 0.2 * clamp((jetzt - netz.sendZeiten.get(d.k)) / 1000 - (+d.w || 0), 0, 1);
+  spiel.phase = String(d.ph); spiel.phaseT = +d.pt || 0; spiel.zeit = +d.z || 0; spiel.verlaengerung = !!d.ot; spiel.zeitlupe = clamp(+d.zl || 1, 0.1, 1);
+  if (Array.isArray(d.to)) { spiel.tore.blau = d.to[0] | 0; spiel.tore.orange = d.to[1] | 0; }
+  d.a.forEach((z, i) => {
+    const a = spiel.autos[i]; if (!a || !Array.isArray(z)) return;
+    const warKaputt = a.kaputt > 0;
+    a.boost = +z[11] || 0; a.kaputt = +z[12] || 0;
+    if (a.kaputt > 0) { a.modell.g.visible = false; a.modell.flamme.visible = false; return; }
+    a.modell.g.visible = true;
+    const hp = V3(z, 0), hv = V3(z, 3), fl = z[13] | 0;
+    if (a === ich && !warKaputt && spiel.phase === 'spiel') { abgleichen(a, hp, hv, +z[10] || 0, !!(fl & 1), d.k, +d.w || 0, jetzt); return; }
+    if (a === ich && spiel.phase === 'tor') { a.pos.lerp(hp, 0.3); a.vel.lerp(hv, 0.5); return; }
+    a.pos.copy(hp); a.vel.copy(hv);
+    if (a !== ich) a.pos.addScaledVector(hv, Math.min(0.15, netz.rtt / 2));
+    a.q.set(+z[6] || 0, +z[7] || 0, +z[8] || 0, +z[9] || 1).normalize(); a.yaw = +z[10] || 0;
+    a.boden = !!(fl & 1); a.doppelDa = !!(fl & 16); a.saltoT = +z[19] || 0; a.dreh.set(+z[20] || 0, +z[21] || 0, +z[22] || 0); a.sprungT = +z[23] || 0;
+    if (a !== ich) {
+      a.boostet = !!(fl & 2); a.sprungAlt = !!(fl & 32);
+      Object.assign(a.ein, { gas: zahl(z[14]), lenk: zahl(z[15]), sprung: !!(fl & 4), boost: !!(fl & 64), drift: !!(fl & 8), nick: zahl(z[16]), gier: zahl(z[17]), roll: zahl(z[18]) });
+    } else netz.verlauf = [];
+  });
+  if (Array.isArray(d.b)) {
+    const hp = V3(d.b, 0), hv = V3(d.b, 3), vor = Math.min(0.15, netz.rtt / 2);
+    hp.addScaledVector(hv, vor);
+    if (hp.y > BALL_R + 0.1) { hp.y -= 0.5 * G * vor * vor; hv.y -= G * vor; }
+    hp.y = Math.max(BALL_R, hp.y);
+    const war = ball.sichtbar;
+    ball.sichtbar = !!d.bs; ball.mesh.visible = ball.sichtbar;
+    if (!war || spiel.phase !== 'spiel' || ball.pos.distanceTo(hp) > 5) { ball.pos.copy(hp); ball.vel.copy(hv); }
+    else { ball.pos.lerp(hp, 0.3); ball.vel.lerp(hv, 0.6); }
+  }
+  if (typeof d.pd === 'string') POLSTER.forEach((P, i) => { P.weg = d.pd[i] === '1' ? 1 : 0; });
+  for (const e of Array.isArray(d.e) ? d.e : []) { const f = Array.isArray(e) && EV[e[0]]; if (f) { try { f(...e.slice(1)); } catch (x) { console.warn(x); } } }
+}
+// Eigenes Auto: mit dem vergleichen, was der Host zur gleichen Zeit hatte, und sanft korrigieren
+function abgleichen(a, hp, hv, hyaw, hboden, k, w, jetzt) {
+  const t0 = netz.sendZeiten.get(k);
+  if (t0 === undefined) { a.pos.lerp(hp, 0.1); a.vel.lerp(hv, 0.1); return; }
+  const ziel = t0 + w * 1000;
+  let h = null, best = 1e9;
+  for (const v of netz.verlauf) { const dd = Math.abs(v.t - ziel); if (dd < best) { best = dd; h = v; } }
+  if (!h || best > 120) { a.pos.lerp(hp, 0.15); a.vel.lerp(hv, 0.15); return; }
+  const dp = hp.clone().sub(h.pos), dv = hv.clone().sub(h.vel);
+  if (dp.length() > 7) { a.pos.copy(hp).addScaledVector(hv, clamp((jetzt - ziel) / 1000, 0, 0.3)); a.vel.copy(hv); netz.verlauf = []; return; }
+  const K = 0.4; dp.multiplyScalar(K); dv.multiplyScalar(K);
+  a.pos.add(dp); a.vel.add(dv);
+  let dyaw = 0;
+  if (hboden && h.boden && a.boden) { dyaw = winkelDiff(hyaw, h.yaw) * K; a.yaw += dyaw; a.q.setFromEuler(new THREE.Euler(0, a.yaw, 0)); }
+  for (const v of netz.verlauf) if (v.t > h.t) { v.pos.add(dp); v.vel.add(dv); v.yaw += dyaw; }
+  netz.verlauf = netz.verlauf.filter(v => v.t >= h.t);
+}
+function gastPhase(dt) {   // Gast: Uhr zwischen den Paketen weiterlaufen lassen
+  if (spiel.phase === 'spiel') spiel.zeit = spiel.verlaengerung ? spiel.zeit + dt : Math.max(0, spiel.zeit - dt);
+}
+function netzUpdate(dt) {
+  if (netz.host) {
+    if (netz.laeuft && spiel.zustand === 'spiel') { netz.snapT += dt; if (netz.snapT >= 0.05) { netz.snapT = 0; hostSenden(); } }
+    return;
+  }
+  if (!netz.gast || spiel.zustand !== 'spiel' || !ich) return;
+  const jetzt = performance.now();
+  netz.verlauf.push({ t: jetzt, pos: ich.pos.clone(), vel: ich.vel.clone(), yaw: ich.yaw, boden: ich.boden });
+  if (netz.verlauf.length > 150) netz.verlauf.shift();
+  const e = ich.ein;
+  if (e.sprung && !netz.sprungAlt) netz.sprungKante = true;
+  netz.sprungAlt = e.sprung;
+  netz.sendT += dt;
+  if (netz.sendT < 1 / 30) return;
+  netz.sendT = 0;
+  const r2 = x => Math.round(x * 100) / 100;
+  netz.seq++;
+  senden(netz.conn, { t: 'i', s: netz.seq, g: r2(e.gas), l: r2(e.lenk), sp: e.sprung || netz.sprungKante ? 1 : 0, b: e.boost ? 1 : 0, d: e.drift ? 1 : 0, n: r2(e.nick), y: r2(e.gier), r: r2(e.roll) });
+  netz.sprungKante = false;
+  netz.sendZeiten.set(netz.seq, jetzt);
+  if (netz.sendZeiten.size > 200) netz.sendZeiten.delete(netz.seq - 200);
+}
+function onlineVerlassen(text) {
+  if (netz.gast) senden(netz.conn, { t: 'tschuess' });
+  if (netz.host) for (const g of netz.gaeste.values()) senden(g.conn, { t: 'tschuess' });
+  const peer = netz.peer;
+  setTimeout(() => { try { if (peer) peer.destroy(); } catch (e) { /* egal */ } }, 400);
+  Object.assign(netz, { aktiv: false, host: false, gast: false, peer: null, conn: null, laeuft: false, evt: [], lobby: null, wartet: false });
+  netz.gaeste = new Map(); netz.verlauf = []; netz.sendZeiten.clear();
+  zumMenue();
+  if (text) { $('titel').classList.add('versteckt'); $('online').classList.remove('versteckt'); onStatus('⚠️ ' + text); }
+}
+// Knöpfe
+$('onlineKnopf').onclick = () => {
+  audioStart();
+  try { $('onName').value = localStorage.getItem('turbotor-name') || ''; } catch (e) { /* egal */ }
+  $('titel').classList.add('versteckt'); $('online').classList.remove('versteckt'); onStatus('');
+};
+$('onZurueck').onclick = () => { if (netz.peer && !netz.aktiv) { try { netz.peer.destroy(); } catch (e) { /* egal */ } netz.peer = null; } $('online').classList.add('versteckt'); $('titel').classList.remove('versteckt'); };
+$('onErstellen').onclick = () => raumErstellen();
+$('onBeitreten').onclick = () => beitreten();
+$('onCode').addEventListener('keydown', e => { if (e.key === 'Enter') beitreten(); });
+$('lobStart').onclick = () => { audioStart(); lobbyStarten(); };
+$('lobVerlassen').onclick = () => onlineVerlassen();
+$('lobAuto').onchange = e => {
+  netz.meinAuto = AUTO_TYPEN[e.target.value] ? e.target.value : 'flitzer';
+  if (netz.gast) senden(netz.conn, { t: 'auto', typ: netz.meinAuto }); else lobbyAktualisieren();
+};
+
+window.TT = { spiel, ball, get ich() { return ich; }, update, neuesSpiel, tasten, neu, POLSTER, netz, raumErstellen, beitreten, lobbyStarten, zurueckInDenRaum, onlineVerlassen };
