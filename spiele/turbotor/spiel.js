@@ -14,7 +14,9 @@ const BREIT = 52, LANG = 78, HOCH = 34;       // halbe Breite (x), halbe Länge 
 const ECKE = 114;                              // Ecken sind abgeschrägt: |x| + |z| <= ECKE
 const TOR_B = 12, TOR_H = 11, TOR_T = 11;        // halbe Torbreite, Torhöhe, Tortiefe
 const G = 25;                                  // Schwerkraft
-const RAMPE = 8.5, RAMPE_OBEN = 6, TOR_RAMPE = 2; // Rundungen am Rand (zum Hochfahren!)
+const RAMPE = 8.5, RAMPE_OBEN = 6, TOR_RAMPE = 2;
+const KORB_Y = 15, KORB_R = 5.5, KORB_ABST = 6.5, KORB_DICKE = 0.4;   // 🏀 Korb-Ball: Höhe, Ring-Radius, Abstand zur Wand
+let toreOffen = true;                                                  // im Korb-Ball sind die Tore zu // Rundungen am Rand (zum Hochfahren!)
 // ---------------- Ball ----------------
 const BALL_R = 1.7, BALL_MAX = 74, BALL_PRALL = 0.62;
 // ---------------- Autos ----------------
@@ -384,7 +386,7 @@ function feldAbstand(x, y, z) {
   const ax = Math.abs(x), az = Math.abs(z);
   const w = Math.min(BREIT - ax, LANG - az, (ECKE - ax - az) / Math.SQRT2);   // nächste Wand
   let d = Math.min(rund(y, w, RAMPE), rund(HOCH - y, w, RAMPE_OBEN));
-  if (az > LANG - RAMPE - 2) {   // das Tor ist ein Kasten, der an das Feld angebaut ist
+  if (toreOffen && az > LANG - RAMPE - 2) {   // das Tor ist ein Kasten, der an das Feld angebaut ist
     const wg = Math.min(TOR_B - ax, LANG + TOR_T - az);
     const dt = Math.min(rund(y, wg, TOR_RAMPE), TOR_H - y, az - (LANG - RAMPE - 1));
     if (dt > d) d = dt;
@@ -430,9 +432,11 @@ const zuschauer = [];
     const l = Math.hypot(x2 - x1, z2 - z1), m = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.5, l), farbe ? leucht(farbe) : rahmen);
     m.position.set((x1 + x2) / 2, y, (z1 + z2) / 2); m.rotation.y = Math.atan2(x2 - x1, z2 - z1); arena.add(m);
   };
+  const torGruppe = new THREE.Group(), korbGruppe = new THREE.Group(); arena.add(torGruppe, korbGruppe); korbGruppe.visible = false;
+  arena.userData.torGruppe = torGruppe; arena.userData.korbGruppe = korbGruppe;
   const rampenMat = new THREE.MeshToonMaterial({ color: 0x3b7d3a, side: THREE.DoubleSide });
   const linienMat = leucht(0xe8f0ff);
-  function rampe(x1, z1, x2, z2, extA, extB) {
+  function rampe(x1, z1, x2, z2, extA, extB, gruppe = arena) {
     const l = Math.hypot(x2 - x1, z2 - z1), tx = (x2 - x1) / l, tz = (z2 - z1) / l;
     let nx = -tz, nz = tx; if (nx * (x1 + x2) + nz * (z1 + z2) > 0) { nx = -nx; nz = -nz; }   // nach innen
     const S = 12, pos = [], idx = [];
@@ -442,9 +446,9 @@ const zuschauer = [];
     }
     for (let j = 0; j < S; j++) idx.push(j, j + 1, S + 1 + j, j + 1, S + 2 + j, S + 1 + j);
     const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setIndex(idx); geo.computeVertexNormals();
-    const m = new THREE.Mesh(geo, rampenMat); m.receiveShadow = true; arena.add(m);
+    const m = new THREE.Mesh(geo, rampenMat); m.receiveShadow = true; gruppe.add(m);
     const linie = new THREE.Mesh(new THREE.BoxGeometry(0.25, 0.05, l + extA + extB), linienMat);   // weiße Linie, wo die Rampe anfängt
-    linie.position.set(x1 + tx * (l + extB - extA) / 2 + nx * RAMPE, 0.03, z1 + tz * (l + extB - extA) / 2 + nz * RAMPE); linie.rotation.y = Math.atan2(tx, tz); arena.add(linie);
+    linie.position.set(x1 + tx * (l + extB - extA) / 2 + nx * RAMPE, 0.03, z1 + tz * (l + extB - extA) / 2 + nz * RAMPE); linie.rotation.y = Math.atan2(tx, tz); gruppe.add(linie);
   }
   const ecken = [];   // Umriss des Feldes (Grundriss, ohne Tore)
   const ez = ECKE - BREIT, ex = ECKE - LANG;
@@ -469,14 +473,32 @@ const zuschauer = [];
   // Tore: leuchtende Pfosten + Netz
   for (const [team, s] of [['blau', -1], ['orange', 1]]) {
     const f = TEAMFARBE[team], z0 = s * LANG, z1 = s * (LANG + TOR_T);
-    for (const x of [-TOR_B, TOR_B]) { const p = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.35, TOR_H, 12), leucht(f)); p.position.set(x, TOR_H / 2, z0); arena.add(p); }
-    const latte = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.35, TOR_B * 2, 12), leucht(f)); latte.rotation.z = Math.PI / 2; latte.position.set(0, TOR_H, z0); arena.add(latte);
+    for (const x of [-TOR_B, TOR_B]) { const p = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.35, TOR_H, 12), leucht(f)); p.position.set(x, TOR_H / 2, z0); torGruppe.add(p); }
+    const latte = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.35, TOR_B * 2, 12), leucht(f)); latte.rotation.z = Math.PI / 2; latte.position.set(0, TOR_H, z0); torGruppe.add(latte);
     const netzMat = new THREE.MeshBasicMaterial({ color: 0xffffff, wireframe: true, transparent: true, opacity: 0.35 });
-    const hinten = new THREE.Mesh(new THREE.PlaneGeometry(TOR_B * 2, TOR_H, 18, 8), netzMat); hinten.position.set(0, TOR_H / 2, z1); arena.add(hinten);
-    const dach = new THREE.Mesh(new THREE.PlaneGeometry(TOR_B * 2, TOR_T, 18, 8), netzMat); dach.rotation.x = Math.PI / 2; dach.position.set(0, TOR_H, (z0 + z1) / 2); arena.add(dach);
-    for (const x of [-TOR_B, TOR_B]) { const sw = new THREE.Mesh(new THREE.PlaneGeometry(TOR_T, TOR_H, 8, 8), netzMat); sw.rotation.y = Math.PI / 2; sw.position.set(x, TOR_H / 2, (z0 + z1) / 2); arena.add(sw); }
+    const hinten = new THREE.Mesh(new THREE.PlaneGeometry(TOR_B * 2, TOR_H, 18, 8), netzMat); hinten.position.set(0, TOR_H / 2, z1); torGruppe.add(hinten);
+    const dach = new THREE.Mesh(new THREE.PlaneGeometry(TOR_B * 2, TOR_T, 18, 8), netzMat); dach.rotation.x = Math.PI / 2; dach.position.set(0, TOR_H, (z0 + z1) / 2); torGruppe.add(dach);
+    for (const x of [-TOR_B, TOR_B]) { const sw = new THREE.Mesh(new THREE.PlaneGeometry(TOR_T, TOR_H, 8, 8), netzMat); sw.rotation.y = Math.PI / 2; sw.position.set(x, TOR_H / 2, (z0 + z1) / 2); torGruppe.add(sw); }
     const glow = new THREE.Mesh(new THREE.PlaneGeometry(TOR_B * 2, TOR_H), new THREE.MeshBasicMaterial({ color: f, transparent: true, opacity: 0.12, side: THREE.DoubleSide, depthWrite: false }));
-    glow.position.set(0, TOR_H / 2, z0); arena.add(glow);
+    glow.position.set(0, TOR_H / 2, z0); torGruppe.add(glow);
+  }
+  // 🏀 Körbe (nur im Korb-Ball sichtbar): Tor-Loch zu, Rampe durchgehend, Brett + Ring + Netz
+  for (const [team, s] of [['blau', -1], ['orange', 1]]) {
+    const f = TEAMFARBE[team];
+    const zu = new THREE.Mesh(new THREE.PlaneGeometry(TOR_B * 2, TOR_H), glas); zu.position.set(0, TOR_H / 2, s * LANG); korbGruppe.add(zu);
+    rampe(TOR_B, s * LANG, -TOR_B, s * LANG, 0, 0, korbGruppe);
+    const brett = new THREE.Mesh(new THREE.BoxGeometry(16, 10, 0.4), new THREE.MeshPhongMaterial({ color: 0xf4f6fa, transparent: true, opacity: 0.85 }));
+    brett.position.set(0, KORB_Y + 4, s * (LANG - 0.3)); korbGruppe.add(brett);
+    const rahmenK = new THREE.Mesh(new THREE.BoxGeometry(6.5, 5, 0.45), leucht(f)); rahmenK.position.set(0, KORB_Y + 2.6, s * (LANG - 0.35)); korbGruppe.add(rahmenK);
+    const innen = new THREE.Mesh(new THREE.BoxGeometry(5.3, 3.8, 0.5), new THREE.MeshPhongMaterial({ color: 0xf4f6fa })); innen.position.copy(rahmenK.position); korbGruppe.add(innen);
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(KORB_R, KORB_DICKE, 12, 48), new THREE.MeshPhongMaterial({ color: 0xff6a1a, emissive: 0x662200 }));
+    ring.rotation.x = Math.PI / 2; ring.position.set(0, KORB_Y, s * (LANG - KORB_ABST)); korbGruppe.add(ring);
+    const halter = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.4, KORB_ABST - KORB_R), new THREE.MeshPhongMaterial({ color: 0xff6a1a }));
+    halter.position.set(0, KORB_Y, s * (LANG - (KORB_ABST - KORB_R) / 2)); korbGruppe.add(halter);
+    const netz = new THREE.Mesh(new THREE.CylinderGeometry(KORB_R, KORB_R * 0.6, 4, 24, 4, true), new THREE.MeshBasicMaterial({ color: 0xffffff, wireframe: true, transparent: true, opacity: 0.5 }));
+    netz.position.set(0, KORB_Y - 2, s * (LANG - KORB_ABST)); korbGruppe.add(netz);
+    const leuchtring = new THREE.Mesh(new THREE.RingGeometry(KORB_R - 0.6, KORB_R + 1.2, 40), new THREE.MeshBasicMaterial({ color: f, transparent: true, opacity: 0.25, side: THREE.DoubleSide, depthWrite: false }));
+    leuchtring.rotation.x = -Math.PI / 2; leuchtring.position.set(0, 0.05, s * (LANG - KORB_ABST)); korbGruppe.add(leuchtring);   // Markierung am Boden
   }
   // Tribünen mit Zuschauern (als InstancedMesh, damit es schnell bleibt)
   const plaetze = [];
@@ -897,8 +919,27 @@ function autoFlaeche(a) {
 // =====================================================================
 //  PHYSIK: BALL
 // =====================================================================
+const korbMitte = s => new THREE.Vector3(0, KORB_Y, s * (LANG - KORB_ABST));
+function korbRing(b) {   // Ball prallt vom Ring ab (der Ring ist ein Kreis aus "Rohr")
+  for (const s of [-1, 1]) {
+    const c = korbMitte(s), dx = b.pos.x - c.x, dz = b.pos.z - c.z, h = Math.hypot(dx, dz);
+    if (h < 1e-3 || Math.abs(b.pos.y - c.y) > W.ballR + KORB_DICKE + 0.5) continue;
+    const q = new THREE.Vector3(c.x + dx / h * KORB_R, c.y, c.z + dz / h * KORB_R);
+    const d = b.pos.clone().sub(q), l = d.length(), min = W.ballR + KORB_DICKE;
+    if (l < min && l > 1e-4) {
+      d.divideScalar(l); b.pos.addScaledVector(d, min - l);
+      const vn = b.vel.dot(d); if (vn < 0) { b.vel.addScaledVector(d, -vn * 1.6); if (-vn > 5) SFX.rumms(lautVon(b.pos) * 0.7); }
+    }
+  }
+}
+function korbDurch(vorherY) {   // fällt der Ball von oben durch einen Ring? → welches Team bekommt den Punkt
+  if (vorherY <= KORB_Y || ball.pos.y > KORB_Y || ball.vel.y >= 0) return null;
+  for (const s of [-1, 1]) { const c = korbMitte(s); if (Math.hypot(ball.pos.x - c.x, ball.pos.z - c.z) < KORB_R - W.ballR * 0.3) return s > 0 ? 'blau' : 'orange'; }
+  return null;
+}
 function ballUpdate(dt) {
   const b = ball, p = b.pos, v = b.vel;
+  b.vorherY = p.y;
   v.y -= W.g * dt;
   v.multiplyScalar(1 - 0.03 * dt);
   const sp = v.length(); if (sp > BALL_MAX) v.multiplyScalar(BALL_MAX / sp);
@@ -919,6 +960,7 @@ function ballUpdate(dt) {
     v.addScaledVector(vt, -Math.min(1, 0.22 * dt));
   }
   if (prall > 6) SFX.rumms(lautVon(p) * Math.min(1, prall / 30));
+  if (spiel.modus === 'korb') { korbRing(b); const t = korbDurch(b.vorherY); if (t) b.korbFuer = t; }
 }
 // Auto gegen Ball: Ball als Kugel, Auto als gedrehte Kiste
 const invQ = new THREE.Quaternion();
@@ -1253,8 +1295,9 @@ function phaseUpdate(dt) {
         else { spielEnde(); return; }
       }
     } else spiel.zeit += dt;
-    // Tor?
-    if (Math.abs(ball.pos.z) > LANG + W.ballR) torGefallen(ball.pos.z > 0 ? 'blau' : 'orange');
+    // Tor? (bzw. Korb)
+    if (spiel.modus === 'korb') { if (ball.korbFuer) { const t = ball.korbFuer; ball.korbFuer = null; torGefallen(t); } }
+    else if (Math.abs(ball.pos.z) > LANG + W.ballR) torGefallen(ball.pos.z > 0 ? 'blau' : 'orange');
   } else if (spiel.phase === 'tor') {
     spiel.phaseT -= dt / Math.max(0.01, spiel.zeitlupe);
     spiel.zeitlupe = Math.min(1, spiel.zeitlupe + dt * 0.6);
