@@ -68,6 +68,7 @@ function audioStart() {
   z.buffer = rauschBuf; z.loop = true; zf.type = 'bandpass'; zf.frequency.value = 650; zf.Q.value = 0.6; mg.gain.value = 0;
   z.connect(zf); zf.connect(mg); mg.connect(master); z.start();
   motor = { o, f, g, rg, mg };
+  zuschauerBauen();
   musikBereit();
 }
 function ton(f, dauer, typ, laut, f2 = null, verz = 0) {
@@ -212,17 +213,88 @@ function niederlageMelodie() {
   [[67, 0], [66, 0.45], [65, 0.9], [64, 1.35]].forEach(([m, v], i) => mTon(t + v, midi(m - 12), i === 3 ? 1.4 : 0.42, 'sawtooth', 0.09, 900, 0.04));
 }
 // --- Zuschauer ---
-function menge(dauer, laut, verz = 0, tief = false) {   // viele Stimmen = gefiltertes Rauschen, das "wabert"
+// --- Zuschauer: künstliche Stimmen (Säge-Ton durch "Vokal-Filter" = klingt wie aaah / ooh / eeh) ---
+const VOKALE = { a: [[800, 1], [1150, 0.5], [2900, 0.15]], o: [[450, 1], [800, 0.55], [2800, 0.08]], e: [[400, 1], [2000, 0.45], [2600, 0.2]], u: [[325, 1], [700, 0.3], [2500, 0.05]] };
+const VOKAL_LISTE = Object.keys(VOKALE);
+const publikum = { bus: null, stimmen: [] };
+function vokalFilter(quelle, vokal, ziel) {
+  return VOKALE[vokal].map(([f, l]) => {
+    const bp = ac.createBiquadFilter(), fg = ac.createGain();
+    bp.type = 'bandpass'; bp.frequency.value = f * (0.92 + Math.random() * 0.16); bp.Q.value = 7; fg.gain.value = l * 2.2;
+    quelle.connect(bp); bp.connect(fg); fg.connect(ziel); return bp;
+  });
+}
+// eine einzelne Stimme, die einmal ruft (für Jubel, "Ooohhh" und Sprechchöre)
+function stimme(t, dauer, hoehe, vokal, laut, art) {
+  const o = ac.createOscillator(), g = ac.createGain(), lfo = ac.createOscillator(), lg = ac.createGain();
+  o.type = 'sawtooth';
+  o.frequency.setValueAtTime(hoehe, t);
+  if (art === 'jubel') { o.frequency.exponentialRampToValueAtTime(hoehe * 1.3, t + 0.25); o.frequency.exponentialRampToValueAtTime(hoehe * 0.9, t + dauer); }
+  else if (art === 'enttaeuscht') { o.frequency.exponentialRampToValueAtTime(hoehe * 1.08, t + 0.2); o.frequency.exponentialRampToValueAtTime(hoehe * 0.62, t + dauer); }
+  else o.frequency.exponentialRampToValueAtTime(hoehe * 0.92, t + dauer);
+  lfo.frequency.value = 4.5 + Math.random() * 3; lg.gain.value = hoehe * (art === 'jubel' ? 0.04 : 0.02); lfo.connect(lg); lg.connect(o.frequency);
+  vokalFilter(o, vokal, g);
+  const an = art === 'chor' ? 0.03 : 0.06 + Math.random() * 0.12;
+  g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(laut, t + an);
+  g.gain.setValueAtTime(laut, t + dauer * (art === 'chor' ? 0.5 : 0.35)); g.gain.exponentialRampToValueAtTime(0.0001, t + dauer);
+  g.connect(master); o.start(t); o.stop(t + dauer + 0.05); lfo.start(t); lfo.stop(t + dauer + 0.05);
+}
+function fingerPfiff(t, laut) {   // 🤞 zwei Finger in den Mund und pfeifen
+  const o = ac.createOscillator(), g = ac.createGain(), f = 2300 + Math.random() * 900;
+  o.type = 'sine'; o.frequency.setValueAtTime(f * 0.85, t); o.frequency.exponentialRampToValueAtTime(f, t + 0.08); o.frequency.setValueAtTime(f, t + 0.3); o.frequency.exponentialRampToValueAtTime(f * 0.8, t + 0.5);
+  g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(laut, t + 0.04); g.gain.setValueAtTime(laut, t + 0.35); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.55);
+  o.connect(g); g.connect(master); o.start(t); o.stop(t + 0.6);
+}
+function klatschen(t, dauer, dichte, laut) {
+  for (let k = 0; k < dauer * dichte; k++) { const v = t + Math.random() * dauer; mRausch(v, 0.035, laut * (0.5 + Math.random() * 0.5), 900 + Math.random() * 1600, 'bandpass', master); }
+}
+// viele Leute auf einmal
+function menge(dauer, laut, verz = 0, tief = false) {
   if (!ac) return;
-  const t = ac.currentTime + verz;
-  for (let i = 0; i < 5; i++) {
-    const s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(), lfo = ac.createOscillator(), lg = ac.createGain();
-    s.buffer = rauschBuf; s.loop = true; f.type = 'bandpass'; f.Q.value = 1.2;
-    const fr = tief ? 300 + i * 90 : 600 + i * 420;
-    f.frequency.setValueAtTime(fr, t); if (tief) f.frequency.exponentialRampToValueAtTime(fr * 0.55, t + dauer);
-    lfo.frequency.value = 4 + Math.random() * 6; lg.gain.value = laut * 0.3; lfo.connect(lg); lg.connect(g.gain);
-    g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(laut, t + 0.25); g.gain.setValueAtTime(laut, t + dauer * 0.35); g.gain.exponentialRampToValueAtTime(0.0001, t + dauer);
-    s.connect(f); f.connect(g); g.connect(master); s.start(t, Math.random()); s.stop(t + dauer + 0.1); lfo.start(t); lfo.stop(t + dauer + 0.1);
+  const t = ac.currentTime + verz, n = 22;
+  for (let i = 0; i < n; i++) {
+    const frau = Math.random() < 0.45, hoehe = (frau ? 210 : 115) * (0.85 + Math.random() * 0.35);
+    const vokal = tief ? (Math.random() < 0.7 ? 'o' : 'u') : (Math.random() < 0.6 ? 'a' : 'e');
+    stimme(t + Math.random() * (tief ? 0.25 : 0.35), dauer * (0.7 + Math.random() * 0.35), hoehe * (tief ? 1.1 : 1.35), vokal, laut / n * 2.2, tief ? 'enttaeuscht' : 'jubel');
+  }
+  mRausch(t, dauer * 0.8, laut * 0.12, 1200, 'bandpass', master);   // ein bisschen "Atem" darunter
+  if (!tief) {
+    for (let i = 0; i < 6; i++) fingerPfiff(t + 0.3 + Math.random() * 2.2, 0.035);
+    klatschen(t + 1.2, 3, 60, 0.12);
+    for (let k = 0; k < 3; k++) for (let i = 0; i < 12; i++) {   // Sprechchor: "TOR! – TOR! – TOR!"
+      const v = t + 2.2 + k * 0.55 + Math.random() * 0.03;
+      stimme(v, 0.38, (Math.random() < 0.5 ? 140 : 250) * (0.97 + Math.random() * 0.06), 'o', laut / 12 * 1.6, 'chor');
+    }
+  } else klatschen(t + 1.6, 1.5, 6, 0.08);   // ein paar trösten mit Klatschen
+}
+// Hintergrund: Leute murmeln und rufen durcheinander
+function zuschauerBauen() {
+  publikum.bus = ac.createGain(); publikum.bus.gain.value = 1; publikum.bus.connect(master);
+  for (let i = 0; i < 12; i++) {
+    const o = ac.createOscillator(), g = ac.createGain(), lfo = ac.createOscillator(), lg = ac.createGain();
+    const grund = (i % 2 ? 210 : 115) * (0.85 + Math.random() * 0.35);
+    o.type = 'sawtooth'; o.frequency.value = grund; g.gain.value = 0;
+    lfo.frequency.value = 5 + Math.random() * 2; lg.gain.value = grund * 0.015; lfo.connect(lg); lg.connect(o.frequency);
+    const bps = vokalFilter(o, 'a', g);
+    g.connect(publikum.bus); o.start(); lfo.start();
+    publikum.stimmen.push({ o, g, bps, grund, naechste: 0 });
+  }
+}
+function zuschauerUpdate(aufregung, laut) {
+  if (!ac || !publikum.bus) return;
+  const t = ac.currentTime;
+  for (const s of publikum.stimmen) {
+    if (t < s.naechste) continue;
+    const silben = 1 + Math.floor(Math.random() * 3), dauer = 0.1 + Math.random() * 0.2 + aufregung * 0.45, vokal = VOKAL_LISTE[Math.floor(Math.random() * 4)];
+    VOKALE[vokal].forEach(([f], k) => s.bps[k].frequency.setTargetAtTime(f * (0.92 + Math.random() * 0.16), t, 0.02));
+    s.o.frequency.setTargetAtTime(s.grund * (1 + aufregung * 0.45) * (0.9 + Math.random() * 0.2), t, 0.04);
+    let z = t;
+    for (let k = 0; k < silben; k++) {   // ein Wort aus 1–3 Silben
+      s.g.gain.setTargetAtTime(laut * (0.4 + Math.random() * 0.6), z, 0.025);
+      s.g.gain.setTargetAtTime(0, z + dauer, 0.04);
+      z += dauer + 0.06;
+    }
+    s.naechste = z + 0.1 + Math.random() * (1.4 - aufregung);
   }
 }
 function stadionHupe(laut, verz = 0) {
@@ -667,13 +739,17 @@ addEventListener('keydown', e => {
   audioStart();
 });
 addEventListener('keyup', e => { tasten[e.code] = false; });
-addEventListener('mousedown', () => audioStart());
+const maus = { links: false };
+addEventListener('mousedown', e => { audioStart(); if (e.button === 0 && spiel.zustand === 'spiel' && !spiel.pause) maus.links = true; });
+addEventListener('mouseup', e => { if (e.button === 0) maus.links = false; });
+addEventListener('blur', () => { maus.links = false; for (const k in tasten) tasten[k] = false; });
+addEventListener('contextmenu', e => { if (spiel.zustand === 'spiel') e.preventDefault(); });
 let padAlt = {};
 function spielerEingabe(a) {
   const e = a.ein;
   let gas = (tasten.KeyW || tasten.ArrowUp ? 1 : 0) - (tasten.KeyS || tasten.ArrowDown ? 1 : 0);
   let lenk = (tasten.KeyD || tasten.ArrowRight ? 1 : 0) - (tasten.KeyA || tasten.ArrowLeft ? 1 : 0);
-  let sprung = !!tasten.Space, boost = !!(tasten.ShiftLeft || tasten.ShiftRight), drift = !!(tasten.KeyX || tasten.ControlLeft);
+  let sprung = !!tasten.Space, boost = !!(tasten.ShiftLeft || tasten.ShiftRight), drift = !!(maus.links || tasten.KeyX || tasten.ControlLeft);
   let roll = (tasten.KeyE ? 1 : 0) - (tasten.KeyQ ? 1 : 0), nick = gas;
   if (neu.KeyC) ballKamera = !ballKamera;
   // 🎮 Gamepad
@@ -734,10 +810,15 @@ function autoUpdate(a, dt, eingefroren) {
     if (vf > MAX_V && !boostet) vf = Math.max(MAX_V, vf - 8 * dt);
     vs *= Math.exp(-dt * (e.drift ? 1.6 : 11));
     const dreh = (e.drift ? 1.5 : 1) * (3.0 - 1.5 * Math.min(1, Math.abs(vf) / BOOST_V)) * Math.min(1, Math.abs(vf) / 4);
+    const altF = a.f.clone(), altR = rechts.clone();
     a.f.applyAxisAngle(n, -e.lenk * dreh * Math.sign(vf || 1) * dt);
     ausrichten(a);
     rechts.crossVectors(a.f, n);
-    a.vel.copy(a.f).multiplyScalar(vf).addScaledVector(rechts, vs);
+    if (e.drift && Math.abs(vf) > 5) {   // DRIFTEN: das Auto dreht sich, aber der Schwung will geradeaus → seitlich rutschen!
+      a.vel.copy(altF).multiplyScalar(vf).addScaledVector(altR, vs);
+      a.vel.addScaledVector(n, -a.vel.dot(n));
+      if (Math.abs(vs) > 4 && Math.random() < dt * 30) a.driftRauch = true;
+    } else a.vel.copy(a.f).multiplyScalar(vf).addScaledVector(rechts, vs);
     a.lenkAnz += (e.lenk - a.lenkAnz) * Math.min(1, dt * 10);
     if (sprungKante) {   // weg von der Fläche springen – auch von der Wand!
       a.vel.addScaledVector(n, SPRUNG); a.boden = false; a.sprungT = 0; a.doppelDa = true;
@@ -914,7 +995,17 @@ function effekteUpdate(dt) {
   spiel.effekte = spiel.effekte.filter(e => e.t < e.life);
 }
 // Boost-Spur hinter schnellen Autos
+const rauchGeo = new THREE.SphereGeometry(0.4, 8, 6);
+function driftRauch(a) {
+  for (const x of [-0.9, 0.9]) {
+    const m = new THREE.Mesh(rauchGeo, new THREE.MeshBasicMaterial({ color: 0xdddddd, transparent: true, opacity: 0.5, depthWrite: false }));
+    m.position.copy(a.pos).addScaledVector(vorne(a), -1.4).addScaledVector(new THREE.Vector3().crossVectors(a.f, a.n), x).addScaledVector(a.n, -0.4);
+    const v = a.n.clone().multiplyScalar(1.2 + Math.random());
+    effekt(m, 0.8, (e, k, dt) => { m.position.addScaledVector(v, dt); m.scale.setScalar(1 + k * 3); m.material.opacity = 0.45 * (1 - k); });
+  }
+}
 function spurUpdate(a, dt) {
+  if (a.driftRauch) { a.driftRauch = false; if (a.kaputt <= 0) driftRauch(a); }
   if (a.kaputt > 0 || !(a.boostet || tempo(a) > SUPER_V)) return;
   a.spurT = (a.spurT || 0) - dt;
   if (a.spurT > 0) return;
@@ -1253,8 +1344,10 @@ function motorTon() {
   motor.rg.gain.value = an && ich.boostet ? 0.12 : 0;
   // Zuschauer: lauter, wenn der Ball nah an einem Tor ist
   const torNah = ball.sichtbar ? clamp(1 - (LANG - Math.abs(ball.pos.z)) / 35, 0, 1) : 0;
-  const ziel = spiel.zustand === 'spiel' ? 0.03 + torNah * torNah * 0.12 + jubel * 0.05 : spiel.zustand === 'ende' ? 0.03 : 0.012;
+  const imSpiel = spiel.zustand === 'spiel', aufregung = imSpiel ? clamp(torNah * torNah + jubel * 0.5, 0, 1) : 0;
+  const ziel = imSpiel ? 0.006 + aufregung * 0.02 : 0.003;   // nur noch ganz leises Rauschen darunter
   motor.mg.gain.value += (ziel - motor.mg.gain.value) * 0.05;
+  zuschauerUpdate(aufregung, imSpiel ? 0.022 + aufregung * 0.05 : spiel.zustand === 'ende' ? 0.02 : 0.008);
 }
 
 // =====================================================================
@@ -1695,4 +1788,4 @@ $('lobAuto').onchange = e => {
   if (netz.gast) senden(netz.conn, { t: 'auto', typ: netz.meinAuto }); else lobbyAktualisieren();
 };
 
-window.TT = { musik, baueAuto, AUTO_TYPEN, feldAbstand, spiel, ball, get ich() { return ich; }, update, neuesSpiel, tasten, neu, POLSTER, netz, raumErstellen, beitreten, lobbyStarten, zurueckInDenRaum, onlineVerlassen };
+window.TT = { maus, musik, baueAuto, AUTO_TYPEN, feldAbstand, spiel, ball, get ich() { return ich; }, update, neuesSpiel, tasten, neu, POLSTER, netz, raumErstellen, beitreten, lobbyStarten, zurueckInDenRaum, onlineVerlassen };
