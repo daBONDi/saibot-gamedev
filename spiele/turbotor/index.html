@@ -44,6 +44,12 @@
     #ticker { position: absolute; top: 70px; right: 16px; display: flex; flex-direction: column; gap: 5px; align-items: flex-end; }
     .tick { background: rgba(0,0,0,.55); padding: 4px 12px; border-radius: 6px; font-weight: bold; font-size: 15px; }
     #endeStats { font-size: 22px; margin: 14px; line-height: 1.7; }
+    input { font-size: 20px; padding: 8px 12px; border-radius: 8px; border: 0; margin: 4px; width: 210px; text-align: center; }
+    #onCode { text-transform: uppercase; letter-spacing: 6px; font-weight: bold; width: 150px; }
+    .kasten { background: rgba(255,255,255,.07); border-radius: 14px; padding: 14px 26px; margin: 8px; min-width: 420px; }
+    #lobCode { font: italic 900 54px 'Segoe UI'; letter-spacing: 10px; color: #ffd23f; }
+    .lobTeam { display: inline-block; vertical-align: top; min-width: 190px; margin: 0 10px; text-align: left; font-size: 19px; line-height: 1.8; }
+    #onStatus, #lobInfo { min-height: 26px; color: #ffd98a; font-weight: bold; }
   </style>
 </head>
 <body>
@@ -69,13 +75,36 @@
       &nbsp; Bots: <select id="wahlBots"><option value="0">😊 Leicht</option><option value="1" selected>😐 Mittel</option><option value="2">😈 Profi</option></select><br>
       Dein Auto: <select id="wahlAuto"><option value="flitzer">🏎️ Flitzer</option><option value="brummer">🚙 Brummer</option><option value="flunder">🛸 Flunder</option></select>
     </div>
-    <button id="spielen">LOS GEHT'S!</button>
+    <div><button id="spielen">LOS GEHT'S!</button><button id="onlineKnopf">🌐 ONLINE</button></div>
     <div class="steuerung">
       <kbd>W</kbd><kbd>S</kbd> Gas / Bremse · <kbd>A</kbd><kbd>D</kbd> lenken · <kbd>Leertaste</kbd> springen (2× = Salto in die Richtung!)<br>
       <kbd>Shift</kbd> BOOST (damit kannst du fliegen!) · <kbd>X</kbd> driften · In der Luft: <kbd>W</kbd><kbd>S</kbd><kbd>A</kbd><kbd>D</kbd> drehen, <kbd>Q</kbd><kbd>E</kbd> rollen<br>
       <kbd>C</kbd> Ball-Kamera an/aus · <kbd>Esc</kbd> Pause · 🎮 Gamepad geht auch (RT Gas, A Springen, B Boost)
     </div>
     <p id="statistik"></p>
+  </div>
+
+  <div id="online" class="overlay versteckt">
+    <h2>🌐 Online mit Freunden</h2>
+    <div class="kasten">Dein Name: <input id="onName" maxlength="12" placeholder="Name"></div>
+    <div class="kasten">
+      <button id="onErstellen">🏟️ RAUM ERSTELLEN</button>
+      <p>… oder Code vom Freund eingeben:</p>
+      <input id="onCode" maxlength="4" placeholder="CODE"> <button id="onBeitreten">BEITRETEN</button>
+    </div>
+    <div id="onStatus"></div>
+    <button id="onZurueck" class="aus">Zurück</button>
+  </div>
+
+  <div id="lobby" class="overlay versteckt">
+    <h2>🏟️ Raum</h2>
+    <div>Code für deine Freunde:</div>
+    <div id="lobCode">----</div>
+    <div class="kasten" id="lobSpieler"></div>
+    <div class="kasten" id="lobEinst"></div>
+    <div class="kasten">Dein Auto: <select id="lobAuto"><option value="flitzer">🏎️ Flitzer</option><option value="brummer">🚙 Brummer</option><option value="flunder">🛸 Flunder</option></select></div>
+    <div id="lobInfo"></div>
+    <div><button id="lobStart">ANPFIFF!</button><button id="lobVerlassen" class="aus">Raum verlassen</button></div>
   </div>
 
   <div id="pause" class="overlay versteckt">
@@ -96,6 +125,6 @@
   <script type="importmap">
   { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/" } }
   </script>
-  <script type="module" src="spiel.js?v=1"></script>
+  <script type="module" src="spiel.js?v=2"></script>
 </body>
 </html>
