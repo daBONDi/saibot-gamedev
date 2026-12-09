@@ -21,6 +21,8 @@ const BALL_R = 1.7, BALL_MAX = 74, BALL_PRALL = 0.62;
 const AUTO_H = { x: 1.05, y: 0.55, z: 2.1 };   // halbe Größe der Auto-Kiste
 const MAX_V = 28, BOOST_V = 55, SUPER_V = 48, ACC = 25, BOOST_ACC = 36, BREMS = 52, ROLL_BREMS = 5, RUECK_V = 15;
 const SPRUNG = 10, DOPPEL = 8.5, SALTO = 14, SALTO_ZEIT = 0.6, BOOST_VERBRAUCH = 33;
+// Welt-Werte, die sich im Chaos-Modus ändern können
+const W = { g: G, ballR: BALL_R, prall: BALL_PRALL, sprung: 1, boostFrei: false, autoSkala: 1 };
 const TEAMFARBE = { blau: 0x2f8fff, orange: 0xff8a1f };
 const TEAMCSS = { blau: '#2f8fff', orange: '#ff8a1f' };
 const TEAMNAME = { blau: 'Blau', orange: 'Orange' };
@@ -552,7 +554,7 @@ const POLSTER = [];
 // =====================================================================
 //  BALL
 // =====================================================================
-const ball = { pos: new THREE.Vector3(0, BALL_R, 0), vel: new THREE.Vector3(), letzter: null, vorletzter: null, mesh: null, schatten: null, sichtbar: true };
+const ball = { pos: new THREE.Vector3(0, BALL_R, 0), r: BALL_R, vel: new THREE.Vector3(), letzter: null, vorletzter: null, mesh: null, schatten: null, sichtbar: true };
 (function baueBall() {
   const tex = leinwand(512, 256, (g, w, h) => {
     g.fillStyle = '#f2f4f8'; g.fillRect(0, 0, w, h);
@@ -710,7 +712,7 @@ function neuesAuto(team, typ, name, mensch) {
 }
 function aufstellen(a, slot) {
   const [x, z] = STARTPLAETZE[spiel.groesse][slot], s = a.team === 'blau' ? 1 : -1;
-  a.pos.set(x * s, AUTO_H.y, z * s); a.vel.set(0, 0, 0); a.dreh.set(0, 0, 0);
+  a.pos.set(x * s, AUTO_H.y * W.autoSkala, z * s); a.vel.set(0, 0, 0); a.dreh.set(0, 0, 0);
   a.yaw = Math.atan2(-a.pos.x, -a.pos.z); aufYaw(a);
   a.boden = true; a.saltoT = 0; a.doppelDa = false; a.sprungDa = true; a.boost = 33; a.kaputt = 0; a.modell.g.visible = true;
 }
@@ -786,7 +788,7 @@ function autoUpdate(a, dt, eingefroren) {
     a.kaputt -= dt;
     if (a.kaputt <= 0) {
       const s = a.team === 'blau' ? -1 : 1;
-      a.pos.set(rnd(-10, 10), AUTO_H.y, s * (LANG - 12)); a.vel.set(0, 0, 0); a.yaw = s < 0 ? 0 : Math.PI;
+      a.pos.set(rnd(-10, 10), AUTO_H.y * W.autoSkala, s * (LANG - 12)); a.vel.set(0, 0, 0); a.yaw = s < 0 ? 0 : Math.PI;
       aufYaw(a); a.boden = true; a.boost = 33; a.modell.g.visible = true;
     }
     return;
@@ -796,13 +798,13 @@ function autoUpdate(a, dt, eingefroren) {
   const f = vorne(a);
   // Boost
   const boostet = e.boost && a.boost > 0;
-  if (boostet) { a.boost = Math.max(0, a.boost - BOOST_VERBRAUCH * dt); }
+  if (boostet && !W.boostFrei) { a.boost = Math.max(0, a.boost - BOOST_VERBRAUCH * dt); }
   a.boostet = boostet;
   if (a.boden) {
     // ---- Fahren (auf Boden, Rampe oder Wand) ----
     const n = a.n, rechts = new THREE.Vector3().crossVectors(a.f, n);
     let vf = a.vel.dot(a.f), vs = a.vel.dot(rechts);
-    vf -= G * a.f.y * dt; vs -= G * rechts.y * dt;   // an der Wand zieht die Schwerkraft nach unten
+    vf -= W.g * a.f.y * dt; vs -= W.g * rechts.y * dt;   // an der Wand zieht die Schwerkraft nach unten
     if (boostet) vf = Math.min(BOOST_V, vf + BOOST_ACC * dt);
     if (e.gas > 0.05) { if (vf < 0) vf = Math.min(0, vf + BREMS * dt); else if (vf < MAX_V) vf = Math.min(MAX_V, vf + ACC * e.gas * dt); }
     else if (e.gas < -0.05) { if (vf > 0) vf = Math.max(0, vf - BREMS * dt); else vf = Math.max(-RUECK_V, vf + ACC * e.gas * dt); }
@@ -821,13 +823,13 @@ function autoUpdate(a, dt, eingefroren) {
     } else a.vel.copy(a.f).multiplyScalar(vf).addScaledVector(rechts, vs);
     a.lenkAnz += (e.lenk - a.lenkAnz) * Math.min(1, dt * 10);
     if (sprungKante) {   // weg von der Fläche springen – auch von der Wand!
-      a.vel.addScaledVector(n, SPRUNG); a.boden = false; a.sprungT = 0; a.doppelDa = true;
+      a.vel.addScaledVector(n, SPRUNG * W.sprung); a.boden = false; a.sprungT = 0; a.doppelDa = true;
       SFX.sprung(lautVon(a.pos));
     }
   } else {
     // ---- In der Luft ----
     a.sprungT += dt;
-    a.vel.y -= G * dt;
+    a.vel.y -= W.g * dt;
     if (boostet) a.vel.addScaledVector(f, BOOST_ACC * dt);
     if (a.saltoT > 0) {
       a.saltoT -= dt;
@@ -853,7 +855,7 @@ function autoUpdate(a, dt, eingefroren) {
           a.dreh.set(e.gas / richt * w, 0, e.lenk / richt * w);
           a.saltoT = SALTO_ZEIT;
           SFX.salto(lautVon(a.pos));
-        } else { a.vel.y = Math.max(a.vel.y, 0) + DOPPEL; SFX.sprung(lautVon(a.pos)); }
+        } else { a.vel.y = Math.max(a.vel.y, 0) + DOPPEL * W.sprung; SFX.sprung(lautVon(a.pos)); }
       }
     }
   }
@@ -864,7 +866,7 @@ function autoUpdate(a, dt, eingefroren) {
 // Auto auf der Fläche halten, Landen, Runterfallen
 const tmpN = new THREE.Vector3(), tmpN2 = new THREE.Vector3();
 function autoFlaeche(a) {
-  const p = a.pos, v = a.vel, H = AUTO_H.y;
+  const p = a.pos, v = a.vel, H = AUTO_H.y * W.autoSkala;
   const d = feldAbstand(p.x, p.y, p.z);
   if (a.boden) {
     if (d > H + 0.9) { a.boden = false; a.sprungT = 0; a.doppelDa = true; return; }   // über eine Kante gefahren
@@ -897,11 +899,11 @@ function autoFlaeche(a) {
 // =====================================================================
 function ballUpdate(dt) {
   const b = ball, p = b.pos, v = b.vel;
-  v.y -= G * dt;
+  v.y -= W.g * dt;
   v.multiplyScalar(1 - 0.03 * dt);
   const sp = v.length(); if (sp > BALL_MAX) v.multiplyScalar(BALL_MAX / sp);
   p.addScaledVector(v, dt);
-  const r = BALL_R;
+  const r = W.ballR;
   let prall = 0;
   const d = feldAbstand(p.x, p.y, p.z);
   if (d < r) {
@@ -910,7 +912,7 @@ function ballUpdate(dt) {
     const vn = v.dot(n);
     if (vn < -3) {   // richtiger Aufprall: abprallen
       prall = -vn;
-      let zurueck = -vn * BALL_PRALL; if (zurueck < 1.2 && n.y > 0.5) zurueck = 0;
+      let zurueck = -vn * W.prall; if (zurueck < 1.2 && n.y > 0.5) zurueck = 0;
       v.addScaledVector(n, -vn + zurueck);
     } else if (vn < 0) v.addScaledVector(n, -vn);   // nur rollen: der Kurve folgen, ohne Schwung zu verlieren
     const vt = v.clone().addScaledVector(n, -v.dot(n));   // rollen bremst ein bisschen
@@ -922,14 +924,14 @@ function ballUpdate(dt) {
 const invQ = new THREE.Quaternion();
 function autoBall(a) {
   if (a.kaputt > 0 || !ball.sichtbar) return;
-  if (a.pos.distanceTo(ball.pos) > BALL_R + 3) return;
+  if (a.pos.distanceTo(ball.pos) > W.ballR + 3 * W.autoSkala) return;
   invQ.copy(a.q).invert();
   const lokal = ball.pos.clone().sub(a.pos).applyQuaternion(invQ);
-  const nah = new THREE.Vector3(clamp(lokal.x, -AUTO_H.x, AUTO_H.x), clamp(lokal.y, -AUTO_H.y, AUTO_H.y), clamp(lokal.z, -AUTO_H.z, AUTO_H.z));
+  const S = W.autoSkala, nah = new THREE.Vector3(clamp(lokal.x, -AUTO_H.x * S, AUTO_H.x * S), clamp(lokal.y, -AUTO_H.y * S, AUTO_H.y * S), clamp(lokal.z, -AUTO_H.z * S, AUTO_H.z * S));
   const d = lokal.clone().sub(nah), dist = d.length();
-  if (dist >= BALL_R) return;
+  if (dist >= W.ballR) return;
   const n = (dist > 1e-4 ? d.divideScalar(dist) : new THREE.Vector3(0, 1, 0)).applyQuaternion(a.q);
-  ball.pos.addScaledVector(n, BALL_R - dist + 0.01);
+  ball.pos.addScaledVector(n, W.ballR - dist + 0.01);
   const vrel = ball.vel.clone().sub(a.vel), vn = vrel.dot(n);
   if (vn < 0 && a.trefferCd <= 0) {
     ball.vel.addScaledVector(n, -vn * 1.55);
@@ -944,19 +946,20 @@ function autoBall(a) {
     const zielTor = new THREE.Vector3(0, 0, a.team === 'blau' ? LANG : -LANG);
     if (ball.vel.length() > 25 && ball.vel.clone().normalize().dot(zielTor.clone().sub(ball.pos).normalize()) > 0.85) a.stat.schuesse++;
     SFX.schuss(-vn + schub, lautVon(ball.pos));
-    funken(ball.pos.clone().addScaledVector(n, -BALL_R), 0xffffff, Math.min(14, 3 + Math.floor(-vn / 4)));
+    funken(ball.pos.clone().addScaledVector(n, -W.ballR), 0xffffff, Math.min(14, 3 + Math.floor(-vn / 4)));
   } else if (vn < 0) ball.vel.addScaledVector(n, -vn);
 }
 // Auto gegen Auto: anrempeln – oder mit Überschall EXPLODIEREN lassen 💥
 function autoAuto(a, b) {
   if (a.kaputt > 0 || b.kaputt > 0) return;
   const d = b.pos.clone().sub(a.pos), l = d.length();
-  if (l > 3 || l < 1e-4) return;
+  const ab = 3 * W.autoSkala;
+  if (l > ab || l < 1e-4) return;
   const n = d.divideScalar(l);
   if (!netz.gast) for (const [t, o, s] of [[a, b, 1], [b, a, -1]]) {
     if (t.team !== o.team && tempo(t) > SUPER_V && vorne(t).dot(n.clone().multiplyScalar(s)) > 0.6) { zerstoeren(o, t); return; }
   }
-  const zuviel = 3 - l;
+  const zuviel = ab - l;
   a.pos.addScaledVector(n, -zuviel / 2); b.pos.addScaledVector(n, zuviel / 2);
   const vn = b.vel.clone().sub(a.vel).dot(n);
   if (vn < 0) { a.vel.addScaledVector(n, vn * 0.7); b.vel.addScaledVector(n, -vn * 0.7); if (-vn > 8) SFX.rumms(lautVon(a.pos)); }
@@ -1022,9 +1025,9 @@ function spurUpdate(a, dt) {
 function ballVorhersage(t) {   // Wo ist der Ball in t Sekunden? (einfach gerechnet, mit Bodensprüngen)
   const p = ball.pos.clone(), v = ball.vel.clone(), dt = 0.05;
   for (let s = 0; s < t; s += dt) {
-    v.y -= G * dt; p.addScaledVector(v, dt);
+    v.y -= W.g * dt; p.addScaledVector(v, dt);
     const d = feldAbstand(p.x, p.y, p.z);
-    if (d < BALL_R) { const n = feldNormale(p, tmpV); p.addScaledVector(n, BALL_R - d); const vn = v.dot(n); if (vn < -3) v.addScaledVector(n, -vn * (1 + BALL_PRALL)); else if (vn < 0) v.addScaledVector(n, -vn); }
+    if (d < W.ballR) { const n = feldNormale(p, tmpV); p.addScaledVector(n, W.ballR - d); const vn = v.dot(n); if (vn < -3) v.addScaledVector(n, -vn * (1 + W.prall)); else if (vn < 0) v.addScaledVector(n, -vn); }
   }
   return p;
 }
@@ -1174,7 +1177,7 @@ function alleAufstellen() {
   ['blau', 'orange'].forEach(t => spiel.autos.filter(a => a.team === t).forEach((a, i) => aufstellen(a, Math.min(i, spiel.groesse - 1))));
   // mehr Menschen als Plätze (z. B. 4 Freunde gegen 2 Bots)? Dann etwas daneben aufstellen
   ['blau', 'orange'].forEach(t => spiel.autos.filter(a => a.team === t).forEach((a, i) => { if (i >= spiel.groesse) a.pos.x += (a.team === 'blau' ? 1 : -1) * (6 + 6 * (i - spiel.groesse)); }));
-  ball.pos.set(0, BALL_R, 0); ball.vel.set(0, 0, 0); ball.letzter = ball.vorletzter = null; ball.sichtbar = true; ball.mesh.visible = true;
+  ball.pos.set(0, W.ballR, 0); ball.vel.set(0, 0, 0); ball.letzter = ball.vorletzter = null; ball.sichtbar = true; ball.mesh.visible = true;
 }
 function anstoss() {
   alleAufstellen();
@@ -1251,7 +1254,7 @@ function phaseUpdate(dt) {
       }
     } else spiel.zeit += dt;
     // Tor?
-    if (Math.abs(ball.pos.z) > LANG + BALL_R) torGefallen(ball.pos.z > 0 ? 'blau' : 'orange');
+    if (Math.abs(ball.pos.z) > LANG + W.ballR) torGefallen(ball.pos.z > 0 ? 'blau' : 'orange');
   } else if (spiel.phase === 'tor') {
     spiel.phaseT -= dt / Math.max(0.01, spiel.zeitlupe);
     spiel.zeitlupe = Math.min(1, spiel.zeitlupe + dt * 0.6);
@@ -1283,7 +1286,7 @@ function modelleUpdate(dt) {
     const m = a.modell;
     if (m.schild) { m.schild.visible = a !== ich && a.kaputt <= 0; m.schild.position.set(a.pos.x, a.pos.y + 2.6, a.pos.z); }
     if (a.kaputt > 0) continue;
-    m.g.position.copy(a.pos); m.g.quaternion.copy(a.q);
+    m.g.position.copy(a.pos); m.g.quaternion.copy(a.q); m.g.scale.setScalar(W.autoSkala);
     const vf = a.vel.dot(vorne(a));
     for (const r of m.raeder) { r.dreh.rotation.x += vf * dt / r.r; if (r.vorne) r.halter.rotation.y = -a.lenkAnz * 0.45; }
     m.flamme.visible = !!a.boostet;
@@ -1293,9 +1296,10 @@ function modelleUpdate(dt) {
   }
   ball.mesh.position.copy(ball.pos);
   const v = Math.hypot(ball.vel.x, ball.vel.z);
-  if (v > 0.1) { achse.set(ball.vel.z, 0, -ball.vel.x).normalize(); ball.mesh.rotateOnWorldAxis(achse, v * dt / BALL_R); }
+  if (v > 0.1) { achse.set(ball.vel.z, 0, -ball.vel.x).normalize(); ball.mesh.rotateOnWorldAxis(achse, v * dt / W.ballR); }
+  ball.mesh.scale.setScalar(W.ballR / BALL_R);
   ball.schatten.position.set(ball.pos.x, 0.03, ball.pos.z);
-  ball.schatten.scale.setScalar(clamp(1.2 - ball.pos.y / 25, 0.35, 1.2));
+  ball.schatten.scale.setScalar(clamp(1.2 - ball.pos.y / 25, 0.35, 1.2) * W.ballR / BALL_R);
   ball.schatten.visible = ball.sichtbar && Math.abs(ball.pos.z) < LANG + TOR_T;
 }
 const kamZiel = new THREE.Vector3(), kamBlick = new THREE.Vector3(0, 0, 0);
@@ -1709,8 +1713,8 @@ function snapAnwenden(d) {
   if (Array.isArray(d.b)) {
     const hp = V3(d.b, 0), hv = V3(d.b, 3), vor = Math.min(0.15, netz.rtt / 2);
     hp.addScaledVector(hv, vor);
-    if (hp.y > BALL_R + 0.1) { hp.y -= 0.5 * G * vor * vor; hv.y -= G * vor; }
-    hp.y = Math.max(BALL_R, hp.y);
+    if (hp.y > W.ballR + 0.1) { hp.y -= 0.5 * W.g * vor * vor; hv.y -= W.g * vor; }
+    hp.y = Math.max(W.ballR, hp.y);
     const war = ball.sichtbar;
     ball.sichtbar = !!d.bs; ball.mesh.visible = ball.sichtbar;
     if (!war || spiel.phase !== 'spiel' || ball.pos.distanceTo(hp) > 5) { ball.pos.copy(hp); ball.vel.copy(hv); }
