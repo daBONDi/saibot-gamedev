@@ -63,7 +63,12 @@ function audioStart() {
   const r = ac.createBufferSource(), rf = ac.createBiquadFilter(), rg = ac.createGain();
   r.buffer = rauschBuf; r.loop = true; rf.type = 'bandpass'; rf.frequency.value = 1400; rg.gain.value = 0;
   r.connect(rf); rf.connect(rg); rg.connect(master); r.start();
-  motor = { o, f, g, rg };
+  // leises Zuschauer-Rauschen im Stadion (wird lauter, wenn's spannend wird)
+  const z = ac.createBufferSource(), zf = ac.createBiquadFilter(), mg = ac.createGain();
+  z.buffer = rauschBuf; z.loop = true; zf.type = 'bandpass'; zf.frequency.value = 650; zf.Q.value = 0.6; mg.gain.value = 0;
+  z.connect(zf); zf.connect(mg); mg.connect(master); z.start();
+  motor = { o, f, g, rg, mg };
+  musikBereit();
 }
 function ton(f, dauer, typ, laut, f2 = null, verz = 0) {
   if (!ac || laut < 0.003) return;
@@ -93,6 +98,167 @@ const SFX = {
   rumms: l => { ton(110, 0.15, 'square', 0.12 * l, 60); rausch(0.1, 0.15 * l, 600); },
   pfiff: () => { ton(2300, 0.25, 'sine', 0.12); ton(2300, 0.5, 'sine', 0.12, null, 0.32); },
 };
+
+
+// =====================================================================
+//  🎵 MUSIK – eigene Lieder, live im Browser erzeugt (Schlagzeug, Bass, Akkorde, Melodie)
+// =====================================================================
+const midi = n => 440 * Math.pow(2, (n - 69) / 12);
+// Akkorde: [Grundton (tiefe Bass-Note), 'm' = Moll / 'M' = Dur]
+const LIEDER = {
+  menue: {   // 🎶 "Startlinie" – locker und fröhlich
+    bpm: 104, takte: [[36, 'M'], [33, 'm'], [29, 'M'], [31, 'M']],
+    kick: 'x.....x...x.....', snare: '....x.......x...', hat: '..x...x...x...x.', offen: '..............x.', klatsch: '................',
+    bass: 'R...R.O.R...R.5.', bassTyp: 'triangle', leadAb: 4, leadTyp: 'triangle', leadLaut: 0.07, arp: true, padLaut: 0.035,
+    motive: [[2, null, 3, null, 4, null, 3, null, 2, null, null, 1, 2, null, null, null], [1, null, 2, null, 3, null, 2, 1, 0, null, null, null, 1, null, null, null]],
+  },
+  vollgas: { // 🎶 "Vollgas" – schnell und treibend
+    bpm: 128, takte: [[33, 'm'], [29, 'M'], [36, 'M'], [31, 'M'], [33, 'm'], [29, 'M'], [36, 'M'], [31, 'M']],
+    kick: 'x...x...x...x...', snare: '....x.......x...', hat: 'x.x.x.x.x.x.x.x.', offen: '..x...x...x...x.', klatsch: '....x.......x...',
+    bass: 'R.RO.R.RR.RO.R5.', bassTyp: 'sawtooth', leadAb: 4, leadTyp: 'square', leadLaut: 0.05, arp: true, padLaut: 0.03,
+    motive: [[3, null, 2, null, 3, null, 4, null, 3, 2, null, 1, 2, null, null, null], [1, null, 2, null, 3, null, 2, null, 1, null, 0, null, 1, null, null, null],
+             [3, null, 3, 4, null, 3, null, 2, null, 3, null, 4, 3, null, null, null], [2, null, 1, null, 2, null, 3, null, 4, null, null, 3, null, null, null, null]],
+  },
+  verlaengerung: { // 🎶 "Goldenes Tor" – spannend und noch schneller
+    bpm: 146, takte: [[38, 'm'], [34, 'M'], [36, 'M'], [33, 'M']],
+    kick: 'x...x...x...x.x.', snare: '....x.......x...', hat: 'xxxxxxxxxxxxxxxx', offen: '..x...x...x...x.', klatsch: '....x.......x..x',
+    bass: 'RRORRRORRRORRR5O', bassTyp: 'sawtooth', leadAb: 0, leadTyp: 'square', leadLaut: 0.045, arp: false, padLaut: 0.035,
+    motive: [[3, null, 3, null, 4, null, 3, null, 2, null, 2, null, 1, null, 2, null], [3, null, 4, null, 3, null, 2, null, 3, null, 4, null, 4, null, null, null]],
+  },
+};
+const musik = { gain: null, an: true, wunsch: 'menue', lied: null, name: null, schritt: 0, zeit: 0 };
+try { musik.an = localStorage.getItem('turbotor-musik') !== '0'; } catch (e) { /* egal */ }
+const MUSIK_LAUT = 0.32;
+function musikBereit() {   // wird beim ersten Klick/Tastendruck aufgerufen (vorher darf der Browser keinen Ton machen)
+  if (!ac || musik.gain) return;
+  musik.gain = ac.createGain(); musik.gain.gain.value = musik.an ? MUSIK_LAUT : 0; musik.gain.connect(master);
+  musikSpielen(musik.wunsch, true);
+}
+function musikSpielen(name, neu = false) {
+  musik.wunsch = name;
+  if (!ac || !musik.gain || (musik.name === name && !neu)) return;
+  musik.name = name; musik.lied = name ? LIEDER[name] : null; musik.schritt = 0; musik.zeit = ac.currentTime + 0.08;
+}
+function musikUmschalten() {
+  musik.an = !musik.an;
+  try { localStorage.setItem('turbotor-musik', musik.an ? '1' : '0'); } catch (e) { /* egal */ }
+  if (musik.gain) musik.gain.gain.setTargetAtTime(musik.an ? MUSIK_LAUT : 0, ac.currentTime, 0.1);
+  if (spiel.zustand === 'spiel') untermeldung(musik.an ? '🎵 Musik an' : '🔇 Musik aus', 1.2);
+}
+function musikDucken(dauer) {   // beim Tor wird die Musik kurz leise
+  if (!musik.gain || !musik.an) return;
+  const t = ac.currentTime, g = musik.gain.gain;
+  g.cancelScheduledValues(t); g.setTargetAtTime(MUSIK_LAUT * 0.15, t, 0.05); g.setTargetAtTime(MUSIK_LAUT, t + dauer, 0.6);
+}
+// --- Instrumente (spielen zu einer genauen Zeit t) ---
+function mTon(t, f, dauer, typ, laut, filter = 0, anschlag = 0.005, ziel = musik.gain) {
+  const o = ac.createOscillator(), g = ac.createGain();
+  o.type = typ; o.frequency.setValueAtTime(f, t);
+  g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(laut, t + anschlag); g.gain.exponentialRampToValueAtTime(0.0001, t + dauer);
+  if (filter) { const fi = ac.createBiquadFilter(); fi.type = 'lowpass'; fi.frequency.setValueAtTime(filter, t); fi.frequency.exponentialRampToValueAtTime(Math.max(80, filter * 0.3), t + dauer); o.connect(fi); fi.connect(g); }
+  else o.connect(g);
+  g.connect(ziel); o.start(t); o.stop(t + dauer + 0.05);
+}
+function mRausch(t, dauer, laut, freq, typ = 'highpass', ziel = musik.gain) {
+  const s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain();
+  s.buffer = rauschBuf; f.type = typ; f.frequency.value = freq;
+  g.gain.setValueAtTime(laut, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dauer);
+  s.connect(f); f.connect(g); g.connect(ziel); s.start(t, Math.random()); s.stop(t + dauer + 0.05);
+}
+function trommel(t, art, laut = 1) {
+  if (art === 'kick') { const o = ac.createOscillator(), g = ac.createGain(); o.frequency.setValueAtTime(150, t); o.frequency.exponentialRampToValueAtTime(42, t + 0.13); g.gain.setValueAtTime(0.55 * laut, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.3); o.connect(g); g.connect(musik.gain); o.start(t); o.stop(t + 0.35); }
+  else if (art === 'snare') { mRausch(t, 0.16, 0.22 * laut, 1500, 'bandpass'); mTon(t, 190, 0.1, 'triangle', 0.12 * laut); }
+  else if (art === 'klatsch') { for (const v of [0, 0.012, 0.024]) mRausch(t + v, 0.09, 0.12 * laut, 1100, 'bandpass'); }
+  else if (art === 'hat') mRausch(t, 0.035, 0.05 * laut, 8000);
+  else if (art === 'offen') mRausch(t, 0.18, 0.05 * laut, 7000);
+}
+function schrittSpielen(L, schritt, t) {
+  const s = schritt % 16, takt = Math.floor(schritt / 16), nr = takt % L.takte.length, sd = 60 / L.bpm / 4;
+  const [r, art] = L.takte[nr], toene = [r, r + (art === 'm' ? 3 : 4), r + 7, r + 12, r + 12 + (art === 'm' ? 3 : 4)];
+  const intro = takt < 2;   // die ersten 2 Takte nur Schlagzeug und Bass
+  if (L.kick[s] === 'x') trommel(t, 'kick');
+  if (!intro && L.snare[s] === 'x') trommel(t, 'snare');
+  if (!intro && L.klatsch[s] === 'x') trommel(t, 'klatsch');
+  if (L.hat[s] === 'x') trommel(t, 'hat', s % 4 === 0 ? 1 : 0.6);
+  if (L.offen[s] === 'x') trommel(t, 'offen');
+  if (nr === L.takte.length - 1 && s >= 12 && !intro) trommel(t, 'snare', 0.4 + (s - 12) * 0.15);   // kleiner Wirbel am Ende
+  const b = L.bass[s];
+  if (b !== '.') mTon(t, midi(b === 'O' ? r + 12 : b === '5' ? r + 7 : r), sd * 1.7, L.bassTyp, 0.14, 700);
+  if (s === 0 && !intro) for (const n of toene.slice(0, 3)) mTon(t, midi(n + 24), sd * 16, 'sawtooth', L.padLaut, 1200, 0.25);
+  const durchgang = Math.floor(takt / L.takte.length);
+  const melodie = !intro && (nr >= L.leadAb || durchgang % 2 === 1);
+  if (melodie) {
+    const m = L.motive[(nr + durchgang) % L.motive.length][s];
+    if (m !== null) { mTon(t, midi(toene[m] + 36), sd * 1.8, L.leadTyp, L.leadLaut, 2600); mTon(t, midi(toene[m] + 36) * 1.005, sd * 1.8, L.leadTyp, L.leadLaut * 0.5, 2600); }
+  } else if (L.arp && !intro) mTon(t, midi(toene[[0, 1, 2, 3, 2, 1][s % 6]] + 36), sd * 0.9, 'triangle', 0.035, 3000);
+}
+function musikUpdate() {
+  if (!ac || !musik.lied) return;
+  const L = musik.lied, sd = 60 / L.bpm / 4;
+  if (musik.zeit < ac.currentTime - 0.3) musik.zeit = ac.currentTime + 0.05;   // nach einer Pause nicht alles nachholen
+  while (musik.zeit < ac.currentTime + 0.2) { schrittSpielen(L, musik.schritt, musik.zeit); musik.zeit += sd; musik.schritt++; }
+}
+// --- Melodien am Spielende ---
+function siegMelodie() {
+  if (!ac || !musik.gain) return;
+  const t = ac.currentTime + 0.1, n = [[60, 0], [64, 0.15], [67, 0.3], [72, 0.45], [67, 0.75], [72, 0.9]];
+  for (const [m, v] of n) { mTon(t + v, midi(m), 0.35, 'square', 0.08, 3000); trommel(t + v, 'snare', 0.4); }
+  for (const m of [60, 64, 67, 72, 76]) mTon(t + 1.05, midi(m), 1.6, 'sawtooth', 0.045, 2500, 0.03);
+  trommel(t + 1.05, 'kick'); mRausch(t + 1.05, 1.4, 0.08, 6000);
+}
+function niederlageMelodie() {
+  if (!ac || !musik.gain) return;
+  const t = ac.currentTime + 0.1;
+  [[67, 0], [66, 0.45], [65, 0.9], [64, 1.35]].forEach(([m, v], i) => mTon(t + v, midi(m - 12), i === 3 ? 1.4 : 0.42, 'sawtooth', 0.09, 900, 0.04));
+}
+// --- Zuschauer ---
+function menge(dauer, laut, verz = 0, tief = false) {   // viele Stimmen = gefiltertes Rauschen, das "wabert"
+  if (!ac) return;
+  const t = ac.currentTime + verz;
+  for (let i = 0; i < 5; i++) {
+    const s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(), lfo = ac.createOscillator(), lg = ac.createGain();
+    s.buffer = rauschBuf; s.loop = true; f.type = 'bandpass'; f.Q.value = 1.2;
+    const fr = tief ? 300 + i * 90 : 600 + i * 420;
+    f.frequency.setValueAtTime(fr, t); if (tief) f.frequency.exponentialRampToValueAtTime(fr * 0.55, t + dauer);
+    lfo.frequency.value = 4 + Math.random() * 6; lg.gain.value = laut * 0.3; lfo.connect(lg); lg.connect(g.gain);
+    g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(laut, t + 0.25); g.gain.setValueAtTime(laut, t + dauer * 0.35); g.gain.exponentialRampToValueAtTime(0.0001, t + dauer);
+    s.connect(f); f.connect(g); g.connect(master); s.start(t, Math.random()); s.stop(t + dauer + 0.1); lfo.start(t); lfo.stop(t + dauer + 0.1);
+  }
+}
+function stadionHupe(laut, verz = 0) {
+  const t = ac.currentTime + verz;
+  for (const f of [98, 147, 196, 247]) {
+    const o = ac.createOscillator(), fi = ac.createBiquadFilter(), g = ac.createGain(), vib = ac.createOscillator(), vg = ac.createGain();
+    o.type = 'sawtooth'; o.frequency.value = f; vib.frequency.value = 5; vg.gain.value = f * 0.006; vib.connect(vg); vg.connect(o.frequency);
+    fi.type = 'lowpass'; fi.frequency.value = 900;
+    g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(laut, t + 0.08); g.gain.setValueAtTime(laut, t + 1.5); g.gain.exponentialRampToValueAtTime(0.0001, t + 2.1);
+    o.connect(fi); fi.connect(g); g.connect(master); o.start(t); o.stop(t + 2.2); vib.start(t); vib.stop(t + 2.2);
+  }
+}
+function feuerwerk(n) {
+  for (let i = 0; i < n; i++) {
+    const v = 0.5 + i * 0.35 + Math.random() * 0.2;
+    ton(700 + Math.random() * 300, 0.35, 'sine', 0.03, 2200, v);   // Pfeifen beim Hochfliegen
+    rausch(0.4, 0.3, 900 + Math.random() * 1500, 'bandpass', v + 0.35);   // Knall
+    rausch(0.9, 0.06, 5000, 'highpass', v + 0.4);   // Knistern
+  }
+}
+function torSound(wir) {
+  if (!ac) return;
+  musikDucken(3.6);
+  SFX.bumm(1);
+  stadionHupe(wir ? 0.075 : 0.04, 0.05);
+  if (wir) {
+    menge(3.6, 0.32, 0.05);
+    const t = ac.currentTime + 0.25;
+    [[72, 0], [76, 0.13], [79, 0.26], [84, 0.39]].forEach(([m, v]) => ton(midi(m), 0.3, 'square', 0.07, null, 0.25 + v));
+    for (const m of [72, 76, 79, 84]) ton(midi(m), 1.4, 'sawtooth', 0.03, null, 0.25 + 0.55);
+    feuerwerk(6);
+  } else {
+    menge(2.4, 0.26, 0.05, true);   // "Ohhhh…"
+    [[67, 0], [66, 0.35], [65, 0.7], [64, 1.05]].forEach(([m, v], i) => ton(midi(m - 12), i === 3 ? 1.0 : 0.33, 'sawtooth', 0.06, i === 3 ? midi(m - 13) : null, 0.4 + v));
+  }
+}
 
 // =====================================================================
 //  3D-GRUNDGERÜST
@@ -909,6 +1075,7 @@ function spielStarten(cfg, meinWer) {
   $('hud').classList.remove('versteckt');
   $('ticker').innerHTML = '';
   netz.verlauf = []; netz.sendZeiten.clear();
+  musikSpielen('vollgas');
   if (netz.gast) { alleAufstellen(); spiel.phase = 'anstoss'; spiel.phaseT = 3; }
   else anstoss();
 }
@@ -941,8 +1108,8 @@ function torZeigen(team, si, x, y, z, tb, to) {
   spiel.tore.blau = tb; spiel.tore.orange = to;
   explosion(new THREE.Vector3(x, y, z), TEAMFARBE[team], 70);
   ball.sichtbar = false; ball.mesh.visible = false;
-  SFX.tor(); jubel = 1;
   const wir = team === ich.team;
+  torSound(wir); jubel = 1;
   meldung(wir ? '⚽ TOR! ⚽' : '😱 GEGENTOR!', TEAMCSS[team], 2.5);
   untermeldung(schuetze ? (schuetze === ich ? 'DU hast getroffen!' : `${schuetze.name} hat getroffen!`) : `Tor für ${TEAMNAME[team]}!`, 3);
   ticker(`⚽ ${schuetze ? schuetze.name : TEAMNAME[team]} – ${tb}:${to}`, team);
@@ -965,6 +1132,8 @@ function endeZeigen(b, o, stats) {
   if (sieg) { jubel = 1; for (let i = 0; i < 6; i++) setTimeout(() => explosion(new THREE.Vector3(rnd(-30, 30), rnd(10, 20), rnd(-40, 40)), [0xffd23f, 0x2f8fff, 0xff8a1f][i % 3], 30), i * 300); }
   const st = statistikLaden(); st.spiele++; if (sieg) st.siege++; st.tore += ich.stat.tore; statistikSpeichern(st);
   SFX.pfiff();
+  musikSpielen(null); if (sieg) siegMelodie(); else niederlageMelodie();
+  setTimeout(() => { if (spiel.zustand === 'ende') musikSpielen('menue'); }, 3500);
   // Knöpfe am Ende: online geht's zurück in den Raum
   $('nochmal').classList.toggle('versteckt', netz.gast);
   $('nochmal').textContent = netz.host ? 'ZURÜCK IN DEN RAUM' : 'NOCHMAL';
@@ -1070,7 +1239,7 @@ function hudUpdate(dt) {
   $('boostRing').style.stroke = b > 60 ? '#ffb13b' : b > 25 ? '#ffd23f' : '#ff5a4a';
   const kmh = Math.round(tempo(ich) * 3.6);
   $('tempo').innerHTML = `${kmh} <small>km/h${tempo(ich) > SUPER_V ? ' ⚡ ÜBERSCHALL' : ''}</small>`;
-  $('kamera').textContent = (ballKamera ? '📷 Ball-Kamera' : '📷 Auto-Kamera') + ' (C)';
+  $('kamera').textContent = (ballKamera ? '📷 Ball-Kamera' : '📷 Auto-Kamera') + ' (C) · ' + (musik.an ? '🎵' : '🔇') + ' Musik (M)';
   if (meldungT > 0) { meldungT -= dt; if (meldungT <= 0) $('meldung').style.opacity = 0; }
   if (untermeldungT > 0) { untermeldungT -= dt; if (untermeldungT <= 0) $('untermeldung').textContent = ''; }
 }
@@ -1082,6 +1251,10 @@ function motorTon() {
   motor.f.frequency.value = 300 + v * 25;
   motor.g.gain.value = an ? 0.035 + Math.min(0.05, v * 0.0015) : 0;
   motor.rg.gain.value = an && ich.boostet ? 0.12 : 0;
+  // Zuschauer: lauter, wenn der Ball nah an einem Tor ist
+  const torNah = ball.sichtbar ? clamp(1 - (LANG - Math.abs(ball.pos.z)) / 35, 0, 1) : 0;
+  const ziel = spiel.zustand === 'spiel' ? 0.03 + torNah * torNah * 0.12 + jubel * 0.05 : spiel.zustand === 'ende' ? 0.03 : 0.012;
+  motor.mg.gain.value += (ziel - motor.mg.gain.value) * 0.05;
 }
 
 // =====================================================================
@@ -1093,7 +1266,10 @@ function pausieren() {
   $('pause').classList.toggle('versteckt', !spiel.pause);
   $('weiter').textContent = 'WEITER'; $('zumMenue').textContent = netz.aktiv ? 'Raum verlassen' : 'Zum Menü';
 }
-addEventListener('keydown', e => { if (e.code === 'Escape' || e.code === 'KeyP') pausieren(); });
+addEventListener('keydown', e => {
+  if (e.code === 'Escape' || e.code === 'KeyP') pausieren();
+  if (e.code === 'KeyM' && !(e.target && e.target.tagName === 'INPUT')) { audioStart(); musikUmschalten(); }
+});
 $('spielen').onclick = () => { audioStart(); neuesSpiel(); };
 $('weiter').onclick = () => pausieren();
 $('zumMenue').onclick = () => { spiel.pause = false; $('pause').classList.add('versteckt'); if (netz.aktiv) onlineVerlassen(); else zumMenue(); };
@@ -1102,7 +1278,7 @@ $('menue').onclick = () => { if (netz.aktiv) onlineVerlassen(); else zumMenue();
 function zumMenue() {
   spiel.zustand = 'titel'; spiel.pause = false;
   for (const id of ['hud', 'ende', 'online', 'lobby', 'pause']) $(id).classList.add('versteckt');
-  $('titel').classList.remove('versteckt');
+  $('titel').classList.remove('versteckt'); musikSpielen('menue');
   $('nochmal').classList.remove('versteckt'); $('nochmal').textContent = 'NOCHMAL'; $('menue').textContent = 'Zum Menü';
   statistikZeigen();
 }
@@ -1144,6 +1320,7 @@ function update(dtEcht) {
   effekteUpdate(dtEcht);
   fansUpdate(dtEcht);
   motorTon();
+  musikUpdate();
   for (const k in neu) delete neu[k];
 }
 let letzte = performance.now();
@@ -1162,7 +1339,7 @@ requestAnimationFrame(schleife);
 const EV = {
   zahl: n => { meldung(String(n), '#fff', 1); SFX.piep(); },
   los: () => { meldung('LOS!', '#ffd23f', 0.8); SFX.los(); },
-  ot: () => { meldung('⏱ VERLÄNGERUNG!', '#ffd23f', 2); untermeldung('Das nächste Tor gewinnt!', 3); SFX.pfiff(); },
+  ot: () => { meldung('⏱ VERLÄNGERUNG!', '#ffd23f', 2); untermeldung('Das nächste Tor gewinnt!', 3); SFX.pfiff(); musikSpielen('verlaengerung'); },
   tor: (...x) => torZeigen(...x),
   demo: (...x) => demoZeigen(...x),
   ende: (...x) => endeZeigen(...x),
@@ -1298,7 +1475,7 @@ function lobbyAktualisieren(zurueck = false) {
 function lobbyZeigen() {
   spiel.zustand = 'lobby'; spiel.pause = false;
   for (const id of ['hud', 'ende', 'titel', 'online', 'pause']) $(id).classList.add('versteckt');
-  $('lobby').classList.remove('versteckt');
+  $('lobby').classList.remove('versteckt'); musikSpielen('menue');
   lobbyZeichnen();
 }
 function lobbyZeichnen() {
@@ -1518,4 +1695,4 @@ $('lobAuto').onchange = e => {
   if (netz.gast) senden(netz.conn, { t: 'auto', typ: netz.meinAuto }); else lobbyAktualisieren();
 };
 
-window.TT = { baueAuto, AUTO_TYPEN, feldAbstand, spiel, ball, get ich() { return ich; }, update, neuesSpiel, tasten, neu, POLSTER, netz, raumErstellen, beitreten, lobbyStarten, zurueckInDenRaum, onlineVerlassen };
+window.TT = { musik, baueAuto, AUTO_TYPEN, feldAbstand, spiel, ball, get ich() { return ich; }, update, neuesSpiel, tasten, neu, POLSTER, netz, raumErstellen, beitreten, lobbyStarten, zurueckInDenRaum, onlineVerlassen };
