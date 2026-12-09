@@ -556,6 +556,7 @@ function autoBall(a) {
     const richtung = n.clone().lerp(vorne(a), 0.3).normalize();
     ball.vel.addScaledVector(richtung, 3 + schub * 0.45 + (a.saltoT > 0 ? 6 : 0));
     a.vel.addScaledVector(n, -schub * 0.15);
+    if (ball.vel.length() > BALL_MAX) ball.vel.setLength(BALL_MAX);
     a.trefferCd = 0.08;
     if (ball.letzter !== a) { ball.vorletzter = ball.letzter; ball.letzter = a; }
     a.stat.ballkontakte++;
