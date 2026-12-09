@@ -704,7 +704,9 @@ function baueAuto(typ, teamFarbe, kos) {
   k.add(ausziehen(profilForm(kabGlatt, kabUnten, false), M.kBreit, glas, 0.05, (y) => kabFak(y)));
   const kabHalb = y => M.kBreit / 2 * kabFak(y);
   // Radkästen innen schwarz (man sieht nicht mehr durchs Auto)
-  for (const zc of [-RAD_Z, RAD_Z]) { const rk = new THREE.Mesh(new THREE.CylinderGeometry(0.535, 0.535, M.breit * 0.86, 20, 1, true, 0, Math.PI), new THREE.MeshBasicMaterial({ color: 0x050506, side: THREE.DoubleSide })); rk.rotation.z = Math.PI / 2; rk.position.set(0, RAD_Y, zc); k.add(rk); }
+  for (const zc of [-RAD_Z, RAD_Z]) for (const [mat, seite] of [[lack, THREE.FrontSide], [new THREE.MeshBasicMaterial({ color: 0x050506 }), THREE.BackSide]]) {
+    const m2 = seite === THREE.FrontSide ? lack : mat; const rk = new THREE.Mesh(new THREE.CylinderGeometry(0.535, 0.535, M.breit - 0.14, 20, 1, true, 0, Math.PI), m2.clone()); rk.material.side = seite; rk.rotation.z = Math.PI / 2; rk.position.set(0, RAD_Y, zc); k.add(rk);
+  }   // Radkasten: außen Kotflügel-Wölbung in Wagenfarbe, innen schwarz
   // Dach in Wagenfarbe + Säulen (A vorne, B Mitte, C hinten) wie bei echten Autos
   const [d1, d2] = [kab[1], kab[2]], dachB = kabHalb(kabOben) * 2 + 0.03;
   const dach = box(dachB, 0.06, d1[0] - d2[0] + 0.12, typ === 'kleinwagen' ? akzentMat : lack, 0, kabOben + 0.02, (d1[0] + d2[0]) / 2);
