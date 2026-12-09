@@ -2052,4 +2052,489 @@ function schleife(t) {
 }
 requestAnimationFrame(schleife);
 
-window.HS = { spiel, HELDEN, KARTEN, get ich() { return ich; }, neuesSpiel, update, tasten, maus, neu };
+// =====================================================================
+//  🌐 ONLINE MIT FREUNDEN (PeerJS mit Raum-Code – wie bei deinen anderen Spielen)
+//  Der Gastgeber rechnet alles. Gäste schicken Tasten und bekommen "Bilder" zurück.
+// =====================================================================
+const PEERJS_URL = 'https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js';
+const VORSILBE = 'heldensturm-raum-';   // damit sich die Codes nicht mit anderen Spielen mischen
+const MAX_SPIELER = 10, SNAP_RATE = 15, EINGABE_RATE = 40;
+const SPIEL_VERSION = new URL(import.meta.url).searchParams.get('v') || '?';
+// Diese Werte jedes Helden werden an die Gäste geschickt
+const NF_ZAHL = ['yaw', 'pitch', 'hp', 'extra', 'gross', 'munition'];
+const NF_UHR = ['riese', 'rollen', 'klingen', 'block', 'schwingT', 'betaeubt', 'unsichtbar', 'eisblock', 'rutschen', 'schneesturm', 'verstaerker',
+  'steinhaut', 'rueckstoss', 'sprintT', 'ansturm', 'gefangen', 'gleiten', 'verlangsamt', 'tempoT', 'tempoMult', 'ladeT'];
+const rd4 = v => Math.round(v * 10000) / 10000;
+const V3 = a => new THREE.Vector3(a[0], a[1], a[2]);
+const heldNr = id => spiel.helden.find(h => h.id === id) || null;
+const esc = t => String(t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+// ----- Persönliche Rückmeldungen (Treffer-Kreuz, "AU", Tod ...) gehen nur an den, den es betrifft -----
+const PERS = {
+  treffer: k => trefferAnzeige(k),
+  zahl: (id, m, k) => { const z = heldNr(id); if (z) schadensZahl(z, m, k); },
+  au: () => { blitzRot(); SFX.au(); },
+  kill: n => { SFX.kill(); elimMeldung('AUSGESCHALTET: ' + n); },
+  tod: qid => { SFX.tot(); zeigeTod(heldNr(qid)); },
+  heil: () => heilBlitz(),
+  laden: () => SFX.laden(),
+  wackeln: x => { wackeln = Math.max(wackeln, x); },
+  meldung: (t, f) => meldung(t, f),
+  block: () => SFX.block(),
+};
+function pers(h, typ, ...args) {
+  if (!h) return;
+  if (h === ich) PERS[typ](...args);
+  else if (h.peerId && netz.host) { const g = netz.gaeste.get(h.peerId); if (g) g.pevt.push([typ, ...args]); }
+}
+
+// ----- Verbindung -----
+function ladePeerJS() {
+  if (window.Peer) return Promise.resolve();
+  return new Promise((ok, fehler) => {
+    const sc = document.createElement('script');
+    sc.src = PEERJS_URL; sc.onload = ok; sc.onerror = () => fehler(new Error('PeerJS nicht geladen'));
+    document.head.appendChild(sc);
+  });
+}
+function neuerCode() {
+  const z = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  let c = '';
+  for (let k = 0; k < 4; k++) c += z[Math.floor(Math.random() * z.length)];
+  return c;
+}
+function fehlerText(e) {
+  if (e && e.type === 'peer-unavailable') return 'Raum nicht gefunden – stimmt der Code?';
+  if (e && (e.type === 'network' || e.type === 'server-error')) return 'Keine Verbindung zum Vermittlungs-Server (Internet?)';
+  return (e && (e.type || e.message)) || 'unbekannter Fehler';
+}
+// PeerJS verschickt JSON nur bis ca. 16 KB – größere Nachrichten werden in Stücke geteilt (wie bei Farming)
+const STUECK = 4000;
+let teilNr = 0;
+function senden(conn, n) {
+  try {
+    if (!conn || !conn.open) return;
+    const text = JSON.stringify(n);
+    if (text.length <= STUECK) { conn.send(n); return; }
+    const id = ++teilNr, anzahl = Math.ceil(text.length / STUECK);
+    for (let k = 0; k < anzahl; k++) conn.send({ t: 'teil', id, k, n: anzahl, s: text.slice(k * STUECK, (k + 1) * STUECK) });
+  } catch (e) { /* egal */ }
+}
+const halbeTeile = new Map();
+function teilEmpfangen(d, von, weiter) {
+  const key = von + '-' + d.id;
+  let T = halbeTeile.get(key);
+  if (!T) { T = { st: [], da: 0 }; halbeTeile.set(key, T); }
+  if (typeof d.s !== 'string' || T.st[d.k] !== undefined) return;
+  T.st[d.k] = d.s; T.da++;
+  if (T.da < d.n) return;
+  halbeTeile.delete(key);
+  let ganz; try { ganz = JSON.parse(T.st.join('')); } catch (e) { return; }
+  if (ganz && ganz.t !== 'teil') weiter(ganz);
+}
+function onStatus(t) { $('onStatus').textContent = t; }
+function meinName() {
+  const n = ($('onName').value || '').trim().slice(0, 12) || 'Held' + Math.floor(rnd(10, 99));
+  try { localStorage.setItem('heldensturm-name', n); } catch (e) { /* egal */ }
+  return n;
+}
+
+// ----- Gastgeber -----
+async function raumErstellen(versuch = 0) {
+  if (netz.peer && versuch === 0) return;
+  netz.name = meinName();
+  onStatus('⏳ Raum wird erstellt …');
+  try { await ladePeerJS(); } catch (e) { onStatus('❌ Online konnte nicht geladen werden (Internet?)'); return; }
+  const code = neuerCode();
+  const peer = new window.Peer(VORSILBE + code);
+  netz.peer = peer;
+  peer.on('open', () => {
+    Object.assign(netz, { aktiv: true, host: true, gast: false, code, laeuft: false });
+    lobbyZeigen();
+  });
+  peer.on('connection', conn => neuerGast(conn));
+  peer.on('disconnected', () => { try { if (netz.peer === peer) peer.reconnect(); } catch (e) { /* egal */ } });
+  peer.on('error', e => {
+    if (e.type === 'unavailable-id' && versuch < 3) { peer.destroy(); netz.peer = null; raumErstellen(versuch + 1); return; }
+    if (!netz.aktiv) { peer.destroy(); netz.peer = null; onStatus('❌ ' + fehlerText(e)); }
+  });
+}
+function neuerGast(conn) {
+  conn.on('data', d => {
+    if (d && d.t === 'teil') { teilEmpfangen(d, conn.peer, x => hostEmpfangen(conn, x)); return; }
+    hostEmpfangen(conn, d);
+  });
+  conn.on('close', () => gastWeg(conn.peer));
+  conn.on('error', () => gastWeg(conn.peer));
+}
+function hostEmpfangen(conn, d) {
+  if (!d || typeof d !== 'object') return;
+  let g = netz.gaeste.get(conn.peer);
+  if (d.t === 'hallo') {
+    if (g) return;
+    if (netz.gaeste.size + 1 >= MAX_SPIELER) { senden(conn, { t: 'voll' }); setTimeout(() => conn.close(), 500); return; }
+    g = { pid: conn.peer, conn, name: String(d.n || 'Gast').slice(0, 12), held: null, imSpiel: false, ein: null, seq: 0, kante: {}, pevt: [] };
+    netz.gaeste.set(conn.peer, g);
+    if (d.v !== SPIEL_VERSION) senden(conn, { t: 'version' });
+    lobbySenden();
+    if ($('lobby').classList.contains('versteckt')) meldung(`👋 ${g.name} ist im Raum!`, '#9fd4ff'); else lobbyZeigen();
+    SFX.punkt();
+    return;
+  }
+  if (!g) return;
+  if (d.t === 'i') {
+    g.ein = d; g.seq = d.s;
+    if (d.sh) g.kante.sh = 1; if (d.e) g.kante.e = 1; if (d.q) g.kante.q = 1; if (d.r) g.kante.r = 1;
+  } else if (d.t === 'held') {
+    const a = g.held;
+    if (a && HELDEN[d.h] && spiel.zustand === 'spiel' && (!a.lebt || imSpawn(a)) && a.held !== d.h) { setzeHeld(a, d.h); fx('held', a.id, d.h); }
+  }
+}
+function gastWeg(pid) {
+  const g = netz.gaeste.get(pid);
+  if (!g) return;
+  netz.gaeste.delete(pid);
+  if (g.held) {   // Sein Held spielt als Bot weiter
+    const a = g.held;
+    a.istSpieler = false; a.peerId = null; a.name = g.name + ' 🤖'; leereEingabe(a);
+    if (a.plakette) a.plakette.letzt = '';
+  }
+  if (netz.aktiv) meldung(`👋 ${g.name} hat das Spiel verlassen.`, '#9fd4ff');
+  lobbySenden();
+  if (!$('lobby').classList.contains('versteckt')) lobbyZeigen();
+}
+// Wer spielt mit? (Gastgeber zuerst)
+function lobbyListe() { return [{ pid: 'host', name: netz.name, g: null }, ...[...netz.gaeste.values()].map(g => ({ pid: g.pid, name: g.name, g }))]; }
+function teamsVerteilen(n) {
+  const t = [];
+  for (let i = 0; i < n; i++) t.push(netz.einst.modus === 'gegeneinander' ? (i % 2 ? 'rot' : 'blau') : (i < 5 ? 'blau' : 'rot'));
+  return t;
+}
+function lobbySenden() {
+  if (!netz.host) return;
+  const liste = lobbyListe(), teams = teamsVerteilen(liste.length);
+  const sp = liste.map((s, i) => [s.name, teams[i]]);
+  for (const g of netz.gaeste.values()) senden(g.conn, { t: 'lobby', sp, ei: netz.einst, laeuft: netz.laeuft });
+}
+function onlineStarten() {
+  if (!netz.host) return;
+  const liste = lobbyListe(), teams = teamsVerteilen(liste.length);
+  spiel.schwierigkeit = netz.einst.schw;
+  const k = netz.einst.karte === 'zufall' ? Math.floor(Math.random() * KARTEN.length) : +netz.einst.karte;
+  spielVorbereiten(k);
+  const namen = mischen(BOT_NAMEN), startHeld = () => wahl(Object.keys(HELDEN));
+  ich = null;
+  ich = neuerHeld(startHeld(), teams[0], true, netz.name);
+  spiel.helden.push(ich);
+  for (const g of netz.gaeste.values()) { g.held = null; g.imSpiel = false; }
+  liste.slice(1).forEach((s, i) => {
+    const a = neuerHeld(startHeld(), teams[i + 1], true, s.name);
+    a.peerId = s.pid; s.g.held = a; s.g.imSpiel = true; s.g.ein = null; s.g.kante = {}; s.g.pevt = []; s.g.seq = 0;
+    spiel.helden.push(a);
+  });
+  for (const t of ['blau', 'rot']) {   // freie Plätze bekommen Bots
+    const n = spiel.helden.filter(h => h.team === t).length;
+    for (const h of aufstellung().slice(0, Math.max(0, 5 - n))) spiel.helden.push(neuerHeld(h, t, false, namen.pop()));
+  }
+  for (const h of spiel.helden) { baueModell(h); spawnen(h); }
+  baueWaffe(ich.held);
+  baueFaehigkeitenAnzeige();
+  netz.laeuft = true; netz.evt = []; netz.snapT = 0; netz.statT = 0;
+  const h = spiel.helden.map(a => [a.id, a.held, a.team, a.name]);
+  for (const s of liste.slice(1)) senden(s.g.conn, { t: 'start', k, schw: spiel.schwierigkeit, h, du: s.g.held.id });
+  lobbySenden();
+  onlineSpielBeginnt();
+}
+function onlineSpielBeginnt() {
+  for (const id of ['titel', 'online', 'lobby', 'ende', 'pause', 'tod']) $(id).classList.add('versteckt');
+  $('killfeed').innerHTML = '';
+  spiel.zustand = 'spiel';
+  $('hud').classList.remove('versteckt');
+  meldung(`${KARTE.symbol} ${KARTE.name} – Erobert den Punkt!`, '#ffb13b');
+  spiel.pause = true;   // erst Helden wählen
+  zeigeHeldwahl();
+}
+// Tasten der Gäste auf ihre Helden übertragen
+function gastEingabenAnwenden() {
+  for (const g of netz.gaeste.values()) {
+    const a = g.held, d = g.ein;
+    if (!a || !g.imSpiel || !a.istSpieler) continue;
+    if (!d) { leereEingabe(a); continue; }
+    let vx = +d.x || 0, vz = +d.z || 0; const l = Math.hypot(vx, vz); if (l > 1) { vx /= l; vz /= l; }
+    Object.assign(a.ein, { vx, vz, springen: !!d.j, feuer: !!d.f, rmb: !!d.m, shift: !!g.kante.sh, e: !!g.kante.e, q: !!g.kante.q, r: !!g.kante.r });
+    if (a.lebt && isFinite(d.y) && isFinite(d.p)) { a.yaw = d.y; a.pitch = clamp(d.p, -1.5, 1.5); }
+  }
+}
+function gastKantenLoeschen() { for (const g of netz.gaeste.values()) g.kante = {}; }
+function heldZeile(a) {
+  const r = [a.id, ...v3(a.pos), ...v3(a.vel), a.lebt ? 1 : 0, a.amBoden ? 1 : 0, a.lied === 'heil' ? 0 : 1, a.ein.feuer ? 1 : 0,
+    a.heilZiel ? a.heilZiel.id : 0, a.schild && a.schild.aktiv ? 1 : 0, a.schild ? Math.round(a.schild.hp) : 0];
+  for (const f of NF_ZAHL) r.push(f === 'yaw' || f === 'pitch' ? rd4(a[f]) : rd(a[f]));
+  for (const f of NF_UHR) r.push(rd(Math.max(0, a[f])));
+  return r;
+}
+const statZeilen = () => spiel.helden.map(a => [a.id, a.statistik.elims, a.statistik.tode, Math.round(a.statistik.schaden), Math.round(a.statistik.heilung)]);
+// 15-mal pro Sekunde: allen Gästen ein "Bild" vom Spiel schicken
+function hostSenden(dt) {
+  netz.snapT -= dt; netz.statT -= dt;
+  if (netz.snapT > 0) return;
+  netz.snapT = 1 / SNAP_RATE;
+  const P = spiel.punkt;
+  const basis = {
+    t: 's', h: spiel.helden.map(heldZeile), e: netz.evt,
+    p: [P.besitzer || '', rd(P.einnahme.blau), rd(P.einnahme.rot), rd(P.prozent.blau), rd(P.prozent.rot), rd(P.offenT), P.umkaempft ? 1 : 0],
+    pf: spiel.projektile.filter(p => p.art === 'haft' && (p.klebt || p.liegt)).map(p => [p.id, ...v3(p.pos)]),
+    tu: spiel.zonen.filter(z => z.art === 'turm').map(z => [z.id, rd(z.kopf.rotation.y)]),
+  };
+  if (netz.statT <= 0) { netz.statT = 1; basis.st = statZeilen(); }
+  for (const g of netz.gaeste.values()) {
+    if (!g.imSpiel || !g.held) continue;
+    const a = g.held;
+    senden(g.conn, { ...basis, pe: g.pevt, ack: g.seq, me: [rd(a.ult), rd(a.respawnT), rd(Math.max(0, a.eulenblick)), rd(a.cd.rmb), rd(a.cd.shift), rd(a.cd.e), a.schild ? rd(Math.max(0, a.schild.brechT)) : 0] });
+    g.pevt = [];
+  }
+  netz.evt = [];
+}
+function hostSpielEnde(sieger) {
+  netz.laeuft = false;
+  const st = statZeilen();
+  for (const g of netz.gaeste.values()) if (g.imSpiel) senden(g.conn, { t: 'ende', s: sieger, st });
+  for (const g of netz.gaeste.values()) { g.imSpiel = false; g.held = null; }
+  lobbySenden();
+}
+
+// ----- Gast -----
+async function beitreten() {
+  const code = ($('onCode').value || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+  if (code.length !== 4) { onStatus('Der Code hat 4 Zeichen, z. B. K7PX'); return; }
+  if (netz.peer) return;
+  netz.name = meinName();
+  onStatus('⏳ Verbinde …');
+  try { await ladePeerJS(); } catch (e) { onStatus('❌ Online konnte nicht geladen werden (Internet?)'); return; }
+  const peer = new window.Peer();
+  netz.peer = peer;
+  peer.on('open', () => {
+    const conn = peer.connect(VORSILBE + code, { serialization: 'json', reliable: true });
+    netz.conn = conn;
+    conn.on('open', () => {
+      Object.assign(netz, { aktiv: true, host: false, gast: true, code, laeuft: false, spieler: [] });
+      senden(conn, { t: 'hallo', n: netz.name, v: SPIEL_VERSION });
+      lobbyZeigen();
+    });
+    conn.on('data', d => {
+      if (d && d.t === 'teil') { teilEmpfangen(d, 'host', gastEmpfangen); return; }
+      gastEmpfangen(d);
+    });
+    conn.on('close', () => { if (netz.conn === conn) onlineVerlassen('Die Verbindung zum Gastgeber ist weg.'); });
+  });
+  peer.on('error', e => { if (netz.peer === peer) onlineVerlassen(fehlerText(e)); });
+}
+function gastEmpfangen(d) {
+  if (!d || typeof d !== 'object') return;
+  if (d.t === 'lobby') {
+    netz.spieler = d.sp || []; netz.einst = d.ei || netz.einst; netz.laeuft = !!d.laeuft;
+    if (!$('lobby').classList.contains('versteckt')) lobbyZeigen();
+  } else if (d.t === 'voll') onlineVerlassen('Der Raum ist voll (10 Spieler).');
+  else if (d.t === 'version') meldung('⚠️ Ihr habt verschiedene Spiel-Versionen! Drückt beide Strg + F5.', '#ffb13b');
+  else if (d.t === 'start') gastStart(d);
+  else if (d.t === 's' && spiel.zustand === 'spiel') bildAnwenden(d);
+  else if (d.t === 'ende' && spiel.zustand === 'spiel') {
+    statsAnwenden(d.st);
+    spielEnde(d.s);
+  }
+}
+function gastStart(d) {
+  if (!KARTEN[d.k] || !Array.isArray(d.h)) return;
+  spielVorbereiten(d.k);
+  spiel.schwierigkeit = d.schw;
+  ich = null;
+  for (const [id, held, team, name] of d.h) {
+    if (!HELDEN[held]) continue;
+    const a = neuerHeld(held, team, id === d.du, String(name));
+    a.id = id; a.lebt = false; a.todesT = 9;
+    if (id === d.du) ich = a;
+    spiel.helden.push(a);
+  }
+  if (!ich) return;
+  for (const h of spiel.helden) baueModell(h);
+  baueWaffe(ich.held);
+  baueFaehigkeitenAnzeige();
+  netz.verlauf = []; netz.seq = 0; netz.kanten = {}; netz.laeuft = true;
+  onlineSpielBeginnt();
+}
+// Eigene Tasten zum Gastgeber schicken (40-mal pro Sekunde)
+function gastSteuerung(dt) {
+  const e = ich.ein, k = netz.kanten;
+  if (e.shift) k.sh = 1; if (e.e) k.e = 1; if (e.q) k.q = 1; if (e.r) k.r = 1;
+  ich.zoom = ich.held === 'nox' && e.rmb && ich.lebt && ich.betaeubt <= 0 && ich.eisblock <= 0;
+  netz.sendeT -= dt;
+  if (netz.sendeT > 0) return;
+  netz.sendeT = 1 / EINGABE_RATE;
+  const s = ++netz.seq;
+  senden(netz.conn, { t: 'i', s, x: rd(e.vx), z: rd(e.vz), j: e.springen ? 1 : 0, f: e.feuer ? 1 : 0, m: e.rmb ? 1 : 0, sh: k.sh || 0, e: k.e || 0, q: k.q || 0, r: k.r || 0, y: rd4(ich.yaw), p: rd4(ich.pitch) });
+  netz.kanten = {};
+  netz.verlauf.push({ s, pos: ich.pos.clone(), vel: ich.vel.clone() });
+  if (netz.verlauf.length > 120) netz.verlauf.shift();
+}
+// Ereignisse vom Gastgeber nachspielen (Effekte, Töne, neue Geschosse ...)
+const EV = {
+  sf: (n, p, v) => { if (SFX_ROH[n]) SFX_ROH[n](p ? v * lautVon(V3(p)) : v); },
+  li: (a, b, f, l, von) => { const start = von && ich && von === ich.id && ich.lebt ? waffenSpitze() : V3(a); linie(start, V3(b), f, l); },
+  fu: (p, f, n) => funke(V3(p), f, Math.min(n, 30)),
+  ek: (p, r, f, l) => effektKugel(V3(p), r, f, l),
+  ri: (p, r, f) => ringEffekt(V3(p), r, f),
+  bl: id => { const h = heldNr(id); if (h) blaseEffekt(h); },
+  fi: (a, b) => { const x = heldNr(a), y = heldNr(b); if (x && y) fischEffekt(x, y); },
+  ei: id => { const h = heldNr(id); if (h) eisEffekt(h); },
+  st: id => { const h = heldNr(id); if (h) sturmEffekt(h); },
+  wk: (p, r, d) => warnKreis(V3(p), r, d),
+  bo: id => { const h = heldNr(id); if (h) bogenEffekt(h); },
+  bz: p => blitzEffekt(V3(p)),
+  es: (p, vx, vz, l) => erdspiesseEffekt(V3(p), { x: vx, z: vz }, l),
+  u: id => { const h = heldNr(id); if (h) ultiMeldung(h); },
+  kf: (q, z) => { const zz = heldNr(z); if (zz) killfeed(heldNr(q), zz); },
+  m: (t, f, mitTon) => { meldung(t, f); if (mitTon) SFX.punkt(); },
+  pk: t => punktMeldung(t),
+  pn: (id, art, p, v, g, r) => { const mesh = projektilMesh(art, r); mesh.position.set(p[0], p[1], p[2]); scene.add(mesh); spiel.projektile.push({ id, art, pos: V3(p), vel: V3(v), g, r, t: 0, mesh }); },
+  pw: id => { const p = spiel.projektile.find(x => x.id === id); if (p) p.weg = true; },
+  zn: (id, art, p, team) => neueZone(art, V3(p), { team }, id),
+  zw: id => { const z = spiel.zonen.find(x => x.id === id); if (z) { z.weg = true; scene.remove(z.mesh); } },
+  held: (id, h) => { const a = heldNr(id); if (a && HELDEN[h] && a.held !== h) { setzeHeld(a, h); if (a === ich) baueFaehigkeitenAnzeige(); } },
+};
+function statsAnwenden(st) {
+  if (!Array.isArray(st)) return;
+  for (const [id, el, to, sc, he] of st) { const a = heldNr(id); if (a) Object.assign(a.statistik, { elims: el, tode: to, schaden: sc, heilung: he }); }
+}
+function bildAnwenden(d) {
+  for (const e of d.e || []) { const f = EV[e[0]]; if (f) try { f(...e.slice(1)); } catch (x) { /* egal */ } }
+  for (const e of d.pe || []) { const f = PERS[e[0]]; if (f) try { f(...e.slice(1)); } catch (x) { /* egal */ } }
+  const P = spiel.punkt, p = d.p;
+  if (p) Object.assign(P, { besitzer: p[0] || null, einnahme: { blau: p[1], rot: p[2] }, prozent: { blau: p[3], rot: p[4] }, offenT: p[5], umkaempft: !!p[6] });
+  for (const r of d.h || []) {
+    const a = heldNr(r[0]); if (!a) continue;
+    const S = new THREE.Vector3(r[1], r[2], r[3]), V = new THREE.Vector3(r[4], r[5], r[6]);
+    const warLebt = a.lebt, lebt = !!r[7];
+    a.amBoden = !!r[8]; a.lied = r[9] ? 'tempo' : 'heil'; a.ein.feuer = a === ich ? a.ein.feuer : !!r[10];
+    a.netzFeuer = !!r[10];
+    a.heilZiel = r[11] ? heldNr(r[11]) : null;
+    if (a.schild) { a.schild.aktiv = !!r[12]; a.schild.hp = r[13]; }
+    let i = 14;
+    for (const f of NF_ZAHL) { const v = r[i++]; if (a === ich && (f === 'yaw' || f === 'pitch')) continue; a[f] = v; }
+    for (const f of NF_UHR) a[f] = r[i++];
+    a.lebt = lebt;
+    if (warLebt && !lebt) a.todesT = 0;
+    if (a === ich) eigeneKorrektur(a, S, V, warLebt, lebt, d.ack);
+    else {
+      a.netzPos = S; a.netzVel = V; a.netzT = performance.now();
+      if (!lebt || !warLebt) { a.pos.copy(S); a.vel.copy(V); }
+      if (!warLebt && lebt) a.yaw = r[14];
+      a.netzYaw = r[14];
+    }
+  }
+  if (d.me && ich) { const m = d.me; ich.ult = m[0]; ich.respawnT = m[1]; ich.eulenblick = m[2]; ich.cd.rmb = m[3]; ich.cd.shift = m[4]; ich.cd.e = m[5]; if (ich.schild) ich.schild.brechT = m[6]; }
+  for (const [id, x, y, z] of d.pf || []) { const pr = spiel.projektile.find(q => q.id === id); if (pr) { pr.fest = true; pr.pos.set(x, y, z); } }
+  for (const [id, w] of d.tu || []) { const z = spiel.zonen.find(q => q.id === id); if (z) z.kopfYaw = w; }
+  statsAnwenden(d.st);
+}
+// Passt meine vorausgerechnete Position zu dem, was der Gastgeber sagt? Wenn nicht: sanft verbessern.
+function eigeneKorrektur(a, S, V, warLebt, lebt, ack) {
+  if (!lebt) { a.pos.copy(S); a.vel.set(0, 0, 0); netz.verlauf = []; return; }
+  if (!warLebt) {   // gerade wiederbelebt
+    a.pos.copy(S); a.vel.copy(V); netz.verlauf = []; a.todesT = 0;
+    a.yaw = a.team === 'blau' ? -Math.PI / 2 : Math.PI / 2; a.pitch = 0;
+    $('tod').classList.add('versteckt');
+    return;
+  }
+  if (a.sprintT > 0 || a.ansturm > 0) { a.pos.copy(S); a.vel.copy(V); netz.verlauf = []; return; }
+  const vl = netz.verlauf, k = vl.findIndex(x => x.s === ack);
+  if (k < 0) {   // nichts zum Vergleichen: einfach langsam hinziehen
+    if (a.pos.distanceTo(S) > 4) a.pos.copy(S); else a.pos.lerp(S, 0.1);
+    return;
+  }
+  const h = vl[k], fehler = S.clone().sub(h.pos);
+  const korr = fehler.length() > 3 ? fehler : fehler.multiplyScalar(0.2);   // weit weg (z. B. Teleport) = sofort hin
+  a.pos.add(korr);
+  for (let j = k + 1; j < vl.length; j++) vl[j].pos.add(korr);
+  const dv = V.clone().sub(h.vel);
+  if (dv.length() > 5) {   // Wegstoßen, Sprung-Fähigkeit … vom Gastgeber übernehmen
+    a.vel.add(dv); for (let j = k + 1; j < vl.length; j++) vl[j].vel.add(dv);
+    if (dv.y > 3) a.amBoden = false;
+  }
+  vl.splice(0, k + 1);
+}
+// Die anderen Helden weich zwischen den "Bildern" bewegen
+function gastHeldenGlaetten(dt) {
+  const jetzt = performance.now();
+  for (const a of spiel.helden) {
+    if (a === ich || !a.netzPos || !a.lebt) continue;
+    const alter = Math.min(0.2, (jetzt - a.netzT) / 1000);
+    const ziel = a.netzPos.clone().addScaledVector(a.netzVel, alter);
+    if (a.amBoden) ziel.y = Math.max(a.netzPos.y, ziel.y);
+    if (a.pos.distanceTo(ziel) > 6) a.pos.copy(ziel); else a.pos.lerp(ziel, Math.min(1, dt * 14));
+    a.vel.copy(a.netzVel);
+    let dw = a.netzYaw - a.yaw; dw = Math.atan2(Math.sin(dw), Math.cos(dw)); a.yaw += dw * Math.min(1, dt * 16);
+    if (a.amBoden && Math.hypot(a.vel.x, a.vel.z) > 0.5) a.laufPhase += dt * Math.hypot(a.vel.x, a.vel.z) * 1.6;
+  }
+}
+
+// ----- Raum verlassen -----
+function onlineVerlassen(text) {
+  const war = netz.aktiv || netz.peer;
+  try { if (netz.peer) netz.peer.destroy(); } catch (e) { /* egal */ }
+  Object.assign(netz, { aktiv: false, host: false, gast: false, peer: null, conn: null, laeuft: false, evt: [], spieler: [] });
+  netz.gaeste.clear();
+  if (!war) return;
+  for (const h of spiel.helden) h.peerId = null;
+  if (text) {
+    if (document.exitPointerLock && gesperrt()) document.exitPointerLock();
+    for (const id of ['lobby', 'ende', 'pause', 'heldwahl', 'tod', 'hud']) $(id).classList.add('versteckt');
+    spiel.zustand = 'titel'; spiel.pause = false;
+    $('online').classList.remove('versteckt');
+    onStatus('❌ ' + text);
+  }
+}
+
+// ----- Menüs -----
+function onlineMenue() {
+  $('titel').classList.add('versteckt');
+  $('online').classList.remove('versteckt');
+  try { $('onName').value = localStorage.getItem('heldensturm-name') || ''; } catch (e) { /* egal */ }
+  onStatus('');
+}
+function lobbyZeigen() {
+  for (const id of ['titel', 'online', 'ende', 'pause', 'heldwahl', 'hud', 'tod']) $(id).classList.add('versteckt');
+  spiel.zustand = 'lobby';
+  $('lobby').classList.remove('versteckt');
+  $('lobCode').textContent = netz.code;
+  let liste;
+  if (netz.host) { const l = lobbyListe(), t = teamsVerteilen(l.length); liste = l.map((s, i) => [s.name + (i === 0 ? ' 👑' : ''), t[i]]); }
+  else liste = netz.spieler;
+  $('lobSpieler').innerHTML = liste.map(([n, t]) => `<div class="lobSp ${t === 'rot' ? 'rot' : 'blau'}">${t === 'rot' ? '🔴' : '🔵'} ${esc(n)}</div>`).join('') || '<div class="lobSp">⏳ …</div>';
+  const E = netz.einst;
+  const karteName = E.karte === 'zufall' ? '🎲 Zufall' : KARTEN[+E.karte] ? KARTEN[+E.karte].symbol + ' ' + KARTEN[+E.karte].name : '?';
+  const modusName = E.modus === 'gegeneinander' ? '⚔️ Gegeneinander' : '🤝 Zusammen gegen Bots';
+  const schwName = ['😊 Leicht', '😐 Mittel', '😈 Schwer'][E.schw] || '';
+  if (netz.host) {
+    $('lobEinst').innerHTML = `Modus: <select id="lobModus"><option value="zusammen">🤝 Zusammen gegen Bots</option><option value="gegeneinander">⚔️ Gegeneinander</option></select>
+      &nbsp; Karte: <select id="lobKarte"><option value="zufall">🎲 Zufall</option>${KARTEN.map((k, i) => `<option value="${i}">${k.symbol} ${k.name}</option>`).join('')}</select>
+      &nbsp; Bots: <select id="lobSchw"><option value="0">😊 Leicht</option><option value="1">😐 Mittel</option><option value="2">😈 Schwer</option></select>`;
+    $('lobModus').value = E.modus; $('lobKarte').value = E.karte; $('lobSchw').value = E.schw;
+    $('lobModus').onchange = () => { E.modus = $('lobModus').value; lobbySenden(); lobbyZeigen(); };
+    $('lobKarte').onchange = () => { E.karte = $('lobKarte').value; lobbySenden(); };
+    $('lobSchw').onchange = () => { E.schw = +$('lobSchw').value; lobbySenden(); };
+    $('lobInfo').textContent = `${liste.length} von ${MAX_SPIELER} Spielern · freie Plätze bekommen Bots`;
+  } else {
+    $('lobEinst').innerHTML = `${modusName} · ${karteName} · Bots ${schwName}`;
+    $('lobInfo').textContent = netz.laeuft ? '⏳ Das Spiel läuft gerade – in der nächsten Runde bist du dabei!' : '⏳ Warte, bis der Gastgeber startet …';
+  }
+  $('lobStart').style.display = netz.host ? '' : 'none';
+}
+$('online-knopf').onclick = () => { audioStart(); onlineMenue(); };
+$('onErstellen').onclick = () => { audioStart(); raumErstellen(); };
+$('onBeitreten').onclick = () => { audioStart(); beitreten(); };
+$('onCode').addEventListener('keydown', e => { if (e.code === 'Enter') beitreten(); });
+$('onZurueck').onclick = () => { onlineVerlassen(''); $('online').classList.add('versteckt'); zumMenue(); };
+$('lobStart').onclick = () => { audioStart(); onlineStarten(); };
+$('lobVerlassen').onclick = () => { onlineVerlassen(''); $('lobby').classList.add('versteckt'); zumMenue(); };
+
+window.HS = { spiel, HELDEN, KARTEN, get ich() { return ich; }, neuesSpiel, update, tasten, maus, neu, netz, hostEmpfangen, gastEmpfangen, onlineStarten, lobbyListe };

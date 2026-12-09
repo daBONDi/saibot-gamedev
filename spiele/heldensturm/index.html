@@ -107,6 +107,14 @@
     #tabelle tr.ich td { font-weight: 900; background: rgba(255,177,59,.15); }
     #endeStats { font-size: 20px; margin: 16px; line-height: 1.6; }
     select { font-size: 18px; padding: 6px 10px; border-radius: 8px; }
+    input { font-size: 20px; padding: 8px 12px; border-radius: 8px; border: 0; width: 200px; }
+    #onCode { width: 140px; text-transform: uppercase; letter-spacing: 4px; font-weight: bold; text-align: center; }
+    #onStatus { font-size: 18px; min-height: 26px; color: #ffd98a; }
+    #lobCode { color: #ffb13b; letter-spacing: 8px; font-size: 56px; }
+    #lobSpieler { display: grid; grid-template-columns: repeat(2, 240px); gap: 8px; margin: 12px; }
+    .lobSp { padding: 10px 14px; border-radius: 10px; font: italic bold 20px 'Segoe UI'; text-align: left; background: rgba(255,255,255,.08); }
+    .lobSp.blau { background: rgba(58,160,255,.35); } .lobSp.rot { background: rgba(255,75,58,.35); }
+    #lobInfo { font-size: 18px; }
   </style>
 </head>
 <body>
@@ -154,10 +162,33 @@
       &nbsp; Karte: <select id="karteWahl"></select>
     </div>
     <button id="spielen">SPIELEN</button>
+    <button id="online-knopf">🌐 ONLINE MIT FREUNDEN</button>
     <div class="steuerung">
       <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> laufen · <kbd>Maus</kbd> zielen · <kbd>Leertaste</kbd> springen<br>
       <kbd>Linke Maus</kbd> schießen · <kbd>Rechte Maus</kbd> Zweitfeuer · <kbd>Shift</kbd> und <kbd>E</kbd> Fähigkeiten · <kbd>Q</kbd> ULTI<br>
       <kbd>R</kbd> nachladen · <kbd>H</kbd> Held wechseln (im Spawn) · <kbd>Tab</kbd> Punkte-Tabelle · <kbd>Esc</kbd> Pause
+    </div>
+  </div>
+
+  <div id="online" class="overlay versteckt">
+    <h2>🌐 Online mit Freunden</h2>
+    <p style="font-size:18px">Einer erstellt einen Raum und sagt den anderen den Code.<br>Nur wer den Code kennt, kann mitspielen – keine Fremden!</p>
+    <div class="knopfreihe">Dein Spielername: <input id="onName" maxlength="12" placeholder="z. B. Blitz"></div>
+    <button id="onErstellen">RAUM ERSTELLEN</button>
+    <div class="knopfreihe">Code vom Freund: <input id="onCode" maxlength="4" placeholder="K7PX"> <button id="onBeitreten">BEITRETEN</button></div>
+    <p id="onStatus"></p>
+    <button id="onZurueck" class="aus">Zurück</button>
+  </div>
+
+  <div id="lobby" class="overlay versteckt">
+    <h2>🌐 Raum-Code: <span id="lobCode"></span></h2>
+    <p style="font-size:18px">Sag deinen Freunden diesen Code!</p>
+    <div id="lobSpieler"></div>
+    <div id="lobEinst" class="knopfreihe"></div>
+    <p id="lobInfo"></p>
+    <div>
+      <button id="lobStart">STARTEN</button>
+      <button id="lobVerlassen" class="aus">Raum verlassen</button>
     </div>
   </div>
 
@@ -191,6 +222,6 @@
   <script type="importmap">
   { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/" } }
   </script>
-  <script type="module" src="spiel.js?v=3"></script>
+  <script type="module" src="spiel.js?v=4"></script>
 </body>
 </html>
