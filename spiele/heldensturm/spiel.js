@@ -2182,6 +2182,7 @@ function hostEmpfangen(conn, d) {
     return;
   }
   if (!g) return;
+  if (d.t === 'tschuess') { gastWeg(conn.peer); return; }
   if (d.t === 'i') {
     g.ein = d; g.seq = d.s;
     if (d.sh) g.kante.sh = 1; if (d.e) g.kante.e = 1; if (d.q) g.kante.q = 1; if (d.r) g.kante.r = 1;
@@ -2334,7 +2335,8 @@ function gastEmpfangen(d) {
   if (d.t === 'lobby') {
     netz.spieler = d.sp || []; netz.einst = d.ei || netz.einst; netz.laeuft = !!d.laeuft;
     if (!$('lobby').classList.contains('versteckt')) lobbyZeigen();
-  } else if (d.t === 'voll') onlineVerlassen('Der Raum ist voll (10 Spieler).');
+  } else if (d.t === 'tschuess') onlineVerlassen('Der Gastgeber hat den Raum geschlossen.');
+  else if (d.t === 'voll') onlineVerlassen('Der Raum ist voll (10 Spieler).');
   else if (d.t === 'version') meldung('⚠️ Ihr habt verschiedene Spiel-Versionen! Drückt beide Strg + F5.', '#ffb13b');
   else if (d.t === 'start') gastStart(d);
   else if (d.t === 's' && spiel.zustand === 'spiel') bildAnwenden(d);
@@ -2480,7 +2482,11 @@ function gastHeldenGlaetten(dt) {
 // ----- Raum verlassen -----
 function onlineVerlassen(text) {
   const war = netz.aktiv || netz.peer;
-  try { if (netz.peer) netz.peer.destroy(); } catch (e) { /* egal */ }
+  // Allen "Tschüss" sagen, dann kurz danach die Verbindung schließen
+  if (netz.host) for (const g of netz.gaeste.values()) senden(g.conn, { t: 'tschuess' });
+  else if (netz.conn) senden(netz.conn, { t: 'tschuess' });
+  const altPeer = netz.peer;
+  if (altPeer) setTimeout(() => { try { altPeer.destroy(); } catch (e) { /* egal */ } }, 400);
   Object.assign(netz, { aktiv: false, host: false, gast: false, peer: null, conn: null, laeuft: false, evt: [], spieler: [] });
   netz.gaeste.clear();
   if (!war) return;
