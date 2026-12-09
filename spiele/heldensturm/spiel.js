@@ -1853,18 +1853,23 @@ function spawnen(a) {
 function aufstellung() {
   return [wahl(ROLLEN.Tank), ...mischen(ROLLEN.Schaden).slice(0, 2), ...mischen(ROLLEN['Unterstützung']).slice(0, 2)];
 }
-function neuesSpiel(heldId) {
+function spielVorbereiten(karteIndex) {
   for (const h of spiel.helden) entferneModell(h);
   for (const p of spiel.projektile) scene.remove(p.mesh);
   for (const z of spiel.zonen) scene.remove(z.mesh);
   for (const e of spiel.effekte) scene.remove(e.obj);
   for (const l of heilLinien.values()) scene.remove(l);
   heilLinien = new Map();
-  const wahlK = $('karteWahl') ? $('karteWahl').value : 'zufall';
-  spiel.karteIndex = wahlK === 'zufall' ? Math.floor(Math.random() * KARTEN.length) : +wahlK;
+  for (const z of zahlen) z.el.remove();
+  zahlen.length = 0;
+  spiel.karteIndex = karteIndex;
   ladeKarte(spiel.karteIndex);
   Object.assign(spiel, { helden: [], projektile: [], zonen: [], effekte: [], zeit: 0, pause: false });
   spiel.punkt = { x: MITTE.x, z: MITTE.z, r: 5.8, besitzer: null, einnahme: { blau: 0, rot: 0 }, prozent: { blau: 0, rot: 0 }, offenT: 15, umkaempft: false };
+}
+function neuesSpiel(heldId) {
+  const wahlK = $('karteWahl') ? $('karteWahl').value : 'zufall';
+  spielVorbereiten(wahlK === 'zufall' ? Math.floor(Math.random() * KARTEN.length) : +wahlK);
   const namen = mischen(BOT_NAMEN);
   ich = null;
   ich = neuerHeld(heldId, 'blau', true, 'Du');
@@ -1875,6 +1880,7 @@ function neuesSpiel(heldId) {
   for (const h of blau) spiel.helden.push(neuerHeld(h, 'blau', false, namen.pop()));
   for (const h of aufstellung()) spiel.helden.push(neuerHeld(h, 'rot', false, namen.pop()));
   for (const h of spiel.helden) { baueModell(h); spawnen(h); }
+  baueWaffe(ich.held);
   baueFaehigkeitenAnzeige();
   $('killfeed').innerHTML = '';
   spiel.zustand = 'spiel';
@@ -1882,7 +1888,9 @@ function neuesSpiel(heldId) {
   meldung(`${KARTE.symbol} ${KARTE.name} – Erobert den Punkt!`, '#ffb13b');
 }
 function spielEnde(sieger) {
+  if (netz.host) hostSpielEnde(sieger);
   spiel.zustand = 'ende';
+  $('nochmal').textContent = netz.aktiv ? 'ZUR LOBBY' : 'NOCHMAL';
   if (document.exitPointerLock && gesperrt()) document.exitPointerLock();
   const gewonnen = sieger === ich.team;
   $('endeText').textContent = gewonnen ? '🏆 SIEG! 🏆' : '💥 NIEDERLAGE';
@@ -1952,8 +1960,11 @@ function heldGewaehlt(id) {
   audioStart();
   $('heldwahl').classList.add('versteckt');
   $('heldwahl').classList.remove('sichtbar-wahl');
-  if (spiel.zustand === 'spiel' && ich) {
-    if (id !== ich.held) { setzeHeld(ich, id); baueFaehigkeitenAnzeige(); }
+  if (spiel.zustand === 'spiel' && ich && netz.gast) {
+    senden(netz.conn, { t: 'held', h: id });   // Der Gastgeber tauscht den Helden aus
+    spiel.pause = false;
+  } else if (spiel.zustand === 'spiel' && ich) {
+    if (id !== ich.held) { setzeHeld(ich, id); baueFaehigkeitenAnzeige(); fx('held', ich.id, id); }
     spiel.pause = false;
   } else neuesSpiel(id);
   sperren();
@@ -1961,9 +1972,9 @@ function heldGewaehlt(id) {
 $('karteWahl').innerHTML = '<option value="zufall">🎲 Zufall</option>' + KARTEN.map((k, i) => `<option value="${i}">${k.symbol} ${k.name}</option>`).join('');
 $('spielen').onclick = () => { spiel.schwierigkeit = +$('schwierigkeit').value; $('titel').classList.add('versteckt'); zeigeHeldwahl(); };
 $('weiter').onclick = () => { $('pause').classList.add('versteckt'); spiel.pause = false; sperren(); };
-$('zumMenue').onclick = () => { $('pause').classList.add('versteckt'); zumMenue(); };
-$('nochmal').onclick = () => { $('ende').classList.add('versteckt'); spiel.zustand = 'wahl'; zeigeHeldwahl(); };
-$('menue').onclick = () => { $('ende').classList.add('versteckt'); zumMenue(); };
+$('zumMenue').onclick = () => { $('pause').classList.add('versteckt'); if (netz.aktiv) onlineVerlassen(''); zumMenue(); };
+$('nochmal').onclick = () => { $('ende').classList.add('versteckt'); if (netz.aktiv) { lobbyZeigen(); if (netz.host) lobbySenden(); return; } spiel.zustand = 'wahl'; zeigeHeldwahl(); };
+$('menue').onclick = () => { $('ende').classList.add('versteckt'); if (netz.aktiv) onlineVerlassen(''); zumMenue(); };
 if (renderer) renderer.domElement.addEventListener('click', () => { if (spiel.zustand === 'spiel' && !gesperrt() && $('heldwahl').classList.contains('versteckt')) { $('pause').classList.add('versteckt'); spiel.pause = false; sperren(); } });
 function zumMenue() {
   spiel.zustand = 'titel'; spiel.pause = false;
