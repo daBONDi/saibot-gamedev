@@ -12,6 +12,16 @@ const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const wahl = arr => arr[Math.floor(Math.random() * arr.length)];
 const mischen = arr => [...arr].sort(() => Math.random() - 0.5);
 
+// 🌐 ONLINE (v4): Der Gastgeber rechnet das ganze Spiel. Gäste schicken nur ihre Tasten
+// und bekommen 15-mal pro Sekunde ein "Bild" vom Spiel zurück (Positionen, Lebenspunkte, Effekte, Töne).
+const netz = { aktiv: false, host: false, gast: false, peer: null, conn: null, code: '', name: '', gaeste: new Map(), evt: [], laeuft: false,
+  einst: { modus: 'zusammen', karte: 'zufall', schw: 1 }, spieler: [], seq: 0, verlauf: [], kanten: {}, sendeT: 0, snapT: 0, statT: 0, letzterSnap: 0 };
+let fxStumm = 0;
+const rd = v => Math.round(v * 100) / 100;
+const v3 = p => [rd(p.x), rd(p.y), rd(p.z)];
+// Effekt/Ton für alle Gäste merken (nur der Gastgeber macht das)
+function fx(...e) { if (netz.host && fxStumm === 0 && spiel.zustand === 'spiel') netz.evt.push(e); }
+
 // =====================================================================
 //  KARTE (wird beim Spielstart geladen)
 // =====================================================================
@@ -149,7 +159,9 @@ function rausch(dauer, laut, freq, typ = 'bandpass', verz = 0) {
   g.gain.setValueAtTime(laut, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dauer);
   s.connect(f); f.connect(g); g.connect(master); s.start(t); s.stop(t + dauer + 0.05);
 }
+let lautPos = null;   // Wo der letzte Ton herkam (damit Gäste ihn von der richtigen Stelle hören)
 function lautVon(pos) {
+  lautPos = pos || null;
   if (!ich || !pos) return 1;
   return clamp(1 - Math.hypot(pos.x - ich.pos.x, pos.z - ich.pos.z) / 70, 0.05, 1);
 }
@@ -180,7 +192,21 @@ const SFX = {
   pia: v => { rausch(0.1, 0.12 * v, 1200); ton(500, 0.06, 'sine', 0.05 * v, 300); },
   toni: v => { ton(900, 0.03, 'square', 0.05 * v, 400); rausch(0.03, 0.06 * v, 3000); },
   turm: v => { ton(1300, 0.03, 'square', 0.025 * v, 700); },
+  brunoE: v => { ton(140, 0.5, 'sawtooth', 0.2 * v, 90); },
+  eisstrahl: v => { ton(2500, 0.25, 'sine', 0.08 * v, 1200); },
+  eisblock: v => { ton(1800, 0.3, 'sine', 0.1 * v, 600); },
+  rakete: v => { rausch(0.6, 0.25 * v, 600); },
 };
+// Töne, die an einer Stelle in der Welt passieren, hören auch die Gäste
+const SFX_ORT = ['bea', 'bruno', 'nox', 'kiki', 'rolli', 'fritzi', 'rocky', 'kai', 'schwert', 'bumm', 'blub', 'faehig', 'blitz', 'greta', 'zara', 'pia', 'toni', 'turm', 'brunoE', 'eisstrahl', 'eisblock', 'rakete'];
+const SFX_ROH = {};
+for (const n of SFX_ORT) {
+  const f = SFX_ROH[n] = SFX[n];
+  SFX[n] = v => {
+    if (netz.host && fxStumm === 0) { const p = lautPos; fx('sf', n, p ? v3(p) : 0, rd(p ? v / lautVon(p) : v)); }
+    lautPos = null; f(v);
+  };
+}
 
 // =====================================================================
 //  3D-GRUNDGERÜST
@@ -330,7 +356,7 @@ function setzeHeld(a, id) {
   a.ult = 0; a.extra = 0; a.zoom = false; a.heilZiel = null; a.gross = 1; a.riese = 0; a.rollen = 0; a.klingen = 0; a.block = 0; a.steinhaut = 0; a.rutschen = 0; a.schneesturm = 0; a.landung = null;
   a.schild = id === 'bruno' ? { hp: 900, max: 900, aktiv: false, brechT: 0, ruheT: 0, mesh: null } : null;
   baueModell(a);
-  if (a.istSpieler) baueWaffe(id);
+  if (a === ich) baueWaffe(id);
 }
 
 // =====================================================================
@@ -509,7 +535,7 @@ const turmKopf = z => new THREE.Vector3(z.pos.x, z.pos.y + (z.gross ? 1.9 : 1.0)
 function turmTreffer(z, s, q) {
   if (z.weg || z.t >= z.life) return;
   z.hp -= s;
-  if (q === ich) trefferAnzeige(false);
+  pers(q, 'treffer', false);
   if (z.hp <= 0) { z.t = z.life; funke(turmKopf(z), 0xffb040, 16); SFX.bumm(lautVon(z.pos) * 0.6); if (q) q.ult = Math.min(q.def.ultKosten, q.ult + 60); }
 }
 
@@ -521,7 +547,7 @@ function schaden(z, menge, q, kopf = false) {
   // Kai blockt Angriffe von vorne
   if (z.block > 0 && q && q !== z) {
     const v = flachVor(z), dx = q.pos.x - z.pos.x, dz = q.pos.z - z.pos.z, l = Math.hypot(dx, dz) || 1;
-    if ((dx * v.x + dz * v.z) / l > 0.3) { if (z === ich || q === ich) SFX.block(); funke(brust(z).addScaledVector(new THREE.Vector3(v.x, 0, v.z), 0.6), 0xffffff, 3); return; }
+    if ((dx * v.x + dz * v.z) / l > 0.3) { pers(z, 'block'); pers(q, 'block'); funke(brust(z).addScaledVector(new THREE.Vector3(v.x, 0, v.z), 0.6), 0xffffff, 3); return; }
   }
   if (z.eisblock > 0) return;
   if (z.steinhaut > 0) menge *= 0.5;
@@ -536,8 +562,8 @@ function schaden(z, menge, q, kopf = false) {
     q.ult = Math.min(q.def.ultKosten, q.ult + roh);
     if (!z.istSpieler && !z.bot.ziel && q.unsichtbar <= 0) z.bot.ziel = q;
   }
-  if (q === ich && z !== ich) { trefferAnzeige(kopf); schadensZahl(z, roh, kopf); }
-  if (z === ich) { blitzRot(); SFX.au(); }
+  if (q && q !== z) { pers(q, 'treffer', kopf); pers(q, 'zahl', z.id, Math.round(roh), kopf); }
+  pers(z, 'au');
   if (z.hp <= 0) ausschalten(z, q);
 }
 function heilen(z, menge, q) {
@@ -553,8 +579,8 @@ function ausschalten(z, q) {
   if (z.schild) z.schild.aktiv = false;
   if (q && q !== z) { q.statistik.elims++; if (q.held === 'kai') q.cd.shift = 0; }
   killfeed(q, z);
-  if (q === ich && z !== ich) { SFX.kill(); elimMeldung('AUSGESCHALTET: ' + z.name); }
-  if (z === ich) { SFX.tot(); zeigeTod(q); }
+  if (q && q !== z) pers(q, 'kill', z.name);
+  pers(z, 'tod', q ? q.id : 0);
   funke(brust(z), TEAMFARBE[z.team], 12);
 }
 function explosion(pos, r, maxS, minS, q, farbe = 0xffa040) {
@@ -652,7 +678,7 @@ function handeln(a, dt) {
     const L = a.landung; a.landung = null;
     explosion(a.pos.clone().setY(a.pos.y + 0.3), L.r, L.max, L.min, a, L.farbe); ringEffekt(a.pos.clone().setY(a.pos.y + 0.1), L.r, L.farbe);
     if (L.stun) for (const h of feinde(a)) if (h.pos.distanceTo(a.pos) < L.r) h.betaeubt = Math.max(h.betaeubt, L.stun);
-    if (a.istSpieler && L.stun) wackeln = 0.3;
+    if (L.stun) pers(a, 'wackeln', 0.3);
   }
 
   // --- Schild (Bruno) ---
@@ -672,7 +698,7 @@ function handeln(a, dt) {
   }
   // --- Nachladen ---
   if (a.ladeT > 0) { a.ladeT -= dt; if (a.ladeT <= 0) a.munition = d.munition; }
-  else if (e.r && a.munition < d.munition) { a.ladeT = d.nachladen; if (a.istSpieler) SFX.laden(); }
+  else if (e.r && a.munition < d.munition) { a.ladeT = d.nachladen; pers(a, 'laden'); }
   // --- laufende Ultis ---
   if (a.gewitter > 0) {
     a.gewitter -= dt; a.gewitterTick -= dt;
@@ -714,7 +740,7 @@ function handeln(a, dt) {
     }
     bogenEffekt(a);
   } else if (e.feuer && a.feuerT <= 0 && a.ladeT <= 0 && darfSchiessen) {
-    if (a.munition <= 0) { a.ladeT = d.nachladen; if (a.istSpieler) SFX.laden(); }
+    if (a.munition <= 0) { a.ladeT = d.nachladen; pers(a, 'laden'); }
     else {
       a.feuerT = feuerrate; a.munition--; a.unsichtbar = 0; a.rueckstoss = 1;
       const start = auge(a);
@@ -753,22 +779,22 @@ function handeln(a, dt) {
   if (a.held === 'kai' && e.rmb && a.cd.rmb <= 0) { a.cd.rmb = d.rmb.cd; a.block = 1.5; SFX.faehig(lautVon(a.pos)); }
   if (a.held === 'rocky' && e.rmb && a.cd.rmb <= 0) {
     a.cd.rmb = d.rmb.cd; a.lied = a.lied === 'heil' ? 'tempo' : 'heil';
-    if (a === ich) meldung(a.lied === 'heil' ? '💚 HEIL-LIED' : '⚡ TEMPO-LIED', a.lied === 'heil' ? '#7ed957' : '#ffd23f');
+    pers(a, 'meldung', a.lied === 'heil' ? '💚 HEIL-LIED' : '⚡ TEMPO-LIED', a.lied === 'heil' ? '#7ed957' : '#ffd23f');
     SFX.rocky(lautVon(a.pos));
   }
   if (a.held === 'greta' && e.rmb && a.cd.rmb <= 0) { a.cd.rmb = d.rmb.cd; a.steinhaut = 3; ringEffekt(a.pos.clone().setY(a.pos.y + 1), 2, 0xc8763a); SFX.greta(lautVon(a.pos)); }
   if (a.held === 'zara' && e.rmb && a.cd.rmb <= 0) {
     a.cd.rmb = d.rmb.cd;
     const t = strahl(auge(a), dir, 25, a.team);
-    const von = a.istSpieler ? waffenSpitze() : auge(a).add(new THREE.Vector3(0, -0.2, 0));
-    linie(von, t.punkt, 0x9fe8ff, 0.35); linie(von.clone().add(new THREE.Vector3(0, 0.05, 0)), t.punkt, 0xffffff, 0.2); funke(t.punkt, 0x9fe8ff, 8);
+    const von = a === ich ? waffenSpitze() : auge(a).add(new THREE.Vector3(0, -0.2, 0));
+    linie(von, t.punkt, 0x9fe8ff, 0.35, a); linie(von.clone().add(new THREE.Vector3(0, 0.05, 0)), t.punkt, 0xffffff, 0.2, a); funke(t.punkt, 0x9fe8ff, 8);
     if (t.art === 'held') { schaden(t.held, 30, a, t.kopf); t.held.verlangsamt = 2; } else if (t.art === 'turm') turmTreffer(t.zone, 30, a); else if (t.art === 'schild') schildTreffer(t.held, 30, a);
-    ton(2500, 0.25, 'sine', 0.08 * lautVon(a.pos), 1200);
+    SFX.eisstrahl(lautVon(a.pos));
   }
   if (a.held === 'pia' && e.rmb && a.cd.rmb <= 0) {
     let ziel = a.istSpieler ? zielFreund(a, dir, 25) : a.bot.patient;
     if (!ziel || !ziel.lebt || ziel.hp >= ziel.def.hp) ziel = a.hp < d.hp ? a : null;
-    if (ziel) { a.cd.rmb = d.rmb.cd; heilen(ziel, ziel === a ? 45 : 70, a); fischEffekt(a, ziel); if (ziel === ich) heilBlitz(); SFX.blub(lautVon(a.pos)); }
+    if (ziel) { a.cd.rmb = d.rmb.cd; heilen(ziel, ziel === a ? 45 : 70, a); fischEffekt(a, ziel); pers(ziel, 'heil'); SFX.blub(lautVon(a.pos)); }
   }
   if (a.held === 'toni' && e.rmb && a.cd.rmb <= 0) {
     let p = a.pos.clone().add(new THREE.Vector3(flachVor(a).x * 1.5, 0, flachVor(a).z * 1.5));
@@ -801,7 +827,7 @@ function handeln(a, dt) {
       funke(brust(a), 0xff6ad5, 14); effektKugel(brust(a), 1, 0xff6ad5, 0.3);
     }
     else if (a.held === 'pia') { a.rutschen = 2; funke(a.pos.clone(), 0xffffff, 10); }
-    else if (a.held === 'toni') { a.vel.y = 15; a.gleiten = 2.5; a.amBoden = false; funke(a.pos.clone(), 0xff7a1a, 16); rausch(0.6, 0.25 * lautVon(a.pos), 600); }
+    else if (a.held === 'toni') { a.vel.y = 15; a.gleiten = 2.5; a.amBoden = false; funke(a.pos.clone(), 0xff7a1a, 16); SFX.rakete(lautVon(a.pos)); }
     else if (a.held === 'rocky') { a.verstaerker = 3; ringEffekt(a.pos.clone().setY(a.pos.y + 0.2), 10, a.lied === 'heil' ? 0x7ed957 : 0xffd23f); }
     else if (a.held === 'kai') {
       const dd = dir.clone(); if (a.amBoden && dd.y < 0) dd.y = 0; dd.normalize();
@@ -816,7 +842,7 @@ function handeln(a, dt) {
     if (a.held === 'bea') wurf('haft', 0.2);
     else if (a.held === 'bruno') {
       for (const h of freunde(a)) if (h.pos.distanceTo(a.pos) < 10) { h.extra = h === a ? 150 : 100; h.extraT = 5; funke(brust(h), 0xffd23f, 6); }
-      ton(140, 0.5, 'sawtooth', 0.2 * lautVon(a.pos), 90);
+      SFX.brunoE(lautVon(a.pos));
     } else if (a.held === 'kiki') {
       if (a.istSpieler) wurf('blume', 0.18);
       else { const z = a.bot.patient && a.bot.patient.lebt ? a.bot.patient.pos : a.pos; neueZone('heil', z.clone().setY(bodenUnterPunkt(z)), a); }
@@ -842,7 +868,7 @@ function handeln(a, dt) {
     } else if (a.held === 'pia') {
       let ziel = a.istSpieler ? (zielFreund(a, dir, 20) || a) : (a.bot.eisZiel || a);
       ziel.eisblock = 2.5; ziel.eisQuelle = a; ziel.vel.set(0, Math.min(0, ziel.vel.y), 0); eisEffekt(ziel);
-      ton(1800, 0.3, 'sine', 0.1 * lautVon(a.pos), 600);
+      SFX.eisblock(lautVon(a.pos));
     } else if (a.held === 'toni') {
       for (const z of spiel.zonen) if (z.art === 'mine' && z.q === a) z.t = z.life;
       if (a.istSpieler) wurf('mine', 0.2); else neueZone('mine', a.pos.clone().setY(bodenUnterPunkt(a.pos)), a);
@@ -856,26 +882,26 @@ function handeln(a, dt) {
     else if (a.held === 'bruno') {
       const v = flachVor(a);
       ringEffekt(a.pos.clone().setY(0.1), 12, 0xffa040);
-      SFX.bumm(1); if (a.istSpieler) wackeln = 0.5;
+      SFX.bumm(1); pers(a, 'wackeln', 0.5);
       for (const h of feinde(a)) {
         const dx = h.pos.x - a.pos.x, dz = h.pos.z - a.pos.z, l = Math.hypot(dx, dz);
         if (l < 12 && (dx * v.x + dz * v.z) / (l || 1) > 0.2 && Math.abs(h.pos.y - a.pos.y) < 3) { schaden(h, 80, a); h.betaeubt = 2.2; h.vel.y = 5; }
       }
     } else if (a.held === 'kiki') {
       ringEffekt(a.pos.clone().setY(0.2), 25, 0x7ed957);
-      for (const h of freunde(a)) if (h.pos.distanceTo(a.pos) < 25) { heilen(h, h.def.hp, a); h.unsterblich = 3.5; funke(brust(h), 0xff77b7, 12); if (h === ich) heilBlitz(); }
+      for (const h of freunde(a)) if (h.pos.distanceTo(a.pos) < 25) { heilen(h, h.def.hp, a); h.unsterblich = 3.5; funke(brust(h), 0xff77b7, 12); pers(h, 'heil'); }
     } else if (a.held === 'nox') { a.eulenblick = 7; }
     else if (a.held === 'rolli') { a.riese = 8; a.extra = Math.max(a.extra, 300); a.extraT = 8; }
     else if (a.held === 'fritzi') { const t = strahl(auge(a), dir, 45, a.team); const p = t.punkt.clone(); p.y = bodenUnterPunkt(p); a.froschregen = { pos: p, t: 3, tick: 0 }; ringEffekt(p.clone().setY(p.y + 0.1), 5.5, 0x6cc24a); }
     else if (a.held === 'rocky') {
       ringEffekt(a.pos.clone().setY(0.2), 15, 0xb84aff); ringEffekt(a.pos.clone().setY(1), 9, 0xffd23f);
-      for (const h of freunde(a)) if (h.pos.distanceTo(a.pos) < 15) { heilen(h, 150, a); h.extra = Math.max(h.extra, 150); h.extraT = 5; if (h === ich) heilBlitz(); }
+      for (const h of freunde(a)) if (h.pos.distanceTo(a.pos) < 15) { heilen(h, 150, a); h.extra = Math.max(h.extra, 150); h.extraT = 5; pers(h, 'heil'); }
       for (const h of feinde(a)) if (h.pos.distanceTo(a.pos) < 9) { schaden(h, 30, a); h.betaeubt = 1.5; }
     } else if (a.held === 'kai') { a.klingen = 6; }
     else if (a.held === 'greta') {
       const p = a.pos.clone(); p.y = bodenUnterPunkt(p);
       neueZone('lava', p, a); ringEffekt(p.clone().setY(p.y + 0.2), 8, 0xff7a1a); SFX.bumm(1);
-      if (a.istSpieler) wackeln = 0.6;
+      pers(a, 'wackeln', 0.6);
       for (const h of feinde(a)) if (h.pos.distanceTo(a.pos) < 4.5) { schaden(h, 40, a); wegstossen(h, a.pos, 12, 7); }
     } else if (a.held === 'zara') {
       const t = strahl(auge(a), dir, 60, a.team), p = t.punkt.clone(); p.y = bodenUnterPunkt(p);
@@ -893,17 +919,21 @@ function erdspiesse(a) {
   const v = flachVor(a), start = a.pos.clone();
   let laenge = 0;
   while (laenge < 12 && frei(start.x + v.x * (laenge + 0.5), start.z + v.z * (laenge + 0.5), start.y, 0.3)) laenge += 0.5;
-  for (let i = 1; i * 2.2 <= laenge + 0.5; i++) {
-    const p = new THREE.Vector3(start.x + v.x * i * 2.2, start.y, start.z + v.z * i * 2.2);
-    const m = new THREE.Mesh(new THREE.ConeGeometry(0.7, 2.4, 6), toon(0x8a8478, { flatShading: true, transparent: true }));
-    m.position.copy(p);
-    effekt(m, 1.1, (e, k) => { const h = k < 0.2 ? k / 0.2 : k > 0.75 ? (1 - k) / 0.25 : 1; m.scale.set(1, Math.max(0.01, h), 1); m.position.y = p.y + 1.2 * h - 0.1; });
-  }
+  erdspiesseEffekt(start, v, laenge);
   SFX.greta(lautVon(a.pos)); SFX.bumm(lautVon(a.pos) * 0.5);
   for (const h of feinde(a)) {
     const dx = h.pos.x - start.x, dz = h.pos.z - start.z, t = clamp(dx * v.x + dz * v.z, 0, laenge);
     const quer = Math.hypot(dx - v.x * t, dz - v.z * t);
     if (quer < 1.6 && Math.abs(h.pos.y - start.y) < 3) { schaden(h, 50, a); h.vel.y = 9; h.amBoden = false; }
+  }
+}
+function erdspiesseEffekt(start, v, laenge) {
+  fx('es', v3(start), rd(v.x), rd(v.z), laenge);
+  for (let i = 1; i * 2.2 <= laenge + 0.5; i++) {
+    const p = new THREE.Vector3(start.x + v.x * i * 2.2, start.y, start.z + v.z * i * 2.2);
+    const m = new THREE.Mesh(new THREE.ConeGeometry(0.7, 2.4, 6), toon(0x8a8478, { flatShading: true, transparent: true }));
+    m.position.copy(p);
+    effekt(m, 1.1, (e, k) => { const h = k < 0.2 ? k / 0.2 : k > 0.75 ? (1 - k) / 0.25 : 1; m.scale.set(1, Math.max(0.01, h), 1); m.position.y = p.y + 1.2 * h - 0.1; });
   }
 }
 function streue(dir, s) {
@@ -917,15 +947,15 @@ function hitscan(a, dir, dmg, reichweite, kopfMal) {
   if (t.art === 'held') schaden(t.held, s * (t.kopf ? kopfMal : 1), a, t.kopf);
   else if (t.art === 'schild') schildTreffer(t.held, s, a);
   else if (t.art === 'turm') turmTreffer(t.zone, s, a);
-  const start = a.istSpieler ? waffenSpitze() : o.clone().addScaledVector(richtung(a.yaw + 0.3, a.pitch - 0.2), 0.5);
+  const start = a === ich ? waffenSpitze() : o.clone().addScaledVector(richtung(a.yaw + 0.3, a.pitch - 0.2), 0.5);
   const farbe = { nox: 0xc9a6ff, bea: 0xffe066, rolli: 0x46e6ff, toni: 0xffb040 }[a.held] || 0xffffff;
-  linie(start, t.punkt, farbe, a.held === 'nox' ? 0.3 : a.held === 'rolli' ? 0.09 : 0.06);
+  linie(start, t.punkt, farbe, a.held === 'nox' ? 0.3 : a.held === 'rolli' ? 0.09 : 0.06, a);
   if (t.art) funke(t.punkt, t.art === 'held' ? 0xff4040 : 0xffffff, 2);
 }
 function schildTreffer(h, s, q) {
   const sch = h.schild; sch.hp -= s;
   if (q) q.ult = Math.min(q.def.ultKosten, q.ult + s * 0.5);
-  if (q === ich) trefferAnzeige(false);
+  pers(q, 'treffer', false);
   if (sch.hp <= 0) { sch.hp = 0; sch.aktiv = false; sch.brechT = 5; funke(schildMitte(h), TEAMFARBE[h.team], 20); SFX.bumm(lautVon(h.pos)); }
 }
 function waffenSpitze() { return new THREE.Vector3(0.32, -0.3, -1.1).applyMatrix4(kamera.matrixWorld); }
@@ -945,13 +975,21 @@ function heilStrahl(a, an, dir, dt) {
   let z = a.heilZiel;
   if (z && (!z.lebt || z.pos.distanceTo(a.pos) > 18 || !sicht(auge(a), brust(z)))) z = a.heilZiel = null;
   if (!z) z = a.heilZiel = zielFreund(a, dir, 15);
-  if (z) { heilen(z, 65 * dt, a); if (z === ich && Math.random() < dt * 2) heilBlitz(); }
+  if (z) { heilen(z, 65 * dt, a); if (Math.random() < dt * 2) pers(z, 'heil'); }
 }
 
 // =====================================================================
 //  GESCHOSSE & ZONEN
 // =====================================================================
+let naechsteProjId = 1, naechsteZonenId = 1;
 function neuesProjektil(q, art, pos, vel, g, r) {
+  const id = naechsteProjId++;
+  fx('pn', id, art, v3(pos), v3(vel), g, r);
+  const mesh = projektilMesh(art, r);
+  mesh.position.copy(pos); scene.add(mesh);
+  spiel.projektile.push({ id, q, art, pos: pos.clone(), vel, g, r, t: 0, mesh, klebt: null, klebOff: null, liegt: false });
+}
+function projektilMesh(art, r) {
   const farben = { dorn: 0x7ed957, blitzkugel: 0xffe066, haft: 0xff8c2a, blume: 0xff77b7, blase: 0x9fe8ff, schleim: 0x8fdc3a, note: 0xc77bff, stern: 0xd9e2ec, rauch: 0x666677, frosch: 0x6cc24a, stein: 0x8a8478, magie: 0xff6ad5, schneeball: 0xf8f8ff, feuerball: 0xff7a1a, meteor: 0xff5a1a, mine: 0xffb040 };
   let mesh;
   if (art === 'stern') { mesh = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.03, 0.08), new THREE.MeshBasicMaterial({ color: farben[art] })); const m2 = mesh.clone(); m2.rotation.y = Math.PI / 2; mesh.add(m2); }
@@ -964,8 +1002,26 @@ function neuesProjektil(q, art, pos, vel, g, r) {
     const glut = new THREE.Mesh(new THREE.SphereGeometry(r * 1.5, 14, 10), new THREE.MeshBasicMaterial({ color: farben[art], transparent: true, opacity: 0.5, depthWrite: false })); mesh.add(glut);
   }
   else mesh = new THREE.Mesh(new THREE.SphereGeometry(r, 10, 8), new THREE.MeshBasicMaterial({ color: farben[art] }));
-  mesh.position.copy(pos); scene.add(mesh);
-  spiel.projektile.push({ q, art, pos: pos.clone(), vel, g, r, t: 0, mesh, klebt: null, klebOff: null, liegt: false });
+  return mesh;
+}
+function projektilDrehen(p, dt) {
+  if (p.art === 'stern') p.mesh.rotation.y += dt * 25;
+  if (p.art === 'frosch') p.mesh.rotation.x += dt * 5;
+  if (p.art === 'stein') { p.mesh.rotation.x += dt * 8; p.mesh.rotation.z += dt * 5; }
+  if ((p.art === 'feuerball' || p.art === 'meteor') && Math.random() < 0.5) { fxStumm++; funke(p.pos.clone(), 0xff9a3a, 1); fxStumm--; }
+}
+// Gast: Geschosse fliegen nur so weiter, wie der Gastgeber gesagt hat (treffen tut der Gastgeber)
+function projektileGast(dt) {
+  for (const p of spiel.projektile) {
+    p.t += dt;
+    if (p.fest) { p.mesh.scale.setScalar(1 + Math.sin(p.t * 30) * 0.3); }
+    else { p.vel.y -= p.g * dt; p.pos.addScaledVector(p.vel, dt); }
+    if (p.t > 6) p.weg = true;
+    p.mesh.position.copy(p.pos);
+    projektilDrehen(p, dt);
+  }
+  for (const p of spiel.projektile) if (p.weg) scene.remove(p.mesh);
+  spiel.projektile = spiel.projektile.filter(p => !p.weg);
 }
 function projektileUpdate(dt) {
   for (const p of spiel.projektile) {
@@ -997,7 +1053,7 @@ function projektileUpdate(dt) {
         p.weg = true;
       } else if (p.art === 'meteor') {
         explosion(t.punkt, 6, 200, 60, q, 0xff5a1a); ringEffekt(t.punkt.clone().setY(t.punkt.y + 0.2), 7, 0xff7a1a);
-        if (ich && t.punkt.distanceTo(ich.pos) < 25) wackeln = 0.6;
+        for (const h of spiel.helden) if (h.istSpieler && t.punkt.distanceTo(h.pos) < 25) pers(h, 'wackeln', 0.6);
         p.weg = true;
       } else if (p.art === 'blase') {
         if (t.art === 'held') schaden(t.held, q.def.schaden, q, t.kopf);
@@ -1019,15 +1075,13 @@ function projektileUpdate(dt) {
       }
     } else p.pos.addScaledVector(d, schritt);
     p.mesh.position.copy(p.pos);
-    if (p.art === 'stern') p.mesh.rotation.y += dt * 25;
-    if (p.art === 'frosch') p.mesh.rotation.x += dt * 5;
-    if (p.art === 'stein') { p.mesh.rotation.x += dt * 8; p.mesh.rotation.z += dt * 5; }
-    if ((p.art === 'feuerball' || p.art === 'meteor') && Math.random() < 0.5) funke(p.pos.clone(), 0xff9a3a, 1);
+    projektilDrehen(p, dt);
   }
-  for (const p of spiel.projektile) if (p.weg) scene.remove(p.mesh);
+  for (const p of spiel.projektile) if (p.weg) { scene.remove(p.mesh); fx('pw', p.id); }
   spiel.projektile = spiel.projektile.filter(p => !p.weg);
 }
-function neueZone(art, pos, q) {
+function neueZone(art, pos, q, id = 0) {
+  if (!id) { id = naechsteZonenId++; fx('zn', id, art, v3(pos), q.team); }
   const mesh = new THREE.Group();
   const scheibe = (r, farbe, op) => { const k = new THREE.Mesh(new THREE.CircleGeometry(r, 40), new THREE.MeshBasicMaterial({ color: farbe, transparent: true, opacity: op, depthWrite: false })); k.rotation.x = -Math.PI / 2; mesh.add(k); };
   let r = 1.1, life = 40;
@@ -1054,7 +1108,7 @@ function neueZone(art, pos, q) {
     kopf.position.y = 1.0; mesh.add(kopf);
     if (gross) mesh.scale.setScalar(1.9);
     mesh.position.copy(pos).setY(pos.y + 0.05); scene.add(mesh);
-    const z = { art: 'turm', gross, pos: pos.clone(), q, team: q.team, t: 0, life: gross ? 10 : 30, mesh, kopf, r: 0, hp: gross ? 600 : 150, cd: 0.5, rate: gross ? 0.12 : 0.25, dmg: gross ? 14 : 9, weite: gross ? 30 : 22 };
+    const z = { id, art: 'turm', gross, pos: pos.clone(), q, team: q.team, t: 0, life: gross ? 10 : 30, mesh, kopf, r: 0, hp: gross ? 600 : 150, cd: 0.5, rate: gross ? 0.12 : 0.25, dmg: gross ? 14 : 9, weite: gross ? 30 : 22 };
     spiel.zonen.push(z); return z;
   } else if (art === 'mine') {
     r = 2.2; life = 25;
@@ -1067,7 +1121,22 @@ function neueZone(art, pos, q) {
     for (const x of [-0.2, 0.2]) { const au = new THREE.Mesh(new THREE.SphereGeometry(0.15, 8, 6), new THREE.MeshBasicMaterial({ color: 0xffd23f })); au.position.set(x, 0.1, 0); mesh.add(au); }
   }
   mesh.position.copy(pos).setY(pos.y + 0.05); scene.add(mesh);
-  spiel.zonen.push({ art, pos: pos.clone(), q, team: q.team, t: 0, life, mesh, r });
+  const z = { id, art, pos: pos.clone(), q, team: q.team, t: 0, life, mesh, r };
+  spiel.zonen.push(z); return z;
+}
+// Gast: Zonen nur hübsch bewegen – was sie tun, rechnet der Gastgeber
+function zonenGast(dt) {
+  for (const z of spiel.zonen) {
+    z.t += dt;
+    if (z.art === 'heil') z.mesh.rotation.y += dt;
+    else if (z.art === 'lava') { z.mesh.children[0].material.opacity = 0.45 + Math.sin(spiel.zeit * 6) * 0.15; if (z.t > z.life - 0.6) z.mesh.children.forEach(c => { if (c.material.transparent) c.material.opacity *= 0.9; }); }
+    else if (z.art === 'turm') { if (z.kopfYaw !== undefined) z.kopf.rotation.y = z.kopfYaw; }
+    else if (z.art === 'mine') { z.mesh.children[1].visible = z.t > 1 && Math.sin(spiel.zeit * 10) > 0; z.mesh.visible = !ich || z.team === ich.team || Math.hypot(ich.pos.x - z.pos.x, ich.pos.z - z.pos.z) < 7; }
+    else if (z.art === 'rauch') { const k = z.t / z.life; z.mesh.children.forEach((c, i) => { c.material.opacity = 0.55 * (k > 0.8 ? (1 - k) * 5 : 1); c.position.y += Math.sin(spiel.zeit + i) * dt * 0.1; }); }
+    else if (z.art === 'falle') z.mesh.visible = !ich || z.team === ich.team || Math.hypot(ich.pos.x - z.pos.x, ich.pos.z - z.pos.z) < 6;
+    if (z.t > z.life + 3) { z.weg = true; scene.remove(z.mesh); }
+  }
+  spiel.zonen = spiel.zonen.filter(z => !z.weg);
 }
 function zonenUpdate(dt) {
   for (const z of spiel.zonen) {
@@ -1115,7 +1184,7 @@ function zonenUpdate(dt) {
       }
       z.mesh.visible = !ich || z.team === ich.team || Math.hypot(ich.pos.x - z.pos.x, ich.pos.z - z.pos.z) < 6;
     }
-    if (z.t >= z.life) { z.weg = true; scene.remove(z.mesh); }
+    if (z.t >= z.life) { z.weg = true; scene.remove(z.mesh); fx('zw', z.id); }
   }
   spiel.zonen = spiel.zonen.filter(z => !z.weg);
 }
@@ -1124,13 +1193,15 @@ function zonenUpdate(dt) {
 //  EFFEKTE
 // =====================================================================
 function effekt(obj, life, upd) { scene.add(obj); spiel.effekte.push({ obj, t: 0, life, upd }); }
-function linie(a, b, farbe, life) {
+function linie(a, b, farbe, life, von = null) {
+  fx('li', v3(a), v3(b), farbe, life, von ? von.id : 0);
   const g = new THREE.BufferGeometry().setFromPoints([a, b]);
   const m = new THREE.LineBasicMaterial({ color: farbe, transparent: true });
   effekt(new THREE.Line(g, m), life, (e, k) => { m.opacity = 1 - k; });
 }
 const funkenGeo = new THREE.SphereGeometry(0.06, 5, 4);
 function funke(pos, farbe, n) {
+  fx('fu', v3(pos), farbe, n);
   for (let i = 0; i < n; i++) {
     const m = new THREE.Mesh(funkenGeo, new THREE.MeshBasicMaterial({ color: farbe, transparent: true }));
     m.position.copy(pos); const v = new THREE.Vector3(rnd(-4, 4), rnd(0, 5), rnd(-4, 4));
@@ -1138,31 +1209,37 @@ function funke(pos, farbe, n) {
   }
 }
 function effektKugel(pos, r, farbe, life) {
+  fx('ek', v3(pos), r, farbe, life);
   const m = new THREE.Mesh(new THREE.SphereGeometry(1, 16, 12), new THREE.MeshBasicMaterial({ color: farbe, transparent: true }));
   m.position.copy(pos);
   effekt(m, life, (e, k) => { m.scale.setScalar(r * (0.3 + k)); m.material.opacity = 0.8 * (1 - k); });
 }
 function ringEffekt(pos, r, farbe) {
+  fx('ri', v3(pos), r, farbe);
   const m = new THREE.Mesh(new THREE.RingGeometry(0.8, 1, 48), new THREE.MeshBasicMaterial({ color: farbe, transparent: true, side: THREE.DoubleSide }));
   m.rotation.x = -Math.PI / 2; m.position.copy(pos);
   effekt(m, 0.7, (e, k) => { m.scale.setScalar(r * k + 0.1); m.material.opacity = 1 - k; });
 }
 function blaseEffekt(z) {
+  fx('bl', z.id);
   const m = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 14), new THREE.MeshBasicMaterial({ color: 0x9fe8ff, transparent: true, opacity: 0.3, depthWrite: false }));
   effekt(m, 3, () => { m.position.copy(brust(z)); m.scale.setScalar(1.1 * gr(z) * z.def.skala); m.material.opacity = z.extra > 0 && z.lebt ? 0.3 : 0; });
 }
 function fischEffekt(von, zu) {
+  fx('fi', von.id, zu.id);
   const m = new THREE.Group();
   const k = new THREE.Mesh(new THREE.SphereGeometry(0.15, 10, 8), toon(0x7fb4d9)); k.scale.set(1, 0.6, 2); m.add(k);
   const s = new THREE.Mesh(new THREE.ConeGeometry(0.12, 0.2, 4), toon(0x7fb4d9)); s.rotation.x = -Math.PI / 2; s.position.z = 0.35; m.add(s);
   effekt(m, 0.3, (e, k2) => { const a = auge(von), b = brust(zu); m.position.lerpVectors(a, b, k2); m.position.y += Math.sin(k2 * Math.PI) * 0.8; m.lookAt(b); });
 }
 function eisEffekt(z) {
+  fx('ei', z.id);
   const m = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshToonMaterial({ color: 0xbfefff, transparent: true, opacity: 0.6, depthWrite: false }));
   m.add(new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(1, 1, 1)), new THREE.LineBasicMaterial({ color: 0xffffff })));
   effekt(m, 2.6, () => { const s = z.def.skala * gr(z); m.position.set(z.pos.x, z.pos.y + 0.95 * s, z.pos.z); m.scale.set(1.3 * s, 2 * s, 1.3 * s); m.visible = z.eisblock > 0 && z.lebt && z !== ich; });
 }
 function sturmEffekt(a) {
+  fx('st', a.id);
   const m = new THREE.Mesh(new THREE.CylinderGeometry(12, 12, 8, 40, 1, true), new THREE.MeshBasicMaterial({ color: 0xe8f6ff, transparent: true, opacity: 0.18, side: THREE.DoubleSide, depthWrite: false }));
   const N = 300, pos = new Float32Array(N * 3), ph = [];
   for (let i = 0; i < N; i++) ph.push([rnd(0, 6.3), rnd(1, 11.5), rnd(0, 8)]);
@@ -1176,23 +1253,26 @@ function sturmEffekt(a) {
   });
 }
 function warnKreis(p, r, dauer) {
+  fx('wk', v3(p), r, dauer);
   const m = new THREE.Mesh(new THREE.RingGeometry(r - 0.4, r, 48), new THREE.MeshBasicMaterial({ color: 0xff3a1a, transparent: true, side: THREE.DoubleSide, depthWrite: false }));
   m.rotation.x = -Math.PI / 2; m.position.copy(p).setY(p.y + 0.06);
   const innen = new THREE.Mesh(new THREE.CircleGeometry(r, 48), new THREE.MeshBasicMaterial({ color: 0xff3a1a, transparent: true, opacity: 0.2, depthWrite: false })); m.add(innen);
   effekt(m, dauer, (e, k) => { m.material.opacity = 0.5 + Math.sin(k * 40) * 0.4; innen.scale.setScalar(k); });
 }
 function bogenEffekt(a) {
+  fx('bo', a.id);
   const m = new THREE.Mesh(new THREE.RingGeometry(2.6, 3.4, 24, 1, -0.9, 1.8), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, side: THREE.DoubleSide, depthWrite: false }));
   m.position.copy(brust(a)); m.rotation.set(-Math.PI / 2, 0, a.yaw + Math.PI / 2);
   effekt(m, 0.2, (e, k) => { m.material.opacity = 0.8 * (1 - k); m.rotation.z += 0.1; });
 }
 function blitzEffekt(pos) {
+  fx('bz', v3(pos));
   const pts = []; let x = pos.x, z = pos.z;
   for (let y = 30; y > pos.y; y -= 3) { pts.push(new THREE.Vector3(x, y, z)); x += rnd(-1, 1); z += rnd(-1, 1); }
   pts.push(new THREE.Vector3(pos.x, pos.y + 1, pos.z));
   const m = new THREE.LineBasicMaterial({ color: 0xfff27a, transparent: true });
   effekt(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), m), 0.3, (e, k) => { m.opacity = 1 - k; });
-  effektKugel(pos.clone().setY(pos.y + 1), 1.5, 0xfff27a, 0.25);
+  fxStumm++; effektKugel(pos.clone().setY(pos.y + 1), 1.5, 0xfff27a, 0.25); fxStumm--;
 }
 let heilLinien = new Map();
 function effekteUpdate(dt) {
@@ -1525,8 +1605,8 @@ function punktUpdate(dt) {
   if (P.offenT > 0) {
     const vorher = Math.ceil(P.offenT);
     P.offenT -= dt;
-    if (P.offenT <= 0) { meldung('DER PUNKT IST OFFEN!', '#ffb13b'); SFX.punkt(); }
-    else if (Math.ceil(P.offenT) !== vorher && P.offenT < 5.5) meldung(String(Math.ceil(P.offenT)), '#fff');
+    if (P.offenT <= 0) allenMelden('DER PUNKT IST OFFEN!', '#ffb13b', true);
+    else if (Math.ceil(P.offenT) !== vorher && P.offenT < 5.5) allenMelden(String(Math.ceil(P.offenT)), '#fff', false);
     return;
   }
   const n = { blau: 0, rot: 0 };
@@ -1539,8 +1619,8 @@ function punktUpdate(dt) {
         P.einnahme[t] += dt / 8 * (1 + 0.4 * (Math.min(n[t], 3) - 1));
         P.einnahme[anderer] = 0;
         if (P.einnahme[t] >= 1) {
-          P.besitzer = t; P.einnahme = { blau: 0, rot: 0 }; SFX.punkt();
-          meldung(ich && t === ich.team ? 'WIR HABEN DEN PUNKT!' : 'DIE GEGNER HABEN DEN PUNKT!', TEAMCSS[t]);
+          P.besitzer = t; P.einnahme = { blau: 0, rot: 0 };
+          punktMeldung(t);
         }
       } else if (n[t] === 0) P.einnahme[t] = Math.max(0, P.einnahme[t] - dt / 16);
     }
@@ -1556,9 +1636,12 @@ function punktUpdate(dt) {
 //  ANZEIGEN (HUD)
 // =====================================================================
 let meldungT = 0, elimT = 0, trefferT = 0;
+function allenMelden(text, farbe, mitTon) { fx('m', text, farbe, mitTon); meldung(text, farbe); if (mitTon) SFX.punkt(); }
+function punktMeldung(t) { fx('pk', t); SFX.punkt(); meldung(ich && t === ich.team ? 'WIR HABEN DEN PUNKT!' : 'DIE GEGNER HABEN DEN PUNKT!', TEAMCSS[t]); }
 function meldung(text, farbe = '#fff') { const m = $('meldung'); m.textContent = text; m.style.color = farbe; m.style.opacity = 1; meldungT = 2; }
 function elimMeldung(t) { $('elimMeldung').textContent = t; elimT = 2; }
 function ultiMeldung(a) {
+  fx('u', a.id);
   SFX.ult();
   const text = a.def.q.sym + ' ' + a.def.q.name + '!';
   if (a === ich) meldung(text, '#ffb13b');
@@ -1574,6 +1657,7 @@ function schadensZahl(z, menge, kopf) {
   zahlen.push({ el, pos: kopfMitte(z).add(new THREE.Vector3(rnd(-0.3, 0.3), 0.3, rnd(-0.3, 0.3))), t: 0 });
 }
 function killfeed(q, z) {
+  fx('kf', q ? q.id : 0, z.id);
   const el = document.createElement('div');
   el.className = 'kill' + ((q === ich || z === ich) ? ' meins' : '');
   const name = a => `<span class="${a.team}">${a.def.symbol} ${a.name}</span>`;
