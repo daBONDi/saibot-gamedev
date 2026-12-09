@@ -218,89 +218,125 @@ function niederlageMelodie() {
   const t = ac.currentTime + 0.1;
   [[67, 0], [66, 0.45], [65, 0.9], [64, 1.35]].forEach(([m, v], i) => mTon(t + v, midi(m - 12), i === 3 ? 1.4 : 0.42, 'sawtooth', 0.09, 900, 0.04));
 }
-// --- Zuschauer ---
-// --- Zuschauer: künstliche Stimmen (Säge-Ton durch "Vokal-Filter" = klingt wie aaah / ooh / eeh) ---
-const VOKALE = { a: [[800, 1], [1150, 0.5], [2900, 0.15]], o: [[450, 1], [800, 0.55], [2800, 0.08]], e: [[400, 1], [2000, 0.45], [2600, 0.2]], u: [[325, 1], [700, 0.3], [2500, 0.05]] };
+// --- Zuschauer: viele Stimmen mit Stadion-Hall ---
+// Damit es nicht nach Roboter klingt: weicher Stimm-Klang (wie Stimmbänder), Stimme zittert ein bisschen
+// unregelmäßig, etwas Atem dazu, jede Stimme kommt von einer anderen Seite, und alles hallt wie im Stadion.
+const VOKALE = { a: [[800, 1], [1150, 0.45], [2900, 0.12]], o: [[450, 1], [800, 0.5], [2800, 0.06]], e: [[400, 1], [2000, 0.4], [2600, 0.15]], u: [[325, 1], [700, 0.3], [2500, 0.04]], ae: [[660, 1], [1700, 0.4], [2400, 0.12]] };
 const VOKAL_LISTE = Object.keys(VOKALE);
-const publikum = { bus: null, stimmen: [] };
-function vokalFilter(quelle, vokal, ziel) {
+const publikum = { bus: null, hall: null, welle: null, stimmen: [], teppich: [] };
+function hallBauen() {
+  const n = Math.floor(ac.sampleRate * 2.8), buf = ac.createBuffer(2, n, ac.sampleRate);
+  for (let c = 0; c < 2; c++) { const d = buf.getChannelData(c); for (let i = 0; i < n; i++) { const t = i / ac.sampleRate; d[i] = (Math.random() * 2 - 1) * Math.exp(-t * 2.2) * Math.min(1, t / 0.015) * (t < 0.08 && Math.random() < 0.02 ? 3 : 1); } }
+  const ein = ac.createGain(), conv = ac.createConvolver(), tp = ac.createBiquadFilter(), nass = ac.createGain(), trocken = ac.createGain();
+  conv.buffer = buf; tp.type = 'lowpass'; tp.frequency.value = 3200; nass.gain.value = 0.7; trocken.gain.value = 0.45;
+  ein.connect(trocken); trocken.connect(master); ein.connect(tp); tp.connect(conv); conv.connect(nass); nass.connect(master);
+  return ein;
+}
+function stimmWelle() {   // Klang wie Stimmbänder: Obertöne werden schnell leiser (weicher als ein Säge-Ton)
+  const N = 48, re = new Float32Array(N), im = new Float32Array(N);
+  for (let i = 1; i < N; i++) im[i] = Math.pow(i, -1.7) * (i % 2 ? 1 : 0.85);
+  return ac.createPeriodicWave(re, im);
+}
+function zuHall(knoten) {
+  const p = ac.createStereoPanner ? ac.createStereoPanner() : null;
+  if (p) { p.pan.value = Math.random() * 1.6 - 0.8; knoten.connect(p); p.connect(publikum.hall); } else knoten.connect(publikum.hall);
+}
+function vokalFilter(quelle, vokal, ziel, q = 4.5) {
   return VOKALE[vokal].map(([f, l]) => {
     const bp = ac.createBiquadFilter(), fg = ac.createGain();
-    bp.type = 'bandpass'; bp.frequency.value = f * (0.92 + Math.random() * 0.16); bp.Q.value = 7; fg.gain.value = l * 2.2;
+    bp.type = 'bandpass'; bp.frequency.value = f * (0.9 + Math.random() * 0.2); bp.Q.value = q; fg.gain.value = l * 2;
     quelle.connect(bp); bp.connect(fg); fg.connect(ziel); return bp;
   });
 }
-// eine einzelne Stimme, die einmal ruft (für Jubel, "Ooohhh" und Sprechchöre)
+// Stimme zittert unregelmäßig (echte Menschen halten den Ton nie ganz gerade)
+function zittern(param, t, dauer, grund, staerke) {
+  for (let z = t + 0.05; z < t + dauer; z += 0.06 + Math.random() * 0.08) param.setTargetAtTime(grund(z) * (1 + (Math.random() * 2 - 1) * staerke), z, 0.04);
+}
+// eine einzelne Stimme, die einmal ruft (für Jubel und "Ooohhh")
 function stimme(t, dauer, hoehe, vokal, laut, art) {
-  const o = ac.createOscillator(), g = ac.createGain(), lfo = ac.createOscillator(), lg = ac.createGain();
-  o.type = 'sawtooth';
-  o.frequency.setValueAtTime(hoehe, t);
-  if (art === 'jubel') { o.frequency.exponentialRampToValueAtTime(hoehe * 1.3, t + 0.25); o.frequency.exponentialRampToValueAtTime(hoehe * 0.9, t + dauer); }
-  else if (art === 'enttaeuscht') { o.frequency.exponentialRampToValueAtTime(hoehe * 1.08, t + 0.2); o.frequency.exponentialRampToValueAtTime(hoehe * 0.62, t + dauer); }
-  else o.frequency.exponentialRampToValueAtTime(hoehe * 0.92, t + dauer);
-  lfo.frequency.value = 4.5 + Math.random() * 3; lg.gain.value = hoehe * (art === 'jubel' ? 0.04 : 0.02); lfo.connect(lg); lg.connect(o.frequency);
-  vokalFilter(o, vokal, g);
-  const an = art === 'chor' ? 0.03 : 0.06 + Math.random() * 0.12;
+  const o = ac.createOscillator(), g = ac.createGain(), mix = ac.createGain();
+  o.setPeriodicWave(publikum.welle);
+  const kurve = art === 'jubel' ? z => hoehe * (z - t < 0.3 ? 1 + (z - t) : 1.3 - 0.35 * (z - t) / dauer)
+    : z => hoehe * (z - t < 0.25 ? 1 + (z - t) * 0.3 : 1.08 - 0.45 * (z - t) / dauer);
+  o.frequency.setValueAtTime(hoehe, t); zittern(o.frequency, t, dauer, kurve, 0.035);
+  o.connect(mix);
+  const atem = ac.createBufferSource(), ag = ac.createGain();   // etwas Luft in der Stimme
+  atem.buffer = rauschBuf; ag.gain.value = 0.25; atem.connect(ag); ag.connect(mix);
+  vokalFilter(mix, vokal, g);
+  const an = 0.08 + Math.random() * 0.15;
   g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(laut, t + an);
-  g.gain.setValueAtTime(laut, t + dauer * (art === 'chor' ? 0.5 : 0.35)); g.gain.exponentialRampToValueAtTime(0.0001, t + dauer);
-  g.connect(master); o.start(t); o.stop(t + dauer + 0.05); lfo.start(t); lfo.stop(t + dauer + 0.05);
+  g.gain.setTargetAtTime(laut * 0.7, t + an, dauer * 0.4); g.gain.setTargetAtTime(0.0001, t + dauer * 0.65, dauer * 0.12);
+  zuHall(g);
+  o.start(t); o.stop(t + dauer + 0.4); atem.start(t, Math.random() * 1.5); atem.stop(t + dauer + 0.4);
 }
 function fingerPfiff(t, laut) {   // 🤞 zwei Finger in den Mund und pfeifen
   const o = ac.createOscillator(), g = ac.createGain(), f = 2300 + Math.random() * 900;
   o.type = 'sine'; o.frequency.setValueAtTime(f * 0.85, t); o.frequency.exponentialRampToValueAtTime(f, t + 0.08); o.frequency.setValueAtTime(f, t + 0.3); o.frequency.exponentialRampToValueAtTime(f * 0.8, t + 0.5);
   g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(laut, t + 0.04); g.gain.setValueAtTime(laut, t + 0.35); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.55);
-  o.connect(g); g.connect(master); o.start(t); o.stop(t + 0.6);
+  o.connect(g); zuHall(g); o.start(t); o.stop(t + 0.6);
 }
 function klatschen(t, dauer, dichte, laut) {
-  for (let k = 0; k < dauer * dichte; k++) { const v = t + Math.random() * dauer; mRausch(v, 0.035, laut * (0.5 + Math.random() * 0.5), 900 + Math.random() * 1600, 'bandpass', master); }
+  for (let k = 0; k < dauer * dichte; k++) { const v = t + Math.random() * dauer, w = Math.min(1, (v - t) / 0.4) * Math.min(1, (t + dauer - v) / (dauer * 0.5)); mRausch(v, 0.03, laut * w * (0.4 + Math.random() * 0.6), 1000 + Math.random() * 1800, 'bandpass', publikum.hall); }
 }
-// viele Leute auf einmal
+// viele Leute auf einmal (40 Stimmen – so hört man keine einzelne Roboter-Stimme heraus)
 function menge(dauer, laut, verz = 0, tief = false) {
-  if (!ac) return;
-  const t = ac.currentTime + verz, n = 22;
+  if (!ac || !publikum.hall) return;
+  const t = ac.currentTime + verz, n = 40;
   for (let i = 0; i < n; i++) {
-    const frau = Math.random() < 0.45, hoehe = (frau ? 210 : 115) * (0.85 + Math.random() * 0.35);
-    const vokal = tief ? (Math.random() < 0.7 ? 'o' : 'u') : (Math.random() < 0.6 ? 'a' : 'e');
-    stimme(t + Math.random() * (tief ? 0.25 : 0.35), dauer * (0.7 + Math.random() * 0.35), hoehe * (tief ? 1.1 : 1.35), vokal, laut / n * 2.2, tief ? 'enttaeuscht' : 'jubel');
+    const frau = Math.random() < 0.45, kind = Math.random() < 0.12, hoehe = (kind ? 300 : frau ? 220 : 120) * (0.85 + Math.random() * 0.3) * (tief ? 1 : 1.3);
+    const vokal = tief ? (Math.random() < 0.75 ? 'o' : 'u') : ['a', 'a', 'ae', 'e', 'o'][Math.floor(Math.random() * 5)];
+    stimme(t + Math.random() * (tief ? 0.2 : 0.4), dauer * (0.6 + Math.random() * 0.45), hoehe, vokal, laut / n * 2.6, tief ? 'enttaeuscht' : 'jubel');
   }
-  mRausch(t, dauer * 0.8, laut * 0.12, 1200, 'bandpass', master);   // ein bisschen "Atem" darunter
+  // das "Rauschen der Masse": Luft durch Vokal-Filter, schwillt an und ab
+  const r = ac.createBufferSource(), rg = ac.createGain(); r.buffer = rauschBuf; r.loop = true;
+  vokalFilter(r, tief ? 'o' : 'a', rg, 2.5);
+  rg.gain.setValueAtTime(0.0001, t); rg.gain.linearRampToValueAtTime(laut * 0.35, t + 0.3); rg.gain.setTargetAtTime(0.0001, t + dauer * 0.6, dauer * 0.2);
+  zuHall(rg); r.start(t); r.stop(t + dauer + 1);
   if (!tief) {
-    for (let i = 0; i < 6; i++) fingerPfiff(t + 0.3 + Math.random() * 2.2, 0.035);
-    klatschen(t + 1.2, 3, 60, 0.12);
-    for (let k = 0; k < 3; k++) for (let i = 0; i < 12; i++) {   // Sprechchor: "TOR! – TOR! – TOR!"
-      const v = t + 2.2 + k * 0.55 + Math.random() * 0.03;
-      stimme(v, 0.38, (Math.random() < 0.5 ? 140 : 250) * (0.97 + Math.random() * 0.06), 'o', laut / 12 * 1.6, 'chor');
-    }
-  } else klatschen(t + 1.6, 1.5, 6, 0.08);   // ein paar trösten mit Klatschen
+    for (let i = 0; i < 7; i++) fingerPfiff(t + 0.3 + Math.random() * 2.5, 0.03);
+    klatschen(t + 0.8, dauer + 1.5, 70, 0.1);   // großer Applaus
+  } else klatschen(t + 1.4, 1.6, 10, 0.06);   // ein paar trösten mit Klatschen
 }
-// Hintergrund: Leute murmeln und rufen durcheinander
+// Hintergrund: Leute reden durcheinander (+ ein leiser "Teppich" aus Luft durch Vokal-Filter)
 function zuschauerBauen() {
-  publikum.bus = ac.createGain(); publikum.bus.gain.value = 1; publikum.bus.connect(master);
-  for (let i = 0; i < 12; i++) {
-    const o = ac.createOscillator(), g = ac.createGain(), lfo = ac.createOscillator(), lg = ac.createGain();
-    const grund = (i % 2 ? 210 : 115) * (0.85 + Math.random() * 0.35);
-    o.type = 'sawtooth'; o.frequency.value = grund; g.gain.value = 0;
-    lfo.frequency.value = 5 + Math.random() * 2; lg.gain.value = grund * 0.015; lfo.connect(lg); lg.connect(o.frequency);
-    const bps = vokalFilter(o, 'a', g);
-    g.connect(publikum.bus); o.start(); lfo.start();
-    publikum.stimmen.push({ o, g, bps, grund, naechste: 0 });
+  publikum.hall = hallBauen(); publikum.welle = stimmWelle();
+  publikum.bus = ac.createGain(); publikum.bus.gain.value = 1; publikum.bus.connect(publikum.hall);
+  for (let i = 0; i < 18; i++) {
+    const o = ac.createOscillator(), g = ac.createGain(), mix = ac.createGain(), atem = ac.createBufferSource(), ag = ac.createGain();
+    const grund = (i % 5 === 0 ? 290 : i % 2 ? 215 : 118) * (0.85 + Math.random() * 0.3);
+    o.setPeriodicWave(publikum.welle); o.frequency.value = grund; g.gain.value = 0;
+    atem.buffer = rauschBuf; atem.loop = true; ag.gain.value = 0.3; atem.connect(ag); ag.connect(mix); o.connect(mix);
+    const bps = vokalFilter(mix, 'a', g);
+    const p = ac.createStereoPanner ? ac.createStereoPanner() : null;
+    if (p) { p.pan.value = Math.random() * 1.8 - 0.9; g.connect(p); p.connect(publikum.bus); } else g.connect(publikum.bus);
+    o.start(); atem.start(0, Math.random() * 1.5);
+    publikum.stimmen.push({ o, g, bps, grund, naechste: Math.random() * 2 });
+  }
+  for (const v of ['a', 'o', 'e']) {
+    const r = ac.createBufferSource(), g = ac.createGain(); r.buffer = rauschBuf; r.loop = true; g.gain.value = 0;
+    vokalFilter(r, v, g, 2); g.connect(publikum.bus); r.start(0, Math.random());
+    publikum.teppich.push({ g, naechste: 0 });
   }
 }
 function zuschauerUpdate(aufregung, laut) {
   if (!ac || !publikum.bus) return;
   const t = ac.currentTime;
+  for (const s of publikum.teppich) if (t >= s.naechste) { s.g.gain.setTargetAtTime(laut * (0.6 + aufregung) * (0.5 + Math.random() * 0.5), t, 0.3); s.naechste = t + 0.3 + Math.random() * 0.5; }
   for (const s of publikum.stimmen) {
     if (t < s.naechste) continue;
-    const silben = 1 + Math.floor(Math.random() * 3), dauer = 0.1 + Math.random() * 0.2 + aufregung * 0.45, vokal = VOKAL_LISTE[Math.floor(Math.random() * 4)];
-    VOKALE[vokal].forEach(([f], k) => s.bps[k].frequency.setTargetAtTime(f * (0.92 + Math.random() * 0.16), t, 0.02));
-    s.o.frequency.setTargetAtTime(s.grund * (1 + aufregung * 0.45) * (0.9 + Math.random() * 0.2), t, 0.04);
+    // ein kleiner Satz aus 2–5 Silben, die Stimme geht am Satzende nach unten (wie beim echten Reden)
+    const silben = 2 + Math.floor(Math.random() * 4), hoch = s.grund * (1 + aufregung * 0.4) * (0.92 + Math.random() * 0.16);
     let z = t;
-    for (let k = 0; k < silben; k++) {   // ein Wort aus 1–3 Silben
-      s.g.gain.setTargetAtTime(laut * (0.4 + Math.random() * 0.6), z, 0.025);
-      s.g.gain.setTargetAtTime(0, z + dauer, 0.04);
-      z += dauer + 0.06;
+    for (let k = 0; k < silben; k++) {
+      const vokal = VOKAL_LISTE[Math.floor(Math.random() * VOKAL_LISTE.length)], d = 0.09 + Math.random() * 0.12 + aufregung * 0.25;
+      VOKALE[vokal].forEach(([f], j) => s.bps[j].frequency.setTargetAtTime(f * (0.9 + Math.random() * 0.2), z, 0.03));
+      s.o.frequency.setTargetAtTime(hoch * (1 - 0.12 * k / silben) * (0.97 + Math.random() * 0.06), z, 0.03);
+      s.g.gain.setTargetAtTime(laut * (0.3 + Math.random() * 0.5), z, 0.02);
+      s.g.gain.setTargetAtTime(laut * 0.05, z + d, 0.025);
+      z += d + 0.03 + Math.random() * 0.05;
     }
-    s.naechste = z + 0.1 + Math.random() * (1.4 - aufregung);
+    s.g.gain.setTargetAtTime(0, z, 0.05);
+    s.naechste = z + 0.3 + Math.random() * (2.2 - aufregung * 1.5);
   }
 }
 function stadionHupe(laut, verz = 0) {
