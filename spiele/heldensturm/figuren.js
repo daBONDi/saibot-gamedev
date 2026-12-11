@@ -11,7 +11,15 @@ const UMRISS = new THREE.ShaderMaterial({
   fragmentShader: 'void main(){ gl_FragColor = vec4(0.07, 0.05, 0.11, 1.0); }',
 });
 
-const K = (r, a = 16, b = 12) => new THREE.SphereGeometry(r, a, b);
+// ✨ Schöneres Licht: weiche Toon-Stufen + leuchtender Rand (wie im Zeichentrick)
+const STUFEN = (() => { const d = new Uint8Array([95, 150, 205, 255]); const t = new THREE.DataTexture(d, 4, 1, THREE.RedFormat); t.minFilter = t.magFilter = THREE.NearestFilter; t.needsUpdate = true; return t; })();
+function randLicht(shader) {
+  shader.fragmentShader = shader.fragmentShader.replace('#include <opaque_fragment>', `
+    float randF = pow(1.0 - max(dot(normal, normalize(vViewPosition)), 0.0), 3.0);
+    outgoingLight += diffuseColor.rgb * randF * 0.55 + vec3(randF * 0.06);
+    #include <opaque_fragment>`);
+}
+const K = (r, a = 20, b = 14) => new THREE.SphereGeometry(r, a, b);
 const C = (r1, r2, h, n = 14) => new THREE.CylinderGeometry(r1, r2, h, n);
 const B = (w, h, d) => new THREE.BoxGeometry(w, h, d);
 const KE = (r, h, n = 10) => new THREE.ConeGeometry(r, h, n);
@@ -22,7 +30,7 @@ const KAPPE = (r, bis) => new THREE.SphereGeometry(r, 18, 12, 0, Math.PI * 2, 0,
 
 export function baueFigur(id, teamFarbe) {
   const mats = [], umrisse = [];
-  const M = (farbe, extra = {}) => { const m = new THREE.MeshToonMaterial(Object.assign({ color: farbe, transparent: true }, extra)); mats.push(m); return m; };
+  const M = (farbe, extra = {}) => { const m = new THREE.MeshToonMaterial(Object.assign({ color: farbe, transparent: true, gradientMap: STUFEN }, extra)); m.onBeforeCompile = randLicht; m.customProgramCacheKey = () => 'heldRand'; mats.push(m); return m; };
   const L = (farbe, i = 1) => M(farbe, { emissive: farbe, emissiveIntensity: i });
   function teil(el, geo, mat, p = [0, 0, 0], r = [0, 0, 0], s = [1, 1, 1], umriss = true) {
     const m = new THREE.Mesh(geo, mat);
@@ -43,7 +51,9 @@ export function baueFigur(id, teamFarbe) {
         teil(kopf, K(0.04), M(o.augen || 0x3a6ea5), [x, 0.012, -0.228], [0, 0, 0], [1, 1.2, 0.5], false);
         teil(kopf, K(0.021), schwarz, [x, 0.012, -0.246], [0, 0, 0], [1, 1.2, 0.5], false);
         teil(kopf, K(0.011), weiss, [x + 0.013, 0.035, -0.254], [0, 0, 0], [1, 1, 1], false);
+        teil(kopf, K(0.006), weiss, [x - 0.012, -0.004, -0.254], [0, 0, 0], [1, 1, 1], false);
       }
+      if (!o.keineWangen) teil(kopf, K(0.04), M(0xff8a9a, { opacity: 0.55 }), [x * 1.65, -0.055, -0.19], [0, x > 0 ? -0.5 : 0.5, 0], [1, 0.6, 0.3], false);
       if (!o.keineBrauen) teil(kopf, B(0.085, 0.02, 0.02), M(o.brauen || 0x3a2a1a), [x, 0.105, -0.213], [0, 0, x > 0 ? -0.15 : 0.15], [1, 1, 1], false);
     }
     if (!o.keinMund) teil(kopf, TO(0.042, 0.011, 10, Math.PI), M(0x7a2a2a), [0, -0.085, -0.213], [0, 0, Math.PI], [1, 1, 1], false);
@@ -851,7 +861,23 @@ export function baueFigur(id, teamFarbe) {
     teil(waffe, B(0.085, 0.04, 0.12), team, [0, 0.06, 0.12], [0, 0, 0], [1, 1, 1], false);
     teil(waffe, B(0.05, 0.13, 0.06), holz, [0, -0.11, 0.05], [0.3, 0, 0]);
   }
-  return { gruppe, koerper, beinL: t.beinL, beinR: t.beinR, armL: t.armL, armR: t.armR, kopf: t.kopf, waffe, mats, umrisse, extra };
+  // 🦵 Knie und Ellbogen: alles unterhalb des Gelenks kommt in eine eigene Gruppe, die sich beugen kann
+  const gelenk = (glied, y) => {
+    const g = new THREE.Group(); g.position.set(0, y, 0);
+    for (const c of [...glied.children]) if (c.position.y < y + 0.02) { glied.remove(c); c.position.y -= y; g.add(c); }
+    glied.add(g); return g;
+  };
+  const knieL = gelenk(t.beinL, -0.34), knieR = gelenk(t.beinR, -0.34);
+  const ellL = gelenk(t.armL, -0.27), ellR = gelenk(t.armR, -0.27);
+  // 👀 Augen zum Blinzeln finden (kleine Teile vorne am Kopf auf Augenhöhe)
+  const augen = [];
+  t.kopf.traverse(c => {
+    if (!c.isMesh || c.parent !== t.kopf || c.material === UMRISS) return;
+    c.geometry.computeBoundingSphere();
+    const r = c.geometry.boundingSphere.radius * Math.max(c.scale.x, c.scale.y);
+    if (c.position.z < -0.16 && c.position.y > -0.035 && c.position.y < 0.1 && r < 0.09 && Math.abs(c.position.x) > 0.03) { c.userData.sy = c.scale.y; augen.push(c); }
+  });
+  return { gruppe, koerper, beinL: t.beinL, beinR: t.beinR, armL: t.armL, armR: t.armR, kopf: t.kopf, rumpf: t.rumpf, knieL, knieR, ellL, ellR, augen, waffe, mats, umrisse, extra };
 }
 function rnd(a, b) { return a + Math.random() * (b - a); }
 
