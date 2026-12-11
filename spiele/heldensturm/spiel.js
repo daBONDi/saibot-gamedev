@@ -4,7 +4,7 @@
 // =====================================================================
 import * as THREE from 'three';
 import { KARTEN, raster, hoehen, baueKarte } from './karten.js?v=3';
-import { baueFigur, baueWaffeVM } from './figuren.js?v=5';
+import { baueFigur, baueWaffeVM } from './figuren.js?v=6';
 
 const $ = id => document.getElementById(id);
 const rnd = (a, b) => a + Math.random() * (b - a);
@@ -2179,6 +2179,13 @@ function botDenken(a, dt) {
   const B = a.bot, e = a.ein, d = a.def, S = SKILL[spiel.schwierigkeit];
   Object.assign(e, { vx: 0, vz: 0, springen: false, feuer: false, rmb: false, shift: false, e: false, q: false, r: false });
   if (!a.lebt) { B.pfad = null; return; }
+  // 🗑️ Willi lenkt seine Mülltonne zum nächsten Gegner
+  if (a.tonne > 0 && a.tonneP && !a.tonneP.weg) {
+    const p = a.tonneP; let best = 99, z = null;
+    for (const h of feinde(a)) { const l = h.pos.distanceTo(p.pos); if (l < best) { best = l; z = h; } }
+    if (z) { const dx = z.pos.x - p.pos.x, dz = z.pos.z - p.pos.z, l = Math.hypot(dx, dz) || 1; e.vx = dx / l; e.vz = dz / l; e.feuer = best < 3 || (p.t > 7 && best < 8); }
+    return;
+  }
   B.denkT -= dt; B.pfadT -= dt; B.reaktion -= dt; B.schildT -= dt;
   const zufall = p => Math.random() < dt * p;
   if (B.denkT <= 0) {
@@ -2195,10 +2202,10 @@ function botDenken(a, dt) {
     if (ziel !== B.ziel) { if (ziel && !B.ziel) B.reaktion = S.reaktion * rnd(0.7, 1.3); B.ziel = ziel; B.aufKopf = a.held === 'nox' && Math.random() < 0.35; }
     // Heiler suchen Verletzte
     B.patient = null;
-    if (a.held === 'kiki' || a.held === 'rolli' || a.held === 'rocky' || a.held === 'pia' || a.held === 'lumi') {
-      let schlimm = a.held === 'rolli' ? 0.5 : 0.97;
+    if (['kiki', 'rolli', 'rocky', 'pia', 'lumi', 'nora', 'fee', 'koko'].includes(a.held)) {
+      let schlimm = a.held === 'rolli' || a.held === 'nora' ? 0.5 : 0.97;
       for (const h of freunde(a)) {
-        if (h === a && a.held !== 'rolli') continue;
+        if (h === a && a.held !== 'rolli' && a.held !== 'nora') continue;
         const q = h.hp / h.def.hp;
         if (q < schlimm && h.pos.distanceTo(a.pos) < (a.held === 'rocky' ? 10 : 15) && sicht(auge(a), brust(h))) { schlimm = q; B.patient = h; }
       }
@@ -2225,26 +2232,36 @@ function botDenken(a, dt) {
     const s = Math.sin(spiel.zeit * B.strafe + a.id * 1.7);
     if (a.held === 'nox' && l > 12) { mx *= 0.2; mz *= 0.2; }
     mx += -dz / l * s * 0.8; mz += dx / l * s * 0.8;
-    const ran = { bruno: 6, rolli: 8, greta: 7, walter: 6, lumi: 12, kai: a.klingen > 0 ? 2 : 9 }[a.held];
+    const ran = { bruno: 6, rolli: 8, greta: 7, walter: 6, lumi: 12, kai: a.klingen > 0 ? 2 : 9, bodo: 5, nora: 10, graf: 6, okti: 12, willi: 18 }[a.held];
     if (ran && l > ran) { mx += dx / l * 0.7; mz += dz / l * 0.7; }
     if (zufall(0.35)) e.springen = true;
   }
   const ml = Math.hypot(mx, mz); if (ml > 0.01) { e.vx = mx / Math.max(1, ml); e.vz = mz / Math.max(1, ml); }
   // Zielen
   let zielPunkt = null, heilModus = false;
-  if ((a.held === 'kiki' || a.held === 'lumi') && B.patient && B.patient.lebt && (!ziel || B.patient.hp / B.patient.def.hp < 0.75) && (a.held !== 'lumi' || a.munition > 5)) { zielPunkt = brust(B.patient); heilModus = true; }
+  B.feeZiel = null;
+  if (['kiki', 'lumi', 'fee', 'koko'].includes(a.held) && B.patient && B.patient.lebt && (!ziel || B.patient.hp / B.patient.def.hp < 0.75 || a.held === 'fee') && (a.held !== 'lumi' || a.munition > 5)) { zielPunkt = brust(B.patient); heilModus = true; B.feeZiel = B.patient; }
+  else if (a.held === 'fee') {   // 🦋 niemand verletzt? Dann einen kämpfenden Freund stärker machen
+    const k = freunde(a).filter(h => h !== a && h.bot && h.bot.ziel && h.pos.distanceTo(a.pos) < 16 && sicht(auge(a), brust(h)))[0] || freunde(a).filter(h => h !== a && h.istSpieler && h.pos.distanceTo(a.pos) < 16)[0];
+    if (k) { zielPunkt = brust(k); B.feeZiel = k; heilModus = true; }
+  }
   else if (ziel) zielPunkt = B.aufKopf ? kopfMitte(ziel) : brust(ziel);
   else if (B.turm && !B.turm.weg && B.turm.t < B.turm.life) { zielPunkt = turmKopf(B.turm); dist = zielPunkt.distanceTo(a.pos); }
   if (zielPunkt) {
     const o = auge(a), v = zielPunkt.clone().sub(o);
-    if (['kiki', 'fritzi', 'pia'].includes(a.held) && !heilModus) v.y += v.length() * 0.04; // Bogenschuss
+    if (['kiki', 'fritzi', 'pia', 'willi'].includes(a.held) && !heilModus) v.y += v.length() * (a.held === 'willi' ? 0.07 : 0.04); // Bogenschuss
+    if (a.held === 'fina' && !heilModus) v.y += v.length() * 0.015;
+    if (a.held === 'bella' && !heilModus && ziel) v.y -= 0.9;   // auf die Füße zielen (Explosion!)
     if (a.held === 'greta') v.y += v.length() * 0.06;
     const wunschYaw = Math.atan2(-v.x, -v.z), wunschPitch = Math.atan2(v.y, Math.hypot(v.x, v.z));
     let dy = wunschYaw - a.yaw; while (dy > Math.PI) dy -= Math.PI * 2; while (dy < -Math.PI) dy += Math.PI * 2;
     const dreh = S.drehen * dt;
     a.yaw += clamp(dy, -dreh, dreh); a.pitch += clamp(wunschPitch - a.pitch, -dreh, dreh);
     const fehler = Math.abs(dy) + Math.abs(wunschPitch - a.pitch);
-    if (heilModus) { if (fehler < 0.4) { if (a.held === 'lumi') e.feuer = true; else e.rmb = true; } }
+    if (heilModus) {
+      if (fehler < 0.4) { if (a.held === 'lumi' || a.held === 'koko') e.feuer = true; else if (a.held === 'fee') { if (B.patient && B.feeZiel === B.patient) e.feuer = true; else e.rmb = true; } else e.rmb = true; }
+      if (a.held === 'fee' && B.feeZiel && B.feeZiel.pos.distanceTo(a.pos) > 13 && a.cd.shift <= 0) e.shift = true;
+    }
     else if (B.reaktion <= 0) {
       if (a.held === 'nox') { if (fehler < 0.05 && zufall(2.5)) e.feuer = true; }
       else if (a.held === 'bruno') { if (fehler < 0.2 && dist < 20) e.feuer = true; }
@@ -2252,6 +2269,11 @@ function botDenken(a, dt) {
       else if (a.held === 'kai' && a.klingen > 0) { if (dist < 3.5) e.feuer = true; }
       else if (a.held === 'walter') { if (fehler < 0.2 && dist < 15) e.feuer = true; }
       else if (a.held === 'lumi') { if (fehler < 0.3 && dist < 18) e.rmb = true; }
+      else if (a.held === 'bodo') { if (fehler < 0.5 && dist < (a.wut > 0 ? 4.5 : 9)) e.feuer = true; }
+      else if (a.held === 'nora') { if (fehler < 0.2 && dist < 14) e.feuer = true; }
+      else if (a.held === 'graf') { if (fehler < 0.25 && dist < 16) e.feuer = true; }
+      else if (a.held === 'fina') { if (fehler < 0.1 || a.spannung > 0) e.feuer = a.spannung < 0.72; }
+      else if (a.held === 'fee') { /* Fee kämpft nicht */ }
       else if (fehler < 0.15) e.feuer = true;
       // Fähigkeiten
       switch (a.held) {
@@ -2310,11 +2332,49 @@ function botDenken(a, dt) {
         case 'kiki': case 'nox':
           if (a.hp < d.hp * 0.45 && zufall(0.5)) e.shift = true;
           break;
+        case 'bodo':
+          if (a.hp < d.hp * 0.7 && a.cd.rmb <= 0 && zufall(0.6)) e.rmb = true;
+          if (dist > 6 && dist < 18 && zufall(0.4)) e.shift = true;
+          if (dist < 7 && zufall(0.5)) e.e = true;
+          break;
+        case 'nora':
+          if (a.hp < d.hp * 0.85 && zufall(1)) e.rmb = true;
+          if (dist < 25 && zufall(0.35)) e.e = true;
+          break;
+        case 'bella':
+          if (a.flug > 50 && zufall(0.5)) B.schwebT = rnd(1, 2.5);
+          if (dist < 6 && zufall(0.5)) e.e = true;
+          if (zufall(0.12)) e.shift = true;
+          break;
+        case 'willi':
+          if (dist < 15 && zufall(0.3)) e.shift = true;
+          if (!a.kmine && dist < 16 && a.cd.rmb <= 0 && zufall(0.3)) e.rmb = true;
+          break;
+        case 'graf':
+          if (dist < 3.5 && a.cd.rmb <= 0) e.rmb = true;
+          if (a.hp < d.hp * 0.4 && zufall(0.8)) e.shift = true;
+          if (dist > 10 && dist < 24 && fehler < 0.15 && zufall(0.3)) e.e = true;
+          break;
+        case 'fina':
+          if (a.cd.rmb <= 0 && zufall(0.25)) e.rmb = true;
+          if (dist < 10 && zufall(0.15)) e.shift = true;
+          if (dist < 16 && a.spannung <= 0 && zufall(0.3)) e.e = true;
+          break;
+        case 'okti':
+          if (dist < 14 && a.cd.rmb <= 0 && fehler < 0.3 && ziel && ziel.gehackt <= 0) { e.rmb = true; e.feuer = false; }
+          if (a.hp < d.hp * 0.4 && zufall(0.8)) { if (a.marke) e.e = true; else e.shift = true; }
+          break;
+        case 'koko':
+          if (dist < 22 && fehler < 0.1 && ziel && ziel.schlafT <= 0 && zufall(0.4)) e.shift = true;
+          if (dist < 18 && zufall(0.2)) e.e = true;
+          break;
       }
       // Ulti
       if (a.ult >= d.ultKosten && zufall(0.7)) {
-        const nah = feinde(a).filter(h => h.pos.distanceTo(a.pos) < ({ bruno: 10, rolli: 15, kai: 12, rocky: 9, greta: 7, pia: 11, toni: 25, zara: 45, walter: 9, lumi: 22 }[a.held] || 30)).length;
-        if (a.held === 'nox' || nah >= 2 || (a.held === 'walter' && nah >= 1 && dist < 7) || (['bea', 'fritzi', 'kai', 'zara', 'toni'].includes(a.held) && nah >= 1 && Math.random() < 0.3) || (a.held === 'greta' && nah >= 1 && a.hp < d.hp * 0.5) || (a.held === 'rolli' && a.hp < d.hp * 0.4)) e.q = true;
+        const nah = feinde(a).filter(h => h.pos.distanceTo(a.pos) < ({ bruno: 10, rolli: 15, kai: 12, rocky: 9, greta: 7, pia: 11, toni: 25, zara: 45, walter: 9, lumi: 22, bodo: 9, nora: 25, bella: 22, graf: 8, okti: 15, fina: 40 }[a.held] || 30)).length;
+        if (a.held === 'fee' || a.held === 'koko') { /* eigene Regeln weiter unten */ }
+        else if ((a.held === 'bodo' && (nah >= 2 || a.hp < d.hp * 0.4)) || (['bella', 'willi', 'fina', 'okti'].includes(a.held) && nah >= 1 && Math.random() < 0.3)) e.q = true;
+        else if (a.held === 'nox' || nah >= 2 || (a.held === 'walter' && nah >= 1 && dist < 7) || (['bea', 'fritzi', 'kai', 'zara', 'toni'].includes(a.held) && nah >= 1 && Math.random() < 0.3) || (a.held === 'greta' && nah >= 1 && a.hp < d.hp * 0.5) || (a.held === 'rolli' && a.hp < d.hp * 0.4)) e.q = true;
       }
     }
   } else {
@@ -2358,7 +2418,25 @@ function botDenken(a, dt) {
     if (B.patient && B.patient.hp < B.patient.def.hp * 0.7 && a.cd.e <= 0 && zufall(0.6)) e.e = true;
     if (a.ult >= d.ultKosten && freunde(a).filter(h => h.hp < h.def.hp * 0.6 && h.pos.distanceTo(a.pos) < 20).length >= 2) e.q = true;
   }
-  if (a.held === 'nox' && a.cd.e <= 0 && !ziel && spiel.punkt.offenT <= 0 && zufall(0.2)) { a.pitch = -0.5; e.e = true; }
+  if ((a.held === 'nox' || a.held === 'willi') && a.cd.e <= 0 && !ziel && spiel.punkt.offenT <= 0 && zufall(0.2)) { a.pitch = -0.5; e.e = true; }
+  // ---- neue Helden: Extra-Regeln ----
+  if (a.held === 'bella') { B.schwebT = (B.schwebT || 0) - dt; if (B.schwebT > 0 && ziel) e.rmb = true; }
+  if (a.held === 'willi' && a.kmine && !a.kmine.weg && feinde(a).some(h => h.pos.distanceTo(a.kmine.pos) < 3.5) && a.cd.rmb <= 0) e.rmb = !a.rmbAlt;
+  if (a.held === 'nora' && B.patient && B.patient !== a && a.cd.shift <= 0 && zufall(1.5)) { B.blaseZiel = B.patient; e.shift = true; }
+  if (a.held === 'okti' && !a.marke && a.hp > d.hp * 0.9 && !ziel && a.cd.e <= 0 && zufall(0.3)) e.e = true;
+  if (a.held === 'okti' && !ziel && a.unsichtbar <= 0 && a.cd.shift <= 0 && zufall(0.1)) e.shift = true;
+  if (a.held === 'fee') {
+    if (a.cd.e <= 0 && spiel.helden.some(h => !h.lebt && h.team === a.team && h.pos.distanceTo(a.pos) < 7)) e.e = true;
+    if (a.ult >= d.ultKosten && freunde(a).filter(h => h.hp < h.def.hp * 0.6 && h.pos.distanceTo(a.pos) < 25).length >= 2) e.q = true;
+    if (a.bestaeubung > 0 && a.pos.y < bodenUnter(a) + 6) e.springen = true;
+  }
+  if (a.held === 'koko') {
+    if (B.patient && B.patient.hp < B.patient.def.hp * 0.55 && B.patient.pos.distanceTo(a.pos) < 15 && a.cd.e <= 0 && zufall(1)) { a.pitch = Math.max(a.pitch, 0.1); e.e = true; }
+    if (a.ult >= d.ultKosten) {
+      B.powerZiel = freunde(a).filter(h => h !== a && h.bot && h.bot.ziel && h.pos.distanceTo(a.pos) < 35 && sicht(auge(a), brust(h)))[0] || null;
+      if (B.powerZiel && zufall(0.8)) e.q = true;
+    }
+  }
   if (a.munition === 0 && a.held !== 'lumi') e.r = true;
 }
 function auseinander() {
