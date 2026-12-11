@@ -1299,6 +1299,144 @@ export function baueFigur(id, teamFarbe) {
     for (let i = 0; i < 4; i++) { const w = i / 4 * Math.PI * 2; teil(muschel, KE(0.025, 0.07, 6), muschelM, [Math.cos(w) * 0.13, Math.sin(w) * 0.13, -0.2], [0, 0, w - Math.PI / 2]); }   // Zacken
     teil(muschel, TO(0.125, 0.014, 16), team, [0, 0, -0.12], [0, 0, 0], [1, 1, 1], false);
     extra.muschel = muschel;
+  } else if (id === 'wanda') {
+    // 🐺 Wanda Wölfin: silbergraues Fell, Spitzohren, Puschelschwanz, Bernsteinaugen, kurzer Teamumhang, leichte Rüstung, großes Zweihandschwert
+    const fell = M(0xa8b0bc), fellD = M(0x7a828e), hell = M(0xeef0f4), nase = M(0x2a2630), tunika = M(0x3f4a62), hose = M(0x343a4a), leder = M(0x8a5a32), lederD = M(0x6b4226), metall = M(0xc8d0dc), metallD = M(0x8a94a4), gold = M(0xe0b040);
+    t = mensch({ haut: fell, hose, hose2: hose, schuh: lederD, schuhForm: [0.9, 0.6, 1.4], oberteil: tunika, schulter: tunika, aermel: tunika, unterarm: fell, hand: fellD, keinKopf: true, augen: 0xe8a020 });
+    teil(koerper, K(0.13), hell, [0, 1.24, -0.11], [0, 0, 0], [1, 1.1, 0.5], false);                // helle Brust
+    for (let i = 0; i < 5; i++) teil(koerper, KE(0.045, 0.1, 6), hell, [(i - 2) * 0.06, 1.37 - Math.abs(i - 2) * 0.02, -0.15], [Math.PI, 0, (i - 2) * 0.2], [1, 1, 0.5], false);   // Brustfell-Zotteln
+    teil(koerper, TO(0.15, 0.05, 14), fell, [0, 1.42, 0], [Math.PI / 2, 0, 0]);                       // Fellkragen
+    // Gürtel mit Schnalle
+    teil(koerper, B(0.4, 0.07, 0.32), leder, [0, 0.98, 0], [0, 0, 0], [1, 1, 1], false);
+    teil(koerper, B(0.09, 0.08, 0.03), gold, [0, 0.98, -0.17]);
+    teil(koerper, B(0.05, 0.04, 0.035), lederD, [0, 0.98, -0.175], [0, 0, 0], [1, 1, 1], false);
+    teil(koerper, B(0.1, 0.12, 0.06), lederD, [0.18, 0.9, -0.1], [0, 0.4, 0]);                        // Gürteltasche
+    // Schulterschutz (links) und Armschienen
+    teil(t.armL, KAPPE(0.12, 0.5), metall, [-0.01, 0.02, 0], [0, 0, 0.35], [1.1, 1, 1.1]);
+    teil(t.armL, TO(0.115, 0.016, 16), team, [-0.01, 0.02, 0], [Math.PI / 2, 0.35, 0], [1.1, 1.1, 1], false);
+    teil(t.armL, K(0.025), teamL, [-0.06, 0.1, -0.06], [0, 0, 0], [1, 1, 1], false);
+    for (const arm of [t.armL, t.armR]) {
+      teil(arm, C(0.07, 0.066, 0.16, 12), leder, [0, -0.41, 0]);
+      teil(arm, TO(0.069, 0.01, 12), metallD, [0, -0.35, 0], [Math.PI / 2, 0, 0], [1, 1, 1], false);
+      teil(arm, TO(0.067, 0.01, 12), metallD, [0, -0.47, 0], [Math.PI / 2, 0, 0], [1, 1, 1], false);
+    }
+    // Kurzer Umhang in Teamfarbe
+    teil(koerper, B(0.5, 0.56, 0.03), team, [0, 1.12, 0.2], [-0.12, 0, 0]);
+    for (let i = 0; i < 4; i++) teil(koerper, KE(0.065, 0.12, 4), team, [-0.19 + i * 0.125, 0.81, 0.235], [Math.PI, Math.PI / 4, 0], [1, 1, 0.3], false);   // Zackensaum
+    for (const s of [-1, 1]) teil(koerper, K(0.035), gold, [s * 0.2, 1.38, -0.05]);                  // Umhangspangen
+    // Puschelschwanz
+    const schwanz = new THREE.Group(); schwanz.position.set(0, 0.88, 0.2); koerper.add(schwanz);
+    for (const [y, z, r] of [[0, 0.04, 0.08], [0.02, 0.15, 0.11], [0.06, 0.28, 0.13], [0.12, 0.4, 0.12]]) teil(schwanz, K(r, 16, 12), fell, [0, y, z]);
+    teil(schwanz, K(0.09, 14, 10), hell, [0, 0.17, 0.5]);                                              // helle Schwanzspitze
+    // Kopf
+    teil(t.kopf, K(0.24, 22, 16), fell, [0, 0, 0], [0, 0, 0], [1.05, 1, 1]);
+    teil(t.kopf, K(0.11), hell, [0, -0.07, -0.18], [0, 0, 0], [1, 0.75, 1.15]);                       // Schnauze
+    teil(t.kopf, K(0.035), nase, [0, -0.035, -0.3], [0, 0, 0], [1.3, 0.9, 0.9], false);
+    teil(t.kopf, K(0.01), weiss, [0.015, -0.022, -0.33], [0, 0, 0], [1, 1, 1], false);
+    teil(t.kopf, TO(0.035, 0.009, 10, Math.PI), M(0x5a2a2a), [0, -0.12, -0.26], [0.2, 0, Math.PI], [1, 1, 1], false);
+    teil(t.kopf, KE(0.01, 0.025, 5), weiss, [0.025, -0.135, -0.262], [Math.PI, 0, 0], [1, 1, 1], false);   // kleiner Fangzahn
+    for (const x of [-0.09, 0.09]) {
+      const sx = Math.sign(x);
+      teil(t.kopf, K(0.06), weiss, [x, 0.035, -0.19], [0, 0, 0], [1, 1.2, 0.6], false);
+      teil(t.kopf, K(0.042), M(0xe8a020), [x, 0.03, -0.218], [0, 0, 0], [1, 1.15, 0.5], false);     // Bernsteinaugen
+      teil(t.kopf, K(0.02), schwarz, [x, 0.03, -0.237], [0, 0, 0], [1, 1.2, 0.5], false);
+      teil(t.kopf, K(0.012), weiss, [x + 0.013, 0.055, -0.245], [0, 0, 0], [1, 1, 1], false);
+      teil(t.kopf, K(0.006), weiss, [x - 0.012, 0.015, -0.247], [0, 0, 0], [1, 1, 1], false);
+      teil(t.kopf, B(0.075, 0.018, 0.02), fellD, [x, 0.12, -0.2], [0, 0, sx * -0.2], [1, 1, 1], false);   // Brauen
+      teil(t.kopf, K(0.035), M(0xff9fb0, { opacity: 0.5 }), [x * 1.6, -0.07, -0.17], [0, 0, 0], [1, 0.6, 0.3], false);
+      teil(t.kopf, KE(0.085, 0.24, 8), fell, [sx * 0.14, 0.25, 0.02], [0, 0, -sx * 0.3]);              // Spitzohren
+      teil(t.kopf, KE(0.05, 0.15, 8), hell, [sx * 0.14, 0.23, -0.02], [0, 0, -sx * 0.3], [1, 1, 0.4], false);
+      teil(t.kopf, KE(0.06, 0.14, 6), fell, [sx * 0.23, -0.06, -0.03], [0, 0, sx * 1.9], [1, 1, 0.5], false);   // Wangenfell
+    }
+    for (let i = 0; i < 3; i++) teil(t.kopf, KE(0.05, 0.13, 6), fellD, [(i - 1) * 0.06, 0.2, -0.15], [-0.9, 0, (i - 1) * 0.3], [1, 1, 0.6], false);   // Stirnfransen
+    teil(t.kopf, K(0.03), teamL, [0.13, 0.17, -0.12], [0, 0, 0], [1, 1, 0.6], false);              // Haarspange
+    // Großes Zweihandschwert (Klinge leuchtet: extra.klinge / extra.glanz)
+    waffe.position.set(0.14, 1.15, -0.4);
+    const sw = new THREE.Group(); sw.rotation.x = 0.55; waffe.add(sw);
+    teil(sw, C(0.026, 0.026, 0.3, 10), lederD, [0, 0, 0.08], [Math.PI / 2, 0, 0]);                   // Griff
+    for (const z of [0.0, 0.08, 0.16]) teil(sw, TO(0.028, 0.007, 10), leder, [0, 0, z], [0, 0, 0], [1, 1, 1], false);
+    teil(sw, K(0.045), gold, [0, 0, 0.25]);                                                            // Knauf
+    teil(sw, B(0.34, 0.05, 0.06), metallD, [0, 0, -0.08]);                                             // Parierstange
+    for (const s of [-1, 1]) teil(sw, K(0.035), gold, [s * 0.17, 0, -0.08]);
+    teil(sw, K(0.03), teamL, [0, 0, -0.11], [0, 0, 0], [1, 1, 0.6], false);
+    const klinge = new THREE.Group(); klinge.position.z = -0.11; sw.add(klinge);
+    teil(klinge, B(0.11, 0.025, 0.9), metall, [0, 0, -0.45]);
+    teil(klinge, B(0.03, 0.03, 0.75), M(0x9fb0c8), [0, 0, -0.4], [0, 0, 0], [1, 1, 1], false);     // Hohlkehle
+    teil(klinge, KE(0.078, 0.18, 4), metall, [0, 0, -0.99], [-Math.PI / 2, 0, Math.PI / 4], [1, 1, 0.23]);   // Spitze
+    const glanz = new THREE.Group(); klinge.add(glanz);
+    const glanzM = M(0xcfefff, { opacity: 0.45, emissive: 0xbfe8ff, emissiveIntensity: 1, depthWrite: false });
+    teil(glanz, B(0.15, 0.05, 0.94), glanzM, [0, 0, -0.46], [0, 0, 0], [1, 1, 1], false);
+    teil(glanz, KE(0.1, 0.22, 4), glanzM, [0, 0, -1.03], [-Math.PI / 2, 0, Math.PI / 4], [1, 1, 0.3], false);
+    glanz.visible = false;
+    extra.klinge = klinge; extra.glanz = glanz;
+  } else if (id === 'wasso') {
+    // 🐉 Wasso Wasserdrache: türkise Schuppen, heller Bauch, runde Hörnchen, Flossenkamm, kleine Flügel, Flossenschwanz, Wasserkugel-Stab
+    const schuppe = M(0x5ac8e0), schuppeD = M(0x3a9ab8), bauch = M(0xe8f8f0), bauchD = M(0xc8e8e0), horn = M(0xf0e6c8), weste = M(0x2a5a9a), welle = M(0xcfefff), holz = M(0x5a8a9a);
+    const flosse = M(0x7ae8e0, { opacity: 0.55, emissive: 0x3ac8c8, emissiveIntensity: 0.35, side: THREE.DoubleSide, depthWrite: false });
+    t = mensch({ haut: schuppe, hose: schuppe, hose2: schuppe, schuh: schuppeD, schuhForm: [0.95, 0.55, 1.4], oberteil: schuppe, schulter: weste, aermel: schuppe, unterarm: schuppe, hand: schuppeD, keinKopf: true, augen: 0x2a7ad0 });
+    teil(koerper, K(0.28, 22, 16), schuppe, [0, 1.08, 0], [0, 0, 0], [1.05, 1.2, 0.95]);             // runder Drachenbauch
+    teil(koerper, K(0.21, 20, 14), bauch, [0, 1.06, -0.12], [0, 0, 0], [1, 1.25, 0.6], false);     // heller Bauch
+    for (const y of [0.9, 1.0, 1.1, 1.2]) teil(koerper, B(0.2 - Math.abs(y - 1.05) * 0.3, 0.012, 0.02), bauchD, [0, y, -0.245], [0, 0, 0], [1, 1, 1], false);   // Bauchplatten
+    // Krallen an den Füßen
+    for (const bein of [t.beinL, t.beinR]) for (const dx of [-0.05, 0, 0.05]) teil(bein, KE(0.018, 0.05, 6), horn, [dx, -0.76, -0.2], [-Math.PI / 2, 0, 0], [1, 1, 1], false);
+    // Weste mit Wellenmuster (offen vorne)
+    for (const s of [-1, 1]) {
+      teil(koerper, B(0.15, 0.44, 0.07), weste, [s * 0.2, 1.12, -0.16], [0, s * 0.35, 0]);
+      for (const y of [0.98, 1.12, 1.26]) teil(koerper, TO(0.03, 0.008, 10, Math.PI), welle, [s * 0.21, y, -0.205], [0, s * 0.35, 0], [1, 1, 1], false);
+    }
+    teil(koerper, B(0.56, 0.46, 0.06), weste, [0, 1.12, 0.24]);
+    teil(koerper, B(0.07, 0.62, 0.03), team, [0, 1.1, -0.2], [0, 0, -0.6], [1, 1, 1], false);       // Schärpe
+    teil(koerper, B(0.07, 0.62, 0.03), team, [0, 1.1, 0.28], [0, 0, 0.6], [1, 1, 1], false);
+    teil(koerper, K(0.045), teamL, [0.12, 1.28, -0.22], [0, 0, 0], [0.8, 1.2, 0.5], false);          // Tropfen-Brosche
+    teil(koerper, KE(0.035, 0.06, 10), teamL, [0.12, 1.325, -0.22], [0, 0, 0], [1, 1, 0.5], false);
+    // Rückenflossen-Kamm
+    for (let i = 0; i < 4; i++) teil(koerper, K(0.08 - i * 0.008, 12, 8), flosse, [0, 1.36 - i * 0.14, 0.3 + Math.sin(i) * 0.02], [0.3, 0, 0], [0.12, 1, 0.7], false);
+    // Kleine Flügel (Drehpunkt am Rücken)
+    const fluegelM = M(0x8fe8ff, { opacity: 0.6, emissive: 0x5ac8e0, emissiveIntensity: 0.3, side: THREE.DoubleSide, depthWrite: false });
+    const fluegel = [];
+    for (const s of [-1, 1]) {
+      const p = new THREE.Group(); p.position.set(s * 0.1, 1.3, 0.28); koerper.add(p);
+      teil(p, KA(0.022, 0.24), schuppeD, [s * 0.13, 0.1, 0.02], [0, 0, -s * 1.0]);                 // Flügelknochen
+      teil(p, K(0.03), horn, [s * 0.25, 0.18, 0.02]);
+      teil(p, K(0.2, 16, 8), fluegelM, [s * 0.17, 0.02, 0.03], [0, 0, s * 0.5], [1, 0.5, 0.05], false);
+      for (const w of [0.2, 0.7]) teil(p, KA(0.01, 0.14), schuppeD, [s * (0.17 + w * 0.05), -0.02, 0.03], [0, 0, s * (w + 0.4)], [1, 1, 1], false);
+      fluegel.push(p);
+    }
+    extra.fluegel = fluegel;
+    // Schwanz mit Flossenspitze
+    const schwanz = new THREE.Group(); schwanz.position.set(0, 0.85, 0.22); koerper.add(schwanz);
+    for (const [y, z, r] of [[0, 0.02, 0.11], [-0.06, 0.15, 0.09], [-0.08, 0.28, 0.075], [-0.04, 0.4, 0.06], [0.04, 0.5, 0.048]]) teil(schwanz, K(r, 14, 10), schuppe, [0, y, z]);
+    teil(schwanz, K(0.13, 14, 8), flosse, [0, 0.12, 0.6], [0.6, 0, 0], [0.1, 1, 0.7], false);     // Schwanzflosse
+    for (const [y, z] of [[0.05, 0.12], [-0.01, 0.26], [0.02, 0.39]]) teil(schwanz, K(0.05, 10, 8), flosse, [0, y + 0.07, z], [0.3, 0, 0], [0.1, 1, 0.8], false);
+    // Kopf
+    teil(t.kopf, K(0.25, 22, 16), schuppe, [0, 0, 0], [0, 0, 0], [1.05, 1, 1]);
+    teil(t.kopf, K(0.12), bauch, [0, -0.09, -0.16], [0, 0, 0], [1.2, 0.75, 1]);                    // Schnauze
+    for (const x of [-0.04, 0.04]) teil(t.kopf, K(0.012), schuppeD, [x, -0.06, -0.275], [0, 0, 0], [1, 1, 1], false);   // Nasenlöcher
+    teil(t.kopf, TO(0.04, 0.01, 10, Math.PI), M(0x5a2a3a), [0, -0.13, -0.25], [0.2, 0, Math.PI], [1, 1, 1], false);
+    for (const x of [-0.1, 0.1]) {
+      const sx = Math.sign(x);
+      teil(t.kopf, K(0.07), weiss, [x, 0.035, -0.185], [0, 0, 0], [1, 1.25, 0.6], false);          // große freundliche Augen
+      teil(t.kopf, K(0.05), M(0x2a7ad0), [x, 0.028, -0.215], [0, 0, 0], [1, 1.2, 0.5], false);
+      teil(t.kopf, K(0.025), schwarz, [x, 0.028, -0.235], [0, 0, 0], [1, 1.2, 0.5], false);
+      teil(t.kopf, K(0.016), weiss, [x + 0.016, 0.06, -0.245], [0, 0, 0], [1, 1, 1], false);
+      teil(t.kopf, K(0.008), weiss, [x - 0.015, 0.005, -0.247], [0, 0, 0], [1, 1, 1], false);
+      teil(t.kopf, K(0.035), M(0xff9fc8, { opacity: 0.55 }), [x * 1.6, -0.08, -0.17], [0, 0, 0], [1, 0.6, 0.3], false);
+      teil(t.kopf, KA(0.035, 0.07), horn, [sx * 0.11, 0.23, 0.05], [-0.5, 0, -sx * 0.35]);         // runde Hörnchen
+      teil(t.kopf, K(0.1, 14, 8), flosse, [sx * 0.24, 0.02, 0.05], [0, 0, sx * 0.4], [0.12, 1, 0.8], false);   // Ohrflossen
+    }
+    for (let i = 0; i < 4; i++) teil(t.kopf, K(0.07 - i * 0.008, 12, 8), flosse, [0, 0.24 - i * 0.03, -0.06 + i * 0.1], [0.4, 0, 0], [0.12, 1, 0.8], false);   // Kopfkamm
+    // Stab mit schwebender Wasserkugel (extra.spitze pulsiert)
+    waffe.position.set(0.18, 1.15, -0.4);
+    teil(waffe, C(0.022, 0.028, 0.9, 10), holz, [0, 0, 0.0], [Math.PI / 2, 0, 0]);
+    for (const z of [0.2, -0.3]) teil(waffe, TO(0.03, 0.01, 10), team, [0, 0, z], [0, 0, 0], [1, 1, 1], false);
+    teil(waffe, K(0.035), welle, [0, 0, 0.46]);
+    for (let i = 0; i < 3; i++) { const w = i / 3 * Math.PI * 2; teil(waffe, KE(0.018, 0.12, 6), holz, [Math.cos(w) * 0.04, Math.sin(w) * 0.04, -0.5], [-Math.PI / 2 - Math.sin(w) * 0.4, 0, -Math.cos(w) * 0.4]); }   // Halteklauen
+    const spitze = new THREE.Group(); spitze.position.set(0, 0, -0.64); waffe.add(spitze);
+    teil(spitze, K(0.11, 20, 14), M(0x6ad8ff, { opacity: 0.45, emissive: 0x3ab8e8, emissiveIntensity: 0.6, depthWrite: false }), [0, 0, 0], [0, 0, 0], [1, 1, 1], false);
+    teil(spitze, K(0.05), L(0xe8ffff, 1), [0, 0, 0], [0, 0, 0], [1, 1, 1], false);                // heller Kern
+    teil(spitze, TO(0.14, 0.008, 20), teamL, [0, 0, 0], [Math.PI / 2, 0, 0], [1, 1, 1], false);
+    for (let i = 0; i < 3; i++) { const w = i / 3 * Math.PI * 2; teil(spitze, K(0.022, 10, 8), L(0x9fefff, 0.8), [Math.cos(w) * 0.15, 0.03, Math.sin(w) * 0.15], [0, 0, 0], [1, 1.3, 1], false); }   // Tröpfchen
+    extra.spitze = spitze;
   }
   // 🦵 Knie und Ellbogen: alles unterhalb des Gelenks kommt in eine eigene Gruppe, die sich beugen kann
   const gelenk = (glied, y) => {
@@ -1329,7 +1467,7 @@ export function baueWaffeVM(id, farbeHex, teamFarbe) {
   const L = c => new THREE.MeshBasicMaterial({ color: c });
   const f = new THREE.Color(farbeHex);
   const add = (geo, mat, p, r = [0, 0, 0]) => { const m = new THREE.Mesh(geo, mat); m.position.set(...p); m.rotation.set(...r); g.add(m); return m; };
-  const hautFarbe = { bea: 0x2b2b38, bruno: 0x8fa3b8, kiki: 0xffd9b8, nox: 0x2b2b38, rolli: 0xdfe6ee, fritzi: 0x6cc24a, rocky: 0xc98a5f, kai: 0x2b2b3a, greta: 0x5f5a52, zara: 0x3f4ab0, pia: 0x22243a, toni: 0xffffff, walter: 0x8a6a55, lumi: 0xffe6f0, bodo: 0x8a5a36, nora: 0x8e8e96, bella: 0x2a2630, willi: 0x3a3a44, graf: 0xe8dcf0, fina: 0xff8a2a, okti: 0x9a5ad8, fee: 0xffe2cc, koko: 0x9a9aa6, spinella: 0x8a5ac0, schildi: 0x6aa84a, hasi: 0x9aa5b4, lola: 0xf2e6c8, gepa: 0xf0b830, eiko: 0xd8642a, odo: 0x8a5a3a }[id];
+  const hautFarbe = { bea: 0x2b2b38, bruno: 0x8fa3b8, kiki: 0xffd9b8, nox: 0x2b2b38, rolli: 0xdfe6ee, fritzi: 0x6cc24a, rocky: 0xc98a5f, kai: 0x2b2b3a, greta: 0x5f5a52, zara: 0x3f4ab0, pia: 0x22243a, toni: 0xffffff, walter: 0x8a6a55, lumi: 0xffe6f0, bodo: 0x8a5a36, nora: 0x8e8e96, bella: 0x2a2630, willi: 0x3a3a44, graf: 0xe8dcf0, fina: 0xff8a2a, okti: 0x9a5ad8, fee: 0xffe2cc, koko: 0x9a9aa6, spinella: 0x8a5ac0, schildi: 0x6aa84a, hasi: 0x9aa5b4, lola: 0xf2e6c8, gepa: 0xf0b830, eiko: 0xd8642a, odo: 0x8a5a3a, wanda: 0x7a828e, wasso: 0x3a9ab8 }[id];
   add(K(0.075), M(hautFarbe), [0.02, -0.09, 0.07]);
   add(C(0.05, 0.06, 0.3), M(hautFarbe), [0.04, -0.12, 0.25], [Math.PI / 2 - 0.2, 0, 0]);
   const extra = {};
@@ -1538,6 +1676,36 @@ export function baueWaffeVM(id, farbeHex, teamFarbe) {
     for (let i = 0; i < 4; i++) { const w = i / 4 * Math.PI * 2; ins(KE(0.02, 0.06, 6), M(0xf8e0c8), [Math.cos(w) * 0.11, Math.sin(w) * 0.11, -0.1], [0, 0, w - Math.PI / 2]); }
     ins(TO(0.105, 0.012, 16), M(teamFarbe), [0, 0, -0.04]);
     extra.muschel = mu;
+  } else if (id === 'wanda') {
+    // Zweihandschwert schräg in der rechten Hand
+    const sw = new THREE.Group(); sw.position.set(0.02, -0.07, 0.04); sw.rotation.set(0.45, 0.3, 0.25); g.add(sw);
+    const ins = (par, geo, mat, p, r = [0, 0, 0], s = [1, 1, 1]) => { const m = new THREE.Mesh(geo, mat); m.position.set(...p); m.rotation.set(...r); m.scale.set(...s); par.add(m); return m; };
+    ins(sw, C(0.024, 0.024, 0.24, 10), M(0x6b4226), [0, 0, 0.05], [Math.PI / 2, 0, 0]);
+    ins(sw, K(0.04), M(0xe0b040), [0, 0, 0.19]);
+    ins(sw, B(0.3, 0.045, 0.055), M(0x8a94a4), [0, 0, -0.09]);
+    for (const s of [-1, 1]) ins(sw, K(0.032), M(0xe0b040), [s * 0.15, 0, -0.09]);
+    ins(sw, K(0.026), L(teamFarbe), [0, 0, -0.12], [0, 0, 0], [1, 1, 0.6]);
+    const klinge = new THREE.Group(); klinge.position.z = -0.12; sw.add(klinge);
+    ins(klinge, B(0.1, 0.022, 0.8), M(0xc8d0dc), [0, 0, -0.4]);
+    ins(klinge, B(0.028, 0.026, 0.66), M(0x9fb0c8), [0, 0, -0.36]);
+    ins(klinge, KE(0.07, 0.16, 4), M(0xc8d0dc), [0, 0, -0.88], [-Math.PI / 2, 0, Math.PI / 4], [1, 1, 0.22]);
+    const glanz = new THREE.Group(); klinge.add(glanz);
+    const glanzM = new THREE.MeshBasicMaterial({ color: 0xcfefff, transparent: true, opacity: 0.4, depthWrite: false });
+    ins(glanz, B(0.14, 0.045, 0.84), glanzM, [0, 0, -0.41]);
+    ins(glanz, KE(0.09, 0.2, 4), glanzM, [0, 0, -0.92], [-Math.PI / 2, 0, Math.PI / 4], [1, 1, 0.3]);
+    glanz.visible = false;
+    extra.klinge = klinge; extra.glanz = glanz;
+  } else if (id === 'wasso') {
+    add(C(0.02, 0.026, 0.62, 10), M(0x5a8a9a), [0, 0, -0.18], [Math.PI / 2, 0, 0]);
+    for (const z of [-0.05, -0.34]) add(TO(0.028, 0.009, 10), M(teamFarbe), [0, 0, z]);
+    for (let i = 0; i < 3; i++) { const w = i / 3 * Math.PI * 2; add(KE(0.015, 0.1, 6), M(0x5a8a9a), [Math.cos(w) * 0.035, Math.sin(w) * 0.035, -0.5], [-Math.PI / 2 - Math.sin(w) * 0.4, 0, -Math.cos(w) * 0.4]); }
+    const sp = new THREE.Group(); sp.position.set(0, 0, -0.6); g.add(sp);
+    sp.add(new THREE.Mesh(K(0.085, 20, 14), new THREE.MeshBasicMaterial({ color: 0x6ad8ff, transparent: true, opacity: 0.45, depthWrite: false })));
+    sp.add(new THREE.Mesh(K(0.04), L(0xe8ffff)));                                                      // heller Kern
+    const ring = new THREE.Mesh(TO(0.11, 0.007, 20), L(teamFarbe)); ring.rotation.x = Math.PI / 2; sp.add(ring);
+    for (let i = 0; i < 3; i++) { const w = i / 3 * Math.PI * 2; const d = new THREE.Mesh(K(0.018, 10, 8), L(0x9fefff)); d.position.set(Math.cos(w) * 0.12, 0.025, Math.sin(w) * 0.12); sp.add(d); }
+    sp.add(new THREE.Mesh(K(0.14), new THREE.MeshBasicMaterial({ color: 0x8fe8ff, transparent: true, opacity: 0.2, depthWrite: false })));
+    extra.spitze = sp;
   }
   g.position.set(0.32, -0.3, -0.6);
   return { gruppe: g, extra };
