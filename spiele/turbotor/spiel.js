@@ -1141,16 +1141,22 @@ function autoBall(a) {
   const lokal = ball.pos.clone().sub(a.pos).applyQuaternion(invQ);
   const S = W.autoSkala, nah = new THREE.Vector3(clamp(lokal.x, -AUTO_H.x * S, AUTO_H.x * S), clamp(lokal.y, -AUTO_H.y * S, AUTO_H.y * S), clamp(lokal.z, -AUTO_H.z * S, AUTO_H.z * S));
   const d = lokal.clone().sub(nah), dist = d.length();
+  // 🎩 Ball liegt (fast) auf dem Dach → Reibung: er fährt mit (so geht Dach-Dribbling!)
+  if (a.boden && dist < W.ballR + 0.25 && lokal.y > AUTO_H.y * S && Math.abs(lokal.x) < AUTO_H.x * S && Math.abs(lokal.z) < AUTO_H.z * S) {
+    const up = oben(a), rel = ball.vel.clone().sub(a.vel); rel.addScaledVector(up, -rel.dot(up));
+    ball.vel.addScaledVector(rel, -0.2);
+    if (a === ich) trickDach();
+  }
   if (dist >= W.ballR) return;
   const n = (dist > 1e-4 ? d.divideScalar(dist) : new THREE.Vector3(0, 1, 0)).applyQuaternion(a.q);
   ball.pos.addScaledVector(n, W.ballR - dist + 0.01);
-  if (a === ich && a.boden && n.dot(oben(a)) > 0.8) trickDach();   // 🎩 Ball liegt auf dem Dach
+  const aufDach = a.boden && n.dot(oben(a)) > 0.8;   // 🎩 Ball liegt auf dem Dach → sanft tragen statt wegschubsen
   const vrel = ball.vel.clone().sub(a.vel), vn = vrel.dot(n);
   if (vn < 0 && a.trefferCd <= 0) {
-    ball.vel.addScaledVector(n, -vn * 1.55);
+    ball.vel.addScaledVector(n, -vn * (aufDach ? 1.25 : 1.55));
     const schub = Math.max(0, a.vel.dot(n));
-    const richtung = n.clone().lerp(vorne(a), 0.3).normalize();
-    ball.vel.addScaledVector(richtung, 3 + schub * 0.45 + (a.saltoT > 0 ? 6 : 0));
+    const richtung = aufDach ? n : n.clone().lerp(vorne(a), 0.3).normalize();
+    ball.vel.addScaledVector(richtung, (aufDach ? 0.4 : 3) + schub * 0.45 + (a.saltoT > 0 ? 6 : 0));
     a.vel.addScaledVector(n, -schub * 0.15);
     if (ball.vel.length() > BALL_MAX) ball.vel.setLength(BALL_MAX);
     a.trefferCd = 0.08;
