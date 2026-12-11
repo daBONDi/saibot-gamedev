@@ -2194,11 +2194,18 @@ function freestyleUpdate(dt) {
 function ballHolen(art) {
   const f = vorne(ich); f.y = 0; if (f.lengthSq() < 0.01) f.set(0, 0, 1); f.normalize();
   ball.sichtbar = true; ball.mesh.visible = true; spiel.training.torT = 0; trick.kette = 0; ball.letzter = ball.vorletzter = null;
-  if (art === 'vor') { ball.pos.copy(ich.pos).addScaledVector(f, 14); ball.pos.y = 4; ball.vel.copy(f).multiplyScalar(-6); ball.vel.y = 6; }
-  else if (art === 'dach') { ball.pos.copy(ich.pos).addScaledVector(oben(ich), AUTO_H.y + W.ballR + 0.3); ball.vel.copy(ich.vel); }
-  else if (art === 'luft') { ball.pos.copy(ich.pos).addScaledVector(f, 10); ball.pos.y = Math.max(ball.pos.y, 3); ball.vel.copy(f).multiplyScalar(2); ball.vel.y = 24; }
-  else { ball.pos.set(0, 12, 0); ball.vel.set(0, 0, 0); }
-  if (feldAbstand(ball.pos.x, ball.pos.y, ball.pos.z) < W.ballR + 0.5) { ball.pos.copy(ich.pos).addScaledVector(oben(ich), 6); ball.vel.set(0, 0, 0); }   // nicht in die Wand stecken
+  const frei = () => feldAbstand(ball.pos.x, ball.pos.y, ball.pos.z) > W.ballR + 0.5;
+  const setzen = r => {
+    if (art === 'vor') { ball.pos.copy(ich.pos).addScaledVector(r, 14); ball.pos.y = 4; ball.vel.copy(r).multiplyScalar(-6); ball.vel.y = 6; }
+    else { ball.pos.copy(ich.pos).addScaledVector(r, 10); ball.pos.y = Math.max(ball.pos.y, 3); ball.vel.copy(r).multiplyScalar(2); ball.vel.y = 24; }
+  };
+  if (art === 'dach') { ball.pos.copy(ich.pos).addScaledVector(oben(ich), AUTO_H.y + W.ballR + 0.3); ball.vel.copy(ich.vel); }
+  else if (art === 'mitte') { ball.pos.set(0, 12, 0); ball.vel.set(0, 0, 0); }
+  else {
+    setzen(f);
+    if (!frei()) { const zurMitte = new THREE.Vector3(-ich.pos.x, 0, -ich.pos.z); if (zurMitte.lengthSq() > 1) setzen(zurMitte.normalize()); }   // an der Wand? Dann von der Feldmitte her
+    if (!frei()) { ball.pos.set(ich.pos.x * 0.8, 6, ich.pos.z * 0.8); }
+  }
   SFX.kugel();
 }
 
