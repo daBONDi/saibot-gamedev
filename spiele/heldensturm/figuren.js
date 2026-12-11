@@ -1314,7 +1314,7 @@ export function baueFigur(id, teamFarbe) {
     if (!c.isMesh || c.parent !== t.kopf || c.material === UMRISS) return;
     c.geometry.computeBoundingSphere();
     const r = c.geometry.boundingSphere.radius * Math.max(c.scale.x, c.scale.y);
-    if (!c.geometry.isBoxGeometry && c.position.z < -0.16 && c.position.y > -0.035 && c.position.y < 0.1 && r < 0.09 && Math.abs(c.position.x) > 0.03) { c.userData.sy = c.scale.y; augen.push(c); }
+    if (c.geometry.type !== 'BoxGeometry' && c.position.z < -0.16 && c.position.y > -0.035 && c.position.y < 0.1 && r < 0.09 && Math.abs(c.position.x) > 0.03) { c.userData.sy = c.scale.y; augen.push(c); }
   });
   return { gruppe, koerper, beinL: t.beinL, beinR: t.beinR, armL: t.armL, armR: t.armR, kopf: t.kopf, rumpf: t.rumpf, knieL, knieR, ellL, ellR, augen, waffe, mats, umrisse, extra };
 }

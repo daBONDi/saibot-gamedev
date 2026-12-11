@@ -4,7 +4,7 @@
 // =====================================================================
 import * as THREE from 'three';
 import { KARTEN, raster, hoehen, baueKarte } from './karten.js?v=3';
-import { baueFigur, baueWaffeVM } from './figuren.js?v=7';
+import { baueFigur, baueWaffeVM } from './figuren.js?v=8';
 
 const $ = id => document.getElementById(id);
 const rnd = (a, b) => a + Math.random() * (b - a);
@@ -1947,7 +1947,7 @@ function neuesProjektil(q, art, pos, vel, g, r) {
   return p;
 }
 function projektilMesh(art, r) {
-  const farben = { energie: 0xff6ad5, kmine: 0xd8343a, stink: 0x8fae3a, euka: 0x7ed957, dorn: 0x7ed957, blitzkugel: 0xffe066, haft: 0xff8c2a, blume: 0xff77b7, blase: 0x9fe8ff, schleim: 0x8fdc3a, note: 0xc77bff, stern: 0xd9e2ec, rauch: 0x666677, frosch: 0x6cc24a, stein: 0x8a8478, magie: 0xff6ad5, schneeball: 0xf8f8ff, feuerball: 0xff7a1a, meteor: 0xff5a1a, mine: 0xffb040 };
+  const farben = { giftnetz: 0x9a4ad8, badkugel: 0x46b4ff, xkugel: 0xffe066, energie: 0xff6ad5, kmine: 0xd8343a, stink: 0x8fae3a, euka: 0x7ed957, dorn: 0x7ed957, blitzkugel: 0xffe066, haft: 0xff8c2a, blume: 0xff77b7, blase: 0x9fe8ff, schleim: 0x8fdc3a, note: 0xc77bff, stern: 0xd9e2ec, rauch: 0x666677, frosch: 0x6cc24a, stein: 0x8a8478, magie: 0xff6ad5, schneeball: 0xf8f8ff, feuerball: 0xff7a1a, meteor: 0xff5a1a, mine: 0xffb040 };
   let mesh;
   if (art === 'stern') { mesh = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.03, 0.08), new THREE.MeshBasicMaterial({ color: farben[art] })); const m2 = mesh.clone(); m2.rotation.y = Math.PI / 2; mesh.add(m2); }
   else if (art === 'blase') mesh = new THREE.Mesh(new THREE.SphereGeometry(r, 12, 10), new THREE.MeshBasicMaterial({ color: farben[art], transparent: true, opacity: 0.6 }));
@@ -2000,6 +2000,62 @@ function projektilMesh(art, r) {
     }
     const glanz = new THREE.Mesh(new THREE.SphereGeometry(2.4, 14, 10), new THREE.MeshBasicMaterial({ color: 0x46c8ff, transparent: true, opacity: 0.12, depthWrite: false })); mesh.add(glanz);
   }
+  else if (art === 'huepf') {   // 💣 Hüpfgranate
+    mesh = new THREE.Group();
+    mesh.add(new THREE.Mesh(new THREE.SphereGeometry(r, 14, 10), toon(0x3a6a3a)));
+    const band = new THREE.Mesh(new THREE.TorusGeometry(r * 0.98, 0.03, 6, 20), new THREE.MeshBasicMaterial({ color: 0x9aff7a })); band.rotation.x = Math.PI / 2; mesh.add(band);
+    const kap = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.1, 8), toon(0x2a2a30)); kap.position.y = r; mesh.add(kap);
+  }
+  else if (art === 'dynamit') {   // 🧨 drei rote Stangen mit Lunte
+    mesh = new THREE.Group();
+    for (const x of [-0.07, 0, 0.07]) { const st = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.35, 10), toon(0xd8343a)); st.position.x = x; mesh.add(st); }
+    const b = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.05, 0.1), toon(0x5a3d22)); mesh.add(b);
+    const fu = new THREE.Mesh(new THREE.SphereGeometry(0.05, 6, 4), new THREE.MeshBasicMaterial({ color: 0xffe066 })); fu.position.y = 0.24; mesh.add(fu);
+  }
+  else if (art === 'moehre') {   // 🥕 Möhrenrakete
+    mesh = new THREE.Group();
+    const k = new THREE.Mesh(new THREE.ConeGeometry(r * 0.7, r * 3.2, 10), toon(0xff8a1a)); k.rotation.x = -Math.PI / 2; mesh.add(k);
+    for (let i = 0; i < 3; i++) { const b = new THREE.Mesh(new THREE.ConeGeometry(r * 0.25, r * 1.4, 5), toon(0x5ac83a)); b.rotation.x = Math.PI / 2 + (i - 1) * 0.4; b.position.z = r * 1.9; mesh.add(b); }
+  }
+  else if (art === 'nuss') {   // 🌰 Eichel
+    mesh = new THREE.Group();
+    const k = new THREE.Mesh(new THREE.SphereGeometry(0.09, 10, 8), toon(0xb8763a)); k.scale.set(1, 1, 1.3); mesh.add(k);
+    const h = new THREE.Mesh(new THREE.SphereGeometry(0.095, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), toon(0x6a4422)); h.rotation.x = Math.PI / 2; h.position.z = 0.04; mesh.add(h);
+  }
+  else if (art === 'blatt') {   // 🍃 leuchtendes Heilblatt
+    mesh = new THREE.Group();
+    const b = new THREE.Mesh(new THREE.SphereGeometry(0.16, 10, 6), new THREE.MeshBasicMaterial({ color: 0x9be36b })); b.scale.set(0.6, 0.12, 1.2); mesh.add(b);
+    const gl = new THREE.Mesh(new THREE.SphereGeometry(0.25, 10, 8), new THREE.MeshBasicMaterial({ color: 0xe0ff9a, transparent: true, opacity: 0.3, depthWrite: false })); mesh.add(gl);
+  }
+  else if (art === 'muschel') {   // 🐚 Spiral-Muschel
+    mesh = new THREE.Group();
+    const k = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.5, 14), toon(0xffd9c0)); k.rotation.z = Math.PI / 2; mesh.add(k);
+    for (let i = 0; i < 3; i++) { const t = new THREE.Mesh(new THREE.TorusGeometry(0.2 - i * 0.05, 0.035, 6, 16), toon(0xff9a8a)); t.rotation.y = Math.PI / 2; t.position.x = -0.12 + i * 0.12; mesh.add(t); }
+    const gl = new THREE.Mesh(new THREE.SphereGeometry(0.4, 10, 8), new THREE.MeshBasicMaterial({ color: 0x46b4ff, transparent: true, opacity: 0.18, depthWrite: false })); mesh.add(gl);
+  }
+  else if (art === 'gloeckchen') {   // 🔔 goldenes Glöckchen
+    mesh = new THREE.Group();
+    const g = new THREE.Mesh(new THREE.SphereGeometry(0.15, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.6), new THREE.MeshBasicMaterial({ color: 0xffd23f, side: THREE.DoubleSide })); mesh.add(g);
+    const kl = new THREE.Mesh(new THREE.SphereGeometry(0.05, 6, 4), toon(0xb8860b)); kl.position.y = -0.08; mesh.add(kl);
+    const ba = new THREE.Mesh(new THREE.TorusGeometry(0.05, 0.015, 6, 12), new THREE.MeshBasicMaterial({ color: 0xff4a5a })); ba.position.y = 0.17; mesh.add(ba);
+  }
+  else if (art === 'roller') {   // 🛴 geworfener Turbo-Roller
+    mesh = new THREE.Group();
+    const brett = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.06, 0.8), toon(0x2a2a38)); mesh.add(brett);
+    const st = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.8, 6), toon(0xaaaaaa)); st.position.set(0, 0.4, -0.38); mesh.add(st);
+    const lenk = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.45, 6), toon(0x2a2a38)); lenk.rotation.z = Math.PI / 2; lenk.position.set(0, 0.8, -0.38); mesh.add(lenk);
+    for (const z of [-0.36, 0.36]) { const rad = new THREE.Mesh(new THREE.TorusGeometry(0.09, 0.035, 6, 14), toon(0x111111)); rad.rotation.y = Math.PI / 2; rad.position.set(0, -0.08, z); mesh.add(rad); }
+    const licht = new THREE.Mesh(new THREE.BoxGeometry(0.21, 0.02, 0.7), new THREE.MeshBasicMaterial({ color: 0xf2b83a })); licht.position.y = -0.035; mesh.add(licht);
+  }
+  else if (art === 'mech') {   // 💥 leerer Hasi-Anzug, blinkt rot
+    mesh = new THREE.Group();
+    const k = new THREE.Mesh(new THREE.BoxGeometry(1.2, 1.1, 1.0), toon(0xffb8d8)); mesh.add(k);
+    const brust2 = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.5, 0.1), toon(0xff5a9a)); brust2.position.set(0, 0.1, -0.52); mesh.add(brust2);
+    for (const x of [-0.4, 0.4]) { const b = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.6, 0.45), toon(0xe0a0c0)); b.position.set(x, -0.75, 0); mesh.add(b); }
+    for (const x of [-0.75, 0.75]) { const s2 = new THREE.Mesh(new THREE.SphereGeometry(0.32, 10, 8), toon(0xffb8d8)); s2.position.set(x, 0.35, 0); mesh.add(s2); }
+    const glas = new THREE.Mesh(new THREE.SphereGeometry(0.4, 14, 10, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x9fe8ff, transparent: true, opacity: 0.4 })); glas.position.y = 0.55; mesh.add(glas);
+    const li = new THREE.Mesh(new THREE.SphereGeometry(0.16, 8, 6), new THREE.MeshBasicMaterial({ color: 0xff2a2a })); li.position.set(0, 0.25, -0.58); mesh.add(li); mesh.userData.licht = li;
+  }
   else if (art === 'strudelkugel') {
     mesh = new THREE.Mesh(new THREE.SphereGeometry(r, 16, 12), new THREE.MeshBasicMaterial({ color: 0xff6ad5 }));
     const ring = new THREE.Mesh(new THREE.TorusGeometry(r * 1.6, 0.06, 6, 24), new THREE.MeshBasicMaterial({ color: 0xffffff })); mesh.add(ring);
@@ -2018,6 +2074,11 @@ function projektilDrehen(p, dt) {
   if (p.art === 'dose') { p.mesh.rotation.x += dt * 9; p.mesh.rotation.z += dt * 4; }
   if (p.art === 'tonne') { const v = Math.hypot(p.vel.x, p.vel.z); if (v > 0.2) p.mesh.rotation.y = Math.atan2(p.vel.x, p.vel.z) + Math.PI / 2; p.mesh.children[0].rotation.x += v * dt / 0.6; if (p.mesh.userData.licht) p.mesh.userData.licht.visible = Math.sin(p.t * 14) > 0; }
   if (p.art === 'strudelkugel') p.mesh.rotation.y += dt * 8;
+  if (p.art === 'muschel') p.mesh.rotation.y += dt * 25;
+  if (p.art === 'blatt' || p.art === 'nuss') { p.mesh.rotation.y += dt * 12; p.mesh.rotation.z += dt * 7; }
+  if (p.art === 'dynamit' || p.art === 'roller' || p.art === 'huepf') { p.mesh.rotation.x += dt * 8; p.mesh.rotation.z += dt * 3; }
+  if (p.art === 'gloeckchen') p.mesh.rotation.z = Math.sin(p.t * 20) * 0.5;
+  if (p.art === 'mech') { if (p.vel.lengthSq() > 0.1) p.mesh.rotation.y = Math.atan2(-p.vel.x, -p.vel.z); p.mesh.userData.licht.visible = Math.sin(p.t * (8 + p.t * 10)) > 0; p.mesh.scale.setScalar(1 + Math.max(0, p.t - 2.3) * 0.4); }
   if (p.art === 'stern') p.mesh.rotation.y += dt * 25;
   if (p.art === 'frosch') p.mesh.rotation.x += dt * 5;
   if (p.art === 'stein') { p.mesh.rotation.x += dt * 8; p.mesh.rotation.z += dt * 5; }
@@ -2242,6 +2303,47 @@ function neueZone(art, pos, q, id = 0) {
     scheibe(0.8, 0x5a2a9a, 0.8);
     const ri = new THREE.Mesh(new THREE.TorusGeometry(0.8, 0.05, 6, 24), new THREE.MeshBasicMaterial({ color: 0xc86bff })); ri.rotation.x = -Math.PI / 2; ri.position.y = 0.05; mesh.add(ri);
     const pf = new THREE.Mesh(new THREE.ConeGeometry(0.25, 0.5, 8), new THREE.MeshBasicMaterial({ color: 0xc86bff })); pf.rotation.x = Math.PI; pf.position.y = 1.2; mesh.add(pf);
+  } else if (art === 'giftnetz') {   // ☠️ Spinellas Giftnetz
+    r = 3; life = 25;
+    const mat = new THREE.MeshBasicMaterial({ color: 0xd9c8ff, transparent: true, opacity: 0.8 });
+    for (let i = 0; i < 6; i++) { const f = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.02, 0.02), mat); f.rotation.y = i * Math.PI / 6; f.position.y = 0.06; mesh.add(f); }
+    for (const rr of [0.25, 0.5, 0.75]) { const ri = new THREE.Mesh(new THREE.TorusGeometry(rr, 0.012, 4, 6), mat); ri.rotation.x = -Math.PI / 2; ri.position.y = 0.06; mesh.add(ri); }
+    const k = new THREE.Mesh(new THREE.SphereGeometry(0.12, 10, 8), new THREE.MeshBasicMaterial({ color: 0x9a4ad8 })); k.position.y = 0.1; mesh.add(k);
+  } else if (art === 'granate') {   // 🎯 Artillerie-Einschlag (Warnkreis + fallende Granate)
+    r = 5; life = 1.7;
+    scheibe(5, 0xff3a2a, 0.2);
+    const ri = new THREE.Mesh(new THREE.RingGeometry(4.7, 5, 40), new THREE.MeshBasicMaterial({ color: 0xff3a2a, transparent: true, opacity: 0.8, side: THREE.DoubleSide })); ri.rotation.x = -Math.PI / 2; ri.position.y = 0.05; mesh.add(ri);
+    const gr2 = new THREE.Mesh(new THREE.CapsuleGeometry(0.3, 0.8, 4, 10), toon(0x4a5a3a)); gr2.position.y = 30; mesh.add(gr2);
+  } else if (art === 'pfad') {   // 🍂 Herbstwind-Pfad
+    r = 3.2; life = 10;
+    scheibe(3.2, 0xffb040, 0.22);
+    const farben2 = [0xff8a1a, 0xffc61a, 0xd8543a, 0x9be36b];
+    for (let i = 0; i < 14; i++) { const b = new THREE.Mesh(new THREE.SphereGeometry(0.16, 8, 4), new THREE.MeshBasicMaterial({ color: farben2[i % 4] })); b.scale.set(0.6, 0.12, 1.1); b.position.set(rnd(-2.8, 2.8), rnd(0.1, 1.6), rnd(-2.8, 2.8)); mesh.add(b); }
+  } else if (art === 'bad') {   // 🛁 Blubberbad
+    r = 4.5; life = 5;
+    scheibe(4.5, 0x46b4ff, 0.4);
+    for (let i = 0; i < 12; i++) { const b = new THREE.Mesh(new THREE.SphereGeometry(rnd(0.1, 0.25), 8, 6), new THREE.MeshBasicMaterial({ color: 0xdff4ff, transparent: true, opacity: 0.7 })); b.position.set(rnd(-3.5, 3.5), rnd(0, 1.5), rnd(-3.5, 3.5)); mesh.add(b); }
+  } else if (art === 'heiligtum') {   // 🌊 Sturmflut-Heiligtum
+    r = 9; life = 8;
+    scheibe(9, 0x46b4ff, 0.25);
+    const k = new THREE.Mesh(new THREE.SphereGeometry(9, 32, 16, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x7ad4ff, transparent: true, opacity: 0.12, side: THREE.DoubleSide, depthWrite: false })); mesh.add(k);
+    for (let i = 0; i < 3; i++) { const w = new THREE.Mesh(new THREE.TorusGeometry(3 + i * 2.5, 0.08, 6, 40), new THREE.MeshBasicMaterial({ color: 0xdff4ff, transparent: true, opacity: 0.6 })); w.rotation.x = -Math.PI / 2; w.position.y = 0.2; mesh.add(w); }
+  } else if (art === 'esel') {   // 🫏 Robo-Esel Rumpel (schießt wie ein Geschützturm)
+    const blech = toon(0xc8b090), dunkel2 = toon(0x4a4a58), team2 = toon(TEAMFARBE[q.team]);
+    const bauch = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.55, 1.2), blech); bauch.position.y = 0.75; mesh.add(bauch);
+    const streif = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.12, 1.22), team2); streif.position.y = 0.75; mesh.add(streif);
+    for (const [x, z] of [[-0.25, -0.45], [0.25, -0.45], [-0.25, 0.45], [0.25, 0.45]]) { const b = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.1, 0.55, 8), dunkel2); b.position.set(x, 0.27, z); mesh.add(b); const h = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.08, 0.2), dunkel2); h.position.set(x, 0.04, z); mesh.add(h); }
+    const hals = new THREE.Mesh(new THREE.BoxGeometry(0.25, 0.5, 0.25), blech); hals.position.set(0, 1.05, -0.6); hals.rotation.x = 0.4; mesh.add(hals);
+    const kopf2 = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.3, 0.55), blech); kopf2.position.set(0, 1.3, -0.85); mesh.add(kopf2);
+    for (const x of [-0.1, 0.1]) { const o = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.35, 0.1), blech); o.position.set(x, 1.6, -0.75); o.rotation.z = x * 3; mesh.add(o); const au = new THREE.Mesh(new THREE.SphereGeometry(0.05, 8, 6), new THREE.MeshBasicMaterial({ color: 0x46e6ff })); au.position.set(x * 1.2, 1.36, -1.12); mesh.add(au); }
+    const schw = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.05, 0.5, 6), dunkel2); schw.position.set(0, 0.85, 0.72); schw.rotation.x = -0.8; mesh.add(schw);
+    const kopf = new THREE.Group(); kopf.position.y = 1.0;
+    const korb = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.25, 0.5), dunkel2); kopf.add(korb);
+    for (const x of [-0.1, 0.1]) { const lauf = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.6, 10), toon(0x2a2a30)); lauf.rotation.x = Math.PI / 2; lauf.position.set(x, 0.02, -0.45); kopf.add(lauf); }
+    mesh.add(kopf);
+    mesh.position.copy(pos).setY(pos.y + 0.05); scene.add(mesh);
+    const z = { id, art: 'turm', esel: true, gross: false, pos: pos.clone(), q, team: q.team, t: 0, life: 10, mesh, kopf, r: 0, hp: 900, cd: 0.6, rate: 0.11, dmg: 11, weite: 28 };
+    spiel.zonen.push(z); return z;
   } else if (art === 'mine') {
     r = 2.2; life = 25;
     const k = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.35, 0.18, 14), toon(0x5a5a68)); k.position.y = 0.09; mesh.add(k);
@@ -2258,7 +2360,7 @@ function neueZone(art, pos, q, id = 0) {
   spiel.zonen.push(z); return z;
 }
 // Aussehen der neuen Zonen (läuft beim Gastgeber und bei Gästen)
-const NEUE_ZONEN = ['kuppel', 'strudel', 'stink', 'kmine', 'spaeh', 'marke'];
+const NEUE_ZONEN = ['kuppel', 'strudel', 'stink', 'kmine', 'spaeh', 'marke', 'giftnetz', 'granate', 'pfad', 'bad', 'heiligtum'];
 function zoneOptik(z, dt) {
   const k = z.t / z.life;
   if (z.art === 'kuppel') { z.mesh.children[0].material.opacity = 0.14 + Math.sin(spiel.zeit * 3) * 0.04; z.mesh.children[1].rotation.y += dt * 0.3; if (k > 0.9) z.mesh.scale.setScalar(Math.max(0.01, (1 - k) * 10)); }
@@ -2266,6 +2368,11 @@ function zoneOptik(z, dt) {
   else if (z.art === 'stink') z.mesh.children.forEach((c, i) => { c.position.y += Math.sin(spiel.zeit * 2 + i) * dt * 0.3; c.material.opacity = 0.45 * (k > 0.8 ? (1 - k) * 5 : 1); });
   else if (z.art === 'kmine') z.mesh.children[2].visible = Math.sin(spiel.zeit * 16) > 0;
   else if (z.art === 'spaeh') { const w = (spiel.zeit * 0.8) % 1; z.mesh.children[2].scale.setScalar(0.5 + w * z.r); z.mesh.children[2].material.opacity = 0.2 * (1 - w); }
+  else if (z.art === 'giftnetz') { z.mesh.visible = !ich || z.team === ich.team || Math.hypot(ich.pos.x - z.pos.x, ich.pos.z - z.pos.z) < 6; z.mesh.rotation.y += dt * 0.3; }
+  else if (z.art === 'granate') { z.mesh.visible = z.t >= 0; const f = clamp(z.t / 1.5, 0, 1); z.mesh.children[1].scale.setScalar(1 - f * 0.9 + 0.1); z.mesh.children[0].material.opacity = 0.15 + f * 0.3; z.mesh.children[2].position.y = 30 * (1 - f); z.mesh.children[2].visible = f < 1; }
+  else if (z.art === 'pfad') z.mesh.children.forEach((c, i) => { if (i) { c.rotation.y += dt * (2 + i % 3); c.position.y = 0.2 + ((spiel.zeit * 0.6 + i * 0.37) % 1.6); } else c.material.opacity = 0.22 * (k > 0.9 ? (1 - k) * 10 : 1); });
+  else if (z.art === 'bad') z.mesh.children.forEach((c, i) => { if (i) { c.position.y = (spiel.zeit * 0.8 + i * 0.29) % 1.6; } });
+  else if (z.art === 'heiligtum') { z.mesh.children.forEach((c, i) => { if (i >= 2) { const sc = 1 + ((spiel.zeit * 0.5 + i * 0.3) % 1) * 0.4; c.scale.setScalar(sc); } }); z.mesh.children[1].material.opacity = 0.1 + Math.sin(spiel.zeit * 3) * 0.04; if (k > 0.92) z.mesh.scale.setScalar(Math.max(0.01, (1 - k) / 0.08)); }
   else if (z.art === 'marke') { z.mesh.visible = !ich || z.team === ich.team; z.mesh.children[2].position.y = 1.2 + Math.sin(spiel.zeit * 4) * 0.15; }
 }
 // Gast: Zonen nur hübsch bewegen – was sie tun, rechnet der Gastgeber
@@ -2332,6 +2439,15 @@ function zonenUpdate(dt) {
         h.verlangsamt = 0.3; schaden(h, 15 * dt, z.q);
       }
       if (z.art === 'stink') for (const h of spiel.helden) if (h.lebt && h.team !== z.team && drin(h)) { h.verlangsamt = 0.3; schaden(h, 16 * dt, z.q); }
+      if (z.art === 'giftnetz' && z.t > 0.8) for (const h of spiel.helden) if (h.lebt && h.team !== z.team && h.pos.distanceTo(z.pos) < z.r + 0.3) {
+        const gz = neueZone('stink', z.pos.clone(), z.q); gz.life = 5; z.t = z.life; pers(z.q, 'meldung', '☠️ Giftnetz ausgelöst!', '#c9a6ff'); break;
+      }
+      if (z.art === 'granate' && z.t >= 1.5 && !z.knall) {
+        z.knall = true; explosion(z.pos.clone().setY(z.pos.y + 0.5), 5, 180, 50, z.q, 0xff5a1a);
+        for (const h of spiel.helden) if (h.istSpieler && h.pos.distanceTo(z.pos) < 18) pers(h, 'wackeln', 0.3);
+      }
+      if (z.art === 'bad') for (const h of spiel.helden) if (h.lebt && h.team === z.team && drin(h)) heilen(h, 35 * dt, z.q);
+      if (z.art === 'heiligtum') for (const h of spiel.helden) if (h.lebt && drin(h)) { if (h.team === z.team) heilen(h, 60 * dt, z.q); else h.verlangsamt = 0.3; }
     }
     else {
       for (const h of spiel.helden) if (h.lebt && h.team !== z.team && Math.hypot(h.pos.x - z.pos.x, h.pos.z - z.pos.z) < z.r + h.def.radius && Math.abs(h.pos.y - z.pos.y) < 1) {
@@ -2429,7 +2545,7 @@ function blitzEffekt(pos) {
   effekt(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), m), 0.3, (e, k) => { m.opacity = 1 - k; });
   fxStumm++; effektKugel(pos.clone().setY(pos.y + 1), 1.5, 0xfff27a, 0.25); fxStumm--;
 }
-let heilLinien = new Map(), lichtStrahlen = new Map(), feeStrahlen = new Map();
+let heilLinien = new Map(), lichtStrahlen = new Map(), feeStrahlen = new Map(), hasiFelder = new Map();
 function effekteUpdate(dt) {
   for (const e of spiel.effekte) {
     e.t += dt; const k = Math.min(1, e.t / e.life); e.upd(e, k, dt);
@@ -2484,6 +2600,14 @@ function effekteUpdate(dt) {
       });
       if (Math.random() < dt * 10) { fxStumm++; funke(brust(a), Math.random() < 0.5 ? 0xffe066 : 0xff9ad8, 2); fxStumm--; }
     } else if (fs) fs.forEach(m => { m.visible = false; });
+    // 🛡️ Hasis Abwehrfeld
+    let hf = hasiFelder.get(a);
+    if (a.feldAnT > 0 && a.lebt) {
+      if (!hf) { hf = new THREE.Mesh(new THREE.SphereGeometry(3, 20, 10, 0, Math.PI * 2, 0, 0.9), new THREE.MeshBasicMaterial({ color: 0xff8ac0, transparent: true, opacity: 0.25, side: THREE.DoubleSide, depthWrite: false })); scene.add(hf); hasiFelder.set(a, hf); }
+      hf.visible = true; const dd = richtung(a.yaw, a.pitch);
+      hf.position.copy(auge(a)).addScaledVector(dd, 2.5); hf.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dd);
+      hf.material.opacity = 0.2 + Math.sin(spiel.zeit * 20) * 0.06;
+    } else if (hf) hf.visible = false;
   }
 }
 
@@ -2588,10 +2712,10 @@ function botDenken(a, dt) {
     if (ziel !== B.ziel) { if (ziel && !B.ziel) B.reaktion = S.reaktion * rnd(0.7, 1.3); B.ziel = ziel; B.aufKopf = a.held === 'nox' && Math.random() < 0.35; }
     // Heiler suchen Verletzte
     B.patient = null;
-    if (['kiki', 'rolli', 'rocky', 'pia', 'lumi', 'nora', 'fee', 'koko'].includes(a.held)) {
+    if (['kiki', 'rolli', 'rocky', 'pia', 'lumi', 'nora', 'fee', 'koko', 'eiko', 'odo', 'schildi'].includes(a.held)) {
       let schlimm = a.held === 'rolli' || a.held === 'nora' ? 0.5 : 0.97;
       for (const h of freunde(a)) {
-        if (h === a && a.held !== 'rolli' && a.held !== 'nora') continue;
+        if (h === a && a.held !== 'rolli' && a.held !== 'nora' && a.held !== 'schildi') continue;
         const q = h.hp / h.def.hp;
         if (q < schlimm && h.pos.distanceTo(a.pos) < (a.held === 'rocky' ? 10 : 15) && sicht(auge(a), brust(h))) { schlimm = q; B.patient = h; }
       }
@@ -2618,7 +2742,7 @@ function botDenken(a, dt) {
     const s = Math.sin(spiel.zeit * B.strafe + a.id * 1.7);
     if (a.held === 'nox' && l > 12) { mx *= 0.2; mz *= 0.2; }
     mx += -dz / l * s * 0.8; mz += dx / l * s * 0.8;
-    const ran = { bruno: 6, rolli: 8, greta: 7, walter: 6, lumi: 12, kai: a.klingen > 0 ? 2 : 9, bodo: 5, nora: 10, graf: 6, okti: 12, willi: 18 }[a.held];
+    const ran = { bruno: 6, rolli: 8, greta: 7, walter: 6, lumi: 12, kai: a.klingen > 0 ? 2 : 9, bodo: 5, nora: 10, graf: 6, okti: 12, willi: 18, hasi: a.mech ? 9 : 14, gepa: 10, odo: 12, spinella: 30, lola: 22, schildi: 18 }[a.held];
     if (ran && l > ran) { mx += dx / l * 0.7; mz += dz / l * 0.7; }
     if (zufall(0.35)) e.springen = true;
   }
@@ -2626,7 +2750,7 @@ function botDenken(a, dt) {
   // Zielen
   let zielPunkt = null, heilModus = false;
   B.feeZiel = null;
-  if (['kiki', 'lumi', 'fee', 'koko'].includes(a.held) && B.patient && B.patient.lebt && (!ziel || B.patient.hp / B.patient.def.hp < 0.75 || a.held === 'fee') && (a.held !== 'lumi' || a.munition > 5)) { zielPunkt = brust(B.patient); heilModus = true; B.feeZiel = B.patient; }
+  if (['kiki', 'lumi', 'fee', 'koko', 'eiko'].includes(a.held) && B.patient && B.patient.lebt && (!ziel || B.patient.hp / B.patient.def.hp < 0.75 || a.held === 'fee') && (a.held !== 'lumi' || a.munition > 5)) { zielPunkt = brust(B.patient); heilModus = true; B.feeZiel = B.patient; }
   else if (a.held === 'fee') {   // 🦋 niemand verletzt? Dann einen kämpfenden Freund stärker machen
     const k = freunde(a).filter(h => h !== a && h.bot && h.bot.ziel && h.pos.distanceTo(a.pos) < 16 && sicht(auge(a), brust(h)))[0] || freunde(a).filter(h => h !== a && h.istSpieler && h.pos.distanceTo(a.pos) < 16)[0];
     if (k) { zielPunkt = brust(k); B.feeZiel = k; heilModus = true; }
@@ -2645,7 +2769,7 @@ function botDenken(a, dt) {
     a.yaw += clamp(dy, -dreh, dreh); a.pitch += clamp(wunschPitch - a.pitch, -dreh, dreh);
     const fehler = Math.abs(dy) + Math.abs(wunschPitch - a.pitch);
     if (heilModus) {
-      if (fehler < 0.4) { if (a.held === 'lumi' || a.held === 'koko') e.feuer = true; else if (a.held === 'fee') { if (B.patient && B.feeZiel === B.patient) e.feuer = true; else e.rmb = true; } else e.rmb = true; }
+      if (fehler < 0.4) { if (a.held === 'lumi' || a.held === 'koko' || a.held === 'eiko') e.feuer = true; else if (a.held === 'fee') { if (B.patient && B.feeZiel === B.patient) e.feuer = true; else e.rmb = true; } else e.rmb = true; }
       if (a.held === 'fee' && B.feeZiel && B.feeZiel.pos.distanceTo(a.pos) > 13 && a.cd.shift <= 0) e.shift = true;
     }
     else if (B.reaktion <= 0) {
@@ -2660,6 +2784,11 @@ function botDenken(a, dt) {
       else if (a.held === 'graf') { if (fehler < 0.25 && dist < 16) e.feuer = true; }
       else if (a.held === 'fina') { if (fehler < 0.1 || a.spannung > 0) e.feuer = a.spannung < 0.72; }
       else if (a.held === 'fee') { /* Fee kämpft nicht */ }
+      else if (a.held === 'eiko') { if (fehler < 0.12 && dist < 35) e.rmb = true; }
+      else if (a.held === 'spinella') { if (dist > 14) { e.rmb = true; if (a.ladung > 0.8 && fehler < 0.08) e.feuer = true; } else if (fehler < 0.15) e.feuer = true; }
+      else if (a.held === 'lola') { if (dist > 15) { e.rmb = true; if (fehler < 0.08) e.feuer = true; } else if (fehler < 0.15) e.feuer = true; }
+      else if (a.held === 'odo') { if (fehler < 0.2 && dist < 17) e.feuer = true; }
+      else if (a.held === 'hasi') { if (fehler < 0.25 && dist < (a.mech ? 14 : 35)) e.feuer = true; }
       else if (fehler < 0.15) e.feuer = true;
       // Fähigkeiten
       switch (a.held) {
@@ -2750,6 +2879,37 @@ function botDenken(a, dt) {
           if (dist < 14 && a.cd.rmb <= 0 && fehler < 0.3 && ziel && ziel.gehackt <= 0) { e.rmb = true; e.feuer = false; }
           if (a.hp < d.hp * 0.4 && zufall(0.8)) { if (a.marke) e.e = true; else e.shift = true; }
           break;
+        case 'spinella':
+          if (dist < 8 && a.cd.shift <= 0 && zufall(0.4)) { a.pitch = Math.max(a.pitch, 0.5); e.shift = true; }
+          break;
+        case 'schildi':
+          if (a.panzer <= 0 && dist < 28 && a.hp > d.hp * 0.5 && zufall(0.5)) e.shift = true;
+          if (dist < 16 && zufall(0.3)) e.e = true;
+          if (a.hp < d.hp * 0.4 && a.feld > 30 && a.panzer <= 0) { e.rmb = true; e.feuer = false; }
+          break;
+        case 'hasi':
+          if (a.mech && a.hp < d.hp * 0.8 && a.feld > 20 && zufall(1.5)) { e.rmb = true; e.feuer = false; }
+          if (a.mech && dist > 14 && zufall(0.3)) e.shift = true;
+          if (a.mech && dist < 22 && zufall(0.3)) e.e = true;
+          break;
+        case 'lola':
+          if (dist < 6 && zufall(0.5)) e.shift = true;
+          if (dist > 7 && dist < 20 && zufall(0.3)) e.e = true;
+          break;
+        case 'gepa':
+          if (dist < 18 && fehler < 0.15 && zufall(0.4)) e.rmb = true;
+          if (zufall(0.15)) e.shift = true;
+          if (a.roller <= 0 && dist > 15 && zufall(0.2)) e.e = true;
+          if (a.roller > 0 && dist < 12) e.e = true;
+          break;
+        case 'eiko':
+          if (a.hp < d.hp * 0.35 && B.patient && zufall(0.6)) e.shift = true;
+          break;
+        case 'odo':
+          if (dist < 22 && fehler < 0.2 && a.cd.rmb <= 0 && zufall(0.5)) e.rmb = true;
+          if (a.hp < d.hp * 0.4 && zufall(0.8)) e.shift = true;
+          if (a.otterT > 0 && a.otterT < 2.2) e.shift = true;
+          break;
         case 'koko':
           if (dist < 22 && fehler < 0.1 && ziel && ziel.schlafT <= 0 && zufall(0.4)) e.shift = true;
           if (dist < 18 && zufall(0.2)) e.e = true;
@@ -2757,8 +2917,10 @@ function botDenken(a, dt) {
       }
       // Ulti
       if (a.ult >= d.ultKosten && zufall(0.7)) {
-        const nah = feinde(a).filter(h => h.pos.distanceTo(a.pos) < ({ bruno: 10, rolli: 15, kai: 12, rocky: 9, greta: 7, pia: 11, toni: 25, zara: 45, walter: 9, lumi: 22, bodo: 9, nora: 25, bella: 22, graf: 8, okti: 15, fina: 40 }[a.held] || 30)).length;
-        if (a.held === 'fee' || a.held === 'koko') { /* eigene Regeln weiter unten */ }
+        const nah = feinde(a).filter(h => h.pos.distanceTo(a.pos) < ({ bruno: 10, rolli: 15, kai: 12, rocky: 9, greta: 7, pia: 11, toni: 25, zara: 45, walter: 9, lumi: 22, bodo: 9, nora: 25, bella: 22, graf: 8, okti: 15, fina: 40, hasi: 12, gepa: 12, schildi: 40, lola: 22, spinella: 40 }[a.held] || 30)).length;
+        if (a.held === 'fee' || a.held === 'koko' || a.held === 'eiko' || a.held === 'odo') { /* eigene Regeln weiter unten */ }
+        else if (a.held === 'hasi') { if ((a.mech && (nah >= 2 || a.hp < d.hp * 0.3)) || !a.mech) e.q = true; }
+        else if (['spinella', 'schildi', 'lola', 'gepa'].includes(a.held) && nah >= 1 && Math.random() < 0.3) e.q = true;
         else if ((a.held === 'bodo' && (nah >= 2 || a.hp < d.hp * 0.4)) || (['bella', 'willi', 'fina', 'okti'].includes(a.held) && nah >= 1 && Math.random() < 0.3)) e.q = true;
         else if (a.held === 'nox' || nah >= 2 || (a.held === 'walter' && nah >= 1 && dist < 7) || (['bea', 'fritzi', 'kai', 'zara', 'toni'].includes(a.held) && nah >= 1 && Math.random() < 0.3) || (a.held === 'greta' && nah >= 1 && a.hp < d.hp * 0.5) || (a.held === 'rolli' && a.hp < d.hp * 0.4)) e.q = true;
       }
@@ -2815,6 +2977,16 @@ function botDenken(a, dt) {
     if (a.cd.e <= 0 && spiel.helden.some(h => !h.lebt && h.team === a.team && h.pos.distanceTo(a.pos) < 7)) e.e = true;
     if (a.ult >= d.ultKosten && freunde(a).filter(h => h.hp < h.def.hp * 0.6 && h.pos.distanceTo(a.pos) < 25).length >= 2) e.q = true;
     if (a.bestaeubung > 0 && a.pos.y < bodenUnter(a) + 6) e.springen = true;
+  }
+  if (a.held === 'eiko') {
+    if (a.cd.e <= 0 && B.patient && (B.patient.hp < B.patient.def.hp * 0.45 || B.patient.betaeubt > 0) && B.patient.pos.distanceTo(a.pos) < 15 && zufall(1)) e.e = true;
+    if (B.patient && B.patient.pos.distanceTo(a.pos) > 18 && a.cd.shift <= 0 && zufall(0.5)) e.shift = true;
+    if (a.ult >= d.ultKosten && freunde(a).filter(h => h.bot && h.bot.ziel && h.pos.distanceTo(a.pos) < 15).length >= 2) e.q = true;
+  }
+  if (a.held === 'odo') {
+    const verletzt = freunde(a).filter(h => h.hp < maxHp(h) * 0.6 && h.pos.distanceTo(a.pos) < 12);
+    if (verletzt.length && a.cd.e <= 0 && zufall(0.8)) { a.pitch = Math.min(a.pitch, -0.4); e.e = true; }
+    if (a.ult >= d.ultKosten && verletzt.length >= 2) e.q = true;
   }
   if (a.held === 'koko') {
     if (B.patient && B.patient.hp < B.patient.def.hp * 0.55 && B.patient.pos.distanceTo(a.pos) < 15 && a.cd.e <= 0 && zufall(1)) { a.pitch = Math.max(a.pitch, 0.1); e.e = true; }
@@ -3273,6 +3445,14 @@ function hudUpdate(dt) {
   if (ich.bestaeubung > 0) mun = `<small style="color:#ff9ad8">🌸 Fliegen: Leertaste = hoch, schauen + W = steigen/sinken</small>`;
   if (ich.power > 0) mun = `<small style="color:#7ed957">💚 EUKALYPTUS-POWER</small> ` + mun;
   if (ich.gehackt > 0) mun = `<small style="color:#c86bff">💻 GEHACKT – keine Fähigkeiten!</small> ` + mun;
+  if (ich.held === 'spinella' && ich.ladung > 0) mun = `<small style="color:#c9a6ff">🕷️ Ladung ${Math.round(ich.ladung * 100)}%</small> ` + mun;
+  if (ich.held === 'schildi') mun = `<small style="color:#7aff7a">🔧 ${Math.round(ich.feld)}%</small> ` + (ich.panzer > 0 ? `<small style="color:#9aff7a">⚙️ PANZERMODUS ${ich.panzer.toFixed(1)}s</small>` : mun);
+  if (ich.held === 'hasi') mun = ich.mech ? `<small style="color:#ff8ac0">🛡️ Feld ${Math.round(ich.feld)}%</small> ∞` : `<small style="color:#ff8ac0">🐰 Ohne Anzug! Q = neuer Anzug (${Math.floor(ich.ult / ich.def.ultKosten * 100)}%)</small> ∞`;
+  if (ich.held === 'gepa' && ich.roller > 0) mun = `<small style="color:#f2b83a">🛴 E = Roller werfen!</small> ` + mun;
+  if (ich.held === 'eiko') mun = `<small style="color:#9be36b">🍃 Blätter fliegen zu Freunden</small> ` + mun;
+  if (ich.held === 'odo') mun = `<small style="color:#46b4ff">💧 Heilquelle ${Math.round(9 + ich.quelle * 0.22)}/s</small> 🐚 ${ich.muscheln}` + (ich.otterT > 0 ? ` <small style="color:#46b4ff">🌊 Shift = zurück!</small>` : '');
+  if (ich.brennt > 0) mun = `<small style="color:#ff7a1a">🔥 Du brennst!</small> ` + mun;
+  if (ich.gefesselt > 0) mun = `<small style="color:#5ac87a">🌿 Gefesselt!</small> ` + mun;
   if (ich.schlafT > 0) mun = `<small style="color:#9fb8ff">💤 Du schläfst …</small>`;
   if (ich.schnaufen > 0) mun = `<small style="color:#fff">😮‍💨 Schnauft …</small>`;
   if (ich.walze > 0) mun = `<small style="color:#9fe8ff">🌊 ${Math.ceil(ich.walze)} s</small>`;
@@ -3328,7 +3508,7 @@ function ausBounce(x) {   // Hüpf-Kurve: fällt hin und federt zweimal nach
 }
 const vmZust = { yaw: 0, pitch: 0, sx: 0, sy: 0, boden: true, land: 0, vy: 0 };
 function modelleUpdate(dt) {
-  const xray = ich && ich.eulenblick > 0;
+  const xray = ich && (ich.eulenblick > 0 || spiel.helden.some(h => h.team === ich.team && h.netzblick > 0));
   for (const a of spiel.helden) {
     const m = a.modell; if (!m) continue;
     m.gruppe.visible = a !== ich && (a.lebt || a.todesT < 2.5);
@@ -3430,7 +3610,13 @@ function modelleUpdate(dt) {
       x.fluegel.forEach((f, i) => { if (f.userData.y0 === undefined) f.userData.y0 = f.rotation.y; const seite = f.position.x >= 0 ? 1 : -1; f.rotation.y = f.userData.y0 + seite * Math.sin(spiel.zeit * tempoF + i * 0.3) * (fliegt ? 0.55 : 0.2); });
     }
     if (x.fledermaeuse) { const an = a.flatterform > 0 || a.wirbel > 0; x.fledermaeuse.visible = an; m.koerper.visible = a.flatterform <= 0; if (an) { x.fledermaeuse.rotation.y += dt * (a.wirbel > 0 ? 14 : 6); x.fledermaeuse.scale.setScalar(a.wirbel > 0 ? 2.2 : 1); } }
-    if (x.spitze) x.spitze.scale.setScalar(a.heilZiel || a.bestaeubung > 0 ? 1.4 + Math.sin(spiel.zeit * 20) * 0.2 : 1);
+    if (x.spitze) x.spitze.scale.setScalar(a.heilZiel || a.bestaeubung > 0 || (a.held === 'eiko' && a.ein && a.ein.feuer) ? 1.4 + Math.sin(spiel.zeit * 20) * 0.2 : 1);
+    if (x.minigun) { const pz = a.panzer > 0; x.minigun.visible = pz; x.gewehr.visible = !pz; if (pz && a.ein && a.ein.feuer) x.laeufe.rotation.z += dt * 30; }
+    if (x.mechTeile) for (const t of x.mechTeile) t.visible = !!a.mech;
+    if (x.roller) { x.roller.visible = a.roller > 0; if (a.roller > 0) { m.beinL.rotation.x = 0.1; m.beinR.rotation.x = -0.15; m.knieL.rotation.x = m.knieR.rotation.x = -0.2; } }
+    if (x.muschel) x.muschel.visible = a.muscheln > 0;
+    if (x.spinnenbeine) x.spinnenbeine.forEach((b, i) => { if (b.userData.r0 === undefined) b.userData.r0 = b.rotation.x; b.rotation.x = b.userData.r0 + Math.sin(spiel.zeit * (a.hakenT > 0 ? 18 : 2) + i * 1.3) * 0.15; });
+
     // Zustände sichtbar machen (nur hier am Bildschirm, wird nicht verschickt)
     const fx1 = (farbe, p) => { if (Math.random() < dt * 5) { fxStumm++; funke(p, farbe, 1); fxStumm--; } };
     if (a.gehackt > 0) fx1(0xc86bff, kopfMitte(a).add(new THREE.Vector3(0, 0.4, 0)));
@@ -3439,6 +3625,9 @@ function modelleUpdate(dt) {
     if (a.kraftT > 0) fx1(0xff9a3a, brust(a));
     if (a.heilVerbot > 0) fx1(0x4a6a2a, kopfMitte(a));
     if (a.wut > 0) fx1(0xff5a3a, brust(a));
+    if (a.brennt > 0) fx1(0xff7a1a, brust(a));
+    if (a.gefesselt > 0) fx1(0x3a9a4a, a.pos.clone().setY(a.pos.y + 0.5));
+    if (a.netzblick > 0 && a.team === ich.team) fx1(0xc9a6ff, kopfMitte(a));
     if (x.ring) {
       x.ring.visible = a.team === ich.team || a.pos.distanceTo(ich.pos) < 25;
       x.ring.material.color.setHex(a.lied === 'heil' ? 0x7ed957 : 0xffd23f);
@@ -3471,7 +3660,7 @@ function kameraUpdate(dt) {
     kamera.lookAt(ich.pos);
   }
   if (wackeln > 0) { wackeln -= dt; kamera.position.x += rnd(-0.1, 0.1) * wackeln * 4; kamera.position.y += rnd(-0.1, 0.1) * wackeln * 4; }
-  const zielFov = ich.zoom ? 28 : 78;
+  const zielFov = ich.zoom ? (ich.held === 'lola' ? 50 : ich.held === 'spinella' ? 30 : 28) : 78;
   if (Math.abs(kamera.fov - zielFov) > 0.1) { kamera.fov += (zielFov - kamera.fov) * Math.min(1, dt * 14); kamera.updateProjectionMatrix(); }
   kamera.updateMatrixWorld();
   if (vm) {
@@ -3497,6 +3686,9 @@ function kameraUpdate(dt) {
     if (vm.extra.schwert) { vm.extra.schwert.visible = ich.klingen > 0; vm.extra.stern.visible = ich.klingen <= 0; }
     if (vm.extra.spitze) vm.extra.spitze.scale.setScalar(ich.ein.feuer || (ich.held === 'fee' && (ich.ein.rmb || ich.bestaeubung > 0)) ? 1.5 + Math.sin(spiel.zeit * 40) * 0.4 : 1);
     if (ich.held === 'fina') w.position.z += ich.spannung * 0.2;
+    if (vm.extra.minigun) { vm.extra.minigun.visible = ich.panzer > 0; vm.extra.gewehr.visible = ich.panzer <= 0; if (ich.panzer > 0 && ich.ein.feuer) vm.extra.laeufe.rotation.z += dt * 30; }
+    if (vm.extra.muschel) vm.extra.muschel.visible = ich.muscheln > 0;
+    if (ich.held === 'eiko' && vm.extra.spitze) vm.extra.spitze.scale.setScalar(ich.ein.feuer ? 1.3 + Math.sin(spiel.zeit * 30) * 0.2 : 1);
   }
 }
 
@@ -3731,11 +3923,12 @@ const VORSILBE = 'heldensturm-raum-';   // damit sich die Codes nicht mit andere
 const MAX_SPIELER = 10, SNAP_RATE = 15, EINGABE_RATE = 40;
 const SPIEL_VERSION = new URL(import.meta.url).searchParams.get('v') || '?';
 // Diese Werte jedes Helden werden an die Gäste geschickt
-const NF_ZAHL = ['yaw', 'pitch', 'hp', 'extra', 'gross', 'munition', 'energie', 'flug', 'spannung'];
+const NF_ZAHL = ['yaw', 'pitch', 'hp', 'extra', 'gross', 'munition', 'energie', 'flug', 'spannung', 'ladung', 'feld', 'quelle', 'muscheln', 'mech'];
 const NF_UHR = ['riese', 'rollen', 'klingen', 'block', 'schwingT', 'betaeubt', 'unsichtbar', 'eisblock', 'rutschen', 'schneesturm', 'verstaerker',
   'steinhaut', 'rueckstoss', 'sprintT', 'ansturm', 'gefangen', 'gleiten', 'verlangsamt', 'tempoT', 'tempoMult', 'ladeT',
   'schnaufen', 'walze', 'blubbern', 'lichtstrahl',
-  'wut', 'schwarm', 'flatterform', 'wirbel', 'gehackt', 'kraftT', 'bestaeubung', 'schlafT', 'heilVerbot', 'power', 'tonne', 'hackT'];
+  'wut', 'schwarm', 'flatterform', 'wirbel', 'gehackt', 'kraftT', 'bestaeubung', 'schlafT', 'heilVerbot', 'power', 'tonne', 'hackT',
+  'netzblick', 'panzer', 'boostT', 'hakenT', 'feldAnT', 'brennt', 'roller', 'gefesselt', 'otterT'];
 const rd4 = v => Math.round(v * 10000) / 10000;
 const V3 = a => new THREE.Vector3(a[0], a[1], a[2]);
 const heldNr = id => spiel.helden.find(h => h.id === id) || null;
@@ -3958,7 +4151,7 @@ function hostSenden(dt) {
     t: 's', h: spiel.helden.map(heldZeile), e: netz.evt,
     p: [P.besitzer || '', rd(P.einnahme.blau), rd(P.einnahme.rot), rd(P.prozent.blau), rd(P.prozent.rot), rd(P.offenT), P.umkaempft ? 1 : 0],
     pf: spiel.projektile.filter(p => p.art === 'haft' && (p.klebt || p.liegt)).map(p => [p.id, ...v3(p.pos)]),
-    pv: spiel.projektile.filter(p => p.art === 'qualle' || p.art === 'tonne').map(p => [p.id, ...v3(p.pos), ...v3(p.vel)]),
+    pv: spiel.projektile.filter(p => ['qualle', 'tonne', 'muschel', 'blatt', 'mech'].includes(p.art)).map(p => [p.id, ...v3(p.pos), ...v3(p.vel)]),
     tu: spiel.zonen.filter(z => z.art === 'turm').map(z => [z.id, rd(z.kopf.rotation.y)]),
     mo: modusPaket(),
   };
