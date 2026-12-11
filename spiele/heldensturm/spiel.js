@@ -1281,6 +1281,167 @@ function handeln(a, dt) {
     }
   }
 }
+// =====================================================================
+//  🆕 HELFER FÜR DIE 9 NEUEN HELDEN (v7)
+// =====================================================================
+// Fliegen & Schweben (wird auch beim Gast für die eigene Vorhersage benutzt) – true = keine normale Schwerkraft
+function flugPhysik(a, e, dt) {
+  if (a.schwarm > 0) { a.vel.set(0, 0, 0); return true; }
+  if (a.bestaeubung > 0) {   // 🌸 freies Fliegen: Leertaste = hoch, nach oben/unten schauen + W = steigen/sinken
+    const v = flachVor(a), vor = e.vx * v.x + e.vz * v.z;
+    const ziel = (e.springen ? 6 : 0) + vor * Math.sin(a.pitch) * 9;
+    a.vel.y += (ziel - a.vel.y) * Math.min(1, dt * 4);
+    return true;
+  }
+  if (a.held === 'bella') {
+    if (e.rmb && a.flug > 0 && a.gehackt <= 0 && a.betaeubt <= 0) { a.flug = Math.max(0, a.flug - 30 * dt); a.vel.y += (4 - a.vel.y) * Math.min(1, dt * 5); a.amBoden = false; return true; }
+    a.flug = Math.min(100, a.flug + (a.amBoden ? 35 : 12) * dt);
+  }
+  return false;
+}
+// 🐻 Strompfoten: Blitze springen auf bis zu 3 Gegner vor Bodo
+function bodoStrom(a, dir) {
+  const o = auge(a), von = a === ich ? waffenSpitze() : o.clone().add(new THREE.Vector3(0, -0.3, 0));
+  const kandidaten = feinde(a).map(h => ({ h, l: brust(h).distanceTo(o) })).filter(x => x.l < 9.5).sort((x, y) => x.l - y.l);
+  let n = 0;
+  for (const { h, l } of kandidaten) {
+    if (n >= 3) break;
+    const v = brust(h).sub(o);
+    if (v.dot(dir) / l < 0.6 || !sicht(o, brust(h)) || (h.unsichtbar > 0 && l > 3)) continue;
+    schaden(h, a.def.schaden, a); n++;
+    const mitte = von.clone().lerp(brust(h), 0.5).add(new THREE.Vector3(rnd(-0.4, 0.4), rnd(-0.4, 0.4), rnd(-0.4, 0.4)));
+    linie(von, mitte, 0x9ff4ff, 0.07, a); linie(mitte, brust(h), 0x46e6ff, 0.07);
+  }
+  if (!n) { const t = strahl(o, dir, 4, a.team); if (t.art === 'turm') turmTreffer(t.zone, a.def.schaden, a); else if (t.art === 'kuppel') kuppelTreffer(t.zone, a.def.schaden, a); linie(von, t.punkt, 0x46e6ff, 0.05, a); }
+}
+// 🔵 Bodos Kuppel bekommt Schaden
+function kuppelTreffer(z, s, q) {
+  if (z.weg || z.t >= z.life) return;
+  z.hp -= s; if (q) q.ult = Math.min(q.def.ultKosten, q.ult + s * 0.5);
+  pers(q, 'treffer', false);
+  if (z.hp <= 0) { z.t = z.life; funke(z.pos.clone().setY(z.pos.y + 2), TEAMFARBE[z.team], 20); SFX.bumm(lautVon(z.pos)); }
+}
+// 🦊 Bogen: Maus halten = spannen, loslassen = schießen
+function finaBogen(a, e, dir, fehler, darf, dt) {
+  const d = a.def;
+  if (e.feuer && darf && a.ladeT <= 0 && a.munition > 0 && a.feuerT <= 0) { a.spannung = Math.min(0.75, a.spannung + dt); return; }
+  if (a.spannung > 0) {
+    const k = clamp(a.spannung / 0.75, 0.15, 1); a.spannung = 0;
+    if (!darf || a.munition <= 0) return;
+    a.munition--; a.feuerT = d.feuerrate; a.unsichtbar = 0; a.rueckstoss = 1;
+    const dd = streue(dir, fehler * 0.6);
+    const pr = neuesProjektil(a, 'pfeil', auge(a).addScaledVector(dd, 0.5), dd.multiplyScalar(40 + 45 * k), 9 - 5 * k, 0.08);
+    pr.dmg = 30 + 80 * k;
+    SFX.fina(lautVon(a.pos));
+  }
+  if (a.munition <= 0 && a.ladeT <= 0) { a.ladeT = d.nachladen; pers(a, 'laden'); }
+}
+// 🦋 Fee: links Heilstaub, rechts Kraftstaub (Freund macht mehr Schaden)
+function feeStrahl(a, e, dir, dt) {
+  const modus = a.bestaeubung > 0 ? null : e.feuer ? 'heil' : e.rmb ? 'kraft' : null;
+  if (!modus) { a.heilZiel = null; return; }
+  a.lied = modus === 'heil' ? 'heil' : 'tempo';   // Farbe des Strahls (wird online mitgeschickt)
+  if (!a.istSpieler && a.bot.feeZiel) a.heilZiel = a.bot.feeZiel;
+  let z = a.heilZiel;
+  if (z && (!z.lebt || z.team !== a.team || z.pos.distanceTo(a.pos) > 20 || !sicht(auge(a), brust(z)))) z = a.heilZiel = null;
+  if (!z) z = a.heilZiel = zielFreund(a, dir, 16);
+  if (!z) return;
+  if (modus === 'heil') { heilen(z, 55 * dt, a); if (Math.random() < dt * 2) pers(z, 'heil'); }
+  else { z.kraftT = 0.3; a.ult = Math.min(a.def.ultKosten, a.ult + 14 * dt); }
+  if (Math.random() < dt * 5) SFX.fee(lautVon(a.pos));
+}
+// 🐙 Okti: rechte Maustaste halten = Gegner hacken
+function oktiHacken(a, e, dir, dt) {
+  let z = null;
+  if (e.rmb && a.cd.rmb <= 0) {
+    const o = auge(a);
+    z = a.hackZiel;
+    if (z && (!z.lebt || z.pos.distanceTo(a.pos) > 16 || !sicht(o, brust(z)))) z = null;
+    if (!z) {
+      let bester = 0.3;
+      for (const h of feinde(a)) {
+        const v = brust(h).sub(o), l = v.length(); if (l > 15) continue;
+        const w = Math.acos(clamp(v.dot(dir) / l, -1, 1));
+        if (w < bester && sicht(o, brust(h))) { bester = w; z = h; }
+      }
+    }
+  }
+  if (z && z !== a.hackZiel) a.hackT = 0;
+  a.hackZiel = z;
+  if (!z) { a.hackT = 0; a.heilZiel = null; return; }
+  a.hackT += dt; a.heilZiel = z;
+  if (a.hackT >= 0.8) {
+    z.gehackt = 4; z.unsichtbar = 0; if (z.schild) z.schild.aktiv = false;
+    a.cd.rmb = a.def.rmb.cd; a.hackT = 0; a.hackZiel = null; a.heilZiel = null; a.unsichtbar = 0;
+    funke(kopfMitte(z), 0xc86bff, 14); SFX.hack(lautVon(z.pos));
+    pers(z, 'meldung', '💻 DU WURDEST GEHACKT!', '#c86bff'); pers(a, 'meldung', '💻 ' + z.name + ' gehackt!', '#c86bff');
+  }
+}
+// 🧨 Willis Knallmine zünden (schubst alle weg – auch Willi selbst!)
+function kmineZuenden(a) {
+  const z = a.kmine; a.kmine = null; z.t = z.life;
+  const p = z.pos.clone().setY(z.pos.y + 0.4);
+  explosion(p, 3.5, 90, 30, a, 0xff5a3a);
+  for (const h of spiel.helden) if (h.lebt && (h === a || h.team !== a.team) && brust(h).distanceTo(p) < 4.5) wegstossen(h, p, h === a ? 11 : 14, h === a ? 13 : 8);
+}
+// ✨ Fee weckt einen besiegten Freund wieder auf
+function wiederbeleben(z, q) {
+  z.lebt = true; z.hp = z.def.hp * 0.6; z.respawnT = 0; z.todesT = 0; z.vel.set(0, 0, 0);
+  z.betaeubt = z.gefangen = z.unsichtbar = z.verlangsamt = z.block = 0; z.unsterblich = 1.5;
+  z.munition = z.def.munition; z.ladeT = 0; z.statistik.tode = Math.max(0, z.statistik.tode - 1);
+  if (z.schild) { z.schild.hp = z.schild.max; z.schild.brechT = 0; }
+  funke(brust(z), 0xffe066, 20); ringEffekt(z.pos.clone().setY(z.pos.y + 0.1), 3, 0xff9ad8); effektKugel(brust(z), 1.5, 0xffe066, 0.5);
+  SFX.zauber(lautVon(z.pos));
+  pers(z, 'belebt'); pers(q, 'meldung', '✨ ' + z.name + ' ist wieder da!', '#ffe066');
+}
+// 🗑️ Die rasende Mülltonne fährt dahin, wo Willi lenkt – Linksklick lässt sie explodieren
+function tonneFahrt(p, dt) {
+  const q = p.q, e = q.ein;
+  const weg = () => { explosion(p.pos.clone(), 6, 260, 80, q, 0xff8a1a); ringEffekt(p.pos.clone().setY(p.pos.y - 0.4), 7, 0xff8a1a); p.weg = true; q.tonne = 0; q.tonneP = null; for (const h of spiel.helden) if (h.istSpieler && h.pos.distanceTo(p.pos) < 20) pers(h, 'wackeln', 0.5); };
+  if (!q.lebt || q.tonne <= 0 || p.t > 9 || (e.feuer && p.t > 0.4)) { weg(); return; }
+  const T = 17, k = Math.min(1, dt * 3);
+  p.vel.x += (e.vx * T - p.vel.x) * k; p.vel.z += (e.vz * T - p.vel.z) * k;
+  p.vel.y -= SCHWERKRAFT * dt;
+  const unten = p.pos.y - p.r;
+  for (const ax of ['x', 'z']) {
+    const n = p.pos.clone(); n[ax] += p.vel[ax] * dt;
+    if (frei(n.x, n.z, unten, p.r)) p.pos[ax] = n[ax];
+    else if (frei(n.x, n.z, unten + 1.6, p.r) && p.vel.y <= 0.5) { p.vel.y = 8; }   // kleine Mauern hochhüpfen
+    else p.vel[ax] *= -0.3;
+  }
+  p.pos.y += p.vel.y * dt;
+  const b = bodenUnterPunkt(new THREE.Vector3(p.pos.x, p.pos.y - p.r, p.pos.z));
+  if (p.pos.y - p.r <= b) { p.pos.y = b + p.r; p.vel.y = Math.max(0, p.vel.y); }
+  if (p.pos.y > 28) { p.pos.y = 28; p.vel.y = Math.min(0, p.vel.y); }
+  p.tick = (p.tick || 0) - dt;
+  if (p.tick <= 0) { p.tick = 0.12; fxStumm++; funke(p.pos.clone().setY(p.pos.y - 0.3), 0xffb040, 2); fxStumm--; }
+  p.mesh.position.copy(p.pos); projektilDrehen(p, dt);
+}
+// 👻 Geisterfüchse rennen durch Wände und treffen jeden Gegner einmal
+function geistFlug(p, dt) {
+  if (p.t > 3.5) { p.weg = true; funke(p.pos.clone(), 0x9fe8ff, 12); return; }
+  p.pos.addScaledVector(p.vel, dt);
+  for (const h of feinde(p.q)) {
+    if (p.getroffen.has(h)) continue;
+    if (Math.hypot(h.pos.x - p.pos.x, h.pos.z - p.pos.z) < 2.6 + h.def.radius && Math.abs(brust(h).y - p.pos.y) < 3) { p.getroffen.add(h); schaden(h, 150, p.q); funke(brust(h), 0x9fe8ff, 12); }
+  }
+  p.mesh.position.copy(p.pos); projektilDrehen(p, dt);
+}
+// 🌿 Eukalyptus-Granate: Freunde heilen (und mehr Heilung), Gegner treffen (und keine Heilung mehr)
+function eukaExplosion(pos, q) {
+  effektKugel(pos, 4, 0x7ed957, 0.4); ringEffekt(pos.clone().setY(pos.y + 0.1), 4, 0x7ed957); SFX.blub(lautVon(pos));
+  for (const h of spiel.helden) {
+    if (!h.lebt || brust(h).distanceTo(pos) > 4 + h.def.radius || !sicht(pos.clone().setY(pos.y + 0.3), brust(h))) continue;
+    if (h.team === q.team) { heilen(h, 90, q); h.heilPlus = 4; funke(brust(h), 0x7ed957, 6); }
+    else { schaden(h, 50, q); h.heilVerbot = 4; funke(brust(h), 0x4a6a2a, 6); pers(h, 'meldung', '🚫 Keine Heilung!', '#9be36b'); }
+  }
+}
+// Sieht mein Team diesen Gegner durch einen Späh-Pfeil?
+function entdeckt(h) {
+  if (!ich || h.team === ich.team || !h.lebt) return false;
+  for (const z of spiel.zonen) if (z.art === 'spaeh' && z.team === ich.team && z.t < z.life && z.pos.distanceTo(h.pos) < z.r) return true;
+  return false;
+}
 // 🪼 Lumi: links Heilnebel (kostet Energie), rechts Nesselstrahl (saugt Gegnern Leben aus, gibt Energie)
 function lumiHaende(a, e, dir, dt) {
   const d = a.def, o = auge(a);
@@ -1402,10 +1563,12 @@ function neuesProjektil(q, art, pos, vel, g, r) {
   fx('pn', id, art, v3(pos), v3(vel), g, r);
   const mesh = projektilMesh(art, r);
   mesh.position.copy(pos); scene.add(mesh);
-  spiel.projektile.push({ id, q, art, pos: pos.clone(), vel, g, r, t: 0, mesh, klebt: null, klebOff: null, liegt: false });
+  const p = { id, q, art, pos: pos.clone(), vel, g, r, t: 0, mesh, klebt: null, klebOff: null, liegt: false };
+  spiel.projektile.push(p);
+  return p;
 }
 function projektilMesh(art, r) {
-  const farben = { dorn: 0x7ed957, blitzkugel: 0xffe066, haft: 0xff8c2a, blume: 0xff77b7, blase: 0x9fe8ff, schleim: 0x8fdc3a, note: 0xc77bff, stern: 0xd9e2ec, rauch: 0x666677, frosch: 0x6cc24a, stein: 0x8a8478, magie: 0xff6ad5, schneeball: 0xf8f8ff, feuerball: 0xff7a1a, meteor: 0xff5a1a, mine: 0xffb040 };
+  const farben = { energie: 0xff6ad5, kmine: 0xd8343a, stink: 0x8fae3a, euka: 0x7ed957, dorn: 0x7ed957, blitzkugel: 0xffe066, haft: 0xff8c2a, blume: 0xff77b7, blase: 0x9fe8ff, schleim: 0x8fdc3a, note: 0xc77bff, stern: 0xd9e2ec, rauch: 0x666677, frosch: 0x6cc24a, stein: 0x8a8478, magie: 0xff6ad5, schneeball: 0xf8f8ff, feuerball: 0xff7a1a, meteor: 0xff5a1a, mine: 0xffb040 };
   let mesh;
   if (art === 'stern') { mesh = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.03, 0.08), new THREE.MeshBasicMaterial({ color: farben[art] })); const m2 = mesh.clone(); m2.rotation.y = Math.PI / 2; mesh.add(m2); }
   else if (art === 'blase') mesh = new THREE.Mesh(new THREE.SphereGeometry(r, 12, 10), new THREE.MeshBasicMaterial({ color: farben[art], transparent: true, opacity: 0.6 }));
@@ -1421,6 +1584,47 @@ function projektilMesh(art, r) {
     for (let i = 0; i < 6; i++) { const w = i / 6 * Math.PI * 2; const t = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.01, r * 2.2, 5), new THREE.MeshBasicMaterial({ color: 0xffb8ec })); t.position.set(Math.cos(w) * r * 0.6, -r * 1.1, Math.sin(w) * r * 0.6); mesh.add(t); }
   }
   else if (art === 'schneeball') mesh = new THREE.Mesh(new THREE.SphereGeometry(r, 10, 8), toon(farben[art]));
+  else if (art === 'stachel' || art === 'ministachel') {   // 🐝 Stachel-Rakete (fliegt nach -Z, wird beim Fliegen ausgerichtet)
+    mesh = new THREE.Group();
+    const k = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.6, r * 0.6, r * 3, 10), toon(0xffc61a)); k.rotation.x = Math.PI / 2; mesh.add(k);
+    for (const z of [-0.5, 0.5]) { const st = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.62, r * 0.62, r * 0.5, 10), toon(0x2b2218)); st.rotation.x = Math.PI / 2; st.position.z = z * r; mesh.add(st); }
+    const sp = new THREE.Mesh(new THREE.ConeGeometry(r * 0.6, r * 1.6, 10), toon(0x2b2218)); sp.rotation.x = -Math.PI / 2; sp.position.z = -r * 2.2; mesh.add(sp);
+    const fl = new THREE.Mesh(new THREE.SphereGeometry(r * 0.7, 8, 6), new THREE.MeshBasicMaterial({ color: 0xffa040, transparent: true, opacity: 0.8 })); fl.position.z = r * 1.8; mesh.add(fl);
+  }
+  else if (art === 'dose') { mesh = new THREE.Group(); const k = new THREE.Mesh(new THREE.CylinderGeometry(r, r, r * 2.2, 12), toon(0xb8c0cc)); mesh.add(k); const b = new THREE.Mesh(new THREE.CylinderGeometry(r * 1.02, r * 1.02, r, 12), toon(0xd8343a)); mesh.add(b); const z2 = new THREE.Mesh(new THREE.SphereGeometry(r * 0.3, 6, 4), new THREE.MeshBasicMaterial({ color: 0xffe066 })); z2.position.y = r * 1.3; mesh.add(z2); }
+  else if (art === 'tonne') {
+    mesh = new THREE.Group();
+    const k = new THREE.Mesh(new THREE.CylinderGeometry(r, r * 0.9, r * 2, 16), toon(0x6a7480)); k.rotation.z = Math.PI / 2; mesh.add(k);
+    for (const x of [-0.7, 0, 0.7]) { const ri = new THREE.Mesh(new THREE.TorusGeometry(r * 1.0, 0.05, 6, 20), toon(0x4a525c)); ri.rotation.y = Math.PI / 2; ri.position.x = x * r; mesh.add(ri); }
+    const de = new THREE.Mesh(new THREE.CylinderGeometry(r * 1.05, r * 1.05, 0.1, 16), toon(0x8a949e)); de.rotation.z = Math.PI / 2; de.position.x = r * 1.05; mesh.add(de);
+    const li = new THREE.Mesh(new THREE.SphereGeometry(0.12, 8, 6), new THREE.MeshBasicMaterial({ color: 0xff2a2a })); li.position.set(0, r + 0.05, 0); mesh.add(li); mesh.userData.licht = li;
+    const lunte = new THREE.Mesh(new THREE.SphereGeometry(0.1, 6, 4), new THREE.MeshBasicMaterial({ color: 0xffe066 })); lunte.position.set(r * 1.2, 0.2, 0); mesh.add(lunte);
+  }
+  else if (art === 'pfeil' || art === 'spaeh' || art === 'eukapfeil' || art === 'schlaf') {
+    mesh = new THREE.Group();
+    const farbe = { pfeil: 0x8a5a32, spaeh: 0x46e6ff, eukapfeil: 0x7ed957, schlaf: 0x9fb8ff }[art];
+    const st = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.9, 6), toon(art === 'pfeil' ? 0x8a5a32 : 0xdddddd)); st.rotation.x = Math.PI / 2; mesh.add(st);
+    const sp = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.18, 6), new THREE.MeshBasicMaterial({ color: art === 'pfeil' ? 0xd9e2ec : farbe })); sp.rotation.x = -Math.PI / 2; sp.position.z = -0.5; mesh.add(sp);
+    const fe = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.02, 0.16), toon(art === 'pfeil' ? 0xff8a2a : farbe)); fe.position.z = 0.4; mesh.add(fe);
+    if (art !== 'pfeil') { const gl = new THREE.Mesh(new THREE.SphereGeometry(0.14, 8, 6), new THREE.MeshBasicMaterial({ color: farbe, transparent: true, opacity: 0.35 })); gl.position.z = -0.45; mesh.add(gl); }
+  }
+  else if (art === 'geistfuchs') {
+    mesh = new THREE.Group();
+    const mat = new THREE.MeshBasicMaterial({ color: 0x9fe8ff, transparent: true, opacity: 0.7, depthWrite: false });
+    for (const x of [-1.1, 1.1]) {
+      const f = new THREE.Group(); f.position.x = x; mesh.add(f);
+      const k = new THREE.Mesh(new THREE.SphereGeometry(0.7, 14, 10), mat); k.scale.set(0.8, 0.7, 1.6); f.add(k);
+      const kopf = new THREE.Mesh(new THREE.SphereGeometry(0.45, 12, 10), mat); kopf.position.set(0, 0.4, -1.1); f.add(kopf);
+      const sn = new THREE.Mesh(new THREE.ConeGeometry(0.2, 0.5, 8), mat); sn.rotation.x = -Math.PI / 2; sn.position.set(0, 0.32, -1.6); f.add(sn);
+      for (const ox of [-0.2, 0.2]) { const o = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.4, 6), mat); o.position.set(ox, 0.85, -1.05); f.add(o); }
+      const sw = new THREE.Mesh(new THREE.ConeGeometry(0.35, 1.6, 8), mat); sw.rotation.x = Math.PI / 2 - 0.3; sw.position.set(0, 0.3, 1.5); f.add(sw);
+    }
+    const glanz = new THREE.Mesh(new THREE.SphereGeometry(2.4, 14, 10), new THREE.MeshBasicMaterial({ color: 0x46c8ff, transparent: true, opacity: 0.12, depthWrite: false })); mesh.add(glanz);
+  }
+  else if (art === 'strudelkugel') {
+    mesh = new THREE.Mesh(new THREE.SphereGeometry(r, 16, 12), new THREE.MeshBasicMaterial({ color: 0xff6ad5 }));
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(r * 1.6, 0.06, 6, 24), new THREE.MeshBasicMaterial({ color: 0xffffff })); mesh.add(ring);
+  }
   else if (art === 'feuerball' || art === 'meteor') {
     mesh = new THREE.Mesh(new THREE.SphereGeometry(r, 14, 10), new THREE.MeshBasicMaterial({ color: 0xffe07a }));
     const glut = new THREE.Mesh(new THREE.SphereGeometry(r * 1.5, 14, 10), new THREE.MeshBasicMaterial({ color: farben[art], transparent: true, opacity: 0.5, depthWrite: false })); mesh.add(glut);
@@ -1429,6 +1633,12 @@ function projektilMesh(art, r) {
   return mesh;
 }
 function projektilDrehen(p, dt) {
+  if ((p.art === 'stachel' || p.art === 'ministachel' || p.art === 'pfeil' || p.art === 'spaeh' || p.art === 'eukapfeil' || p.art === 'schlaf' || p.art === 'geistfuchs') && p.vel.lengthSq() > 0.01) p.mesh.lookAt(p.mesh.position.clone().sub(p.vel));
+  if ((p.art === 'stachel' || p.art === 'ministachel') && Math.random() < 0.5) { fxStumm++; funke(p.pos.clone(), 0xffa040, 1); fxStumm--; }
+  if (p.art === 'geistfuchs' && Math.random() < 0.6) { fxStumm++; funke(p.pos.clone().add(new THREE.Vector3(rnd(-1.5, 1.5), rnd(-0.5, 0.8), rnd(-0.5, 0.5))), 0x9fe8ff, 1); fxStumm--; }
+  if (p.art === 'dose') { p.mesh.rotation.x += dt * 9; p.mesh.rotation.z += dt * 4; }
+  if (p.art === 'tonne') { const v = Math.hypot(p.vel.x, p.vel.z); if (v > 0.2) p.mesh.rotation.y = Math.atan2(p.vel.x, p.vel.z) + Math.PI / 2; p.mesh.children[0].rotation.x += v * dt / 0.6; if (p.mesh.userData.licht) p.mesh.userData.licht.visible = Math.sin(p.t * 14) > 0; }
+  if (p.art === 'strudelkugel') p.mesh.rotation.y += dt * 8;
   if (p.art === 'stern') p.mesh.rotation.y += dt * 25;
   if (p.art === 'frosch') p.mesh.rotation.x += dt * 5;
   if (p.art === 'stein') { p.mesh.rotation.x += dt * 8; p.mesh.rotation.z += dt * 5; }
@@ -1470,6 +1680,9 @@ function projektileUpdate(dt) {
   for (const p of spiel.projektile) {
     p.t += dt;
     if (p.art === 'qualle') { quallenFlug(p, dt); continue; }
+    if (p.art === 'tonne') { tonneFahrt(p, dt); continue; }
+    if (p.art === 'geistfuchs') { geistFlug(p, dt); continue; }
+    if (p.art === 'dose' && p.t > 1.6) { explosion(p.pos.clone(), 2.6, 85, 30, p.q, 0xffa040); p.weg = true; continue; }
     if (p.art === 'haft') {
       if (p.klebt) { p.pos.copy(p.klebt.pos).add(p.klebOff); if (!p.klebt.lebt) p.klebt = null; }
       if (p.t > 1.4) { explosion(p.pos.clone(), 3.2, 115, 40, p.q, 0xff8c2a); p.weg = true; }
@@ -1479,9 +1692,56 @@ function projektileUpdate(dt) {
     p.vel.y -= p.g * dt;
     const schritt = p.vel.length() * dt, d = p.vel.clone().normalize();
     const t = strahl(p.pos, d, schritt + p.r, p.q.team);
+    // 🐨 Heilpfeil trifft auch Freunde
+    if (p.art === 'eukapfeil') {
+      let fr = null, fd = t.art ? t.dist : schritt + p.r;
+      for (const h of freunde(p.q)) { if (h === p.q) continue; const tz = strahlZylinder(p.pos, d, h); if (tz !== null && tz < fd) { fd = tz; fr = h; } }
+      if (fr) { heilen(fr, 70, p.q); funke(brust(fr), 0x7ed957, 8); pers(fr, 'heil'); p.weg = true; p.mesh.position.copy(p.pos); continue; }
+    }
     if (t.art) {
       const q = p.q;
-      if (p.art === 'dorn' || p.art === 'note' || p.art === 'stern' || p.art === 'magie' || p.art === 'schneeball') {
+      if (t.art === 'kuppel' && p.art !== 'dose') { kuppelTreffer(t.zone, p.art === 'stachel' ? 90 : p.art === 'pfeil' ? p.dmg || 60 : 25, q); funke(t.punkt, TEAMFARBE[t.zone.team], 6); p.weg = true; }
+      else if (p.art === 'stachel' || p.art === 'ministachel') {
+        const gross = p.art === 'stachel';
+        if (t.art === 'held') schaden(t.held, gross ? 30 : 8, q);
+        if (t.art === 'schild') schildTreffer(t.held, gross ? 100 : 30, q);
+        else explosion(t.punkt.clone().addScaledVector(d, -0.2), gross ? 2.6 : 2, gross ? 85 : 32, gross ? 30 : 10, q, 0xffc61a);
+        p.weg = true;
+      } else if (p.art === 'dose') {
+        if (t.art === 'held' || t.art === 'schild' || t.art === 'turm' || t.art === 'kuppel') { explosion(t.punkt.clone().addScaledVector(d, -0.2), 2.6, 85, 30, q, 0xffa040); p.weg = true; }
+        else {   // 🥫 hüpft vom Boden und von Wänden ab
+          p.pos.copy(t.punkt).addScaledVector(d, -0.05);
+          if (t.punkt.y <= bodenUnterPunkt(t.punkt) + 0.2 && p.vel.y < 0) { p.vel.y = -p.vel.y * 0.55; p.vel.x *= 0.75; p.vel.z *= 0.75; }
+          else if (!frei(p.pos.x + Math.sign(p.vel.x) * 0.3, p.pos.z, p.pos.y, 0.05)) p.vel.x *= -0.6; else p.vel.z *= -0.6;
+          SFX.boing(lautVon(p.pos) * 0.5);
+        }
+      } else if (p.art === 'pfeil') {
+        const s = p.dmg || 60;
+        if (t.art === 'held') schaden(t.held, s * (t.kopf ? q.def.kopfMal : 1), q, t.kopf);
+        else if (t.art === 'schild') schildTreffer(t.held, s, q);
+        else if (t.art === 'turm') turmTreffer(t.zone, s, q);
+        funke(t.punkt, 0xffcf9a, 4); p.weg = true;
+      } else if (p.art === 'eukapfeil') {
+        if (t.art === 'held') schaden(t.held, q.def.schaden, q, t.kopf);
+        else if (t.art === 'schild') schildTreffer(t.held, q.def.schaden, q);
+        else if (t.art === 'turm') turmTreffer(t.zone, q.def.schaden, q);
+        funke(t.punkt, 0x7ed957, 4); p.weg = true;
+      } else if (p.art === 'schlaf') {
+        if (t.art === 'held') { const z = t.held; schaden(z, 5, q); if (z.lebt && z.eisblock <= 0) { z.betaeubt = Math.max(z.betaeubt, 3.5); z.schlafT = 3.5; pers(z, 'meldung', '💤 Du bist eingeschlafen …', '#9fb8ff'); SFX.schlaf(lautVon(z.pos)); } }
+        funke(t.punkt, 0x9fb8ff, 6); p.weg = true;
+      } else if (p.art === 'spaeh') {
+        neueZone('spaeh', t.punkt.clone().addScaledVector(d, -0.3), q); p.weg = true;
+      } else if (p.art === 'energie') {
+        if (t.art === 'schild') schildTreffer(t.held, 60, q); else explosion(t.punkt.clone().addScaledVector(d, -0.2), 3, 55, 20, q, 0xff6ad5);
+        p.weg = true;
+      } else if (p.art === 'euka') { eukaExplosion(t.punkt.clone().addScaledVector(d, -0.2), q); p.weg = true; }
+      else if (p.art === 'strudelkugel') { const pos = t.punkt.clone(); pos.y = bodenUnterPunkt(pos); neueZone('strudel', pos, q); SFX.zauber(lautVon(pos)); p.weg = true; }
+      else if (p.art === 'kmine') {
+        const pos = t.punkt.clone().addScaledVector(d, -0.15); if (t.art !== 'wand' || pos.y < bodenUnterPunkt(pos) + 0.4) pos.y = bodenUnterPunkt(pos);
+        if (q.kmine) q.kmine.t = q.kmine.life;
+        q.kmine = neueZone('kmine', pos, q); p.weg = true;
+      }
+      else if (p.art === 'dorn' || p.art === 'note' || p.art === 'stern' || p.art === 'magie' || p.art === 'schneeball') {
         const s = q.def.schaden;
         if (t.art === 'held') schaden(t.held, s * (t.kopf ? q.def.kopfMal : 1), q, t.kopf);
         else if (t.art === 'schild') schildTreffer(t.held, s, q);
@@ -1515,7 +1775,7 @@ function projektileUpdate(dt) {
         if (t.art === 'held') { p.klebt = t.held; p.klebOff = p.pos.clone().sub(t.held.pos); } else p.liegt = true;
       } else {
         const pos = t.punkt.clone(); pos.y = bodenUnterPunkt(pos);
-        neueZone({ blume: 'heil', schleim: 'schleim', rauch: 'rauch', mine: 'mine' }[p.art], pos, q); p.weg = true;
+        neueZone({ blume: 'heil', schleim: 'schleim', rauch: 'rauch', mine: 'mine', stink: 'stink' }[p.art], pos, q); p.weg = true;
       }
     } else p.pos.addScaledVector(d, schritt);
     p.mesh.position.copy(p.pos);
