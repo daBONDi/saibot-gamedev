@@ -1002,7 +1002,7 @@ function handeln(a, dt) {
     for (const h of freunde(a)) if (h.pos.distanceTo(a.pos) < 30 && (h === a || sicht(auge(a), brust(h)))) heilen(h, (h === a ? 30 : 65) * dt, a);
     if (Math.random() < dt * 8) SFX.fee(lautVon(a.pos));
   }
-  neueHeldenLaufend(a, e, dt, eKante);
+  neueHeldenLaufend(a, e, dt);
   if (a.klingen > 0) a.klingen -= dt;
   if (a.walze > 0) a.walze -= dt;
   if (a.lichtstrahl > 0) a.lichtstrahl -= dt;
@@ -1658,6 +1658,163 @@ function entdeckt(h) {
   for (const z of spiel.zonen) if (z.art === 'spaeh' && z.team === ich.team && z.t < z.life && z.pos.distanceTo(h.pos) < z.r) return true;
   return false;
 }
+// =====================================================================
+//  🆕 HELFER FÜR DIE 7 NEUEN HELDEN (v9)
+// =====================================================================
+function neueHeldenLaufend(a, e, dt) {
+  const d = a.def;
+  if (a.brennt > 0) { schaden(a, 20 * dt, a.brennVon); if (Math.random() < dt * 10) { fxStumm++; funke(brust(a), 0xff7a1a, 1); fxStumm--; } }
+  if (a.held === 'odo') {   // 🦦 Heilquelle: Freunde in der Nähe werden immer geheilt
+    a.quelle = Math.max(0, a.quelle - 4 * dt);
+    const heil = 9 + a.quelle * 0.22;
+    for (const h of freunde(a)) if (h.pos.distanceTo(a.pos) < 9) heilen(h, heil * dt * (h === a ? 0.5 : 1), a);
+    if (a.otterStart) { a.otterT -= dt; if (a.otterT <= 0) { a.otterStart = null; a.cd.shift = d.shift.cd; } }
+  }
+  if (a.held === 'schildi') {   // 🔧 Reparieren
+    if (e.rmb && a.feld > 0 && a.hp < d.hp && a.panzer <= 0) { a.feld = Math.max(0, a.feld - 25 * dt); heilen(a, 70 * dt, a); if (Math.random() < dt * 6) { fxStumm++; funke(brust(a), 0x7aff7a, 1); fxStumm--; } }
+    else if (!e.rmb) a.feld = Math.min(100, a.feld + 10 * dt);
+  }
+  if (a.held === 'hasi') {
+    if (!a.mech) a.ult = Math.min(d.ultKosten, a.ult + 30 * dt);   // ohne Anzug lädt der neue Anzug schneller
+    if (e.rmb && a.mech && a.feld > 0 && a.betaeubt <= 0) {   // 🛡️ Abwehrfeld frisst Geschosse
+      a.feldAnT = 0.15; a.feld = Math.max(0, a.feld - 30 * dt);
+      const o = auge(a), dir = richtung(a.yaw, a.pitch);
+      for (const p of spiel.projektile) {
+        if (p.weg || p.q.team === a.team || ['tonne', 'geistfuchs', 'mech'].includes(p.art)) continue;
+        const v = p.pos.clone().sub(o), l = v.length();
+        if (l < 9 && v.dot(dir) / (l || 1) > 0.45) { p.weg = true; funke(p.pos.clone(), 0xff8ac0, 4); }
+      }
+    } else if (!e.rmb) a.feld = Math.min(100, a.feld + 14 * dt);
+    if (a.moehren > 0) {   // 🥕 Möhrenraketen-Salve
+      a.moehrenT -= dt;
+      if (a.moehrenT <= 0) {
+        a.moehrenT = 0.07; a.moehren--;
+        const dd = streue(richtung(a.yaw, a.pitch), 0.09);
+        neuesProjektil(a, 'moehre', auge(a).add(new THREE.Vector3(0, 0.4, 0)).addScaledVector(dd, 0.8), dd.multiplyScalar(32), 0, 0.12);
+        if (a.moehren % 3 === 0) SFX.rakete(lautVon(a.pos) * 0.5);
+      }
+    }
+  }
+  if (a.held === 'gepa') {
+    if (a.roller > 0) { a.roller -= dt; if (a.roller <= 0) rollerWerfen(a); }
+    if (a.spree > 0 && a.sprintT <= 0) {   // ⚡ Geparden-Sprint: 3 Sprints mit Kugelhagel
+      a.spreeT -= dt;
+      if (a.spreeT <= 0) {
+        a.spree--; a.spreeT = 0.45;
+        const dd = richtung(a.yaw, 0); dd.y = 0; dd.normalize();
+        a.sprintDir = dd; a.sprintT = 0.24; a.sanft = false; a.sprintSchaden = 60; a.sprintGetroffen = new Set();
+        for (const h of feinde(a)) if (h.pos.distanceTo(a.pos) < 9 && sicht(auge(a), brust(h))) { schaden(h, 25, a); linie(brust(a), brust(h), 0xffe066, 0.08, a); }
+        ringEffekt(a.pos.clone().setY(a.pos.y + 1), 4, 0xf2b83a); SFX.gepa(1); SFX.gepa(0.8);
+      }
+    }
+  }
+}
+function rollerWerfen(a) {
+  a.roller = 0; a.cd.e = a.def.e.cd;
+  const v = flachVor(a);
+  neuesProjektil(a, 'roller', auge(a).add(new THREE.Vector3(v.x * 0.8, -0.6, v.z * 0.8)), new THREE.Vector3(v.x * 24, 4, v.z * 24), SCHWERKRAFT, 0.4);
+  SFX.faehig(lautVon(a.pos));
+}
+// 🦦 Muschel-Bumerang werfen (Odo hat 2 Muscheln)
+function odoMuschel(a, e, dir, fehler) {
+  if (!e.feuer || a.feuerT > 0 || a.muscheln <= 0) return;
+  a.muscheln--; a.feuerT = a.def.feuerrate; a.rueckstoss = 1; a.unsichtbar = 0;
+  const dd = streue(dir, fehler), pr = neuesProjektil(a, 'muschel', auge(a).addScaledVector(dd, 0.6), dd.multiplyScalar(26), 0, 0.3);
+  pr.raus = true; pr.getroffen = new Set(); SFX.odo(lautVon(a.pos));
+}
+function muschelFlug(p, dt) {
+  const q = p.q, zurueck = () => { if (q.held === 'odo') q.muscheln = Math.min(2, q.muscheln + 1); };
+  if (!q.lebt || p.t > 4) { p.weg = true; zurueck(); return; }
+  if (p.raus) {
+    const schritt = p.vel.length() * dt, d = p.vel.clone().normalize(), t = strahl(p.pos, d, schritt + p.r, q.team);
+    if ((t.art && t.art !== 'held') || p.t > 0.62) {
+      if (t.art === 'turm') turmTreffer(t.zone, 35, q); else if (t.art === 'schild') schildTreffer(t.held, 35, q); else if (t.art === 'kuppel') kuppelTreffer(t.zone, 35, q);
+      p.raus = false; p.getroffen.clear();
+    } else p.pos.addScaledVector(p.vel, dt);
+  } else {
+    const v = brust(q).sub(p.pos), l = v.length();
+    if (l < 1.2) { p.weg = true; zurueck(); return; }
+    p.vel.copy(v.normalize().multiplyScalar(30)); p.pos.addScaledVector(p.vel, dt);
+  }
+  for (const h of feinde(q)) if (!p.getroffen.has(h) && brust(h).distanceTo(p.pos) < 0.9 + h.def.radius) { p.getroffen.add(h); schaden(h, 35, q); funke(brust(h), 0x46b4ff, 5); }
+  p.mesh.position.copy(p.pos); projektilDrehen(p, dt);
+}
+// 🍃 Heil-Blatt sucht sich seinen Freund
+function blattFlug(p, dt) {
+  if (p.t > 3) { p.weg = true; return; }
+  const z = p.ziel;
+  if (z && z.lebt && z !== p.q) {
+    const v = brust(z).sub(p.pos), l = v.length();
+    if (l < 0.8 + z.def.radius) { heilen(z, 14, p.q); funke(brust(z), 0x9be36b, 3); p.weg = true; return; }
+    p.vel.lerp(v.normalize().multiplyScalar(32), Math.min(1, dt * 6));
+  } else for (const h of freunde(p.q)) if (h !== p.q && brust(h).distanceTo(p.pos) < 0.9 + h.def.radius) { heilen(h, 14, p.q); funke(brust(h), 0x9be36b, 3); p.weg = true; return; }
+  const schritt = p.vel.length() * dt, t = strahl(p.pos, p.vel.clone().normalize(), schritt + p.r, p.q.team);
+  if (t.art && t.art !== 'held' && t.art !== 'schild' && t.art !== 'kuppel') { p.weg = true; funke(t.punkt, 0x9be36b, 2); return; }
+  p.pos.addScaledVector(p.vel, dt);
+  p.mesh.position.copy(p.pos); projektilDrehen(p, dt);
+}
+// 💥 Hasis Anzug läuft los und explodiert
+function mechFlug(p, dt) {
+  p.vel.y -= SCHWERKRAFT * dt;
+  for (const ax of ['x', 'z']) { const n = p.pos.clone(); n[ax] += p.vel[ax] * dt; if (frei(n.x, n.z, p.pos.y - p.r, p.r)) p.pos[ax] = n[ax]; else p.vel[ax] = 0; }
+  p.pos.y += p.vel.y * dt;
+  const b = bodenUnterPunkt(new THREE.Vector3(p.pos.x, p.pos.y - p.r, p.pos.z));
+  if (p.pos.y - p.r <= b) { p.pos.y = b + p.r; p.vel.y = 0; p.vel.x *= 0.97; p.vel.z *= 0.97; }
+  if (Math.random() < dt * 14) { fxStumm++; funke(p.pos.clone().setY(p.pos.y + 0.8), Math.random() < 0.5 ? 0xff2a2a : 0xffe066, 2); fxStumm--; }
+  if (p.t > 3) {
+    const pos = p.pos.clone(); p.weg = true;
+    SFX.bumm(Math.min(1, lautVon(pos) * 2)); effektKugel(pos, 15, 0xff8ac0, 0.6); ringEffekt(pos.clone().setY(pos.y - 0.6), 16, 0xff8ac0);
+    for (const h of feinde(p.q)) { const l = brust(h).distanceTo(pos); if (l < 15 && sicht(pos.clone().setY(pos.y + 0.5), brust(h))) schaden(h, 1000 - 700 * l / 15, p.q); }
+    for (const z of spiel.zonen) if (z.art === 'turm' && z.team !== p.q.team && turmKopf(z).distanceTo(pos) < 15) turmTreffer(z, 800, p.q);
+    for (const h of spiel.helden) if (h.istSpieler && h.pos.distanceTo(pos) < 30) pers(h, 'wackeln', 0.6);
+    return;
+  }
+  p.mesh.position.copy(p.pos); projektilDrehen(p, dt);
+}
+// 🔔 Schutzglöckchen: Freunde kurz unverwundbar, alles Schlimme weg, ein bisschen heilen
+function glockenEffekt(pos, q) {
+  ringEffekt(pos.clone().setY(pos.y + 0.1), 4.5, 0xffd23f); effektKugel(pos, 4.5, 0xffe066, 0.35); SFX.glocke(lautVon(pos));
+  for (const h of freunde(q)) {
+    if (brust(h).distanceTo(pos) > 4.5 + h.def.radius) continue;
+    h.unsterblich = Math.max(h.unsterblich, 0.9);
+    h.betaeubt = h.gefangen = h.gehackt = h.schlafT = h.heilVerbot = h.verlangsamt = h.gefesselt = h.brennt = 0;
+    heilen(h, 80, q); funke(brust(h), 0xffe066, 10);
+  }
+}
+// 🥫/💣 Dose und Hüpfgranate explodieren
+function doseKnall(p, pos) {
+  if (p.art === 'huepf') {
+    explosion(pos, 3.2, 110, 40, p.q, 0x8aff6a);
+    for (const h of feinde(p.q)) if (brust(h).distanceTo(pos) < 3.6) wegstossen(h, pos, 9, 6);
+  } else explosion(pos, 2.6, 85, 30, p.q, 0xffa040);
+  p.weg = true;
+}
+// 🧨 Feuerdynamit (angeschossen = größerer Knall)
+function dynamitKnall(p, pos, gross = false) {
+  const r = gross ? 4.2 : 3;
+  explosion(pos, r, gross ? 90 : 60, 25, p.q, 0xff5a1a); ringEffekt(pos.clone().setY(pos.y + 0.1), r, 0xff7a1a);
+  for (const h of feinde(p.q)) if (brust(h).distanceTo(pos) < r + 0.5) { h.brennt = 4; h.brennVon = p.q; }
+  p.weg = true;
+}
+// nächster verletzter Freund, falls man auf keinen zielt
+function naechsterFreund(a, dir) {
+  let best = null, wert = 1;
+  for (const h of freunde(a)) {
+    if (h === a || h.pos.distanceTo(a.pos) > 25) continue;
+    const r = h.hp / maxHp(h); if (r < wert && sicht(auge(a), brust(h))) { wert = r; best = h; }
+  }
+  return best;
+}
+// Freund in Blickrichtung – auch hinter Wänden
+function zielFreundWand(a, dir, max) {
+  const o = auge(a); let bester = 0.3, z = null;
+  for (const h of freunde(a)) {
+    if (h === a) continue;
+    const v = brust(h).sub(o), l = v.length(); if (l > max) continue;
+    const w = Math.acos(clamp(v.dot(dir) / l, -1, 1)); if (w < bester) { bester = w; z = h; }
+  }
+  return z;
+}
 // 🪼 Lumi: links Heilnebel (kostet Energie), rechts Nesselstrahl (saugt Gegnern Leben aus, gibt Energie)
 function lumiHaende(a, e, dir, dt) {
   const d = a.def, o = auge(a);
@@ -1740,9 +1897,14 @@ function hitscan(a, dir, dmg, reichweite, kopfMal) {
   else if (t.art === 'schild') schildTreffer(t.held, s, a);
   else if (t.art === 'turm') turmTreffer(t.zone, s, a);
   else if (t.art === 'kuppel') kuppelTreffer(t.zone, s, a);
+  if (a.held === 'lola') for (const p of spiel.projektile) {   // 🧨 eigenes Dynamit anschießen = BUMM!
+    if (p.art !== 'dynamit' || p.q !== a || p.weg) continue;
+    const v = p.pos.clone().sub(o), along = v.dot(dir);
+    if (along > 0 && along < t.dist && v.addScaledVector(dir, -along).length() < 0.7) dynamitKnall(p, p.pos.clone(), true);
+  }
   const start = a === ich ? waffenSpitze() : o.clone().addScaledVector(richtung(a.yaw + 0.3, a.pitch - 0.2), 0.5);
-  const farbe = { nox: 0xc9a6ff, bea: 0xffe066, rolli: 0x46e6ff, toni: 0xffb040, walter: 0xf2e2b0, nora: 0xff6ad5, graf: 0xd81a3a, okti: 0xc86bff }[a.held] || 0xffffff;
-  linie(start, t.punkt, farbe, a.held === 'nox' ? 0.3 : a.held === 'rolli' || a.held === 'nora' ? 0.09 : 0.06, a);
+  const farbe = { nox: 0xc9a6ff, bea: 0xffe066, rolli: 0x46e6ff, toni: 0xffb040, walter: 0xf2e2b0, nora: 0xff6ad5, graf: 0xd81a3a, okti: 0xc86bff, spinella: 0xd9a6ff, schildi: 0x9aff7a, hasi: 0xff8ac0, lola: 0xffd9a0, gepa: 0xffe066 }[a.held] || 0xffffff;
+  linie(start, t.punkt, farbe, a.held === 'nox' || (a.held === 'spinella' && dmg > 30) || (a.held === 'lola' && dmg > 30) ? 0.3 : a.held === 'rolli' || a.held === 'nora' ? 0.09 : 0.06, a);
   if (t.art) funke(t.punkt, t.art === 'held' ? 0xff4040 : 0xffffff, 2);
 }
 function schildTreffer(h, s, q) {
@@ -1850,8 +2012,8 @@ function projektilMesh(art, r) {
   return mesh;
 }
 function projektilDrehen(p, dt) {
-  if ((p.art === 'stachel' || p.art === 'ministachel' || p.art === 'pfeil' || p.art === 'spaeh' || p.art === 'eukapfeil' || p.art === 'schlaf' || p.art === 'geistfuchs') && p.vel.lengthSq() > 0.01) p.mesh.lookAt(p.mesh.position.clone().sub(p.vel));
-  if ((p.art === 'stachel' || p.art === 'ministachel') && Math.random() < 0.5) { fxStumm++; funke(p.pos.clone(), 0xffa040, 1); fxStumm--; }
+  if ((p.art === 'stachel' || p.art === 'ministachel' || p.art === 'moehre' || p.art === 'pfeil' || p.art === 'spaeh' || p.art === 'eukapfeil' || p.art === 'schlaf' || p.art === 'geistfuchs') && p.vel.lengthSq() > 0.01) p.mesh.lookAt(p.mesh.position.clone().sub(p.vel));
+  if ((p.art === 'stachel' || p.art === 'ministachel' || p.art === 'moehre') && Math.random() < 0.5) { fxStumm++; funke(p.pos.clone(), 0xffa040, 1); fxStumm--; }
   if (p.art === 'geistfuchs' && Math.random() < 0.6) { fxStumm++; funke(p.pos.clone().add(new THREE.Vector3(rnd(-1.5, 1.5), rnd(-0.5, 0.8), rnd(-0.5, 0.5))), 0x9fe8ff, 1); fxStumm--; }
   if (p.art === 'dose') { p.mesh.rotation.x += dt * 9; p.mesh.rotation.z += dt * 4; }
   if (p.art === 'tonne') { const v = Math.hypot(p.vel.x, p.vel.z); if (v > 0.2) p.mesh.rotation.y = Math.atan2(p.vel.x, p.vel.z) + Math.PI / 2; p.mesh.children[0].rotation.x += v * dt / 0.6; if (p.mesh.userData.licht) p.mesh.userData.licht.visible = Math.sin(p.t * 14) > 0; }
@@ -1896,10 +2058,15 @@ function quallenFlug(p, dt) {
 function projektileUpdate(dt) {
   for (const p of spiel.projektile) {
     p.t += dt;
+    if (p.weg) continue;
     if (p.art === 'qualle') { quallenFlug(p, dt); continue; }
+    if (p.art === 'muschel') { muschelFlug(p, dt); continue; }
+    if (p.art === 'blatt') { blattFlug(p, dt); continue; }
+    if (p.art === 'mech') { mechFlug(p, dt); continue; }
+    if (p.art === 'dynamit' && p.t > 2) { dynamitKnall(p, p.pos.clone()); continue; }
     if (p.art === 'tonne') { tonneFahrt(p, dt); continue; }
     if (p.art === 'geistfuchs') { geistFlug(p, dt); continue; }
-    if (p.art === 'dose' && p.t > 1.6) { explosion(p.pos.clone(), 2.6, 85, 30, p.q, 0xffa040); p.weg = true; continue; }
+    if ((p.art === 'dose' || p.art === 'huepf') && p.t > 1.6) { doseKnall(p, p.pos.clone()); continue; }
     if (p.art === 'haft') {
       if (p.klebt) { p.pos.copy(p.klebt.pos).add(p.klebOff); if (!p.klebt.lebt) p.klebt = null; }
       if (p.t > 1.4) { explosion(p.pos.clone(), 3.2, 115, 40, p.q, 0xff8c2a); p.weg = true; }
@@ -1910,6 +2077,10 @@ function projektileUpdate(dt) {
     const schritt = p.vel.length() * dt, d = p.vel.clone().normalize();
     const t = strahl(p.pos, d, schritt + p.r, p.q.team);
     // 🐨 Heilpfeil trifft auch Freunde
+    if (p.art === 'gloeckchen') {
+      for (const h of freunde(p.q)) if (h !== p.q && strahlZylinder(p.pos, d, h) !== null && strahlZylinder(p.pos, d, h) < schritt + p.r) { glockenEffekt(brust(h), p.q); p.weg = true; break; }
+      if (p.weg) { p.mesh.position.copy(p.pos); continue; }
+    }
     if (p.art === 'eukapfeil') {
       let fr = null, fd = t.art ? t.dist : schritt + p.r;
       for (const h of freunde(p.q)) { if (h === p.q) continue; const tz = strahlZylinder(p.pos, d, h); if (tz !== null && tz < fd) { fd = tz; fr = h; } }
@@ -1917,24 +2088,31 @@ function projektileUpdate(dt) {
     }
     if (t.art) {
       const q = p.q;
-      if (t.art === 'kuppel' && p.art !== 'dose') { kuppelTreffer(t.zone, p.art === 'stachel' ? 90 : p.art === 'pfeil' ? p.dmg || 60 : 25, q); funke(t.punkt, TEAMFARBE[t.zone.team], 6); p.weg = true; }
-      else if (p.art === 'stachel' || p.art === 'ministachel') {
+      if (p.art === 'gloeckchen') { glockenEffekt(t.punkt.clone().addScaledVector(d, -0.3), q); p.weg = true; }
+      else if (p.art === 'dynamit') dynamitKnall(p, t.punkt.clone().addScaledVector(d, -0.2));
+      else if (p.art === 'roller') {
+        const pos = t.punkt.clone().addScaledVector(d, -0.3); explosion(pos, 3, 90, 30, q, 0xf2b83a);
+        for (const h of feinde(q)) if (brust(h).distanceTo(pos) < 3.5) wegstossen(h, pos, 12, 7);
+        p.weg = true;
+      }
+      else if (t.art === 'kuppel' && p.art !== 'dose' && p.art !== 'huepf') { kuppelTreffer(t.zone, p.art === 'stachel' ? 90 : p.art === 'pfeil' ? p.dmg || 60 : 25, q); funke(t.punkt, TEAMFARBE[t.zone.team], 6); p.weg = true; }
+      else if (p.art === 'stachel' || p.art === 'ministachel' || p.art === 'moehre') {
         const gross = p.art === 'stachel';
         if (t.art === 'held') schaden(t.held, gross ? 30 : 8, q);
         if (t.art === 'schild') schildTreffer(t.held, gross ? 100 : 30, q);
         else explosion(t.punkt.clone().addScaledVector(d, -0.2), gross ? 2.6 : 2, gross ? 85 : 32, gross ? 30 : 10, q, 0xffc61a);
         p.weg = true;
-      } else if (p.art === 'dose') {
-        if (t.art === 'held' || t.art === 'schild' || t.art === 'turm' || t.art === 'kuppel') { explosion(t.punkt.clone().addScaledVector(d, -0.2), 2.6, 85, 30, q, 0xffa040); p.weg = true; }
+      } else if (p.art === 'dose' || p.art === 'huepf') {
+        if (t.art === 'held' || t.art === 'schild' || t.art === 'turm' || t.art === 'kuppel') doseKnall(p, t.punkt.clone().addScaledVector(d, -0.2));
         else {   // 🥫 hüpft vom Boden und von Wänden ab
           p.pos.copy(t.punkt).addScaledVector(d, -0.05);
           if (t.punkt.y <= bodenUnterPunkt(t.punkt) + 0.2 && p.vel.y < 0) { p.vel.y = -p.vel.y * 0.55; p.vel.x *= 0.75; p.vel.z *= 0.75; }
           else if (!frei(p.pos.x + Math.sign(p.vel.x) * 0.3, p.pos.z, p.pos.y, 0.05)) p.vel.x *= -0.6; else p.vel.z *= -0.6;
           SFX.boing(lautVon(p.pos) * 0.5);
         }
-      } else if (p.art === 'pfeil') {
+      } else if (p.art === 'pfeil' || p.art === 'xkugel' || p.art === 'nuss') {
         const s = p.dmg || 60;
-        if (t.art === 'held') schaden(t.held, s * (t.kopf ? q.def.kopfMal : 1), q, t.kopf);
+        if (t.art === 'held') schaden(t.held, s * (t.kopf ? p.kopfMal || q.def.kopfMal : 1), q, t.kopf);
         else if (t.art === 'schild') schildTreffer(t.held, s, q);
         else if (t.art === 'turm') turmTreffer(t.zone, s, q);
         funke(t.punkt, 0xffcf9a, 4); p.weg = true;
@@ -1992,7 +2170,7 @@ function projektileUpdate(dt) {
         if (t.art === 'held') { p.klebt = t.held; p.klebOff = p.pos.clone().sub(t.held.pos); } else p.liegt = true;
       } else {
         const pos = t.punkt.clone(); pos.y = bodenUnterPunkt(pos);
-        neueZone({ blume: 'heil', schleim: 'schleim', rauch: 'rauch', mine: 'mine', stink: 'stink' }[p.art], pos, q); p.weg = true;
+        neueZone({ blume: 'heil', schleim: 'schleim', rauch: 'rauch', mine: 'mine', stink: 'stink', giftnetz: 'giftnetz', badkugel: 'bad' }[p.art] || 'heil', pos, q); p.weg = true;
       }
     } else p.pos.addScaledVector(d, schritt);
     p.mesh.position.copy(p.pos);
