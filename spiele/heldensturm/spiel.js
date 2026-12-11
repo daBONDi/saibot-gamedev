@@ -628,6 +628,14 @@ function strahl(o, d, max, team) {
     const tz = strahlZylinder(o, d, h);
     if (tz !== null && tz < best.dist) best = { art: 'held', dist: tz, held: h, kopf: false };
   }
+  for (const z of spiel.zonen) {   // 🔵 Bodos Kuppel hält gegnerische Schüsse auf (von innen und außen)
+    if (z.art !== 'kuppel' || z.team === team || z.weg || z.t >= z.life) continue;
+    const ox = o.x - z.pos.x, oy = o.y - z.pos.y, oz = o.z - z.pos.z, R = z.r;
+    const b = ox * d.x + oy * d.y + oz * d.z, cc = ox * ox + oy * oy + oz * oz - R * R, disc = b * b - cc;
+    if (disc < 0) continue;
+    const t = cc > 0 ? -b - Math.sqrt(disc) : -b + Math.sqrt(disc);
+    if (t > 0 && t < best.dist && o.y + d.y * t >= z.pos.y - 0.2) best = { art: 'kuppel', dist: t, zone: z };
+  }
   for (const z of spiel.zonen) {
     if (z.art !== 'turm' || z.team === team || z.weg) continue;
     const t = strahlKugel(o, d, turmKopf(z), z.gross ? 1.1 : 0.6);
@@ -1523,9 +1531,10 @@ function hitscan(a, dir, dmg, reichweite, kopfMal) {
   if (t.art === 'held') schaden(t.held, s * (t.kopf ? kopfMal : 1), a, t.kopf);
   else if (t.art === 'schild') schildTreffer(t.held, s, a);
   else if (t.art === 'turm') turmTreffer(t.zone, s, a);
+  else if (t.art === 'kuppel') kuppelTreffer(t.zone, s, a);
   const start = a === ich ? waffenSpitze() : o.clone().addScaledVector(richtung(a.yaw + 0.3, a.pitch - 0.2), 0.5);
-  const farbe = { nox: 0xc9a6ff, bea: 0xffe066, rolli: 0x46e6ff, toni: 0xffb040, walter: 0xf2e2b0 }[a.held] || 0xffffff;
-  linie(start, t.punkt, farbe, a.held === 'nox' ? 0.3 : a.held === 'rolli' ? 0.09 : 0.06, a);
+  const farbe = { nox: 0xc9a6ff, bea: 0xffe066, rolli: 0x46e6ff, toni: 0xffb040, walter: 0xf2e2b0, nora: 0xff6ad5, graf: 0xd81a3a, okti: 0xc86bff }[a.held] || 0xffffff;
+  linie(start, t.punkt, farbe, a.held === 'nox' ? 0.3 : a.held === 'rolli' || a.held === 'nora' ? 0.09 : 0.06, a);
   if (t.art) funke(t.punkt, t.art === 'held' ? 0xff4040 : 0xffffff, 2);
 }
 function schildTreffer(h, s, q) {
@@ -1814,6 +1823,39 @@ function neueZone(art, pos, q, id = 0) {
     mesh.position.copy(pos).setY(pos.y + 0.05); scene.add(mesh);
     const z = { id, art: 'turm', gross, pos: pos.clone(), q, team: q.team, t: 0, life: gross ? 10 : 30, mesh, kopf, r: 0, hp: gross ? 600 : 150, cd: 0.5, rate: gross ? 0.12 : 0.25, dmg: gross ? 14 : 9, weite: gross ? 30 : 22 };
     spiel.zonen.push(z); return z;
+  } else if (art === 'kuppel') {   // 🔵 Bodos Schutzkuppel
+    r = 5.5; life = 8;
+    const farbe = TEAMFARBE[q.team];
+    const k = new THREE.Mesh(new THREE.SphereGeometry(r, 32, 16, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshBasicMaterial({ color: farbe, transparent: true, opacity: 0.18, side: THREE.DoubleSide, depthWrite: false })); mesh.add(k);
+    const netzM = new THREE.Mesh(new THREE.SphereGeometry(r * 1.003, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshBasicMaterial({ color: farbe, wireframe: true, transparent: true, opacity: 0.35 })); mesh.add(netzM);
+    const sender = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.35, 0.5, 10), toon(0x5a5a68)); sender.position.y = 0.25; mesh.add(sender);
+    const lampe = new THREE.Mesh(new THREE.SphereGeometry(0.15, 8, 6), new THREE.MeshBasicMaterial({ color: 0x46e6ff })); lampe.position.y = 0.6; mesh.add(lampe);
+  } else if (art === 'strudel') {   // 🌀 Noras Strudel
+    r = 6; life = 3.5;
+    scheibe(6, 0xff6ad5, 0.25);
+    for (let i = 0; i < 3; i++) { const t = new THREE.Mesh(new THREE.TorusGeometry(1.5 + i * 1.5, 0.08, 6, 40, Math.PI * 1.4), new THREE.MeshBasicMaterial({ color: i % 2 ? 0xffffff : 0xff6ad5, transparent: true, opacity: 0.8 })); t.rotation.x = -Math.PI / 2; t.position.y = 0.3 + i * 0.4; mesh.add(t); }
+    const kern = new THREE.Mesh(new THREE.SphereGeometry(0.8, 14, 10), new THREE.MeshBasicMaterial({ color: 0x2a0a3a })); kern.position.y = 1.4; mesh.add(kern);
+  } else if (art === 'stink') {   // 🤢 Willis Stinkwolke
+    r = 3.5; life = 4;
+    for (let i = 0; i < 12; i++) { const b = new THREE.Mesh(new THREE.SphereGeometry(rnd(0.8, 1.4), 10, 8), new THREE.MeshBasicMaterial({ color: i % 3 ? 0x8fae3a : 0x6a7a2a, transparent: true, opacity: 0.45, depthWrite: false })); b.position.set(rnd(-2.3, 2.3), rnd(0.4, 1.8), rnd(-2.3, 2.3)); mesh.add(b); }
+  } else if (art === 'kmine') {   // 🧨 Willis Knallmine
+    r = 0.5; life = 30;
+    const k = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.25, 0.4, 12), toon(0xd8343a)); k.position.y = 0.2; mesh.add(k);
+    const band = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.26, 0.1, 12), toon(0xffe066)); band.position.y = 0.2; mesh.add(band);
+    const funkL = new THREE.Mesh(new THREE.SphereGeometry(0.08, 6, 4), new THREE.MeshBasicMaterial({ color: 0xffe066 })); funkL.position.y = 0.5; mesh.add(funkL);
+  } else if (art === 'spaeh') {   // 👁️ Finas Späh-Pfeil
+    r = 12; life = 8;
+    const st = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.7, 6), toon(0xdddddd)); st.rotation.x = 0.5; mesh.add(st);
+    const gl = new THREE.Mesh(new THREE.SphereGeometry(0.2, 10, 8), new THREE.MeshBasicMaterial({ color: 0x46e6ff })); mesh.add(gl);
+    const welle = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 12), new THREE.MeshBasicMaterial({ color: 0x46e6ff, transparent: true, opacity: 0.12, depthWrite: false, wireframe: true })); mesh.add(welle);
+    mesh.position.copy(pos); scene.add(mesh);
+    const z = { id, art, pos: pos.clone(), q, team: q.team, t: 0, life, mesh, r };
+    spiel.zonen.push(z); return z;
+  } else if (art === 'marke') {   // 📍 Oktis Rückkehr-Klecks
+    r = 0.5; life = 60;
+    scheibe(0.8, 0x5a2a9a, 0.8);
+    const ri = new THREE.Mesh(new THREE.TorusGeometry(0.8, 0.05, 6, 24), new THREE.MeshBasicMaterial({ color: 0xc86bff })); ri.rotation.x = -Math.PI / 2; ri.position.y = 0.05; mesh.add(ri);
+    const pf = new THREE.Mesh(new THREE.ConeGeometry(0.25, 0.5, 8), new THREE.MeshBasicMaterial({ color: 0xc86bff })); pf.rotation.x = Math.PI; pf.position.y = 1.2; mesh.add(pf);
   } else if (art === 'mine') {
     r = 2.2; life = 25;
     const k = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.35, 0.18, 14), toon(0x5a5a68)); k.position.y = 0.09; mesh.add(k);
@@ -1826,7 +1868,19 @@ function neueZone(art, pos, q, id = 0) {
   }
   mesh.position.copy(pos).setY(pos.y + 0.05); scene.add(mesh);
   const z = { id, art, pos: pos.clone(), q, team: q.team, t: 0, life, mesh, r };
+  if (art === 'kuppel') z.hp = 700;
   spiel.zonen.push(z); return z;
+}
+// Aussehen der neuen Zonen (läuft beim Gastgeber und bei Gästen)
+const NEUE_ZONEN = ['kuppel', 'strudel', 'stink', 'kmine', 'spaeh', 'marke'];
+function zoneOptik(z, dt) {
+  const k = z.t / z.life;
+  if (z.art === 'kuppel') { z.mesh.children[0].material.opacity = 0.14 + Math.sin(spiel.zeit * 3) * 0.04; z.mesh.children[1].rotation.y += dt * 0.3; if (k > 0.9) z.mesh.scale.setScalar(Math.max(0.01, (1 - k) * 10)); }
+  else if (z.art === 'strudel') { z.mesh.children.forEach((c, i) => { if (i > 0 && i < 4) c.rotation.z += dt * (5 + i * 2); }); if (k > 0.85) z.mesh.scale.setScalar(Math.max(0.01, (1 - k) / 0.15)); }
+  else if (z.art === 'stink') z.mesh.children.forEach((c, i) => { c.position.y += Math.sin(spiel.zeit * 2 + i) * dt * 0.3; c.material.opacity = 0.45 * (k > 0.8 ? (1 - k) * 5 : 1); });
+  else if (z.art === 'kmine') z.mesh.children[2].visible = Math.sin(spiel.zeit * 16) > 0;
+  else if (z.art === 'spaeh') { const w = (spiel.zeit * 0.8) % 1; z.mesh.children[2].scale.setScalar(0.5 + w * z.r); z.mesh.children[2].material.opacity = 0.2 * (1 - w); }
+  else if (z.art === 'marke') { z.mesh.visible = !ich || z.team === ich.team; z.mesh.children[2].position.y = 1.2 + Math.sin(spiel.zeit * 4) * 0.15; }
 }
 // Gast: Zonen nur hübsch bewegen – was sie tun, rechnet der Gastgeber
 function zonenGast(dt) {
@@ -1838,6 +1892,7 @@ function zonenGast(dt) {
     else if (z.art === 'mine') { z.mesh.children[1].visible = z.t > 1 && Math.sin(spiel.zeit * 10) > 0; z.mesh.visible = !ich || z.team === ich.team || Math.hypot(ich.pos.x - z.pos.x, ich.pos.z - z.pos.z) < 7; }
     else if (z.art === 'rauch') { const k = z.t / z.life; z.mesh.children.forEach((c, i) => { c.material.opacity = 0.55 * (k > 0.8 ? (1 - k) * 5 : 1); c.position.y += Math.sin(spiel.zeit + i) * dt * 0.1; }); }
     else if (z.art === 'falle') z.mesh.visible = !ich || z.team === ich.team || Math.hypot(ich.pos.x - z.pos.x, ich.pos.z - z.pos.z) < 6;
+    else if (NEUE_ZONEN.includes(z.art)) zoneOptik(z, dt);
     if (z.t > z.life + 3) { z.weg = true; scene.remove(z.mesh); }
   }
   spiel.zonen = spiel.zonen.filter(z => !z.weg);
@@ -1882,6 +1937,16 @@ function zonenUpdate(dt) {
       z.mesh.visible = !ich || z.team === ich.team || Math.hypot(ich.pos.x - z.pos.x, ich.pos.z - z.pos.z) < 7;
     }
     else if (z.art === 'rauch') { const k = z.t / z.life; z.mesh.children.forEach((c, i) => { c.material.opacity = 0.55 * (k > 0.8 ? (1 - k) * 5 : 1); c.position.y += Math.sin(spiel.zeit + i) * dt * 0.1; }); }
+    else if (NEUE_ZONEN.includes(z.art)) {
+      zoneOptik(z, dt);
+      if (z.art === 'strudel') for (const h of spiel.helden) {
+        if (!h.lebt || h.team === z.team || !drin(h)) continue;
+        const dx = z.pos.x - h.pos.x, dz = z.pos.z - h.pos.z, l = Math.hypot(dx, dz);
+        if (l > 0.6) { h.vel.x = dx / l * 7; h.vel.z = dz / l * 7; }
+        h.verlangsamt = 0.3; schaden(h, 15 * dt, z.q);
+      }
+      if (z.art === 'stink') for (const h of spiel.helden) if (h.lebt && h.team !== z.team && drin(h)) { h.verlangsamt = 0.3; schaden(h, 16 * dt, z.q); }
+    }
     else {
       for (const h of spiel.helden) if (h.lebt && h.team !== z.team && Math.hypot(h.pos.x - z.pos.x, h.pos.z - z.pos.z) < z.r + h.def.radius && Math.abs(h.pos.y - z.pos.y) < 1) {
         h.gefangen = 2; schaden(h, 50, z.q); funke(z.pos.clone().setY(0.5), TEAMFARBE[z.team], 10); z.t = z.life; SFX.bumm(lautVon(z.pos) * 0.5); break;
@@ -1978,7 +2043,7 @@ function blitzEffekt(pos) {
   effekt(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), m), 0.3, (e, k) => { m.opacity = 1 - k; });
   fxStumm++; effektKugel(pos.clone().setY(pos.y + 1), 1.5, 0xfff27a, 0.25); fxStumm--;
 }
-let heilLinien = new Map(), lichtStrahlen = new Map();
+let heilLinien = new Map(), lichtStrahlen = new Map(), feeStrahlen = new Map();
 function effekteUpdate(dt) {
   for (const e of spiel.effekte) {
     e.t += dt; const k = Math.min(1, e.t / e.life); e.upd(e, k, dt);
@@ -1992,7 +2057,7 @@ function effekteUpdate(dt) {
     const ziel = a.heilZiel && a.lebt ? brust(a.heilZiel) : laser ? strahl(auge(a), richtung(a.yaw, a.pitch), 18, a.team).punkt : null;
     if (ziel) {
       if (!l) { l = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 1, 6, 1, true), new THREE.MeshBasicMaterial({ color: 0x9cff70, transparent: true, opacity: 0.8 })); scene.add(l); heilLinien.set(a, l); }
-      l.material.color.setHex(laser ? 0x46e6ff : a.held === 'lumi' ? 0xc86bff : 0x9cff70);
+      l.material.color.setHex(laser ? 0x46e6ff : a.held === 'lumi' || a.held === 'okti' ? 0xc86bff : a.held === 'fee' ? (a.lied === 'heil' ? 0xffe066 : 0xff8a3a) : 0x9cff70);
       const von = a === ich ? waffenSpitze() : auge(a).add(new THREE.Vector3(0, -0.3, 0));
       const mitte = von.clone().add(ziel).multiplyScalar(0.5), len = von.distanceTo(ziel);
       const dick = laser ? 1.6 : 1;
@@ -2018,6 +2083,21 @@ function effekteUpdate(dt) {
       ls.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), bis.clone().sub(von).normalize());
       ls.visible = true;
     } else if (ls) ls.visible = false;
+    // 🌸 Mehrfachbestäubung: ein Strahl zu jedem Freund
+    let fs = feeStrahlen.get(a);
+    if (a.bestaeubung > 0 && a.lebt) {
+      if (!fs) { fs = []; feeStrahlen.set(a, fs); }
+      const ziele = freunde(a).filter(h => h !== a && h.pos.distanceTo(a.pos) < 30 && sicht(auge(a), brust(h)));
+      while (fs.length < ziele.length) { const m = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 1, 6, 1, true), new THREE.MeshBasicMaterial({ color: 0xffe066, transparent: true, opacity: 0.75 })); scene.add(m); fs.push(m); }
+      const von = a === ich ? waffenSpitze() : auge(a).add(new THREE.Vector3(0, -0.2, 0));
+      fs.forEach((m, i) => {
+        const h = ziele[i]; m.visible = !!h; if (!h) return;
+        const z = brust(h); m.position.copy(von).add(z).multiplyScalar(0.5);
+        m.scale.set(1 + Math.sin(spiel.zeit * 25 + i) * 0.4, von.distanceTo(z), 1 + Math.sin(spiel.zeit * 25 + i) * 0.4);
+        m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), z.clone().sub(von).normalize());
+      });
+      if (Math.random() < dt * 10) { fxStumm++; funke(brust(a), Math.random() < 0.5 ? 0xffe066 : 0xff9ad8, 2); fxStumm--; }
+    } else if (fs) fs.forEach(m => { m.visible = false; });
   }
 }
 
@@ -2717,6 +2797,19 @@ function hudUpdate(dt) {
   if (ich.steinhaut > 0) mun = `<small style="color:#c8763a">🗿 Steinhaut</small> ` + mun;
   if (ich.eisblock > 0) mun = `<small style="color:#9fe8ff">🧊 Eingefroren</small>`;
   if (ich.held === 'lumi') mun = `<small style="color:#ff8de0">💧 Energie</small> ${Math.floor(ich.munition)}`;
+  if (ich.held === 'nora') mun = `<small style="color:#ff6ad5">⚡ Energie ${Math.round(ich.energie)}%</small> ` + mun;
+  if (ich.held === 'bella') mun = `<small style="color:#ffc61a">🪽 ${Math.round(ich.flug)}%</small> ` + mun;
+  if (ich.held === 'willi' && ich.kmine) mun = `<small style="color:#ff5a3a">🧨 Mine liegt – Rechtsklick zündet!</small> ` + mun;
+  if (ich.held === 'fina' && ich.spannung > 0) mun = `<small style="color:#ff8a2a">🏹 ${Math.round(ich.spannung / 0.75 * 100)}%</small> ` + mun;
+  if (ich.held === 'okti' && ich.hackT > 0) mun = `<small style="color:#c86bff">💻 Hacken ${Math.round(ich.hackT / 0.8 * 100)}%</small> ` + mun;
+  if (ich.held === 'okti' && ich.marke) mun = `<small style="color:#c86bff">📍</small> ` + mun;
+  if (ich.held === 'fee') mun = `<small style="color:#ffe066">💚 Links heilen · 💪 Rechts stärken</small>`;
+  if (ich.wut > 0) mun = `<small style="color:#ff5a3a">🐻 BÄRENWUT!</small>`;
+  if (ich.tonne > 0) mun = `<small style="color:#ffb040">🗑️ Lenken mit WASD + Maus · Linksklick = BUMM!</small>`;
+  if (ich.bestaeubung > 0) mun = `<small style="color:#ff9ad8">🌸 Fliegen: Leertaste = hoch, schauen + W = steigen/sinken</small>`;
+  if (ich.power > 0) mun = `<small style="color:#7ed957">💚 EUKALYPTUS-POWER</small> ` + mun;
+  if (ich.gehackt > 0) mun = `<small style="color:#c86bff">💻 GEHACKT – keine Fähigkeiten!</small> ` + mun;
+  if (ich.schlafT > 0) mun = `<small style="color:#9fb8ff">💤 Du schläfst …</small>`;
   if (ich.schnaufen > 0) mun = `<small style="color:#fff">😮‍💨 Schnauft …</small>`;
   if (ich.walze > 0) mun = `<small style="color:#9fe8ff">🌊 ${Math.ceil(ich.walze)} s</small>`;
   if (ich.lichtstrahl > 0) mun = `<small style="color:#ffe066">🌟 ${Math.ceil(ich.lichtstrahl)} s</small> ` + mun;
@@ -2767,7 +2860,7 @@ function modelleUpdate(dt) {
   for (const a of spiel.helden) {
     const m = a.modell; if (!m) continue;
     m.gruppe.visible = a !== ich && (a.lebt || a.todesT < 2.5);
-    a.silhouette.visible = xray && a.lebt && a.team !== ich.team;
+    a.silhouette.visible = (xray && a.lebt && a.team !== ich.team) || entdeckt(a);
     if (a.silhouette.visible) { a.silhouette.position.set(a.pos.x, a.pos.y + (a.def.hoehe / 2 + a.def.radius) * gr(a), a.pos.z); a.silhouette.scale.setScalar(gr(a)); }
     if (a.schild && a.schild.mesh) {
       const sm = a.schild.mesh;
@@ -2789,12 +2882,26 @@ function modelleUpdate(dt) {
     m.armR.rotation.z = a.schwingT > 0 ? -0.6 : 0;
     m.kopf.rotation.x = a.pitch * 0.5;
     m.waffe.rotation.x = a.pitch * 0.8;
-    m.koerper.rotation.z = a.betaeubt > 0 ? Math.sin(spiel.zeit * 12) * 0.15 : 0;
+    m.koerper.rotation.z = a.schlafT > 0 ? 1.2 : a.betaeubt > 0 ? Math.sin(spiel.zeit * 12) * 0.15 : 0;
     m.koerper.rotation.y = a.block > 0 ? -0.4 : 0;
     // Helden-Extras
     const x = m.extra;
     if (x.kugel) { const r = a.rollen > 0; x.kugel.visible = r; m.koerper.visible = !r; if (r) x.kugel.rotation.x -= Math.hypot(a.vel.x, a.vel.z) * dt / 0.75; }
     if (x.schwert) { x.schwert.visible = a.klingen > 0; x.scheide.visible = a.klingen <= 0; }
+    if (x.fluegel) {   // 🐝🦋 Flügel flattern (in der Luft schneller)
+      const fliegt = !a.amBoden || a.bestaeubung > 0 || a.schwarm > 0, tempoF = a.held === 'bella' ? (fliegt ? 60 : 8) : (fliegt ? 14 : 3);
+      x.fluegel.forEach((f, i) => { if (f.userData.y0 === undefined) f.userData.y0 = f.rotation.y; const seite = f.position.x >= 0 ? 1 : -1; f.rotation.y = f.userData.y0 + seite * Math.sin(spiel.zeit * tempoF + i * 0.3) * (fliegt ? 0.55 : 0.2); });
+    }
+    if (x.fledermaeuse) { const an = a.flatterform > 0 || a.wirbel > 0; x.fledermaeuse.visible = an; m.koerper.visible = a.flatterform <= 0; if (an) { x.fledermaeuse.rotation.y += dt * (a.wirbel > 0 ? 14 : 6); x.fledermaeuse.scale.setScalar(a.wirbel > 0 ? 2.2 : 1); } }
+    if (x.spitze) x.spitze.scale.setScalar(a.heilZiel || a.bestaeubung > 0 ? 1.4 + Math.sin(spiel.zeit * 20) * 0.2 : 1);
+    // Zustände sichtbar machen (nur hier am Bildschirm, wird nicht verschickt)
+    const fx1 = (farbe, p) => { if (Math.random() < dt * 5) { fxStumm++; funke(p, farbe, 1); fxStumm--; } };
+    if (a.gehackt > 0) fx1(0xc86bff, kopfMitte(a).add(new THREE.Vector3(0, 0.4, 0)));
+    if (a.schlafT > 0) fx1(0xdfe8ff, kopfMitte(a).add(new THREE.Vector3(0.2, 0.5, 0)));
+    if (a.power > 0) fx1(0x7ed957, brust(a));
+    if (a.kraftT > 0) fx1(0xff9a3a, brust(a));
+    if (a.heilVerbot > 0) fx1(0x4a6a2a, kopfMitte(a));
+    if (a.wut > 0) fx1(0xff5a3a, brust(a));
     if (x.ring) {
       x.ring.visible = a.team === ich.team || a.pos.distanceTo(ich.pos) < 25;
       x.ring.material.color.setHex(a.lied === 'heil' ? 0x7ed957 : 0xffd23f);
@@ -2811,7 +2918,12 @@ function modelleUpdate(dt) {
 }
 function kameraUpdate(dt) {
   if (!ich) return;
-  if (ich.lebt) {
+  const tonne = ich.lebt && ich.tonne > 0 ? spiel.projektile.filter(p => p.art === 'tonne').sort((x, y) => x.pos.distanceTo(ich.pos) - y.pos.distanceTo(ich.pos))[0] : null;
+  if (tonne) {   // 🗑️ Kamera fliegt hinter der Mülltonne her
+    const v = flachVor(ich);
+    kamera.position.lerp(new THREE.Vector3(tonne.pos.x - v.x * 5, tonne.pos.y + 2.6, tonne.pos.z - v.z * 5), Math.min(1, dt * 10));
+    kamera.lookAt(tonne.pos.x + v.x * 3, tonne.pos.y + 0.5, tonne.pos.z + v.z * 3);
+  } else if (ich.lebt) {
     kamera.position.copy(auge(ich));
     if (ich.rollen > 0) kamera.position.y = ich.pos.y + 1.6;
     if (ich.rutschen > 0) kamera.position.y = ich.pos.y + 0.7;
@@ -2827,12 +2939,13 @@ function kameraUpdate(dt) {
   kamera.updateMatrixWorld();
   if (vm) {
     const w = vm.gruppe, lauf = Math.hypot(ich.vel.x, ich.vel.z) > 1 && ich.amBoden ? 1 : 0;
-    w.visible = ich.lebt && !ich.zoom && ich.rollen <= 0 && ich.rutschen <= 0;
+    w.visible = ich.lebt && !ich.zoom && ich.rollen <= 0 && ich.rutschen <= 0 && ich.tonne <= 0 && ich.flatterform <= 0;
     w.position.set(0.32 + Math.sin(ich.laufPhase) * 0.015 * lauf, -0.3 + Math.abs(Math.cos(ich.laufPhase)) * 0.015 * lauf - (ich.ladeT > 0 ? 0.15 : 0), -0.6 + ich.rueckstoss * 0.08);
     w.rotation.set(ich.rueckstoss * 0.15 + (ich.ladeT > 0 ? -0.5 : 0), ich.block > 0 ? 0.6 : 0, ich.block > 0 ? 0.8 : 0);
     if (ich.schwingT > 0) { w.rotation.y = -1.2 + (0.25 - ich.schwingT) * 10; w.rotation.z = -0.5; }
     if (vm.extra.schwert) { vm.extra.schwert.visible = ich.klingen > 0; vm.extra.stern.visible = ich.klingen <= 0; }
-    if (vm.extra.spitze) vm.extra.spitze.scale.setScalar(ich.ein.feuer ? 1.5 + Math.sin(spiel.zeit * 40) * 0.4 : 1);
+    if (vm.extra.spitze) vm.extra.spitze.scale.setScalar(ich.ein.feuer || (ich.held === 'fee' && (ich.ein.rmb || ich.bestaeubung > 0)) ? 1.5 + Math.sin(spiel.zeit * 40) * 0.4 : 1);
+    if (ich.held === 'fina') w.position.z += ich.spannung * 0.2;
   }
 }
 
@@ -3065,10 +3178,11 @@ const VORSILBE = 'heldensturm-raum-';   // damit sich die Codes nicht mit andere
 const MAX_SPIELER = 10, SNAP_RATE = 15, EINGABE_RATE = 40;
 const SPIEL_VERSION = new URL(import.meta.url).searchParams.get('v') || '?';
 // Diese Werte jedes Helden werden an die Gäste geschickt
-const NF_ZAHL = ['yaw', 'pitch', 'hp', 'extra', 'gross', 'munition'];
+const NF_ZAHL = ['yaw', 'pitch', 'hp', 'extra', 'gross', 'munition', 'energie', 'flug', 'spannung'];
 const NF_UHR = ['riese', 'rollen', 'klingen', 'block', 'schwingT', 'betaeubt', 'unsichtbar', 'eisblock', 'rutschen', 'schneesturm', 'verstaerker',
   'steinhaut', 'rueckstoss', 'sprintT', 'ansturm', 'gefangen', 'gleiten', 'verlangsamt', 'tempoT', 'tempoMult', 'ladeT',
-  'schnaufen', 'walze', 'blubbern', 'lichtstrahl'];
+  'schnaufen', 'walze', 'blubbern', 'lichtstrahl',
+  'wut', 'schwarm', 'flatterform', 'wirbel', 'gehackt', 'kraftT', 'bestaeubung', 'schlafT', 'heilVerbot', 'power', 'tonne', 'hackT'];
 const rd4 = v => Math.round(v * 10000) / 10000;
 const V3 = a => new THREE.Vector3(a[0], a[1], a[2]);
 const heldNr = id => spiel.helden.find(h => h.id === id) || null;
@@ -3085,6 +3199,7 @@ const PERS = {
   laden: () => SFX.laden(),
   wackeln: x => { wackeln = Math.max(wackeln, x); },
   meldung: (t, f) => meldung(t, f),
+  belebt: () => { $('tod').classList.add('versteckt'); meldung('✨ WIEDERBELEBT!', '#ffe066'); },
   block: () => SFX.block(),
 };
 function pers(h, typ, ...args) {
@@ -3290,7 +3405,7 @@ function hostSenden(dt) {
     t: 's', h: spiel.helden.map(heldZeile), e: netz.evt,
     p: [P.besitzer || '', rd(P.einnahme.blau), rd(P.einnahme.rot), rd(P.prozent.blau), rd(P.prozent.rot), rd(P.offenT), P.umkaempft ? 1 : 0],
     pf: spiel.projektile.filter(p => p.art === 'haft' && (p.klebt || p.liegt)).map(p => [p.id, ...v3(p.pos)]),
-    pv: spiel.projektile.filter(p => p.art === 'qualle').map(p => [p.id, ...v3(p.pos), ...v3(p.vel)]),
+    pv: spiel.projektile.filter(p => p.art === 'qualle' || p.art === 'tonne').map(p => [p.id, ...v3(p.pos), ...v3(p.vel)]),
     tu: spiel.zonen.filter(z => z.art === 'turm').map(z => [z.id, rd(z.kopf.rotation.y)]),
     mo: modusPaket(),
   };
