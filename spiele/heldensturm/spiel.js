@@ -217,7 +217,7 @@ const HELDEN = {
   },
   hasi: {
     name: 'Hasi Hoppel', rolle: 'Tank', symbol: '🐰', farbe: '#ff8ac0', hp: 400, tempo: 5.6, radius: 0.6, skala: 1.3, kopfR: 0.32,
-    munition: 999, nachladen: 1, feuerrate: 0.3, schaden: 7, kugeln: 9, streuung: 0.07, reichweite: 16, kopfMal: 1.25, ultKosten: 1600,
+    munition: 999, nachladen: 1, feuerrate: 0.33, schaden: 5, kugeln: 8, streuung: 0.08, reichweite: 15, kopfMal: 1.25, ultKosten: 1600,
     beschr: 'Ein kleiner Hase in einem großen Roboter-Anzug! Geht der Anzug kaputt, hoppelt Hasi alleine weiter – und kann sich mit Q einen neuen rufen.',
     lmb: 'Doppelkanone', rmb: { name: 'Abwehrfeld (halten)', sym: '🛡️', cd: 0 }, shift: { name: 'Raketenhüpfer', sym: '🚀', cd: 4 },
     e: { name: 'Möhrenraketen', sym: '🥕', cd: 8 }, q: { name: 'MECH-BUMM', sym: '💥' },
@@ -1101,7 +1101,7 @@ function handeln(a, dt) {
         hitscan(a, streue(dir, fehler * 0.4), 35 + 85 * a.ladung, 150, 2.5); a.ladung = 0; a.feuerT = 0.9; a.munition = Math.max(0, a.munition - 2);
       }
       else if (a.held === 'lola' && e.rmb) { hitscan(a, streue(dir, fehler * 0.5), 50, 120, 2); a.feuerT = 0.6; }
-      else if (a.held === 'schildi' && a.panzer > 0) { hitscan(a, streue(dir, 0.035 + fehler), 12, 50, 1.25); a.feuerT = 0.05; a.munition++; }
+      else if (a.held === 'schildi' && a.panzer > 0) { hitscan(a, streue(dir, 0.04 + fehler), 8, 45, 1.25); a.feuerT = 0.06; a.munition++; }
       else if (a.held === 'hasi' && !a.mech) { hitscan(a, streue(dir, 0.01 + fehler), 16, 40, 2); a.feuerT = 0.16; }
       else if (a.held === 'kai') {
         for (const w of [-0.06, 0, 0.06]) { const dd = streue(richtung(a.yaw + w, a.pitch), fehler); neuesProjektil(a, 'stern', auge(a).addScaledVector(dd, 0.5), dd.multiplyScalar(60), 0, 0.1); }
@@ -1248,7 +1248,7 @@ function handeln(a, dt) {
       else { a.cd.shift = 0.4; if (a.istSpieler) pers(a, 'meldung', '🕸️ Zu weit weg – ziel auf eine Wand!', '#c9a6ff'); }
     }
     else if (a.held === 'schildi') {   // ⚙️ Panzermodus an/aus
-      if (a.panzer > 0) { a.panzer = 0; a.cd.shift = 3; } else { a.panzer = 7; a.ladeT = 0; a.munition = d.munition; SFX.schildi(1); }
+      if (a.panzer > 0) { a.panzer = 0; a.cd.shift = 3; } else { a.panzer = 6; a.ladeT = 0; a.munition = d.munition; SFX.schildi(1); }
     }
     else if (a.held === 'hasi') { if (a.mech) { a.boostT = 1.6; SFX.rakete(lautVon(a.pos)); } else { a.vel.y = 11; a.amBoden = false; a.cd.shift = 2; } }
     else if (a.held === 'lola') {   // 💦 Spuckflinte: alle vorne wegschubsen, Lola fliegt nach hinten
@@ -1764,7 +1764,7 @@ function mechFlug(p, dt) {
   if (p.t > 3) {
     const pos = p.pos.clone(); p.weg = true;
     SFX.bumm(Math.min(1, lautVon(pos) * 2)); effektKugel(pos, 15, 0xff8ac0, 0.6); ringEffekt(pos.clone().setY(pos.y - 0.6), 16, 0xff8ac0);
-    for (const h of feinde(p.q)) { const l = brust(h).distanceTo(pos); if (l < 15 && sicht(pos.clone().setY(pos.y + 0.5), brust(h))) schaden(h, 1000 - 700 * l / 15, p.q); }
+    for (const h of feinde(p.q)) { const l = brust(h).distanceTo(pos); if (l < 15 && sicht(pos.clone().setY(pos.y + 0.5), brust(h))) schaden(h, 600 - 420 * l / 15, p.q); }
     for (const z of spiel.zonen) if (z.art === 'turm' && z.team !== p.q.team && turmKopf(z).distanceTo(pos) < 15) turmTreffer(z, 800, p.q);
     for (const h of spiel.helden) if (h.istSpieler && h.pos.distanceTo(pos) < 30) pers(h, 'wackeln', 0.6);
     return;
