@@ -136,9 +136,73 @@ const HELDEN = {
     lmb: 'Heilnebel', rmb: { name: 'Nesselstrahl', sym: '⚡', cd: 0 }, shift: { name: 'Wegblubbern', sym: '🫧', cd: 6 },
     e: { name: 'Quallenkugel', sym: '🪼', cd: 9 }, q: { name: 'LEUCHTSTRAHL', sym: '🌟' },
   },
+  // ---------- v7: 9 neue Helden ----------
+  bodo: {
+    name: 'Bodo Bär', rolle: 'Tank', symbol: '🐻', farbe: '#a0683a', hp: 600, tempo: 5.4, radius: 0.66, skala: 1.3, kopfR: 0.34,
+    munition: 100, nachladen: 1.6, feuerrate: 0.1, schaden: 6, reichweite: 9, kopfMal: 1, ultKosten: 1700,
+    beschr: 'Ein schlauer Bär mit Strom-Pfoten! Springt mitten ins Getümmel und stellt eine Schutzkuppel auf.',
+    lmb: 'Strompfoten', rmb: { name: 'Schutzkuppel', sym: '🔵', cd: 12 }, shift: { name: 'Riesensatz', sym: '🦘', cd: 6 },
+    e: { name: 'Brummbär-Brüller', sym: '📢', cd: 9 }, q: { name: 'BÄRENWUT', sym: '🐻' },
+  },
+  nora: {
+    name: 'Nora Nashorn', rolle: 'Tank', symbol: '🦏', farbe: '#9aa5b4', hp: 550, tempo: 5.4, radius: 0.62, skala: 1.25, kopfR: 0.32,
+    munition: 100, nachladen: 1.5, feuerrate: 0.1, schaden: 6, reichweite: 14, kopfMal: 1, ultKosten: 1700,
+    beschr: 'Fängt mit ihren Blasen Schaden ab – und je mehr sie abfängt, desto stärker wird ihr Horn-Strahl!',
+    lmb: 'Hornstrahl', rmb: { name: 'Eigenblase', sym: '🫧', cd: 9 }, shift: { name: 'Freundesblase', sym: '💗', cd: 8 },
+    e: { name: 'Energiegranate', sym: '💥', cd: 5 }, q: { name: 'STRUDEL', sym: '🌀' },
+  },
+  bella: {
+    name: 'Bella Biene', rolle: 'Schaden', symbol: '🐝', farbe: '#ffc61a', hp: 200, tempo: 6.0, radius: 0.42, skala: 1, kopfR: 0.26,
+    munition: 6, nachladen: 1.5, feuerrate: 0.85, schaden: 90, reichweite: 60, kopfMal: 1, ultKosten: 1700,
+    beschr: 'Fliegt mit ihren Flügeln durch die Luft und schießt explodierende Stachel-Raketen!',
+    lmb: 'Stachelraketen', rmb: { name: 'Schweben (halten)', sym: '🪽', cd: 0 }, shift: { name: 'Flügelsprung', sym: '⬆️', cd: 7 },
+    e: { name: 'Windstoß', sym: '💨', cd: 8 }, q: { name: 'BIENENSCHWARM', sym: '🐝' },
+  },
+  willi: {
+    name: 'Willi Waschbär', rolle: 'Schaden', symbol: '🦝', farbe: '#8a8f99', hp: 200, tempo: 6.1, radius: 0.42, skala: 1, kopfR: 0.27,
+    munition: 5, nachladen: 1.5, feuerrate: 0.65, schaden: 80, reichweite: 60, kopfMal: 1, ultKosten: 1700,
+    beschr: 'Der Müll-Bastler! Wirft hüpfende Dosenbomben und lenkt am Ende eine rasende Mülltonne.',
+    lmb: 'Dosenwerfer', rmb: { name: 'Knallmine (nochmal = zünden)', sym: '🧨', cd: 0.4 }, shift: { name: 'Stinkbombe', sym: '🤢', cd: 9 },
+    e: { name: 'Schnappfalle', sym: '🪤', cd: 10 }, q: { name: 'RASENDE MÜLLTONNE', sym: '🗑️' },
+  },
+  graf: {
+    name: 'Graf Flatter', rolle: 'Schaden', symbol: '🦇', farbe: '#7a3a9a', hp: 250, tempo: 6.0, radius: 0.42, skala: 1, kopfR: 0.27,
+    munition: 8, nachladen: 1.5, feuerrate: 0.5, schaden: 6, kugeln: 12, streuung: 0.08, reichweite: 20, kopfMal: 1.5, ultKosten: 1700,
+    beschr: 'Ein freundlicher Vampir! Jeder Treffer heilt ihn ein bisschen. Kann sich in Fledermäuse verwandeln.',
+    lmb: 'Doppelschrot', rmb: { name: 'Vampirbiss', sym: '🧛', cd: 4 }, shift: { name: 'Fledermausform', sym: '🦇', cd: 8 },
+    e: { name: 'Schattensprung', sym: '🌑', cd: 10 }, q: { name: 'FLEDERMAUS-WIRBEL', sym: '🌪️' },
+  },
+  fina: {
+    name: 'Fina Fuchs', rolle: 'Schaden', symbol: '🦊', farbe: '#ff8a2a', hp: 200, tempo: 6.1, radius: 0.42, skala: 1, kopfR: 0.26,
+    munition: 12, nachladen: 1.4, feuerrate: 0.25, schaden: 110, reichweite: 80, kopfMal: 2, ultKosten: 1600,
+    beschr: 'Die Bogenschützin! Halte die Maus gedrückt zum Spannen. Ihr Späh-Pfeil zeigt Gegner durch Wände.',
+    lmb: 'Bogen (halten & loslassen)', rmb: { name: 'Späh-Pfeil', sym: '👁️', cd: 10 }, shift: { name: 'Fuchssprung', sym: '🦊', cd: 5 },
+    e: { name: 'Fächerschuss', sym: '🏹', cd: 9 }, q: { name: 'GEISTERFÜCHSE', sym: '👻' },
+  },
+  okti: {
+    name: 'Okti Tintenfisch', rolle: 'Schaden', symbol: '🐙', farbe: '#9a5cff', hp: 200, tempo: 6.2, radius: 0.42, skala: 1, kopfR: 0.28,
+    munition: 40, nachladen: 1.4, feuerrate: 0.06, schaden: 7, streuung: 0.03, reichweite: 30, kopfMal: 1.5, ultKosten: 1600,
+    beschr: 'Der Tinten-Hacker! Wird unsichtbar und hackt Gegner – dann können sie keine Fähigkeiten mehr benutzen.',
+    lmb: 'Tintenspritze', rmb: { name: 'Hacken (halten)', sym: '💻', cd: 6 }, shift: { name: 'Tintentarnung', sym: '🫥', cd: 6 },
+    e: { name: 'Rückkehr-Klecks', sym: '📍', cd: 4 }, q: { name: 'TINTENBOMBE', sym: '🐙' },
+  },
+  fee: {
+    name: 'Fee Flatterflügel', rolle: 'Unterstützung', symbol: '🦋', farbe: '#ff9ad8', hp: 200, tempo: 6.0, radius: 0.4, skala: 0.95, kopfR: 0.25,
+    munition: 1, nachladen: 1, feuerrate: 1, schaden: 0, reichweite: 18, kopfMal: 1, ultKosten: 1700,
+    beschr: 'Die Schmetterlings-Fee! Heilt mit Blütenstaub, macht Freunde stärker und weckt Besiegte wieder auf.',
+    lmb: 'Heilstaub-Strahl', rmb: { name: 'Kraftstaub-Strahl', sym: '💪', cd: 0 }, shift: { name: 'Hinflattern', sym: '🦋', cd: 2 },
+    e: { name: 'Wiederbelebung', sym: '✨', cd: 25 }, q: { name: 'MEHRFACHBESTÄUBUNG', sym: '🌸' },
+  },
+  koko: {
+    name: 'Koko Koala', rolle: 'Unterstützung', symbol: '🐨', farbe: '#9aa0a8', hp: 200, tempo: 5.9, radius: 0.44, skala: 0.95, kopfR: 0.3,
+    munition: 10, nachladen: 1.5, feuerrate: 0.6, schaden: 60, reichweite: 80, kopfMal: 1, ultKosten: 1600,
+    beschr: 'Der Koala-Sanitäter! Seine Pfeile heilen Freunde und treffen Gegner. Schlafpfeile machen müde.',
+    lmb: 'Heilpfeil', rmb: { name: 'Zielfernrohr', sym: '🔭', cd: 0 }, shift: { name: 'Schlafpfeil', sym: '💤', cd: 12 },
+    e: { name: 'Eukalyptus-Granate', sym: '🌿', cd: 10 }, q: { name: 'EUKALYPTUS-POWER', sym: '💚' },
+  },
 };
 for (const d of Object.values(HELDEN)) { d.hoehe = 1.5 * d.skala; d.kopfY = 1.67 * d.skala; d.augen = 1.6 * d.skala; }
-const ROLLEN = { Tank: ['bruno', 'rolli', 'greta', 'walter'], Schaden: ['bea', 'nox', 'fritzi', 'kai', 'zara', 'toni'], 'Unterstützung': ['kiki', 'rocky', 'pia', 'lumi'] };
+const ROLLEN = { Tank: ['bruno', 'rolli', 'greta', 'walter', 'bodo', 'nora'], Schaden: ['bea', 'nox', 'fritzi', 'kai', 'zara', 'toni', 'bella', 'willi', 'graf', 'fina', 'okti'], 'Unterstützung': ['kiki', 'rocky', 'pia', 'lumi', 'fee', 'koko'] };
 const BOT_NAMEN = ['Pixel', 'Brezel', 'Turbo', 'Nudel', 'Wombat', 'Socke', 'Keks', 'Zappel', 'Mampf', 'Wirbel', 'Flummi', 'Gurke', 'Knopf', 'Bommel', 'Krümel', 'Tofu'];
 const SKILL = [
   { fehler: 0.075, reaktion: 0.8, drehen: 3.0 },
@@ -216,9 +280,25 @@ const SFX = {
   lumi: v => { ton(700, 0.08, 'sine', 0.03 * v, 1000); },
   qualle: v => { ton(250, 0.3, 'sine', 0.15 * v, 800); ton(900, 0.2, 'triangle', 0.05 * v, 1600, 0.08); },
   leucht: v => { ton(440, 1.2, 'sine', 0.15 * v, 880); ton(660, 1.2, 'triangle', 0.08 * v, 1320, 0.1); },
+  bodo: v => { ton(2400, 0.05, 'sawtooth', 0.03 * v, 900); rausch(0.05, 0.05 * v, 6000, 'highpass'); },
+  nora: v => { ton(700, 0.08, 'sine', 0.04 * v, 1100); },
+  bella: v => { rausch(0.35, 0.25 * v, 900); ton(300, 0.3, 'sawtooth', 0.06 * v, 600); },
+  willi: v => { ton(180, 0.12, 'square', 0.12 * v, 90); ton(600, 0.06, 'square', 0.05 * v, 1200, 0.03); },
+  graf: v => { rausch(0.25, 0.4 * v, 900); ton(140, 0.2, 'sawtooth', 0.12 * v, 60); },
+  fina: v => { ton(900, 0.12, 'triangle', 0.1 * v, 300); rausch(0.12, 0.12 * v, 3500, 'highpass'); },
+  okti: v => { ton(500, 0.04, 'square', 0.04 * v, 250); rausch(0.03, 0.05 * v, 2000); },
+  fee: v => { ton(1600 + Math.random() * 400, 0.12, 'sine', 0.025 * v, 2400); },
+  koko: v => { rausch(0.08, 0.15 * v, 2500); ton(1200, 0.08, 'triangle', 0.06 * v, 700); },
+  brumm: v => { ton(90, 0.6, 'sawtooth', 0.25 * v, 60); rausch(0.5, 0.3 * v, 300, 'lowpass'); },
+  summ: v => { ton(220, 0.5, 'sawtooth', 0.06 * v, 240); ton(330, 0.5, 'sawtooth', 0.03 * v, 345); },
+  hack: v => { for (let i = 0; i < 4; i++) ton(800 + i * 300, 0.05, 'square', 0.05 * v, null, i * 0.05); },
+  zauber: v => { for (let i = 0; i < 5; i++) ton(880 * Math.pow(1.26, i), 0.25, 'sine', 0.06 * v, null, i * 0.07); },
+  schlaf: v => { ton(600, 0.6, 'sine', 0.08 * v, 200); },
+  boing: v => { ton(250, 0.12, 'sine', 0.12 * v, 500); },
 };
 // Töne, die an einer Stelle in der Welt passieren, hören auch die Gäste
-const SFX_ORT = ['bea', 'bruno', 'nox', 'kiki', 'rolli', 'fritzi', 'rocky', 'kai', 'schwert', 'bumm', 'blub', 'faehig', 'blitz', 'greta', 'zara', 'pia', 'toni', 'turm', 'brunoE', 'eisstrahl', 'eisblock', 'rakete', 'walter', 'anker', 'schnauf', 'lumi', 'qualle', 'leucht'];
+const SFX_ORT = ['bea', 'bruno', 'nox', 'kiki', 'rolli', 'fritzi', 'rocky', 'kai', 'schwert', 'bumm', 'blub', 'faehig', 'blitz', 'greta', 'zara', 'pia', 'toni', 'turm', 'brunoE', 'eisstrahl', 'eisblock', 'rakete', 'walter', 'anker', 'schnauf', 'lumi', 'qualle', 'leucht',
+  'bodo', 'nora', 'bella', 'willi', 'graf', 'fina', 'okti', 'fee', 'koko', 'brumm', 'summ', 'hack', 'zauber', 'schlaf', 'boing'];
 const SFX_ROH = {};
 for (const n of SFX_ORT) {
   const f = SFX_ROH[n] = SFX[n];
@@ -363,6 +443,8 @@ function neuerHeld(heldId, team, istSpieler, name) {
     sprintT: 0, sprintDir: null, sprintGetroffen: null, block: 0, klingen: 0, schwingT: 0, rollGetroffen: null,
     landung: null, steinhaut: 0, eisblock: 0, rutschen: 0, schneesturm: 0,
     schnaufen: 0, walze: 0, walzeT: 0, blubbern: 0, lichtstrahl: 0, lichtT: 0, nebelT: 0, nesselT: 0, nesselZiel: null,
+    wut: 0, energie: 0, flug: 100, schwarm: 0, schwarmT: 0, kmine: null, tonne: 0, flatterform: 0, wirbel: 0, wirbelT: 0, spannung: 0,
+    gehackt: 0, hackT: 0, marke: null, kraftT: 0, bestaeubung: 0, schlafT: 0, heilVerbot: 0, heilPlus: 0, power: 0, rmbAlt: false, feuerAlt: false, sanft: false,
     statistik: { elims: 0, tode: 0, schaden: 0, heilung: 0 },
     ein: { vx: 0, vz: 0, springen: false, feuer: false, rmb: false, shift: false, e: false, q: false, r: false },
     bot: { denkT: rnd(0, 0.3), ziel: null, reaktion: 0, pfad: null, pfadI: 0, pfadT: 0, navZiel: null, platz: null, strafe: rnd(1.5, 3), schildT: 0, steckT: 0, altPos: new THREE.Vector3(), rueckzug: false },
@@ -376,6 +458,7 @@ function setzeHeld(a, id) {
   a.hp = a.def.hp; a.munition = a.def.munition; a.ladeT = 0; a.cd = { rmb: 0, shift: 0, e: 0 };
   a.ult = 0; a.extra = 0; a.zoom = false; a.heilZiel = null; a.gross = 1; a.riese = 0; a.rollen = 0; a.klingen = 0; a.block = 0; a.steinhaut = 0; a.rutschen = 0; a.schneesturm = 0; a.landung = null;
   a.schnaufen = 0; a.walze = 0; a.blubbern = 0; a.lichtstrahl = 0; a.nesselZiel = null;
+  neueSachenAus(a); a.energie = 0; a.flug = 100;
   a.schild = id === 'bruno' ? { hp: 900, max: 900, aktiv: false, brechT: 0, ruheT: 0, mesh: null } : null;
   baueModell(a);
   if (a === ich) baueWaffe(id);
@@ -571,13 +654,18 @@ function schaden(z, menge, q, kopf = false) {
     const v = flachVor(z), dx = q.pos.x - z.pos.x, dz = q.pos.z - z.pos.z, l = Math.hypot(dx, dz) || 1;
     if ((dx * v.x + dz * v.z) / l > 0.3) { pers(z, 'block'); pers(q, 'block'); funke(brust(z).addScaledVector(new THREE.Vector3(v.x, 0, v.z), 0.6), 0xffffff, 3); return; }
   }
-  if (z.eisblock > 0 || z.blubbern > 0) return;
+  if (z.eisblock > 0 || z.blubbern > 0 || z.flatterform > 0) return;
+  if (z.schlafT > 0) { z.schlafT = 0; z.betaeubt = 0; }   // 💤 wer schläft, wacht beim Treffer auf
+  if (z.power > 0) menge *= 0.5;
+  if (q && q !== z && (q.power > 0 || q.kraftT > 0)) menge *= q.power > 0 ? 1.5 : 1.3;
+  if (q && q.wut > 0) menge *= 1.2;
   if (z.steinhaut > 0) menge *= 0.5;
   if (z.schnaufen > 0) menge *= 0.5;
   if (q && q.riese > 0) menge *= 1.4;
   const roh = menge;
-  if (z.extra > 0) { const ab = Math.min(z.extra, menge); z.extra -= ab; menge -= ab; }
+  if (z.extra > 0) { const ab = Math.min(z.extra, menge); z.extra -= ab; menge -= ab; if (z.held === 'nora') z.energie = Math.min(100, z.energie + ab * 0.3); }
   z.hp -= menge;
+  if (q && q.held === 'graf' && q !== z && q.lebt) heilen(q, roh * 0.25, null);   // 🦇 Vampir: Treffer heilen
   if (z.unsterblich > 0 && z.hp < 1) z.hp = 1;
   if (z.unsichtbar > 0) z.unsichtbar = 0;
   if (q && q !== z) {
@@ -590,16 +678,25 @@ function schaden(z, menge, q, kopf = false) {
   if (z.hp <= 0) ausschalten(z, q);
 }
 function heilen(z, menge, q) {
-  if (!z.lebt || z.hp >= z.def.hp) return;
+  if (!z.lebt || z.hp >= z.def.hp || z.heilVerbot > 0) return;
+  if (z.heilPlus > 0) menge *= 1.5;
   const echt = Math.min(menge, z.def.hp - z.hp);
   z.hp += echt;
   if (q && q !== z) { q.statistik.heilung += echt; q.ult = Math.min(q.def.ultKosten, q.ult + echt); }
   else if (q) { q.ult = Math.min(q.def.ultKosten, q.ult + echt * 0.5); }
 }
+// alles von den neuen Helden ausschalten (beim Tod und beim Heldenwechsel)
+function neueSachenAus(a) {
+  a.wut = 0; a.schwarm = 0; a.tonne = 0; a.flatterform = 0; a.wirbel = 0; a.spannung = 0; a.gehackt = 0; a.hackT = 0; a.kraftT = 0;
+  a.bestaeubung = 0; a.schlafT = 0; a.heilVerbot = 0; a.heilPlus = 0; a.power = 0; a.sanft = false;
+  if (a.kmine) { a.kmine.t = a.kmine.life; a.kmine = null; }
+  if (a.marke) { a.marke.t = a.marke.life; a.marke = null; }
+}
 function ausschalten(z, q) {
   z.lebt = false; z.hp = 0; z.respawnT = 6; z.todesT = 0; z.statistik.tode++;
   z.heilZiel = null; z.ansturm = 0; z.gewitter = 0; z.zoom = false; z.rollen = 0; z.riese = 0; z.gross = 1; z.klingen = 0; z.froschregen = null; z.sprintT = 0; z.rutschen = 0; z.schneesturm = 0; z.landung = null; z.steinhaut = 0;
   z.schnaufen = 0; z.walze = 0; z.blubbern = 0; z.lichtstrahl = 0; z.nesselZiel = null;
+  neueSachenAus(z);
   if (z.schild) z.schild.aktiv = false;
   if (q && q !== z) { q.statistik.elims++; if (q.held === 'kai') q.cd.shift = 0; }
   modusTod(z);
@@ -645,6 +742,12 @@ function tempoVon(a) {
   if (a.walze > 0) tempo *= 0.8;
   if (a.blubbern > 0) tempo *= 2.2;
   if (a.lichtstrahl > 0) tempo *= 1.3;
+  if (a.wut > 0) tempo *= 1.3;
+  if (a.flatterform > 0) tempo *= 1.5;
+  if (a.wirbel > 0) tempo *= 0.6;
+  if (a.bestaeubung > 0) tempo *= 1.25;
+  if (a.held === 'fina' && a.spannung > 0) tempo *= 0.7;
+  if (a.held === 'okti' && a.unsichtbar > 0) tempo *= 1.15;
   return tempo;
 }
 // 🌐 Gast: die eigene Bewegung schon mal selbst vorausrechnen (damit Laufen sich nicht "gummiartig" anfühlt).
@@ -676,7 +779,7 @@ function handeln(a, dt) {
   a.rueckstoss = Math.max(0, a.rueckstoss - dt * 6);
   if (a.extraT > 0) { a.extraT -= dt; if (a.extraT <= 0) a.extra = 0; }
   if (a.riese > 0) { a.riese -= dt; }
-  a.gross += ((a.riese > 0 ? 1.5 : 1) - a.gross) * Math.min(1, dt * 4);
+  a.gross += ((a.riese > 0 || a.wut > 0 ? 1.45 : 1) - a.gross) * Math.min(1, dt * 4);
   if (!a.lebt) return;
   a.ult = Math.min(d.ultKosten, a.ult + dt * 4);
   if (imSpawn(a)) heilen(a, 150 * dt, null);
