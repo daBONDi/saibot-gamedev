@@ -82,6 +82,23 @@
     .pfeil { font-size: 26px; opacity: .6; }
     .trainBtn { display: block; width: 520px; font-size: 22px !important; margin: 10px auto !important; }
     .trainBtn small { font-size: 15px; font-weight: normal; }
+    #trickBox { position: absolute; left: 28px; top: 36%; display: flex; flex-direction: column; gap: 4px; align-items: flex-start; }
+    .trick { font: italic 900 24px 'Segoe UI'; background: linear-gradient(90deg, rgba(150,60,255,.8), rgba(150,60,255,0)); padding: 3px 46px 3px 12px; border-radius: 8px; text-shadow: 0 2px 3px #000; animation: trickRein .25s ease-out, trickWeg .5s 2.1s forwards; }
+    .trick small { color: #ffe27a; font-size: 18px; }
+    @keyframes trickRein { from { transform: translateX(-60px) scale(1.3); opacity: 0; } }
+    @keyframes trickWeg { to { transform: translateX(-30px); opacity: 0; } }
+    #comboAnz { position: absolute; left: 28px; top: calc(36% - 50px); font: italic 900 32px 'Segoe UI'; color: #ff7af0; text-shadow: 0 3px 0 rgba(0,0,0,.5); white-space: nowrap; }
+    #comboAnz.gross { color: #ffd23f; font-size: 38px; animation: pop .4s; }
+    @keyframes pop { 0% { transform: scale(1.6); } }
+    #freestyleHilfe { position: absolute; right: 16px; top: 70px; background: rgba(0,0,0,.55); padding: 8px 12px; border-radius: 10px; font-size: 13px; line-height: 1.5; text-align: center; }
+    .fsGitter { display: grid; grid-template-columns: 1fr 1fr; gap: 0 12px; text-align: left; margin: 5px 0; }
+    .fsGitter span { opacity: .55; } .fsGitter span.alt { opacity: .8; } .fsGitter span.ok { opacity: 1; color: #9dff8a; }
+    #trickBuchListe { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; max-width: 980px; max-height: 46vh; overflow-y: auto; text-align: left; }
+    #trickStil { font-size: 20px; margin-bottom: 10px; } #trickStil small { font-size: 15px; color: #cfd8ff; }
+    #trickFrei { display: flex; gap: 8px; margin: 12px; } #trickFrei span { padding: 6px 12px; border-radius: 10px; background: rgba(255,255,255,.06); opacity: .6; }
+    #trickFrei span.ok { opacity: 1; background: rgba(93,255,74,.15); border: 2px solid #5dff4a; }
+    .teil.stilTeil { background: rgba(150,60,255,.18); }
+    .trainBtn.frei { background: linear-gradient(90deg, #9a5cff, #ff5fb0); }
     #onStatus, #lobInfo { min-height: 26px; color: #ffd98a; font-weight: bold; }
   </style>
 </head>
@@ -93,6 +110,9 @@
     <div id="replayBanner" class="versteckt">🎬 WIEDERHOLUNG<small id="replayTipp"></small></div>
     <canvas id="karte" width="150" height="215"></canvas>
     <div id="ticker"></div>
+    <div id="comboAnz"></div>
+    <div id="trickBox"></div>
+    <div id="freestyleHilfe" class="versteckt"></div>
     <div id="meldung"></div>
     <div id="untermeldung"></div>
     <div id="kamera"></div>
@@ -115,10 +135,11 @@
       Dein Auto: <select id="wahlAuto"><option value="sportwagen">🏎️ Sportwagen</option><option value="gelaende">🚙 Geländewagen</option><option value="pickup">🛻 Pickup</option><option value="kombi">🚗 Kombi</option><option value="kleinwagen">🚘 Kleinwagen</option><option value="rallye">🏁 Rallye-Auto</option></select> <small>(alle Autos sind gleich schnell – nur das Aussehen ist anders)</small>
     </div>
     <div><button id="spielen">LOS GEHT'S!</button><button id="onlineKnopf">🌐 ONLINE</button></div>
-    <div class="klein"><button id="turnierKnopf">🏁 Turnier</button><button id="trainingKnopf">🤖 Training</button><button id="garageKnopf">🛒 Garage</button><button id="erfolgeKnopf">🏅 Erfolge</button></div>
+    <div class="klein"><button id="turnierKnopf">🏁 Turnier</button><button id="trainingKnopf">🤖 Training</button><button id="trickKnopf">📖 Tricks</button><button id="garageKnopf">🛒 Garage</button><button id="erfolgeKnopf">🏅 Erfolge</button></div>
     <div class="steuerung">
       <kbd>W</kbd><kbd>S</kbd> Gas / Bremse · <kbd>A</kbd><kbd>D</kbd> lenken · <kbd>Leertaste</kbd> springen (2× = Salto in die Richtung!)<br>
       <kbd>Shift</kbd> BOOST (damit kannst du fliegen!) · 🛹 Fahr am Rand die Rampen und Wände hoch! · 🖱️ <kbd>linke Maustaste</kbd> driften (oder <kbd>X</kbd>) · In der Luft: <kbd>W</kbd><kbd>S</kbd><kbd>A</kbd><kbd>D</kbd> drehen, <kbd>Q</kbd><kbd>E</kbd> rollen<br>
+      ✨ Tricks (Salto, Fassrolle, Luftschuss …) geben Stilpunkte – mehrere schnell hintereinander = COMBO!<br>
       <kbd>C</kbd> Ball-Kamera an/aus · <kbd>M</kbd> Musik an/aus · <kbd>Esc</kbd> Pause · 🎮 Gamepad geht auch (RT Gas, A Springen, B Boost)
     </div>
     <p id="statistik"></p>
@@ -143,6 +164,15 @@
     <div id="erfolgeRang"></div>
     <div id="erfolgeListe"></div>
     <button id="erfolgeZurueck">ZURÜCK</button>
+  </div>
+
+  <div id="trickBuch" class="overlay versteckt">
+    <h2>📖 Trick-Buch</h2>
+    <div id="trickStil"></div>
+    <div id="trickBuchListe"></div>
+    <div style="margin-top:10px">🔓 Tor-Explosionen, die du mit ✨ Stilpunkten freischaltest:</div>
+    <div id="trickFrei"></div>
+    <div><button id="trickFreestyle">🤸 FREESTYLE ÜBEN</button><button id="trickZurueck" class="aus">Zurück</button></div>
   </div>
 
   <div id="turnier" class="overlay versteckt">
@@ -199,6 +229,6 @@
   <script type="importmap">
   { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/" } }
   </script>
-  <script type="module" src="spiel.js?v=9"></script>
+  <script type="module" src="spiel.js?v=10"></script>
 </body>
 </html>

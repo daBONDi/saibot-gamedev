@@ -2041,6 +2041,171 @@ function trainingEnde() {
 function trainingAufraeumen() { if (spiel.training) { scene.remove(spiel.training.gruppe); spiel.training = null; } }
 
 // =====================================================================
+//  ✨ TRICKS, COMBOS & 🤸 FREESTYLE-PLATZ
+// =====================================================================
+// [Name, Punkte, wie geht das?]
+const TRICKS = {
+  salto: ['🤸 Salto', 30, 'Doppelsprung, während du W drückst'],
+  rueckSalto: ['🙃 Rückwärtssalto', 40, 'Doppelsprung, während du S drückst'],
+  seitSalto: ['↔️ Seitwärtssalto', 40, 'Doppelsprung, während du A oder D drückst'],
+  fassrolle: ['🌀 Fassrolle', 100, 'In der Luft mit Q oder E einmal ganz herumrollen'],
+  kreisel: ['🌪️ Kreisel', 80, 'In der Luft mit A oder D einmal ganz herumdrehen'],
+  looping: ['🔁 Looping', 120, 'In der Luft mit W oder S einmal ganz überschlagen (ohne Salto)'],
+  flieger: ['✈️ Überflieger', 150, 'Mehr als 4 Sekunden in der Luft bleiben (Boost!)'],
+  wandlaeufer: ['🛹 Wandläufer', 80, '3 Sekunden an einer Wand entlangfahren'],
+  luftschuss: ['🚀 Luftschuss', 120, 'Den Ball hoch in der Luft fest treffen'],
+  deckenschuss: ['🦇 Deckenschuss', 200, 'Den Ball ganz oben unter der Decke treffen'],
+  wandschuss: ['🧱 Wandschuss', 80, 'Den Ball fest treffen, während du an der Wand fährst'],
+  saltoschuss: ['💫 Salto-Schuss', 100, 'Den Ball mit einem Salto wegschießen'],
+  dribbling: ['🎈 Luft-Dribbling', 150, 'Den Ball in der Luft 2× hintereinander treffen, bevor er den Boden berührt'],
+  ueberschall: ['⚡ Überschall-Schuss', 60, 'Mit Überschall in den Ball krachen'],
+  rueckwaerts: ['🔙 Rückwärts-Schuss', 80, 'Den Ball fest treffen, während du rückwärts fährst'],
+  dach: ['🎩 Dach-Dribbling', 250, 'Den Ball 2 Sekunden auf dem Autodach balancieren (Freestyle: T drücken!)'],
+  tor: ['⚽ Tor', 100, 'Ein Tor schießen (oder einen Korb werfen)'],
+  fernschuss: ['🎯 Fernschuss', 200, 'Ein Tor schießen, wenn du den Ball in deiner eigenen Hälfte getroffen hast'],
+};
+const COMBO_ZEIT = 3, COMBO_MAX = 5;
+const trick = { uhr: 0, luft: null, wandT: 0, dachStart: -9, dachLetzt: -9, dachGemeldet: false, kette: 0, ketteBoden: -1, ketteUhr: -9, schussZ: 0, schussUhr: -9, combo: { n: 0, summe: 0, t: 0 }, anzeigeT: 0, session: {} };
+function trickReset() { trick.luft = null; trick.wandT = 0; trick.kette = 0; trick.dachLetzt = -9; trick.schussUhr = -9; }
+
+// läuft in jedem Physik-Schritt für DEIN Auto: misst Drehungen in der Luft, Wandfahrten …
+function trickPhysik(a, dt) {
+  trick.uhr += dt;
+  if (a.kaputt > 0) { trick.luft = null; trick.wandT = 0; return; }
+  if (!a.boden) {
+    const L = trick.luft || (trick.luft = { roll: 0, gier: 0, nick: 0, zeit: 0, hoch: 0, salto: false });
+    L.zeit += dt; L.hoch = Math.max(L.hoch, a.pos.y);
+    if (a.saltoT > 0) {
+      if (!L.salto) { L.salto = true; const x = a.dreh.x, z = a.dreh.z; trickMachen(Math.abs(z) > Math.abs(x) * 1.5 ? 'seitSalto' : x < 0 ? 'rueckSalto' : 'salto'); }
+    } else { L.nick += a.dreh.x * dt; L.gier += a.dreh.y * dt; L.roll += a.dreh.z * dt; }   // Salto-Drehungen zählen nicht doppelt
+    trick.wandT = 0;
+  } else {
+    if (trick.luft) gelandet();
+    if (a.n.y < 0.5 && a.n.y > -0.5) { const vorher = trick.wandT; trick.wandT += dt; if (vorher < 3 && trick.wandT >= 3) trickMachen('wandlaeufer'); }
+    else trick.wandT = 0;
+  }
+}
+function gelandet() {
+  const L = trick.luft; trick.luft = null; trick.kette = 0;
+  const ganz = w => Math.floor((Math.abs(w) + 0.6) / (Math.PI * 2));   // ab ca. 325° zählt es als ganze Drehung
+  const r = ganz(L.roll), g = ganz(L.gier), n = ganz(L.nick);
+  if (r) trickMachen('fassrolle', r);
+  if (g) trickMachen('kreisel', g);
+  if (n) trickMachen('looping', n);
+  if (L.zeit >= 4 && L.hoch > 10) trickMachen('flieger', Math.floor(L.zeit / 4));
+}
+// DU hast den Ball getroffen
+function trickBall(a, vorher) {
+  if (spiel.phase !== 'spiel') return;
+  if (!a.boden && ball.pos.y > 4) {   // 🎈 Luft-Dribbling: wieder du, Ball war nicht am Boden, du auch nicht
+    if (vorher === a && trick.kette > 0 && ball.bodenNr === trick.ketteBoden && trick.uhr - trick.ketteUhr > 0.3) { trick.kette++; trickMachen('dribbling'); }
+    else if (trick.kette === 0 || vorher !== a || ball.bodenNr !== trick.ketteBoden) trick.kette = 1;
+    trick.ketteBoden = ball.bodenNr; trick.ketteUhr = trick.uhr;
+  } else trick.kette = 0;
+  trick.schussZ = ball.pos.z; trick.schussUhr = trick.uhr;
+  if (ball.vel.length() < 18) return;   // nur feste Schüsse zählen als Trick-Schuss
+  if (!a.boden && a.pos.y > HOCH - 8) trickMachen('deckenschuss');
+  else if (!a.boden && ball.pos.y > 7) trickMachen('luftschuss');
+  else if (a.boden && a.n.y < 0.5) trickMachen('wandschuss');
+  if (a.saltoT > 0) trickMachen('saltoschuss');
+  if (tempo(a) > SUPER_V) trickMachen('ueberschall');
+  if (a.vel.dot(vorne(a)) < -6) trickMachen('rueckwaerts');
+}
+function trickDach() {
+  if (spiel.phase !== 'spiel') return;
+  if (trick.uhr - trick.dachLetzt > 0.7) { trick.dachStart = trick.uhr; trick.dachGemeldet = false; }
+  trick.dachLetzt = trick.uhr;
+  if (!trick.dachGemeldet && trick.uhr - trick.dachStart >= 2) { trick.dachGemeldet = true; trickMachen('dach'); }
+}
+function trickMachen(id, anzahl = 1) {
+  const T = TRICKS[id]; if (!T || !ich || spiel.zustand !== 'spiel') return;
+  const pkt = T[1] * anzahl, c = trick.combo;
+  c.n++; c.summe += pkt; c.t = COMBO_ZEIT;
+  trick.session[id] = true;
+  const neuEntdeckt = !profil.tricks[id];
+  profil.tricks[id] = (+profil.tricks[id] || 0) + anzahl;
+  const el = document.createElement('div'); el.className = 'trick';
+  el.innerHTML = `${T[0]}${anzahl > 1 ? ' ×' + anzahl : ''} <small>+${pkt}</small>`;
+  const box = $('trickBox'); box.appendChild(el); while (box.children.length > 5) box.firstChild.remove();
+  setTimeout(() => el.remove(), 2600);
+  const anz = $('comboAnz'); anz.classList.remove('gross'); trick.anzeigeT = 0;
+  anz.textContent = c.n >= 2 ? `🔥 COMBO ×${Math.min(COMBO_MAX, c.n)} · ${c.summe}` : '';
+  if (ac) { const f = 520 * Math.pow(2, Math.min(14, (c.n - 1) * 2) / 12); ton(f, 0.12, 'triangle', 0.08); ton(f * 1.5, 0.18, 'triangle', 0.06, null, 0.07); }
+  if (neuEntdeckt) { toast('✨ Neuer Trick: ' + T[0], T[2]); erfolg('trick1'); if (Object.keys(TRICKS).every(k => profil.tricks[k])) erfolg('tricks'); }
+  if (id === 'dach') erfolg('dach');
+  if (spiel.training && spiel.training.art === 'freestyle') freestyleListe();
+}
+// Combo vorbei → Punkte × Combo-Größe (höchstens × 5) gutschreiben
+function comboEnde() {
+  const c = trick.combo; if (!c.n) return;
+  const mal = Math.min(COMBO_MAX, c.n), gesamt = c.summe * mal, vorher = profil.stil;
+  profil.stil += gesamt; spiel.stilSpiel = (spiel.stilSpiel || 0) + gesamt;
+  if (c.n > (+profil.zaehler.besteCombo || 0)) profil.zaehler.besteCombo = c.n;
+  if (c.n >= 5) erfolg('combo5');
+  if (profil.stil >= 20000) erfolg('stil');
+  for (const t of SHOP.explo.teile) if (t[4] && vorher < t[4] && profil.stil >= t[4]) toast('🔓 Freigeschaltet: ' + t[1], 'Neue Tor-Explosion – zieh sie in der 🛒 Garage an!');
+  profilSpeichern();
+  const anz = $('comboAnz');
+  if (c.n >= 2 && spiel.zustand === 'spiel') {
+    anz.textContent = `🔥 ${c.n}er-COMBO! ${c.summe} × ${mal} = ${gesamt} ✨`; anz.classList.add('gross'); trick.anzeigeT = 2;
+    if (ac) [0, 4, 7, 12].forEach((s, i) => ton(523 * Math.pow(2, s / 12), 0.3, 'triangle', 0.07, null, i * 0.07));
+  } else anz.textContent = '';
+  c.n = 0; c.summe = 0;
+}
+function trickUpdate(dt) {
+  const c = trick.combo;
+  if (c.n > 0) { c.t -= dt; $('comboAnz').style.opacity = c.n >= 2 ? 0.45 + 0.55 * Math.min(1, c.t / 1.2) : 1; if (c.t <= 0) comboEnde(); }
+  else if (trick.anzeigeT > 0) { $('comboAnz').style.opacity = 1; trick.anzeigeT -= dt; if (trick.anzeigeT <= 0) { $('comboAnz').textContent = ''; $('comboAnz').classList.remove('gross'); } }
+}
+
+// ---------------- 🤸 Freestyle-Platz ----------------
+function freestyleStarten() {
+  spielStarten({ liste: [{ team: 'blau', typ: $('wahlAuto').value, name: 'Du', wer: 'ich', kos: profil.aus }], groesse: 1, zeit: 999, skill: 0, modus: 'fussball' }, 'ich');
+  spiel.training = { art: 'freestyle', zeit: 0, gruppe: new THREE.Group(), ziele: [], fertig: false, torT: 0 };
+  scene.add(spiel.training.gruppe);
+  spiel.nochmal = freestyleStarten;
+  W.boostFrei = true;
+  $('tafelText').textContent = '🤸 FREESTYLE · Esc = Menü';
+  untermeldung('Endlos Boost! R = Ball zu dir · T = Ball aufs Dach · G = Ball hoch in die Luft', 6);
+  $('freestyleHilfe').classList.remove('versteckt'); freestyleListe();
+}
+function freestyleListe() {
+  const ids = Object.keys(TRICKS), heute = ids.filter(k => trick.session[k]).length;
+  $('freestyleHilfe').innerHTML = `<b>✨ Tricks heute: ${heute}/${ids.length}</b><div class="fsGitter">${ids.map(k => `<span class="${trick.session[k] ? 'ok' : profil.tricks[k] ? 'alt' : ''}" title="${TRICKS[k][2]}">${trick.session[k] ? '✅' : '⬜'} ${TRICKS[k][0]}</span>`).join('')}</div><small><kbd>R</kbd> Ball zu dir · <kbd>T</kbd> aufs Dach · <kbd>G</kbd> in die Luft</small>`;
+}
+function freestyleUpdate(dt) {
+  const tr = spiel.training;
+  ich.boost = 100;
+  if (neu.KeyR) ballHolen('vor'); else if (neu.KeyT) ballHolen('dach'); else if (neu.KeyG) ballHolen('luft');
+  if (tr.torT > 0) { tr.torT -= dt; if (tr.torT <= 0) ballHolen('mitte'); return; }
+  if (ball.sichtbar && Math.abs(ball.pos.z) > LANG + W.ballR) {   // Tor im Freestyle: deine Explosion!
+    torExplosion(profil.aus.explo, ball.pos.clone(), TEAMFARBE.blau); SFX.bumm(0.6); menge(2.5, 0.25); jubel = 1;
+    meldung('⚽ TOR!', TEAMCSS.blau, 1.5);
+    if (ball.letzter === ich) { trickMachen('tor'); if (trick.uhr - trick.schussUhr < 6 && Math.sign(trick.schussZ) === -Math.sign(ball.pos.z)) trickMachen('fernschuss'); }
+    ball.sichtbar = false; ball.mesh.visible = false; tr.torT = 2;
+  }
+}
+function ballHolen(art) {
+  const f = vorne(ich); f.y = 0; if (f.lengthSq() < 0.01) f.set(0, 0, 1); f.normalize();
+  ball.sichtbar = true; ball.mesh.visible = true; spiel.training.torT = 0; trick.kette = 0; ball.letzter = ball.vorletzter = null;
+  if (art === 'vor') { ball.pos.copy(ich.pos).addScaledVector(f, 14); ball.pos.y = 4; ball.vel.copy(f).multiplyScalar(-6); ball.vel.y = 6; }
+  else if (art === 'dach') { ball.pos.copy(ich.pos).addScaledVector(oben(ich), AUTO_H.y + W.ballR + 0.3); ball.vel.copy(ich.vel); }
+  else if (art === 'luft') { ball.pos.copy(ich.pos).addScaledVector(f, 10); ball.pos.y = Math.max(ball.pos.y, 3); ball.vel.copy(f).multiplyScalar(2); ball.vel.y = 24; }
+  else { ball.pos.set(0, 12, 0); ball.vel.set(0, 0, 0); }
+  if (feldAbstand(ball.pos.x, ball.pos.y, ball.pos.z) < W.ballR + 0.5) { ball.pos.copy(ich.pos).addScaledVector(oben(ich), 6); ball.vel.set(0, 0, 0); }   // nicht in die Wand stecken
+  SFX.kugel();
+}
+
+// ---------------- 📖 Trick-Buch ----------------
+function trickBuchZeigen() {
+  $('titel').classList.add('versteckt'); $('trickBuch').classList.remove('versteckt');
+  const ids = Object.keys(TRICKS), geschafft = ids.filter(k => profil.tricks[k]).length;
+  $('trickStil').innerHTML = `✨ <b>${profil.stil}</b> Stilpunkte · 📖 ${geschafft}/${ids.length} Tricks · 🔥 beste Combo: ${+profil.zaehler.besteCombo || 0}er<br><small>Mach mehrere Tricks schnell hintereinander (immer innerhalb von ${COMBO_ZEIT} Sekunden) – dann gibt's eine COMBO: Punkte ×2, ×3 … bis ×${COMBO_MAX}!</small>`;
+  $('trickBuchListe').innerHTML = ids.map(k => { const [n, p, wie] = TRICKS[k], x = +profil.tricks[k] || 0; return `<div class="erf ${x ? 'ok' : ''}">${x ? '✅' : '⬜'} <b>${n}</b> <small style="color:#ffe27a">+${p}</small><br><small>${wie}${x ? ` · ${x}× geschafft` : ''}</small></div>`; }).join('');
+  $('trickFrei').innerHTML = SHOP.explo.teile.filter(t => t[4]).map(t => `<span class="${profil.stil >= t[4] ? 'ok an' : ''}">${t[1]}<br><small>${profil.stil >= t[4] ? '✅ frei!' : `🔒 ${t[4]} ✨`}</small></span>`).join('');
+}
+
+// =====================================================================
 //  🏁 TURNIER: 4 Runden gegen immer stärkere Teams
 // =====================================================================
 const TURNIER = [['Achtelfinale', 'Rostlauben FC', 0], ['Viertelfinale', 'Turbo-Schnecken', 1], ['Halbfinale', 'Blitz-Brüder', 2], ['Finale', 'Die Champions', 3]];
@@ -2618,4 +2783,4 @@ $('lobAuto').onchange = e => {
   if (netz.gast) senden(netz.conn, { t: 'auto', typ: netz.meinAuto }); else lobbyAktualisieren();
 };
 
-window.TT = { get toreOffen() { return toreOffen; }, W, SHOP, ERFOLGE, profil, trainingStarten, turnierZeigen, garageKlick, setGarageKat: k => { garageKat = k; }, maus, musik, baueAuto, AUTO_TYPEN, feldAbstand, spiel, ball, get ich() { return ich; }, update, neuesSpiel, tasten, neu, POLSTER, netz, raumErstellen, beitreten, lobbyStarten, zurueckInDenRaum, onlineVerlassen };
+window.TT = { get toreOffen() { return toreOffen; }, W, SHOP, ERFOLGE, profil, trainingStarten, turnierZeigen, garageKlick, setGarageKat: k => { garageKat = k; }, maus, musik, baueAuto, AUTO_TYPEN, feldAbstand, spiel, ball, get ich() { return ich; }, update, neuesSpiel, tasten, neu, POLSTER, netz, raumErstellen, beitreten, lobbyStarten, zurueckInDenRaum, onlineVerlassen, trick, TRICKS, freestyleStarten, ballHolen, trickMachen, comboEnde, torExplosion, trickBuchZeigen, zumMenue, garageOeffnen };
