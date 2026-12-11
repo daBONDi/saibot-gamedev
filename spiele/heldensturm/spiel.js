@@ -1132,6 +1132,26 @@ function handeln(a, dt) {
   }
   if (a.held === 'fina' && e.rmb && a.cd.rmb <= 0) { a.cd.rmb = d.rmb.cd; neuesProjektil(a, 'spaeh', auge(a).addScaledVector(dir, 0.6), dir.clone().multiplyScalar(50), 8, 0.1); SFX.fina(lautVon(a.pos)); }
   if (a.held === 'okti') oktiHacken(a, e, dir, dt);
+  if (a.held === 'gepa' && e.rmb && a.cd.rmb <= 0 && darfSchiessen) {   // ❌ X-Schuss
+    a.cd.rmb = d.rmb.cd; a.rueckstoss = 1;
+    for (const [sx, sy] of [[1, 1], [-1, -1], [1, -1], [-1, 1]]) for (const k of [1, 2]) {
+      const dd = streue(richtung(a.yaw + sx * k * 0.028, a.pitch + sy * k * 0.028), fehler);
+      const pr = neuesProjektil(a, 'xkugel', auge(a).addScaledVector(dd, 0.5), dd.multiplyScalar(85), 0, 0.09); pr.dmg = 20;
+    }
+    SFX.gepa(lautVon(a.pos)); SFX.gepa(lautVon(a.pos) * 0.7);
+  }
+  if (a.held === 'eiko' && e.rmb && a.cd.rmb <= 0 && a.ladeT <= 0) {   // 🌰 Wurfnuss
+    a.cd.rmb = d.rmb.cd; a.rueckstoss = 0.6; a.feuerT = Math.max(a.feuerT, 0.3);
+    const dd = streue(dir, fehler * 0.6), pr = neuesProjektil(a, 'nuss', auge(a).addScaledVector(dd, 0.5), dd.multiplyScalar(70), 3, 0.09);
+    pr.dmg = 45; pr.kopfMal = 3; SFX.eiko(lautVon(a.pos));
+  }
+  if (a.held === 'odo' && e.rmb && a.cd.rmb <= 0) {   // 🌿 Algenfessel
+    a.cd.rmb = d.rmb.cd;
+    const t = strahl(auge(a), dir, 22, a.team);
+    if (t.art === 'held') { schaden(t.held, 30, a, t.kopf); t.held.gefesselt = 2.5; pers(t.held, 'meldung', '🌿 Gefesselt – kein Sprinten!', '#5ac87a'); }
+    else if (t.art === 'schild') schildTreffer(t.held, 30, a); else if (t.art === 'turm') turmTreffer(t.zone, 30, a); else if (t.art === 'kuppel') kuppelTreffer(t.zone, 30, a);
+    linie(a === ich ? waffenSpitze() : brust(a), t.punkt, 0x3a9a4a, 0.3, a); SFX.wasser(lautVon(a.pos));
+  }
   if (a.held === 'willi' && rmbKante && a.cd.rmb <= 0) {
     a.cd.rmb = d.rmb.cd;
     if (a.kmine && !a.kmine.weg && a.kmine.t < a.kmine.life) kmineZuenden(a);
@@ -1222,6 +1242,43 @@ function handeln(a, dt) {
     else if (a.held === 'lumi') { a.blubbern = 0.8; a.unsichtbar = 0.8; a.nesselZiel = null; funke(brust(a), 0xff8de0, 16); effektKugel(brust(a), 1.2, 0xff8de0, 0.3); }
     else if (a.held === 'toni') { a.vel.y = 15; a.gleiten = 2.5; a.amBoden = false; funke(a.pos.clone(), 0xff7a1a, 16); SFX.rakete(lautVon(a.pos)); }
     else if (a.held === 'rocky') { a.verstaerker = 3; ringEffekt(a.pos.clone().setY(a.pos.y + 0.2), 10, a.lied === 'heil' ? 0x7ed957 : 0xffd23f); }
+    else if (a.held === 'spinella') {   // 🕸️ Spinnfaden
+      const t = strahl(auge(a), dir, 26, a.team);
+      if (t.art) { a.hakenP = t.punkt.clone().addScaledVector(dir, -0.6); a.hakenT = 1.2; SFX.spinellaL(lautVon(a.pos)); }
+      else { a.cd.shift = 0.4; if (a.istSpieler) pers(a, 'meldung', '🕸️ Zu weit weg – ziel auf eine Wand!', '#c9a6ff'); }
+    }
+    else if (a.held === 'schildi') {   // ⚙️ Panzermodus an/aus
+      if (a.panzer > 0) { a.panzer = 0; a.cd.shift = 3; } else { a.panzer = 7; a.ladeT = 0; a.munition = d.munition; SFX.schildi(1); }
+    }
+    else if (a.held === 'hasi') { if (a.mech) { a.boostT = 1.6; SFX.rakete(lautVon(a.pos)); } else { a.vel.y = 11; a.amBoden = false; a.cd.shift = 2; } }
+    else if (a.held === 'lola') {   // 💦 Spuckflinte: alle vorne wegschubsen, Lola fliegt nach hinten
+      for (const h of feinde(a)) { const v = brust(h).sub(auge(a)), l = v.length(); if (l < 8 && v.dot(dir) / l > 0.5 && sicht(auge(a), brust(h))) { schaden(h, 40, a); wegstossen(h, a.pos, 13, 5); funke(brust(h), 0xdff0ff, 6); } }
+      a.vel.x = -dir.x * 14; a.vel.z = -dir.z * 14; a.vel.y = 7; a.amBoden = false;
+      ringEffekt(auge(a).addScaledVector(dir, 1.5), 2, 0xdff0ff); SFX.spuck(lautVon(a.pos));
+    }
+    else if (a.held === 'gepa') {   // 💨 zur Seite huschen
+      let mx = e.vx, mz = e.vz; if (Math.hypot(mx, mz) < 0.1) { const v = flachVor(a); mx = -v.z; mz = v.x; }
+      const l = Math.hypot(mx, mz); a.sprintDir = new THREE.Vector3(mx / l, 0, mz / l); a.sprintT = 0.18; a.sanft = true; a.sprintGetroffen = new Set();
+      funke(brust(a), 0xf2b83a, 8);
+    }
+    else if (a.held === 'eiko') {   // 🌳 zu einem Freund hüpfen (auch durch Wände!)
+      let ziel = a.istSpieler ? zielFreundWand(a, dir, 35) : a.bot.feeZiel || a.bot.patient;
+      if (ziel && ziel.lebt && ziel !== a && ziel.pos.distanceTo(a.pos) < 40) {
+        funke(brust(a), 0xff9a3a, 14); const v = flachVor(ziel);
+        a.pos.set(ziel.pos.x - v.x * 1.2, ziel.pos.y, ziel.pos.z - v.z * 1.2); if (!frei(a.pos.x, a.pos.z, a.pos.y, d.radius)) a.pos.copy(ziel.pos);
+        a.vel.set(0, 0, 0); a.unsterblich = Math.max(a.unsterblich, 0.4); funke(brust(a), 0xff9a3a, 14); SFX.eiko(lautVon(a.pos));
+      } else { a.cd.shift = 0; if (a.istSpieler) pers(a, 'meldung', '🌳 Schau auf einen Freund!', '#ff9a3a'); }
+    }
+    else if (a.held === 'odo') {   // 🌊 Wellenrutsche – nochmal Shift = zurück zum Start
+      if (a.otterStart) {
+        funke(brust(a), 0x46b4ff, 14); a.pos.copy(a.otterStart); a.vel.set(0, 0, 0); heilen(a, 50, a); funke(brust(a), 0x46b4ff, 14);
+        a.otterStart = null; a.otterT = 0; SFX.wasser(lautVon(a.pos));
+      } else {
+        a.otterStart = a.pos.clone(); a.otterT = 3; a.cd.shift = 0.35;
+        const v = flachVor(a); a.sprintDir = new THREE.Vector3(v.x, 0, v.z); a.sprintT = 0.24; a.sanft = true; a.sprintGetroffen = new Set();
+        SFX.wasser(lautVon(a.pos));
+      }
+    }
     else if (a.held === 'bodo') { const v = flachVor(a); a.vel.y = 13; a.vel.x += v.x * 13; a.vel.z += v.z * 13; a.amBoden = false; a.landung = { r: 4, max: 50, min: 20, farbe: 0x46e6ff, stun: 0 }; if (a.wut > 0) a.cd.shift = 2; }
     else if (a.held === 'nora') {
       let ziel = a.istSpieler ? zielFreund(a, dir, 25) : a.bot.blaseZiel;
@@ -1289,7 +1346,16 @@ function handeln(a, dt) {
       const v = dir.clone(); v.y = 0; v.normalize();
       neuesProjektil(a, 'qualle', auge(a).addScaledVector(v, 0.8).add(new THREE.Vector3(0, -0.4, 0)), v.multiplyScalar(9), 0, 0.35);
       SFX.qualle(lautVon(a.pos));
-    } else if (a.held === 'bodo') {   // 📢 Brummbär-Brüller
+    } else if (a.held === 'spinella') wurf('giftnetz', 0.2);
+    else if (a.held === 'schildi') { const pr = wurf('huepf', 0.22); pr.vel.multiplyScalar(1.3); }
+    else if (a.held === 'hasi') { if (a.mech) { a.moehren = 12; a.moehrenT = 0; } else a.cd.e = 0; }
+    else if (a.held === 'lola') { const pr = wurf('dynamit', 0.2); pr.vel.multiplyScalar(1.2); }
+    else if (a.held === 'gepa') {   // 🛴 Turbo-Roller: einmal = draufstellen, nochmal = werfen
+      if (a.roller > 0) rollerWerfen(a); else { a.roller = 5; a.cd.e = 0.4; SFX.faehig(lautVon(a.pos)); }
+    }
+    else if (a.held === 'eiko') { const pr = neuesProjektil(a, 'gloeckchen', auge(a).addScaledVector(dir, 0.6), dir.clone().multiplyScalar(28).add(new THREE.Vector3(0, 2, 0)), SCHWERKRAFT * 0.6, 0.16); SFX.glocke(lautVon(a.pos)); }
+    else if (a.held === 'odo') wurf('badkugel', 0.25);
+    else if (a.held === 'bodo') {   // 📢 Brummbär-Brüller
       ringEffekt(a.pos.clone().setY(a.pos.y + 0.5), 8, 0xa0683a); SFX.brumm(lautVon(a.pos)); pers(a, 'wackeln', 0.25);
       for (const h of feinde(a)) if (h.pos.distanceTo(a.pos) < 8) { schaden(h, 20, a); wegstossen(h, a.pos, 13, 5); h.verlangsamt = 2; }
     } else if (a.held === 'nora') wurf('energie', 0.25);
@@ -1370,6 +1436,32 @@ function handeln(a, dt) {
       a.walze = 5; a.walzeT = 0; a.schnaufen = 0;
     } else if (a.held === 'lumi') {
       a.lichtstrahl = 7; a.lichtT = 0; SFX.leucht(lautVon(a.pos)); ringEffekt(a.pos.clone().setY(a.pos.y + 1), 4, 0xffe066);
+    } else if (a.held === 'spinella') {   // 👁️ Spinnenblick: das ganze Team sieht alle Gegner durch Wände
+      a.netzblick = 12; for (const h of freunde(a)) pers(h, 'meldung', '👁️ SPINNENBLICK – ihr seht alle Gegner!', '#c9a6ff');
+    } else if (a.held === 'schildi') {   // 🎯 drei Granaten fallen vom Himmel
+      const t = strahl(auge(a), dir, 70, a.team), p = t.punkt.clone(); p.y = bodenUnterPunkt(p);
+      const v = flachVor(a);
+      [-1, 0, 1].forEach((k, i) => { const q2 = p.clone().add(new THREE.Vector3(-v.z * k * 4.5, 0, v.x * k * 4.5)); q2.y = bodenUnterPunkt(q2.clone().setY(p.y + 3)); const z = neueZone('granate', q2, a); z.t = -0.35 * i; });
+      SFX.rakete(1);
+    } else if (a.held === 'hasi') {
+      if (a.mech) {   // 💥 der Anzug fliegt los und explodiert
+        const v = flachVor(a), p = a.pos.clone().add(new THREE.Vector3(v.x * 1.5, 1.2, v.z * 1.5));
+        if (!frei(p.x, p.z, a.pos.y, 0.8)) p.set(a.pos.x, a.pos.y + 1.2, a.pos.z);
+        neuesProjektil(a, 'mech', p, new THREE.Vector3(v.x * 7, 3, v.z * 7), SCHWERKRAFT, 0.9);
+        a.mech = false; a.hp = 150; a.vel.y = 10; a.amBoden = false; a.feldAnT = 0; a.boostT = 0;
+      } else { a.mech = true; a.hp = d.hp; effektKugel(brust(a), 2.5, 0xff8ac0, 0.5); ringEffekt(a.pos.clone().setY(a.pos.y + 0.2), 3, 0xff8ac0); pers(a, 'meldung', '🐰 NEUER ANZUG!', '#ff8ac0'); }
+    } else if (a.held === 'lola') {   // 🫏 Robo-Esel Rumpel springt aufs Feld
+      const t = strahl(auge(a), dir, 22, a.team), p = t.punkt.clone().addScaledVector(dir, -0.8); p.y = bodenUnterPunkt(p.clone().setY(p.y + 1));
+      neueZone('esel', p, a); ringEffekt(p.clone().setY(p.y + 0.1), 4, 0xe8cfa0); SFX.bumm(lautVon(p));
+      for (const h of feinde(a)) if (h.pos.distanceTo(p) < 4) { schaden(h, 60, a); wegstossen(h, p, 6, 11); }
+    } else if (a.held === 'gepa') {
+      a.spree = 3; a.spreeT = 0;
+    } else if (a.held === 'eiko') {   // 🍂 ein Blätter-Pfad nach vorne
+      const v = flachVor(a), o = a.pos.clone().setY(a.pos.y + 1), fd = new THREE.Vector3(v.x, 0, v.z), len = strahlWand(o, fd, 30);
+      for (let k = 0; k * 5 <= len; k++) { const p = a.pos.clone().addScaledVector(fd, k * 5); p.y = bodenUnterPunkt(p.clone().setY(p.y + 2)); neueZone('pfad', p, a); }
+      SFX.zauber(1);
+    } else if (a.held === 'odo') {
+      neueZone('heiligtum', a.pos.clone().setY(bodenUnterPunkt(a.pos)), a); SFX.wasser(1); SFX.zauber(1);
     } else if (a.held === 'bodo') {
       a.wut = 8; a.extra = Math.max(a.extra, 400); a.extraT = 8; SFX.brumm(1); pers(a, 'wackeln', 0.5); ringEffekt(a.pos.clone().setY(a.pos.y + 0.3), 6, 0xa0683a);
     } else if (a.held === 'nora') {
