@@ -4,7 +4,7 @@
 // =====================================================================
 import * as THREE from 'three';
 import { KARTEN, raster, hoehen, baueKarte } from './karten.js?v=3';
-import { baueFigur, baueWaffeVM } from './figuren.js?v=6';
+import { baueFigur, baueWaffeVM } from './figuren.js?v=7';
 
 const $ = id => document.getElementById(id);
 const rnd = (a, b) => a + Math.random() * (b - a);
@@ -2933,6 +2933,14 @@ function hudUpdate(dt) {
 // =====================================================================
 //  ANIMATION DER FIGUREN
 // =====================================================================
+function ausBounce(x) {   // Hüpf-Kurve: fällt hin und federt zweimal nach
+  const n = 7.5625, d = 2.75;
+  if (x < 1 / d) return n * x * x;
+  if (x < 2 / d) return n * (x -= 1.5 / d) * x + 0.75;
+  if (x < 2.5 / d) return n * (x -= 2.25 / d) * x + 0.9375;
+  return n * (x -= 2.625 / d) * x + 0.984375;
+}
+const vmZust = { yaw: 0, pitch: 0, sx: 0, sy: 0, boden: true, land: 0, vy: 0 };
 function modelleUpdate(dt) {
   const xray = ich && ich.eulenblick > 0;
   for (const a of spiel.helden) {
@@ -2949,19 +2957,84 @@ function modelleUpdate(dt) {
     m.gruppe.position.copy(a.pos);
     m.gruppe.rotation.y = a.yaw;
     m.gruppe.scale.setScalar(gr(a) * a.def.skala);
-    if (!a.lebt) { a.todesT += dt; m.koerper.rotation.x = Math.min(Math.PI / 2, a.todesT * 4); a.plakette.sprite.visible = false; if (m.extra.ring) m.extra.ring.visible = false; continue; }
-    m.koerper.rotation.x = a.rutschen > 0 ? -1.3 : 0;
-    m.koerper.position.y = a.rutschen > 0 ? 0.35 : 0;
-    const sw = Math.sin(a.laufPhase) * Math.min(1, Math.hypot(a.vel.x, a.vel.z) / 3) * 0.8;
-    m.beinL.rotation.x = a.amBoden ? sw : -0.5; m.beinR.rotation.x = a.amBoden ? -sw : 0.3;
-    const zielArm = 1.3 + a.pitch * 0.8 - a.rueckstoss * 0.3;
-    m.armR.rotation.x = a.schwingT > 0 ? 1.3 + Math.sin((0.25 - a.schwingT) * 12) * 1.2 : zielArm;
-    m.armL.rotation.x = a.held === 'rocky' ? 0.9 : zielArm;
-    m.armR.rotation.z = a.schwingT > 0 ? -0.6 : 0;
-    m.kopf.rotation.x = a.pitch * 0.5;
-    m.waffe.rotation.x = a.pitch * 0.8;
-    m.koerper.rotation.z = a.schlafT > 0 ? 1.2 : a.betaeubt > 0 ? Math.sin(spiel.zeit * 12) * 0.15 : 0;
-    m.koerper.rotation.y = a.block > 0 ? -0.4 : 0;
+    // ---------- 🎬 ANIMATIONEN ----------
+    const an = m.an || (m.an = { blinzel: rnd(1, 4), blinzelT: 0, hpAlt: a.hp, lebtAlt: a.lebt, bodenAlt: a.amBoden, vyAlt: 0, landT: 0, treffT: 0, popT: 0, kampfT: 0, kampf: 1, seed: rnd(0, 10), fall: 1, bL: 0, bR: 0, kL: 0, kR: 0 });
+    if (a.lebt && !an.lebtAlt) an.popT = 0.4;                                  // erscheint: ploppt auf
+    if (!a.lebt && an.lebtAlt) an.fall = Math.random() < 0.6 ? 1 : -1;        // fällt nach hinten oder vorne
+    if (a.lebt && a.hp < an.hpAlt - 1) an.treffT = 0.18;                      // getroffen: zuckt zusammen
+    if (a.amBoden && !an.bodenAlt && an.vyAlt < -5) an.landT = 0.22;           // hart gelandet: geht in die Knie
+    an.hpAlt = a.hp; an.lebtAlt = a.lebt; an.bodenAlt = a.amBoden; an.vyAlt = a.vel.y;
+    const zeit = spiel.zeit + an.seed, glatt = Math.min(1, dt * 15);
+    if (!a.lebt) {
+      a.todesT += dt; const tt = a.todesT;
+      const k1 = Math.min(1, tt / 0.22), k2 = clamp((tt - 0.12) / 0.6, 0, 1);
+      m.koerper.rotation.set(an.fall * Math.PI / 2 * ausBounce(k2), 0, 0);
+      m.koerper.position.y = 0.18 * k2 - 0.2 * k1 * (1 - k2);
+      m.beinL.rotation.x = m.beinR.rotation.x = 0.7 * k1 * (1 - k2 * 0.6);
+      m.knieL.rotation.x = m.knieR.rotation.x = -1.2 * k1 * (1 - k2 * 0.6);
+      m.armL.rotation.set(0.4, 0, 1.3 * k2); m.armR.rotation.set(0.4, 0, -1.3 * k2);
+      m.kopf.rotation.set(an.fall * 0.4 * k2, 0, 0.3 * k2);
+      for (const e of m.augen) e.scale.y = e.userData.sy * 0.1;
+      const weg = clamp((2.5 - tt) / 0.7, 0, 1);
+      for (const mat of m.mats) mat.opacity = weg;
+      for (const u of m.umrisse) u.visible = weg === 1;
+      a.plakette.sprite.visible = false; if (m.extra.ring) m.extra.ring.visible = false; continue;
+    }
+    // lokale Geschwindigkeit: vor = nach vorne, seit = nach rechts
+    const cy = Math.cos(a.yaw), sy = Math.sin(a.yaw);
+    const v = Math.hypot(a.vel.x, a.vel.z), k = Math.min(1, v / 5);
+    const lx = a.vel.x * cy - a.vel.z * sy, lz = a.vel.x * sy + a.vel.z * cy;
+    const vor = v > 0.3 ? -lz / v : 0, seit = v > 0.3 ? lx / v : 0;
+    const ph = a.laufPhase, sinP = Math.sin(ph), cosP = Math.cos(ph);
+    const fliegt = a.bestaeubung > 0 || a.schwarm > 0 || a.flatterform > 0 || (a.held === 'bella' && !a.amBoden && a.ein && a.ein.rmb);
+    let bL, bR, kL, kR, sz = 0;
+    if (fliegt) {   // Beine baumeln in der Luft
+      bL = 0.2 + Math.sin(zeit * 3) * 0.15; bR = -0.05 + Math.sin(zeit * 3 + 1.3) * 0.15; kL = -0.5; kR = -0.25;
+    } else if (!a.amBoden) {   // springen: Beine anziehen, fallen: Beine strecken
+      if (a.vel.y > 0) { bL = 0.75; bR = -0.15; kL = -1.2; kR = -0.45; } else { bL = 0.3; bR = -0.3; kL = -0.35; kR = -0.15; }
+    } else {
+      const A = 0.85 * k * Math.min(1, Math.abs(vor) + 0.35);
+      bL = sinP * A; bR = -sinP * A;
+      kL = -(0.08 + 1.1 * Math.max(0, cosP)) * k - 0.05; kR = -(0.08 + 1.1 * Math.max(0, -cosP)) * k - 0.05;
+      sz = seit * 0.3 * k;
+    }
+    an.bL += (bL - an.bL) * glatt; an.bR += (bR - an.bR) * glatt; an.kL += (kL - an.kL) * glatt; an.kR += (kR - an.kR) * glatt;
+    let land = 0; if (an.landT > 0) { an.landT -= dt; land = Math.sin(an.landT / 0.22 * Math.PI); }
+    m.beinL.rotation.set(an.bL + land * 0.5, 0, sz * sinP); m.beinR.rotation.set(an.bR + land * 0.5, 0, -sz * sinP);
+    m.knieL.rotation.x = an.kL - land * 1.0; m.knieR.rotation.x = an.kR - land * 1.0;
+    // Körper: nach vorne lehnen, in die Kurve lehnen, wippen, atmen
+    if (an.treffT > 0) an.treffT -= dt;
+    const treff = Math.max(0, an.treffT / 0.18), schnell = v > 9 ? 1 : 0;
+    const wipp = a.amBoden ? (0.035 - Math.abs(sinP) * 0.06) * k : 0;
+    m.koerper.rotation.x = a.rutschen > 0 ? -1.3 : -0.1 * k * vor - 0.22 * schnell + treff * 0.3 + a.rueckstoss * 0.06 + land * -0.15;
+    m.koerper.position.y = a.rutschen > 0 ? 0.35 : wipp - land * 0.18;
+    m.koerper.rotation.z = a.schlafT > 0 ? 1.2 : a.betaeubt > 0 ? Math.sin(spiel.zeit * 12) * 0.15 : -seit * 0.1 * k;
+    m.koerper.rotation.y = a.block > 0 ? -0.4 : sinP * 0.07 * k;
+    m.koerper.scale.set(1, 1 + Math.sin(zeit * 2.2) * 0.012 * (1 - k), 1);
+    // Arme: im Kampf zielen, sonst locker mitschwingen
+    if (a.feuerT > 0 || a.rueckstoss > 0.05 || a.heilZiel || a.zoom || (a.ein && (a.ein.feuer || a.ein.rmb)) || a.schwingT > 0 || a.klingen > 0 || a.wut > 0) an.kampfT = 1.5;
+    an.kampfT -= dt; an.kampf += ((an.kampfT > 0 ? 1 : 0) - an.kampf) * Math.min(1, dt * 8);
+    const kf = an.kampf, zielArm = 1.3 + a.pitch * 0.8 - a.rueckstoss * 0.3 + Math.sin(ph * 2) * 0.04 * k;
+    const lockerL = -sinP * 0.75 * k + 0.1 + Math.sin(zeit * 2.2) * 0.03, lockerR = 0.75 + sinP * 0.1 * k;
+    m.armR.rotation.x = a.schwingT > 0 ? 1.3 + Math.sin((0.25 - a.schwingT) * 12) * 1.2 : lockerR + (zielArm - lockerR) * kf;
+    m.armL.rotation.x = a.held === 'rocky' ? 0.9 : lockerL + (zielArm - lockerL) * kf;
+    m.armR.rotation.z = a.schwingT > 0 ? -0.6 : 0; m.armL.rotation.z = schnell * 0.15;
+    m.ellL.rotation.x = 0.2 + (1 - kf) * Math.max(0, sinP) * 0.5 * k; m.ellR.rotation.x = 0.25;
+    m.waffe.rotation.set(-0.45 + (a.pitch * 0.8 + 0.45) * kf, 0, 0);
+    if (a.ladeT > 0 && a.def.nachladen) {   // 🔄 Nachladen: Waffe kippen, andere Hand fummelt
+      const r = Math.sin(clamp(1 - a.ladeT / a.def.nachladen, 0, 1) * Math.PI);
+      m.waffe.rotation.z = r * 0.9; m.waffe.rotation.x -= r * 0.4;
+      m.armL.rotation.x = 0.9 + Math.sin(zeit * 14) * 0.25 * r; m.ellL.rotation.x = 1.1 * r + 0.2;
+    }
+    // Kopf: schaut nach oben/unten, guckt sich um, zuckt bei Treffern
+    m.kopf.rotation.set(a.pitch * 0.5 - treff * 0.35, (1 - k) * (1 - kf) * Math.sin(zeit * 0.5) * 0.4, (1 - k) * Math.sin(zeit * 0.7) * 0.06);
+    // 👀 Blinzeln (beim Schlafen Augen zu)
+    an.blinzel -= dt; if (an.blinzel <= 0) { an.blinzelT = 0.13; an.blinzel = rnd(1.5, 5); }
+    if (an.blinzelT > 0) an.blinzelT -= dt;
+    const auf = a.schlafT > 0 || an.blinzelT > 0 ? 0.1 : 1;
+    for (const e of m.augen) e.scale.y = e.userData.sy * auf;
+    // Erscheinen: kurz aufploppen
+    if (an.popT > 0) { an.popT -= dt; const f = 1 - Math.max(0, an.popT) / 0.4; m.gruppe.scale.multiplyScalar(Math.max(0.05, 1 - Math.pow(1 - f, 3) * Math.cos(f * 10))); }
     // Helden-Extras
     const x = m.extra;
     if (x.kugel) { const r = a.rollen > 0; x.kugel.visible = r; m.koerper.visible = !r; if (r) x.kugel.rotation.x -= Math.hypot(a.vel.x, a.vel.z) * dt / 0.75; }
@@ -3018,8 +3091,22 @@ function kameraUpdate(dt) {
   if (vm) {
     const w = vm.gruppe, lauf = Math.hypot(ich.vel.x, ich.vel.z) > 1 && ich.amBoden ? 1 : 0;
     w.visible = ich.lebt && !ich.zoom && ich.rollen <= 0 && ich.rutschen <= 0 && ich.tonne <= 0 && ich.flatterform <= 0;
-    w.position.set(0.32 + Math.sin(ich.laufPhase) * 0.015 * lauf, -0.3 + Math.abs(Math.cos(ich.laufPhase)) * 0.015 * lauf - (ich.ladeT > 0 ? 0.15 : 0), -0.6 + ich.rueckstoss * 0.08);
-    w.rotation.set(ich.rueckstoss * 0.15 + (ich.ladeT > 0 ? -0.5 : 0), ich.block > 0 ? 0.6 : 0, ich.block > 0 ? 0.8 : 0);
+    // Waffe schwingt hinterher, wenn du dich umschaust
+    let dyw = ich.yaw - vmZust.yaw; dyw = Math.atan2(Math.sin(dyw), Math.cos(dyw)); const dpi = ich.pitch - vmZust.pitch;
+    vmZust.yaw = ich.yaw; vmZust.pitch = ich.pitch;
+    vmZust.sx += (clamp(dyw * 0.5, -0.07, 0.07) - vmZust.sx) * Math.min(1, dt * 10);
+    vmZust.sy += (clamp(-dpi * 0.5, -0.06, 0.06) - vmZust.sy) * Math.min(1, dt * 10);
+    if (ich.amBoden && !vmZust.boden && vmZust.vy < -4) vmZust.land = 0.25;
+    vmZust.boden = ich.amBoden; vmZust.vy = ich.vel.y;
+    if (vmZust.land > 0) vmZust.land -= dt;
+    const landW = vmZust.land > 0 ? Math.sin(vmZust.land / 0.25 * Math.PI) * 0.06 : 0;
+    const luftW = ich.amBoden ? 0 : clamp(-ich.vel.y * 0.004, -0.05, 0.05);
+    const laden = ich.ladeT > 0 && ich.def.nachladen ? Math.sin(clamp(1 - ich.ladeT / ich.def.nachladen, 0, 1) * Math.PI) : 0;
+    const renn = Math.hypot(ich.vel.x, ich.vel.z) > 9 ? 1 : 0;
+    w.position.set(0.32 + Math.sin(ich.laufPhase) * 0.025 * lauf + vmZust.sx,
+      -0.3 + Math.abs(Math.cos(ich.laufPhase)) * 0.02 * lauf + Math.sin(spiel.zeit * 2) * 0.004 + vmZust.sy + luftW - landW - laden * 0.15 - renn * 0.05,
+      -0.6 + ich.rueckstoss * 0.08);
+    w.rotation.set(ich.rueckstoss * 0.15 - laden * 0.7 - renn * 0.25, (ich.block > 0 ? 0.6 : 0) + vmZust.sx * 1.5, (ich.block > 0 ? 0.8 : 0) + laden * 0.6 + renn * 0.3 + Math.sin(ich.laufPhase) * 0.03 * lauf);
     if (ich.schwingT > 0) { w.rotation.y = -1.2 + (0.25 - ich.schwingT) * 10; w.rotation.z = -0.5; }
     if (vm.extra.schwert) { vm.extra.schwert.visible = ich.klingen > 0; vm.extra.stern.visible = ich.klingen <= 0; }
     if (vm.extra.spitze) vm.extra.spitze.scale.setScalar(ich.ein.feuer || (ich.held === 'fee' && (ich.ein.rmb || ich.bestaeubung > 0)) ? 1.5 + Math.sin(spiel.zeit * 40) * 0.4 : 1);
@@ -3115,7 +3202,9 @@ function machePortraits() {
   const cam = new THREE.PerspectiveCamera(30, 220 / 230, 0.1, 20);
   for (const id of Object.keys(HELDEN)) {
     const f = baueFigur(id, TEAMFARBE.blau);
-    f.armL.rotation.x = f.armR.rotation.x = 1.1;
+    f.armL.rotation.x = f.armR.rotation.x = 1.1; f.ellL.rotation.x = f.ellR.rotation.x = 0.3;   // coole Helden-Pose
+    f.beinL.rotation.set(0.12, 0, -0.06); f.beinR.rotation.set(-0.1, 0, 0.08); f.knieL.rotation.x = -0.12;
+    f.kopf.rotation.set(-0.05, 0.15, 0.07); f.koerper.rotation.y = 0.08;
     f.gruppe.rotation.y = Math.PI * 0.12;
     f.gruppe.scale.setScalar(HELDEN[id].skala);
     if (f.extra.ring) f.extra.ring.visible = false;
