@@ -39,7 +39,7 @@ const SKILL = [
 
 // ---------------- Online ----------------
 const PEERJS_URL = 'https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js';
-const VORSILBE = 'turbotor-raum-', MAX_SPIELER = 10, SPIEL_VERSION = 6;
+const VORSILBE = 'turbotor-raum-', MAX_SPIELER = 10, SPIEL_VERSION = 7;
 const netz = {
   aktiv: false, host: false, gast: false, peer: null, conn: null, code: '', name: '', gaeste: new Map(), laeuft: false,
   evt: [], sendT: 0, snapT: 0, seq: 0, sendZeiten: new Map(), verlauf: [], rtt: 0.1, sprungKante: false, sprungAlt: false,
@@ -1119,6 +1119,7 @@ function ballUpdate(dt) {
   if (d < r) {
     const n = feldNormale(p, tmpN2);
     p.addScaledVector(n, r - d);
+    if (n.y > 0.5) b.bodenNr = (b.bodenNr || 0) + 1;   // für das Luft-Dribbling: Ball war am Boden
     const vn = v.dot(n);
     if (vn < -3) {   // richtiger Aufprall: abprallen
       prall = -vn;
@@ -1143,6 +1144,7 @@ function autoBall(a) {
   if (dist >= W.ballR) return;
   const n = (dist > 1e-4 ? d.divideScalar(dist) : new THREE.Vector3(0, 1, 0)).applyQuaternion(a.q);
   ball.pos.addScaledVector(n, W.ballR - dist + 0.01);
+  if (a === ich && a.boden && n.dot(oben(a)) > 0.8) trickDach();   // 🎩 Ball liegt auf dem Dach
   const vrel = ball.vel.clone().sub(a.vel), vn = vrel.dot(n);
   if (vn < 0 && a.trefferCd <= 0) {
     ball.vel.addScaledVector(n, -vn * 1.55);
@@ -1152,7 +1154,9 @@ function autoBall(a) {
     a.vel.addScaledVector(n, -schub * 0.15);
     if (ball.vel.length() > BALL_MAX) ball.vel.setLength(BALL_MAX);
     a.trefferCd = 0.08;
+    const vorher = ball.letzter;
     if (ball.letzter !== a) { ball.vorletzter = ball.letzter; ball.letzter = a; }
+    if (a === ich) trickBall(a, vorher);
     a.stat.ballkontakte++;
     a.info = (a.pos.y > HOCH - 6 || (a.boden && a.n.y < 0.5) ? 'w' : '') + (!a.boden && a.pos.y > 6 ? 'l' : '') + (a.saltoT > 0 ? 's' : '');
     const zielTor = new THREE.Vector3(0, 0, a.team === 'blau' ? LANG : -LANG);
@@ -1363,6 +1367,7 @@ function neuesSpiel() {   // offline gegen Bots
   spielStarten({ liste: autoListe([{ team: 'blau', typ: $('wahlAuto').value, name: 'Du', wer: 'ich', kos: profil.aus }], groesse), groesse, zeit: +$('wahlZeit').value, skill: +$('wahlBots').value, modus: $('wahlSpielmodus').value }, 'ich');
 }
 function spielStarten(cfg, meinWer) {
+  comboEnde();
   for (const a of spiel.autos) { scene.remove(a.modell.g); if (a.modell.schild) scene.remove(a.modell.schild); }
   for (const e of spiel.effekte) scene.remove(e.obj);
   Object.assign(spiel, { autos: [], effekte: [], tore: { blau: 0, orange: 0 }, verlaengerung: false, pause: false, zeitlupe: 1, kickoffNr: 0 });
@@ -1371,6 +1376,7 @@ function spielStarten(cfg, meinWer) {
   spiel.modus = ['fussball', 'korb', 'chaos'].includes(cfg.modus) ? cfg.modus : 'fussball';
   toreOffen = spiel.modus !== 'korb'; arena.userData.torGruppe.visible = toreOffen; arena.userData.korbGruppe.visible = !toreOffen;
   weltSetzen(null); spiel.chaosT = 12; spiel.letztesChaos = null;
+  spiel.stilSpiel = 0; trick.session = {}; trickReset(); $('trickBox').innerHTML = ''; $('comboAnz').textContent = ''; $('freestyleHilfe').classList.add('versteckt');
   spiel.meine = { tore: 0, demos: 0 }; spiel.turnierAktiv = false; spiel.nochmal = null; ball.korbFuer = null;
   $('tafelText').textContent = { fussball: '', korb: '🏀 KORB-BALL', chaos: '🎲 CHAOS' }[spiel.modus];
   ich = null;
@@ -1382,7 +1388,7 @@ function spielStarten(cfg, meinWer) {
   if (!ich) ich = spiel.autos[0];
   for (const P of POLSTER) P.weg = 0;
   spiel.zustand = 'spiel';
-  for (const id of ['titel', 'ende', 'online', 'lobby', 'pause', 'garage', 'erfolge', 'turnier', 'trainingMenue']) $(id).classList.add('versteckt');
+  for (const id of ['titel', 'ende', 'online', 'lobby', 'pause', 'garage', 'erfolge', 'turnier', 'trainingMenue', 'trickBuch']) $(id).classList.add('versteckt');
   $('hud').classList.remove('versteckt');
   $('ticker').innerHTML = '';
   netz.verlauf = []; netz.sendZeiten.clear();
@@ -1398,7 +1404,7 @@ function alleAufstellen() {
 }
 function anstoss() {
   alleAufstellen();
-  spiel.phase = 'anstoss'; spiel.phaseT = 3; spiel.zeitlupe = 1; spiel.kickoffNr++;
+  spiel.phase = 'anstoss'; spiel.phaseT = 3; spiel.zeitlupe = 1; spiel.kickoffNr++; trickReset();
   rollenVerteilen('blau'); rollenVerteilen('orange');
   ev('zahl', 3);
 }
@@ -1423,6 +1429,8 @@ function torZeigen(team, si, x, y, z, tb, to, flags = '') {
     spiel.meine.tore++; erfolg('erstesTor'); if (spiel.meine.tore >= 3) erfolg('hattrick');
     if (String(flags).includes('w')) erfolg('deckenTor'); if (String(flags).includes('s')) erfolg('saltoTor'); if (String(flags).includes('l')) erfolg('flugTor');
     if (korb) erfolg('korb');
+    trickMachen('tor');
+    if (trick.uhr - trick.schussUhr < 6 && Math.sign(trick.schussZ) === -Math.sign(z)) trickMachen('fernschuss');
   }
   ball.sichtbar = false; ball.mesh.visible = false;
   const wir = team === ich.team;
@@ -1436,6 +1444,7 @@ function spielEnde() {
   if (netz.host) { hostSenden(); netz.laeuft = false; }
 }
 function endeZeigen(b, o, stats) {
+  comboEnde();
   spiel.zustand = 'ende'; spiel.phase = 'ende';
   stats.forEach((st, i) => { const a = spiel.autos[i]; if (a && Array.isArray(st)) Object.assign(a.stat, { tore: +st[0] || 0, schuesse: +st[1] || 0, ballkontakte: +st[2] || 0 }); });
   spiel.tore.blau = b; spiel.tore.orange = o;
@@ -1575,6 +1584,7 @@ function hudUpdate(dt) {
   if (spiel.chaos) $('chaosAnzeige').textContent = CHAOS[spiel.chaos][0] + (netz.gast ? '' : ' ' + Math.max(0, Math.ceil(spiel.chaosT)) + ' s');
   if (spiel.training) {
     const tr = spiel.training;
+    if (tr.art === 'freestyle') { $('toreBlau').textContent = `✨ ${spiel.stilSpiel || 0}`; $('uhr').textContent = uhr(tr.zeit); $('toreOrange').textContent = '🤸'; karteZeichnen(); return; }
     $('toreBlau').textContent = tr.art === 'schuss' ? `${tr.treffer}/${Math.min(10, tr.nr)}` : `${tr.nr}/${tr.ziele.length}`;
     $('uhr').textContent = tr.art === 'schuss' ? Math.ceil(Math.max(0, tr.ballT)) + ' s' : uhr(tr.zeit); $('toreOrange').textContent = '🤖';
   }
@@ -1605,7 +1615,8 @@ const SHOP = {
   felge: { titel: '🛞 Felgen', teile: [['chrom', 'Chrom', 0], ['schwarz', 'Schwarz', 60], ['rot', 'Rot', 60], ['gold', 'Gold', 150], ['neon', 'Neon (Teamfarbe)', 120], ['regenbogen', 'Regenbogen', 300]] },
   aufsatz: { titel: '🎩 Aufsatz', teile: [['keins', 'Ohne', 0], ['fahne', 'Antenne mit Fahne', 80], ['fluegel', 'Heckflügel', 120], ['flosse', 'Haifischflosse', 200], ['riesenfluegel', 'Riesenflügel', 250], ['propeller', 'Propeller-Mütze', 250], ['hut', 'Zylinder-Hut', 300], ['krone', 'Krone', 400]] },
   spur: { titel: '💨 Boost-Spur', teile: [['standard', 'Standard', 0], ['herzen', '💖 Herzen', 150], ['blasen', '🫧 Blasen', 150], ['schnee', '❄️ Schnee', 150], ['sterne', '⭐ Sterne', 200], ['feuer', '🔥 Feuer', 200], ['blitze', '⚡ Blitze', 250], ['regenbogen', '🌈 Regenbogen', 300]] },
-  explo: { titel: '💥 Tor-Explosion', teile: [['standard', 'Standard', 0], ['konfetti', '🎉 Konfetti', 250], ['herzen', '💖 Herzen', 250], ['feuerwerk', '🎆 Feuerwerk', 300], ['pizza', '🍕 Pizza-Regen', 350], ['fische', '🐟 Fisch-Regen', 350], ['vulkan', '🌋 Vulkan', 400], ['gewitter', '⚡ Gewitter', 400]] },
+  explo: { titel: '💥 Tor-Explosion', teile: [['standard', 'Standard', 0], ['konfetti', '🎉 Konfetti', 250], ['herzen', '💖 Herzen', 250], ['feuerwerk', '🎆 Feuerwerk', 300], ['pizza', '🍕 Pizza-Regen', 350], ['fische', '🐟 Fisch-Regen', 350], ['vulkan', '🌋 Vulkan', 400], ['gewitter', '⚡ Gewitter', 400],
+    ['wirbel', '🌀 Wirbelsturm', 0, null, 1500], ['sternschnuppe', '🌠 Sternschnuppen', 0, null, 3000], ['regenbogen', '🌈 Regenbogen', 0, null, 6000], ['disco', '🪩 Disco', 0, null, 10000], ['loch', '🕳️ Schwarzes Loch', 0, null, 20000]] },
 };
 const KOS_STANDARD = { muster: 'keins', akzent: 'weiss', felge: 'chrom', aufsatz: 'keins', spur: 'standard', explo: 'standard' };
 const shopTeil = (kat, id) => SHOP[kat] && SHOP[kat].teile.find(t => t[0] === id);
@@ -1614,10 +1625,10 @@ function zufallsKos() { const r = {}; for (const kat in KOS_STANDARD) { const t 
 const profil = (() => {
   let p = null; try { p = JSON.parse(localStorage.getItem('turbotor-profil') || 'null'); } catch (e) { p = null; }
   p = p && typeof p === 'object' ? p : { muenzen: 150 };   // 150 Start-Münzen als Geschenk
-  return { muenzen: Math.max(0, +p.muenzen || 0), besitz: Array.isArray(p.besitz) ? p.besitz : [], aus: kosPruefen(p.aus), erfolge: p.erfolge && typeof p.erfolge === 'object' ? p.erfolge : {}, rang: Math.max(0, +p.rang || 0), zaehler: p.zaehler && typeof p.zaehler === 'object' ? p.zaehler : {}, training: p.training && typeof p.training === 'object' ? p.training : {} };
+  return { muenzen: Math.max(0, +p.muenzen || 0), besitz: Array.isArray(p.besitz) ? p.besitz : [], aus: kosPruefen(p.aus), erfolge: p.erfolge && typeof p.erfolge === 'object' ? p.erfolge : {}, rang: Math.max(0, +p.rang || 0), zaehler: p.zaehler && typeof p.zaehler === 'object' ? p.zaehler : {}, training: p.training && typeof p.training === 'object' ? p.training : {}, stil: Math.max(0, +p.stil || 0), tricks: p.tricks && typeof p.tricks === 'object' ? p.tricks : {} };
 })();
 function profilSpeichern() { try { localStorage.setItem('turbotor-profil', JSON.stringify(profil)); } catch (e) { /* egal */ } }
-const besitzt = (kat, id) => (shopTeil(kat, id) || [0, 0, 1])[2] === 0 || profil.besitz.includes(kat + ':' + id);
+const besitzt = (kat, id) => { const t = shopTeil(kat, id); if (!t) return false; if (t[4]) return profil.stil >= t[4]; return t[2] === 0 || profil.besitz.includes(kat + ':' + id); };   // t[4] = wird mit ✨ Stilpunkten freigeschaltet
 const zaehle = (was, n = 1) => { profil.zaehler[was] = (+profil.zaehler[was] || 0) + n; return profil.zaehler[was]; };
 
 const ERFOLGE = [
@@ -1631,6 +1642,9 @@ const ERFOLGE = [
   ['wand', '🛹 Wandfahrer', 'Fahre insgesamt 60 Sekunden an Wänden', 100], ['training', '🤖 Fleißig', 'Schaffe alle 3 Trainings', 200],
   ['turnier', '🏁 Turniersieger', 'Gewinne das Turnier', 500], ['gold', '🥇 Gold-Rang', 'Erreiche den Gold-Rang', 200],
   ['sammler', '🛒 Sammler', 'Kaufe 10 Sachen in der Garage', 200], ['online', '🌐 Mit Freunden', 'Spiele ein Online-Spiel zu Ende', 100],
+  ['trick1', '✨ Erster Trick', 'Mach deinen ersten Trick', 50], ['combo5', '🔥 Combo-Meister', 'Schaffe eine 5er-Combo', 200],
+  ['dach', '🎩 Dach-Künstler', 'Balanciere den Ball 2 Sekunden auf dem Autodach', 150], ['tricks', '📖 Trick-Profi', 'Schaffe jeden Trick mindestens einmal', 400],
+  ['stil', '🌟 Stil-Legende', 'Sammle 20 000 Stilpunkte', 300],
 ];
 const RAENGE = [['🥉 Bronze', 0], ['🥈 Silber', 100], ['🥇 Gold', 250], ['💎 Platin', 500], ['💠 Diamant', 800], ['👑 Turbo-Champion', 1200]];
 const rangNr = p => { let r = 0; RAENGE.forEach(([, ab], i) => { if (p >= ab) r = i; }); return r; };
@@ -1750,6 +1764,90 @@ function torExplosion(stil, pos, farbe) {
       funken(new THREE.Vector3(x0, 0.5, z0), 0xbfe6ff, 15, 12);
       if (ac) { rausch(0.15, 0.3, 3000, 'highpass'); rausch(1.6, 0.35, 180, 'lowpass', 0.15); }
     });
+  } else if (stil === 'wirbel') {   // 🌀 Wirbelsturm: ein Tornado aus Funken dreht sich hoch
+    explosion(p, 0xbfe6ff, 20);
+    for (let i = 0; i < 150; i++) {
+      const m = new THREE.Mesh(funkGeo, new THREE.MeshBasicMaterial({ color: new THREE.Color().setHSL(0.55 + rnd(-0.05, 0.1), 0.8, rnd(0.55, 0.9)), transparent: true }));
+      m.scale.setScalar(rnd(1, 2.6));
+      const a0 = rnd(0, Math.PI * 2), h0 = rnd(0, 0.35), sp = rnd(5, 8);
+      m.position.copy(p);
+      effekt(m, 3.2, (e, k) => {
+        const y = (h0 + k * 0.9) * 30, rad = 1 + y * 0.38, w = a0 + e.t * sp;
+        m.position.set(p.x + Math.cos(w) * rad, 0.3 + y, p.z + Math.sin(w) * rad); m.rotation.x += 0.2;
+        m.material.opacity = k > 0.75 ? (1 - k) * 4 : 1;
+      });
+    }
+    if (ac) { rausch(3, 0.3, 500, 'bandpass'); ton(180, 3, 'sine', 0.05, 700); }
+  } else if (stil === 'sternschnuppe') {   // 🌠 Sternschnuppen fallen mit Glitzer-Schweif vom Himmel
+    explosion(p, 0xffd23f, 25);
+    for (let i = 0; i < 14; i++) spaeter(i * 0.17, () => {
+      const ziel = new THREE.Vector3(p.x + rnd(-14, 14), 0.6, p.z - Math.sign(p.z || 1) * rnd(0, 16));
+      const start = ziel.clone().add(new THREE.Vector3(rnd(-25, 25), 42, rnd(-15, 15)));
+      const s = emojiSprite('🌟', 3); s.position.copy(start);
+      let spurT = 0;
+      effekt(s, 0.7, (e, k, dt) => {
+        s.position.lerpVectors(start, ziel, k * k); s.material.rotation += dt * 6;
+        if ((spurT -= dt) <= 0) {
+          spurT = 0.02;
+          const t = new THREE.Mesh(funkGeo, new THREE.MeshBasicMaterial({ color: Math.random() < 0.5 ? 0xffe27a : 0xffffff, transparent: true }));
+          t.position.copy(s.position); effekt(t, 0.5, (e2, k2) => { t.material.opacity = 1 - k2; t.scale.setScalar(2.4 * (1 - k2)); });
+        }
+        if (k >= 1 && !e.knall) { e.knall = true; funken(ziel, 0xffd23f, 18, 12); funken(ziel, 0xffffff, 8, 8); if (ac) ton(rnd(900, 1500), 0.25, 'triangle', 0.05, 400); }
+      });
+    });
+  } else if (stil === 'regenbogen') {   // 🌈 ein riesiger Regenbogen wächst über dem Tor
+    explosion(p, 0xffffff, 20);
+    const bz = p.z - Math.sign(p.z || 1) * 6;
+    [0xff3a3a, 0xff8a1f, 0xffd23f, 0x5dff4a, 0x33b0ff, 0x5a5cff, 0xb05cff].forEach((f, i) => {
+      const m = new THREE.Mesh(new THREE.TorusGeometry(17 - i * 1.3, 0.65, 8, 60, Math.PI), new THREE.MeshBasicMaterial({ color: f, transparent: true, opacity: 0.9, side: THREE.DoubleSide, depthWrite: false }));
+      m.position.set(p.x, 0, bz);
+      effekt(m, 4, (e, k) => { const a = Math.max(0.01, Math.min(1, e.t / (0.5 + i * 0.08))); m.scale.set(a, a, 1); m.material.opacity = 0.9 * (k > 0.7 ? (1 - k) / 0.3 : 1); });
+    });
+    for (const sx of [-1, 1]) { const w = emojiSprite('☁️', 8); w.position.set(p.x + sx * 16, 2, bz); effekt(w, 4, (e, k) => { w.material.opacity = k > 0.7 ? (1 - k) / 0.3 : 1; }); }
+    regen('✨', p, 30, 1.6);
+    if (ac) [523, 659, 784, 1047, 1319].forEach((f, i) => ton(f, 0.5, 'triangle', 0.07, null, i * 0.12));
+  } else if (stil === 'disco') {   // 🪩 Discokugel mit bunten Scheinwerfern und Beat
+    explosion(p, 0xff5fb0, 20);
+    if (!autoTeile.disco) {
+      const kegel = new THREE.ConeGeometry(3, 26, 16, 1, true); kegel.translate(0, -13, 0);
+      autoTeile.disco = { kugel: new THREE.IcosahedronGeometry(2.6, 1), kegel };
+    }
+    const g = new THREE.Group(); g.position.set(p.x, 30, p.z - Math.sign(p.z || 1) * 8);
+    const kugel = new THREE.Mesh(autoTeile.disco.kugel, new THREE.MeshPhongMaterial({ color: 0xdddddd, emissive: 0x555555, shininess: 200, flatShading: true, specular: 0xffffff }));
+    g.add(kugel);
+    const farben = [0xff3a3a, 0x5dff4a, 0x33b0ff, 0xffd23f, 0xff5fb0, 0x9a5cff], halter = [];
+    farben.forEach((f, i) => {
+      const s = new THREE.Mesh(autoTeile.disco.kegel, new THREE.MeshBasicMaterial({ color: f, transparent: true, opacity: 0.25, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
+      s.rotation.z = 0.6; const h = new THREE.Group(); h.add(s); h.rotation.y = i / farben.length * Math.PI * 2; g.add(h); halter.push(h);
+    });
+    effekt(g, 4.5, (e, k, dt) => {
+      g.position.y = Math.max(16, 30 - e.t * 30); kugel.rotation.y += dt * 2;
+      halter.forEach((h, i) => { h.rotation.y += dt * 2.2; h.children[0].material.opacity = (0.18 + 0.12 * Math.sin(e.t * 10 + i)) * (k > 0.8 ? (1 - k) * 5 : 1); });
+    });
+    for (let i = 0; i < 20; i++) { const n = emojiSprite(i % 2 ? '🎵' : '🎶', 2); n.position.set(p.x + rnd(-14, 14), rnd(1, 6), g.position.z + rnd(-8, 8)); const ph = rnd(0, 6); effekt(n, 4, (e, k, dt) => { n.position.y += dt * 3; n.position.x += Math.sin(e.t * 5 + ph) * dt * 2; n.material.opacity = 1 - k; }); }
+    if (ac) for (let i = 0; i < 16; i++) {
+      const t = i * 0.24;
+      if (i % 2 === 0) ton(120, 0.18, 'sine', 0.3, 45, t);
+      rausch(0.04, 0.07, 8000, 'highpass', t + 0.12);
+      if (i % 4 === 2) rausch(0.12, 0.12, 1800, 'bandpass', t);
+      ton(midi([45, 45, 52, 50][Math.floor(i / 4)] + (i % 2 ? 12 : 0)), 0.2, 'square', 0.04, null, t);
+    }
+  } else if (stil === 'loch') {   // 🕳️ Schwarzes Loch saugt alles ein – und dann KNALLT es
+    const c = p.clone(); c.y = Math.max(c.y, 5);
+    const loch = new THREE.Mesh(new THREE.SphereGeometry(1, 24, 16), new THREE.MeshBasicMaterial({ color: 0x000000 }));
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(1, 0.12, 8, 48), new THREE.MeshBasicMaterial({ color: 0xb05cff, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false }));
+    ring.rotation.x = Math.PI / 2 - 0.4; loch.position.copy(c); ring.position.copy(c);
+    const groesse = (e, k, max) => (k < 0.85 ? Math.min(1, e.t / 0.4) : 1 - (k - 0.85) / 0.15) * max;
+    effekt(loch, 2.2, (e, k) => { loch.scale.setScalar(Math.max(0.01, groesse(e, k, 3.5))); });
+    effekt(ring, 2.2, (e, k, dt) => { ring.scale.setScalar(Math.max(0.01, groesse(e, k, 6))); ring.rotation.z += dt * 5; });
+    for (let i = 0; i < 130; i++) {
+      const m = new THREE.Mesh(funkGeo, new THREE.MeshBasicMaterial({ color: [0xb05cff, 0xffffff, 0x5a8cff][i % 3], transparent: true }));
+      const r0 = rnd(10, 26), a0 = rnd(0, Math.PI * 2), y0 = rnd(-8, 8), lang = rnd(1.4, 2.1);
+      m.scale.setScalar(rnd(1, 2));
+      effekt(m, lang, (e, k) => { const r = r0 * Math.pow(1 - k, 1.5), w = a0 + k * 9; m.position.set(c.x + Math.cos(w) * r, c.y + y0 * (1 - k), c.z + Math.sin(w) * r); m.material.opacity = k > 0.9 ? (1 - k) * 10 : 1; });
+    }
+    if (ac) { ton(90, 2.1, 'sawtooth', 0.06, 30); rausch(2, 0.2, 200, 'lowpass'); }
+    spaeter(2.2, () => { explosion(c, 0x9a5cff, 80); funken(c, 0xffffff, 40, 26); if (ac) SFX.bumm(1); });
   } else explosion(p, farbe, 70);
 }
 
@@ -1904,6 +2002,7 @@ function trainingBall() {
 function trainingUpdate(dt) {
   const tr = spiel.training; if (tr.fertig) return;
   tr.zeit += dt;
+  if (tr.art === 'freestyle') { freestyleUpdate(dt); return; }
   if (tr.art === 'schuss') {
     tr.ballT -= dt;
     if (Math.abs(ball.pos.z) > LANG + W.ballR && ball.pos.z > 0) { tr.treffer++; explosion(ball.pos.clone(), TEAMFARBE.blau, 40); SFX.bumm(0.6); menge(2, 0.2); meldung('⚽ TREFFER!', TEAMCSS.blau, 1); if (tr.nr >= 10) trainingEnde(); else trainingBall(); }
@@ -1978,17 +2077,22 @@ function garageAutoBauen() {
   garageAuto.g.position.set(0, AUTO_H.y, 30); scene.add(garageAuto.g);
 }
 function garageZeichnen() {
-  $('garageMuenzen').textContent = `🪙 ${profil.muenzen}`;
+  $('garageMuenzen').textContent = `🪙 ${profil.muenzen} · ✨ ${profil.stil}`;
   $('garageTabs').innerHTML = Object.entries(SHOP).map(([k, v]) => `<button data-kat="${k}" class="tab ${k === garageKat ? 'an' : ''}">${v.titel}</button>`).join('');
-  $('garageListe').innerHTML = SHOP[garageKat].teile.map(([id, name, preis, farbe]) => {
+  $('garageListe').innerHTML = SHOP[garageKat].teile.map(([id, name, preis, farbe, stilNoetig]) => {
     const hat = besitzt(garageKat, id), an = profil.aus[garageKat] === id;
-    return `<div class="teil ${an ? 'an' : ''}" data-id="${id}">${farbe ? `<span class="farbe" style="background:${farbe}"></span>` : ''}<b>${name}</b><br><small>${an ? '✅ ausgerüstet' : hat ? 'Anziehen' : `🪙 ${preis}`}</small></div>`;
+    return `<div class="teil ${an ? 'an' : ''} ${stilNoetig ? 'stilTeil' : ''}" data-id="${id}">${farbe ? `<span class="farbe" style="background:${farbe}"></span>` : ''}<b>${name}</b><br><small>${an ? '✅ ausgerüstet' : hat ? 'Anziehen' : stilNoetig ? `🔒 ${stilNoetig} ✨ Stilpunkte` : `🪙 ${preis}`}</small></div>`;
   }).join('');
   $('garageTest').classList.toggle('versteckt', garageKat !== 'explo');
 }
 function garageKlick(id) {
   const t = shopTeil(garageKat, id); if (!t) return;
   if (!besitzt(garageKat, id)) {
+    if (t[4]) {   // nur mit Stilpunkten freischaltbar → Vorschau zeigen
+      $('garageInfo').textContent = `🔒 Noch ${t[4] - profil.stil} ✨ Stilpunkte! Mach Tricks im Spiel oder im 🤸 Freestyle. (Vorschau 👀)`;
+      if (garageKat === 'explo') torExplosion(id, garageAuto.g.position.clone().add(new THREE.Vector3(0, 2, 0)), TEAMFARBE.blau);
+      return;
+    }
     if (profil.muenzen < t[2]) { $('garageInfo').textContent = `Dafür brauchst du noch ${t[2] - profil.muenzen} 🪙 – spiel ein paar Spiele!`; ton(200, 0.2, 'square', 0.06); return; }
     profil.muenzen -= t[2]; profil.besitz.push(garageKat + ':' + id); $('garageInfo').textContent = `🎉 Gekauft: ${t[1]}!`; ton(880, 0.1, 'triangle', 0.08); ton(1320, 0.2, 'triangle', 0.08, null, 0.08);
     if (profil.besitz.length >= 10) erfolg('sammler');
@@ -2020,7 +2124,8 @@ function erfolgeZeigen() {
 function belohnung(sieg, meine, deren) {
   if (spiel.training) return '';
   const m = spiel.meine, skill = spiel.turnierAktiv ? TURNIER[Math.min(3, spiel.turnier.runde)][2] : spiel.skill;
-  let muenzen = (sieg ? 50 : 20) + m.tore * 10 + m.demos * 10 + Math.min(20, Math.floor((ich ? ich.stat.ballkontakte : 0) / 2));
+  const stilMuenzen = Math.min(50, Math.floor((spiel.stilSpiel || 0) / 100));
+  let muenzen = (sieg ? 50 : 20) + m.tore * 10 + m.demos * 10 + Math.min(20, Math.floor((ich ? ich.stat.ballkontakte : 0) / 2)) + stilMuenzen;
   let punkte = sieg ? 20 + skill * 5 : 5; punkte += m.tore * 2;
   const rangVorher = rangNr(profil.rang);
   profil.rang += punkte; profil.muenzen += muenzen;
@@ -2035,7 +2140,7 @@ function belohnung(sieg, meine, deren) {
   if (rangNr(profil.rang) >= 2) erfolg('gold');
   profilSpeichern();
   const rangNeu = rangNr(profil.rang);
-  return `<div class="belohnung">+${muenzen} 🪙 · +${punkte} Rangpunkte${rangNeu > rangVorher ? `<br><b style="color:#ffd23f">⬆️ AUFGESTIEGEN: ${RAENGE[rangNeu][0]}!</b>` : ''}${extra}</div>`;
+  return `<div class="belohnung">${spiel.stilSpiel ? `✨ ${spiel.stilSpiel} Stilpunkte für Tricks (+${stilMuenzen} 🪙)<br>` : ''}+${muenzen} 🪙 · +${punkte} Rangpunkte${rangNeu > rangVorher ? `<br><b style="color:#ffd23f">⬆️ AUFGESTIEGEN: ${RAENGE[rangNeu][0]}!</b>` : ''}${extra}</div>`;
 }
 
 // =====================================================================
@@ -2060,9 +2165,12 @@ $('turnierStart').onclick = () => { audioStart(); turnierSpielen(); };
 $('turnierZurueck').onclick = () => zumMenue();
 $('trainingKnopf').onclick = () => {
   audioStart(); $('titel').classList.add('versteckt'); $('trainingMenue').classList.remove('versteckt');
-  $('trainingListe').innerHTML = Object.entries(TRAINING).map(([k, t]) => `<button class="trainBtn" data-art="${k}">${t.titel}<br><small>${t.info}<br>Rekord: ${profil.training[k] ? '⭐'.repeat(profil.training[k].sterne) : '–'}</small></button>`).join('');
+  $('trainingListe').innerHTML = `<button class="trainBtn frei" data-art="freestyle">🤸 Freestyle-Platz<br><small>Freies Spielen: endlos Boost, Ball holen mit R / T / G – übe Tricks für ✨ Stilpunkte!<br>Beste Combo: ${+profil.zaehler.besteCombo || 0}er</small></button>` + Object.entries(TRAINING).map(([k, t]) => `<button class="trainBtn" data-art="${k}">${t.titel}<br><small>${t.info}<br>Rekord: ${profil.training[k] ? '⭐'.repeat(profil.training[k].sterne) : '–'}</small></button>`).join('');
 };
-$('trainingListe').onclick = e => { const b = e.target.closest && e.target.closest('[data-art]'); if (b) trainingStarten(b.dataset.art); };
+$('trainingListe').onclick = e => { const b = e.target.closest && e.target.closest('[data-art]'); if (b) { if (b.dataset.art === 'freestyle') freestyleStarten(); else trainingStarten(b.dataset.art); } };
+$('trickKnopf').onclick = () => { audioStart(); trickBuchZeigen(); };
+$('trickZurueck').onclick = () => zumMenue();
+$('trickFreestyle').onclick = () => { audioStart(); freestyleStarten(); };
 $('trainingZurueck').onclick = () => zumMenue();
 $('garageKnopf').onclick = () => { audioStart(); garageOeffnen(); };
 $('garageTabs').onclick = e => { const b = e.target.closest && e.target.closest('[data-kat]'); if (b) { garageKat = b.dataset.kat; $('garageInfo').textContent = ''; garageZeichnen(); } };
@@ -2074,11 +2182,12 @@ $('erfolgeKnopf').onclick = () => { audioStart(); erfolgeZeigen(); };
 $('erfolgeZurueck').onclick = () => zumMenue();
 $('menue').onclick = () => { if (netz.aktiv) onlineVerlassen(); else zumMenue(); };
 function zumMenue() {
+  comboEnde();
   spiel.zustand = 'titel'; spiel.pause = false;
   trainingAufraeumen(); replayStoppen(); weltSetzen(null);
   toreOffen = true; arena.userData.torGruppe.visible = true; arena.userData.korbGruppe.visible = false; spiel.modus = 'fussball';
   if (garageAuto) { scene.remove(garageAuto.g); garageAuto = null; }
-  for (const id of ['hud', 'ende', 'online', 'lobby', 'pause', 'garage', 'erfolge', 'turnier', 'trainingMenue']) $(id).classList.add('versteckt');
+  for (const id of ['hud', 'ende', 'online', 'lobby', 'pause', 'garage', 'erfolge', 'turnier', 'trainingMenue', 'trickBuch']) $(id).classList.add('versteckt');
   $('titel').classList.remove('versteckt'); musikSpielen('menue');
   $('nochmal').classList.remove('versteckt'); $('nochmal').textContent = 'NOCHMAL'; $('menue').textContent = 'Zum Menü';
   statistikZeigen(); profilZeigen();
@@ -2101,6 +2210,7 @@ function update(dtEcht) {
     const SUB = 2, h = dt / SUB;
     for (let s = 0; s < (spiel.phase === 'wiederholung' ? 0 : SUB); s++) {   // während der Wiederholung steht alles still
       for (const a of spiel.autos) autoUpdate(a, h, eingefroren);
+      if (ich && spiel.phase === 'spiel') trickPhysik(ich, h);
       if (!eingefroren && ball.sichtbar) ballUpdate(h);
       for (const a of spiel.autos) autoBall(a);
       for (let i = 0; i < spiel.autos.length; i++) for (let j = i + 1; j < spiel.autos.length; j++) autoAuto(spiel.autos[i], spiel.autos[j]);
@@ -2110,6 +2220,7 @@ function update(dtEcht) {
     if (spiel.phase === 'wiederholung' && neu.Space && !netz.gast) spiel.phaseT = 0;   // Wiederholung überspringen
     if (replay.aktiv && spiel.phase !== 'wiederholung') replayStoppen();
     replayAufnehmen(dtEcht);
+    trickUpdate(dtEcht);
     if (ich && ich.boden && ich.n.y < 0.5 && spiel.phase === 'spiel' && zaehle('wand', dt) >= 60) erfolg('wand');
   }
   if (netz.aktiv) netzUpdate(dtEcht);
