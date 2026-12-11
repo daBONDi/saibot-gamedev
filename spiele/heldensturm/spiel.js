@@ -663,7 +663,7 @@ function schaden(z, menge, q, kopf = false) {
   if (z.schnaufen > 0) menge *= 0.5;
   if (q && q.riese > 0) menge *= 1.4;
   const roh = menge;
-  if (z.extra > 0) { const ab = Math.min(z.extra, menge); z.extra -= ab; menge -= ab; if (z.held === 'nora') z.energie = Math.min(100, z.energie + ab * 0.3); }
+  if (z.extra > 0) { const ab = Math.min(z.extra, menge); z.extra -= ab; menge -= ab; const nb = z.held === 'nora' ? z : z.blaseVon; if (nb && nb.held === 'nora') nb.energie = Math.min(100, nb.energie + ab * 0.3); }
   z.hp -= menge;
   if (q && q.held === 'graf' && q !== z && q.lebt) heilen(q, roh * 0.25, null);   // 🦇 Vampir: Treffer heilen
   if (z.unsterblich > 0 && z.hp < 1) z.hp = 1;
@@ -757,13 +757,13 @@ function vorhersage(a, dt) {
   if (!a.lebt) return;
   const fremd = a.sprintT > 0 || a.ansturm > 0;
   if (fremd) { /* Sprint/Ansturm: genau der Gastgeber-Bewegung folgen */ }
-  else if (a.betaeubt > 0 || a.eisblock > 0 || a.gefangen > 0) { a.vel.x *= 0.85; a.vel.z *= 0.85; }
+  else if (a.betaeubt > 0 || a.eisblock > 0 || a.gefangen > 0 || a.tonne > 0 || a.schwarm > 0) { a.vel.x *= 0.85; a.vel.z *= 0.85; }
   else {
     const tempo = tempoVon(a), k = Math.min(1, dt * (a.amBoden ? 12 : 2.5));
     a.vel.x += (e.vx * tempo - a.vel.x) * k; a.vel.z += (e.vz * tempo - a.vel.z) * k;
     if (e.springen && a.amBoden) { a.vel.y = SPRUNG * (a.held === 'fritzi' ? 1.12 : 1); a.amBoden = false; }
   }
-  if (!fremd) a.vel.y -= SCHWERKRAFT * (a.gleiten > 0 && a.vel.y < 0 ? 0.25 : 1) * dt;
+  if (!fremd && !flugPhysik(a, e, dt)) a.vel.y -= SCHWERKRAFT * ((a.gleiten > 0 || (a.held === 'fee' && e.springen)) && a.vel.y < 0 ? 0.25 : 1) * dt;
   a.pos.x += a.vel.x * dt; a.pos.z += a.vel.z * dt;
   aufloesen(a);
   a.pos.y += a.vel.y * dt;
@@ -775,9 +775,10 @@ function vorhersage(a, dt) {
 function handeln(a, dt) {
   const d = a.def, e = a.ein;
   for (const k in a.cd) a.cd[k] = Math.max(0, a.cd[k] - dt);
-  for (const k of ['feuerT', 'betaeubt', 'gefangen', 'unsichtbar', 'unsterblich', 'eulenblick', 'gleiten', 'verlangsamt', 'tempoT', 'verstaerker', 'block', 'schwingT', 'steinhaut', 'eisblock', 'rutschen', 'schnaufen', 'blubbern']) a[k] -= dt;
+  for (const k of ['feuerT', 'betaeubt', 'gefangen', 'unsichtbar', 'unsterblich', 'eulenblick', 'gleiten', 'verlangsamt', 'tempoT', 'verstaerker', 'block', 'schwingT', 'steinhaut', 'eisblock', 'rutschen', 'schnaufen', 'blubbern',
+    'wut', 'schwarm', 'flatterform', 'wirbel', 'gehackt', 'kraftT', 'bestaeubung', 'schlafT', 'heilVerbot', 'heilPlus', 'power', 'tonne']) a[k] -= dt;
   a.rueckstoss = Math.max(0, a.rueckstoss - dt * 6);
-  if (a.extraT > 0) { a.extraT -= dt; if (a.extraT <= 0) a.extra = 0; }
+  if (a.extraT > 0) { a.extraT -= dt; if (a.extraT <= 0) { a.extra = 0; a.blaseVon = null; } }
   if (a.riese > 0) { a.riese -= dt; }
   a.gross += ((a.riese > 0 || a.wut > 0 ? 1.45 : 1) - a.gross) * Math.min(1, dt * 4);
   if (!a.lebt) return;
@@ -786,6 +787,9 @@ function handeln(a, dt) {
   if (imFeindSpawn(a)) schaden(a, 120 * dt, null);
   if (a.eisblock > 0) heilen(a, 40 * dt, a.eisQuelle);
   if (a.schnaufen > 0) heilen(a, 175 * dt, a);
+  if (a.gehackt > 0) { e.shift = e.e = e.q = false; if (a.held !== 'nox' && a.held !== 'koko') e.rmb = false; }   // 💻 gehackt: keine Fähigkeiten!
+  const rmbKante = e.rmb && !a.rmbAlt; a.rmbAlt = e.rmb;
+  if (a.held === 'nora') a.energie = Math.max(0, a.energie - 2.5 * dt);
   const kann = a.betaeubt <= 0 && a.eisblock <= 0;
 
   // --- Laufen ---
@@ -794,8 +798,8 @@ function handeln(a, dt) {
   if (a.sprintT > 0) {
     a.sprintT -= dt; schwerkraft = false;
     a.vel.copy(a.sprintDir).multiplyScalar(45);
-    for (const h of feinde(a)) if (!a.sprintGetroffen.has(h) && brust(h).distanceTo(brust(a)) < 1.5) { a.sprintGetroffen.add(h); schaden(h, 50, a); funke(brust(h), 0xffffff, 8); }
-    if (a.sprintT <= 0) { a.vel.multiplyScalar(0.15); }
+    if (!a.sanft) for (const h of feinde(a)) if (!a.sprintGetroffen.has(h) && brust(h).distanceTo(brust(a)) < 1.5) { a.sprintGetroffen.add(h); schaden(h, 50, a); funke(brust(h), 0xffffff, 8); }
+    if (a.sprintT <= 0) { a.vel.multiplyScalar(0.15); a.sanft = false; }
   } else if (a.ansturm > 0) {
     a.ansturm -= dt;
     const v = flachVor(a);
@@ -807,7 +811,7 @@ function handeln(a, dt) {
         break;
       }
     }
-  } else if (!kann || a.gefangen > 0) {
+  } else if (!kann || a.gefangen > 0 || a.tonne > 0 || a.schwarm > 0) {
     a.vel.x *= 0.85; a.vel.z *= 0.85;
   } else {
     const tx = e.vx * tempo, tz = e.vz * tempo, k = Math.min(1, dt * (a.amBoden ? 12 : 2.5));
@@ -821,7 +825,8 @@ function handeln(a, dt) {
       a.rollGetroffen.add(h); schaden(h, 30, a); wegstossen(h, a.pos, 12, 5); SFX.bumm(lautVon(a.pos) * 0.6);
     }
   }
-  if (schwerkraft) a.vel.y -= SCHWERKRAFT * (a.gleiten > 0 && a.vel.y < 0 ? 0.25 : 1) * dt;
+  if (flugPhysik(a, e, dt)) schwerkraft = false;
+  if (schwerkraft) a.vel.y -= SCHWERKRAFT * ((a.gleiten > 0 || (a.held === 'fee' && e.springen)) && a.vel.y < 0 ? 0.25 : 1) * dt;
   const vorher = a.pos.clone();
   a.pos.x += a.vel.x * dt; a.pos.z += a.vel.z * dt;
   aufloesen(a);
@@ -876,6 +881,18 @@ function handeln(a, dt) {
     }
     if (fr.t <= 0) a.froschregen = null;
   }
+  if (a.wirbel > 0) {   // 🌪️ Fledermaus-Wirbel
+    a.wirbelT -= dt;
+    if (a.wirbelT <= 0) {
+      a.wirbelT = 0.25; ringEffekt(a.pos.clone().setY(a.pos.y + 1), 8, 0x7a1a3a);
+      for (const h of feinde(a)) if (h.pos.distanceTo(a.pos) < 8 && sicht(brust(a), brust(h))) { schaden(h, 40, a); funke(brust(h), 0x9a1a3a, 3); }
+      SFX.graf(lautVon(a.pos) * 0.5);
+    }
+  }
+  if (a.bestaeubung > 0) {   // 🌸 Mehrfachbestäubung: alle Freunde in der Nähe werden geheilt
+    for (const h of freunde(a)) if (h.pos.distanceTo(a.pos) < 30 && (h === a || sicht(auge(a), brust(h)))) heilen(h, (h === a ? 30 : 65) * dt, a);
+    if (Math.random() < dt * 8) SFX.fee(lautVon(a.pos));
+  }
   if (a.klingen > 0) a.klingen -= dt;
   if (a.walze > 0) a.walze -= dt;
   if (a.lichtstrahl > 0) a.lichtstrahl -= dt;
@@ -884,14 +901,22 @@ function handeln(a, dt) {
     for (const h of freunde(a)) if (h.pos.distanceTo(a.pos) < 12) heilen(h, 35 * dt, a);
     for (const h of feinde(a)) if (h.pos.distanceTo(a.pos) < 12) { h.verlangsamt = 0.3; schaden(h, 8 * dt, a); }
   }
-  a.zoom = a.held === 'nox' && e.rmb && kann && a.istSpieler;
+  a.zoom = (a.held === 'nox' || a.held === 'koko') && e.rmb && kann && a.istSpieler;
   if (!kann || a.ansturm > 0 || a.sprintT > 0) { a.heilZiel = null; return; }
 
   const dir = richtung(a.yaw, a.pitch);
   const fehler = a.istSpieler ? 0 : SKILL[spiel.schwierigkeit].fehler;
   // --- Hauptfeuer ---
   const feuerrate = d.feuerrate * (a.eulenblick > 0 ? 0.5 : 1);
-  const darfSchiessen = !(a.schild && a.schild.aktiv) && a.rollen <= 0 && a.walze <= 0 && a.schnaufen <= 0 && a.blubbern <= 0 && a.held !== 'lumi';
+  const darfSchiessen = !(a.schild && a.schild.aktiv) && a.rollen <= 0 && a.walze <= 0 && a.schnaufen <= 0 && a.blubbern <= 0 && a.held !== 'lumi'
+    && a.held !== 'fee' && a.flatterform <= 0 && a.wirbel <= 0 && a.tonne <= 0 && a.schwarm <= 0;
+  // 🐝 Bienenschwarm: ganz viele kleine Stachel-Raketen
+  if (a.schwarm > 0) {
+    a.schwarmT -= dt;
+    if (a.schwarmT <= 0) { a.schwarmT = 0.09; const dd = streue(dir, 0.07 + fehler); neuesProjektil(a, 'ministachel', auge(a).addScaledVector(dd, 0.7), dd.multiplyScalar(38), 0, 0.12); if (Math.random() < 0.4) SFX.bella(lautVon(a.pos) * 0.4); }
+  }
+  if (a.held === 'fina') finaBogen(a, e, dir, fehler, darfSchiessen, dt);
+  if (a.held === 'fee') feeStrahl(a, e, dir, dt);
   // 🌊 Walross-Walze: schießt ganz schnell Schrot und schubst alle weg
   if (a.walze > 0) {
     a.walzeT -= dt;
@@ -922,7 +947,16 @@ function handeln(a, dt) {
     }
   }
   if (a.held === 'lumi') lumiHaende(a, e, dir, dt);
-  if (e.feuer && a.feuerT <= 0 && darfSchiessen && a.held === 'kai' && a.klingen > 0) {
+  if (e.feuer && a.feuerT <= 0 && darfSchiessen && a.held === 'bodo' && a.wut > 0) {
+    // 🐻 Bärenwut-Prankenhieb
+    a.feuerT = 0.5; a.schwingT = 0.25; SFX.schwert(lautVon(a.pos));
+    const v = flachVor(a);
+    for (const h of feinde(a)) {
+      const dx = h.pos.x - a.pos.x, dz = h.pos.z - a.pos.z, l = Math.hypot(dx, dz);
+      if (l < 5 && (dx * v.x + dz * v.z) / (l || 1) > 0.2 && Math.abs(h.pos.y - a.pos.y) < 3) { schaden(h, 45, a); wegstossen(h, a.pos, 15, 6); funke(brust(h), 0xffffff, 6); }
+    }
+    bogenEffekt(a);
+  } else if (e.feuer && a.feuerT <= 0 && darfSchiessen && a.held === 'kai' && a.klingen > 0) {
     // Schwerthieb!
     a.feuerT = 0.45; a.schwingT = 0.25; SFX.schwert(lautVon(a.pos));
     const v = flachVor(a);
@@ -931,7 +965,7 @@ function handeln(a, dt) {
       if (l < 3.8 && (dx * v.x + dz * v.z) / (l || 1) > 0.25 && Math.abs(h.pos.y - a.pos.y) < 2.2) { schaden(h, 70, a); funke(brust(h), 0xffffff, 6); }
     }
     bogenEffekt(a);
-  } else if (e.feuer && a.feuerT <= 0 && a.ladeT <= 0 && darfSchiessen) {
+  } else if (e.feuer && a.feuerT <= 0 && a.ladeT <= 0 && darfSchiessen && a.held !== 'fina') {
     if (a.munition <= 0) { a.ladeT = d.nachladen; pers(a, 'laden'); }
     else {
       a.feuerT = feuerrate; a.munition--; a.unsichtbar = 0; a.rueckstoss = 1;
@@ -942,10 +976,14 @@ function handeln(a, dt) {
       else if (a.held === 'greta') { const dd = streue(dir, fehler); neuesProjektil(a, 'stein', start.addScaledVector(dd, 0.8), dd.multiplyScalar(34), 8, 0.28); }
       else if (a.held === 'zara') { const dd = streue(dir, fehler + 0.01); neuesProjektil(a, 'magie', start.addScaledVector(dd, 0.5), dd.multiplyScalar(70), 0, 0.1); }
       else if (a.held === 'pia') { const dd = streue(dir, fehler); neuesProjektil(a, 'schneeball', start.addScaledVector(dd, 0.5), dd.multiplyScalar(45), 7, 0.15); }
+      else if (a.held === 'bella') { const dd = streue(dir, fehler); neuesProjektil(a, 'stachel', start.addScaledVector(dd, 0.7), dd.multiplyScalar(36), 0, 0.18); }
+      else if (a.held === 'willi') { const dd = streue(dir, fehler); neuesProjektil(a, 'dose', start.addScaledVector(dd, 0.6), dd.multiplyScalar(22).add(new THREE.Vector3(0, 3, 0)), SCHWERKRAFT * 0.85, 0.2); }
+      else if (a.held === 'koko') { const dd = streue(dir, fehler * 0.6); neuesProjektil(a, 'eukapfeil', start.addScaledVector(dd, 0.5), dd.multiplyScalar(80), 0, 0.08); }
+      else if (a.held === 'bodo') bodoStrom(a, dir);
       else if (a.held === 'kai') {
         for (const w of [-0.06, 0, 0.06]) { const dd = streue(richtung(a.yaw + w, a.pitch), fehler); neuesProjektil(a, 'stern', auge(a).addScaledVector(dd, 0.5), dd.multiplyScalar(60), 0, 0.1); }
       } else {
-        for (let i = 0; i < (d.kugeln || 1); i++) hitscan(a, streue(dir, (d.streuung || 0) + fehler * (a.held === 'nox' ? 0.5 : 1)), d.schaden * (a.eulenblick > 0 ? 1.5 : 1), d.reichweite, d.kopfMal);
+        for (let i = 0; i < (d.kugeln || 1); i++) hitscan(a, streue(dir, (d.streuung || 0) + fehler * (a.held === 'nox' ? 0.5 : 1)), d.schaden * (a.eulenblick > 0 ? 1.5 : 1) * (a.held === 'nora' ? 1 + a.energie / 80 : 1), d.reichweite, d.kopfMal);
       }
       SFX[a.held](lautVon(a.pos));
     }
@@ -954,7 +992,27 @@ function handeln(a, dt) {
   if (a.held === 'bea' && e.rmb && a.cd.rmb <= 0) {
     a.cd.rmb = d.rmb.cd; neuesProjektil(a, 'blitzkugel', auge(a).addScaledVector(dir, 0.6), dir.clone().multiplyScalar(38), 0, 0.3); SFX.faehig(lautVon(a.pos));
   }
-  if (a.held === 'kiki') heilStrahl(a, e.rmb, dir, dt); else if (a.held !== 'lumi') a.heilZiel = null;
+  if (a.held === 'kiki') heilStrahl(a, e.rmb, dir, dt); else if (!['lumi', 'fee', 'okti'].includes(a.held)) a.heilZiel = null;
+  // ---------- Rechte Maustaste der neuen Helden ----------
+  if (a.held === 'bodo' && e.rmb && a.cd.rmb <= 0) {
+    a.cd.rmb = d.rmb.cd;
+    for (const z of spiel.zonen) if (z.art === 'kuppel' && z.q === a) z.t = z.life;
+    neueZone('kuppel', a.pos.clone().setY(bodenUnterPunkt(a.pos)), a); SFX.bodo(lautVon(a.pos));
+  }
+  if (a.held === 'nora' && e.rmb && a.cd.rmb <= 0) { a.cd.rmb = d.rmb.cd; a.extra = Math.max(a.extra, 200); a.extraT = Math.max(a.extraT, 2.5); a.blaseVon = a; blaseEffekt(a); SFX.faehig(lautVon(a.pos)); }
+  if (a.held === 'graf' && e.rmb && a.cd.rmb <= 0 && a.flatterform <= 0) {
+    a.cd.rmb = d.rmb.cd; const v = flachVor(a); let opfer = null, best = 3.8;
+    for (const h of feinde(a)) { const dx = h.pos.x - a.pos.x, dz = h.pos.z - a.pos.z, l = Math.hypot(dx, dz); if (l < best && (dx * v.x + dz * v.z) / (l || 1) > 0.3 && Math.abs(h.pos.y - a.pos.y) < 2) { best = l; opfer = h; } }
+    if (opfer) { schaden(opfer, 45, a); heilen(a, 45, null); funke(brust(opfer), 0xd81a3a, 10); }
+    bogenEffekt(a); SFX.graf(lautVon(a.pos) * 0.6);
+  }
+  if (a.held === 'fina' && e.rmb && a.cd.rmb <= 0) { a.cd.rmb = d.rmb.cd; neuesProjektil(a, 'spaeh', auge(a).addScaledVector(dir, 0.6), dir.clone().multiplyScalar(50), 8, 0.1); SFX.fina(lautVon(a.pos)); }
+  if (a.held === 'okti') oktiHacken(a, e, dir, dt);
+  if (a.held === 'willi' && rmbKante && a.cd.rmb <= 0) {
+    a.cd.rmb = d.rmb.cd;
+    if (a.kmine && !a.kmine.weg && a.kmine.t < a.kmine.life) kmineZuenden(a);
+    else neuesProjektil(a, 'kmine', auge(a).addScaledVector(dir, 0.6), dir.clone().multiplyScalar(18).add(new THREE.Vector3(0, 3, 0)), SCHWERKRAFT, 0.2);
+  }
   if (a.held === 'fritzi' && e.rmb && a.cd.rmb <= 0) {
     a.cd.rmb = d.rmb.cd;
     const t = strahl(auge(a), dir, 11, a.team);
@@ -1040,6 +1098,26 @@ function handeln(a, dt) {
     else if (a.held === 'lumi') { a.blubbern = 0.8; a.unsichtbar = 0.8; a.nesselZiel = null; funke(brust(a), 0xff8de0, 16); effektKugel(brust(a), 1.2, 0xff8de0, 0.3); }
     else if (a.held === 'toni') { a.vel.y = 15; a.gleiten = 2.5; a.amBoden = false; funke(a.pos.clone(), 0xff7a1a, 16); SFX.rakete(lautVon(a.pos)); }
     else if (a.held === 'rocky') { a.verstaerker = 3; ringEffekt(a.pos.clone().setY(a.pos.y + 0.2), 10, a.lied === 'heil' ? 0x7ed957 : 0xffd23f); }
+    else if (a.held === 'bodo') { const v = flachVor(a); a.vel.y = 13; a.vel.x += v.x * 13; a.vel.z += v.z * 13; a.amBoden = false; a.landung = { r: 4, max: 50, min: 20, farbe: 0x46e6ff, stun: 0 }; if (a.wut > 0) a.cd.shift = 2; }
+    else if (a.held === 'nora') {
+      let ziel = a.istSpieler ? zielFreund(a, dir, 25) : a.bot.blaseZiel;
+      if (!ziel || !ziel.lebt) ziel = a;
+      ziel.extra = Math.max(ziel.extra, 200); ziel.extraT = Math.max(ziel.extraT, 2.5); ziel.blaseVon = a; blaseEffekt(ziel);
+    }
+    else if (a.held === 'bella') { a.vel.y = 17; a.amBoden = false; funke(a.pos.clone(), 0xffc61a, 12); SFX.summ(lautVon(a.pos)); }
+    else if (a.held === 'willi') neuesProjektil(a, 'stink', auge(a).addScaledVector(dir, 0.6), dir.clone().multiplyScalar(17).add(new THREE.Vector3(0, 3, 0)), SCHWERKRAFT, 0.22);
+    else if (a.held === 'graf') { a.flatterform = 3; a.zoom = false; funke(brust(a), 0x3a1a4a, 18); SFX.graf(lautVon(a.pos) * 0.5); }
+    else if (a.held === 'fina') { const v = flachVor(a); a.vel.y = 8; a.vel.x += v.x * 13; a.vel.z += v.z * 13; a.amBoden = false; funke(a.pos.clone(), 0xff8a2a, 8); }
+    else if (a.held === 'okti') { a.unsichtbar = 6; funke(brust(a), 0x9a5cff, 14); }
+    else if (a.held === 'koko') { neuesProjektil(a, 'schlaf', auge(a).addScaledVector(dir, 0.5), dir.clone().multiplyScalar(60), 0, 0.09); SFX.koko(lautVon(a.pos)); }
+    else if (a.held === 'fee') {
+      const ziel = a.istSpieler ? zielFreund(a, dir, 30) : a.bot.feeZiel;
+      if (ziel && ziel.lebt && ziel !== a) {
+        const zz = brust(ziel).sub(brust(a)), l = zz.length();
+        a.sprintDir = zz.normalize(); a.sprintT = clamp((l - 1.5) / 45, 0.05, 0.7); a.sanft = true; a.sprintGetroffen = new Set();
+        funke(brust(a), 0xff9ad8, 12);
+      } else { a.cd.shift = 0; if (a.istSpieler) pers(a, 'meldung', '🦋 Schau auf einen Freund!', '#ff9ad8'); }
+    }
     else if (a.held === 'kai') {
       const dd = dir.clone(); if (a.amBoden && dd.y < 0) dd.y = 0; dd.normalize();
       a.sprintT = 0.2; a.sprintDir = dd; a.sprintGetroffen = new Set();
@@ -1087,12 +1165,49 @@ function handeln(a, dt) {
       const v = dir.clone(); v.y = 0; v.normalize();
       neuesProjektil(a, 'qualle', auge(a).addScaledVector(v, 0.8).add(new THREE.Vector3(0, -0.4, 0)), v.multiplyScalar(9), 0, 0.35);
       SFX.qualle(lautVon(a.pos));
-    } else if (a.held === 'toni') {
+    } else if (a.held === 'bodo') {   // 📢 Brummbär-Brüller
+      ringEffekt(a.pos.clone().setY(a.pos.y + 0.5), 8, 0xa0683a); SFX.brumm(lautVon(a.pos)); pers(a, 'wackeln', 0.25);
+      for (const h of feinde(a)) if (h.pos.distanceTo(a.pos) < 8) { schaden(h, 20, a); wegstossen(h, a.pos, 13, 5); h.verlangsamt = 2; }
+    } else if (a.held === 'nora') wurf('energie', 0.25);
+    else if (a.held === 'bella') {   // 💨 Windstoß
+      const v = flachVor(a); ringEffekt(brust(a), 6, 0xfff2b0);
+      for (const h of feinde(a)) { const dx = h.pos.x - a.pos.x, dz = h.pos.z - a.pos.z, l = Math.hypot(dx, dz); if (l < 7 && (dx * v.x + dz * v.z) / (l || 1) > 0.3) { schaden(h, 25, a); wegstossen(h, a.pos, 16, 6); } }
+      SFX.summ(lautVon(a.pos));
+    } else if (a.held === 'willi') {
+      const t = strahl(auge(a), dir, 10, a.team), p = t.punkt.clone(); p.y = bodenUnterPunkt(p);
+      for (const z of spiel.zonen) if (z.art === 'falle' && z.q === a) z.t = z.life;
+      neueZone('falle', p, a);
+    } else if (a.held === 'graf') {   // 🌑 Schattensprung
+      const t = strahl(auge(a), dir, 25, a.team), p = t.punkt.clone().addScaledVector(dir, -1); p.y = bodenUnterPunkt(p);
+      if (frei(p.x, p.z, p.y, a.def.radius)) {
+        funke(brust(a), 0x3a1a4a, 16); effektKugel(brust(a), 1.2, 0x3a1a4a, 0.4);
+        a.pos.copy(p); a.vel.set(0, 0, 0);
+        funke(brust(a), 0x3a1a4a, 16); effektKugel(brust(a), 1.2, 0x3a1a4a, 0.4);
+      } else a.cd.e = 0.5;
+    } else if (a.held === 'fina') {   // 🏹 Fächerschuss
+      for (let i = -2; i <= 2; i++) { const dd = richtung(a.yaw + i * 0.07, a.pitch); const pr = neuesProjektil(a, 'pfeil', auge(a).addScaledVector(dd, 0.5), dd.multiplyScalar(70), 5, 0.08); pr.dmg = 55; }
+      SFX.fina(lautVon(a.pos));
+    } else if (a.held === 'okti') {   // 📍 Rückkehr-Klecks
+      if (a.marke && !a.marke.weg && a.marke.t < a.marke.life) {
+        funke(brust(a), 0x9a5cff, 14); a.pos.copy(a.marke.pos); a.vel.set(0, 0, 0); funke(brust(a), 0x9a5cff, 14);
+        a.marke.t = a.marke.life; a.marke = null; SFX.hack(lautVon(a.pos));
+      } else { a.marke = neueZone('marke', a.pos.clone().setY(bodenUnterPunkt(a.pos)), a); a.cd.e = 1; }
+    } else if (a.held === 'fee') {   // ✨ Wiederbelebung
+      let tot = null, best = 7;
+      for (const h of spiel.helden) if (!h.lebt && h.team === a.team && h !== a && h.pos.distanceTo(a.pos) < best) { best = h.pos.distanceTo(a.pos); tot = h; }
+      if (tot) wiederbeleben(tot, a);
+      else { a.cd.e = 0; if (a.istSpieler) pers(a, 'meldung', '✨ Kein besiegter Freund in der Nähe', '#ff9ad8'); }
+    } else if (a.held === 'koko') wurf('euka', 0.22);
+    else if (a.held === 'toni') {
       for (const z of spiel.zonen) if (z.art === 'mine' && z.q === a) z.t = z.life;
       if (a.istSpieler) wurf('mine', 0.2); else neueZone('mine', a.pos.clone().setY(bodenUnterPunkt(a.pos)), a);
     }
   }
   // --- ULTI ---
+  if (e.q && a.ult >= d.ultKosten && a.held === 'koko') {
+    a.powerZiel = a.istSpieler ? zielFreund(a, dir, 40) : a.bot.powerZiel;
+    if (!a.powerZiel || !a.powerZiel.lebt || a.powerZiel.team !== a.team) { a.powerZiel = null; e.q = false; if (a.istSpieler) pers(a, 'meldung', '🎯 Ziele auf einen Freund!', '#7ed957'); }
+  }
   if (e.q && a.ult >= d.ultKosten) {
     a.ult = 0;
     ultiMeldung(a);
@@ -1131,6 +1246,35 @@ function handeln(a, dt) {
       a.walze = 5; a.walzeT = 0; a.schnaufen = 0;
     } else if (a.held === 'lumi') {
       a.lichtstrahl = 7; a.lichtT = 0; SFX.leucht(lautVon(a.pos)); ringEffekt(a.pos.clone().setY(a.pos.y + 1), 4, 0xffe066);
+    } else if (a.held === 'bodo') {
+      a.wut = 8; a.extra = Math.max(a.extra, 400); a.extraT = 8; SFX.brumm(1); pers(a, 'wackeln', 0.5); ringEffekt(a.pos.clone().setY(a.pos.y + 0.3), 6, 0xa0683a);
+    } else if (a.held === 'nora') {
+      neuesProjektil(a, 'strudelkugel', auge(a).addScaledVector(dir, 0.8), dir.clone().multiplyScalar(24), 4, 0.5); SFX.zauber(lautVon(a.pos));
+    } else if (a.held === 'bella') {
+      a.schwarm = 3; a.schwarmT = 0; a.vel.set(0, 0, 0); SFX.summ(1);
+    } else if (a.held === 'willi') {   // 🗑️ Rasende Mülltonne – du lenkst sie selbst!
+      const v = flachVor(a), p = a.pos.clone().add(new THREE.Vector3(v.x * 1.6, 0.7, v.z * 1.6));
+      if (!frei(p.x, p.z, a.pos.y, 0.6)) p.set(a.pos.x, a.pos.y + 0.7, a.pos.z);
+      const pr = neuesProjektil(a, 'tonne', p, new THREE.Vector3(v.x * 6, 0, v.z * 6), SCHWERKRAFT, 0.6);
+      a.tonne = 9; a.tonneP = pr;
+    } else if (a.held === 'graf') {
+      a.wirbel = 3; a.wirbelT = 0; a.flatterform = 0;
+    } else if (a.held === 'fina') {
+      const pr = neuesProjektil(a, 'geistfuchs', auge(a).addScaledVector(dir, 1), dir.clone().setY(dir.y * 0.3).normalize().multiplyScalar(24), 0, 1); pr.getroffen = new Set();
+      SFX.zauber(lautVon(a.pos));
+    } else if (a.held === 'okti') {   // 🐙 Tintenbombe: alle Gegner in der Nähe werden gehackt
+      ringEffekt(a.pos.clone().setY(a.pos.y + 0.5), 15, 0x9a5cff); effektKugel(brust(a), 15, 0x5a2a9a, 0.6); SFX.hack(1); SFX.bumm(lautVon(a.pos));
+      for (const h of feinde(a)) if (h.pos.distanceTo(a.pos) < 15 && sicht(brust(a), brust(h))) {
+        schaden(h, Math.max(30, h.hp * 0.35), a); h.gehackt = 5; h.unsichtbar = 0; if (h.schild) { h.schild.aktiv = false; h.schild.brechT = 3; }
+        pers(h, 'meldung', '💻 GEHACKT!', '#c86bff');
+      }
+      a.unsichtbar = 0;
+    } else if (a.held === 'fee') {   // 🌸 Mehrfachbestäubung: hoch fliegen und alle heilen
+      a.bestaeubung = 10; a.vel.y = 12; a.amBoden = false; SFX.zauber(1); ringEffekt(a.pos.clone().setY(a.pos.y + 0.2), 30, 0xff9ad8);
+    } else if (a.held === 'koko') {
+      const z = a.powerZiel; a.powerZiel = null;
+      z.power = 8; heilen(z, 300, a); funke(brust(z), 0x7ed957, 20); ringEffekt(z.pos.clone().setY(z.pos.y + 0.2), 3, 0x7ed957);
+      pers(z, 'meldung', '💚 EUKALYPTUS-POWER!', '#7ed957'); SFX.zauber(lautVon(z.pos));
     } else if (a.held === 'toni') {
       const p = a.pos.clone().add(new THREE.Vector3(flachVor(a).x * 2, 0, flachVor(a).z * 2)); p.y = bodenUnterPunkt(p);
       neueZone('megaturm', frei(p.x, p.z, p.y, 0.8) ? p : a.pos.clone(), a);
