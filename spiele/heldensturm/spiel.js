@@ -4,8 +4,8 @@
 // =====================================================================
 import * as THREE from 'three';
 import { KARTEN, raster, hoehen, baueKarte } from './karten.js?v=3';
-import { baueFigur, baueWaffeVM } from './figuren.js?v=9';
-import * as FS from './fortschritt.js?v=1';
+import { baueFigur, baueWaffeVM } from './figuren.js?v=10';
+import * as FS from './fortschritt.js?v=2';
 
 const $ = id => document.getElementById(id);
 const rnd = (a, b) => a + Math.random() * (b - a);
@@ -3758,7 +3758,7 @@ function modelleUpdate(dt) {
     const lockerL = -sinP * 0.75 * k + 0.1 + Math.sin(zeit * 2.2) * 0.03, lockerR = 0.75 + sinP * 0.1 * k;
     m.armR.rotation.x = a.schwingT > 0 ? 1.3 + Math.sin((0.25 - a.schwingT) * 12) * 1.2 : lockerR + (zielArm - lockerR) * kf;
     m.armL.rotation.x = a.held === 'rocky' ? 0.9 : lockerL + (zielArm - lockerL) * kf;
-    m.armR.rotation.z = a.schwingT > 0 ? -0.6 : 0; m.armL.rotation.z = schnell * 0.15;
+    m.armR.rotation.z = a.schwingT > 0 ? -0.6 : 0.07; m.armL.rotation.z = -0.07 + schnell * 0.15;
     m.ellL.rotation.x = 0.2 + (1 - kf) * Math.max(0, sinP) * 0.5 * k; m.ellR.rotation.x = 0.25;
     m.waffe.rotation.set(-0.45 + (a.pitch * 0.8 + 0.45) * kf, 0, 0);
     if (a.ladeT > 0 && a.def.nachladen) {   // 🔄 Nachladen: Waffe kippen, andere Hand fummelt

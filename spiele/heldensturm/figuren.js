@@ -15,8 +15,17 @@ const UMRISS = new THREE.ShaderMaterial({
 const STUFEN = (() => { const d = new Uint8Array([95, 150, 205, 255]); const t = new THREE.DataTexture(d, 4, 1, THREE.RedFormat); t.minFilter = t.magFilter = THREE.NearestFilter; t.needsUpdate = true; return t; })();
 function randLicht(shader) {
   shader.fragmentShader = shader.fragmentShader.replace('#include <opaque_fragment>', `
-    float randF = pow(1.0 - max(dot(normal, normalize(vViewPosition)), 0.0), 3.0);
-    outgoingLight += diffuseColor.rgb * randF * 0.55 + vec3(randF * 0.06);
+    vec3 sichtR = normalize(vViewPosition);
+    float randF = pow(1.0 - max(dot(normal, sichtR), 0.0), 3.0);
+    // Schatten leicht bläulich-lila statt grau (wie im Zeichentrickfilm)
+    float hell = dot(outgoingLight, vec3(0.299, 0.587, 0.114)) / max(dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114)), 0.001);
+    outgoingLight = mix(outgoingLight * vec3(0.8, 0.84, 1.14), outgoingLight, smoothstep(0.5, 1.05, hell));
+    #if NUM_DIR_LIGHTS > 0
+      // kleiner glänzender Lichtpunkt
+      vec3 hv = normalize(directionalLights[0].direction + sichtR);
+      outgoingLight += vec3(smoothstep(0.95, 0.98, max(dot(normal, hv), 0.0)) * 0.14);
+    #endif
+    outgoingLight += diffuseColor.rgb * randF * 0.6 + vec3(randF * 0.07);
     #include <opaque_fragment>`);
 }
 const K = (r, a = 20, b = 14) => new THREE.SphereGeometry(r, a, b);
@@ -27,10 +36,22 @@ const KA = (r, l) => new THREE.CapsuleGeometry(r, l, 4, 12);
 const TO = (r, t, n = 18, bogen = Math.PI * 2) => new THREE.TorusGeometry(r, t, 8, n, bogen);
 const HALB = (r) => new THREE.SphereGeometry(r, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2);
 const KAPPE = (r, bis) => new THREE.SphereGeometry(r, 18, 12, 0, Math.PI * 2, 0, Math.PI * bis);
+// 💪 Glied, das sich verjüngt (oben dicker als unten) – wie eine Kapsel mit zwei Radien
+const GLIED = (oben, unten, l) => {
+  const p = [];
+  for (let i = 0; i <= 6; i++) { const a = -Math.PI / 2 + i / 6 * Math.PI / 2; p.push(new THREE.Vector2(Math.max(0.001, Math.cos(a) * unten), -l / 2 + Math.sin(a) * unten)); }
+  for (let i = 0; i <= 6; i++) { const a = i / 6 * Math.PI / 2; p.push(new THREE.Vector2(Math.max(0.001, Math.cos(a) * oben), l / 2 + Math.sin(a) * oben)); }
+  return new THREE.LatheGeometry(p, 16);
+};
+// Oberkörper mit breiter Brust und schmaler Taille
+const RUMPF = (() => {
+  const p = [[0.001, -0.35], [0.1, -0.335], [0.16, -0.3], [0.185, -0.24], [0.18, -0.14], [0.176, -0.06], [0.19, 0.06], [0.208, 0.17], [0.21, 0.23], [0.19, 0.29], [0.13, 0.335], [0.001, 0.35]];
+  return () => new THREE.LatheGeometry(p.map(([x, y]) => new THREE.Vector2(x, y)), 22);
+})();
 
 export function baueFigur(id, teamFarbe) {
   const mats = [], umrisse = [];
-  const M = (farbe, extra = {}) => { const m = new THREE.MeshToonMaterial(Object.assign({ color: farbe, transparent: true, gradientMap: STUFEN }, extra)); m.onBeforeCompile = randLicht; m.customProgramCacheKey = () => 'heldRand'; mats.push(m); return m; };
+  const M = (farbe, extra = {}) => { const m = new THREE.MeshToonMaterial(Object.assign({ color: farbe, transparent: true, gradientMap: STUFEN }, extra)); m.onBeforeCompile = randLicht; m.customProgramCacheKey = () => 'heldRand2'; mats.push(m); return m; };
   const L = (farbe, i = 1) => M(farbe, { emissive: farbe, emissiveIntensity: i });
   function teil(el, geo, mat, p = [0, 0, 0], r = [0, 0, 0], s = [1, 1, 1], umriss = true) {
     const m = new THREE.Mesh(geo, mat);
@@ -64,22 +85,27 @@ export function baueFigur(id, teamFarbe) {
   function mensch(o) {
     const bein = x => {
       const p = new THREE.Group(); p.position.set(x, 0.82, 0); koerper.add(p);
-      teil(p, KA(0.09, 0.24), o.hose, [0, -0.19, 0]);
-      teil(p, KA(0.08, 0.22), o.hose2 || o.hose, [0, -0.49, 0]);
-      teil(p, K(0.11), o.schuh, [0, -0.74, -0.06], [0, 0, 0], o.schuhForm || [0.85, 0.55, 1.45]);
+      teil(p, GLIED(0.1, 0.082, 0.24), o.hose, [0, -0.19, 0]);
+      teil(p, GLIED(0.083, 0.064, 0.22), o.hose2 || o.hose, [0, -0.49, 0]);
+      teil(p, K(0.11), o.schuh, [0, -0.735, -0.06], [0, 0, 0], o.schuhForm || [0.85, 0.55, 1.45]);
+      // Sohle (etwas dunkler als der Schuh) – macht die Füße kräftiger
+      const sf = o.schuhForm || [0.85, 0.55, 1.45];
+      teil(p, K(0.115, 16, 8), sohle, [0, -0.79, -0.06], [0, 0, 0], [sf[0] * 1.06, 0.2, sf[2] * 1.04], false);
       if (o.schuhStreifen) teil(p, B(0.19, 0.03, 0.14), o.schuhStreifen, [0, -0.7, -0.03], [0, 0, 0], [1, 1, 1], false);
       return p;
     };
+    const sohle = M(new THREE.Color(o.schuh.color).multiplyScalar(0.55).getHex());
     const beinL = bein(-0.12), beinR = bein(0.12);
     teil(koerper, K(0.2), o.hose, [0, 0.86, 0], [0, 0, 0], [1.05, 0.62, 0.82]);
-    const rumpf = teil(koerper, KA(0.2, 0.3), o.oberteil, [0, 1.16, 0], [0, 0, 0], [1.1, 1, 0.78]);
+    const rumpf = teil(koerper, RUMPF(), o.oberteil, [0, 1.16, 0], [0, 0, 0], [1.1, 1, 0.8]);
     teil(koerper, C(0.07, 0.08, 0.12), o.haut, [0, 1.45, 0], [0, 0, 0], [1, 1, 1], false);
     const arm = x => {
       const p = new THREE.Group(); p.position.set(x, 1.38, 0); koerper.add(p);
       teil(p, K(0.09), o.schulter || o.oberteil, [0, 0, 0]);
-      teil(p, KA(0.065, 0.2), o.aermel || o.oberteil, [0, -0.15, 0]);
-      teil(p, KA(0.058, 0.18), o.unterarm || o.haut, [0, -0.38, 0]);
-      teil(p, K(0.075), o.hand || o.haut, [0, -0.54, 0]);
+      teil(p, GLIED(0.072, 0.06, 0.2), o.aermel || o.oberteil, [0, -0.15, 0]);
+      teil(p, GLIED(0.062, 0.052, 0.18), o.unterarm || o.haut, [0, -0.38, 0]);
+      teil(p, K(0.078), o.hand || o.haut, [0, -0.545, 0], [0, 0, 0], [0.95, 1.1, 0.9]);
+      teil(p, K(0.034), o.hand || o.haut, [-Math.sign(x) * 0.045, -0.52, -0.045], [0, 0, 0], [1, 1.3, 1]);   // Daumen
       return p;
     };
     const armL = arm(-0.29), armR = arm(0.29);
@@ -1444,6 +1470,7 @@ export function baueFigur(id, teamFarbe) {
     for (const c of [...glied.children]) if (c.position.y < y + 0.02) { glied.remove(c); c.position.y -= y; g.add(c); }
     glied.add(g); return g;
   };
+  t.kopf.scale.multiplyScalar(1.12);
   const knieL = gelenk(t.beinL, -0.34), knieR = gelenk(t.beinR, -0.34);
   const ellL = gelenk(t.armL, -0.27), ellR = gelenk(t.armR, -0.27);
   // 👀 Augen zum Blinzeln finden (kleine Teile vorne am Kopf auf Augenhöhe)
