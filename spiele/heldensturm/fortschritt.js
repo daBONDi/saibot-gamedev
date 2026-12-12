@@ -133,10 +133,10 @@ export function hutAufsetzen(f, hut) {
     box.union(tmp);
   });
   if (box.isEmpty()) box.set(new THREE.Vector3(-0.24, -0.24, -0.24), new THREE.Vector3(0.24, 0.26, 0.24));
-  const breit = Math.min(1.6, Math.max(0.7, (box.max.x - box.min.x) / 0.48));
+  const breit = Math.min(1.4, Math.max(0.75, (box.max.x - box.min.x) / 0.58));
   const g = new THREE.Group();
   const mitte = (box.min.z + box.max.z) / 2;
-  g.position.set(0, Math.min(box.max.y, 0.45) - 0.03, Math.max(-0.1, Math.min(0.1, mitte)));
+  g.position.set(0, Math.min(box.max.y, 0.45) - 0.05, Math.max(-0.1, Math.min(0.1, mitte)));
   g.scale.setScalar(breit);
   f.kopf.add(g);
   const mats = [];
@@ -447,7 +447,7 @@ function erfolgePruefen(m) {
 // =====================================================================
 let lauf = null;
 export function rundeStart(info) {   // info: { held }
-  lauf = { zeit: {}, serie: 0, besteSerie: 0, ultis: 0, elims: 0 };
+  lauf = { zeit: {}, serie: 0, besteSerie: 0, ultis: 0, elims: 0, erfolge: [] };
 }
 export function rundeTick(dt, held, lebt) {
   if (!lauf || !held) return;
@@ -457,7 +457,7 @@ export function rundeKill() {
   if (!lauf) return;
   lauf.serie++; lauf.elims++; lauf.besteSerie = Math.max(lauf.besteSerie, lauf.serie);
   const neu = erfolgePruefen({ serie: lauf.serie, elims: lauf.elims });
-  if (neu.length) { speichern(); for (const e of neu) erfolgToast(e); }
+  if (neu.length) { speichern(); for (const e of neu) { erfolgToast(e); lauf.erfolge.push(e); } }
 }
 export function rundeTod() { if (lauf) lauf.serie = 0; }
 export function rundeUlti() { if (lauf) lauf.ultis++; }
@@ -479,7 +479,7 @@ export function rundeEnde(e) {
   // e: { gewonnen, unentschieden, stats:{elims,tode,schaden,heilung}, held, karte, modus, schwer, online }
   const p = holeProfil();
   if (!lauf) rundeStart();
-  const vorher = { lv: spielerLevel(p.xp).lv, stufen: {} };
+  const vorher = { lv: spielerLevel(p.xp - lauf.erfolge.length * ERFOLG_XP).lv, stufen: {} };
   const s = e.stats;
   const posten = [
     ['🎮 Spiel beendet', 100],
@@ -509,9 +509,9 @@ export function rundeEnde(e) {
     h.xp += plus; h.zeit += z;
     heldenGewinn.push({ id, plus, vorherXp: h.xp - plus });
   }
-  const startXp = p.xp;
+  const startXp = p.xp - lauf.erfolge.length * ERFOLG_XP;
   p.xp += summe;
-  const erfolge = erfolgePruefen({ ende: true, gewonnen: e.gewonnen, elims: s.elims, tode: s.tode, schaden: s.schaden, heilung: s.heilung, ultis: lauf.ultis, serie: lauf.besteSerie });
+  const erfolge = [...lauf.erfolge, ...erfolgePruefen({ ende: true, gewonnen: e.gewonnen, elims: s.elims, tode: s.tode, schaden: s.schaden, heilung: s.heilung, ultis: lauf.ultis, serie: lauf.besteSerie })];
   // Was ist neu freigeschaltet?
   const nachLv = spielerLevel(p.xp).lv, frei = [];
   for (const h of HUETE) if (h.lv > vorher.lv && h.lv <= nachLv) frei.push(`${h.sym} Hut: ${h.name}`);
