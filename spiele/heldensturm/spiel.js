@@ -266,9 +266,23 @@ const HELDEN = {
     lmb: 'Wasserkugel (halten = lenken)', rmb: { name: 'Heilstrom', sym: '💧', cd: 0.5 }, shift: { name: 'Wellenreiten', sym: '🏄', cd: 8 },
     e: { name: 'Schutzwelle', sym: '🌊', cd: 10 }, q: { name: 'FLUTWELLE', sym: '🌊' },
   },
+  ringo: {
+    name: 'Ringo Rabe', rolle: 'Schaden', symbol: '🤠', farbe: '#d8343a', hp: 225, tempo: 6.0, radius: 0.42, skala: 1, kopfR: 0.27,
+    munition: 6, nachladen: 1.4, feuerrate: 0.5, schaden: 70, kugeln: 1, streuung: 0, reichweite: 60, kopfMal: 2, ultKosten: 1650,
+    beschr: 'Der Revolverheld aus dem Wilden Westen! Wenige Schüsse, aber jeder trifft hart. Fängt Gegner mit dem Lasso.',
+    lmb: 'Sternrevolver', rmb: { name: 'Fächerfeuer', sym: '💥', cd: 0.6 }, shift: { name: 'Hechtrolle', sym: '🤸', cd: 6 },
+    e: { name: 'Lasso', sym: '🪢', cd: 9 }, q: { name: 'SONNENUNTERGANG', sym: '🌅' },
+  },
+  mimi: {
+    name: 'Mimi Miez', rolle: 'Unterstützung', symbol: '🐱', farbe: '#f29a3a', hp: 200, tempo: 5.9, radius: 0.4, skala: 0.95, kopfR: 0.28,
+    munition: 18, nachladen: 1.3, feuerrate: 0.32, schaden: 12, reichweite: 40, kopfMal: 1, ultKosten: 1700,
+    beschr: 'Die fliegende Katze mit Düsen-Rucksack! Sie fliegt immer. Ihre Pfoten-Kugeln heilen Freunde und treffen Gegner.',
+    lmb: 'Pfotenknäuel', rmb: { name: 'Rettungsleine', sym: '🪢', cd: 1 }, shift: { name: 'Düsenschub', sym: '🚀', cd: 6 },
+    e: { name: 'Fischkekse', sym: '🐟', cd: 8 }, q: { name: 'KATZENNICKERCHEN', sym: '😼' },
+  },
 };
 for (const d of Object.values(HELDEN)) { d.hoehe = 1.5 * d.skala; d.kopfY = 1.67 * d.skala; d.augen = 1.6 * d.skala; }
-const ROLLEN = { Tank: ['bruno', 'rolli', 'greta', 'walter', 'bodo', 'nora', 'hasi'], Schaden: ['bea', 'nox', 'fritzi', 'kai', 'zara', 'toni', 'bella', 'willi', 'graf', 'fina', 'okti', 'spinella', 'schildi', 'lola', 'gepa', 'wanda'], 'Unterstützung': ['kiki', 'rocky', 'pia', 'lumi', 'fee', 'koko', 'eiko', 'odo', 'wasso'] };
+const ROLLEN = { Tank: ['bruno', 'rolli', 'greta', 'walter', 'bodo', 'nora', 'hasi'], Schaden: ['bea', 'nox', 'fritzi', 'kai', 'zara', 'toni', 'bella', 'willi', 'graf', 'fina', 'okti', 'spinella', 'schildi', 'lola', 'gepa', 'wanda', 'ringo'], 'Unterstützung': ['kiki', 'rocky', 'pia', 'lumi', 'fee', 'koko', 'eiko', 'odo', 'wasso', 'mimi'] };
 const BOT_NAMEN = ['Pixel', 'Brezel', 'Turbo', 'Nudel', 'Wombat', 'Socke', 'Keks', 'Zappel', 'Mampf', 'Wirbel', 'Flummi', 'Gurke', 'Knopf', 'Bommel', 'Krümel', 'Tofu'];
 const SKILL = [
   { fehler: 0.075, reaktion: 0.8, drehen: 3.0 },
@@ -369,6 +383,11 @@ const SFX = {
   wanda: v => { rausch(0.12, 0.14 * v, 3000, 'highpass'); ton(220, 0.12, 'sawtooth', 0.04 * v, 110); },
   wasso: v => { ton(700, 0.12, 'sine', 0.06 * v, 350); rausch(0.15, 0.06 * v, 1500); },
   heulen: v => { ton(300, 1.2, 'sawtooth', 0.06 * v, 600); ton(450, 1.0, 'sine', 0.05 * v, 800); },
+  ringo: v => { rausch(0.16, 0.32 * v, 2200); ton(160, 0.14, 'square', 0.1 * v, 50); },
+  mimi: v => { ton(900, 0.07, 'sine', 0.06 * v, 1400); ton(600, 0.06, 'triangle', 0.04 * v, 900, 0.04); },
+  miau: v => { ton(700, 0.35, 'sawtooth', 0.05 * v, 1100); ton(1050, 0.3, 'sine', 0.04 * v, 700, 0.12); },
+  lasso: v => { rausch(0.3, 0.1 * v, 1200, 'highpass'); ton(400, 0.25, 'sine', 0.04 * v, 200); },
+  duese: v => { rausch(0.35, 0.2 * v, 600); ton(110, 0.3, 'sawtooth', 0.05 * v, 80); },
   brumm: v => { ton(90, 0.6, 'sawtooth', 0.25 * v, 60); rausch(0.5, 0.3 * v, 300, 'lowpass'); },
   summ: v => { ton(220, 0.5, 'sawtooth', 0.06 * v, 240); ton(330, 0.5, 'sawtooth', 0.03 * v, 345); },
   hack: v => { for (let i = 0; i < 4; i++) ton(800 + i * 300, 0.05, 'square', 0.05 * v, null, i * 0.05); },
@@ -379,7 +398,7 @@ const SFX = {
 // Töne, die an einer Stelle in der Welt passieren, hören auch die Gäste
 const SFX_ORT = ['bea', 'bruno', 'nox', 'kiki', 'rolli', 'fritzi', 'rocky', 'kai', 'schwert', 'bumm', 'blub', 'faehig', 'blitz', 'greta', 'zara', 'pia', 'toni', 'turm', 'brunoE', 'eisstrahl', 'eisblock', 'rakete', 'walter', 'anker', 'schnauf', 'lumi', 'qualle', 'leucht',
   'bodo', 'nora', 'bella', 'willi', 'graf', 'fina', 'okti', 'fee', 'koko', 'brumm', 'summ', 'hack', 'zauber', 'schlaf', 'boing',
-  'spinella', 'spinellaL', 'schildi', 'hasi', 'lola', 'gepa', 'eiko', 'odo', 'glocke', 'spuck', 'wasser', 'wanda', 'wasso', 'heulen'];
+  'spinella', 'spinellaL', 'schildi', 'hasi', 'lola', 'gepa', 'eiko', 'odo', 'glocke', 'spuck', 'wasser', 'wanda', 'wasso', 'heulen', 'ringo', 'mimi', 'miau', 'lasso', 'duese'];
 const SFX_ROH = {};
 for (const n of SFX_ORT) {
   const f = SFX_ROH[n] = SFX[n];
@@ -529,6 +548,7 @@ function neuerHeld(heldId, team, istSpieler, name) {
     ladung: 0, netzblick: 0, hakenT: 0, hakenP: null, panzer: 0, feld: 100, feldAnT: 0, boostT: 0, mech: true, moehren: 0, moehrenT: 0, brennt: 0, brennVon: null,
     roller: 0, spree: 0, spreeT: 0, sprintSchaden: 0, gefesselt: 0, quelle: 0, otterStart: null, otterT: 0, muscheln: 2, eAlt: false,
     combo: 0, jagd: 0, jagdT: 0, mondT: 0, heulen: 0, kugelP: null, strom: 0, stromVon: null, welle: 0,
+    sonne: 0, sonneT: 0, sonneZiele: null, faecher: 0, faecherT: 0, gezogen: 0, gezogenZiel: null, gezogenVon: null, leine: null, leineT: 0, sturz: false,
     statistik: { elims: 0, tode: 0, schaden: 0, heilung: 0 },
     ein: { vx: 0, vz: 0, springen: false, feuer: false, rmb: false, shift: false, e: false, q: false, r: false },
     bot: { denkT: rnd(0, 0.3), ziel: null, reaktion: 0, pfad: null, pfadI: 0, pfadT: 0, navZiel: null, platz: null, strafe: rnd(1.5, 3), schildT: 0, steckT: 0, altPos: new THREE.Vector3(), rueckzug: false },
@@ -795,6 +815,7 @@ function neueSachenAus(a) {
   a.ladung = 0; a.netzblick = 0; a.hakenT = 0; a.hakenP = null; a.panzer = 0; a.feld = 100; a.feldAnT = 0; a.boostT = 0; a.mech = true; a.moehren = 0;
   a.combo = 0; a.jagd = 0; a.jagdT = 0; a.mondT = 0; a.heulen = 0; a.kugelP = null; a.strom = 0; a.stromVon = null; a.welle = 0;
   a.brennt = 0; a.roller = 0; a.spree = 0; a.sprintSchaden = 0; a.gefesselt = 0; a.quelle = 0; a.otterStart = null; a.otterT = 0; a.muscheln = 2;
+  a.sonne = 0; a.sonneZiele = null; a.faecher = 0; a.gezogen = 0; a.gezogenZiel = null; a.gezogenVon = null; a.leine = null; a.sturz = false;
   if (a.kmine) { a.kmine.t = a.kmine.life; a.kmine = null; }
   if (a.marke) { a.marke.t = a.marke.life; a.marke = null; }
 }
@@ -861,6 +882,7 @@ function tempoVon(a) {
   if (a.roller > 0) tempo *= 1.7;
   if (a.gefesselt > 0) tempo *= 0.65;
   if (a.held === 'hasi' && !a.mech) tempo *= 1.15;
+  if (a.sonne > 0) tempo *= 0.35;
   if (imZone(a, 'pfad', true)) tempo *= 1.3;
   return tempo;
 }
@@ -874,11 +896,11 @@ function imZone(a, art, eigenes) {
 function vorhersage(a, dt) {
   const e = a.ein;
   if (!a.lebt) return;
-  const fremd = a.sprintT > 0 || a.ansturm > 0 || a.hakenT > 0 || a.boostT > 0;
+  const fremd = a.sprintT > 0 || a.ansturm > 0 || a.hakenT > 0 || a.boostT > 0 || a.gezogen > 0;
   if (fremd) { /* Sprint/Ansturm: genau der Gastgeber-Bewegung folgen */ }
   else if (a.betaeubt > 0 || a.eisblock > 0 || a.gefangen > 0 || a.tonne > 0 || a.schwarm > 0) { a.vel.x *= 0.85; a.vel.z *= 0.85; }
   else {
-    const tempo = tempoVon(a), k = Math.min(1, dt * (a.amBoden ? 12 : 2.5));
+    const tempo = tempoVon(a), k = Math.min(1, dt * (a.amBoden || a.held === 'mimi' ? 12 : 2.5));
     a.vel.x += (e.vx * tempo - a.vel.x) * k; a.vel.z += (e.vz * tempo - a.vel.z) * k;
     if (e.springen && a.amBoden && a.panzer <= 0) { a.vel.y = SPRUNG * (a.held === 'fritzi' ? 1.12 : 1) * (a.held === 'hasi' && !a.mech ? 1.25 : 1); a.amBoden = false; }
   }
@@ -896,7 +918,7 @@ function handeln(a, dt) {
   const pfad = imZone(a, 'pfad', true);   // 🍂 Herbstwind-Pfad: Fähigkeiten laden doppelt so schnell
   for (const k in a.cd) a.cd[k] = Math.max(0, a.cd[k] - dt * (pfad ? 2 : 1));
   if (pfad) a.feuerT -= dt * 0.5;
-  for (const k of ['netzblick', 'panzer', 'feldAnT', 'brennt', 'gefesselt', 'heulen', 'welle', 'strom']) a[k] -= dt;
+  for (const k of ['netzblick', 'panzer', 'feldAnT', 'brennt', 'gefesselt', 'heulen', 'welle', 'strom', 'gezogen']) a[k] -= dt;
   for (const k of ['feuerT', 'betaeubt', 'gefangen', 'unsichtbar', 'unsterblich', 'eulenblick', 'gleiten', 'verlangsamt', 'tempoT', 'verstaerker', 'block', 'schwingT', 'steinhaut', 'eisblock', 'rutschen', 'schnaufen', 'blubbern',
     'wut', 'schwarm', 'flatterform', 'wirbel', 'gehackt', 'kraftT', 'bestaeubung', 'schlafT', 'heilVerbot', 'heilPlus', 'power', 'tonne']) a[k] -= dt;
   a.rueckstoss = Math.max(0, a.rueckstoss - dt * 6);
@@ -919,7 +941,13 @@ function handeln(a, dt) {
   // --- Laufen ---
   const tempo = tempoVon(a);
   let schwerkraft = true;
-  if (a.hakenT > 0 && a.hakenP) {   // 🕸️ am Spinnfaden hinziehen
+  if (a.gezogen > 0 && a.gezogenZiel) {   // 🪢 an der Leine hinterhergezogen
+    schwerkraft = false;
+    const v = a.gezogenZiel.clone().sub(a.pos), l = v.length();
+    if (l > 0.6) a.vel.lerp(v.multiplyScalar(Math.min(16, l * 4) / l), Math.min(1, dt * 8)); else a.vel.multiplyScalar(0.8);
+    a.amBoden = false;
+    if (a.gezogen <= dt) { a.gezogenZiel = null; a.gezogenVon = null; }
+  } else if (a.hakenT > 0 && a.hakenP) {   // 🕸️ am Spinnfaden hinziehen
     a.hakenT -= dt; schwerkraft = false;
     const v = a.hakenP.clone().sub(brust(a)), l = v.length();
     a.vel.copy(v.normalize().multiplyScalar(24)); a.amBoden = false;
@@ -949,7 +977,7 @@ function handeln(a, dt) {
   } else if (!kann || a.gefangen > 0 || a.tonne > 0 || a.schwarm > 0) {
     a.vel.x *= 0.85; a.vel.z *= 0.85;
   } else {
-    const tx = e.vx * tempo, tz = e.vz * tempo, k = Math.min(1, dt * (a.amBoden ? 12 : 2.5));
+    const tx = e.vx * tempo, tz = e.vz * tempo, k = Math.min(1, dt * (a.amBoden || a.held === 'mimi' ? 12 : 2.5));
     a.vel.x += (tx - a.vel.x) * k; a.vel.z += (tz - a.vel.z) * k;
     if (e.springen && a.amBoden && a.panzer <= 0) { a.vel.y = SPRUNG * (a.held === 'fritzi' ? 1.12 : 1) * (a.held === 'hasi' && !a.mech ? 1.25 : 1); a.amBoden = false; }
   }
@@ -1047,7 +1075,7 @@ function handeln(a, dt) {
   const feuerrate = d.feuerrate * (a.eulenblick > 0 ? 0.5 : 1);
   const darfSchiessen = !(a.schild && a.schild.aktiv) && a.rollen <= 0 && a.walze <= 0 && a.schnaufen <= 0 && a.blubbern <= 0 && a.held !== 'lumi'
     && a.held !== 'fee' && a.flatterform <= 0 && a.wirbel <= 0 && a.tonne <= 0 && a.schwarm <= 0
-    && !(a.held === 'schildi' && e.rmb) && a.feldAnT <= 0 && a.held !== 'odo' && a.held !== 'wasso';
+    && !(a.held === 'schildi' && e.rmb) && a.feldAnT <= 0 && a.held !== 'odo' && a.held !== 'wasso' && a.sonne <= 0 && a.faecher <= 0;
   if (a.held === 'odo') odoMuschel(a, e, dir, fehler);
   // 🐝 Bienenschwarm: ganz viele kleine Stachel-Raketen
   if (a.schwarm > 0) {
@@ -1120,6 +1148,9 @@ function handeln(a, dt) {
       else if (a.held === 'bella') { const dd = streue(dir, fehler); neuesProjektil(a, 'stachel', start.addScaledVector(dd, 0.7), dd.multiplyScalar(36), 0, 0.18); }
       else if (a.held === 'willi') { const dd = streue(dir, fehler); neuesProjektil(a, 'dose', start.addScaledVector(dd, 0.6), dd.multiplyScalar(22).add(new THREE.Vector3(0, 3, 0)), SCHWERKRAFT * 0.85, 0.2); }
       else if (a.held === 'koko') { const dd = streue(dir, fehler * 0.6); neuesProjektil(a, 'eukapfeil', start.addScaledVector(dd, 0.5), dd.multiplyScalar(80), 0, 0.08); }
+      else if (a.held === 'mimi') {   // 🐾 drei Pfoten-Kugeln: heilen Freunde, treffen Gegner
+        for (const w of [-0.05, 0, 0.05]) { const dd = streue(richtung(a.yaw + w, a.pitch), fehler); const pr = neuesProjektil(a, 'pfote', start.clone().addScaledVector(dd, 0.6), dd.multiplyScalar(42), 0, 0.12); pr.getroffen = new Set(); }
+      }
       else if (a.held === 'bodo') bodoStrom(a, dir);
       else if (a.held === 'eiko') {   // 🍃 Heil-Blatt fliegt von selbst zum Freund
         const dd = streue(dir, 0.04), pr = neuesProjektil(a, 'blatt', start.addScaledVector(dd, 0.5), dd.multiplyScalar(30), 0, 0.15);
@@ -1149,6 +1180,17 @@ function handeln(a, dt) {
   if (a.held === 'wasso' && e.rmb && a.cd.rmb <= 0) {   // 💧 Heilstrom auf einen Freund
     const z = a.istSpieler ? zielFreund(a, dir, 30) : a.bot.patient;
     if (z && z.lebt && z !== a && z.pos.distanceTo(a.pos) < 32) { a.cd.rmb = d.rmb.cd; z.strom = 4; z.stromVon = a; a.heilZiel = z; funke(brust(z), 0x7ad4ff, 8); SFX.wasso(lautVon(z.pos)); }
+  }
+  if (a.held === 'ringo' && e.rmb && a.cd.rmb <= 0 && a.munition > 0 && a.ladeT <= 0 && a.faecher <= 0 && a.sonne <= 0) {   // 💥 Fächerfeuer: alle Kugeln ganz schnell
+    a.cd.rmb = d.rmb.cd; a.faecher = a.munition; a.faecherT = 0;
+  }
+  if (a.held === 'mimi' && rmbKante && a.cd.rmb <= 0) {   // 🪢 Rettungsleine an/aus
+    if (a.leine) { leineLos(a); a.cd.rmb = 3; }
+    else {
+      const z = a.istSpieler ? zielFreund(a, dir, 25) : a.bot.patient;
+      if (z && z.lebt && z !== a && z.pos.distanceTo(a.pos) < 26) { a.leine = z; a.leineT = 6; a.cd.rmb = d.rmb.cd; SFX.lasso(lautVon(a.pos)); funke(brust(z), 0xffb13b, 8); pers(z, 'meldung', '🪢 ' + a.name + ' nimmt dich mit!', '#ffb13b'); }
+      else if (a.istSpieler) pers(a, 'meldung', '🪢 Schau auf einen Freund!', '#ffb13b');
+    }
   }
   // ---------- Rechte Maustaste der neuen Helden ----------
   if (a.held === 'bodo' && e.rmb && a.cd.rmb <= 0) {
@@ -1320,6 +1362,15 @@ function handeln(a, dt) {
       if (!ziel || !ziel.lebt) ziel = a;
       ziel.extra = Math.max(ziel.extra, 200); ziel.extraT = Math.max(ziel.extraT, 2.5); ziel.blaseVon = a; blaseEffekt(ziel);
     }
+    else if (a.held === 'ringo') {   // 🤸 Hechtrolle + sofort nachgeladen
+      let mx = e.vx, mz = e.vz; if (Math.hypot(mx, mz) < 0.1) { const v = flachVor(a); mx = v.x; mz = v.z; }
+      const l = Math.hypot(mx, mz); a.sprintDir = new THREE.Vector3(mx / l, 0, mz / l); a.sprintT = 0.15; a.sanft = true; a.sprintGetroffen = new Set();
+      a.munition = d.munition; a.ladeT = 0; a.faecher = 0; funke(a.pos.clone().setY(a.pos.y + 0.3), 0xc8a070, 8);
+    }
+    else if (a.held === 'mimi') {   // 🚀 Düsenschub in Blickrichtung
+      a.sprintDir = dir.clone(); a.sprintT = 0.2; a.sanft = true; a.sprintGetroffen = new Set();
+      funke(brust(a), 0xffb13b, 12); SFX.duese(lautVon(a.pos));
+    }
     else if (a.held === 'bella') { a.vel.y = 17; a.amBoden = false; funke(a.pos.clone(), 0xffc61a, 12); SFX.summ(lautVon(a.pos)); }
     else if (a.held === 'willi') neuesProjektil(a, 'stink', auge(a).addScaledVector(dir, 0.6), dir.clone().multiplyScalar(17).add(new THREE.Vector3(0, 3, 0)), SCHWERKRAFT, 0.22);
     else if (a.held === 'graf') { a.flatterform = 3; a.zoom = false; funke(brust(a), 0x3a1a4a, 18); SFX.graf(lautVon(a.pos) * 0.5); }
@@ -1386,6 +1437,8 @@ function handeln(a, dt) {
       const v = flachVor(a), pr = neuesProjektil(a, 'schutzwelle', a.pos.clone().add(new THREE.Vector3(v.x * 0.8, 1, v.z * 0.8)), new THREE.Vector3(v.x * 22, 0, v.z * 22), 0, 2);
       Object.assign(pr, { dauer: 0.55, breite: 2.2, getroffen: new Set() }); SFX.wasser(lautVon(a.pos));
     }
+    else if (a.held === 'ringo') { const pr = neuesProjektil(a, 'lasso', auge(a).addScaledVector(dir, 0.6), dir.clone().multiplyScalar(36), 0, 0.25); pr.start = a.pos.clone(); SFX.lasso(lautVon(a.pos)); }
+    else if (a.held === 'mimi') { const pr = neuesProjektil(a, 'keks', auge(a).addScaledVector(dir, 0.6), dir.clone().multiplyScalar(17).add(new THREE.Vector3(0, 4, 0)), SCHWERKRAFT, 0.22); pr.huepfer = 0; SFX.miau(lautVon(a.pos)); }
     else if (a.held === 'spinella') wurf('giftnetz', 0.2);
     else if (a.held === 'schildi') { const pr = wurf('huepf', 0.22); pr.vel.multiplyScalar(1.3); }
     else if (a.held === 'hasi') { if (a.mech) { a.moehren = 12; a.moehrenT = 0; } else a.cd.e = 0; }
@@ -1482,6 +1535,14 @@ function handeln(a, dt) {
     } else if (a.held === 'wasso') {   // 🌊 Flutwelle rollt durch alles durch
       const v = flachVor(a), pr = neuesProjektil(a, 'flutwelle', a.pos.clone().add(new THREE.Vector3(v.x * 1.5, 1.3, v.z * 1.5)), new THREE.Vector3(v.x * 18, 0, v.z * 18), 0, 3.5);
       Object.assign(pr, { dauer: 1.7, breite: 3.8, durch: true, getroffen: new Set() }); SFX.wasser(1); SFX.zauber(1);
+    } else if (a.held === 'ringo') {   // 🌅 Sonnenuntergang: zielen, Schaden sammeln, dann alle auf einmal treffen
+      a.sonne = 6; a.sonneT = 0; a.sonneZiele = new Map(); a.faecher = 0; a.munition = d.munition; a.ladeT = 0;
+    } else if (a.held === 'mimi') {   // 😼 Katzennickerchen: runter stürzen, alle umwerfen, einen mitnehmen
+      const t = strahl(auge(a), dir, 40, a.team), p = t.punkt.clone().addScaledVector(dir, -0.5); p.y = bodenUnterPunkt(p.clone().setY(p.y + 1));
+      const v = p.clone().setY(p.y + 0.3).sub(a.pos), l = v.length();
+      warnKreis(p, 5, 0.6);
+      a.sprintDir = v.normalize(); a.sprintT = clamp(l / 45, 0.08, 0.9); a.sanft = true; a.sprintGetroffen = new Set(); a.sturz = true;
+      SFX.miau(1); SFX.duese(1);
     } else if (a.held === 'spinella') {   // 👁️ Spinnenblick: das ganze Team sieht alle Gegner durch Wände
       a.netzblick = 12; for (const h of freunde(a)) pers(h, 'meldung', '👁️ SPINNENBLICK – ihr seht alle Gegner!', '#c9a6ff');
     } else if (a.held === 'schildi') {   // 🎯 drei Granaten fallen vom Himmel
@@ -1553,6 +1614,13 @@ function flugPhysik(a, e, dt) {
     const v = flachVor(a), vor = e.vx * v.x + e.vz * v.z;
     const ziel = (e.springen ? 6 : 0) + vor * Math.sin(a.pitch) * 9;
     a.vel.y += (ziel - a.vel.y) * Math.min(1, dt * 4);
+    return true;
+  }
+  if (a.held === 'mimi' && a.betaeubt <= 0 && a.eisblock <= 0 && a.gefangen <= 0) {   // 🐱 Mimi fliegt immer
+    const v = flachVor(a), vor = e.vx * v.x + e.vz * v.z;
+    const ziel = (e.springen ? 6 : -0.6) + vor * Math.sin(a.pitch) * 8;
+    a.vel.y += (ziel - a.vel.y) * Math.min(1, dt * 4);
+    if (a.amBoden && !e.springen && a.vel.y < 0) a.vel.y = 0;
     return true;
   }
   if (a.held === 'bella') {
@@ -1709,6 +1777,9 @@ function entdeckt(h) {
 // =====================================================================
 function neueHeldenLaufend(a, e, dt) {
   const d = a.def;
+  if (a.held === 'ringo') ringoLaufend(a, e, dt);
+  if (a.held === 'mimi') mimiLaufend(a, e, dt);
+  if (a.gezogen > 0 && a.gezogenVon && a.gezogenVon.team !== a.team) schaden(a, 20 * dt, a.gezogenVon);   // 😼 vom Nickerchen gekratzt
   if (a.strom > 0) heilen(a, 38 * dt, a.stromVon);   // 💧 Heilstrom von Wasso
   if (a.held === 'wanda') {
     if (a.jagdT > 0) { a.jagdT -= dt; if (a.jagdT <= 0) a.jagd = 0; }
