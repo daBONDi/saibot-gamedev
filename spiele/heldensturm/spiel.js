@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import { KARTEN, raster, hoehen, baueKarte } from './karten.js?v=3';
 import { baueFigur, baueWaffeVM } from './figuren.js?v=10';
-import * as FS from './fortschritt.js?v=2';
+import * as FS from './fortschritt.js?v=3';
 
 const $ = id => document.getElementById(id);
 const rnd = (a, b) => a + Math.random() * (b - a);

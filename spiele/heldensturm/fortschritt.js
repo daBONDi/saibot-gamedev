@@ -58,27 +58,48 @@ export const SKINS = [
   { id: 'gold', name: 'Gold', sym: '🥇', stufe: 10 },
   { id: 'regenbogen', name: 'Regenbogen', sym: '🌈', stufe: 12 },
 ];
+// Jeder Skin hat eine Palette: Hauptfarbe, zweite (dunklere) Farbe, Akzent (leuchtet manchmal)
+const PALETTEN = {
+  bonbon: { h: 0xff9ecf, z: 0x8fd8ff, a: 0xfff27a, leucht: 0.25 },
+  dschungel: { h: 0x5f8f3a, z: 0x3a4f26, a: 0xc8a050, leucht: 0 },
+  eis: { h: 0xbfeaff, z: 0x5fa8e0, a: 0xffffff, leucht: 0.45, alle: 0.08 },
+  roboter: { h: 0xc8ccd6, z: 0x5a6070, a: 0xffd23f, leucht: 0.7 },
+  lava: { h: 0x4a2a22, z: 0x221616, a: 0xff6a1a, leucht: 1.1, rand: [1.0, 0.45, 0.1] },
+  schatten: { h: 0x3d3260, z: 0x1c1830, a: 0xb06aff, leucht: 0.9, rand: [0.62, 0.35, 1.0] },
+  neon: { h: 0x262a44, z: 0x12141f, a: [0x39f0ff, 0xff4fd8], leucht: 1.1, rand: [0.2, 0.95, 1.0] },
+  gold: { h: 0xffc83a, z: 0xb8821f, a: 0xfff2b0, leucht: 0.35, alle: 0.12 },
+};
 const hsl = new THREE.Color();
-function neueFarbe(skin, h, s, l, i) {
-  // gibt [Farbe, Leuchten] zurück
-  switch (skin) {
-    case 'bonbon': return [hsl.setHSL((0.86 + h * 0.3) % 1, 0.7, 0.6 + l * 0.3).getHex(), 0];
-    case 'dschungel': return [hsl.setHSL(0.2 + (i % 3) * 0.05, 0.5, 0.16 + l * 0.32).getHex(), 0];
-    case 'eis': return [hsl.setHSL(0.54 + h * 0.05, 0.6, 0.52 + l * 0.42).getHex(), 0.12];
-    case 'roboter': return [hsl.setHSL(0.6, 0.12, 0.3 + l * 0.55).getHex(), 0];
-    case 'lava': return l > 0.5 || i % 4 === 0 ? [hsl.setHSL(0.04 + l * 0.08, 1, 0.52).getHex(), 0.9] : [hsl.setHSL(0.02, 0.35, 0.08 + l * 0.16).getHex(), 0];
-    case 'schatten': return l > 0.72 ? [hsl.setHSL(0.78, 0.9, 0.6).getHex(), 0.8] : [hsl.setHSL(0.75, 0.35, 0.07 + l * 0.22).getHex(), 0];
-    case 'neon': return s > 0.45 || i % 3 === 0 ? [hsl.setHSL(i % 2 ? 0.52 : 0.88, 1, 0.55).getHex(), 0.85] : [hsl.setHSL(0.68, 0.5, 0.1 + l * 0.1).getHex(), 0];
-    case 'gold': return [hsl.setHSL(0.11 + l * 0.03, 0.9, 0.28 + l * 0.45).getHex(), 0.18];
-    case 'regenbogen': return [hsl.setHSL((i * 0.137) % 1, 0.9, 0.45 + l * 0.22).getHex(), 0.1];
-  }
-  return null;
+function neueFarbe(skin, o, i, warLeucht, klein) {
+  // o = {h,s,l} der alten Farbe. Gibt [Farbe, Leuchten] zurück.
+  if (skin === 'regenbogen') return [hsl.setHSL((i * 0.137) % 1, 0.85, 0.42 + o.l * 0.25).getHex(), warLeucht ? 0.7 : 0.06];
+  const P = PALETTEN[skin]; if (!P) return null;
+  const akzent = warLeucht || (klein && i % 2 === 1);
+  let basis;
+  if (akzent) basis = Array.isArray(P.a) ? P.a[i % P.a.length] : P.a;
+  else basis = o.l < 0.32 || (o.s < 0.12 && o.l < 0.6) ? P.z : P.h;   // dunkle/graue Teile → zweite Farbe
+  const c = { h: 0, s: 0, l: 0 }; hsl.setHex(basis).getHSL(c);
+  // etwas Hell/Dunkel von der alten Farbe behalten, damit die Figur nicht flach aussieht
+  const l = akzent ? c.l : Math.min(0.92, Math.max(0.06, c.l + (o.l - 0.5) * 0.28));
+  const farbe = hsl.setHSL(c.h, c.s, l).getHex();
+  return [farbe, akzent ? P.leucht : (P.alle || 0)];
 }
 // root = Figur-Gruppe oder Waffe; behalten = Materialien, die bleiben sollen
 export function skinAnwenden(root, skin, teamFarbe, behalten = new Set()) {
   if (!skin || skin === 'standard') return;
   const team = new THREE.Color(teamFarbe).getHex();
   const fertig = new Set();
+  // wie groß ist das größte Teil mit diesem Material? (nur kleine Teile dürfen leuchten)
+  const groesse = new Map();
+  root.traverse(o => {
+    if (!o.isMesh || !o.material) return;
+    if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere();
+    const g = o.geometry.boundingSphere.radius * Math.max(o.scale.x, o.scale.y, o.scale.z);
+    groesse.set(o.material, Math.max(groesse.get(o.material) || 0, g));
+  });
+  // die kleinsten 40 % der Materialien dürfen Akzente werden
+  const sortiert = [...groesse.entries()].filter(([m, g]) => g < 0.16 && m.color && !m.isShaderMaterial).sort((a, b) => a[1] - b[1]);
+  const klein = new Set(sortiert.slice(0, Math.ceil(sortiert.length * 0.4)).map(x => x[0]));
   let i = 0;
   root.traverse(o => {
     if (!o.isMesh) return;
@@ -88,12 +109,13 @@ export function skinAnwenden(root, skin, teamFarbe, behalten = new Set()) {
     const hex = m.color.getHex();
     if (hex === team || hex === 0xffffff || hex === 0x1c1a22) return;   // Team, Weiß und Schwarz bleiben
     const c = { h: 0, s: 0, l: 0 }; m.color.getHSL(c);
-    const neu = neueFarbe(skin, c.h, c.s, c.l, i++);
+    const warLeucht = !!(m.emissive && m.emissiveIntensity > 0.3 && m.emissive.getHex() !== 0);
+    const neu = neueFarbe(skin, c, i++, warLeucht, klein.has(m));
     if (!neu) return;
     m.color.setHex(neu[0]);
     if (m.emissive) {
-      const leuchtete = m.emissiveIntensity > 0 && m.emissive.getHex() !== 0;
-      if (neu[1] > 0 || leuchtete) { m.emissive.setHex(neu[0]); m.emissiveIntensity = Math.max(neu[1], leuchtete ? 0.6 : 0); }
+      if (neu[1] > 0) { m.emissive.setHex(neu[0]); m.emissiveIntensity = neu[1]; }
+      else { m.emissive.setHex(0); m.emissiveIntensity = 0; }
     }
   });
 }
@@ -258,6 +280,16 @@ export function hutAnimieren(f, t) {
   });
 }
 
+const umrissCache = {};
+function leuchtUmriss(rgb) {
+  const k = rgb.join(',');
+  if (!umrissCache[k]) umrissCache[k] = new THREE.ShaderMaterial({
+    side: THREE.BackSide,
+    vertexShader: 'void main(){ vec3 p = position + normal * 0.02; gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0); }',
+    fragmentShader: `void main(){ gl_FragColor = vec4(${rgb.map(x => x.toFixed(2)).join(', ')}, 1.0); }`,
+  });
+  return umrissCache[k];
+}
 // Fertiger Look für einen Helden: Figur bauen + Skin + Hut
 export function figurMitLook(id, teamFarbe, look) {
   const f = baueFigur(id, teamFarbe);
@@ -269,6 +301,12 @@ export function lookAnwenden(f, look, teamFarbe) {
   const behalten = new Set();
   for (const a of f.augen || []) behalten.add(a.material);
   skinAnwenden(f.gruppe, look[0], teamFarbe, behalten);
+  // leuchtender Umriss bei Neon, Lava und Schatten
+  const P = PALETTEN[look[0]];
+  if (P && P.rand && f.umrisse) {
+    const um = leuchtUmriss(P.rand);
+    for (const u of f.umrisse) u.material = um;
+  }
   hutAufsetzen(f, look[1]);
 }
 // Mein eigener Look für einen Helden: [skin, hut]
