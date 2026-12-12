@@ -3955,17 +3955,18 @@ function spielEnde(sieger) {
 // =====================================================================
 //  MENÜS (mit 3D-Bildern der Helden)
 // =====================================================================
-let portraits = null;
+let portraits = null, gesichter = {};
 function machePortraits() {
   if (portraits) return portraits;
-  portraits = {};
+  portraits = {}; gesichter = {};
   let r2 = null;
   try { r2 = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true }); } catch (e) { return portraits; }
-  r2.setSize(220, 230); r2.setPixelRatio(1);
+  r2.setPixelRatio(1);
   const sc = new THREE.Scene();
   sc.add(new THREE.HemisphereLight(0xffffff, 0x667788, 1.6));
   const l = new THREE.DirectionalLight(0xffffff, 1.6); l.position.set(-2, 3, -3); sc.add(l);
-  const cam = new THREE.PerspectiveCamera(30, 220 / 230, 0.1, 20);
+  const cam = new THREE.PerspectiveCamera(30, 1, 0.1, 20);
+  const kp = new THREE.Vector3();
   for (const id of Object.keys(HELDEN)) {
     const f = FS.figurMitLook(id, TEAMFARBE.blau, FS.meinLook(id));
     f.armL.rotation.x = f.armR.rotation.x = 1.1; f.ellL.rotation.x = f.ellR.rotation.x = 0.3;   // coole Helden-Pose
@@ -3976,36 +3977,99 @@ function machePortraits() {
     if (f.extra.ring) f.extra.ring.visible = false;
     sc.add(f.gruppe);
     const s = HELDEN[id].skala;
+    // ganzer Held
+    r2.setSize(300, 330); cam.aspect = 300 / 330; cam.updateProjectionMatrix();
     cam.position.set(0, 1.1 * s, -4.2 * s); cam.lookAt(0, 0.95 * s, 0);
     r2.render(sc, cam);
     portraits[id] = r2.domElement.toDataURL();
+    // Gesicht (für die kleinen Kacheln)
+    f.gruppe.updateMatrixWorld(true); f.kopf.getWorldPosition(kp);
+    r2.setSize(128, 128); cam.aspect = 1; cam.updateProjectionMatrix();
+    cam.position.set(kp.x - 0.2 * s, kp.y + 0.08 * s, kp.z - 1.5 * s); cam.lookAt(kp.x, kp.y - 0.06 * s, kp.z);
+    r2.render(sc, cam);
+    gesichter[id] = r2.domElement.toDataURL();
     sc.remove(f.gruppe);
   }
   r2.dispose(); if (r2.forceContextLoss) r2.forceContextLoss();
+  titelHelden();
   return portraits;
 }
+// 🦸 Ein paar Helden stehen im Titelbild
+function titelHelden() {
+  const el = $('titelHelden'); if (!el || !portraits) return;
+  const ids = mischen(Object.keys(HELDEN)).slice(0, 5);
+  el.innerHTML = ids.map((id, i) => portraits[id] ? `<img src="${portraits[id]}" style="animation-delay:${-i * 0.7}s" alt="">` : '').join('');
+}
+const ROLLEN_INFO = {
+  Tank: { sym: '🛡️', farbe: '#5fb0ff', text: 'Viel Leben – beschützt das Team' },
+  Schaden: { sym: '⚔️', farbe: '#ff6b5a', text: 'Schaltet die Gegner aus' },
+  'Unterstützung': { sym: '💚', farbe: '#5ee08a', text: 'Heilt und hilft dem Team' },
+};
+let wahlId = null, wahlFilter = 'alle';
 function zeigeHeldwahl() {
-  const bilder = machePortraits();
-  $('karten').innerHTML = Object.entries(HELDEN).map(([id, h]) => `
-    <div class="karte" data-id="${id}">
-      <div class="symbol" style="background:linear-gradient(180deg, ${h.farbe}55, ${h.farbe}11)">${bilder[id] ? `<img src="${bilder[id]}" alt="">` : h.symbol}</div>
-      <div class="rolle">${h.symbol} ${h.rolle} · ${h.hp} HP <span class="stufeAbz">Stufe ${FS.heldenStufe(FS.heldDaten(id).xp).lv}</span></div>
-      <h3>${h.name}</h3>
-      <div class="beschr">${h.beschr}</div>
-      <ul>
-        <li><b>Links</b> ${h.lmb}</li>
-        <li><b>Rechts</b> ${h.rmb.name}</li>
-        <li><b>Shift</b> ${h.shift.name}</li>
-        <li><b>E</b> ${h.e.name}</li>
-        <li><b>Q</b> ${h.q.sym} ${h.q.name}</li>
-      </ul>
-    </div>`).join('');
-  for (const k of document.querySelectorAll('.karte')) k.onclick = () => heldGewaehlt(k.dataset.id);
+  machePortraits();
+  if (!wahlId || !HELDEN[wahlId]) { try { wahlId = localStorage.getItem('heldensturm-letzter'); } catch (e) { wahlId = null; } }
+  if (ich && spiel.zustand === 'spiel') wahlId = ich.held;
+  if (!HELDEN[wahlId]) wahlId = Object.keys(HELDEN)[0];
+  heldListeZeichnen();
+  heldDetail(wahlId);
   $('heldwahl').classList.remove('versteckt');
   $('heldwahl').classList.add('sichtbar-wahl');
 }
+function heldListeZeichnen() {
+  const filter = [['alle', '✨ Alle'], ...Object.entries(ROLLEN_INFO).map(([r, i]) => [r, `${i.sym} ${r}`])];
+  $('hwFilter').innerHTML = filter.map(([id, t]) => `<button class="${wahlFilter === id ? 'an' : ''}" data-f="${id}">${t}</button>`).join('') + '<button data-zufall="1">🎲 Zufall</button>';
+  for (const b of $('hwFilter').querySelectorAll('[data-f]')) b.onclick = () => { wahlFilter = b.dataset.f; heldListeZeichnen(); };
+  $('hwFilter').querySelector('[data-zufall]').onclick = () => {
+    const ids = Object.keys(HELDEN).filter(id => wahlFilter === 'alle' || HELDEN[id].rolle === wahlFilter);
+    heldDetail(wahl(ids));
+  };
+  $('hwListe').innerHTML = Object.entries(ROLLEN_INFO).filter(([r]) => wahlFilter === 'alle' || wahlFilter === r).map(([r, info]) => {
+    const ids = Object.keys(HELDEN).filter(id => HELDEN[id].rolle === r);
+    return `<div class="hwRolle" style="--rf:${info.farbe}">
+      <div class="hwRolleKopf"><span>${info.sym} ${r.toUpperCase()}</span><small>${info.text} · ${ids.length} Helden</small></div>
+      <div class="hwGitter">${ids.map(id => {
+        const h = HELDEN[id], st = FS.heldenStufe(FS.heldDaten(id).xp).lv;
+        return `<div class="hwKachel ${id === wahlId ? 'an' : ''}" data-id="${id}" style="--hf:${h.farbe}" title="${h.name}">
+          ${gesichter[id] ? `<img src="${gesichter[id]}" alt="">` : `<span class="hwSym">${h.symbol}</span>`}
+          <b>${h.name.split(' ')[0]}</b>${st > 1 ? `<i>${st}</i>` : ''}</div>`;
+      }).join('')}</div></div>`;
+  }).join('');
+  for (const k of $('hwListe').querySelectorAll('.hwKachel')) {
+    k.onclick = () => heldDetail(k.dataset.id);
+    k.ondblclick = () => heldGewaehlt(k.dataset.id);
+  }
+}
+function heldDetail(id) {
+  wahlId = id;
+  for (const k of document.querySelectorAll('.hwKachel')) k.classList.toggle('an', k.dataset.id === id);
+  const h = HELDEN[id], info = ROLLEN_INFO[h.rolle] || ROLLEN_INFO.Schaden;
+  const hd = FS.heldDaten(id), st = FS.heldenStufe(hd.xp);
+  const skin = FS.SKINS.find(x => x.id === hd.skin), hut = FS.HUETE.find(x => x.id === hd.hut);
+  const imSpiel = spiel.zustand === 'spiel' && ich;
+  const taste = (k, sym, name) => `<div class="hwFaeh"><kbd>${k}</kbd><span>${sym}</span>${name}</div>`;
+  const maxHp = 600;
+  $('hwDetail').innerHTML = `
+    <div class="hwBild" style="--hf:${h.farbe}">${portraits[id] ? `<img src="${portraits[id]}" alt="">` : `<span class="hwSym gross">${h.symbol}</span>`}
+      <div class="hwRolleAbz" style="background:${info.farbe}">${info.sym} ${h.rolle}</div></div>
+    <h3>${h.symbol} ${h.name}</h3>
+    <div class="hwHp"><span>❤️ ${h.hp}</span><div><div style="width:${Math.min(100, h.hp / maxHp * 100)}%"></div></div></div>
+    <p class="hwBeschr">${h.beschr}</p>
+    <div class="hwFaehs">
+      ${taste('Links', '🔫', h.lmb)}${taste('Rechts', h.rmb.sym, h.rmb.name)}${taste('Shift', h.shift.sym, h.shift.name)}${taste('E', h.e.sym, h.e.name)}
+      <div class="hwFaeh ulti"><kbd>Q</kbd><span>${h.q.sym}</span>${h.q.name}</div>
+    </div>
+    <div class="hwStufe"><b>⭐ Stufe ${st.lv}</b> <small>${skin && skin.id !== 'standard' ? skin.sym + ' ' + skin.name : ''} ${hut && hut.id !== 'keiner' ? hut.sym + ' ' + hut.name : ''}</small>
+      <div class="xpBalken"><div style="width:${st.rest / st.brauch * 100}%"></div></div></div>
+    <button id="hwLos">${imSpiel ? (id === ich.held ? '✔ BLEIBEN' : '🔄 WECHSELN') : '▶ LOS GEHT\'S!'}</button>
+    <small class="hwTipp">Tipp: Doppelklick auf einen Helden = sofort los!</small>`;
+  $('hwLos').onclick = () => heldGewaehlt(id);
+}
+window.addEventListener('keydown', ev => { if (ev.key === 'Enter' && $('heldwahl').classList.contains('sichtbar-wahl') && wahlId) heldGewaehlt(wahlId); });
+setTimeout(() => { try { machePortraits(); } catch (e) { /* egal */ } }, 400);
 function heldGewaehlt(id) {
   audioStart();
+  try { localStorage.setItem('heldensturm-letzter', id); } catch (e) { /* egal */ }
   $('heldwahl').classList.add('versteckt');
   $('heldwahl').classList.remove('sichtbar-wahl');
   if (spiel.zustand === 'spiel' && ich && netz.gast) {
