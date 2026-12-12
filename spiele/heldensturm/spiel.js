@@ -4,8 +4,8 @@
 // =====================================================================
 import * as THREE from 'three';
 import { KARTEN, raster, hoehen, baueKarte } from './karten.js?v=3';
-import { baueFigur, baueWaffeVM } from './figuren.js?v=12';
-import * as FS from './fortschritt.js?v=5';
+import { baueFigur, baueWaffeVM } from './figuren.js?v=13';
+import * as FS from './fortschritt.js?v=6';
 
 const $ = id => document.getElementById(id);
 const rnd = (a, b) => a + Math.random() * (b - a);

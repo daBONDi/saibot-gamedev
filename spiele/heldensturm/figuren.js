@@ -1995,9 +1995,10 @@ export function baueWaffeVM(id, farbeHex, teamFarbe) {
     kr.add(new THREE.Mesh(K(0.12), new THREE.MeshBasicMaterial({ color: 0xff3a5a, transparent: true, opacity: 0.2, depthWrite: false })));
     extra.spitze = kr;
   } else if (id === 'zora') {
-    add(C(0.09, 0.11, 0.46, 12), M(0x3a4654), [0, 0, -0.18], [Math.PI / 2, 0, 0]);
-    for (let i = 0; i < 3; i++) add(TO(0.1, 0.016, 14), M(teamFarbe), [0, 0, -0.06 - i * 0.12]);
-    add(C(0.065, 0.065, 0.03, 12), L(0x9ff4ff), [0, 0, -0.42], [Math.PI / 2, 0, 0]);
+    add(C(0.05, 0.062, 0.44, 12), M(0x3a4654), [0, 0, -0.2], [Math.PI / 2, 0, 0]);
+    for (let i = 0; i < 3; i++) add(TO(0.058, 0.01, 14), M(teamFarbe), [0, 0, -0.1 - i * 0.11]);
+    add(C(0.038, 0.038, 0.02, 12), L(0x9ff4ff), [0, 0, -0.42], [Math.PI / 2, 0, 0]);
+    add(B(0.05, 0.05, 0.16), M(0x5a6a7a), [0, 0.06, -0.12]);
   } else if (id === 'mimi') {
     add(C(0.05, 0.06, 0.32, 12), M(0xff8ac0), [0, 0, -0.18], [Math.PI / 2, 0, 0]);
     add(K(0.08), M(0xfff4e6), [0, 0, -0.36]).scale.set(1, 1, 0.6);

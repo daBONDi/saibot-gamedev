@@ -4,7 +4,7 @@
 //  Alles wird nur im Browser gespeichert (localStorage) – keine Daten gehen weg.
 // =====================================================================
 import * as THREE from 'three';
-import { baueFigur } from './figuren.js?v=12';
+import { baueFigur } from './figuren.js?v=13';
 
 let D = null;   // HELDEN, TEAMFARBE, KARTEN, MODI kommen aus spiel.js
 export function fortschrittStart(deps) { D = deps; }
