@@ -105,7 +105,9 @@
     #tabelle td, #tabelle th { padding: 4px 14px; text-align: center; }
     #tabelle tr.blau td { color: #8fd0ff; } #tabelle tr.rot td { color: #ff9c90; }
     #tabelle tr.ich td { font-weight: 900; background: rgba(255,177,59,.15); }
-    #endeStats { font-size: 20px; margin: 16px; line-height: 1.6; }
+    #endeStats { font-size: 16px; margin: 8px; line-height: 1.5; }
+    #ende { overflow-y: auto; }
+    #ende h1 { font-size: 54px; }
     select { font-size: 18px; padding: 6px 10px; border-radius: 8px; }
     input { font-size: 20px; padding: 8px 12px; border-radius: 8px; border: 0; width: 200px; }
     #onCode { width: 140px; text-transform: uppercase; letter-spacing: 4px; font-weight: bold; text-align: center; }
@@ -115,6 +117,62 @@
     .lobSp { padding: 10px 14px; border-radius: 10px; font: italic bold 20px 'Segoe UI'; text-align: left; background: rgba(255,255,255,.08); }
     .lobSp.blau { background: rgba(58,160,255,.35); } .lobSp.rot { background: rgba(255,75,58,.35); }
     #lobInfo { font-size: 18px; }
+
+    /* ⭐ Fortschritt & Belohnungen */
+    .lvAbz { display: inline-block; background: linear-gradient(180deg, #ffd56a, #ff9a1a); color: #3a1a00; font: italic 900 18px 'Segoe UI'; padding: 2px 10px; border-radius: 20px; box-shadow: 0 2px 0 #b4471a; margin-right: 6px; }
+    #titelProfil { font-size: 18px; color: #ffd98a; margin: 4px 0 8px; }
+    button.spindK { background: #9b5de5; color: #fff; box-shadow: 0 4px 0 #5a2a9a; }
+    .stufeAbz { float: right; background: rgba(255,177,59,.25); color: #ffd98a; padding: 0 6px; border-radius: 6px; font-size: 11px; }
+    .xpBalken { height: 10px; background: rgba(0,0,0,.5); border-radius: 6px; overflow: hidden; margin: 4px 0; border: 1px solid rgba(255,255,255,.2); }
+    .xpBalken div { height: 100%; background: linear-gradient(90deg, #ffb13b, #ffe066); border-radius: 6px; }
+    .xpBalken.gross { height: 18px; flex: 1; margin: 0 10px; }
+    #spind { justify-content: flex-start; padding-top: 18px; overflow-y: auto; }
+    .spindKopf { display: flex; align-items: center; gap: 30px; }
+    .spindKopf h2 { margin: 0; }
+    .profilBox { min-width: 320px; text-align: left; font-weight: bold; }
+    .spindInnen { display: flex; gap: 24px; margin: 12px; align-items: flex-start; }
+    .spindLinks { width: 320px; background: rgba(255,255,255,.06); border-radius: 16px; padding: 10px; }
+    .spindLinks select { width: 100%; }
+    #spindBild { height: 380px; display: flex; justify-content: center; }
+    .buehne { cursor: grab; border-radius: 12px; background: radial-gradient(circle at 50% 40%, rgba(155,93,229,.35), transparent 70%); }
+    .stufeBox { text-align: left; font-size: 15px; }
+    .stufeBox small, .hinweis { color: #cfd8ff; font-size: 13px; }
+    .spindRechts { width: 640px; text-align: left; }
+    .tabs button { font-size: 16px; padding: 8px 16px; margin: 0 4px 0 0; background: #4a5170; color: #fff; box-shadow: 0 3px 0 #2a2f45; }
+    .tabs button.an { background: #ffb13b; color: #2a1a05; box-shadow: 0 3px 0 #b4471a; }
+    .wahlGitter { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+    .wahl { margin: 0; padding: 10px 6px; font-size: 15px; background: #2c3350; color: #fff; box-shadow: 0 3px 0 #1b2034; border: 3px solid transparent; display: flex; flex-direction: column; align-items: center; }
+    .wahl span { font-size: 34px; font-style: normal; }
+    .wahl small { font-size: 11px; color: #cfd8ff; font-weight: normal; }
+    .wahl.an { border-color: #ffb13b; background: #3d3560; }
+    .wahl.zu { opacity: .45; cursor: default; }
+    .wahl.zu:hover { transform: none; }
+    .erfolgListe { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; max-height: 52vh; overflow-y: auto; }
+    .erfolg { display: flex; gap: 10px; align-items: center; background: rgba(255,255,255,.05); border-radius: 10px; padding: 6px 10px; opacity: .5; }
+    .erfolg.ja { opacity: 1; background: rgba(255,177,59,.18); }
+    .erfolg span { font-size: 28px; } .erfolg b { display: block; } .erfolg small { color: #cfd8ff; font-size: 12px; }
+    #belohnung { display: flex; gap: 20px; align-items: flex-start; text-align: left; max-width: 760px; }
+    #belohnung:empty { display: none; }
+    #belBild { width: 230px; height: 280px; }
+    .belRechts { flex: 1; font-size: 15px; }
+    .belPosten div { display: flex; justify-content: space-between; border-bottom: 1px solid rgba(255,255,255,.08); padding: 2px 0; }
+    .belPosten b { color: #ffe066; }
+    .belLevel { display: flex; align-items: center; margin: 10px 0 4px; font-weight: bold; }
+    .belAuf { font: italic 900 26px 'Segoe UI'; color: #ffe066; text-align: center; min-height: 6px; }
+    .belAuf.knall { animation: knall .6s; }
+    @keyframes knall { 0% { transform: scale(2.2); opacity: 0; } 60% { transform: scale(.9); opacity: 1; } }
+    .belHeld { font-size: 14px; margin-top: 4px; }
+    .belFrei { margin-top: 8px; background: rgba(155,93,229,.3); border: 2px solid #9b5de5; border-radius: 10px; padding: 6px 10px; animation: knall .6s; }
+    .belFrei small { color: #cfd8ff; }
+    .belErfolge { margin-top: 8px; background: rgba(255,177,59,.15); border-radius: 10px; padding: 6px 10px; }
+    #erfolgToasts { position: fixed; left: 50%; top: 110px; transform: translateX(-50%); z-index: 50; display: flex; flex-direction: column; gap: 8px; pointer-events: none; }
+    .erfolgToast { display: flex; align-items: center; gap: 12px; background: linear-gradient(90deg, #3d2a70, #6a3aa0); border: 2px solid #ffb13b; border-radius: 14px; padding: 8px 18px; box-shadow: 0 6px 20px rgba(0,0,0,.5); animation: toastRein .4s; transition: opacity .5s, transform .5s; text-align: left; }
+    .erfolgToast.weg { opacity: 0; transform: translateY(-20px); }
+    .erfolgToast .es { font-size: 38px; }
+    .erfolgToast small { display: block; color: #ffb13b; font-weight: 900; font-size: 11px; letter-spacing: 1px; }
+    .erfolgToast b { display: block; font-size: 20px; font-style: italic; }
+    .erfolgToast i { font-size: 12px; color: #cfd8ff; }
+    @keyframes toastRein { from { transform: scale(.5); opacity: 0; } }
   </style>
 </head>
 <body>
@@ -157,6 +215,7 @@
   <div id="titel" class="overlay">
     <h1>⚡ HELDENSTURM ⚡</h1>
     <p style="font-size:20px">Wähle deinen Helden – 4 Spielmodi – 5 gegen 5!</p>
+    <div id="titelProfil"></div>
     <div class="knopfreihe">
       Bots: <select id="schwierigkeit"><option value="0">😊 Leicht</option><option value="1" selected>😐 Mittel</option><option value="2">😈 Schwer</option></select>
       &nbsp; Karte: <select id="karteWahl"></select>
@@ -164,6 +223,7 @@
     </div>
     <button id="spielen">SPIELEN</button>
     <button id="online-knopf">🌐 ONLINE MIT FREUNDEN</button>
+    <button id="spindKnopf" class="spindK">🎁 SPIND</button>
     <div class="steuerung">
       <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> laufen · <kbd>Maus</kbd> zielen · <kbd>Leertaste</kbd> springen<br>
       <kbd>Linke Maus</kbd> schießen · <kbd>Rechte Maus</kbd> Zweitfeuer · <kbd>Shift</kbd> und <kbd>E</kbd> Fähigkeiten · <kbd>Q</kbd> ULTI<br>
@@ -211,11 +271,15 @@
     <button id="zumMenue" class="aus">Zum Menü</button>
   </div>
 
+  <div id="spind" class="overlay versteckt"></div>
+
   <div id="ende" class="overlay versteckt">
     <h1 id="endeText"></h1>
     <div id="endeStats"></div>
+    <div id="belohnung"></div>
     <div>
       <button id="nochmal">NOCHMAL</button>
+      <button id="endeSpind" class="spindK">🎁 Spind</button>
       <button id="menue" class="aus">Zum Menü</button>
     </div>
   </div>
@@ -223,6 +287,6 @@
   <script type="importmap">
   { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/" } }
   </script>
-  <script type="module" src="spiel.js?v=10"></script>
+  <script type="module" src="spiel.js?v=11"></script>
 </body>
 </html>

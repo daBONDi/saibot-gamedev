@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import { KARTEN, raster, hoehen, baueKarte } from './karten.js?v=3';
 import { baueFigur, baueWaffeVM } from './figuren.js?v=9';
+import * as FS from './fortschritt.js?v=1';
 
 const $ = id => document.getElementById(id);
 const rnd = (a, b) => a + Math.random() * (b - a);
@@ -532,6 +533,7 @@ function neuerHeld(heldId, team, istSpieler, name) {
     ein: { vx: 0, vz: 0, springen: false, feuer: false, rmb: false, shift: false, e: false, q: false, r: false },
     bot: { denkT: rnd(0, 0.3), ziel: null, reaktion: 0, pfad: null, pfadI: 0, pfadT: 0, navZiel: null, platz: null, strafe: rnd(1.5, 3), schildT: 0, steckT: 0, altPos: new THREE.Vector3(), rueckzug: false },
     modell: null, plakette: null, silhouette: null,
+    looks: istSpieler ? {} : FS.botLooks(heldId),
   };
   setzeHeld(a, heldId);
   return a;
@@ -558,6 +560,7 @@ function entferneModell(a) {
 function baueModell(a) {
   entferneModell(a);
   const f = baueFigur(a.held, TEAMFARBE[a.team]);
+  FS.lookAnwenden(f, a.looks && a.looks[a.held], TEAMFARBE[a.team]);
   scene.add(f.gruppe);
   a.modell = f;
   const c = document.createElement('canvas'); c.width = 256; c.height = 64;
@@ -3548,7 +3551,7 @@ function ultiMeldung(a) {
   fx('u', a.id);
   SFX.ult();
   const text = a.def.q.sym + ' ' + a.def.q.name + '!';
-  if (a === ich) meldung(text, '#ffb13b');
+  if (a === ich) { meldung(text, '#ffb13b'); FS.rundeUlti(); }
   else if (a.team !== ich.team && a.pos.distanceTo(ich.pos) < 30) meldung('ACHTUNG: ' + a.name + ' – ' + text, '#ff7a6a');
 }
 function trefferAnzeige(kopf) { const t = $('treffer'); t.style.opacity = 1; t.classList.toggle('kopf', kopf); trefferT = 0.12; SFX.treffer(kopf); }
@@ -3681,6 +3684,7 @@ function modelleUpdate(dt) {
   const xray = ich && (ich.eulenblick > 0 || spiel.helden.some(h => h.team === ich.team && h.netzblick > 0));
   for (const a of spiel.helden) {
     const m = a.modell; if (!m) continue;
+    if (m.hut) FS.hutAnimieren(m, spiel.zeit);
     m.gruppe.visible = a !== ich && (a.lebt || a.todesT < 2.5);
     a.silhouette.visible = (xray && a.lebt && a.team !== ich.team) || entdeckt(a);
     if (a.silhouette.visible) { a.silhouette.position.set(a.pos.x, a.pos.y + (a.def.hoehe / 2 + a.def.radius) * gr(a), a.pos.z); a.silhouette.scale.setScalar(gr(a)); }
@@ -3905,6 +3909,7 @@ function neuesSpiel(heldId) {
   const namen = mischen(BOT_NAMEN);
   ich = null;
   ich = neuerHeld(heldId, 'blau', true, 'Du');
+  ich.looks = FS.meineLooks();
   spiel.helden.push(ich);
   const blau = aufstellung();
   const rolle = HELDEN[heldId].rolle;
@@ -3915,12 +3920,14 @@ function neuesSpiel(heldId) {
   baueWaffe(ich.held);
   baueFaehigkeitenAnzeige();
   $('killfeed').innerHTML = '';
+  FS.rundeStart();
   spiel.zustand = 'spiel';
   $('hud').classList.remove('versteckt');
   meldung(`${MODI[spiel.modus].symbol} ${MODI[spiel.modus].ziel}`, '#ffb13b');
 }
 function spielEnde(sieger) {
   if (netz.host) hostSpielEnde(sieger);
+  const warImSpiel = spiel.zustand === 'spiel';
   spiel.zustand = 'ende';
   $('nochmal').textContent = netz.aktiv ? 'ZUR LOBBY' : 'NOCHMAL';
   if (document.exitPointerLock && gesperrt()) document.exitPointerLock();
@@ -3933,6 +3940,13 @@ function spielEnde(sieger) {
   $('endeStats').innerHTML = `${MODI[spiel.modus].symbol} ${MODI[spiel.modus].name} · ${KARTE.symbol} ${KARTE.name}<br>Du hast als <b>${ich.def.symbol} ${ich.def.name}</b> gespielt:<br>
     🎯 ${s.elims} Ausschaltungen · 💀 ${s.tode} Tode<br>💥 ${Math.round(s.schaden)} Schaden · 💚 ${Math.round(s.heilung)} Heilung<br><br>
     ⭐ Bester Spieler: <b style="color:${TEAMCSS[bester.team]}">${bester.name}</b> (${bester.def.symbol} ${bester.def.name})`;
+  if (warImSpiel) {
+    $('belohnung').innerHTML = '';
+    const erg = FS.rundeEnde({ gewonnen, unentschieden: !sieger, stats: s, held: ich.held, karte: KARTE.name, modus: spiel.modus, schwer: spiel.schwierigkeit >= 2, online: netz.aktiv });
+    FS.belohnungZeigen($('belohnung'), erg, ich.held, gewonnen);
+    portraits = null;
+    titelProfil();
+  }
   $('ende').classList.remove('versteckt');
   $('hud').classList.add('versteckt');
   $('tod').classList.add('versteckt');
@@ -3953,7 +3967,7 @@ function machePortraits() {
   const l = new THREE.DirectionalLight(0xffffff, 1.6); l.position.set(-2, 3, -3); sc.add(l);
   const cam = new THREE.PerspectiveCamera(30, 220 / 230, 0.1, 20);
   for (const id of Object.keys(HELDEN)) {
-    const f = baueFigur(id, TEAMFARBE.blau);
+    const f = FS.figurMitLook(id, TEAMFARBE.blau, FS.meinLook(id));
     f.armL.rotation.x = f.armR.rotation.x = 1.1; f.ellL.rotation.x = f.ellR.rotation.x = 0.3;   // coole Helden-Pose
     f.beinL.rotation.set(0.12, 0, -0.06); f.beinR.rotation.set(-0.1, 0, 0.08); f.knieL.rotation.x = -0.12;
     f.kopf.rotation.set(-0.05, 0.15, 0.07); f.koerper.rotation.y = 0.08;
@@ -3975,7 +3989,7 @@ function zeigeHeldwahl() {
   $('karten').innerHTML = Object.entries(HELDEN).map(([id, h]) => `
     <div class="karte" data-id="${id}">
       <div class="symbol" style="background:linear-gradient(180deg, ${h.farbe}55, ${h.farbe}11)">${bilder[id] ? `<img src="${bilder[id]}" alt="">` : h.symbol}</div>
-      <div class="rolle">${h.symbol} ${h.rolle} · ${h.hp} HP</div>
+      <div class="rolle">${h.symbol} ${h.rolle} · ${h.hp} HP <span class="stufeAbz">Stufe ${FS.heldenStufe(FS.heldDaten(id).xp).lv}</span></div>
       <h3>${h.name}</h3>
       <div class="beschr">${h.beschr}</div>
       <ul>
@@ -4003,6 +4017,11 @@ function heldGewaehlt(id) {
   } else neuesSpiel(id);
   sperren();
 }
+FS.fortschrittStart({ HELDEN, TEAMFARBE, KARTEN, MODI });
+function titelProfil() { const el = $('titelProfil'); if (el) el.innerHTML = FS.profilKurz(); }
+titelProfil();
+$('spindKnopf').onclick = () => { audioStart(); $('titel').classList.add('versteckt'); FS.spindOeffnen(() => { portraits = null; titelProfil(); $('titel').classList.remove('versteckt'); }); };
+$('endeSpind').onclick = () => { $('ende').classList.add('versteckt'); FS.spindOeffnen(() => { portraits = null; $('ende').classList.remove('versteckt'); }, ich && ich.held); };
 $('modusWahl').innerHTML = Object.entries(MODI).map(([id, m]) => `<option value="${id}">${m.symbol} ${m.name}</option>`).join('');
 $('karteWahl').innerHTML = '<option value="zufall">🎲 Zufall</option>' + KARTEN.map((k, i) => `<option value="${i}">${k.symbol} ${k.name}</option>`).join('');
 $('spielen').onclick = () => { spiel.schwierigkeit = +$('schwierigkeit').value; $('titel').classList.add('versteckt'); zeigeHeldwahl(); };
@@ -4022,6 +4041,7 @@ function zumMenue() {
 // =====================================================================
 function update(dt) {
   spiel.zeit += dt;
+  if (spiel.zustand === 'spiel' && ich) FS.rundeTick(dt, ich.held);
   if (spiel.zustand === 'spiel' && !spiel.pause && neu.KeyH) {
     if (!ich.lebt || imSpawn(ich)) {
       spiel.pause = true; maus.links = maus.rechts = false;
@@ -4113,8 +4133,8 @@ const PERS = {
   treffer: k => trefferAnzeige(k),
   zahl: (id, m, k) => { const z = heldNr(id); if (z) schadensZahl(z, m, k); },
   au: () => { blitzRot(); SFX.au(); },
-  kill: n => { SFX.kill(); elimMeldung('AUSGESCHALTET: ' + n); },
-  tod: qid => { SFX.tot(); zeigeTod(heldNr(qid)); },
+  kill: n => { SFX.kill(); elimMeldung('AUSGESCHALTET: ' + n); FS.rundeKill(); },
+  tod: qid => { SFX.tot(); zeigeTod(heldNr(qid)); FS.rundeTod(); },
   heil: () => heilBlitz(),
   laden: () => SFX.laden(),
   wackeln: x => { wackeln = Math.max(wackeln, x); },
@@ -4213,7 +4233,7 @@ function hostEmpfangen(conn, d) {
   if (d.t === 'hallo') {
     if (g) return;
     if (netz.gaeste.size + 1 >= MAX_SPIELER) { senden(conn, { t: 'voll' }); setTimeout(() => conn.close(), 500); return; }
-    g = { pid: conn.peer, conn, name: String(d.n || 'Gast').slice(0, 12), held: null, imSpiel: false, ein: null, seq: 0, kante: {}, pevt: [] };
+    g = { pid: conn.peer, conn, name: String(d.n || 'Gast').slice(0, 12), looks: FS.looksPruefen(d.lk), held: null, imSpiel: false, ein: null, seq: 0, kante: {}, pevt: [] };
     netz.gaeste.set(conn.peer, g);
     if (d.v !== SPIEL_VERSION) senden(conn, { t: 'version' });
     lobbySenden();
@@ -4266,11 +4286,12 @@ function onlineStarten() {
   const namen = mischen(BOT_NAMEN), startHeld = () => wahl(Object.keys(HELDEN));
   ich = null;
   ich = neuerHeld(startHeld(), teams[0], true, netz.name);
+  ich.looks = FS.meineLooks();
   spiel.helden.push(ich);
   for (const g of netz.gaeste.values()) { g.held = null; g.imSpiel = false; }
   liste.slice(1).forEach((s, i) => {
     const a = neuerHeld(startHeld(), teams[i + 1], true, s.name);
-    a.peerId = s.pid; s.g.held = a; s.g.imSpiel = true; s.g.ein = null; s.g.kante = {}; s.g.pevt = []; s.g.seq = 0;
+    a.peerId = s.pid; a.looks = s.g.looks || {}; s.g.held = a; s.g.imSpiel = true; s.g.ein = null; s.g.kante = {}; s.g.pevt = []; s.g.seq = 0;
     spiel.helden.push(a);
   });
   for (const t of ['blau', 'rot']) {   // freie Plätze bekommen Bots
@@ -4281,7 +4302,7 @@ function onlineStarten() {
   baueWaffe(ich.held);
   baueFaehigkeitenAnzeige();
   netz.laeuft = true; netz.evt = []; netz.snapT = 0; netz.statT = 0;
-  const h = spiel.helden.map(a => [a.id, a.held, a.team, a.name]);
+  const h = spiel.helden.map(a => [a.id, a.held, a.team, a.name, a.looks]);
   for (const s of liste.slice(1)) senden(s.g.conn, { t: 'start', k, mo: spiel.modus, schw: spiel.schwierigkeit, h, du: s.g.held.id });
   lobbySenden();
   onlineSpielBeginnt();
@@ -4289,6 +4310,7 @@ function onlineStarten() {
 function onlineSpielBeginnt() {
   for (const id of ['titel', 'online', 'lobby', 'ende', 'pause', 'tod']) $(id).classList.add('versteckt');
   $('killfeed').innerHTML = '';
+  FS.rundeStart();
   spiel.zustand = 'spiel';
   $('hud').classList.remove('versteckt');
   meldung(`${MODI[spiel.modus].symbol} ${MODI[spiel.modus].ziel}`, '#ffb13b');
@@ -4361,7 +4383,7 @@ async function beitreten() {
     netz.conn = conn;
     conn.on('open', () => {
       Object.assign(netz, { aktiv: true, host: false, gast: true, code, laeuft: false, spieler: [] });
-      senden(conn, { t: 'hallo', n: netz.name, v: SPIEL_VERSION });
+      senden(conn, { t: 'hallo', n: netz.name, v: SPIEL_VERSION, lk: FS.meineLooks() });
       lobbyZeigen();
     });
     conn.on('data', d => {
@@ -4392,9 +4414,10 @@ function gastStart(d) {
   spielVorbereiten(d.k, d.mo);
   spiel.schwierigkeit = d.schw;
   ich = null;
-  for (const [id, held, team, name] of d.h) {
+  for (const [id, held, team, name, lk] of d.h) {
     if (!HELDEN[held]) continue;
     const a = neuerHeld(held, team, id === d.du, String(name));
+    a.looks = FS.looksPruefen(lk);
     a.id = id; a.lebt = false; a.todesT = 9;
     if (id === d.du) ich = a;
     spiel.helden.push(a);
