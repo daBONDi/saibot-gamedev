@@ -6,7 +6,7 @@
 // ===== Die Liste: oben das Neueste =====
 // "video" = Name von einem Video unten in VIDEOS
 const NEUIGKEITEN = [
-  { v: 83, emoji: '🎬', titel: 'Neue Rollen-Trailer für ALLE Rollen', text: 'Jeder Rollen-Trailer fängt jetzt gleich an: Logo, dann die Team-Karte (🐑 blau, 🐺 rot, ⚖️ orange), am Ende die Rollen-Karte. Und JEDE Rolle hat jetzt einen Trailer! Im Rollen-Menü: Rolle antippen → 🎬 Trailer.', trailer: 'spuernaseTrailer' },
+  { v: 83, emoji: '🎬', titel: 'Neue Rollen-Trailer für ALLE Rollen', text: 'Alle Rollen-Trailer laufen jetzt gleich ab: kleine Geschichte → großes Namens-Banner → „Deine Rolle ist …“ → Stück aus dem Spiel → NEUE ROLLE – JETZT SPIELEN! Und JEDE Rolle hat jetzt einen Trailer! Im Rollen-Menü: Rolle antippen → 🎬 Trailer.', trailer: 'spuernaseTrailer' },
   { v: 81, emoji: '🧶', titel: 'Neue Rolle: Totenträger', text: 'Wolf-Rolle (Idee von Tobias): Drück Q bei der Wolle – du TRÄGST sie vom Tatort weg! Versteck sie in einer einsamen Ecke! Aber wer dich mit der Wolle sieht, verpetzt dich beim Treffen!', video: 'traeger', trailer: 'traegerTrailer' },
   { v: 80, emoji: '📱', titel: 'Handysteuerung', text: 'Am Handy läufst du mit dem Joystick links, tippst auf die runden Knöpfe und wischst in 3D zum Umschauen. Mini-Spiele, Treffen und Shop gehen mit dem Finger. Neu: Knopf 📒 fürs Mordschaf-Notizbuch und 🎭 zum Verwandeln im Wolf-Verstecken. Im Chat schickt 💬 deine Nachricht ab. Tipp: Handy quer halten!' },
   { v: 79, emoji: '🔍', titel: 'Neue Rolle: Snitch', text: 'Schaf-Rolle (Idee von Tobias): Mach ALLE Aufgaben – dann sieht JEDER, wer die Wölfe sind! Aber bei der letzten Aufgabe wissen die Wölfe, wer du bist …', video: 'snitch', trailer: 'snitchTrailer' },
@@ -2105,8 +2105,15 @@ VIDEOS.traegerTrailer = {
   ],
 };
 
-// ===== 🎬 ROLLEN-TRAILER IM GLEICHEN STIL (Idee von Tobias – wie die Rollen-Videos bei Among Us) =====
-// Jeder Rollen-Trailer: 1) gleiches Intro mit Logo  2) Team-Karte  3) die eigenen Szenen  4) gleiche Rollen-Karte am Ende.
+// ===== 🎬 ROLLEN-TRAILER IM GLEICHEN STIL (Idee von Tobias – aufgebaut wie die Rollen-Trailer bei Among Us) =====
+// Jede Rolle läuft gleich ab:
+//   1) eine kleine Geschichte (die erste eigene Szene)
+//   2) großes schräges NAMENS-BANNER mit der Figur
+//   3) der „Deine Rolle ist …“-Bildschirm – wie im echten Spiel
+//   4) der Rest der Geschichte
+//   5) ein Stück „echtes Spiel“ von oben, mit Fähigkeits-Knopf
+//   6) End-Karte: NEUE ROLLE – JETZT SPIELEN!
+// Neuer Trailer? Einfach VIDEOS.<rolle>Trailer anlegen (mit Geschichte) – der Rest kommt automatisch.
 // Rollen OHNE eigenen Trailer bekommen automatisch einen.
 function rollenTeam(r) {
   if (r === 'ziege' || r === 'geier') return 'neutral';
@@ -2114,129 +2121,171 @@ function rollenTeam(r) {
   return 'schaf';
 }
 const TEAM_STIL = {
-  schaf:   { name: '🐑 SCHAF-ROLLE',   farbe: '#3b8beb', dunkel: '#0b2347', fell: '#ffffff', ziel: 'Hilf den Schafen, die Wölfe zu finden!' },
-  wolf:    { name: '🐺 WOLF-ROLLE',    farbe: '#e23b3b', dunkel: '#3d0808', fell: '#20202a', ziel: 'Friss die Schafe – ohne erwischt zu werden!' },
-  neutral: { name: '⚖️ NEUTRALE ROLLE', farbe: '#f0a030', dunkel: '#3d2405', fell: '#d8c8a8', ziel: 'Du spielst nur für DICH allein!' },
+  schaf:   { name: 'Team Schaf 🐑', farbe: '#6fe3ff', dunkel: '#0b2347', fell: '#ffffff' },
+  wolf:    { name: 'Team Wolf 🐺',  farbe: '#ff4d4d', dunkel: '#3d0808', fell: '#20202a' },
+  neutral: { name: 'Kein Team ⚖️',  farbe: '#ffb347', dunkel: '#3d2405', fell: '#d8c8a8' },
+};
+// Ein kurzer Satz pro Rolle (wie „Turn invisible“ bei Among Us)
+const ROLLEN_KURZ = {
+  normal: 'Erledige deine Aufgaben!', wolf: 'Friss die Schafe!', spuernase: 'Schnupper, wer nach Wolf riecht',
+  flitzer: 'Renn kurz superschnell', beschuetzer: 'Beschütze ein Schaf vor dem Wolf', bastler: 'Repariere Sabotagen von überall',
+  schleicher: 'Werde unsichtbar', verkleider: 'Verkleide dich als anderes Schaf', maehneur: 'Schleich durch die Gruben',
+  beweiser: 'Schick als Geist Beweise', lasso: 'Angel Rausgeworfene zurück', angsthase: 'Mäh ganz laut, wenn du gefressen wirst',
+  schaefer: 'Hau den Wolf mit dem Hirtenstab raus', ziege: 'Lass dich verjagen, dann gewinnst DU', schlange: 'Lös die Wolle mit Säure auf',
+  turbo: 'Friss viel öfter', luegner: 'Lüg beim Treffen', traeger: 'Trag die Wolle vom Tatort weg', doppelwolf: 'Mach eine Kopie als Alibi',
+  schlachter: 'Rate Rollen beim Treffen', hammer: 'Hau beim Treffen mit dem Hammer zu', fotograf: 'Mach Fotos als Beweis',
+  tierarzt: 'Beleb ein Tier wieder', gluecksschaf: 'Der erste Biss geht daneben', alarm: 'Versteck eine Alarm-Glocke',
+  snitch: 'Mach alle Aufgaben – dann sieht jeder die Wölfe', mordschaf: 'Finde den Täter wie ein Detektiv', geier: 'Friss 3 Wolle und gewinn allein',
+  werwolf: 'Zähl bis 15 – dann jag alle!',
 };
 function rollenFarbe(r) { return ROLLEN_FARBE[r] || TEAM_STIL[rollenTeam(r)].farbe; }
 function rollenFell(r) { return r === 'geier' ? '#c08457' : TEAM_STIL[rollenTeam(r)].fell; }
 function rollenTrailerName(r) { return VIDEOS[r + 'Trailer'] ? r + 'Trailer' : (VIDEOS[r] && VIDEOS[r].trailer ? r : null); }
 const huepfRein = k => k >= 1 ? 1 : 1 + 2.7 * Math.pow(k - 1, 3) + 1.7 * Math.pow(k - 1, 2);   // „Plopp“ mit kleinem Überschwingen
+function rollenSchaf(r, x, y, gr, richtung = 1, laeuft = false) {   // Die Figur der Rolle (mit Emoji über dem Kopf)
+  trSchaf(x, y, rollenFell(r), gr, richtung, laeuft);
+}
 
-// 1) Das Intro – bei JEDER Rolle gleich
-function trIdent() {
-  return { dauer: 2.6, harterSchnitt: true, malen(s) {
-    ctx.fillStyle = '#05060c'; ctx.fillRect(0, 0, W, H);
-    const licht = Math.min(1, s / 0.6);
-    const g = ctx.createRadialGradient(W / 2, 440, 10, W / 2, 440, 280);
-    g.addColorStop(0, `rgba(255,240,200,${0.32 * licht})`); g.addColorStop(1, 'rgba(0,0,0,0)');
-    ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
-    const x = vMisch(-120, W / 2, vPhase(s, 0, 0.8));
-    if (s > 0.9) {   // Hinter dem Schaf: der Schatten eines WOLFS!
-      ctx.globalAlpha = Math.min(1, (s - 0.9) / 0.3);
-      trSchaf(x + 30, 450, '#2a0606', 3.4);
-      const kopf = trKopf(x + 30, 450, 3.4);
-      ctx.fillStyle = '#ff2a2a'; for (const d of [-12, 12]) { ellipse(kopf.x + d, kopf.y - 8, 6, 4); ctx.fill(); }
-      ctx.globalAlpha = 1;
-    }
-    trSchaf(x, 470, '#ffffff', 2.0, 1, s < 0.8);
-    if (s > 0.9 && s < 1.1) { ctx.fillStyle = `rgba(255,255,255,${1 - (s - 0.9) / 0.2})`; ctx.fillRect(0, 0, W, H); }   // Blitz!
-    if (s > 1.0) {
-      const k = huepfRein(Math.min(1, (s - 1.0) / 0.35));
-      ctx.save(); ctx.translate(W / 2, 190); ctx.scale(k, k);
-      ctx.shadowColor = '#ffd166'; ctx.shadowBlur = 24;
-      text('🐺 WOLF IM SCHAFSPELZ 🐑', 0, 0, 46, '#ffd166');
-      ctx.restore();
-    }
-    if (s > 1.6) trailerTitel('R O L L E N', 250, s - 1.6, 22, '#ffffff');
+// 2) Das NAMENS-BANNER: schräger Streifen, riesiger Name, Figur ganz nah
+const BANNER_DAUER = 2.6;
+function trBanner(r) {
+  const T = TEAM_STIL[rollenTeam(r)], R = ROLLEN[r], f = rollenFarbe(r);
+  return { dauer: BANNER_DAUER, harterSchnitt: true, malen(s) {
+    trRaum(mischFarbe(f, '#000000', 0.25), mischFarbe(f, '#000000', 0.7));
+    // Hintergrund-Muster: schnelle Streifen
+    ctx.save(); ctx.translate(W / 2, H / 2); ctx.rotate(-0.35);
+    ctx.fillStyle = 'rgba(255,255,255,0.12)';
+    for (let i = 0; i < 14; i++) { const lx = ((i * 173 + s * 1400) % (2 * W)) - W; ctx.fillRect(lx, -300 + i * 45, 160, 10); }
+    ctx.restore();
+    // Die Figur ganz groß (fährt langsam ran)
+    const k = huepfRein(vPhase(s, 0, 0.35));
+    const glow = ctx.createRadialGradient(280, 300, 20, 280, 300, 260);   // Heller Schein hinter der Figur (auch dunkle Wölfe sieht man)
+    glow.addColorStop(0, 'rgba(255,255,255,0.55)'); glow.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = glow; ctx.fillRect(0, 0, W, H);
+    ctx.save(); ctx.translate(280, 330); ctx.scale(k * (1 + s * 0.04), k * (1 + s * 0.04)); ctx.translate(-280, -330);
+    rollenSchaf(r, 280, 330, 4.0, 1);
+    ctx.restore();
+    text(R.emoji, 420, 150 + Math.sin(zeit * 5) * 6, 80 * k, '#fff', 'center', false);
+    // Der schräge Namens-Streifen fliegt von rechts rein
+    const b = vPhase(s, 0.15, 0.45), x = vMisch(W + 500, W - 60, 1 - Math.pow(1 - b, 3));
+    ctx.save(); ctx.translate(x, 440); ctx.rotate(-0.12);
+    ctx.fillStyle = '#ffffff'; ctx.fillRect(-900, -70, 1000, 140);
+    ctx.fillStyle = T.farbe === '#6fe3ff' ? '#1b4f8a' : mischFarbe(T.farbe, '#000000', 0.35); ctx.fillRect(-900, -60, 1000, 120);
+    ctx.transform(1, 0, -0.25, 1, 0, 0);   // schräge Buchstaben
+    ctx.shadowColor = '#000'; ctx.shadowBlur = 0; ctx.shadowOffsetX = 5; ctx.shadowOffsetY = 5;
+    const name = R.name.toUpperCase();
+    text(name, -40, 4, name.length > 12 ? 62 : 82, '#ffffff', 'right', false);
+    ctx.restore();
+    if (s < 0.12) { ctx.fillStyle = `rgba(255,255,255,${1 - s / 0.12})`; ctx.fillRect(0, 0, W, H); }
   } };
 }
-const INTRO_DAUER = 2.6 + 2.8;
-function introMusik(r) {
-  const wolf = rollenTeam(r) === 'wolf';
-  return [
-    [0.05, () => DROHN(2.4)],
-    ...[0.15, 0.35, 0.55, 0.75].map(z => [z, () => ton(90, 0, 0.14, 'sine', 0.16, 60)]),   // Tapp, tapp …
-    [0.9, () => { BUMM(); fressTon.knurren(); }],
-    ...melodie(1.05, [392, 523, 659, 784], 0.11, 'square', 0.045),   // Das Logo-„Ta-da“ (immer gleich)
-    [2.62, () => rauschen(0.35, 300, 3000, 0.25)],   // Wuuusch – die Team-Karte
-    [2.95, () => { ton(wolf ? 220 : 523, 0, 0.5, 'triangle', 0.12); ton(wolf ? 233 : 659, 0.02, 0.5, 'triangle', 0.08); }],
-    ...Array.from({ length: 10 }, (_, i) => [3.3 + i * 0.07, TICK]),   // Name tippt sich ein
-  ];
-}
-
-// 2) Die Team-Karte (blau / rot / orange) mit Emoji und Namen
-function trTeamKarte(r) {
+// 3) „Deine Rolle ist …“ – genau wie am Spielanfang
+const ROLLE_DAUER = 3.8;
+function trDeineRolle(r) {
   const T = TEAM_STIL[rollenTeam(r)], R = ROLLEN[r], f = rollenFarbe(r);
-  return { dauer: 2.8, harterSchnitt: true, malen(s) {
-    ctx.fillStyle = T.dunkel; ctx.fillRect(0, 0, W, H);
-    const k = vPhase(s, 0, 0.3);
-    ctx.save(); ctx.translate(W / 2, H / 2); ctx.rotate(-0.18);   // Schräger Farbbalken fegt rein
-    ctx.fillStyle = T.farbe; ctx.fillRect(-W, -120, 2 * W * k, 240);
-    ctx.fillStyle = 'rgba(255,255,255,0.18)';
-    for (let i = 0; i < 9; i++) { const lx = ((i * 157 + zeit * 900) % (2 * W)) - W; ctx.fillRect(lx, -110 + i * 26, 120, 5); }   // Speed-Streifen
-    ctx.restore();
-    text(T.name, W / 2, 110, 24, '#ffffff');
-    const p = huepfRein(vPhase(s, 0.25, 0.7));   // Emoji-Kreis ploppt rein
-    ctx.save(); ctx.translate(250, 300); ctx.scale(p, p);
-    ctx.fillStyle = '#ffffff'; ellipse(0, 0, 92, 92); ctx.fill();
-    ctx.fillStyle = f; ellipse(0, 0, 82, 82); ctx.fill();
-    ctx.rotate(Math.sin(zeit * 3) * 0.08);
-    text(R.emoji, 0, 6, 92, '#fff', 'center', false);
-    ctx.restore();
-    const n = Math.floor(vPhase(s, 0.7, 1.4) * R.name.length + 0.001);
-    ctx.save(); ctx.shadowColor = '#000'; ctx.shadowBlur = 12;
-    text(R.name.slice(0, n).toUpperCase(), 380, 290, R.name.length > 12 ? 46 : 58, '#ffffff', 'left', false);
-    ctx.restore();
-    if (s > 1.5) { ctx.globalAlpha = Math.min(1, (s - 1.5) / 0.4); text(T.ziel, 382, 350, 20, '#ffffff', 'left', false); ctx.globalAlpha = 1; }
+  return { dauer: ROLLE_DAUER, harterSchnitt: true, malen(s) {
+    ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
+    const bg = ctx.createRadialGradient(W / 2, 300, 50, W / 2, 300, 600);
+    bg.addColorStop(0, `rgba(${hexRgb(f)},0.18)`); bg.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
+    introLicht(W / 2, 450, f, Math.min(1, s / 0.4));
+    if (s > 0.1) { ctx.globalAlpha = Math.min(1, s / 0.4); text('Deine Rolle ist', W / 2, 115, 26, '#dddddd', 'center', false); ctx.globalAlpha = 1; }
+    const k = begrenzt((s - 0.3) / 0.35, 0, 1);
+    if (k > 0) { const gr = 1 + (1 - k) * 2.2; ctx.save(); ctx.globalAlpha = k; ctx.translate(W / 2, 175); ctx.scale(gr, gr); text(R.name, 0, 0, 64, T.farbe); ctx.restore(); }
+    const hopp = Math.abs(Math.sin(zeit * 4)) * 6;
+    rollenSchaf(r, W / 2, 400 - hopp, 2.4);
+    if (s > 0.6) text(R.emoji, W / 2 + 75, 262 + Math.sin(zeit * 2.5) * 8, 44, '#fff', 'center', false);
+    if (s > 1.0) { ctx.globalAlpha = Math.min(1, (s - 1.0) / 0.4); text(ROLLEN_KURZ[r] || '', W / 2, 500, 24, T.farbe, 'center', false); ctx.globalAlpha = 1; }
   } };
 }
-
-// 4) Die Rollen-Karte am Schluss – bei JEDER Rolle gleich aufgebaut
-function trRollenKarte(r) {
+// 5) Ein Stück „echtes Spiel“ von oben
+const SPIEL_DAUER = 4.2;
+function trSpielSzene(r) {
   const T = TEAM_STIL[rollenTeam(r)], R = ROLLEN[r], f = rollenFarbe(r);
-  return { dauer: 5.5, malen(s) {
-    const g = ctx.createRadialGradient(W / 2, 300, 10, W / 2, 300, 560);
-    g.addColorStop(0, mischFarbe(T.farbe, '#000000', 0.55)); g.addColorStop(1, '#000'); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  const andere = [['Lotte', VFARBEN.lotte], ['Bolle', VFARBEN.bolle], ['Wolke', VFARBEN.wolke], ['Krümel', VFARBEN.kruemel]];
+  return { dauer: SPIEL_DAUER, harterSchnitt: true, malen(s) {
+    // Wiese mit Kacheln, Zaun und einer Aufgabe – so wie im Spiel
+    ctx.fillStyle = '#5a9a40'; ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = '#62a548'; for (let x = 0; x < W; x += 80) for (let y = 0; y < H; y += 80) if ((x + y) % 160 === 0) ctx.fillRect(x, y, 80, 80);
+    ctx.fillStyle = '#c8a46a'; ctx.fillRect(0, 150, W, 34); ctx.fillRect(420, 150, 40, H);   // Wege
+    ctx.fillStyle = '#7a4a22'; for (let x = 20; x < W; x += 60) ctx.fillRect(x, 96, 8, 40); ctx.fillRect(0, 104, W, 6);   // Zaun
+    text('❗', 720, 260 + Math.sin(zeit * 5) * 4, 30, '#ffd166', 'center', false);
+    // Die anderen laufen herum
+    andere.forEach(([n, a], j) => {
+      const x = 150 + j * 190 + Math.sin(zeit * 0.8 + j * 2) * 50, y = 300 + (j % 2) * 140;
+      trSchaf(x, y, a, 0.9, Math.cos(zeit * 0.8 + j * 2) > 0 ? 1 : -1, true);
+      text(n, x, y - 42, 13, '#fff', 'center', true);
+    });
+    // DU – mit deinem Rollen-Namen drüber (in der Rollenfarbe)
+    const x = vMisch(260, 470, vPhase(s, 0, 1.6)), y = 250;
+    trSchaf(x, y, rollenFell(r), 1.0, 1, s < 1.6);
+    text(R.name, x, y - 46, 14, f, 'center', true);
+    // Die Aufgabenleiste oben links
+    ctx.fillStyle = 'rgba(0,0,0,0.55)'; ctx.fillRect(16, 74, 300, 26);
+    ctx.fillStyle = '#4ade80'; ctx.fillRect(19, 77, 294 * Math.min(1, 0.35 + s * 0.04), 20);
+    text('AUFGABEN GESCHAFFT', 166, 88, 12, '#fff', 'center', false);
+    // Der Fähigkeits-Knopf unten rechts – wird gedrückt!
+    const bx = W - 90, by = H - TRAILER_BALKEN - 70, druck = s > 1.7 && s < 1.95;
+    ctx.fillStyle = druck ? '#ffffff' : 'rgba(20,20,40,0.75)'; ellipse(bx, by, druck ? 44 : 48, druck ? 44 : 48); ctx.fill();
+    ctx.strokeStyle = f; ctx.lineWidth = 4; ellipse(bx, by, 48, 48); ctx.stroke();
+    text(R.emoji, bx, by - 6, 34, '#fff', 'center', false);
+    text(R.knopf || (rollenTeam(r) === 'wolf' ? 'Fressen' : 'Benutzen'), bx, by + 28, 12, '#fff', 'center', true);
+    if (s > 1.7) {   // Die Fähigkeit wirkt: Ring breitet sich aus
+      const w = (s - 1.7) / 1.2;
+      if (w < 1) { ctx.strokeStyle = `rgba(${hexRgb(f)},${1 - w})`; ctx.lineWidth = 6; ellipse(x, y, 40 + w * 220, 20 + w * 110); ctx.stroke(); }
+      text(R.emoji, x + 40, y - 70 - Math.min(1, (s - 1.7)) * 20, 36, '#fff', 'center', false);
+    }
+    if (s > 2.2) { ctx.globalAlpha = Math.min(1, (s - 2.2) / 0.4); ctx.fillStyle = 'rgba(0,0,0,0.6)'; rundesRechteck(W / 2 - 280, 470, 560, 44, 12); ctx.fill(); text(ROLLEN_KURZ[r] || '', W / 2, 492, 20, '#fff', 'center', false); ctx.globalAlpha = 1; }
+  } };
+}
+// 6) End-Karte
+function trEndKarte(r) {
+  const T = TEAM_STIL[rollenTeam(r)], R = ROLLEN[r], f = rollenFarbe(r);
+  return { dauer: 4.8, logo: true, malen(s) {
+    trRaum(mischFarbe(f, '#2a1040', 0.45), '#120820');
+    ctx.fillStyle = 'rgba(255,255,255,0.08)'; for (let i = 0; i < 12; i++) { ellipse((i * 211 + zeit * 30) % (W + 100) - 50, 120 + (i * 97) % 380, 60, 60); ctx.fill(); }
     if (s < 0.3) { ctx.fillStyle = `rgba(255,255,255,${0.8 * (1 - s / 0.3)})`; ctx.fillRect(0, 0, W, H); }
     const k = huepfRein(Math.min(1, s / 0.4));
-    ctx.save(); ctx.translate(W / 2, 290); ctx.scale(k, k); ctx.translate(-W / 2, -290);
-    ctx.fillStyle = 'rgba(10,10,20,0.85)'; rundesRechteck(150, 110, W - 300, 330, 22); ctx.fill();
-    ctx.strokeStyle = f; ctx.lineWidth = 5; rundesRechteck(150, 110, W - 300, 330, 22); ctx.stroke();
-    ctx.fillStyle = T.farbe; rundesRechteck(150, 110, W - 300, 44, 22); ctx.fill(); ctx.fillRect(150, 134, W - 300, 20);
-    text(T.name, W / 2, 133, 20, '#ffffff');
-    ctx.fillStyle = f; ellipse(255, 250, 62, 62); ctx.fill();
-    text(R.emoji, 255, 255, 64, '#fff', 'center', false);
-    ctx.save(); ctx.shadowColor = f; ctx.shadowBlur = 18;
-    text(R.name, 340, 215, R.name.length > 14 ? 36 : 44, f, 'left', false);
+    ctx.save(); ctx.translate(W / 2, 150); ctx.scale(k, k);
+    ctx.shadowColor = '#000'; ctx.shadowOffsetY = 5;
+    text('🐺 WOLF IM SCHAFSPELZ 🐑', 0, 0, 44, '#ffd166');
     ctx.restore();
-    text(R.knopf ? `⭐ Fähigkeit: ${R.knopf} (Taste Q)` : '⭐ Wirkt von ganz allein', 342, 262, 18, '#ffd166', 'left', false);
-    umbrechen(R.text, 180, 318, W - 360, 22, 16, '#ffffff');
-    ctx.restore();
-    if (s > 1.4) trailerTitel('Jetzt in 🐺 Wolf im Schafspelz 🐑', 495, s - 1.4, 26, '#ffd166');
+    if (s > 0.5) {
+      const k2 = huepfRein(Math.min(1, (s - 0.5) / 0.4));
+      ctx.save(); ctx.translate(W / 2, 245); ctx.rotate(-0.04); ctx.scale(k2, k2);
+      text('NEUE ROLLE:', 0, -30, 26, '#ffffff');
+      ctx.shadowColor = f; ctx.shadowBlur = 20;
+      text(`${R.emoji} ${R.name.toUpperCase()}`, 0, 25, R.name.length > 12 ? 50 : 60, f);
+      ctx.restore();
+    }
+    rollenSchaf(r, 190, 470, 1.8, 1);
+    [VFARBEN.lotte, VFARBEN.bolle].forEach((a, j) => trSchaf(W - 200 + j * 90, 470 + j * 10, a, 1.3, -1));
+    if (s > 1.3) { ctx.save(); ctx.translate(W / 2, 400); ctx.rotate(-0.05); const p = 1 + Math.sin(zeit * 6) * 0.04; ctx.scale(p, p); text('JETZT SPIELEN!', 0, 0, 48, '#ffffff'); ctx.restore(); }
   } };
 }
 
-// 3) Für Rollen ohne eigenen Trailer: Szenen aus dem Rollen-Text
+// Für Rollen ohne eigenen Trailer: eine kleine Geschichte aus dem Rollen-Text
 function trGenerischSzenen(r) {
   const R = ROLLEN[r], f = rollenFarbe(r), fell = rollenFell(r), wolf = rollenTeam(r) === 'wolf';
-  const saetze = R.text.split(/(?<=[.!?…])\s+/).map(x => x.trim()).filter(Boolean).slice(0, 3);
+  const saetze = R.text.split(/(?<=[.!?…])\s+/).map(x => x.trim()).filter(Boolean).slice(0, 2);
   const andere = ['#ff9ecf', '#8fd3ff', '#ffe066', '#9be89b'];
-  const satzZeigen = (satz, s) => {   // Großer Untertitel unten (mehrzeilig)
+  const satzZeigen = (satz, s) => {
     ctx.globalAlpha = Math.min(1, s / 0.4);
     ctx.fillStyle = 'rgba(0,0,0,0.55)'; ctx.fillRect(0, H - TRAILER_BALKEN - 92, W, 92);
     umbrechenMitte(satz, W / 2, H - TRAILER_BALKEN - 76, W - 120, 28, 22, '#ffffff');
     ctx.globalAlpha = 1;
   };
-  return saetze.map((satz, i) => ({ dauer: Math.max(3.2, Math.min(4.8, 1.6 + satz.length * 0.045)), harterSchnitt: i > 0, malen(s) {
-    const art = i % 3;
-    if (art === 0) {   // Die Herde – und mittendrin: DU
-      nachtWiese(0.15);
-      andere.forEach((a, j) => trSchaf(140 + j * 210 + Math.sin(zeit + j) * 8, 300 + (j % 2) * 30, a, 1.1, j % 2 ? -1 : 1, true));
-      const x = vMisch(-100, W / 2, vPhase(s, 0, 1.4));
-      trSchaf(x, 400, fell, 2.0, 1, s < 1.4);
-      text(R.emoji, x, 270 + Math.sin(zeit * 4) * 5, 44, '#fff', 'center', false);
-    } else if (art === 1) {   // Nah dran: leuchtender Ring – und die Taste Q
+  const szenen = [
+    { dauer: 3.4, malen(s) {   // Ein ganz normaler Tag auf der Wiese ...
+      nachtWiese(0);
+      andere.forEach((a, j) => trSchaf(140 + j * 210 + Math.sin(zeit + j) * 8, 330 + (j % 2) * 30, a, 1.1, j % 2 ? -1 : 1, true));
+      const x = vMisch(-100, W / 2, vPhase(s, 0, 1.8));
+      trSchaf(x, 430, fell, 1.9, 1, s < 1.8);
+      if (s > 2.0) { const k = huepfRein(vPhase(s, 2.0, 2.4)); ctx.save(); ctx.translate(W / 2, 300); ctx.scale(k, k); text(R.emoji, 0, 0, 56, '#fff', 'center', false); ctx.restore(); }
+    } },
+  ];
+  saetze.forEach((satz, i) => szenen.push({ dauer: Math.max(3.2, Math.min(4.8, 1.6 + satz.length * 0.045)), harterSchnitt: true, malen(s) {
+    if (i === 0) {   // Nah dran: leuchtender Ring – und die Taste Q
       trRaum(mischFarbe(f, '#000000', 0.7), '#000');
       ctx.save(); trailerKamera(s, 4, 1, 1.12, W / 2, 380);
       const b = 0.5 + Math.sin(zeit * 6) * 0.5;
@@ -2253,7 +2302,7 @@ function trGenerischSzenen(r) {
         ctx.restore();
         text(R.knopf + '!', 200, 300, 22, f);
       }
-    } else {   // Die anderen schauen …
+    } else {   // Die anderen staunen …
       nachtWiese(0.35);
       trSchaf(W / 2 - 120, 420, fell, 2.0, 1);
       text(R.emoji, W / 2 - 120, 300, 40, '#fff', 'center', false);
@@ -2261,6 +2310,7 @@ function trGenerischSzenen(r) {
     }
     satzZeigen(satz, s);
   } }));
+  return szenen;
 }
 function trGenerischMusik(r, szenen) {
   const wolf = rollenTeam(r) === 'wolf', lang = szenen.reduce((a, s) => a + s.dauer, 0);
@@ -2270,24 +2320,33 @@ function trGenerischMusik(r, szenen) {
   let t = 0; szenen.forEach((sz, i) => { if (i > 0) m.push([t, () => BUMM()]); t += sz.dauer; });
   return m;
 }
+// Die Töne der gleichen Teile (Banner, Rolle, Spiel, Ende) – bei jeder Rolle gleich
+function bannerMusik(t) { return [[t, () => { rauschen(0.3, 400, 3500, 0.3); }], [t + 0.2, () => BUMM()], ...melodie(t + 0.35, [523, 659, 784], 0.1, 'square', 0.05)]; }
+function rolleMusik(t, r) { const wolf = rollenTeam(r) === 'wolf'; return [[t + 0.3, () => { BUMM(); ton(wolf ? 110 : 262, 0.02, 1.6, 'sawtooth', 0.06); ton(wolf ? 165 : 392, 0.02, 1.6, 'triangle', 0.06); }], [t + 1.0, () => sound.pling()]]; }
+function spielMusik(t) { return [...melodie(t + 0.1, [392, 0, 440, 0, 494, 0, 523, 0], 0.22, 'triangle', 0.04), [t + 1.7, () => sound.plopp()], [t + 1.75, () => ton(880, 0, 0.4, 'sine', 0.1, 1320)]]; }
+function endeMusik(t, r) { return [[t, TRAILER_FINALE(rollenTeam(r) === 'wolf' ? 98 : 131)], ...melodie(t + 1.3, [523, 659, 784, 1047], 0.12, 'square', 0.05)]; }
 
 // Alles zusammenbauen
-function rollenTrailerFormat(v, r, generisch) {
+function rollenTrailerFormat(v, r) {
   if (!v || v.rollenFormat) return;
   v.rollenFormat = r;
-  const szenen = v.szenen.slice();
-  const hatteLogo = szenen.length && szenen[szenen.length - 1].logo;
-  if (hatteLogo) szenen.pop();   // (Das alte Logo-Ende wird durch die Rollen-Karte ersetzt)
-  const mitte = szenen.reduce((a, s) => a + s.dauer, 0);
-  v.szenen = [trIdent(), trTeamKarte(r), ...szenen, trRollenKarte(r)];
-  v.musik = [...introMusik(r), ...(v.musik || []).map(([z, f]) => [z + INTRO_DAUER, f])];
-  if (generisch) v.musik.push([INTRO_DAUER + mitte, TRAILER_FINALE(rollenTeam(r) === 'wolf' ? 98 : 131)]);
+  const eigene = v.szenen.slice();
+  if (eigene.length && eigene[eigene.length - 1].logo) eigene.pop();   // (Das alte Logo-Ende ersetzt die End-Karte)
+  const geschichte = eigene.reduce((a, s) => a + s.dauer, 0);
+  const erste = eigene.length > 1 ? eigene[0].dauer : 0;   // Nach der ersten Szene kommen Banner + „Deine Rolle“
+  const extra = BANNER_DAUER + ROLLE_DAUER;
+  v.szenen = [...eigene.slice(0, erste ? 1 : 0), trBanner(r), trDeineRolle(r), ...eigene.slice(erste ? 1 : 0), trSpielSzene(r), trEndKarte(r)];
+  const alt = (v.musik || []).filter(([z]) => z < geschichte - 0.05)   // (Die alte Logo-Musik fliegt raus)
+    .map(([z, f]) => [z < erste ? z : z + extra, f])
+    .filter(([z]) => z < erste || z >= erste + extra);   // (Nichts in Banner + Rolle reinspielen)
+  const tSpiel = geschichte + extra;
+  v.musik = [...alt, ...bannerMusik(erste), ...rolleMusik(erste + BANNER_DAUER, r), ...spielMusik(tSpiel), ...endeMusik(tSpiel + SPIEL_DAUER, r)];
   v.musik.sort((a, b) => a[0] - b[0]);
 }
 for (const r of Object.keys(ROLLEN)) {
   if (!rollenTrailerName(r)) {   // Noch kein Trailer? Dann bekommt die Rolle jetzt einen!
     const szenen = trGenerischSzenen(r);
     VIDEOS[r + 'Trailer'] = { titel: `${ROLLEN[r].emoji} ${ROLLEN[r].name} – Trailer`, trailer: true, szenen, musik: trGenerischMusik(r, szenen) };
-    rollenTrailerFormat(VIDEOS[r + 'Trailer'], r, true);
-  } else rollenTrailerFormat(VIDEOS[rollenTrailerName(r)], r, false);
+  }
+  rollenTrailerFormat(VIDEOS[rollenTrailerName(r)], r);
 }
