@@ -1007,7 +1007,7 @@ function klecks(x, y, r, team, wer, ultiLaden = true) {
 }
 
 // ================== SOUND & MUSIK ==================
-// Alles wird mit Web Audio direkt im Browser erzeugt – keine Sound-Dateien nötig!
+// Fast alles wird mit Web Audio direkt im Browser erzeugt – nur ein paar KI-Sounds kommen aus assets/sounds.
 let ac = null, rauschen = null, sfxGain = null, musikGain = null;
 let musikAn = true;
 try { musikAn = localStorage.getItem('klecks3d-musik') !== 'aus'; } catch (e) {}
@@ -1022,9 +1022,29 @@ function audioStart() {
     const komp = ac.createDynamicsCompressor(); haupt.connect(komp); komp.connect(ac.destination);   // macht alles gleichmäßig laut
     sfxGain = ac.createGain(); sfxGain.connect(haupt);
     musikGain = ac.createGain(); musikGain.gain.value = musikAn ? MUSIK_LAUT : 0; musikGain.connect(haupt);
+    dateiSoundsLaden();
     return true;
   } catch (e) { return false; }
 }
+// ---------- Sound-Dateien (KI-Sounds aus assets/sounds, siehe assets/CREDITS.md) ----------
+// Solange eine Datei noch lädt oder fehlt, spielt der selbstgebaute Ersatz-Ton.
+const DATEI_SOUNDS = {
+  abtauchen: { datei: 'assets/sounds/abtauchen.ogg', laut: 0.35, ersatz: 'blubb' },   // 🌊 in die Farbe abtauchen
+};
+const dateiPuffer = {};
+function dateiSoundsLaden() {
+  for (const [name, s] of Object.entries(DATEI_SOUNDS)) {
+    fetch(s.datei).then(r => r.arrayBuffer()).then(b => ac.decodeAudioData(b)).then(p => { dateiPuffer[name] = p; }).catch(() => {});
+  }
+}
+function dateiSound(name, t, v) {
+  const s = DATEI_SOUNDS[name], p = dateiPuffer[name];
+  if (!p) { SOUNDS[s.ersatz](t, v); return; }
+  const q = ac.createBufferSource(), g = ac.createGain();
+  q.buffer = p; q.playbackRate.value = 0.95 + Math.random() * 0.1;   // klingt nicht jedes Mal exakt gleich
+  g.gain.value = s.laut * v; q.connect(g); g.connect(sfxGain); q.start(t);
+}
+
 // Ein Ton: Wellenform, Start- und Endfrequenz, Länge, Lautstärke
 function osz(typ, f1, f2, lang, laut, t, ziel = sfxGain, filter = 0) {
   const o = ac.createOscillator(), g = ac.createGain();
@@ -1115,6 +1135,7 @@ const SOUNDS = {
   ding:    (t, v) => osz('sine', 1760, 1760, 0.25, 0.1 * v, t),
   ulti:    (t, v) => { osz('sine', 300, 1400, 0.5, 0.2 * v, t); osz('triangle', 450, 2100, 0.5, 0.08 * v, t + 0.1); },
   sprung:  (t, v) => osz('sine', 300, 650, 0.12, 0.08 * v, t),
+  abtauchen: (t, v) => dateiSound('abtauchen', t, v),
   blubb:   (t, v) => { for (let i = 0; i < 3; i++) osz('sine', 350 + i * 120, 900 + i * 200, 0.06, 0.08 * v, t + i * 0.06); },
   auf:     (t, v) => osz('sine', 900, 350, 0.12, 0.07 * v, t),
   wurf:    (t, v) => krach(1300, 0.25, 0.09 * v, t, sfxGain, 'bandpass'),
@@ -5360,7 +5381,7 @@ function tauchenPruefen(e) {
   e.taucht = (e.amKlettern && e.willTauchen) || e.willTauchen && amBoden && !(zone && (zone.art === 'sand' || zone.art === 'lava' || zone.art === 'meer')) && !(e.kugelT > 0) && !(e.panzerT > 0) && !(e.gigaT > 0) && !(e.hammerT > 0);   // im Treibsand kann man nicht abtauchen
   if (vorher !== e.taucht) {
     spritzer(e.x, e.y, 2, e.team, e.taucht ? 10 : 14, 110);   // Platsch beim Ein- und Auftauchen
-    if (e.spieler) ton(e.taucht ? 'blubb' : 'auf');
+    if (e.spieler) ton(e.taucht ? 'abtauchen' : 'auf');
   }
   return feind;
 }

@@ -60,3 +60,4 @@
 - `assets/sounds/test5_klecks_v2.ogg` – KI-Soundeffekt, Stable Audio 3 Small-SFX (Stability AI Community License), Prompt: "wet paint splat on concrete, short, punchy", Seed 1744139549, 1 s, 2026-12-13
 - `assets/sounds/test5_klecks_v3.ogg` – KI-Soundeffekt, Stable Audio 3 Small-SFX (Stability AI Community License), Prompt: "wet paint splat on concrete, short, punchy", Seed 1308513693, 1 s, 2026-12-13
 - `assets/sounds/test5_klecks_v4.ogg` – KI-Soundeffekt, Stable Audio 3 Small-SFX (Stability AI Community License), Prompt: "wet paint splat on concrete, short, punchy", Seed 622813982, 1 s, 2026-12-13
+- `assets/sounds/abtauchen.ogg` – KI-Soundeffekt (Kopie von test5_abtauchen_a_v3), Stable Audio 3 Small-SFX (Stability AI Community License), Prompt: "diving into a pool of liquid, deep bloop and gurgle, cartoon", Seed 1804357142, 1 s, 2026-12-13
