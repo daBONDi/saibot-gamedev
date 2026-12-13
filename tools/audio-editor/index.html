@@ -25,6 +25,8 @@
   .sample.fav .name { color:var(--gut); }
   .sample.weg { opacity:.4; }
   .name small { white-space:nowrap; }
+  .warnung { display:block; color:var(--schlecht); font-size:12px; font-weight:700; }
+  .sample.kaputt .play, .sample.kaputt canvas { opacity:.35; cursor:not-allowed; }
   .play { width:40px; height:40px; border-radius:50%; font-size:18px; padding:0; }
   .name { font-weight:600; font-size:14px; }
   .name small { display:block; color:var(--grau); font-weight:400; }
@@ -47,6 +49,7 @@
   <input type="search" id="suche" placeholder="🔍 Suchen …">
   <button id="nurFav">⭐ Nur Favoriten</button>
   <button id="wegAus">🙈 Schlechte ausblenden</button>
+  <button id="kaputtZeigen" title="Sounds mit digitalem Krachen">⚠️ Kaputte: 0</button>
   <label>Lautstärke <input type="range" id="laut" min="0" max="1.5" step="0.05" value="1"></label>
   <label>Tempo <input type="range" id="tempo" min="0.5" max="2" step="0.05" value="1"> <span id="tempoZahl">1.00×</span></label>
   <label><input type="checkbox" id="schleife"> Schleife</label>
@@ -82,7 +85,7 @@ const gain = ctx.createGain(); gain.connect(ctx.destination);
 let samples = [];        // {datei, url, gruppe, variante, puffer, canvas, el}
 let aktiv = -1;
 let quelle = null, startZeit = 0, startOffset = 0, spieltIdx = -1;
-let nurFav = false, wegAus = false;
+let nurFav = false, wegAus = false, kaputtZeigen = false, neuZeichnen = 0;
 const marken = JSON.parse(localStorage.getItem('audioEditorMarken') || '{}');
 const merken = () => localStorage.setItem('audioEditorMarken', JSON.stringify(marken));
 
@@ -128,6 +131,7 @@ async function samplesLaden() {
     return { datei: d, stamm, url: basis + d, gruppe: m ? m[1] : stamm, variante: m ? 'v' + m[2] : '', info: info[stamm], schluessel: `${spiel}/${ordner}/${stamm}` };
   });
   aktiv = -1;
+  kaputtZaehlen();
   zeichneListe();
   for (const s of samples) laden(s); // im Hintergrund dekodieren
 }
@@ -146,15 +150,18 @@ async function laden(s) {
     const rms = Math.sqrt(q / d.length);
     s.messung = `RMS ${rms.toFixed(2)}, Sprünge/s ${Math.round(spruenge / p.duration)}`;
     s.kracht = rms > 0.35 || spruenge / p.duration > 2000 || (mx > 0 && rms / mx > 0.5);
-    if (s.el) { const sm = s.el.querySelector('small'); sm.textContent = infoText(s); sm.title = s.messung; welle(s.canvas, p); }
+    if (s.kracht) { kaputtZaehlen(); if (s.el) { cancelAnimationFrame(neuZeichnen); neuZeichnen = requestAnimationFrame(zeichneListe); } }
+    else if (s.el) { const sm = s.el.querySelector('small'); sm.textContent = infoText(s); sm.title = s.messung; welle(s.canvas, p); }
     return p;
   }).catch(() => { if (s.el) s.el.querySelector('small').textContent = 'Fehler beim Laden'; });
   return s.ladeVersprechen;
 }
 
-function infoText(s) { return `${s.variante} · ${s.puffer.duration.toFixed(2)} s${s.kracht ? ' · ⚠️ KRACHEN' : ''}`; }
+function infoText(s) { return `${s.puffer.duration.toFixed(2)} s`; }
+function kaputtZaehlen() { $('kaputtZeigen').textContent = '⚠️ Kaputte: ' + samples.filter(s => s.kracht).length; }
 
 function sichtbar(s) {
+  if (s.kracht && !kaputtZeigen) return false;
   const q = $('suche').value.toLowerCase();
   const mk = marken[s.schluessel];
   if (nurFav && mk !== 'fav') return false;
@@ -176,10 +183,11 @@ function zeichneListe() {
       const s = samples[i];
       const el = document.createElement('div'); el.className = 'sample';
       el.innerHTML = `<button class="play">▶️</button>
-        <div class="name">${s.variante || s.stamm}<small title="${s.messung || ''}">${s.puffer ? infoText(s) : 'lädt …'}</small></div>
+        <div class="name">${s.kracht ? '<span class="warnung">⚠️ KRACHEN</span>' : ''}${s.variante || s.stamm}<small title="${s.messung || ''}">${s.puffer ? infoText(s) : 'lädt …'}</small></div>
         <canvas></canvas>
         <div class="knoepfe"><button data-m="fav" title="Favorit (F)">⭐</button><button data-m="weg" title="Schlecht (X)">👎</button><button data-m="edit" title="Bearbeiten (E)">✂️</button></div>`;
       s.el = el; s.canvas = el.querySelector('canvas');
+      if (s.kracht) el.classList.add('kaputt');
       el.querySelector('.play').onclick = () => { waehle(i); umschalten(i); };
       s.canvas.onclick = e => { waehle(i); const r = s.canvas.getBoundingClientRect(); spiele(i, (e.clientX - r.left) / r.width); };
       el.querySelectorAll('[data-m]').forEach(b => b.onclick = () => { waehle(i); b.dataset.m === 'edit' ? werkbankAuf(i) : markiere(i, b.dataset.m); });
@@ -223,7 +231,7 @@ function welle(canvas, puffer, fortschritt = -1, auswahl = null) {
 
 async function spiele(i, ab = 0, bis = 1) {
   stopp();
-  const s = samples[i]; const p = await laden(s); if (!p) return;
+  const s = samples[i]; const p = await laden(s); if (!p || s.kracht) return;
   if (ctx.state === 'suspended') await ctx.resume();
   quelle = ctx.createBufferSource(); quelle.buffer = p;
   quelle.playbackRate.value = +$('tempo').value;
@@ -326,6 +334,7 @@ $('ordnerWahl').onchange = samplesLaden;
 $('neuLaden').onclick = samplesLaden;
 $('suche').oninput = zeichneListe;
 $('nurFav').onclick = e => { nurFav = !nurFav; e.target.classList.toggle('an', nurFav); zeichneListe(); };
+$('kaputtZeigen').onclick = e => { kaputtZeigen = !kaputtZeigen; e.target.classList.toggle('an', kaputtZeigen); zeichneListe(); };
 $('wegAus').onclick = e => { wegAus = !wegAus; e.target.classList.toggle('an', wegAus); zeichneListe(); };
 $('laut').oninput = e => gain.gain.value = +e.target.value;
 $('tempo').oninput = e => { $('tempoZahl').textContent = (+e.target.value).toFixed(2) + '×'; if (quelle) quelle.playbackRate.value = +e.target.value; };
