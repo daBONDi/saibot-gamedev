@@ -68,7 +68,7 @@
     <div id="nebenLabels"></div>
     <div id="infoBox">Wähle links ein Modell aus 👈</div>
     <div id="werkzeug">
-      <button id="drehen" class="an" title="R">🔄 Drehen</button>
+      <button id="drehen" title="R">🔄 Drehen</button>
       <button id="gitter" class="an" title="G">▦ Boden</button>
       <button id="mensch" title="M">🧍 Größenvergleich</button>
       <button id="draht" title="W">🕸️ Drahtgitter</button>
@@ -246,7 +246,7 @@ const kamera = new THREE.PerspectiveCamera(40, 1, 0.01, 1000);
 kamera.position.set(3, 2, 3);
 const steuerung = new OrbitControls(kamera, renderer.domElement);
 steuerung.enableDamping = true;
-steuerung.autoRotate = true; steuerung.autoRotateSpeed = 1.5;
+steuerung.autoRotate = false; steuerung.autoRotateSpeed = 1.5;
 
 const pmrem = new THREE.PMREMGenerator(renderer);
 const umgebung = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
