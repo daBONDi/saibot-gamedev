@@ -493,6 +493,15 @@ const HEMDEN = {
   ruestung: { name: 'Ritterrüstung', emoji: '🛡️', preis: 650, info: '🛡️ 15% weniger Schaden, aber 🏃 -4% Laufen (schwer!)', bonus: { schutz: 0.15, tempo: -0.04 }, farbe: '#aeb6c8', ruestung: true, aermel: 'lang' },
   wappenrock: { name: 'Wappenrock', emoji: '🦁', preis: 380, info: '⚡ Ulti +10%, 🛡️ +4%', bonus: { ulti: 0.1, schutz: 0.04 }, farbe: '#b31f2e', wappen: true, aermel: 'lang' },
   ninja:    { name: 'Ninja-Anzug',   emoji: '🥷', preis: 480, info: '🏃 +6% Laufen, 🌊 +8% Abtauchen – mit Schwert auf dem Rücken!', bonus: { tempo: 0.06, tauchen: 0.08 }, farbe: '#1e1e26', ninja: true, aermel: 'lang' },
+  // 🆕 Neue Hemden
+  karohemd:   { name: 'Holzfäller-Karohemd', emoji: '🪓', preis: 260, info: '🛡️ 6% weniger Schaden, ❤️ +8%', bonus: { schutz: 0.06, heilen: 0.08 }, farbe: '#c8102e', muster: 'karo', farbe2: '#1b1b22', knoepfe: true, aermel: 'lang' },
+  batik:      { name: 'Batik-Shirt', emoji: '🌈', preis: 240, info: '⚡ Ulti +9% – jedes Shirt ist bunt!', bonus: { ulti: 0.09 }, farbe: '#ffffff', muster: 'batik', aermel: 'kurz' },
+  tarnjacke:  { name: 'Tarnjacke', emoji: '🪖', preis: 420, info: '🌊 Abtauchen +10%, 🛡️ +5%', bonus: { tauchen: 0.1, schutz: 0.05 }, farbe: '#5b6b3a', muster: 'tarn', jacke: true, aermel: 'lang' },
+  latzhose:   { name: 'Latzhose', emoji: '👖', preis: 300, info: '🎨 Tinte sparen +7%, 🛡️ +3%', bonus: { tinte: 0.07, schutz: 0.03 }, farbe: '#ffd166', latz: '#3d6fd8', aermel: 'kurz' },
+  pufferweste: { name: 'Pufferweste', emoji: '🧡', preis: 380, info: '🛡️ 9% weniger Schaden', bonus: { schutz: 0.09 }, farbe: '#f4f4f4', weste: '#ff7b00', aermel: 'lang' },
+  matrose:    { name: 'Matrosenhemd', emoji: '⚓', preis: 290, info: '🌊 Abtauchen +12%', bonus: { tauchen: 0.12 }, farbe: '#ffffff', matrose: true, aermel: 'kurz' },
+  dinopulli:  { name: 'Dino-Pulli', emoji: '🦖', preis: 350, info: '⬆️ 12% höher springen, ❤️ +8%', bonus: { sprung: 0.12, heilen: 0.08 }, farbe: '#4caf50', dino: true, aermel: 'lang' },
+  raumanzug:  { name: 'Raumanzug', emoji: '🧑‍🚀', preis: 700, info: '🛡️ 8% weniger Schaden, ⬆️ +15% Springen', bonus: { schutz: 0.08, sprung: 0.15 }, farbe: '#eef1f7', raum: true, aermel: 'lang' },
   // 🧑‍🚒 Arbeitskleidung im Kabeljau Run (kann man nicht kaufen – bekommt man bei der Schicht)
   einsatzjacke: { name: 'Einsatzjacke', emoji: '🧑‍🚒', preis: 0, info: 'Die Arbeitsjacke von Dr. Papageis Fischerei-Wache', bonus: {}, farbe: '#24304f', einsatz: true, aermel: 'lang', versteckt: true },
   // 🏅 Belohnungen vom Kabeljau Run (gibt es nur bei Dr. Papagei)
@@ -517,6 +526,11 @@ const SCHUHE = {
   u24_boots:     { name: 'U24 Boots', emoji: '🥾', preis: 380, info: '🟣 Gegnerfarbe stört 40% weniger, 🛡️ +4%', bonus: { feindfarbe: 0.4, schutz: 0.04 }, farbe: '#1f9d55', modell: 'stiefel', firma: 'u24' },
   eisen:      { name: 'Eisenstiefel', emoji: '🦿', preis: 420, info: '🛡️ 6% weniger Schaden, 🟣 Gegnerfarbe stört 30% weniger', bonus: { schutz: 0.06, feindfarbe: 0.3 }, farbe: '#aeb6c8' },
   tabi:       { name: 'Ninja-Tabi', emoji: '🥷', preis: 320, info: '🏃 Laufen +7%, 🌊 Abtauchen +6% – ganz leise!', bonus: { tempo: 0.07, tauchen: 0.06 }, farbe: '#1e1e26' },
+  basketball: { name: 'Basketball-Schuhe', emoji: '🏀', preis: 280, info: '⬆️ 20% höher springen', bonus: { sprung: 0.2 }, farbe: '#e63946', akzent: '#ffffff', sohle: '#ffffff', hoch: true },
+  haischuhe:  { name: 'Hai-Pantoffeln', emoji: '🦈', preis: 230, info: '🌊 Abtauchen +12%', bonus: { tauchen: 0.12 }, farbe: '#7d8fa8' },
+  wanderschuhe: { name: 'Wanderschuhe', emoji: '🥾', preis: 260, info: '🟣 Gegnerfarbe stört 35% weniger', bonus: { feindfarbe: 0.35 }, farbe: '#8a5a2e', akzent: '#e63946', sohle: '#3a2a1a', wander: true },
+  plateau:    { name: 'Glitzer-Plateaus', emoji: '✨', preis: 340, info: '⚡ Ulti +8%', bonus: { ulti: 0.08 }, farbe: '#c77dff', akzent: '#ffd166', sohle: '#ff5fa2', plateau: true },
+  dinofuesse: { name: 'Dino-Füße', emoji: '🦕', preis: 240, info: '🏃 Laufen +6%', bonus: { tempo: 0.06 }, farbe: '#4caf50' },
   einsatzstiefel: { name: 'Einsatzstiefel', emoji: '🥾', preis: 0, info: 'Feste Stiefel für die Schicht', bonus: {}, farbe: '#1b1b22', versteckt: true },
   fischflossen:   { name: 'Goldflossen', emoji: '🐠', preis: 0, info: '🌊 Abtauchen +15%, 🏃 +6% – glänzen wie ein Goldfisch!', bonus: { tauchen: 0.15, tempo: 0.06 }, farbe: '#ffb627', versteckt: true, belohnung: true },
   raketen:    { name: 'Raketenschuhe', emoji: '🚀', preis: 700, info: '⬆️ 50% höher springen', bonus: { sprung: 0.5 }, farbe: '#c9cfe6', akzent: '#e63946', sohle: '#4a4f73' },
@@ -541,6 +555,12 @@ const KOEPFE = {
   ritterhelm: { name: 'Ritterhelm',  emoji: '🪖', preis: 550,  info: '🛡️ 12% weniger Schaden – mit rotem Federbusch!', bonus: { schutz: 0.12 }, farbe: '#e63946' },
   ninjamaske: { name: 'Ninja-Maske',  emoji: '🥷', preis: 350,  info: '🏃 Laufen +4%, 🌊 Abtauchen +6%', bonus: { tempo: 0.04, tauchen: 0.06 }, farbe: '#1e1e26' },
   stirnband:  { name: 'Ninja-Stirnband', emoji: '🎌', preis: 160, info: '⚡ Ulti +7%', bonus: { ulti: 0.07 }, farbe: '#e63946' },
+  kochmuetze: { name: 'Kochmütze', emoji: '👨‍🍳', preis: 200, info: '🎨 Tinte sparen +6%', bonus: { tinte: 0.06 } },
+  blumenkranz: { name: 'Blumenkranz', emoji: '🌼', preis: 160, info: '❤️ Heilt 12% schneller', bonus: { heilen: 0.12 } },
+  dinomuetze: { name: 'Dino-Mütze', emoji: '🦖', preis: 280, info: '⬆️ 10% höher springen', bonus: { sprung: 0.1 }, farbe: '#4caf50' },
+  partyhut:   { name: 'Partyhut', emoji: '🥳', preis: 120, info: '⚡ Ulti +6%', bonus: { ulti: 0.06 } },
+  haimuetze:  { name: 'Hai-Mütze', emoji: '🦈', preis: 300, info: '🌊 Abtauchen +10%', bonus: { tauchen: 0.1 }, farbe: '#7d8fa8' },
+  strohhut:   { name: 'Strohhut', emoji: '👒', preis: 180, info: '🏃 Laufen +4%', bonus: { tempo: 0.04 } },
   einsatzhelm: { name: 'Einsatzhelm', emoji: '⛑️', preis: 0, info: 'Der Helm von der Fischerei-Wache', bonus: {}, farbe: '#f2f2f2', versteckt: true },
   fischhut:    { name: 'Kabeljau-Hut', emoji: '🐟', preis: 0, info: '⚡ Ulti +10%, ❤️ +10% – ein ganzer Fisch auf dem Kopf!', bonus: { ulti: 0.1, heilen: 0.1 }, versteckt: true, belohnung: true },
   kapitaensmuetze: { name: 'Kapitänsmütze', emoji: '🧑‍✈️', preis: 0, info: '🛡️ 8% weniger Schaden, 🎨 Tinte -5%', bonus: { schutz: 0.08, tinte: 0.05 }, versteckt: true, belohnung: true },
@@ -2646,6 +2666,22 @@ function schuhBauen(g, id, haut) {
     for (const z of [-2, 0, 2]) g.add(klotz(mat('#ffd166'), 5, 0.6, 0.4, 7.5, -6.8, z));
     return;
   }
+  if (id === 'haischuhe') {   // 🦈 Hai-Pantoffeln: Maul vorne mit Zähnchen, Rückenflosse, Kulleraugen
+    const gm = mat(s.farbe, { roughness: 0.9 }), bauch = mat('#f4f6fb', { roughness: 0.9 });
+    g.add(kugel(gm, 3.4, 1.8, -5.4, 0, 1.6, 0.85, 1.05), kugel(bauch, 3, 2.2, -6.6, 0, 1.55, 0.45, 1));
+    g.add(klotz(mat('#7a1f2b'), 0.6, 1.2, 4, 6.8, -6.3, 0));
+    for (let i = -2; i <= 2; i++) { const z2 = new THREE.Mesh(new THREE.ConeGeometry(0.4, 1, 4), MAT_WEISS); z2.position.set(6.9, -5.6, i * 0.75); z2.rotation.z = Math.PI; g.add(z2); }
+    for (const z of [-1, 1]) g.add(kugel(MAT_WEISS, 0.8, 5, -3.6, z * 2), kugel(MAT_SCHWARZ, 0.45, 5.6, -3.5, z * 2));
+    const fl = new THREE.Mesh(new THREE.ConeGeometry(1.4, 3.6, 4), gm); fl.scale.z = 0.35; fl.position.set(0.5, -1.8, 0); fl.rotation.z = 0.35; g.add(fl);
+    return;
+  }
+  if (id === 'dinofuesse') {   // 🦕 Dino-Füße mit Krallen und Schuppen
+    const gm = mat(s.farbe, { roughness: 0.85 });
+    g.add(zylinder(gm, 3, 3.2, 3, 0, -4.6, 0), kugel(gm, 3.5, 1.8, -6, 0, 1.6, 0.75, 1.15));
+    for (const z of [-1.8, 0, 1.8]) { const k2 = new THREE.Mesh(new THREE.ConeGeometry(0.6, 2, 6), MAT_WEISS); k2.position.set(7.2, -6.6, z); k2.rotation.z = -Math.PI / 2; g.add(k2); }
+    for (let i = 0; i < 3; i++) g.add(kugel(mat('#ffd166'), 0.7, -0.5 + i * 1.8, -3.3, 0, 1, 0.5, 1));
+    return;
+  }
   const sm = mat(s.farbe, { roughness: 0.6 });
   if (s.modell === 'stiefel') { g.add(zylinder(sm, 3.1, 3.1, 6, 0, -3.4, 0), klotz(sm, 7, 3, 4.8, 1.3, -5.7, 0), kugel(sm, 2.4, 4.6, -5.7, 0, 1, 0.6, 1), klotz(MAT_GUMMI, 7.8, 0.9, 5, 1.3, -7, 0), ringY(mat(FIRMEN.u24.farbe2), 3.1, 0.5, 0, -0.6, 0)); return; }
   if (id === 'stiefel' || id === 'cowboy') {
@@ -2654,10 +2690,18 @@ function schuhBauen(g, id, haut) {
     if (id === 'cowboy') g.add(klotz(mat('#5a3825'), 2, 2, 4, -1.5, -7.6, 0), kugel(MAT_GOLD, 1.1, -2.8, -6.2, 0), klotz(mat('#ffd166'), 0.3, 1.6, 1.6, 0, -3.2, 3.1));   // Absatz, Sporn, Stern
     return;
   }
-  const hoch = id === 'sprung' ? 1.5 : id === 'rollschuhe' ? 1 : 0;   // Schuh steht etwas höher
+  const hoch = id === 'sprung' ? 1.5 : id === 'rollschuhe' ? 1 : s.plateau ? 2.4 : 0;   // Schuh steht etwas höher
+  const sohleM = s.leucht ? mat(s.sohle, { emissive: s.sohle, emissiveIntensity: 1 }) : mat(s.sohle || '#dddddd');
   g.add(klotz(sm, 7, 2.8, 4.6, 1.3, -5.8 + hoch, 0), kugel(sm, 2.3, 4.6, -5.8 + hoch, 0, 1, 0.65, 1));
-  g.add(klotz(s.leucht ? mat(s.sohle, { emissive: s.sohle, emissiveIntensity: 1 }) : mat(s.sohle), 7.6, 0.8, 4.8, 1.3, -7 + hoch, 0), klotz(mat(s.akzent), 3, 0.7, 4.75, 0.8, -5.3 + hoch, 0));
-  g.add(klotz(MAT_WEISS, 2.4, 0.4, 2, 3.2, -4.3 + hoch, 0));                                // Schnürsenkel
+  g.add(klotz(sohleM, 7.6, 0.8 + (s.plateau ? 2.4 : 0), 4.8, 1.3, -7 + hoch - (s.plateau ? 1.2 : 0), 0), klotz(mat(s.akzent || '#e63946'), 3, 0.7, 4.75, 0.8, -5.3 + hoch, 0));
+  g.add(kugel(sohleM, 2.2, 4.9, -6.4 + hoch, 0, 1, 0.45, 1.05));                              // Gummikappe vorne
+  g.add(klotz(mat(s.akzent || '#e63946'), 1.4, 2.2, 1.4, -2.1, -4.6 + hoch, 0));                 // Fersenlasche
+  const senkel = mat(s.wander ? '#e63946' : '#ffffff');
+  for (let i = 0; i < 3; i++) for (const r of [-0.5, 0.5]) { const sk = klotz(senkel, 0.35, 0.3, 2.4, 2 + i * 1.05, -4.3 + hoch - i * 0.35, 0); sk.rotation.y = r; g.add(sk); }   // gekreuzte Schnürsenkel
+  if (s.hoch || s.wander) g.add(zylinder(sm, 2.9, 3, 3.4, 0, -3.4 + hoch, 0), ringY(mat(s.akzent), 2.95, 0.4, 0, -1.8, 0));   // hoher Schaft
+  if (s.hoch) g.add(zylinderZ(mat('#ff8a1f'), 1.1, 1.1, 0.3, -0.2, -3.3, 2.95), zylinderZ(mat('#ff8a1f'), 1.1, 1.1, 0.3, -0.2, -3.3, -2.95));   // kleiner Basketball an der Seite
+  if (s.wander) for (let i = 0; i < 5; i++) g.add(klotz(MAT_GUMMI, 0.8, 0.6, 5, -1.5 + i * 1.6, -7.6, 0));   // grobes Profil
+  if (s.plateau) for (let i = 0; i < 10; i++) g.add(kugel(mat('#ffffff', { emissive: '#ffd166', emissiveIntensity: 1 }), 0.3, -2 + (i * 0.73) % 7, -7.6 + (i % 3) * 0.8, (i % 2 ? 1 : -1) * 2.45));   // Glitzer
   if (id === 'rollschuhe') {
     g.add(klotz(MAT_METALL, 7, 0.6, 3, 1.3, -7.7 + hoch, 0));
     for (const x of [-1.2, 3.8]) for (const z of [-1.8, 1.8]) g.add(kugel(mat('#ffd166'), 1.1, x, -8.2 + hoch, z));
@@ -2702,6 +2746,38 @@ function haareBauen(kopf, frisur, haar) {
   }
 }
 
+// 🧵 Stoff-Muster (einmal gemalt, dann wiederverwendet): Stoff, Jeans, Karo, Batik, Tarnmuster
+const _stoffe = {};
+function stoffTex(art, f1 = '#ffffff', f2 = '#000000') {
+  const key = art + f1 + f2; if (_stoffe[key]) return _stoffe[key];
+  const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d');
+  let zufall = 7; const rnd = () => ((zufall = (zufall * 16807) % 2147483647) / 2147483647);
+  if (art === 'stoff' || art === 'jeans') {   // feines Gewebe (wird mit der Hemdfarbe eingefärbt)
+    x.fillStyle = art === 'jeans' ? '#ffffff' : '#f2f2f2'; x.fillRect(0, 0, 128, 128);
+    for (let i = 0; i < 128; i += 2) { x.fillStyle = `rgba(0,0,0,${art === 'jeans' ? 0.09 : 0.04})`; x.fillRect(0, i, 128, 1); x.fillStyle = 'rgba(255,255,255,0.05)'; x.fillRect(i, 0, 1, 128); }
+    if (art === 'jeans') for (let i = 0; i < 400; i++) { x.fillStyle = `rgba(255,255,255,${rnd() * 0.18})`; x.fillRect(rnd() * 128, rnd() * 128, 3, 1); }
+  } else if (art === 'karo') {   // Holzfäller-Karo
+    x.fillStyle = f1; x.fillRect(0, 0, 128, 128);
+    x.globalAlpha = 0.55; x.fillStyle = f2;
+    for (let i = 0; i < 128; i += 32) { x.fillRect(i, 0, 14, 128); x.fillRect(0, i, 128, 14); }
+    x.globalAlpha = 0.35; x.fillStyle = '#ffffff'; for (let i = 20; i < 128; i += 32) { x.fillRect(i, 0, 2, 128); x.fillRect(0, i, 128, 2); }
+    x.globalAlpha = 1;
+  } else if (art === 'batik') {   // bunte Batik-Spirale
+    const farben = ['#ff5fa2', '#ffd166', '#06d6a0', '#3b9dff', '#a347ff'];
+    for (let r = 120; r > 0; r -= 6) { x.fillStyle = farben[(r / 6) % 5]; x.beginPath(); for (let a = 0; a < 6.3; a += 0.2) { const rr = r * (1 + Math.sin(a * 5 + r * 0.1) * 0.08); x.lineTo(64 + Math.cos(a) * rr, 64 + Math.sin(a) * rr); } x.fill(); }
+    x.globalAlpha = 0.25; x.fillStyle = '#ffffff'; for (let i = 0; i < 60; i++) { x.beginPath(); x.arc(rnd() * 128, rnd() * 128, rnd() * 5, 0, 7); x.fill(); } x.globalAlpha = 1;
+  } else if (art === 'tarn') {   // Tarnmuster mit Flecken
+    x.fillStyle = '#6b7a45'; x.fillRect(0, 0, 128, 128);
+    for (const col of ['#4a5530', '#8f8a55', '#2f3522']) for (let i = 0; i < 14; i++) {
+      x.fillStyle = col; x.beginPath(); const cx = rnd() * 128, cy = rnd() * 128, r = 8 + rnd() * 12;
+      for (let a = 0; a < 6.3; a += 0.6) x.lineTo(cx + Math.cos(a) * r * (0.6 + rnd() * 0.6), cy + Math.sin(a) * r * (0.6 + rnd() * 0.6)); x.fill();
+    }
+  }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  if (art === 'stoff' || art === 'jeans') t.repeat.set(3, 2); else if (art === 'karo') t.repeat.set(3, 1.2); else t.repeat.set(1, 1);
+  _stoffe[key] = t; return t;
+}
+function dunkler(farbe, k = 0.75) { return '#' + new THREE.Color(farbe).multiplyScalar(k).getHexString(); }
 // Kleine Bilder für die Einsatzkleidung (einmal gemalt, dann wiederverwendet)
 let _einsatzSchrift = null, _einsatzWappen = null, _fischBild = null;
 function einsatzSchriftTex() {
@@ -2846,6 +2922,46 @@ function hutBauen(kopf, id) {
   } else if (id === 'astronaut') {
     kopf.add(new THREE.Mesh(new THREE.SphereGeometry(11, 24, 16), glasRohrMat), ringY(MAT_WEISS, 8, 2, 0, -8, 0));
     kopf.add(zylinder(MAT_GRAU, 0.5, 0.5, 5, -3, 12, 3), kugel(mat('#ff3b3b', { emissive: '#ff3b3b', emissiveIntensity: 1 }), 1, -3, 14.8, 3));
+  } else if (id === 'kochmuetze') {   // 👨‍🍳 hohe gepuffte Kochmütze
+    const w = mat('#ffffff', { roughness: 0.9 });
+    kopf.add(zylinder(w, 7.9, 7.9, 3, 0, 5.6, 0), ringY(mat('#e9e9e9'), 7.9, 0.5, 0, 4.3, 0));
+    for (let i = 0; i < 7; i++) { const a = i / 7 * Math.PI * 2; kopf.add(kugel(w, 4.2, Math.cos(a) * 4.6, 11, Math.sin(a) * 4.6)); }
+    kopf.add(kugel(w, 5, 0, 13, 0));
+  } else if (id === 'blumenkranz') {   // 🌼 Kranz aus Blumen und Blättern
+    const farben = ['#ff5fa2', '#ffd166', '#ffffff', '#c77dff', '#ff8a5b'];
+    kopf.add(ringY(mat('#4caf50'), 7.6, 0.7, 0, 5.2, 0));
+    for (let i = 0; i < 10; i++) {
+      const a = i / 10 * Math.PI * 2, x = Math.cos(a) * 7.6, z = Math.sin(a) * 7.6, f = mat(farben[i % 5]);
+      for (let b = 0; b < 5; b++) { const ba = b * 1.256; kopf.add(kugel(f, 0.95, x + Math.cos(ba) * 0.9, 5.8 + Math.sin(ba) * 0.9, z, 1, 1, 0.6)); }
+      kopf.add(kugel(mat('#ffb703'), 0.55, x, 5.8, z));
+      const blatt = kugel(mat('#2e8b3d'), 0.9, Math.cos(a + 0.3) * 7.8, 5, Math.sin(a + 0.3) * 7.8, 1.6, 0.4, 0.8); kopf.add(blatt);
+    }
+  } else if (id === 'dinomuetze') {   // 🦖 Dino-Mütze mit Zähnen über der Stirn, Augen und Zacken
+    const gm = mat(h.farbe, { roughness: 0.85 });
+    const kuppel = new THREE.Mesh(new THREE.SphereGeometry(8.4, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2), gm); kuppel.position.y = 1.5; kuppel.scale.y = 1.1; kopf.add(kuppel);
+    kopf.add(kugel(gm, 4, 6.5, 6.5, 0, 1.2, 0.7, 1.4));
+    for (let i = -2; i <= 2; i++) { const z2 = new THREE.Mesh(new THREE.ConeGeometry(0.6, 1.6, 4), MAT_WEISS); z2.position.set(7.6, 3.6, i * 1.3); z2.rotation.z = Math.PI; kopf.add(z2); }
+    for (const z of [-1, 1]) kopf.add(kugel(MAT_WEISS, 1.6, 6.6, 9.2, z * 3), kugel(MAT_SCHWARZ, 0.8, 7.9, 9.5, z * 3));
+    for (let i = 0; i < 4; i++) { const z2 = new THREE.Mesh(new THREE.ConeGeometry(1.5 - i * 0.15, 3, 4), mat('#ffd166')); z2.position.set(2 - i * 3, 10.8 - i * 0.9, 0); z2.rotation.z = 0.25 + i * 0.25; z2.scale.z = 0.5; kopf.add(z2); }
+  } else if (id === 'partyhut') {   // 🥳 spitzer Partyhut mit Streifen und Bommel, schräg auf dem Kopf
+    const hut = new THREE.Group(); hut.position.set(0, 7, 1.5); hut.rotation.x = 0.25; kopf.add(hut);
+    hut.add(new THREE.Mesh(new THREE.ConeGeometry(4.5, 11, 20), mat('#3b9dff')));
+    hut.children[0].position.y = 5.5;
+    ['#ffd166', '#ff5fa2', '#06d6a0'].forEach((f, i) => { const r = 4.5 * (1 - (2 + i * 3) / 11); hut.add(ringY(mat(f), r, 0.45, 0, 2 + i * 3, 0)); });
+    hut.add(kugel(mat('#ff5fa2'), 1.6, 0, 11.4, 0), ringY(mat('#ffd166'), 4.5, 0.4, 0, 0.2, 0));
+  } else if (id === 'haimuetze') {   // 🦈 graue Mütze mit Rückenflosse und Hai-Augen
+    const gm = mat(h.farbe, { roughness: 0.9 });
+    const kuppel = new THREE.Mesh(new THREE.SphereGeometry(8.4, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2), gm); kuppel.position.y = 1.5; kuppel.scale.y = 1.15; kopf.add(kuppel);
+    kopf.add(ringY(mat('#f4f6fb'), 8.2, 1.2, 0, 2, 0));
+    const fl = new THREE.Mesh(new THREE.ConeGeometry(2.6, 7, 4), gm); fl.scale.z = 0.35; fl.position.set(-1, 13, 0); fl.rotation.z = 0.4; kopf.add(fl);
+    for (const z of [-1, 1]) kopf.add(kugel(MAT_WEISS, 1.3, 6.4, 6.6, z * 3.8), kugel(MAT_SCHWARZ, 0.7, 7.4, 6.8, z * 3.8));
+    for (let i = 0; i < 3; i++) kopf.add(klotz(mat('#5f6f88'), 0.3, 1.6, 0.3, -7.6, 5 + i * 0.1, -1.4 + i * 1.4));   // Kiemen
+  } else if (id === 'strohhut') {   // 👒 Strohhut mit roter Schleife und Blume
+    const stroh = mat('#e9c46a', { roughness: 0.95 });
+    kopf.add(zylinder(stroh, 13, 13, 0.6, 0, 5.4, 0), zylinder(stroh, 7, 8, 5, 0, 8.2, 0), ringY(mat('#e63946'), 7.9, 0.8, 0, 6.6, 0));
+    for (let i = 0; i < 3; i++) kopf.add(ringY(mat('#d4a94f'), 9 + i * 1.5, 0.15, 0, 5.75, 0));
+    for (let b = 0; b < 5; b++) { const ba = b * 1.256; kopf.add(kugel(mat('#ffffff'), 0.9, 7.6 + Math.cos(ba) * 0.3, 7 + Math.sin(ba) * 0.9, 3 + Math.cos(ba) * 0.9, 0.5, 1, 1)); }
+    kopf.add(kugel(mat('#ffd166'), 0.5, 7.9, 7, 3));
   }
   return dreh;
 }
@@ -2854,7 +2970,9 @@ function baueJunge(m, team, aussehen, an) {
   const k = new THREE.Group();
   const hemd = HEMDEN[an.hemd] || HEMDEN.tshirt;
   const haut = mat(aussehen.haut, { roughness: 0.6 }), haar = mat(aussehen.haar, { roughness: 0.8 });
-  const hemdM = mat(hemd.farbe, { roughness: 0.75 }), hose = mat(hemd.einsatz ? '#1f2944' : '#3d5a99', { roughness: 0.85 });
+  const hemdM = hemd.muster ? mat('#ffffff', { roughness: 0.8, map: stoffTex(hemd.muster, hemd.farbe, hemd.farbe2) }) : mat(hemd.farbe, { roughness: 0.75, map: stoffTex('stoff') });
+  const hose = hemd.einsatz ? mat('#1f2944', { roughness: 0.85 }) : mat('#3d5a99', { roughness: 0.85, map: stoffTex('jeans') });
+  const saumM = mat(dunkler(hemd.farbe, hemd.muster ? 0.55 : 0.78), { roughness: 0.8 });   // Säume und Nähte etwas dunkler
   const reflexGelb = hemd.einsatz ? mat('#e8ff3a', { emissive: '#c8e000', emissiveIntensity: 0.35, roughness: 0.5 }) : null;
   const reflexSilber = hemd.einsatz ? mat('#e9eef5', { emissive: '#9aa3b8', emissiveIntensity: 0.4, metalness: 0.6, roughness: 0.2 }) : null;
   const dunkel = mat(TEAMS[team].dunkel, { roughness: 0.5 });
@@ -2875,6 +2993,51 @@ function baueJunge(m, team, aussehen, an) {
   ober.add(zylinder(hose, 6.2, 6.2, 3, 0, 0.6, 0), ringY(mat('#5a3825'), 6.2, 0.6, 0, 1.4, 0), klotz(MAT_METALL, 0.8, 1.6, 2.2, 6.3, 1.4, 0));
   ober.add(zylinder(hemdM, 6.6, 6.2, 13, 0, 8.2, 0), kugel(ohne ? haut : hemdM, 3.4, 0, 13.6, -6.6), kugel(ohne ? haut : hemdM, 3.4, 0, 13.6, 6.6));
   ober.add(zylinder(haut, 2.4, 2.6, 3.5, 0, 16, 0), ringY(hemdM, 2.9, 0.8, 0, 14.8, 0));
+  if (!hemd.einsatz && !hemd.ruestung && !hemd.raum) {   // ✂️ Saum unten, Kragenband, Seitennähte
+    ober.add(ringY(saumM, 6.22, 0.42, 0, 2.15, 0), ringY(saumM, 3.15, 0.4, 0, 15.25, 0));
+    for (const z of [-1, 1]) ober.add(klotz(saumM, 0.6, 12, 0.25, 0, 8.4, z * 6.45));
+  }
+  if (hemd.knoepfe) {   // Knopfleiste + Brusttaschen + Kragen
+    ober.add(klotz(saumM, 0.4, 12.5, 1.4, 6.55, 8.3, 0));
+    for (const y of [4, 7, 10, 13]) ober.add(kugel(mat('#f3e7cf'), 0.45, 6.85, y, 0));
+    for (const z of [-1, 1]) ober.add(klotz(hemdM, 0.5, 3, 3, 6.65, 11, z * 3.3), klotz(saumM, 0.7, 0.8, 3.2, 6.8, 12.4, z * 3.3));
+    for (const z of [-1, 1]) { const k2 = klotz(hemdM, 2.6, 0.6, 3, 5.2, 15.4, z * 2.1); k2.rotation.x = z * 0.5; ober.add(k2); }
+  }
+  if (hemd.latz) {   // 👖 Latzhose: Latz, Träger, Knöpfe, Tasche
+    const lm = mat(hemd.latz, { roughness: 0.85, map: stoffTex('jeans') });
+    ober.add(zylinder(lm, 6.4, 6.4, 5, 0, 2.4, 0), klotz(lm, 0.8, 7, 8, 6.3, 8, 0), klotz(saumM, 0.9, 2.6, 4, 6.75, 8.4, 0));
+    ober.add(klotz(mat(dunkler(hemd.latz, 0.7)), 0.9, 0.3, 4, 6.8, 9.75, 0));
+    for (const z of [-1, 1]) { ober.add(klotz(lm, 13.4, 1, 1.6, -0.2, 13.2, z * 3.3), kugel(MAT_GOLD, 0.7, 6.9, 11.2, z * 3.3)); }
+  }
+  if (hemd.weste) {   // 🧡 Pufferweste: dicke gepolsterte Ringe, Reißverschluss, Kragen
+    const wm = mat(hemd.weste, { roughness: 0.35, metalness: 0.05 });
+    for (let i = 0; i < 5; i++) ober.add(zylinder(wm, 7.1 - (i === 4 ? 0.6 : 0), 7.1, 2.4, 0, 2.6 + i * 2.6, 0), ringY(mat(dunkler(hemd.weste, 0.7)), 7.05, 0.25, 0, 3.9 + i * 2.6, 0));
+    ober.add(zylinder(wm, 3.8, 3.4, 2.6, 0, 15.2, 0), klotz(MAT_METALL, 0.4, 13.5, 0.6, 7.15, 8.3, 0), klotz(MAT_METALL, 0.5, 1.4, 0.9, 7.35, 14, 0));
+  }
+  if (hemd.matrose) {   // ⚓ Matrosenkragen hinten, rotes Tuch vorne, Streifen
+    const blau = mat('#1d3f8f', { roughness: 0.7 });
+    ober.add(klotz(blau, 0.6, 7, 11, -6.9, 11, 0), klotz(MAT_WEISS, 0.65, 0.5, 11, -6.95, 8.4, 0));
+    for (const z of [-1, 1]) { const k2 = klotz(blau, 9, 0.6, 2.4, 1.5, 14.4, z * 4.4); k2.rotation.x = z * 0.25; ober.add(k2); }
+    ober.add(kugel(mat('#e63946'), 1.2, 7, 12.2, 0), klotz(mat('#e63946'), 0.4, 4, 1.6, 7, 9.8, -0.7), klotz(mat('#e63946'), 0.4, 4, 1.6, 7, 9.8, 0.7));
+    ober.add(ringY(blau, 6.3, 0.5, 0, 3.2, 0));
+  }
+  if (hemd.dino) {   // 🦖 Dino-Pulli: Rückenzacken, heller Bauch, Kapuze mit Augen
+    const gruen = mat(hemd.farbe, { roughness: 0.85 }), bauch = mat('#c8f0a0', { roughness: 0.9 }), zack = mat('#ffd166');
+    ober.add(kugel(bauch, 5.2, 4, 7.5, 0, 0.55, 1.15, 0.95));
+    for (let i = 0; i < 5; i++) { const z2 = new THREE.Mesh(new THREE.ConeGeometry(1.4 - i * 0.1, 3.2, 4), zack); z2.position.set(-6.8 - 0.1 * i, 2.5 + i * 3, 0); z2.rotation.z = Math.PI / 2 + 0.2; z2.scale.z = 0.5; ober.add(z2); }
+    ober.add(kugel(gruen, 5.6, -5, 15.6, 0, 0.75, 0.8, 1.15));
+    for (const z of [-1, 1]) ober.add(kugel(MAT_WEISS, 1.3, -2.5, 19.3, z * 2.6), kugel(MAT_SCHWARZ, 0.65, -1.4, 19.5, z * 2.6));
+  }
+  if (hemd.raum) {   // 🧑‍🚀 Raumanzug: dicke Ringe, Bedienfeld mit Knöpfen, Teamfarben-Streifen, Abzeichen
+    const weiss = mat('#eef1f7', { roughness: 0.5 }), grau = mat('#aab3c5', { roughness: 0.5 });
+    ober.add(zylinder(weiss, 7, 6.8, 4, 0, 1.8, 0), ringY(grau, 6.9, 0.6, 0, 3.8, 0), zylinder(grau, 3.8, 3.6, 2.4, 0, 15.2, 0), ringY(MAT_METALL, 3.9, 0.5, 0, 16.4, 0));
+    ober.add(klotz(grau, 1.2, 4.5, 6, 6.7, 9.5, 0), klotz(MAT_SCHWARZ, 0.4, 2.4, 4.4, 7.35, 10, 0));
+    [['#ff3b3b', -1.4], ['#ffd166', 0], ['#06d6a0', 1.4]].forEach(([f, z]) => ober.add(kugel(mat(f, { emissive: f, emissiveIntensity: 0.8 }), 0.45, 7.5, 10.4, z)));
+    ober.add(klotz(m, 0.4, 0.8, 4, 7.45, 8.6, 0));
+    for (const z of [-1, 1]) ober.add(klotz(m, 0.3, 12, 0.9, 0, 8.5, z * 6.7));
+    const abz = new THREE.Mesh(new THREE.CircleGeometry(1.4, 16), mat('#1d3f8f', { emissive: '#1d3f8f', emissiveIntensity: 0.3 })); abz.rotation.y = Math.PI / 2; abz.position.set(6.75, 12.3, -3.7); ober.add(abz);
+    ober.add(kugel(MAT_WEISS, 0.4, 6.95, 12.5, -3.5), kugel(MAT_WEISS, 0.3, 6.95, 12, -4.1));
+  }
   if (hemd.streifen) { const sm = mat(hemd.streifen); for (const y of [3.5, 6.5, 9.5, 12.5]) ober.add(ringY(sm, 6.25 + (y - 1.7) / 13 * 0.4, 0.55, 0, y, 0)); }
   if (hemd.akzent) {
     const am = mat(hemd.akzent);
@@ -2989,10 +3152,10 @@ function baueJunge(m, team, aussehen, an) {
   const arme = [];
   for (const s of [-1, 1]) {
     const schulter = new THREE.Group(); schulter.position.set(0, 14, s * 7.8); schulter.rotation.y = s * 0.5;
-    if (lang) schulter.add(zylinder(hemdM, 2.6, 2.4, 6, 0, -3, 0));
+    if (lang) schulter.add(zylinder(hemd.weste ? mat(hemd.farbe, { map: stoffTex('stoff') }) : hemdM, 2.6, 2.4, 6, 0, -3, 0));
     if (reflexGelb) schulter.add(ringY(reflexGelb, 2.55, 0.4, 0, -4.2, 0), ringY(reflexSilber, 2.55, 0.32, 0, -4.95, 0));
     else if (ohne) schulter.add(zylinder(haut, 2.3, 2.1, 6, 0, -3, 0));
-    else schulter.add(zylinder(hemdM, 2.9, 2.7, 3.4, 0, -1.6, 0), zylinder(haut, 2.1, 2, 3.4, 0, -4.4, 0));
+    else schulter.add(zylinder(hemdM, 2.9, 2.7, 3.4, 0, -1.6, 0), ringY(saumM, 2.75, 0.35, 0, -3.25, 0), zylinder(haut, 2.1, 2, 3.4, 0, -4.4, 0));
     const ellbogen = new THREE.Group(); ellbogen.position.y = -6;
     const arm = lang ? hemdM : haut;
     ellbogen.add(kugel(arm, 2.1, 0, 0, 0), zylinder(arm, 2.1, 1.9, 5, 0, -2.5, 0), zylinder(m, 2.25, 2.25, 1.6, 0, -4.4, 0), kugel(hemd.einsatz ? mat('#c9a15a', { roughness: 0.9 }) : haut, 2.3, 0, -6, 0));   // bei der Feuerwehr-Jacke: Lederhandschuhe
