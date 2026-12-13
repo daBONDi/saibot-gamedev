@@ -72,7 +72,8 @@ for mi, m in enumerate(j['materials']):
     p = r['praefix']
     pbr = m.setdefault('pbrMetallicRoughness', {})
     pbr['baseColorTexture'] = {'index': textur(p + '_diff_1k.jpg')}
-    m['normalTexture'] = {'index': textur(p + '_nor_gl_1k.jpg')}
+    import os
+    if os.path.exists(p + '_nor_gl_1k.jpg'): m['normalTexture'] = {'index': textur(p + '_nor_gl_1k.jpg')}
     if pbr.get('metallicFactor', 0) == 0:
         pbr['metallicRoughnessTexture'] = {'index': textur(p + '_rough_1k.jpg')}
         pbr['roughnessFactor'] = r.get('rau', 1.0)
