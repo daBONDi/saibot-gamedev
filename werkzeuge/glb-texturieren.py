@@ -1,4 +1,4 @@
-"""Aufruf-Format je Material: name=pfad/praefix:massstab[:r,g,b[:metall[:rauheit]]]
+"""Aufruf-Format je Material: name=pfad/praefix:massstab[:r,g,b[:metall[:rauheit]]]  oder  name=bild.png:aufkleber
 Klebt Kachel-Texturen (Box-Projektion) auf Materialien einer GLB-Datei und bettet die Bilder ein.
 Aufruf: python3 texturieren.py ein.glb aus.glb material=ordner/praefix:massstab[:drehen] ...
 """
@@ -9,7 +9,10 @@ regeln = {}
 for a in sys.argv[3:]:
     name, rest = a.split('=', 1)
     teile = rest.split(':')
-    regeln[name] = {'praefix': teile[0], 'mass': float(teile[1])}
+    if teile[1] == 'aufkleber':  # Bild genau einmal über die ganze Fläche (PNG mit Transparenz)
+        regeln[name] = {'praefix': teile[0], 'aufkleber': True, 'mass': 1}
+    else:
+        regeln[name] = {'praefix': teile[0], 'mass': float(teile[1])}
     if len(teile) > 2: regeln[name]['farbe'] = [float(x) for x in teile[2].split(',')]
     if len(teile) > 3: regeln[name]['metall'] = float(teile[3])
     if len(teile) > 4: regeln[name]['rau'] = float(teile[4])
@@ -58,7 +61,8 @@ _tcache = {}
 def textur(pfad):
     if pfad in _tcache: return _tcache[pfad]
     bv = anhaengen(open(pfad, 'rb').read())
-    j['images'].append({'bufferView': bv, 'mimeType': 'image/jpeg', 'name': pfad.split('/')[-1]})
+    mime = 'image/png' if pfad.lower().endswith('.png') else 'image/jpeg'
+    j['images'].append({'bufferView': bv, 'mimeType': mime, 'name': pfad.split('/')[-1]})
     j['textures'].append({'sampler': SAMPLER, 'source': len(j['images']) - 1})
     _tcache[pfad] = len(j['textures']) - 1
     return _tcache[pfad]
@@ -71,6 +75,12 @@ for mi, m in enumerate(j['materials']):
     if 'rau' in r: m['pbrMetallicRoughness']['roughnessFactor'] = r['rau']
     p = r['praefix']
     pbr = m.setdefault('pbrMetallicRoughness', {})
+    if r.get('aufkleber'):
+        pbr['baseColorTexture'] = {'index': textur(p)}
+        pbr['metallicFactor'] = 0.0; pbr['roughnessFactor'] = 0.9
+        m['alphaMode'] = 'BLEND'
+        r.setdefault('indizes', []).append(mi)
+        continue
     pbr['baseColorTexture'] = {'index': textur(p + '_diff_1k.jpg')}
     import os
     if os.path.exists(p + '_nor_gl_1k.jpg'): m['normalTexture'] = {'index': textur(p + '_nor_gl_1k.jpg')}
@@ -90,6 +100,9 @@ for mesh in j['meshes']:
         idx = [i[0] for i in lesen(prim['indices'])] if 'indices' in prim else list(range(len(pos)))
         s = r['mass']
         P, N, U = [], [], []
+        if r.get('aufkleber'):
+            mn = [min(v[k] for v in pos) for k in range(3)]; mx = [max(v[k] for v in pos) for k in range(3)]
+            gr = [mx[k] - mn[k] or 1 for k in range(3)]
         for t in range(0, len(idx), 3):
             a, b, c = (pos[idx[t + k]] for k in range(3))
             e1 = [b[k] - a[k] for k in range(3)]; e2 = [c[k] - a[k] for k in range(3)]
@@ -99,7 +112,10 @@ for mesh in j['meshes']:
                 v = pos[idx[t + k]]
                 x, y, z = v
                 # Maserung läuft entlang der Bretter (X), an den Seiten entlang Z
-                if ax == 0: uv = (y * s, z * s)
+                if r.get('aufkleber'):
+                    # Fläche schaut nach vorne (+Z): u nach rechts (X), v nach unten (Y)
+                    uv = ((x - mn[0]) / gr[0], 1 - (y - mn[1]) / gr[1])
+                elif ax == 0: uv = (y * s, z * s)
                 elif ax == 1: uv = (z * s, x * s)
                 else: uv = (y * s, x * s)
                 P.append(v); U.append(uv)
