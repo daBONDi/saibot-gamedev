@@ -4108,6 +4108,7 @@ function mpEreignisAusfuehren(ev) {
     meldung(e === spieler ? `⚡ ${u.emoji} ${u.name}!` : `${e.name}: ${u.emoji} ${u.name}!`);
     if (e === spieler || Math.hypot(e.x - spieler.x, e.y - spieler.y) < 600) ton('ulti');
   } else if (ev.k === 'ruf' && e && typeof ev.r === 'string') { rufZeigen(e, ev.r);
+  } else if (ev.k === 'hai' && Array.isArray(ev.a)) { hammerRingZeigen(ev.a[0], ev.a[1], ev.a[2], ev.team ? 1 : 0);
   } else if (ev.k === 'pyr' && Array.isArray(ev.a)) {
     pyramideZeigen(ev.a[0], ev.a[1], ev.a[2], ev.a[3], ev.a[4], ev.team ? 1 : 0);
   } else if (ev.k === 'mark' && e) { markiertMeldung(e);
@@ -4252,6 +4253,8 @@ function geraetAnim(g) {
     g.mesh.scale.y = Math.min(1, g.t * 6);
   } else if (g.art === 'marker' || g.art === 'springturm') {
     geraetMarkerTurmAnim(g);
+  } else if (g.art === 'koeder') { koederAnim(g);
+  } else if (g.art === 'stuetzpunkt') { stuetzpunktAnim(g);
   } else if (g.art === 'schirm') {
     g.mesh.position.set(g.x, bodenHoehe(g.x, g.y), g.y);
     g.mesh.scale.setScalar(Math.min(1, 0.3 + g.t * 4) * (g.t > SCHIRM_FAHRT + 1.1 ? Math.max(0.05, 1 - (g.t - SCHIRM_FAHRT - 1.1) / 0.4) : 1));
@@ -6099,6 +6102,258 @@ function pyramideZeigen(x, y, h, winkel, R, team) {
   if (spieler && Math.hypot(x - spieler.x, y - spieler.y) < 800) { ton('platsch'); ton('ausbruch'); }
 }
 
+// ================== 🎭 FALSCHSPRUNG-BOMBEN, 🦈 HAMMERHAI-HAMMER, 🏰 KLECKS-STÜTZPUNKT ==================
+const KOEDER_ZEIT = 2.6, KOEDER_ANZAHL = 4;               // so lange steht ein Köder, bevor er platzt
+const HAMMER_ZEIT = 7, HAMMER_AUFPRALL = 0.36, HAMMER_ENDE = 0.85, HAMMER_CD = 0.8;
+const STUETZ_R = 85, STUETZ_HP = 650, STUETZ_ZEIT = 14, STUETZ_REICHWEITE = 360;
+const STUETZ_SCHUSS = { bremse: 0.6, klecks: 13, spur: 0, schaden: 14 };
+
+// ---------- 🎭 Falschsprung-Bomben ----------
+// Fliegt wie ein echter Supersprung: Farbklecks mit Augen + Landering am Boden
+function baueKoederFlug(team) {
+  const g = new THREE.Group(), blob = baueFlugKlecks(team); blob.visible = true; blob.rotation.order = 'YZX'; g.add(blob);
+  const rg = new THREE.RingGeometry(16, 22, 28); rg.rotateX(-Math.PI / 2);
+  const ring = new THREE.Mesh(rg, new THREE.MeshBasicMaterial({ color: TEAMS[team].hell, transparent: true, opacity: 0.9, depthWrite: false })); ring.visible = false; g.add(ring);
+  g.userData = { blob, ring, koeder: true };
+  return g;
+}
+function koederFlugZeigen(b, dt) {
+  const g = b.mesh, ud = g.userData, alt = g.position.clone();
+  g.position.set(b.x, b.h, b.y);
+  const dx = b.x - alt.x, dz = b.y - alt.z, dh = b.h - alt.y, l = Math.hypot(dx, dz);
+  if (dt > 0 && l + Math.abs(dh) > 0.05) { ud.blob.rotation.y = -Math.atan2(dz, dx); ud.blob.rotation.z = Math.atan2(dh, l); }
+  if (typeof b.zx === 'number') {   // Landering: "da landet gleich jemand!"
+    ud.ring.visible = true;
+    ud.ring.position.set(b.zx - b.x, bodenHoehe(b.zx, b.zy) + 1.5 - b.h, b.zy - b.y);
+    ud.ring.scale.setScalar(1 + Math.sin(zeit * 10) * 0.08);
+  }
+}
+function koederWerfen(e, mx, my) {
+  const ziele = [[mx, my]];
+  const a0 = Math.random() * Math.PI * 2;
+  for (let i = 1; i < KOEDER_ANZAHL; i++) { const a = a0 + i * Math.PI * 2 / (KOEDER_ANZAHL - 1); ziele.push([mx + Math.cos(a) * 110, my + Math.sin(a) * 110]); }
+  ziele.forEach(([x, y], i) => {
+    x = Math.max(25, Math.min(W - 25, x)); y = Math.max(25, Math.min(H - 25, y));
+    if (istWand(x, y) || inLava(x, y)) { x = (x + e.x) / 2; y = (y + e.y) / 2; }
+    if (istWand(x, y) || inLava(x, y)) return;
+    const f = freieStelle(x, y, 12, bodenHoehe(x, y));
+    const d = Math.hypot(f.x - e.x, f.y - e.y);
+    bombeWerfen(e, f.x, f.y, { ulti: true, art: 'koeder', max: 1500, dauer: 0.9 + d / 1400 + i * 0.15, hoehe: 260 + d * 0.15, r: 0, schaden: 0 });
+  });
+  spritzer(e.x, e.y, hAbs(e) + 10, e.team, 20, 220);
+  if (e.spieler || (spieler && Math.hypot(e.x - spieler.x, e.y - spieler.y) < 600)) ton('sprung');
+}
+function koederLanden(b) {
+  geraetSetzen('koeder', b.zx, b.zy, b.team, b.wer, Math.random() * 6.28, baueKoeder(b.team));
+  spritzer(b.zx, b.zy, bodenHoehe(b.zx, b.zy) + 4, b.team, 12, 180);
+  if (spieler && Math.hypot(b.zx - spieler.x, b.zy - spieler.y) < 500) ton('plopp');
+}
+// Der gelandete Köder: ein wackeliger Farbklecks mit großen Augen und einer Zündschnur
+function baueKoeder(team) {
+  const g = new THREE.Group(), koerper = new THREE.Group(); g.add(koerper);
+  const m = mat(TEAMS[team].col, { roughness: 0.1, metalness: 0.1, emissive: TEAMS[team].col, emissiveIntensity: 0.2 });
+  koerper.add(kugel(m, 10, 0, 9, 0, 1, 0.9, 1));
+  koerper.add(kugel(m, 4, 7, 2, 5), kugel(m, 3.5, -6, 2, -6), kugel(m, 3, -2, 2, 8));   // Füßchen-Kleckse
+  koerper.add(kugel(mat('#ffffff', { transparent: true, opacity: 0.6, roughness: 0 }), 2.6, -3, 14, -4, 1.3, 0.7, 1));
+  const weiss = mat('#ffffff', { roughness: 0.25 }), schwarz = mat('#111111');
+  for (const s of [-1, 1]) koerper.add(kugel(weiss, 3.2, 8, 12, s * 3.8), kugel(schwarz, 1.6, 10.6, 12.4, s * 3.8));
+  koerper.add(zylinder(MAT_SCHWARZ, 0.5, 0.5, 6, 0, 20, 0));                           // Zündschnur
+  const funkeMat = mat('#ffd166', { emissive: '#ffb703', emissiveIntensity: 2 });
+  const funke = kugel(funkeMat, 1.8, 0, 23.5, 0); koerper.add(funke);
+  const rg = new THREE.RingGeometry(16, 22, 28); rg.rotateX(-Math.PI / 2);
+  const ring = new THREE.Mesh(rg, new THREE.MeshBasicMaterial({ color: TEAMS[team].hell, transparent: true, opacity: 0.8, depthWrite: false })); ring.position.y = 1.2; g.add(ring);
+  const wg = new THREE.RingGeometry(98, 105, 48); wg.rotateX(-Math.PI / 2);
+  const warn = new THREE.Mesh(wg, new THREE.MeshBasicMaterial({ color: '#ff3b3b', transparent: true, opacity: 0, depthWrite: false })); warn.position.y = 1; g.add(warn);
+  g.userData = { koerper, m, funke, funkeMat, ring, warn };
+  return g;
+}
+function koederAnim(g) {
+  const ud = g.mesh.userData, k = Math.min(1, g.t / KOEDER_ZEIT);
+  const land = Math.max(0, 1 - g.t * 5);                                     // plumps!
+  const tempo = 6 + k * 30;
+  ud.koerper.scale.set(1 + land * 0.4 + Math.sin(g.t * tempo) * 0.05 * (1 + k), 1 - land * 0.4 + k * 0.25 + Math.sin(g.t * tempo + 1.5) * 0.06, 1 + land * 0.4);
+  ud.koerper.rotation.y = Math.sin(g.t * 3) * 0.6;
+  ud.m.emissiveIntensity = 0.2 + (Math.sin(g.t * tempo) > 0 ? k * 1.4 : 0);
+  ud.funke.scale.setScalar(0.7 + Math.random() * 0.8); ud.funkeMat.emissiveIntensity = 1.5 + Math.random() * 1.5;
+  ud.ring.material.opacity = 0.8 * (1 - k);
+  ud.warn.material.opacity = k > 0.55 ? (Math.sin(g.t * tempo) > 0 ? 0.6 : 0.15) : 0;
+}
+function koederTreffer(x, y, h, team) {
+  for (const g of geraete) if (g.art === 'koeder' && g.team !== team && h - bodenHoehe(g.x, g.y) < 28 && Math.hypot(x - g.x, y - g.y) < 14) return g;
+  return null;
+}
+
+// ---------- 🦈 Hammerhai-Hammer ----------
+// Stiel nach oben (+y), der Kopf ist ein Hammerhai: Körper zeigt nach vorne (+x), vorne der breite Hammerkopf = Schlagfläche
+function baueHammerhai(team) {
+  const g = new THREE.Group(), hai = new THREE.Group(); hai.position.y = 44; g.add(hai);
+  const holz = mat('#8a5a2b', { roughness: 0.8 }), grau = mat('#7d8fa8', { roughness: 0.45, metalness: 0.1 }), bauch = mat('#e9eef5', { roughness: 0.5 });
+  g.add(zylinder(holz, 1.6, 1.9, 46, 0, 21, 0));                                      // Stiel
+  g.add(zylinder(MAT_GUMMI, 2.2, 2.2, 10, 0, 4, 0), ringY(MAT_GOLD, 2.3, 0.6, 0, 9.5, 0), zylinder(MAT_METALL, 2.4, 2.4, 5, 0, 40, 0));   // Griff, Ring, Beschlag
+  // Hai-Körper (liegt waagrecht)
+  const rumpf = kugel(grau, 9, 0, 0, 0, 1.9, 0.85, 0.8); hai.add(rumpf);
+  hai.add(kugel(bauch, 8, 1, -2.6, 0, 1.75, 0.55, 0.72));
+  // Breiter Hammerkopf vorne
+  const kopf = new THREE.Group(); kopf.position.x = 17; hai.add(kopf);
+  kopf.add(kugel(grau, 6, 0, 0, 0, 0.75, 0.55, 3.0), kugel(bauch, 5.5, 0.4, -1.5, 0, 0.7, 0.4, 2.9));
+  const weiss = mat('#ffffff', { roughness: 0.2 }), schwarz = mat('#111111');
+  for (const s of [-1, 1]) kopf.add(kugel(weiss, 2.2, 1.5, 0.8, s * 16.5), kugel(schwarz, 1.2, 2.6, 1.1, s * 16.8));   // Augen ganz außen
+  const kiefer = new THREE.Group(); kiefer.position.set(-1, -3, 0); kopf.add(kiefer);
+  kiefer.add(kugel(mat('#7a1f2b'), 3.2, 0, 0, 0, 0.6, 0.4, 2.2));
+  for (let i = -3; i <= 3; i++) { const z = new THREE.Mesh(new THREE.ConeGeometry(0.6, 1.6, 4), weiss); z.position.set(1.4, 0.6, i * 1.4); z.rotation.z = Math.PI; kiefer.add(z); }   // Zähnchen
+  // Flossen
+  const flosse = (w, h, d, x, y, z, rx, rz) => { const f = new THREE.Mesh(new THREE.ConeGeometry(w, h, 4), grau); f.scale.z = d; f.position.set(x, y, z); f.rotation.set(rx, 0, rz); return f; };
+  hai.add(flosse(4, 11, 0.3, 1, 10, 0, 0, -0.35));                                    // Rückenflosse
+  hai.add(flosse(2.6, 9, 0.3, 4, -5, 7, -1.9, -0.3), flosse(2.6, 9, 0.3, 4, -5, -7, 1.9, -0.3));   // Brustflossen
+  const schwanz = new THREE.Group(); schwanz.position.x = -16; hai.add(schwanz);
+  schwanz.add(kugel(grau, 4, -2, 0, 0, 1.6, 0.8, 0.7));
+  schwanz.add(flosse(3, 12, 0.3, -9, 5, 0, 0, 0.7), flosse(2.4, 8, 0.3, -8, -3.5, 0, 0, 2.3));
+  // Farbe in Teamfarbe: Streifen und Kleckse
+  const tm = teamMat[team];
+  hai.add(ringX(tm, 7.4, 1.0, -6, 0, 0), ringX(tm, 7.8, 1.0, 5, 0, 0));
+  for (const [x, y, z, r] of [[9, 4, 4, 1.6], [-3, 5, -5, 1.3], [12, -3, -6, 1.1], [-10, 2, 4, 1.2]]) hai.add(kugel(tm, r, x, y, z));
+  g.userData = { hai, kiefer, schwanz };
+  return g;
+}
+// Wie weit ist der Hammer gerade ausgeholt? (+ = nach hinten, − = nach vorne/unten)
+function hammerWinkel(e) {
+  const t = e.hammerSchlag;
+  const ruhe = 0.35 + Math.sin(zeit * 3 + (e.nr || 0)) * 0.04;
+  if (!(t >= 0)) return ruhe;
+  const glatt = k => k * k * (3 - 2 * k);
+  if (t < 0.24) return ruhe + (1.25 - ruhe) * glatt(t / 0.24);                 // ausholen
+  if (t < HAMMER_AUFPRALL) return 1.25 - 2.95 * Math.pow((t - 0.24) / (HAMMER_AUFPRALL - 0.24), 1.6);   // ZACK!
+  if (t < 0.55) return -1.7 + Math.sin((t - HAMMER_AUFPRALL) * 40) * 0.04 * (0.55 - t) * 5;   // liegt am Boden, zittert
+  return -1.7 + (ruhe + 1.7) * glatt(Math.min(1, (t - 0.55) / (HAMMER_ENDE - 0.55)));   // wieder hoch
+}
+function hammerAnimieren(m, e) {
+  const ud = m.userData;
+  ud.schwanz.rotation.y = Math.sin(zeit * 9 + (e.nr || 0)) * 0.35;
+  ud.kiefer.rotation.z = e.hammerSchlag >= 0.2 && e.hammerSchlag < 0.6 ? -0.5 : -0.08 - Math.max(0, Math.sin(zeit * 2.5)) * 0.15;   // beißt beim Zuschlagen
+}
+function hammerUpdate(e, dt) {
+  e.hammerT -= dt; e.hammerCd = (e.hammerCd || 0) - dt;
+  if (e.hammerSchlag >= 0) {
+    const vorher = e.hammerSchlag; e.hammerSchlag += dt;
+    if (vorher < HAMMER_AUFPRALL && e.hammerSchlag >= HAMMER_AUFPRALL) hammerAufprall(e);
+    if (e.hammerSchlag >= HAMMER_ENDE) e.hammerSchlag = -1;
+  } else if (e.schiesst && e.hammerCd <= 0 && e.hammerT > 0.1) {
+    e.hammerSchlag = 0; e.hammerCd = HAMMER_CD;
+    if (e.spieler || (spieler && Math.hypot(e.x - spieler.x, e.y - spieler.y) < 500)) ton('wusch');
+  }
+  if (e.hammerT <= 0) e.hammerT = e.hammerSchlag >= 0 ? 0.05 : 0;   // laufenden Schlag noch fertig machen
+}
+function hammerAufprall(e) {
+  const c = Math.cos(e.winkel), s = Math.sin(e.winkel);
+  let d = 52;
+  while (d > 10 && (istWand(e.x + c * d, e.y + s * d) || !sicht(e.x, e.y, e.x + c * d, e.y + s * d))) d -= 8;
+  const x = Math.max(10, Math.min(W - 10, e.x + c * d)), y = Math.max(10, Math.min(H - 10, e.y + s * d)), h = bodenHoehe(x, y);
+  explodieren(x, y, 105, 105, e.team, e, false);
+  for (let k = 90; k <= 210; k += 40) { const px = e.x + c * k, py = e.y + s * k; if (px > 0 && py > 0 && px < W && py < H && !istWand(px, py)) klecks(px, py, 42 - k * 0.12, e.team, e, false); }   // Farbwelle nach vorne
+  for (const f of kleckse) {   // Bots fliegen weg
+    if (f.team === e.team || f.tot || f.mensch || f.spieler || f.fisch === 'riese') continue;
+    const fd = Math.hypot(f.x - x, f.y - y); if (fd > 140) continue;
+    const nx = (f.x - x) / (fd || 1), ny = (f.y - y) / (fd || 1); f.vx += nx * 320; f.vy += ny * 320; if (f.z <= 0) { f.vz = 220; f.z = 0.01; }
+  }
+  hammerRingZeigen(x, y, h, e.team);
+  mpEreignis({ k: 'hai', a: [r0(x), r0(y), r0(h)], team: e.team });
+  if (e.spieler) wackeln = Math.max(wackeln, 0.35);
+}
+function hammerRingZeigen(x, y, h, team) {   // Schockwelle am Boden
+  const rg = new THREE.RingGeometry(70, 118, 40); rg.rotateX(-Math.PI / 2);
+  const ring = new THREE.Mesh(rg, new THREE.MeshBasicMaterial({ color: TEAMS[team].hell, transparent: true, depthWrite: false, side: THREE.DoubleSide }));
+  ring.position.set(x, h + 2, y); scene.add(ring); strahlen.push({ mesh: ring, t: 0.25 });
+  spritzer(x, y, h + 4, team, 30, 380);
+  if (spieler) {
+    const d = Math.hypot(x - spieler.x, y - spieler.y);
+    if (d < 600) { ton('ramm', 1 - d / 700); ton('platsch', 1 - d / 700); wackeln = Math.max(wackeln, 0.25 * (1 - d / 600)); }
+  }
+}
+
+// ---------- 🏰 Klecks-Stützpunkt ----------
+function baueStuetzpunkt(team) {
+  const g = new THREE.Group(), tm = teamMat[team], hell = TEAMS[team].hell;
+  const dunkel = mat('#2b2f4a', { roughness: 0.5, metalness: 0.4 });
+  // Bodenplatte mit Warnstreifen
+  g.add(zylinder(dunkel, 24, 26, 5, 0, 2.5, 0), ringY(tm, 24.5, 1.2, 0, 5, 0));
+  for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4, k = klotz(i % 2 ? MAT_SCHWARZ : mat('#ffd166'), 6, 0.6, 3, Math.cos(a) * 21, 5.2, Math.sin(a) * 21); k.rotation.y = -a; g.add(k); }
+  // 4 Stützen mit Lichtern
+  const lichtMat = mat('#ffffff', { emissive: hell, emissiveIntensity: 1.5 });
+  for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2 + Math.PI / 4; g.add(klotz(MAT_METALL, 3, 10, 3, Math.cos(a) * 17, 10, Math.sin(a) * 17), kugel(lichtMat, 1.5, Math.cos(a) * 17, 16, Math.sin(a) * 17)); }
+  // Geschützturm (dreht sich, zeigt nach +x)
+  const turm = new THREE.Group(); turm.position.y = 8; g.add(turm);
+  turm.add(zylinder(MAT_GRAU, 10, 12, 8, 0, 4, 0), kugel(tm, 9, 0, 12, 0, 1.1, 0.75, 1.1));
+  turm.add(klotz(dunkel, 10, 6, 14, 4, 14, 0));
+  const laeufe = new THREE.Group(); laeufe.position.set(8, 15, 0); turm.add(laeufe);
+  for (const z of [-3, 3]) laeufe.add(zylinderX(MAT_METALL, 1.6, 1.8, 20, 10, 0, z), zylinderX(tm, 2.2, 2.2, 3, 20, 0, z));
+  turm.add(kugel(mat('#ff3b3b', { emissive: '#ff3b3b', emissiveIntensity: 1 }), 1.3, -3, 20, 0), zylinder(MAT_METALL, 0.3, 0.3, 10, -6, 22, 2));   // Sensor + Antenne
+  // Fähnchen
+  g.add(zylinder(MAT_METALL, 0.5, 0.5, 34, -19, 17, -14), klotz(tm, 10, 6, 0.4, -14, 31, -14));
+  // Kuppel-Schild
+  const kg = new THREE.SphereGeometry(STUETZ_R, 32, 16, 0, Math.PI * 2, 0, Math.PI / 2);
+  const kuppelMat = new THREE.MeshStandardMaterial({ color: hell, transparent: true, opacity: 0.2, emissive: TEAMS[team].col, emissiveIntensity: 0.3, roughness: 0.1, side: THREE.DoubleSide, depthWrite: false });
+  const kuppel = new THREE.Mesh(kg, kuppelMat); g.add(kuppel);
+  const gitter = new THREE.Mesh(new THREE.IcosahedronGeometry(STUETZ_R + 0.5, 2), new THREE.MeshBasicMaterial({ color: hell, wireframe: true, transparent: true, opacity: 0.25, depthWrite: false }));
+  const gitterHalter = new THREE.Group(); gitterHalter.add(gitter); g.add(gitterHalter);
+  const rg = new THREE.RingGeometry(STUETZ_R - 4, STUETZ_R, 48); rg.rotateX(-Math.PI / 2);
+  const ring = new THREE.Mesh(rg, new THREE.MeshBasicMaterial({ color: hell, transparent: true, opacity: 0.7, depthWrite: false })); ring.position.y = 1.2; g.add(ring);
+  g.userData = { turm, laeufe, kuppel, kuppelMat, gitter, gitterHalter, ring, lichtMat };
+  return g;
+}
+function stuetzpunktAnim(g) {
+  const ud = g.mesh.userData;
+  const auf = Math.min(1, g.t / 0.5), endet = g.t > STUETZ_ZEIT - 2;
+  const k = auf < 1 ? auf * auf * (3 - 2 * auf) : 1;
+  ud.kuppel.scale.setScalar(Math.max(0.01, k)); ud.gitterHalter.scale.setScalar(Math.max(0.01, k));
+  ud.gitter.rotation.y = g.t * 0.2;
+  const blink = endet && Math.sin(g.t * 25) > 0 ? 0.3 : 1;
+  ud.kuppelMat.opacity = (0.16 + (g.treffer > 0 ? 0.25 : 0) + Math.sin(g.t * 3) * 0.03) * blink;
+  ud.kuppelMat.emissiveIntensity = g.treffer > 0 ? 1.2 : 0.3;
+  ud.gitter.material.opacity = 0.22 * blink;
+  ud.turm.rotation.y = -g.winkel - g.mesh.rotation.y;
+  ud.laeufe.rotation.x += 0.2;
+  ud.lichtMat.emissiveIntensity = Math.sin(g.t * 6) > 0 ? 2 : 0.5;
+}
+// Trifft ein gegnerischer Tropfen die Kuppel-Hülle?
+function kuppelTreffer(x, y, h, team) {
+  for (const g of geraete) {
+    if (g.art !== 'stuetzpunkt' || g.team === team || g.hp <= 0 || g.t < 0.3) continue;
+    const dz = h - bodenHoehe(g.x, g.y); if (dz < -4) continue;
+    const d = Math.hypot(x - g.x, y - g.y, dz);
+    if (d < STUETZ_R + 2 && d > STUETZ_R - 16) return g;
+  }
+  return null;
+}
+// Steht e geschützt in einer Kuppel vom eigenen Team?
+function schutzKuppel(e) {
+  for (const g of geraete) if (g.art === 'stuetzpunkt' && g.team === e.team && !(g.hp <= 0) && Math.hypot(e.x - g.x, e.y - g.y) < STUETZ_R - 4 && hAbs(e) - bodenHoehe(g.x, g.y) < STUETZ_R * 0.7) return g;
+  return null;
+}
+function stuetzpunktUpdate(g, dt) {
+  const h0 = bodenHoehe(g.x, g.y) + 23;
+  let ziel = null, zd = STUETZ_REICHWEITE;
+  for (const f of kleckse) {
+    if (f.team === g.team || f.tot || f.inBox) continue;
+    const d = Math.hypot(f.x - g.x, f.y - g.y);
+    if (d > zd || ((tauchtVersteckt(f) || imGebuesch(f)) && !(f.markiertBis > zeit) && d > 90) || !sicht(g.x, g.y, f.x, f.y)) continue;
+    zd = d; ziel = f;
+  }
+  g.schussT = (g.schussT || 0) - dt;
+  if (ziel) {
+    const a = Math.atan2(ziel.y - g.y, ziel.x - g.x);
+    g.winkel = drehe(g.winkel, a, dt * 5);
+    if (Math.abs(winkelDiff(g.winkel, a)) < 0.3 && g.schussT <= 0 && g.t > 0.6) {
+      g.schussT = 0.11;
+      const pitch = Math.atan2(hAbs(ziel) + 16 - h0, zd) + zd * 0.00055;
+      tropfen(g.x + Math.cos(g.winkel) * 26, g.y + Math.sin(g.winkel) * 26, h0, g.winkel + (Math.random() - 0.5) * 0.07, pitch, 640, STUETZ_SCHUSS, g.team, g.wer);
+      if (spieler && Math.hypot(g.x - spieler.x, g.y - spieler.y) < 400) ton('schuss', 0.35);
+    }
+  } else {
+    g.winkel += dt * 0.9;   // schaut sich um und malt die Gegend an
+    if (g.schussT <= 0 && g.t > 0.6) { g.schussT = 0.3; tropfen(g.x + Math.cos(g.winkel) * 26, g.y + Math.sin(g.winkel) * 26, h0, g.winkel, 0.25, 240 + Math.random() * 160, STUETZ_SCHUSS, g.team, g.wer); }
+  }
+}
+
 // ================== ULTIS ==================
 function ultiStarten(e, zx, zy) {
   if (e.ulti < 1 || e.tot) return;
@@ -6755,6 +7010,21 @@ function update(dt) {
         f.markiertBis = zeit + 4;
       }
       if (g.t > MARKER_ZEIT) weg = true;
+    } else if (g.art === 'koeder') {   // 🎭 Köder: wackelt immer schneller – dann PLATSCH
+      koederAnim(g);
+      if (g.t >= KOEDER_ZEIT) {
+        explodieren(g.x, g.y, 100, 95, g.team, g.wer, false);
+        spritzer(g.x, g.y, bodenHoehe(g.x, g.y) + 10, g.team, 30, 340);
+        weg = true;
+      }
+    } else if (g.art === 'stuetzpunkt') {   // 🏰 Kuppel + Geschütz
+      stuetzpunktUpdate(g, dt);
+      stuetzpunktAnim(g);
+      if (g.hp <= 0 || g.t > STUETZ_ZEIT) {
+        weg = true; spritzer(g.x, g.y, bodenHoehe(g.x, g.y) + 30, g.hp <= 0 ? 1 - g.team : g.team, 35, 300);
+        if (g.hp <= 0 && g.wer && g.wer.spieler) meldung('💥 Dein Stützpunkt wurde zerstört!');
+        if (Math.hypot(spieler.x - g.x, spieler.y - g.y) < 600) ton('platsch');
+      }
     } else if (g.art === 'springturm') {   // 🗼 bleibt stehen, bis er kaputt ist
       geraetMarkerTurmAnim(g);
       if (g.hp <= 0) {
