@@ -37,6 +37,11 @@
     @keyframes schweben { 50% { transform: translateY(-8px); } }
     @keyframes blinzeln { 0%, 92%, 100% { transform: scaleY(1); } 96% { transform: scaleY(0.1); } }
     @keyframes blinken { to { fill: #ffd166; } }
+    .werkzeuge { position: fixed; top: 1rem; right: 1rem; text-align: right; z-index: 5; }
+    .werkzeuge button { font: inherit; font-weight: bold; background: #2c2550; color: #fff; border: 2px solid #6fe3ff; border-radius: 0.8rem; padding: 0.5rem 0.9rem; cursor: pointer; }
+    .werkzeuge button:hover { background: #3b3270; }
+    .werkzeuge ul { margin: 0.5rem 0 0; gap: 0.5rem; }
+    .werkzeuge li a { font-size: 1rem; padding: 0.6rem 1rem; background: #6fe3ff; text-align: left; }
   </style>
 </head>
 <body>
@@ -98,5 +103,21 @@
       <li><a href="spiele/turbotor/">⚽ Turbo-Tor 🚗💨🌐</a></li>
     </ul>
   </main>
+  <!-- 🛠️ Werkzeuge: nur sichtbar, wenn die Seite lokal läuft (localhost) -->
+  <div class="werkzeuge" id="werkzeuge" hidden>
+    <button id="werkzeugKnopf">🛠️ Tools</button>
+    <ul id="werkzeugListe" hidden>
+      <li><a href="tools/audio-editor/">🎧 Audio-Editor</a></li>
+      <li><a href="tools/3d-vorschau/">🧊 3D-Vorschau</a></li>
+    </ul>
+  </div>
+  <script>
+    if (['localhost', '127.0.0.1'].includes(location.hostname)) {
+      document.getElementById('werkzeuge').hidden = false;
+      document.getElementById('werkzeugKnopf').onclick = () => {
+        const l = document.getElementById('werkzeugListe'); l.hidden = !l.hidden;
+      };
+    }
+  </script>
 </body>
 </html>

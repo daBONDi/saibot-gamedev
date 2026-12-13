@@ -1,0 +1,492 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>🧊 3D-Vorschau</title>
+<style>
+  :root { --bg:#16181d; --karte:#22252d; --rand:#323642; --text:#e8e8ec; --grau:#9a9fb0; --akzent:#5bc8ff; --gut:#3ccf6e; --schlecht:#ff5a5a; }
+  * { box-sizing:border-box; }
+  html, body { height:100%; }
+  body { margin:0; font-family:system-ui, sans-serif; background:var(--bg); color:var(--text); display:flex; flex-direction:column; }
+  header { background:#1c1f26; border-bottom:1px solid var(--rand); padding:10px 16px; display:flex; flex-wrap:wrap; gap:10px; align-items:center; }
+  h1 { font-size:20px; margin:0 10px 0 0; }
+  select, input[type=search], button { font:inherit; background:var(--karte); color:var(--text); border:1px solid var(--rand); border-radius:8px; padding:6px 10px; }
+  button { cursor:pointer; }
+  button:hover { border-color:var(--akzent); }
+  button.an { background:var(--akzent); color:#111; border-color:var(--akzent); }
+  label { color:var(--grau); font-size:14px; display:flex; gap:6px; align-items:center; }
+  .haupt { flex:1; display:flex; min-height:0; }
+  #liste { width:380px; overflow-y:auto; padding:10px 12px 40px; border-right:1px solid var(--rand); }
+  .hinweis { color:var(--grau); font-size:13px; }
+  .gruppe { background:var(--karte); border:1px solid var(--rand); border-radius:12px; margin:10px 0; padding:8px 10px; }
+  .gruppe h2 { margin:0 0 6px; font-size:16px; display:flex; justify-content:space-between; align-items:center; }
+  .gruppe h2 button { font-size:12px; padding:2px 8px; }
+  .modell { display:grid; grid-template-columns:64px 1fr auto; gap:8px; align-items:center; padding:5px; border-radius:8px; border:2px solid transparent; cursor:pointer; }
+  .modell:hover { background:#2a2e38; }
+  .modell.aktiv { border-color:var(--akzent); background:#2a2e38; }
+  .modell.fav .name { color:var(--gut); }
+  .modell.weg { opacity:.4; }
+  .bild { width:64px; height:64px; border-radius:8px; background:#eef0f4; object-fit:contain; display:flex; align-items:center; justify-content:center; font-size:28px; }
+  .name { font-weight:600; font-size:14px; word-break:break-all; }
+  .name small { display:block; color:var(--grau); font-weight:400; }
+  .knoepfe { display:flex; gap:3px; }
+  .knoepfe button { padding:3px 7px; }
+  .leer { text-align:center; color:var(--grau); padding:30px 10px; }
+  #buehne { flex:1; position:relative; min-width:0; }
+  #buehne canvas { display:block; width:100%; height:100%; }
+  #infoBox { position:absolute; left:12px; top:12px; background:rgba(20,22,27,.8); border-radius:10px; padding:8px 12px; font-size:14px; line-height:1.5; pointer-events:none; }
+  #infoBox b { font-size:16px; }
+  #werkzeug { position:absolute; left:12px; bottom:12px; right:12px; display:flex; flex-wrap:wrap; gap:6px; }
+  #werkzeug button, #werkzeug select { background:rgba(34,37,45,.9); }
+  #ablegen { position:absolute; inset:0; display:none; align-items:center; justify-content:center; background:rgba(91,200,255,.2); border:4px dashed var(--akzent); font-size:26px; }
+  #ablegen.zeigen { display:flex; }
+  #nebenLabels { position:absolute; inset:0; pointer-events:none; }
+  #nebenLabels div { position:absolute; transform:translate(-50%,0); background:rgba(20,22,27,.8); padding:2px 8px; border-radius:6px; font-size:13px; white-space:nowrap; }
+  kbd { background:#333; border-radius:4px; padding:1px 5px; font-size:12px; }
+</style>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+} }
+</script>
+</head>
+<body>
+<header>
+  <h1>🧊 3D-Vorschau</h1>
+  <label>Spiel <select id="spielWahl"></select></label>
+  <input type="search" id="suche" placeholder="🔍 Suchen …">
+  <button id="nurFav">⭐ Nur Favoriten</button>
+  <button id="wegAus">🙈 Schlechte ausblenden</button>
+  <button id="kopieren">📋 Favoriten kopieren</button>
+  <button id="neuLaden" title="Neu laden">🔄</button>
+</header>
+<div class="haupt">
+  <div id="liste"></div>
+  <div id="buehne">
+    <div id="nebenLabels"></div>
+    <div id="infoBox">Wähle links ein Modell aus 👈</div>
+    <div id="werkzeug">
+      <button id="drehen" class="an" title="R">🔄 Drehen</button>
+      <button id="gitter" class="an" title="G">▦ Boden</button>
+      <button id="mensch" title="M">🧍 Größenvergleich</button>
+      <button id="draht" title="W">🕸️ Drahtgitter</button>
+      <select id="hinter" title="Hintergrund">
+        <option value="hell">☁️ Hell</option><option value="dunkel">🌙 Dunkel</option><option value="himmel">🌤️ Himmel</option><option value="gras">🌱 Wiese</option>
+      </select>
+      <select id="licht" title="Licht">
+        <option value="studio">💡 Studio</option><option value="sonne">☀️ Sonne</option><option value="abend">🌇 Abend</option><option value="nacht">🌙 Nacht</option>
+      </select>
+      <button id="ansichtVorne" title="1">⬜ Vorne</button>
+      <button id="ansichtSeite" title="2">◧ Seite</button>
+      <button id="ansichtOben" title="3">⬇️ Oben</button>
+      <button id="ansichtSchraeg" title="4">🔷 Schräg</button>
+      <button id="foto" title="P">📸 Foto</button>
+    </div>
+    <div id="ablegen">📂 .glb-Datei hier loslassen</div>
+  </div>
+</div>
+
+<script type="module">
+// Läuft nur über den lokalen Server (localhost:8080), denn er zeigt die Ordnerinhalte an.
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+
+const WURZEL = '../../spiele/';
+const BEISPIELE = 'beispiele/';
+const $ = id => document.getElementById(id);
+
+let modelle = [];   // {datei, stamm, url, bildUrl, gruppe, variante, schluessel, el, groesse}
+let aktiv = -1, nurFav = false, wegAus = false;
+const marken = JSON.parse(localStorage.getItem('dreiDVorschauMarken') || '{}');
+const merken = () => localStorage.setItem('dreiDVorschauMarken', JSON.stringify(marken));
+
+// ---------- Ordner lesen ----------
+async function ordnerLesen(pfad) {
+  try {
+    const r = await fetch(pfad);
+    if (!r.ok) return [];
+    const html = await r.text();
+    return [...html.matchAll(/href="\.\/([^"]+)"/g)].map(m => decodeURIComponent(m[1]));
+  } catch { return []; }
+}
+
+// sucht .glb/.gltf auch in Unterordnern (2 Ebenen)
+async function glbSuchen(basis, rel = '', tiefe = 0) {
+  const eintraege = await ordnerLesen(basis + rel);
+  let gefunden = eintraege.filter(n => /\.(glb|gltf)$/i.test(n)).map(n => ({ rel: rel + n, alle: eintraege }));
+  if (tiefe < 2) for (const o of eintraege.filter(n => n.endsWith('/') && !n.startsWith('.') && !n.endsWith('.sculta/')))
+    gefunden = gefunden.concat(await glbSuchen(basis, rel + o, tiefe + 1));
+  return gefunden;
+}
+
+async function spieleLaden() {
+  const ordner = (await ordnerLesen(WURZEL)).filter(n => n.endsWith('/') && !n.startsWith('.')).map(n => n.slice(0, -1));
+  const merk = localStorage.getItem('dreiDVorschauSpiel') || '_beispiele';
+  $('spielWahl').innerHTML = `<option value="_alle">🌍 Alle Spiele</option><option value="_beispiele">🧪 Beispiele</option>` + ordner.map(o => `<option>${o}</option>`).join('');
+  $('spielWahl').value = [...$('spielWahl').options].some(o => o.value === merk) ? merk : '_beispiele';
+  await modelleLaden();
+}
+
+async function modelleEinesOrdners(basis, spielName) {
+  const liste = await glbSuchen(basis);
+  return liste.map(({ rel, alle }) => {
+    const stamm = rel.replace(/\.[^.]+$/, '');
+    const nurName = stamm.split('/').pop();
+    const ordnerTeil = stamm.slice(0, stamm.length - nurName.length);
+    const m = nurName.match(/^(.*)_v(\d+)$/);
+    const hatBild = alle.includes(nurName + '.png');
+    return {
+      datei: rel, stamm, spiel: spielName, url: basis + rel,
+      bildUrl: hatBild ? basis + ordnerTeil + nurName + '.png' : null,
+      gruppe: (spielName ? spielName + ' · ' : '') + ordnerTeil + (m ? m[1] : nurName),
+      variante: m ? 'v' + m[2] : nurName,
+      schluessel: `${spielName || 'beispiele'}/${stamm}`,
+    };
+  });
+}
+
+async function modelleLaden() {
+  const wahl = $('spielWahl').value;
+  localStorage.setItem('dreiDVorschauSpiel', wahl);
+  $('liste').innerHTML = '<div class="leer">lädt …</div>';
+  if (wahl === '_beispiele') modelle = await modelleEinesOrdners(BEISPIELE, '');
+  else if (wahl === '_alle') {
+    const spiele = [...$('spielWahl').options].map(o => o.value).filter(v => !v.startsWith('_'));
+    modelle = (await Promise.all(spiele.map(s => modelleEinesOrdners(`${WURZEL}${s}/assets/`, s)))).flat();
+  } else modelle = await modelleEinesOrdners(`${WURZEL}${wahl}/assets/`, '');
+  modelle.sort((a, b) => a.gruppe.localeCompare(b.gruppe) || a.variante.localeCompare(b.variante, undefined, { numeric: true }));
+  aktiv = -1;
+  zeichneListe();
+  const erstes = modelle.findIndex(sichtbar);
+  if (erstes >= 0) waehle(erstes);
+}
+
+// ---------- Liste ----------
+function sichtbar(s) {
+  const q = $('suche').value.toLowerCase(), mk = marken[s.schluessel];
+  if (nurFav && mk !== 'fav') return false;
+  if (wegAus && mk === 'weg') return false;
+  return !q || s.stamm.toLowerCase().includes(q) || s.gruppe.toLowerCase().includes(q);
+}
+
+function zeichneListe() {
+  const liste = $('liste'); liste.innerHTML = '';
+  const gruppen = {};
+  modelle.forEach((s, i) => { s.el = null; if (sichtbar(s)) (gruppen[s.gruppe] ||= []).push(i); });
+  const namen = Object.keys(gruppen);
+  const wahl = $('spielWahl').value;
+  if (!namen.length) {
+    liste.innerHTML = `<div class="leer">Keine 3D-Modelle gefunden 🤷<br><br>Die KI legt sie in<br><code>spiele/${wahl.startsWith('_') ? '&lt;spiel&gt;' : wahl}/assets/models/</code><br>ab.<br><br>Du kannst auch eine .glb-Datei rechts hineinziehen.</div>`;
+    return;
+  }
+  liste.insertAdjacentHTML('beforeend', `<p class="hinweis"><kbd>↑</kbd><kbd>↓</kbd> wählen · <kbd>F</kbd> ⭐ · <kbd>X</kbd> 👎 · <kbd>C</kbd> Name kopieren · <kbd>N</kbd> nebeneinander · <kbd>R</kbd> drehen · <kbd>M</kbd> Mensch · <kbd>W</kbd> Draht · <kbd>1</kbd>–<kbd>4</kbd> Ansicht · Maus: ziehen = drehen, Rad = zoomen, rechts ziehen = schieben</p>`);
+  for (const g of namen) {
+    const box = document.createElement('div'); box.className = 'gruppe';
+    box.innerHTML = `<h2><span>${g}</span>${gruppen[g].length > 1 ? '<button title="Alle Varianten nebeneinander (N)">👀 nebeneinander</button>' : ''}</h2>`;
+    const nb = box.querySelector('h2 button'); if (nb) nb.onclick = () => nebeneinander(gruppen[g]);
+    for (const i of gruppen[g]) {
+      const s = modelle[i];
+      const el = document.createElement('div'); el.className = 'modell';
+      el.innerHTML = `${s.bildUrl ? `<img class="bild" src="${s.bildUrl}" loading="lazy">` : '<div class="bild">🧊</div>'}
+        <div class="name">${s.variante}<small>${s.info || 'noch nicht geladen'}</small></div>
+        <div class="knoepfe"><button data-m="kopie" title="Namen kopieren (C)">📋</button><button data-m="fav" title="Favorit (F)">⭐</button><button data-m="weg" title="Schlecht (X)">👎</button></div>`;
+      s.el = el;
+      el.onclick = e => { if (!e.target.closest('button')) waehle(i); };
+      el.querySelectorAll('[data-m]').forEach(b => b.onclick = () => { b.dataset.m === 'kopie' ? nameKopieren(i, b) : markiere(i, b.dataset.m); });
+      box.appendChild(el);
+      markeAnzeigen(s);
+    }
+    liste.appendChild(box);
+  }
+  if (aktiv >= 0 && modelle[aktiv].el) modelle[aktiv].el.classList.add('aktiv');
+}
+
+function markeAnzeigen(s) {
+  if (!s.el) return;
+  const mk = marken[s.schluessel];
+  s.el.classList.toggle('fav', mk === 'fav'); s.el.classList.toggle('weg', mk === 'weg');
+  s.el.querySelector('[data-m=fav]').classList.toggle('an', mk === 'fav');
+  s.el.querySelector('[data-m=weg]').classList.toggle('an', mk === 'weg');
+}
+function markiere(i, art) {
+  const s = modelle[i];
+  marken[s.schluessel] === art ? delete marken[s.schluessel] : (marken[s.schluessel] = art);
+  merken(); markeAnzeigen(s);
+}
+function nameKopieren(i, knopf) {
+  const s = modelle[i], name = (s.spiel ? s.spiel + '/' : '') + s.stamm;
+  const fertig = () => { if (!knopf) return; knopf.textContent = '✅'; setTimeout(() => knopf.textContent = '📋', 1000); };
+  navigator.clipboard.writeText(name).then(fertig, () => prompt('Kopier den Namen:', name));
+}
+
+function waehle(i) {
+  if (aktiv >= 0 && modelle[aktiv]?.el) modelle[aktiv].el.classList.remove('aktiv');
+  aktiv = i;
+  const s = modelle[i], el = s?.el;
+  if (el) { el.classList.add('aktiv'); el.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }
+  if (s) zeigeModelle([s]);
+}
+
+// ---------- 3D-Bühne ----------
+const buehne = $('buehne');
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+renderer.setPixelRatio(devicePixelRatio);
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+buehne.prepend(renderer.domElement);
+
+const szene = new THREE.Scene();
+const kamera = new THREE.PerspectiveCamera(40, 1, 0.01, 1000);
+kamera.position.set(3, 2, 3);
+const steuerung = new OrbitControls(kamera, renderer.domElement);
+steuerung.enableDamping = true;
+steuerung.autoRotate = true; steuerung.autoRotateSpeed = 1.5;
+
+const pmrem = new THREE.PMREMGenerator(renderer);
+const umgebung = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+szene.environment = umgebung;
+
+const hemi = new THREE.HemisphereLight(0xffffff, 0x666666, 0.6); szene.add(hemi);
+const sonne = new THREE.DirectionalLight(0xffffff, 1.6);
+sonne.position.set(4, 8, 5); sonne.castShadow = true; sonne.shadow.mapSize.set(2048, 2048); sonne.shadow.bias = -0.0005;
+szene.add(sonne, sonne.target);
+
+const boden = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.ShadowMaterial({ opacity: 0.25 }));
+boden.rotation.x = -Math.PI / 2; boden.receiveShadow = true; szene.add(boden);
+let gitter = new THREE.GridHelper(1, 10, 0x888888, 0xcccccc); szene.add(gitter);
+
+// Größenvergleich: einfache Figur, 1,6 m groß
+const mensch = new THREE.Group();
+{
+  const mat = new THREE.MeshStandardMaterial({ color: 0x7a8cff, roughness: 0.7 });
+  const teil = (geo, x, y, z) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = true; mensch.add(m); };
+  teil(new THREE.CapsuleGeometry(0.07, 0.68, 4, 12), -0.1, 0.41, 0);
+  teil(new THREE.CapsuleGeometry(0.07, 0.68, 4, 12), 0.1, 0.41, 0);
+  teil(new THREE.CapsuleGeometry(0.17, 0.35, 4, 16), 0, 1.07, 0);
+  teil(new THREE.CapsuleGeometry(0.05, 0.55, 4, 12), -0.25, 1.0, 0);
+  teil(new THREE.CapsuleGeometry(0.05, 0.55, 4, 12), 0.25, 1.0, 0);
+  teil(new THREE.SphereGeometry(0.12, 20, 16), 0, 1.48, 0);
+  mensch.visible = false; szene.add(mensch);
+}
+
+let inhalt = new THREE.Group(); szene.add(inhalt);
+let radius = 1;
+const lader = new GLTFLoader();
+const cache = new Map();
+
+function ladeGlb(s) {
+  if (!cache.has(s.url)) cache.set(s.url, new Promise((ok, fehler) => lader.load(s.url, ok, undefined, fehler)));
+  return cache.get(s.url);
+}
+
+function zaehle(obj) {
+  let dreiecke = 0; const mats = new Set();
+  obj.traverse(o => {
+    if (!o.isMesh) return;
+    o.castShadow = o.receiveShadow = true;
+    const g = o.geometry; dreiecke += (g.index ? g.index.count : g.attributes.position.count) / 3;
+    (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => mats.add(m.name || m.uuid));
+  });
+  return { dreiecke: Math.round(dreiecke), materialien: mats.size };
+}
+
+const meter = v => v >= 1 ? v.toFixed(2) + ' m' : Math.round(v * 100) + ' cm';
+let ladeNummer = 0;
+
+async function zeigeModelle(liste) {
+  const nr = ++ladeNummer;
+  $('infoBox').textContent = 'lädt …';
+  let geladen;
+  try { geladen = await Promise.all(liste.map(ladeGlb)); }
+  catch (e) { if (nr === ladeNummer) $('infoBox').textContent = '❌ Konnte das Modell nicht laden'; return; }
+  if (nr !== ladeNummer) return;
+  szene.remove(inhalt); inhalt = new THREE.Group(); szene.add(inhalt);
+  $('nebenLabels').innerHTML = '';
+  let x = 0; const labels = [];
+  geladen.forEach((gltf, k) => {
+    const obj = gltf.scene.clone(true);
+    const z = zaehle(obj);
+    const box = new THREE.Box3().setFromObject(obj), gr = box.getSize(new THREE.Vector3());
+    const s = liste[k];
+    s.info = `${meter(gr.x)} × ${meter(gr.y)} × ${meter(gr.z)} · ${z.dreiecke} △`;
+    if (s.el) s.el.querySelector('small').textContent = s.info;
+    // auf den Boden stellen, nebeneinander aufreihen
+    obj.position.y -= box.min.y;
+    obj.position.x += x - box.min.x;
+    obj.position.z -= (box.min.z + box.max.z) / 2;
+    labels.push({ text: s.variante, pos: new THREE.Vector3(x + gr.x / 2, gr.y, 0) });
+    x += gr.x + Math.max(0.2, gr.x * 0.3);
+    inhalt.add(obj);
+    s._z = z; s._gr = gr;
+  });
+  // alles in die Mitte schieben
+  const gesamt = new THREE.Box3().setFromObject(inhalt);
+  const mitteX = (gesamt.min.x + gesamt.max.x) / 2;
+  inhalt.position.x -= mitteX;
+  labels.forEach(l => l.pos.x -= mitteX);
+  const gr = gesamt.getSize(new THREE.Vector3());
+  radius = Math.max(gr.x, gr.y, gr.z, 0.1);
+  mensch.position.set(gr.x / 2 + Math.max(0.3, radius * 0.15) + 0.25, 0, 0);
+  if (liste.length === 1) {
+    const s = liste[0];
+    $('infoBox').innerHTML = `<b>${s.spiel ? s.spiel + ' / ' : ''}${s.stamm}</b><br>📏 Breite ${meter(s._gr.x)} · Höhe ${meter(s._gr.y)} · Tiefe ${meter(s._gr.z)}<br>🔺 ${s._z.dreiecke} Dreiecke · 🎨 ${s._z.materialien} Materialien`;
+  } else $('infoBox').innerHTML = `<b>👀 ${liste.length} Varianten nebeneinander</b><br>Klick links auf eine, um sie allein zu sehen`;
+  nebenLabelListe = liste.length > 1 ? labels : [];
+  for (const l of nebenLabelListe) { l.el = document.createElement('div'); l.el.textContent = l.text; $('nebenLabels').appendChild(l.el); }
+  draht($('draht').classList.contains('an'));
+  bodenAnpassen(); ansicht('schraeg');
+}
+let nebenLabelListe = [];
+
+function bodenAnpassen() {
+  const gr = Math.max(2, Math.ceil(radius * 3 + (mensch.visible ? 2 : 0)));
+  boden.scale.set(gr * 2, gr * 2, 1);
+  szene.remove(gitter);
+  const dunkel = ['dunkel'].includes($('hinter').value);
+  gitter = new THREE.GridHelper(gr * 2, gr * 2 * (radius < 0.5 ? 10 : 2), dunkel ? 0x555a66 : 0x999999, dunkel ? 0x33363f : 0xcfd3da);
+  gitter.material.transparent = true; gitter.material.opacity = 0.7;
+  gitter.visible = $('gitter').classList.contains('an');
+  boden.visible = true;
+  szene.add(gitter);
+  const r = Math.max(radius, mensch.visible ? 1.8 : 0) * 1.5;
+  Object.assign(sonne.shadow.camera, { left: -r, right: r, top: r, bottom: -r, near: 0.1, far: 50 });
+  sonne.shadow.camera.updateProjectionMatrix();
+  sonne.position.set(r * 1.2, r * 2.5, r * 1.5);
+}
+
+function ansicht(art) {
+  const ziel = new THREE.Box3().setFromObject(inhalt);
+  if (mensch.visible) ziel.expandByObject(mensch);
+  const mitte = ziel.getCenter(new THREE.Vector3()), gr = ziel.getSize(new THREE.Vector3());
+  const d = Math.max(gr.x, gr.y, gr.z) / (2 * Math.tan(THREE.MathUtils.degToRad(kamera.fov / 2))) * 1.25 + Math.max(gr.x, gr.z) / 2;
+  const richtung = { vorne: [0, 0.15, 1], seite: [1, 0.15, 0], oben: [0, 1, 0.001], schraeg: [1, 0.7, 1.2] }[art];
+  kamera.position.copy(mitte).add(new THREE.Vector3(...richtung).normalize().multiplyScalar(d));
+  kamera.near = d / 200; kamera.far = d * 50; kamera.updateProjectionMatrix();
+  steuerung.target.copy(mitte); steuerung.update();
+}
+
+function draht(an) {
+  inhalt.traverse(o => { if (o.isMesh) (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => m.wireframe = an); });
+}
+
+const HINTER = { hell: 0xeef0f4, dunkel: 0x1b1d23, himmel: 0x9fd3ff, gras: 0xb8dca0 };
+function hintergrund() {
+  const h = $('hinter').value;
+  szene.background = new THREE.Color(HINTER[h]);
+  boden.material = h === 'gras' ? new THREE.MeshStandardMaterial({ color: 0x6cad4a, roughness: 1 }) : new THREE.ShadowMaterial({ opacity: h === 'dunkel' ? 0.5 : 0.25 });
+  bodenAnpassen();
+}
+function lichtStimmung() {
+  const l = $('licht').value;
+  const s = { studio: [0xffffff, 1.6, 0.6, 1], sonne: [0xfff2d6, 2.6, 0.5, 0.6], abend: [0xff9a50, 1.8, 0.35, 0.35], nacht: [0x8aa8ff, 0.6, 0.2, 0.12] }[l];
+  sonne.color.set(s[0]); sonne.intensity = s[1]; hemi.intensity = s[2]; szene.environmentIntensity = s[3];
+}
+
+function groesseAnpassen() {
+  const w = buehne.clientWidth, h = buehne.clientHeight;
+  renderer.setSize(w, h, false); kamera.aspect = w / h; kamera.updateProjectionMatrix();
+}
+new ResizeObserver(groesseAnpassen).observe(buehne);
+
+const hilfsVektor = new THREE.Vector3();
+renderer.setAnimationLoop(() => {
+  steuerung.update();
+  renderer.render(szene, kamera);
+  const w = buehne.clientWidth, h = buehne.clientHeight;
+  for (const l of nebenLabelListe) {
+    hilfsVektor.copy(l.pos).add(inhalt.position).setY(l.pos.y + radius * 0.05).project(kamera);
+    l.el.style.left = (hilfsVektor.x + 1) / 2 * w + 'px';
+    l.el.style.top = (1 - hilfsVektor.y) / 2 * h - 26 + 'px';
+  }
+});
+
+// ---------- Nebeneinander ----------
+function nebeneinander(indizes) {
+  const sicht = indizes.filter(i => sichtbar(modelle[i]));
+  if (sicht.length) zeigeModelle(sicht.map(i => modelle[i]));
+}
+function gruppeVonAktiv() {
+  if (aktiv < 0) return;
+  const g = modelle[aktiv].gruppe;
+  nebeneinander(modelle.map((s, i) => s.gruppe === g ? i : -1).filter(i => i >= 0));
+}
+
+// ---------- Datei hineinziehen ----------
+buehne.addEventListener('dragover', e => { e.preventDefault(); $('ablegen').classList.add('zeigen'); });
+buehne.addEventListener('dragleave', e => { if (e.target === $('ablegen')) $('ablegen').classList.remove('zeigen'); });
+buehne.addEventListener('drop', e => {
+  e.preventDefault(); $('ablegen').classList.remove('zeigen');
+  const f = [...e.dataTransfer.files].find(f => /\.glb$/i.test(f.name));
+  if (!f) { alert('Bitte eine .glb-Datei hineinziehen'); return; }
+  const stamm = f.name.replace(/\.glb$/i, '');
+  zeigeModelle([{ url: URL.createObjectURL(f), stamm: stamm + ' (hineingezogen)', spiel: '', variante: stamm }]);
+});
+
+// ---------- Bedienung ----------
+const umschalt = (id, fn) => $(id).onclick = () => { const an = !$(id).classList.contains('an'); $(id).classList.toggle('an', an); fn(an); };
+umschalt('drehen', an => steuerung.autoRotate = an);
+umschalt('gitter', an => gitter.visible = an);
+umschalt('mensch', an => { mensch.visible = an; bodenAnpassen(); ansicht('schraeg'); });
+umschalt('draht', draht);
+$('hinter').onchange = () => { hintergrund(); localStorage.setItem('dreiDVorschauHinter', $('hinter').value); };
+$('licht').onchange = lichtStimmung;
+$('ansichtVorne').onclick = () => ansicht('vorne');
+$('ansichtSeite').onclick = () => ansicht('seite');
+$('ansichtOben').onclick = () => ansicht('oben');
+$('ansichtSchraeg').onclick = () => ansicht('schraeg');
+$('foto').onclick = () => {
+  renderer.render(szene, kamera);
+  const a = document.createElement('a'); a.href = renderer.domElement.toDataURL('image/png');
+  a.download = (aktiv >= 0 ? modelle[aktiv].stamm.split('/').pop() : 'modell') + '_foto.png'; a.click();
+};
+$('spielWahl').onchange = modelleLaden;
+$('neuLaden').onclick = () => { cache.clear(); modelleLaden(); };
+$('suche').oninput = zeichneListe;
+$('nurFav').onclick = e => { nurFav = !nurFav; e.target.classList.toggle('an', nurFav); zeichneListe(); };
+$('wegAus').onclick = e => { wegAus = !wegAus; e.target.classList.toggle('an', wegAus); zeichneListe(); };
+$('kopieren').onclick = () => {
+  const name = s => (s.spiel ? s.spiel + '/' : '') + s.stamm;
+  const favs = modelle.filter(s => marken[s.schluessel] === 'fav').map(name);
+  const weg = modelle.filter(s => marken[s.schluessel] === 'weg').map(name);
+  const wahl = $('spielWahl').selectedOptions[0].textContent;
+  const text = `3D-Modelle (${wahl})\nGut: ${favs.join(', ') || '–'}\nSchlecht: ${weg.join(', ') || '–'}`;
+  navigator.clipboard.writeText(text).then(() => alert('Kopiert! Füg es im Chat ein:\n\n' + text), () => prompt('Kopier das hier:', text));
+};
+document.addEventListener('keydown', e => {
+  if (e.target.matches('input[type=search], select')) return;
+  const k = e.key.toLowerCase();
+  const sicht = modelle.map((s, i) => s.el ? i : -1).filter(i => i >= 0);
+  const pos = sicht.indexOf(aktiv);
+  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+    e.preventDefault();
+    const n = sicht[Math.max(0, Math.min(sicht.length - 1, pos + (e.key === 'ArrowDown' ? 1 : -1)))];
+    if (n !== undefined) waehle(n);
+  }
+  else if (k === 'r') $('drehen').click();
+  else if (k === 'g') $('gitter').click();
+  else if (k === 'm') $('mensch').click();
+  else if (k === 'w') $('draht').click();
+  else if (k === 'p') $('foto').click();
+  else if (k === '1') ansicht('vorne');
+  else if (k === '2') ansicht('seite');
+  else if (k === '3') ansicht('oben');
+  else if (k === '4') ansicht('schraeg');
+  else if (aktiv < 0) return;
+  else if (k === 'f') markiere(aktiv, 'fav');
+  else if (k === 'x') markiere(aktiv, 'weg');
+  else if (k === 'c') nameKopieren(aktiv, modelle[aktiv].el?.querySelector('[data-m=kopie]'));
+  else if (k === 'n') gruppeVonAktiv();
+});
+
+$('hinter').value = localStorage.getItem('dreiDVorschauHinter') || 'hell';
+hintergrund(); lichtStimmung(); groesseAnpassen();
+spieleLaden();
+</script>
+</body>
+</html>
