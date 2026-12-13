@@ -1,4 +1,5 @@
-"""Klebt Kachel-Texturen (Box-Projektion) auf Materialien einer GLB-Datei und bettet die Bilder ein.
+"""Aufruf-Format je Material: name=pfad/praefix:massstab[:r,g,b[:metall[:rauheit]]]
+Klebt Kachel-Texturen (Box-Projektion) auf Materialien einer GLB-Datei und bettet die Bilder ein.
 Aufruf: python3 texturieren.py ein.glb aus.glb material=ordner/praefix:massstab[:drehen] ...
 """
 import json, struct, sys, math
@@ -11,6 +12,7 @@ for a in sys.argv[3:]:
     regeln[name] = {'praefix': teile[0], 'mass': float(teile[1])}
     if len(teile) > 2: regeln[name]['farbe'] = [float(x) for x in teile[2].split(',')]
     if len(teile) > 3: regeln[name]['metall'] = float(teile[3])
+    if len(teile) > 4: regeln[name]['rau'] = float(teile[4])
 
 d = open(ein, 'rb').read()
 jl = struct.unpack('<I', d[12:16])[0]
@@ -66,13 +68,14 @@ for mi, m in enumerate(j['materials']):
     if not r: continue
     if 'farbe' in r: m.setdefault('pbrMetallicRoughness', {})['baseColorFactor'] = r['farbe'] + [1.0]
     if 'metall' in r: m['pbrMetallicRoughness']['metallicFactor'] = r['metall']
+    if 'rau' in r: m['pbrMetallicRoughness']['roughnessFactor'] = r['rau']
     p = r['praefix']
     pbr = m.setdefault('pbrMetallicRoughness', {})
     pbr['baseColorTexture'] = {'index': textur(p + '_diff_1k.jpg')}
     m['normalTexture'] = {'index': textur(p + '_nor_gl_1k.jpg')}
     if pbr.get('metallicFactor', 0) == 0:
         pbr['metallicRoughnessTexture'] = {'index': textur(p + '_rough_1k.jpg')}
-        pbr['roughnessFactor'] = 1.0
+        pbr['roughnessFactor'] = r.get('rau', 1.0)
     r.setdefault('indizes', []).append(mi)
 
 namen = {mi: r for r in regeln.values() for mi in r.get('indizes', [])}
