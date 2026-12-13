@@ -175,7 +175,7 @@
     schaeferHut(x, y, gr, r);
   }
   const name = (n, x, y) => text(n, x, y, 15, '#ffffff');
-  const augeRot = trAugeRot;
+  const augeRot = (x, y, gr, r = 1) => { const k = trKopf(x, y, gr, r); ctx.save(); ctx.shadowColor = '#ff2a2a'; ctx.shadowBlur = 14; ctx.fillStyle = '#ff2a2a'; ellipse(k.x + 6 * gr * r, k.y - 2 * gr, 3 * gr, 2 * gr); ctx.fill(); ctx.restore(); };   // 🔴 (schaut auch nach links richtig)
   const titelPlopp = (t, y, s, a, gr, farbe, x = W / 2) => { const k = huepfRein(vPhase(s, a, a + 0.4)); if (k <= 0) return; ctx.save(); ctx.translate(x, y); ctx.scale(k, k); text(t, 0, 0, gr, farbe); ctx.restore(); };
   const KIKERIKI = () => { ton(520, 0, 0.12, 'sawtooth', 0.07, 780); ton(780, 0.14, 0.12, 'sawtooth', 0.07, 700); ton(700, 0.28, 0.5, 'sawtooth', 0.07, 1000); };
   const QUAK = () => { ton(420, 0, 0.12, 'square', 0.08, 300); ton(400, 0.16, 0.12, 'square', 0.08, 280); };
@@ -220,7 +220,7 @@
       ctx.fillStyle = 'rgba(18,6,12,0.75)'; ctx.fillRect(0, 0, W, H);   // alles wird zur Silhouette
       trailerTitel('Pssst …', 140, s, 30, '#ffd8b0');
       if (s > 0.8) trailerTitel('Einer von euch ist ein WOLF 🐺', 200, s - 0.8, 32, '#ff6b6b');
-      [140, 250, 360, 600, 710, 820].forEach((x, i) => { trSchaf(x, 480, '#140810', 1.3, x < W / 2 ? 1 : -1); if (i === 4 && s > 1.7) augeRot(x, 480, 1.3); });
+      [140, 250, 360, 600, 710, 820].forEach((x, i) => { trSchaf(x, 480, '#140810', 1.3, x < W / 2 ? 1 : -1); if (i === 4 && s > 1.7) augeRot(x, 480, 1.3, -1); });
       if (s > 2.1) {   // Ein Messer blitzt …
         const k = vPhase(s, 2.1, 2.5); text('🔪', 760, 400, 36, '#fff', 'center', false);
         ctx.fillStyle = `rgba(255,255,255,${1 - k})`; ctx.save(); ctx.translate(765, 395); ctx.rotate(0.8); ctx.fillRect(-50 * k, -2, 100 * k, 4); ctx.restore();
@@ -231,11 +231,14 @@
     { szene: { dauer: 3.8, harterSchnitt: true, malen(s) {
       hof(0.25); apfelbaum(200, 440, 1.1, 1); apfelbaum(480, 400, 0.8, 2);
       const lx = vMisch(330, 420, vPhase(s, 0, 1.2)); trSchaf(lx, 480, F.lotte, 1.4, 1, s < 1.2); name('Lotte', lx, 405);
-      if (s > 0.4) for (let i = 0; i < 3; i++) { const k = (s * 0.9 + i / 3) % 1; ctx.globalAlpha = 1 - k; text('〰️', lx + 60 + k * 40, 450 - k * 50, 22, '#fff', 'center', false); ctx.globalAlpha = 1; }
+      if (s > 0.4) for (let i = 0; i < 4; i++) {   // Schnupper-Wölkchen an der Nase
+        const k = (s * 0.9 + i / 4) % 1; ctx.strokeStyle = `rgba(201,160,255,${1 - k})`; ctx.lineWidth = 4;
+        ctx.beginPath(); for (let j = 0; j <= 12; j++) { const xx = lx + 50 + k * 60 + j * 3, yy = 455 - k * 40 + Math.sin(j * 0.9 + zeit * 6) * 5; if (j) ctx.lineTo(xx, yy); else ctx.moveTo(xx, yy); } ctx.stroke();
+      }
       if (s > 0.4 && s < 2.0) vBlase(lx + 10, 385, 'Schnupper, schnupper … 👃', 15);
       apfelbaum(800, 470, 1.25, 0);   // Hinter DIESEM Baum versteckt sich wer …
       const guck = vPhase(s, 1.8, 2.3), fx = 770 - guck * 55;
-      trSchaf(fx, 470, F.flocke, 1.3, -1); if (guck > 0.5) augeRot(fx, 470, 1.3);
+      trSchaf(fx, 470, F.flocke, 1.3, -1); if (guck > 0.5) augeRot(fx, 470, 1.3, -1);
       ctx.fillStyle = '#6b4226'; ctx.fillRect(800 - 15, 470 - 130, 30, 135);   // Baumstamm VOR Flocke
       if (s > 2.2) vBlase(fx - 20, 395, 'Aha … DIE Spürnase! 🔪', 15);
       ortSchild('📍 Obstgarten'); blaetter(14);
@@ -319,9 +322,9 @@
       const zieh = vPhase(s, 0.4, 1.0);
       trSchaf(420, 490, F.wolke, 1.4, 1); name('Wolke', 420, 415);
       if (zieh > 0 && zieh < 1) { ctx.save(); ctx.translate(470, 470 - zieh * 30); ctx.rotate(-0.3); text('🥕', 0, 0, 30, '#fff', 'center', false); ctx.restore(); }
-      if (zieh >= 1) { text('🥕', 470, 420 - Math.min(1, (s - 1) * 2) * 20, 30, '#fff', 'center', false); if (s < 2.2) vBlase(420, 400, 'Hihi, eine Riesen-Karotte! 😋', 15); }
+      if (zieh >= 1) { ctx.save(); ctx.translate(482, 482); ctx.rotate(-0.6); text('🥕', 0, 0, 30, '#fff', 'center', false); ctx.restore(); if (s < 2.2) vBlase(420, 400, 'Hihi, eine Riesen-Karotte! 😋', 15); }
       const fx = vMisch(1000, 640, vPhase(s, 1.6, 3.2));
-      trSchaf(fx, 500, F.flocke, 1.4, -1, s > 1.6 && s < 3.2); if (s > 2.0) augeRot(fx, 500, 1.4);
+      trSchaf(fx, 500, F.flocke, 1.4, -1, s > 1.6 && s < 3.2); if (s > 2.0) augeRot(fx, 500, 1.4, -1);
       if (s > 2.6) text('😈', fx, 420, 36, '#fff', 'center', false);
       ortSchild('📍 Gemüsegarten'); blaetter(12);
     } }, toene: [[0.1, () => DROHN(3.3)], [1.0, () => sound.plopp()], [2.0, HERZ], [2.5, HERZ], [2.9, HERZ], [3.1, HERZ]] },
@@ -330,11 +333,11 @@
       const sprung = vPhase(s, 0.55, 1.2);
       if (sprung > 0) for (let i = 0; i < 10; i++) { const a = i / 10 * Math.PI * 2 + s; vKlee(W / 2 + Math.cos(a) * (60 + sprung * 260), 330 + Math.sin(a) * (40 + sprung * 160), 0.7); }
       trSchaf(vMisch(W / 2, 780, sprung), 400 - Math.sin(sprung * Math.PI) * 170, F.wolke, 1.8, 1);
-      if (s < 1.0) zeichneMaul(W / 2 - 40, 360, 380, 300, vPhase(s, 0.1, 0.5));
-      trSchaf(200, 440, F.flocke, 1.8, 1); augeRot(200, 440, 1.8);
+      trSchaf(150, 440, F.flocke, 1.8, 1); augeRot(150, 440, 1.8);
+      if (s < 1.0) zeichneMaul(W / 2 + 20, 380, 300, 240, vPhase(s, 0.1, 0.5));
       if (s > 0.5 && s < 1.1) text('HAPS …', W / 2, 150, 50, '#ff6b6b');
       if (s > 1.1) { const k = 1 + Math.max(0, 1.4 - s) * 2; ctx.save(); ctx.translate(W / 2, 150); ctx.scale(k, k); text('… DANEBEN?! 🍀', 0, 0, 54, '#4ade80'); ctx.restore(); }
-      if (s > 1.4) text('😳', 200, 330, 46, '#fff', 'center', false);
+      if (s > 1.4) text('😳', 150, 330, 46, '#fff', 'center', false);
     } }, toene: [[0.05, () => fressTon.knurren()], [0.5, () => fressTon.klapper()], [0.6, () => sound.boing()], ...melodie(1.1, [784, 988, 1175, 1568], 0.12, 'square', 0.05)] },
     { szene: trBanner('gluecksschaf', F.wolke), toene: bannerMusik(0) },
     { szene: trDeineRolle('gluecksschaf', F.wolke, 2.6), toene: rolleMusik(0, 'gluecksschaf') },
@@ -343,7 +346,7 @@
       for (let i = 0; i < 10; i++) vKlee((i * 137) % W, ((s * 120 + i * 90) % (H + 100)) - 50, 0.6);
       trSchaf(250, 440, F.wolke, 2.0, 1); text('🍀', 250, 320, 40, '#fff', 'center', false);
       trSchaf(700, 440, F.flocke, 2.0, -1);
-      if (s > 0.6) { augeRot(700, 440, 2.0); ctx.strokeStyle = '#ff2a2a'; ctx.lineWidth = 6; ellipse(700, 425, 100, 80); ctx.stroke(); text('🐺', 700, 300, 50, '#fff', 'center', false); }
+      if (s > 0.6) { augeRot(700, 440, 2.0, -1); ctx.strokeStyle = '#ff2a2a'; ctx.lineWidth = 6; ellipse(700, 425, 100, 80); ctx.stroke(); text('🐺', 700, 300, 50, '#fff', 'center', false); }
       if (s > 0.9) { ctx.fillStyle = 'rgba(0,0,0,0.6)'; rundesRechteck(60, 90, W - 120, 52, 12); ctx.fill(); text('🍀 GLÜCK GEHABT! Flocke ist der WOLF! 🐺', W / 2, 116, 26, '#4ade80', 'center', false); }
     } }, toene: [[0.6, () => BUMM()], [0.9, () => sound.pling()]] },
 
@@ -363,10 +366,10 @@
     // ---------- 6. Beim Hühnerhaus: Jetzt oder nie! ----------
     { szene: { dauer: 3.6, harterSchnitt: true, malen(s) {
       hof(0.9); huehnerhaus(190, 460, 1.1, 0.6);
-      huhn(320, 500, 1.0, -1, true); huhn(90, 520, 0.9, 1, true);
+      huhn(395, 505, 1.0, -1, true); huhn(90, 520, 0.9, 1, true);
       kuerbis(470, 440, 0.8, true);
       trSchaf(300, 500, F.kruemel, 1.3, -1); name('Krümel', 300, 432); text('🥚', 250, 512, 22, '#fff', 'center', false);
-      const fx = vMisch(720, 520, vPhase(s, 0.2, 2.6)); trSchaf(fx, 500, F.flocke, 1.35, -1, s > 0.2 && s < 2.6); augeRot(fx, 500, 1.35);
+      const fx = vMisch(720, 520, vPhase(s, 0.2, 2.6)); trSchaf(fx, 500, F.flocke, 1.35, -1, s > 0.2 && s < 2.6); augeRot(fx, 500, 1.35, -1);
       const bx = vMisch(1010, 700, vPhase(s, 0.6, 2.8)); schaefer(bx, 500, 1.4, -1, s > 0.6 && s < 2.8, -0.5);
       if (s > 2.7) vBlase(bx - 10, 425, 'Jetzt oder nie! 😤', 15);
       ortSchild('📍 Hühnerhaus');
@@ -428,7 +431,7 @@
 
     // ---------- 8. Die Schafe gewinnen! ----------
     { szene: { dauer: 3.4, harterSchnitt: true, malen(s) {
-      hof(0.95); muehle(800, 430, 0.95, 0.6);
+      hof(0.95); muehle(830, 430, 0.95, 0.6);
       kuerbis(90, 520, 1.1, true); kuerbis(660, 540, 0.9, true);
       blaetter(36, 1.6);   // Blätter-Konfetti
       [[F.wolke, 300], [F.kruemel, 420], [F.socke, 540]].forEach(([f, x], j) => trSchaf(x, 480 - Math.abs(Math.sin(zeit * 7 + j)) * 30, f, 1.4, 1));
@@ -439,7 +442,7 @@
       else { ctx.save(); ctx.translate(0, -Math.sin(hut * Math.PI) * 160); schaeferHut(bx, by, 1.4, 1); ctx.restore(); }
       ctx.globalAlpha = 0.5; trSchaf(640, 400 + Math.sin(zeit * 3) * 10, F.lotte, 1.2, -1, false, true); ctx.globalAlpha = 1;   // Lotte jubelt als Geist mit
       text('🍀', 300, 395, 26, '#fff', 'center', false);
-      titelPlopp('🐑 SCHAFE GEWINNEN! 🎉', 160, s, 0.1, 54, '#4ade80');
+      titelPlopp('🐑 SCHAFE GEWINNEN! 🎉', 160, s, 0.1, 52, '#4ade80', 400);
     } }, toene: [[0.1, () => sound.geschafft()], ...melodie(0.4, [523, 659, 784, 1047, 784, 1047], 0.18, 'square', 0.05)] },
 
     // ---------- Ende ----------

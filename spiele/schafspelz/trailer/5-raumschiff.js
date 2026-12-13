@@ -183,7 +183,7 @@
 
   const teile = [
     // ---------- 1. Das Match beginnt auf der Brücke ----------
-    { szene: { dauer: 3.0, malen(s) {
+    { szene: { dauer: 2.8, malen(s) {
       schiff({ fenster: [[60, 840, true]], tempo: 60 });
       schild(W / 2, 120, 'BRÜCKE', '#ffd166');
       glockenSaeule(W / 2, 520, s < 1.3);
@@ -193,7 +193,7 @@
       });
       if (s > 0.7) { knall('🚀 NEUES SPIEL! 🚀', W / 2, 190, vPhase(s, 0.7, 1.1), 50, '#ffd166'); }
       if (s > 1.3) { ctx.globalAlpha = vPhase(s, 1.3, 1.7); text('auf der Spaceship Mäh', W / 2, 245, 24, '#7df9ff'); ctx.globalAlpha = 1; }
-    } }, toene: [[0.1, () => sound.glocke()], ...RAUM_MELODIE(0.4, 2.6, 0.05), [0.7, () => sound.pling()]] },
+    } }, toene: [[0.1, () => sound.glocke()], ...RAUM_MELODIE(0.4, 2.4, 0.05), [0.7, () => sound.pling()]] },
 
     { szene: { dauer: 2.8, harterSchnitt: true, malen(s) {   // Pssst … 6 Bullaugen, in einem leuchtet ein rotes Auge
       sterne(0, 0, W, H, 15);
@@ -206,7 +206,7 @@
         ctx.fillStyle = '#5b6474'; ellipse(x, y, 54, 54); ctx.fill();
         ctx.save(); ctx.beginPath(); ctx.arc(x, y, 44, 0, 7); ctx.clip();
         ctx.fillStyle = '#1b2350'; ctx.fillRect(x - 50, y - 50, 100, 100);
-        trSchaf(x - 14, y + 30, '#15151c', 1.2); if (i === 4 && s > 1.6) augeRot(x - 14, y + 30, 1.2);
+        trSchaf(x - 12, y + 12, '#15151c', 1.1); if (i === 4 && s > 1.6) augeRot(x - 12, y + 12, 1.1);
         ctx.restore();
         ctx.strokeStyle = '#ccd3dd'; ctx.lineWidth = 6; ellipse(x, y, 46, 46); ctx.stroke();
       }
@@ -287,7 +287,7 @@
     { szene: trDeineRolle('mordschaf', F.bolle, 2.4), toene: rolleMusik(0, 'mordschaf') },
 
     // ---------- 5. VERHÖR: Krümel gibt Socke ein Alibi ----------
-    { szene: { dauer: 4.4, harterSchnitt: true, malen(s) {
+    { szene: { dauer: 4.2, harterSchnitt: true, malen(s) {
       trRaum('#0c0a14', '#000');
       ctx.fillStyle = 'rgba(255,230,150,0.2)'; ctx.beginPath(); ctx.moveTo(250, 62); ctx.lineTo(290, 62); ctx.lineTo(470, 540); ctx.lineTo(70, 540); ctx.fill();   // Lampe
       ctx.fillStyle = '#ffe9a0'; ellipse(270, 66, 26, 9); ctx.fill();
@@ -369,7 +369,7 @@
     } }, toene: [[0.05, () => sound.glocke()], [0.1, () => BUMM()], [0.9, () => sound.glocke()]] },
 
     // ---------- 9. Das Treffen ----------
-    { szene: { dauer: 4.6, harterSchnitt: true, malen(s) {
+    { szene: { dauer: 4.4, harterSchnitt: true, malen(s) {
       trTreffenRaum('🚀 Wer ist der Wolf?');
       trKarte(110, 170, 'Bolle', F.bolle); hut(170, 248, 0.9, 1);
       trKarte(395, 170, 'Wolke', F.wolke); trKarte(680, 170, 'Socke', F.socke, { rot: true, leuchten: s > 3.2 });
@@ -411,8 +411,8 @@
     } }, toene: [...[0.3, 0.55, 0.8, 1.05].map(z => [z, () => sound.klack()]), [1.5, () => BUMM()]] },
 
     // ---------- 10. Rauswurf: Luftschleuse! ----------
-    { szene: { dauer: 4.0, harterSchnitt: true, malen(s) {
-      const zu = 0.6, auf = 2.8;
+    { szene: { dauer: 3.8, harterSchnitt: true, malen(s) {
+      const zu = 0.6, auf = 2.6;
       ctx.fillStyle = '#4a5262'; ctx.fillRect(0, 0, W, H);
       ctx.strokeStyle = '#3a4150'; ctx.lineWidth = 3; for (let x = 0; x < 470; x += 80) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, 530); ctx.stroke(); }
       ctx.fillStyle = '#5b6474'; ctx.fillRect(0, 530, W, 70);
@@ -445,7 +445,7 @@
       ctx.strokeStyle = '#9aa4b5'; ctx.lineWidth = 6; ctx.strokeRect(462, 200, 16, 330);
       [[F.bolle, 70], [F.wolke, 160], [F.kruemel, 250], [F.flocke, 340]].forEach(([f, x], j) => { trSchaf(x, 500 + (j % 2) * 16, f, 1.0, 1); if (j === 0) hut(x, 500, 1.0, 1); });
       if (alarm && s < auf) text('⚠️ LUFTSCHLEUSE ÖFFNET SICH ⚠️', 645, 230, 17, Math.floor(s * 6) % 2 ? '#ff6b6b' : '#ffd166');
-    } }, toene: [[0.6, () => sound.schleuseZu()], [0.8, () => sound.alarm()], ...[1.0, 1.6, 2.2].map(z => [z, () => sound.piep()]), [2.8, () => { rauschen(1.2, 3000, 300, 0.35); sound.zisch(); }]] },
+    } }, toene: [[0.6, () => sound.schleuseZu()], [0.8, () => sound.alarm()], ...[1.0, 1.6, 2.2].map(z => [z, () => sound.piep()]), [2.6, () => { rauschen(1.2, 3000, 300, 0.35); sound.zisch(); }]] },
     { szene: { dauer: 3.6, harterSchnitt: true, malen(s) {   // Draußen im All: die Wolle fliegt weg – ein WOLF!
       sterne(0, 0, W, H, 40);
       planet(780, 440, 110);

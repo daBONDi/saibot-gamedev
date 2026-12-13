@@ -2383,13 +2383,13 @@ const FEST_MUSIK = (t0, dauer) => { const m = []; for (let t = t0; t < t0 + daue
 const MAEH_SCHREI = () => { ton(620, 0, 0.5, 'sawtooth', 0.12, 420); ton(640, 0.05, 0.45, 'square', 0.05, 430); };
 
 // ----- Gemeinsame Bausteine für die Match-Trailer (auch für trailer/*.js) -----
-// trZaun(y) · trHeu(x, y, gr) · trGlockenPfahl(x, y, schwingt) · trName(text, x, y) · trAugeRot(x, y, gr)
+// trZaun(y) · trHeu(x, y, gr) · trGlockenPfahl(x, y, schwingt) · trName(text, x, y) · trAugeRot(x, y, gr, richtung)
 // trBlitz(s, [zeiten]) = Foto-Blitz · trKarte(x, y, name, farbe, {rot, tot, leuchten, stimmen}) = Karte beim Herden-Treffen
 const trZaun = y => { ctx.fillStyle = '#8a5a2b'; for (let x = 10; x < W; x += 55) ctx.fillRect(x, y - 40, 9, 46); ctx.fillRect(0, y - 32, W, 6); ctx.fillRect(0, y - 14, W, 6); };
 const trHeu = (x, y, gr = 1) => { ctx.fillStyle = '#e8c45a'; rundesRechteck(x - 100 * gr, y - 140 * gr, 200 * gr, 140 * gr, 28 * gr); ctx.fill(); ctx.strokeStyle = '#c9a23e'; ctx.lineWidth = 3; for (let i = 0; i < 4; i++) { ctx.beginPath(); ctx.moveTo(x - 88 * gr, y - 112 * gr + i * 28 * gr); ctx.lineTo(x + 88 * gr, y - 112 * gr + i * 28 * gr); ctx.stroke(); } };
 const trGlockenPfahl = (x, y, schwing) => { ctx.fillStyle = '#7a4a22'; ctx.fillRect(x - 6, y - 150, 12, 150); ctx.fillRect(x - 40, y - 150, 80, 10); vAlarmGlocke(x, y - 112, 1.6, schwing); };
 const trName = (n, x, y) => text(n, x, y, 15, '#ffffff');
-const trAugeRot = (x, y, gr) => { const k = trKopf(x, y, gr); ctx.save(); ctx.shadowColor = '#ff2a2a'; ctx.shadowBlur = 14; ctx.fillStyle = '#ff2a2a'; ellipse(k.x + 6 * gr, k.y - 2 * gr, 3 * gr, 2 * gr); ctx.fill(); ctx.restore(); };
+const trAugeRot = (x, y, gr, richtung = 1) => { const k = trKopf(x, y, gr, richtung); ctx.save(); ctx.shadowColor = '#ff2a2a'; ctx.shadowBlur = 14; ctx.fillStyle = '#ff2a2a'; ellipse(k.x + 6 * gr * richtung, k.y - 2 * gr, 3 * gr, 2 * gr); ctx.fill(); ctx.restore(); };
 const trBlitz = (s, wann) => { for (const z of wann) { const k = (s - z) / 0.25; if (k > 0 && k < 1) { ctx.fillStyle = `rgba(255,255,255,${0.85 * (1 - k)})`; ctx.fillRect(0, 0, W, H); } } };
 const trKarte = (x, y, n, f, opt = {}) => {   // Eine Karte beim Herden-Treffen
   ctx.fillStyle = opt.rot ? 'rgba(255,60,60,0.35)' : opt.tot ? 'rgba(80,80,90,0.6)' : 'rgba(255,255,255,0.14)'; rundesRechteck(x, y, 170, 120, 14); ctx.fill();
@@ -2478,7 +2478,7 @@ const ENDE_MUSIK = [[0, TRAILER_FINALE(131)], ...melodie(1.0, [523, 659, 784], 0
       trSchaf(260 + zitter, 480, F.wolke, 1.4, 1); name('Wolke', 260, 405);
       if (s > 0.5) vBlase(260, 390, 'Hier ist es so einsam … 😰', 15);
       const guck = vPhase(s, 1.6, 2.2);
-      trSchaf(760 - guck * 70, 460, F.kruemel, 1.5, -1); if (guck > 0.5) augeRot(760 - guck * 70, 460, 1.5);
+      trSchaf(760 - guck * 70, 460, F.kruemel, 1.5, -1); if (guck > 0.5) augeRot(760 - guck * 70, 460, 1.5, -1);
       heu(800, 490, 0.9);
       if (guck > 0.6) text('😈', 670, 330, 40, '#fff', 'center', false);
     } }, toene: [[0.1, () => DROHN(3.5)], [1.0, () => sound.angst()], [2.2, () => HERZ()], [2.7, () => HERZ()]] },

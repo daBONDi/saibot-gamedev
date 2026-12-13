@@ -177,10 +177,10 @@
     } else zeichneKnochen(x, y, 0.8 * gr, 0.3);
     if (schild && stufe > 0) text(`🐍 ${['', '1/3', '2/3', '🦴'][stufe]}`, x, Math.min(y + 34 * gr, 516), 14 * Math.min(1.6, gr), '#c8ffb0');
   };
-  const spucke = (x0, y0, x1, y1, k) => {   // 🟢 Säure-Spucke fliegt im Bogen
-    const x = vMisch(x0, x1, k), y = vMisch(y0, y1, k) - Math.sin(k * Math.PI) * 90;
+  const spucke = (x0, y0, x1, y1, k, bogen = 90) => {   // 🟢 Säure-Spucke fliegt im Bogen
+    const x = vMisch(x0, x1, k), y = vMisch(y0, y1, k) - Math.sin(k * Math.PI) * bogen;
     ctx.save(); ctx.shadowColor = SAEURE_GRUEN; ctx.shadowBlur = 20; ctx.fillStyle = SAEURE_GRUEN; ellipse(x, y, 15, 11); ctx.fill(); ctx.restore();
-    for (let i = 1; i < 6; i++) { const kk = Math.max(0, k - i * 0.04), tx = vMisch(x0, x1, kk), ty = vMisch(y0, y1, kk) - Math.sin(kk * Math.PI) * 90; ctx.fillStyle = `rgba(74,222,128,${0.5 - i * 0.08})`; ellipse(tx, ty, 11 - i, 8 - i); ctx.fill(); }
+    for (let i = 1; i < 6; i++) { const kk = Math.max(0, k - i * 0.04), tx = vMisch(x0, x1, kk), ty = vMisch(y0, y1, kk) - Math.sin(kk * Math.PI) * bogen; ctx.fillStyle = `rgba(74,222,128,${0.5 - i * 0.08})`; ellipse(tx, ty, 11 - i, 8 - i); ctx.fill(); }
   };
   const zunge = (x, y, s) => {   // 👅 Gespaltene Schlangenzunge
     ctx.strokeStyle = '#ff4d6d'; ctx.lineWidth = 3; ctx.lineCap = 'round';
@@ -229,7 +229,7 @@
       });
       if (s > 0.8) { const k = huepfRein(vPhase(s, 0.8, 1.2)); ctx.save(); ctx.translate(W / 2 - 150, 150); ctx.scale(k, k); ctx.rotate(-0.04); text('🌋 NEUES SPIEL!', 0, 0, 50, '#ffd166'); text('auf der Vulkaninsel', 0, 50, 24, '#ffffff'); ctx.restore(); }
     } }, toene: [[0.1, () => sound.glocke()], [0.3, GRUMMEL], ...INSEL_MUSIK(0.6, 2.8)] },
-    { szene: { dauer: 3.4, harterSchnitt: true, malen(s) {   // Pssst … zwei Geheimnisse
+    { szene: { dauer: 3.2, harterSchnitt: true, malen(s) {   // Pssst … zwei Geheimnisse
       ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
       const g = ctx.createLinearGradient(0, 380, 0, 540); g.addColorStop(0, 'rgba(255,90,30,0)'); g.addColorStop(1, 'rgba(255,90,30,0.45)'); ctx.fillStyle = g; ctx.fillRect(0, 380, W, 160);
       trailerTitel('Pssst …', 120, s, 28, '#bbbbbb');
@@ -240,7 +240,7 @@
         if (i === 4 && s > 0.9) augeRot(x, 450, 1.3);
         if (i === 5 && s > 2.1) augeGold(x, 450, 1.3);
       });
-    } }, toene: [[0.1, () => DROHN(3.3)], [0.9, () => fressTon.knurren()], [2.1, GEIER_SCHREI]] },
+    } }, toene: [[0.1, () => DROHN(3.1)], [0.9, () => fressTon.knurren()], [2.1, GEIER_SCHREI]] },
     // ---------- 2. Bei der Ausgrabung: Socke zeigt, was sie kann ----------
     { szene: { dauer: 3.0, harterSchnitt: true, malen(s) {
       ausgrabung(0.1); ortSchild('🦴 Bei der Ausgrabung');
@@ -253,7 +253,7 @@
       const raus = vPhase(s, 1.2, 1.8);   // Socke guckt hinter dem Felsen vor
       if (raus > 0) { trSchaf(760 - raus * 70, 470, F.socke, 1.4, -1); augeRot(760 - raus * 70, 470, 1.4, -1); if (s > 1.9) zunge(690 - raus * 70 + 30, 456, s); }
       fels(780, 510, 0.8, 0.1);
-      if (s > 1.9) trailerTitel('Tssssss …', 170, s - 1.9, 34, '#9be89b');
+      if (s > 1.9) { ctx.globalAlpha = vPhase(s, 1.9, 2.3); text('Tssssss …', W / 2, 170, 40, '#4ade80'); ctx.globalAlpha = 1; }
     } }, toene: [[0.1, () => DROHN(3)], ...[0.3, 0.6, 0.9, 1.2].map(z => [z, () => sound.klopf()]), [1.9, () => fressTon.zischen(1.0)]] },
     { szene: { dauer: 2.8, harterSchnitt: true, malen(s) {   // PTUI! – SPLATSCH!
       ausgrabung(0.1);
@@ -303,7 +303,7 @@
       trSchaf(570, 470, F.flocke, 1.5, -1); augeGold(570, 470, 1.5, -1);
       if (s > 0.5 && s < 1.4) text('MAMPF!', 430, 360, 44, '#ffb347');
       geierZaehler(W / 2, 140, s > 1.4 ? 2 : 1, 1.0, s > 1.4);
-      if (s > 1.5) trailerTitel('Noch EINE Wolle – dann gewinnt der Geier!', 210, s - 1.5, 26, '#ffb347');
+      if (s > 1.5) { ctx.globalAlpha = vPhase(s, 1.5, 1.9); text('Noch EINE Wolle – dann gewinnt der Geier! 😈', W / 2 + 60, 215, 26, '#ffb347'); ctx.globalAlpha = 1; }
     } }, toene: [[0.5, () => fressTon.mampf()], [0.8, () => fressTon.mampf()], [1.4, () => { BUMM(); GEIER_SCHREI(); }]] },
     // ---------- 4. Wolke an der Heißen Quelle ----------
     { szene: { dauer: 2.4, harterSchnitt: true, malen(s) {
@@ -372,20 +372,22 @@
     { szene: { dauer: 3.4, harterSchnitt: true, malen(s) {   // Wolke weiß, wer es war → Glocke!
       insel(0.55, { vx: 640, fackeln: false });
       trGlockenPfahl(760, 470, s > 1.9);
-      trSchaf(330, 480, F.wolke, 1.6, 1); name('Wolke', 330, 400);
+      trSchaf(330, 480, F.wolke, 1.6, 1); name('Wolke', 330, 408);
       if (s < 1.9) {
-        vBlase(330, 395, 'Ich weiß, wer es war …', 18);
+        vBlase(330, 392, 'Ich weiß, wer es war …', 18);
         if (s > 0.6) {   // 💭 Erinnerung: Socke spuckt!
           ctx.fillStyle = 'rgba(255,255,255,0.92)'; ellipse(600, 240, 150, 85); ctx.fill();
           for (const [x, y, r] of [[460, 330, 14], [430, 360, 9]]) { ellipse(x, y, r, r); ctx.fill(); }
           ctx.save(); ctx.beginPath(); ellipse(600, 240, 140, 76); ctx.clip();
           ctx.fillStyle = '#3a1a2a'; ctx.fillRect(460, 160, 280, 170);
-          trSchaf(640, 270, F.socke, 1.2, -1); augeRot(640, 270, 1.2, -1);
-          spucke(605, 255, 500, 270, (s * 1.2) % 1);
+          trSchaf(660, 270, F.socke, 1.2, -1); augeRot(660, 270, 1.2, -1);
+          trSchaf(520, 275, F.wolke, 1.1, 1);
+          spucke(625, 255, 540, 262, (s * 1.3) % 1, 30);
+          text('PTUI!', 600, 200, 22, '#9be89b');
           ctx.restore();
         }
       } else {
-        vBlase(330, 395, 'Es war SOCKE! 🐍', 22);
+        vBlase(330, 392, 'Es war SOCKE! 🐍', 22);
         const k = huepfRein(vPhase(s, 1.9, 2.3)); ctx.save(); ctx.translate(W / 2, 160); ctx.scale(k, k); text('🔔 HERDEN-TREFFEN!', 0, 0, 54, '#ffd166'); ctx.restore();
       }
     } }, toene: [[0.6, () => sound.hmm()], [1.9, () => { sound.glocke(); BUMM(); }], [2.6, () => sound.glocke()]] },
@@ -408,7 +410,7 @@
       if (s > 1.4) { text('😳', 300, 200, 40, '#fff', 'center', false); augeRot(180, 238, 0.9); }
     } }, toene: [[0.3, () => sound.klack()], [0.6, () => sound.klack()], [0.9, () => sound.klack()], [1.4, () => BUMM()]] },
     // ---------- 7. Ab in die Lava! ----------
-    { szene: { dauer: 4.6, harterSchnitt: true, malen(s) {
+    { szene: { dauer: 4.4, harterSchnitt: true, malen(s) {
       himmel(0.85, 300); vulkan(720, 300, 0.85, 0.85);
       const lavaY = 470;
       ctx.fillStyle = '#2b1a18';   // Kraterwand hinten
@@ -445,7 +447,7 @@
         if (s > 3.4) { for (let i = 0; i < 3; i++) { const p = (s * 1.5 + i / 3) % 1; ctx.fillStyle = `rgba(255,210,63,${1 - p})`; ellipse(px - 20 + i * 20, lavaY - p * 30, 5 + p * 5, 5 + p * 5); ctx.fill(); } text('blubb …', px + 70, 440, 20, '#ffd166'); }
       }
       if (s > 2.4) trailerTitel('Socke war der SCHLANGENWOLF 🐍🐺', 140, s - 2.4, 32, '#ffffff');
-    } }, toene: [[0.1, () => DROHN(4.5)], [1.6, () => sound.knarz()], [2.15, () => sound.lavaPlatsch()], [2.4, () => BUMM()], [3.5, () => sound.blubb()], [3.9, () => sound.blubb()]] },
+    } }, toene: [[0.1, () => DROHN(4.3)], [1.6, () => sound.knarz()], [2.15, () => sound.lavaPlatsch()], [2.4, () => BUMM()], [3.5, () => sound.blubb()], [3.85, () => sound.blubb()]] },
     // ---------- 8. Die Schafe gewinnen … ----------
     { szene: { dauer: 2.8, harterSchnitt: true, malen(s) {
       insel(0.65, { vx: 640 });
@@ -456,11 +458,11 @@
       const k = huepfRein(vPhase(s, 0.1, 0.5)); ctx.save(); ctx.translate(W / 2, 160); ctx.scale(k, k); text('🐑 SCHAFE GEWINNEN! 🎉', 0, 0, 54, '#4ade80'); ctx.restore();
     } }, toene: [[0.1, () => sound.geschafft()], ...melodie(0.4, [523, 659, 784, 1047, 784, 1047], 0.18, 'square', 0.05)] },
     // ---------- 9. … und der Geier? ----------
-    { szene: { dauer: 3.6, harterSchnitt: true, malen(s) {
+    { szene: { dauer: 3.4, harterSchnitt: true, malen(s) {
       insel(0.75, { vx: 700, fackeln: false }); fackel(150, 470, 0.75);
       const GX = 450, GY = 425, kopf = trKopf(GX, GY, 2.0);
       trSchaf(GX, GY, F.flocke, 2.0, 1); augeGold(GX, GY, 2.0, 1);
-      ctx.fillStyle = '#ffffff'; dreieck(kopf.x - 20, kopf.y + 24, kopf.x + 16, kopf.y + 24, kopf.x - 2, kopf.y + 56);   // Serviette
+      ctx.fillStyle = '#ffffff'; dreieck(kopf.x - 20, kopf.y + 34, kopf.x + 16, kopf.y + 34, kopf.x - 2, kopf.y + 64);   // Serviette
       ctx.fillStyle = '#8a5a2b'; rundesRechteck(290, 470, 380, 22, 6); ctx.fill(); ctx.fillRect(315, 490, 16, 48); ctx.fillRect(630, 490, 16, 48);   // Tisch
       ctx.fillStyle = '#ffffff'; ellipse(560, 468, 62, 12); ctx.fill(); ctx.fillStyle = '#e6e6e6'; ellipse(560, 468, 46, 8); ctx.fill();   // Leerer Teller
       text('🍴', 640, 450, 32, '#fff', 'center', false);
@@ -468,8 +470,8 @@
       if (s < 1.6) { vBlase(kopf.x, kopf.y - 30, 'SO KNAPP!! 😭', 24); text('💧', kopf.x + 14, kopf.y + 4 + ((s * 1.5) % 1) * 20, 18, '#fff', 'center', false); }
       else {
         const k = vPhase(s, 1.6, 2.0);
-        zeichneKnochen(vMisch(560, kopf.x + 22, k), vMisch(455, kopf.y + 10, k), 0.9, 0.3 + Math.sin(s * 20) * 0.12 * k);   // Er knabbert am Knochen
-        if (s > 2.1) { vBlase(kopf.x, kopf.y - 30, '… na gut. Dann eben Knochen. 🦴', 20); text('KNABBER', kopf.x + 90, kopf.y + 30, 18, '#ffd9a8'); }
+        zeichneKnochen(vMisch(560, kopf.x + 34, k), vMisch(455, kopf.y + 22, k), 0.9, 0.3 + Math.sin(s * 20) * 0.12 * k);   // Er knabbert am Knochen
+        if (s > 1.7) { vBlase(kopf.x, kopf.y - 30, '… na gut. Dann eben Knochen. 🦴', 20); text('KNABBER!', 700, 410, 20, '#ffd9a8'); }
       }
     } }, toene: [[0.2, () => sound.traurig()], [2.0, () => fressTon.krunsch()], [2.5, () => fressTon.krunsch()]] },
     // ---------- Ende ----------

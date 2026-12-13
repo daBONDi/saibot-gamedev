@@ -192,6 +192,7 @@
   };
   const konfetti = () => { for (let i = 0; i < 46; i++) { ctx.fillStyle = ['#ff6b6b', '#ffd166', '#4ade80', '#6fe3ff', '#c9a0ff'][i % 5]; ctx.fillRect((i * 131 + Math.sin(zeit + i) * 30) % W, ((zeit * 140 + i * 47) % (H + 40)) - 20, 8, 12); } };
   const feuerwerk = (x, y, k, farbe) => { if (k <= 0 || k >= 1) return; for (let i = 0; i < 14; i++) { const a = i / 14 * Math.PI * 2; ctx.fillStyle = farbe; ctx.globalAlpha = 1 - k; ellipse(x + Math.cos(a) * k * 90, y + Math.sin(a) * k * 90 + k * k * 30, 5, 5); ctx.fill(); } ctx.globalAlpha = 1; };
+  const stern = (x, y, k) => { if (k > 1.2) return; const g = (k < 0.3 ? k / 0.3 : 1) * (1 + Math.sin(zeit * 20) * 0.15); text('✨', x, y, 40 * g, '#fff', 'center', false); };   // ✨ Pling am Himmel
   const titel = (t, y, s, t0, gr, farbe) => { const k = huepfRein(vPhase(s, t0, t0 + 0.4)); if (k <= 0) return; ctx.save(); ctx.translate(W / 2, y); ctx.scale(k, k); text(t, 0, 0, gr, farbe); ctx.restore(); };
 
   // Die Karten beim Herden-Treffen: 2 Reihen à 3
@@ -220,7 +221,7 @@
       titel('🏰 NEUES SPIEL! 🏰', 150, s, 0.7, 50, '#ffd166');
       if (s > 1.4) trailerTitel('Karte: Die Schafsburg', 200, s - 1.4, 24, '#ffffff');
     } }, toene: [[0.1, () => sound.fanfare()], ...LAUTE(0.9)] },
-    { szene: { dauer: 3.6, harterSchnitt: true, malen(s) {   // Pssst …
+    { szene: { dauer: 3.4, harterSchnitt: true, malen(s) {   // Pssst …
       ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
       trailerTitel('Pssst …', 140, s, 30, '#bbbbbb');
       if (s > 0.7) trailerTitel('Einer von euch ist ein WOLF 🐺', 195, s - 0.7, 32, '#ff6b6b');
@@ -247,7 +248,7 @@
     { szene: mitRolle('ziege', F.flocke, (x, y, gr) => ziegenDeko(x, y, gr)), toene: [...rolleMusik(0, 'ziege'), [1.2, () => sound.meckern()]] },
 
     // ---------- 3. Im Thronsaal … HAPS! ----------
-    { szene: { dauer: 3.6, harterSchnitt: true, malen(s) {
+    { szene: { dauer: 3.4, harterSchnitt: true, malen(s) {
       thronsaal(0.15);
       trSchaf(560, 470, F.kruemel, 1.4, 1); name('Krümel', 560, 404);
       text('🎺', 625, 448, 34, '#fff', 'center', false);
@@ -257,13 +258,13 @@
       if (s > 2.0) trAugeRot(px, 480, 1.4);
       saeule(140);
       if (s > 2.4) text('😈', 300, 360, 44, '#fff', 'center', false);
-    } }, toene: [[0.1, () => DROHN(3.5)], [0.3, () => sound.fanfare()], [2.0, () => HERZ()], [2.6, () => HERZ()], [3.1, () => HERZ()]] },
+    } }, toene: [[0.1, () => DROHN(3.5)], [0.3, () => sound.fanfare()], [2.0, () => HERZ()], [2.6, () => HERZ()], [3.0, () => HERZ()]] },
     { szene: { dauer: 1.6, harterSchnitt: true, malen(s) {
       trRaum('#2a0404', '#000');
       const x = vMisch(-100, W / 2, vPhase(s, 0, 0.35)); trSchaf(x, 460, F.socke, 2.6, 1, true); trAugeRot(x, 460, 2.6);
       if (s > 0.35) { ctx.fillStyle = `rgba(255,40,40,${Math.max(0, 0.6 - (s - 0.35))})`; ctx.fillRect(0, 0, W, H); text('HAPS!', W / 2, 220, 90, '#ff4d4d'); }
     } }, toene: [[0.35, () => { sound.haps(); BUMM(); }]] },
-    { szene: { dauer: 2.8, harterSchnitt: true, malen(s) {   // Wolke findet die Wolle
+    { szene: { dauer: 2.6, harterSchnitt: true, malen(s) {   // Wolke findet die Wolle
       thronsaal(0.3);
       vWolleHaufen(520, 490, F.kruemel, 1.6);
       const wx = vMisch(1000, 770, vPhase(s, 0, 0.6)); trSchaf(wx, 490, F.wolke, 1.4, -1, s < 0.6); name('Wolke', wx, 428);
@@ -272,7 +273,7 @@
     } }, toene: [[0.6, () => sound.angst()], [1.0, () => { sound.glocke(); BUMM(); }]] },
 
     // ---------- 4. Das Treffen: Socke LÜGT ----------
-    { szene: { dauer: 3.8, harterSchnitt: true, malen(s) {
+    { szene: { dauer: 3.5, harterSchnitt: true, malen(s) {
       rittersaal('');
       const x = 330, y = 450, gr = 2.8, k = trKopf(x, y, gr);
       trSchaf(x, y, F.socke, gr, 1);
@@ -340,8 +341,8 @@
       // Lotte fliegt … wird gefangen … und zurückgezogen
       const fang = 1.2, zieh = vPhase(s, 1.6, 3.2), e = zieh * zieh * (3 - 2 * zieh);
       let lx, ly;
-      if (s < fang) { const f = s / fang; lx = vMisch(480, 720, f); ly = vMisch(260, 150, f) - Math.sin(f * Math.PI) * 30; }
-      else { lx = vMisch(720, 320, e); ly = vMisch(150, 495, e) - Math.sin(e * Math.PI) * 120; }
+      if (s < fang) { const f = s / fang; lx = vMisch(480, 720, f); ly = vMisch(280, 190, f) - Math.sin(f * Math.PI) * 30; }
+      else { lx = vMisch(720, 320, e); ly = vMisch(190, 495, e) - Math.sin(e * Math.PI) * 120; }
       const flug = Math.min(1, s / fang);
       const zx = s < fang ? vMisch(k.x + 10, lx, flug) : lx, zy = s < fang ? vMisch(k.y - 30, ly, flug) - Math.sin(flug * Math.PI) * 100 : ly;
       ctx.save(); ctx.translate(lx, ly); ctx.rotate(s < 3.2 ? s * 8 : 0); trSchaf(0, 0, F.lotte, 1.3, -1); ctx.restore();
@@ -349,19 +350,19 @@
       trSchaf(bx, by, F.bolle, 1.5, 1); hut(bx, by, 1.5);
       [['Wolke', F.wolke, 620], ['Socke', F.socke, 730], ['Flocke', F.flocke, 840]].forEach(([n, f, x]) => { trSchaf(x, 500, f, 1.1, -1); if (n === 'Socke') nase(x, 500, 1.1, 70, -1); if (n === 'Flocke') ziegenDeko(x, 500, 1.1, -1); if (s > 3.2) text(n === 'Socke' ? '😬' : '😮', x, 440, 30, '#fff', 'center', false); });
       if (s > fang && s < 2.2) text('HAB DICH!', lx, ly - 70, 32, '#ffd166');
-      if (s > 2.2 && s < 3.4) text('YEE-HAW!', W / 2, 160, 54, '#ffd166');
+      if (s > 2.2 && s < 3.4) text('YEE-HAW!', 740, 300, 54, '#ffd166');
       if (s > 3.2) vBlase(320, 450, 'Puh! Danke, Bolle! 🥹', 16);
     } }, toene: [[0.1, () => sound.lasso()], [1.2, () => sound.boing()], [1.6, WUSCH], [2.2, () => ton(500, 0, 0.5, 'square', 0.06, 900)], ...melodie(2.3, WESTERN.slice(0, 5), 0.18, 'sine', 0.08), [3.2, () => sound.plopp()]] },
     { szene: { dauer: 3.2, harterSchnitt: true, malen(s) {   // ECHT! – Lotte war kein Wolf
       rittersaal('🤠 Das Lasso zeigt die Wahrheit …');
       const B = { x: W / 2 - 150, y: 130, w: 300, h: 220 }, gr = 1 + Math.max(0, 0.4 - (s - 0.6)) * 2;
       ctx.fillStyle = 'rgba(255,255,255,0.14)'; rundesRechteck(B.x, B.y, B.w, B.h, 16); ctx.fill();
-      trSchaf(W / 2 - 50, 290, F.lotte, 1.6); text('Lotte', W / 2 + 80, 170, 22, '#fff');
       ctx.strokeStyle = '#c8954a'; ctx.lineWidth = 6; const zu = vPhase(s, 0, 0.5); ctx.beginPath(); ctx.ellipse(W / 2, B.y + B.h / 2, B.w / 2 + 30 - zu * 18, B.h / 2 + 30 - zu * 18, 0, 0, Math.PI * 2); ctx.stroke();
       if (s > 0.6) {
         ctx.fillStyle = 'rgba(74,222,128,0.3)'; rundesRechteck(B.x, B.y, B.w, B.h, 16); ctx.fill();
         text('🐑', W / 2 + 80, 250, 50 * gr, '#fff', 'center', false); text('ECHT!', W / 2 + 80, 318, 30, '#4ade80');
       }
+      trSchaf(W / 2 - 50, 290, F.lotte, 1.6); text('Lotte', W / 2 + 80, 178, 22, '#fff');
       if (s > 1.0) trailerTitel('Lotte ist KEIN Wolf! ✨', 420, s - 1.0, 34, '#4ade80');
       if (s > 1.9) trailerTitel('Aber … wer hat dann GELOGEN? 🤔', 480, s - 1.9, 30, '#ffffff');
     } }, toene: [[0.6, () => sound.geschafft()], [1.9, () => sound.hmm()]] },
@@ -385,19 +386,20 @@
       const K = katapult(640, 440, schwung, s < auf ? Math.sin(zeit * 50) * 0.01 : 0);
       let sx = K.E.x, sy = K.E.y - 22, dreh = 0;
       if (s > auf + 0.25) { const p = flugBahn(K.E, (s - auf - 0.25) * 0.55); sx = p.x; sy = p.y; dreh = (s - auf) * 5; }
+      if (s > auf + 0.9) stern(880, 110, s - auf - 0.9);   // ✨ Pling – weg ist er!
       ctx.save(); ctx.translate(sx, sy); ctx.rotate(dreh); trSchaf(0, 0, F.socke, 1.3, -1); nase(0, 0, 1.3, 160, -1); if (s > 0.3) trAugeRot(0, 0, 1.3); ctx.restore();
       loeffel(K);
       [['Lotte', F.lotte, 80], ['Bolle', F.bolle, 170], ['Wolke', F.wolke, 260]].forEach(([n, f, x], j) => { trSchaf(x, 500 + (j % 2) * 10, f, 1.1, 1); if (n === 'Bolle') hut(x, 500 + 10, 1.1); });
       trSchaf(870, 505, F.flocke, 1.1, -1); ziegenDeko(870, 505, 1.1, -1);
       if (s < auf) vBlase(100, 470, 'Tschüss, Lügennase! 👋', 15);
-      if (s > 1.7) { ctx.fillStyle = 'rgba(0,0,0,0.45)'; rundesRechteck(110, 115, 740, 76, 16); ctx.fill(); trailerTitel('Socke war der LÜGENBARON! 🤥🐺', 153, s - 1.7, 34, '#ff6b6b'); }
-    } }, toene: [[1.2, ABSCHUSS], [1.5, () => ton(1200, 0, 1.4, 'sine', 0.07, 300)], [1.7, () => { BUMM(); fressTon.knurren(); }]] },
-    { szene: { dauer: 3.4, harterSchnitt: true, malen(s) {   // Die Schafe gewinnen!
+      if (s > 1.7) { ctx.globalAlpha = Math.min(1, (s - 1.7) / 0.5); ctx.fillStyle = 'rgba(0,0,0,0.55)'; rundesRechteck(110, 262, 740, 76, 16); ctx.fill(); ctx.globalAlpha = 1; trailerTitel('Socke war der LÜGENBARON! 🤥🐺', 300, s - 1.7, 34, '#ff6b6b'); }
+    } }, toene: [[1.2, ABSCHUSS], [1.5, () => ton(1200, 0, 1.4, 'sine', 0.07, 300)], [1.7, () => { BUMM(); fressTon.knurren(); }], [2.1, () => sound.pling()]] },
+    { szene: { dauer: 3.2, harterSchnitt: true, malen(s) {   // Die Schafe gewinnen!
       burgHof(0.95, false);
       feuerwerk(250, 170, (s % 1.2) / 0.9, '#ffd166'); feuerwerk(700, 140, ((s + 0.6) % 1.2) / 0.9, '#6fe3ff');
       konfetti();
       [[F.lotte, 220], [F.bolle, 370], [F.wolke, 520]].forEach(([f, x], j) => { const y = 480 - Math.abs(Math.sin(zeit * 7 + j)) * 30; trSchaf(x, y, f, 1.4, 1); if (f === F.bolle) hut(x, y, 1.4); });
-      ctx.globalAlpha = 0.5; trSchaf(660, 410 + Math.sin(zeit * 3) * 10, F.kruemel, 1.2, -1, false, true); ctx.globalAlpha = 1;   // Krümel jubelt als Geist
+      ctx.globalAlpha = 0.5; trSchaf(650, 330 + Math.sin(zeit * 3) * 10, F.kruemel, 1.2, -1, false, true); ctx.globalAlpha = 1;   // Krümel jubelt als Geist
       trSchaf(850, 500, F.flocke, 1.3, -1); ziegenDeko(850, 500, 1.3, -1);
       if (s > 1.4) vBlase(800, 436, 'Und ICH?! Mich wollte KEINER! 😤', 15);
       titel('🐑 SCHAFE GEWINNEN! 🎉', 160, s, 0.1, 54, '#4ade80');
@@ -415,10 +417,11 @@
       ctx.save(); ctx.translate(fx, fy); ctx.rotate(dreh); trSchaf(0, 0, F.flocke, 1.3, -1, s < 0.9); ziegenDeko(0, 0, 1.3, -1); ctx.restore();
       loeffel(K);
       if (s > 0.9 && s < auf) vBlase(fx, fy - 60, 'Dann flieg ich eben SELBST! 😏', 16);
-      if (s > auf && s < auf + 0.9) text('BOING!', 650, 220, 44, '#ffd166');
+      if (s > auf && s < 2.4) text('BOING!', 650, 220, 44, '#ffd166');
+      if (s > auf + 0.7) stern(880, 110, s - auf - 0.7);
       if (s > 2.4) { const k = huepfRein(vPhase(s, 2.4, 2.8)); ctx.save(); ctx.translate(W / 2, 170); ctx.rotate(-0.05); ctx.scale(k, k); text('🐐 ZIEGE GEWINNT!?', 0, 0, 58, '#ffb347'); ctx.restore(); }
       if (s > 3.2) { ctx.fillStyle = 'rgba(0,0,0,0.5)'; rundesRechteck(140, 470, 680, 50, 14); ctx.fill(); trailerTitel('Nö! Man muss RAUSGEWÄHLT werden, Flocke! 😂', 495, s - 3.2, 24, '#ffffff'); }
-    } }, toene: [[0.2, () => sound.meckern()], [1.9, ABSCHUSS], [2.4, () => sound.siegZiege(0)], [3.2, () => sound.fehler()]] },
+    } }, toene: [[0.2, () => sound.meckern()], [1.9, ABSCHUSS], [2.4, () => sound.siegZiege(0)], [2.6, () => sound.pling()], [3.2, () => sound.fehler()]] },
 
     // ---------- Ende ----------
     { szene: trEndKarte3(['luegner', 'lasso', 'ziege'], () => burgHof(0.85)), toene: ENDE_MUSIK },

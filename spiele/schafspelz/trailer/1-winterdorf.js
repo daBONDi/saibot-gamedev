@@ -202,7 +202,7 @@
       });
       schneefall(60);
       if (s > 0.8) { const k = plopp(s, 0.8, 1.2); ctx.save(); ctx.translate(W / 2, 150); ctx.scale(k, k); text('❄️ NEUES SPIEL! ❄️', 0, 0, 50, '#ffd166'); ctx.restore(); }
-      if (s > 1.5) trailerTitel('im Winterdorf', 205, s - 1.5, 26, '#ffffff');
+      if (s > 1.4) { ctx.globalAlpha = vPhase(s, 1.4, 1.9); text('im ❄️ Winterdorf', W / 2, 212, 28, '#bfe3ff'); ctx.globalAlpha = 1; }
     } }, toene: [[0.1, () => sound.glocke()], ...SCHELLEN(0.5, 2.8), ...WINTER_LIED(0.6)] },
     { szene: { dauer: 3.0, harterSchnitt: true, malen(s) {   // Pssst …
       ctx.fillStyle = '#04060f'; ctx.fillRect(0, 0, W, H);
@@ -221,25 +221,25 @@
     // ---------- 2. Am Eisloch: Flocke macht sich unsichtbar ----------
     { szene: { dauer: 4.0, harterSchnitt: true, malen(s) {
       eisSee(0.2);
-      trSchaf(560, 400, F.wolke, 0.75, 1); text('Wolke', 560, 360, 13, '#fff');   // Wolke ganz hinten
+      trSchaf(500, 400, F.wolke, 0.75, 1); text('Wolke', 500, 360, 13, '#fff');   // Wolke ganz hinten
       trSchaf(200, 468, F.lotte, 1.3, 1); angel(225, 452, 300, 482); name('Lotte', 200, 405);
       if (s > 0.3 && s < 1.6) blase(200, 395, 'Gleich beißt einer an! 🎣', 15);
-      requisit('schneemann', 690, 488, 2.2);
+      requisit('schneemann', 600, 488, 2.2);
       // 👻 Flocke lädt: wird immer durchsichtiger (das sehen ALLE!)
       const lad = vPhase(s, 1.4, 2.9);
       if (lad < 1) {
         ctx.save();
         if (lad > 0) ctx.globalAlpha = Math.max(0.12, 0.25 + 0.75 * (1 - lad) * (0.8 + Math.sin(zeit * 30) * 0.2));
-        trSchaf(800, 488, F.flocke, 1.35, -1); if (s > 0.8) augeRot(800, 488, 1.35, -1);
+        trSchaf(760, 488, F.flocke, 1.35, -1); if (s > 0.8) augeRot(760, 488, 1.35, -1);
         ctx.restore();
-        if (s > 0.8 && s < 1.4) text('😈', 800, 400, 36, '#fff', 'center', false);
-        if (lad > 0) { text('⏳', 845, 420, 26, '#fff', 'center', false); text('wird durchsichtig …', 800, 525, 16, ROLLEN_FARBE.schleicher || '#9aa4b5'); }
-        name('Flocke', 800, 428);
+        if (s > 0.8 && s < 1.4) text('😈', 760, 380, 36, '#fff', 'center', false);
+        if (lad > 0) text('⏳ wird durchsichtig …', 790, 372, 17, '#d6dcff');
+        name('Flocke', 760, 428);
       }
       if (lad > 0 && lad < 1) knopf('👻', 'Unsichtbar', '#9aa4b5', s < 1.65);
-      if (s > 2.9) { const x = spuren(790, 560, 514, (s - 2.9) / 1.1, 0.2); schneePuff(x, 514); }
-      if (s > 2.0) text('❓', 560, 330, 26, '#ffd166', 'center', false);
-      if (s > 2.6) blase(560, 345, 'Hä? Wo ist Flocke hin? 🤔', 14);
+      if (s > 2.9) { const x = spuren(750, 470, 514, (s - 2.9) / 1.1, 0.2); schneePuff(x, 514); }
+      if (s > 2.0 && s <= 2.6) text('❓', 500, 330, 26, '#ffd166', 'center', false);
+      if (s > 2.6) blase(500, 345, 'Hä? Wo ist Flocke hin? 🤔', 15);
       schneefall(45);
     } }, toene: [[0.1, () => DROHN(3.9)], [0.3, () => sound.pling()], [1.4, () => sound.klack()], [1.45, () => ton(900, 0, 1.4, 'sine', 0.08, 200)], [2.9, () => sound.huuu()], ...SCHRITTE(3.0, 1.0)] },
     { szene: trBanner('schleicher', F.flocke), toene: bannerMusik(0) },
@@ -374,13 +374,14 @@
     // ---------- 8. Rauswurf: mit dem Schlitten den Hang runter! ----------
     { szene: { dauer: 4.8, harterSchnitt: true, malen(s) {
       himmel(0.85); berge(430, 0.85);
-      tannen(470, [560, 610, 660, 900, 950], 0.55);
+      ctx.fillStyle = '#b9c8dd'; ctx.fillRect(0, 440, W, H - 440);   // Tal unten
+      tannen(470, [560, 610, 660, 880, 930], 0.55);
       // Der Hang: oben flach, dann steil runter, unten die Schanze
       const hang = new Path2D(); hang.moveTo(0, 250); hang.lineTo(250, 250); hang.quadraticCurveTo(300, 252, 330, 268); hang.lineTo(740, 480); hang.quadraticCurveTo(790, 500, 830, 455); hang.lineTo(830, H); hang.lineTo(0, H); hang.closePath();
       ctx.fillStyle = '#dfe8f3'; ctx.fill(hang); ctx.strokeStyle = '#a9bdd6'; ctx.lineWidth = 3; ctx.stroke(hang);
       // Wo ist der Schlitten?  (u = Strecke 0 … 1)
       const pos = u => {
-        if (u < 0.1) return [vMisch(220, 300, u / 0.1), 250 + (u / 0.1) * 10, 0.15 * u / 0.1];
+        if (u < 0.1) return [vMisch(255, 300, u / 0.1), 250 + (u / 0.1) * 10, 0.15 * u / 0.1];
         if (u < 0.85) { const k = (u - 0.1) / 0.75; return [vMisch(300, 740, k), vMisch(262, 478, k), 0.46]; }
         const k = (u - 0.85) / 0.15; return [vMisch(740, 828, k), vMisch(478, 452, k), vMisch(0.2, -0.6, k)];
       };
@@ -399,8 +400,8 @@
       if (s > 1.4 && s < 3.4) text('WUIIIII!', 560, 300, 40, '#bfe3f5');
       if (s < 0.9) blase(x, y - 60, 'Das ist viel zu steil! 😢', 15);
       // Die Herde guckt zu (oben links)
-      [[40, F.bolle], [100, F.wolke], [160, F.kruemel]].forEach(([hx, f]) => trSchaf(hx, 242, f, 0.85, 1));
-      trSchaf(s < 0.9 ? 205 : 205 + Math.min(30, (s - 0.9) * 90), 242, F.socke, 0.85, 1, s > 0.7 && s < 1.2);   // Socke gibt den Schubs
+      [[30, F.bolle], [80, F.wolke], [130, F.kruemel]].forEach(([hx, f]) => trSchaf(hx, 236, f, 0.8, 1));
+      trSchaf(s < 0.9 ? 180 : 180 + Math.min(30, (s - 0.9) * 90), 236, F.socke, 0.8, 1, s > 0.7 && s < 1.2);   // Socke gibt den Schubs
       if (s > 3.6) { trailerTitel('Flocke war der SCHLEICH-WOLF 👻🐺', 120, s - 3.6, 30, '#ffffff'); }
       schneefall(60, 30);
     } }, toene: [[0.2, () => sound.jaul()], [0.9, () => sound.rutsch()], [0.9, () => rauschen(1.8, 300, 2500, 0.3)], ...SCHELLEN(0.9, 1.8, 0.03), [2.7, () => sound.boing()], [3.8, () => sound.pling()], [3.6, () => BUMM()]] },

@@ -323,16 +323,16 @@
 
     // ---------- 5. Die Pfotenspur führt zum Wolf ----------
     { szene: { dauer: 3.8, harterSchnitt: true, malen(s) {
-      station({ schild: '🐚 Muschelbank', schildX: 230, dunkel: 0.15 });
+      station({ schild: '🐚 Muschelbank', schildX: 120, dunkel: 0.15 });
       muscheln();
       vWolleHaufen(635, 478, F.wolke, 1.5); kiste(560, 520, 3.0);
       // Die Spur geht vom linken Rand bis zu Socke
-      for (let i = 0; i < 9; i++) { const px = 60 + i * 85, a = begrenzt((s - i * 0.18) / 0.3, 0, 1); if (a > 0) pfote(px, 515 - (i % 2) * 22, 1, a * (0.7 + Math.sin(zeit * 6 + i) * 0.3)); }
       const bx = vMisch(-80, 330, vPhase(s, 0, 2.0));
       trSchaf(bx, 480, F.bolle, 1.4, 1, s < 2.0); name('Bolle', bx, 412);
       trSchaf(820, 470, F.socke, 1.4, -1); name('Socke', 820, 402);
+      for (let i = 0; i < 9; i++) { const px = 60 + i * 85, a = begrenzt((s - i * 0.18) / 0.3, 0, 1); if (a > 0) pfote(px, 522 - (i % 2) * 16, 1, a * (0.8 + Math.sin(zeit * 6 + i) * 0.2)); }
       if (s > 0.7 && s < 2.4) vBlase(820, 388, 'Ich sammle nur Perlen! 😇', 15);
-      if (s > 2.4) { text('❗', 600, 380, 44, '#ffd166', 'center', false); vBlase(bx, 390, 'Das ist WOLKES Wolle!! 😱', 16); }
+      if (s > 2.4) { text('❗', 600, 380, 44, '#ffd166', 'center', false); vBlase(bx + 60, 395, 'Das ist WOLKES Wolle!! 😱', 16); }
       if (s > 3.0) augeRot(820, 470, 1.4);
       if (s > 0.2 && s < 2.4) text('🐾 Die Spur führt zum WOLF!', W / 2, 120, 26, '#ffd166');
     } }, toene: [...[0.2, 0.6, 1.0, 1.4].map(z => [z, () => sound.trippel()]), [0.7, () => sound.pfeifen()], [2.4, () => { BUMM(); sound.angst(); }], [3.0, () => fressTon.knurren()]] },
@@ -419,7 +419,7 @@
         ctx.strokeStyle = `rgba(230,250,255,${Math.max(0, 1 - p * 3)})`; ctx.lineWidth = 3;   // Die Blase zerplatzt
         for (let i = 0; i < 10; i++) { const a = i / 10 * Math.PI * 2, d = 62 + p * 160; ctx.beginPath(); ctx.arc(bx + Math.cos(a) * d, OBEN - 10 + Math.sin(a) * d * 0.6, 5, 0, 7); ctx.stroke(); }
         const q = Math.min(p, 1.2);
-        ctx.save(); ctx.translate(bx + q * 330, OBEN + 20 - 200 * q + 150 * q * q); ctx.rotate(q * 9); trSchaf(0, 0, F.socke, 1.0); ctx.restore();
+        ctx.save(); ctx.translate(bx + q * 330, OBEN + 20 - 170 * q + 150 * q * q); ctx.rotate(q * 9); trSchaf(0, 0, F.socke, 1.0); ctx.restore();
         if (p > 1.2) text('PLATSCH! 💦', bx + 400, OBEN + 40, 28, '#ffffff');
         if (p < 0.7) text('PLOPP!', bx, OBEN + 50, 40, '#ffffff');
       }
