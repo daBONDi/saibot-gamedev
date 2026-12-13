@@ -632,10 +632,13 @@ const TANKSTELLE = { x: 31.2, z: 21.6 };   // Die Hof-Tankstelle steht in der Sc
 // Links neben dem Scheunentor: 2 Kisten unten, 1 oben drauf, in zwei davon liegen Äpfel. Die Schrift zeigt zum Hof.
 {
   const S = SCHEUNE;
-  const KISTEN = [   // [x, z, y, Drehung, mit Äpfeln?]   (eine Kiste ist 0,5 m breit, 0,4 m tief, 0,3 m hoch)
-    [S.x1 + 0.55, S.z1 - 0.45, 0, Math.PI + 0.05, true],
-    [S.x1 + 1.12, S.z1 - 0.47, 0, Math.PI - 0.04, false],
-    [S.x1 + 0.84, S.z1 - 0.46, 0.3, Math.PI + 0.12, true],
+  // 📏 Maßstab: Modelle sind im Viewer für einen 1,60-m-Menschen gebaut. Der Farmer ist 1,90 m groß,
+  // also wird alles um 1,90 / 1,60 vergrößert, damit es zum Farmer passt.
+  const GROESSE = 1.9 / 1.6;
+  const KISTEN = [   // [x, z, y, Drehung, mit Äpfeln?]   (eine Kiste ist 0,5 m breit, 0,4 m tief, 0,3 m hoch – mal GROESSE)
+    [S.x1 + 0.4 + 0.25 * GROESSE, S.z1 - 0.45 * GROESSE, 0, Math.PI + 0.05, true],
+    [S.x1 + 0.4 + 0.82 * GROESSE, S.z1 - 0.47 * GROESSE, 0, Math.PI - 0.04, false],
+    [S.x1 + 0.4 + 0.54 * GROESSE, S.z1 - 0.46 * GROESSE, 0.3 * GROESSE, Math.PI + 0.12, true],
   ];
   const apfelMat = [mat(0xc8231e, { roughness: 0.45 }), mat(0xd94a1f, { roughness: 0.45 }), mat(0x8fbf2a, { roughness: 0.5 })];
   const apfelGeo = new THREE.SphereGeometry(0.042, 10, 8);
@@ -643,7 +646,7 @@ const TANKSTELLE = { x: 31.2, z: 21.6 };   // Die Hof-Tankstelle steht in der Sc
     for (const [x, z, y, dreh, aepfel] of KISTEN) {
       const kiste = gltf.scene.clone(true);
       kiste.traverse(o => { if (o.isMesh) o.castShadow = o.receiveShadow = true; });
-      kiste.position.set(x, y, z); kiste.rotation.y = dreh;
+      kiste.position.set(x, y, z); kiste.rotation.y = dreh; kiste.scale.setScalar(GROESSE);
       if (aepfel) for (let k = 0; k < 25; k++) {   // Äpfel: eine volle Schicht (5 × 4) und 5 oben drauf
         const a = new THREE.Mesh(apfelGeo, apfelMat[k % 7 === 3 ? 2 : k % 2]);
         const oben = k >= 20, spalte = k % 5, reihe = Math.floor(k / 5);
@@ -655,7 +658,7 @@ const TANKSTELLE = { x: 31.2, z: 21.6 };   // Die Hof-Tankstelle steht in der Sc
       scene.add(kiste);
     }
   });
-  hindernisse.push({ x: S.x1 + 0.84, z: S.z1 - 0.46, hb: 0.6, ht: 0.25 });
+  hindernisse.push({ x: S.x1 + 0.4 + 0.54 * GROESSE, z: S.z1 - 0.46 * GROESSE, hb: 0.6 * GROESSE, ht: 0.25 * GROESSE });
 }
 const inScheune = (x, z, rand = 0) => x > SCHEUNE.x1 - rand && x < SCHEUNE.x2 + rand && z > SCHEUNE.z1 - rand && z < SCHEUNE.z2 + rand;
 

@@ -70,7 +70,7 @@
     <div id="werkzeug">
       <button id="drehen" title="R">🔄 Drehen</button>
       <button id="gitter" class="an" title="G">▦ Boden</button>
-      <button id="mensch" title="M">🧍 Größenvergleich</button>
+      <button id="mensch" class="an" title="M">🧍 Mensch + 📏 1 m</button>
       <button id="draht" title="W">🕸️ Drahtgitter</button>
       <select id="hinter" title="Hintergrund">
         <option value="hell">☁️ Hell</option><option value="dunkel">🌙 Dunkel</option><option value="himmel">🌤️ Himmel</option><option value="gras">🌱 Wiese</option>
@@ -183,7 +183,7 @@ function zeichneListe() {
     liste.innerHTML = `<div class="leer">Keine 3D-Modelle gefunden 🤷<br><br>Die KI legt sie in<br><code>spiele/${wahl.startsWith('_') ? '&lt;spiel&gt;' : wahl}/assets/models/</code><br>ab.<br><br>Du kannst auch eine .glb-Datei rechts hineinziehen.</div>`;
     return;
   }
-  liste.insertAdjacentHTML('beforeend', `<p class="hinweis"><kbd>↑</kbd><kbd>↓</kbd> wählen · <kbd>F</kbd> ⭐ · <kbd>X</kbd> 👎 · <kbd>C</kbd> Name kopieren · <kbd>N</kbd> nebeneinander · <kbd>R</kbd> drehen · <kbd>M</kbd> Mensch · <kbd>W</kbd> Draht · <kbd>1</kbd>–<kbd>4</kbd> Ansicht · Maus: ziehen = drehen, Rad = zoomen, rechts ziehen = schieben</p>`);
+  liste.insertAdjacentHTML('beforeend', `<p class="hinweis">📏 Maßstab: <b>1 Einheit = 1 Meter</b> · Mensch = 1,60 m<br><kbd>↑</kbd><kbd>↓</kbd> wählen · <kbd>F</kbd> ⭐ · <kbd>X</kbd> 👎 · <kbd>C</kbd> Name kopieren · <kbd>N</kbd> nebeneinander · <kbd>R</kbd> drehen · <kbd>M</kbd> Mensch + 1-m-Maßstab · <kbd>W</kbd> Draht · <kbd>1</kbd>–<kbd>4</kbd> Ansicht · Maus: ziehen = drehen, Rad = zoomen, rechts ziehen = schieben</p>`);
   for (const g of namen) {
     const box = document.createElement('div'); box.className = 'gruppe';
     box.innerHTML = `<h2><span>${g}</span>${gruppen[g].length > 1 ? '<button title="Alle Varianten nebeneinander (N)">👀 nebeneinander</button>' : ''}</h2>`;
@@ -261,7 +261,8 @@ const boden = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.ShadowMate
 boden.rotation.x = -Math.PI / 2; boden.receiveShadow = true; szene.add(boden);
 let gitter = new THREE.GridHelper(1, 10, 0x888888, 0xcccccc); szene.add(gitter);
 
-// Größenvergleich: einfache Figur, 1,6 m groß
+// Größenvergleich: einfache Figur, 1,6 m groß, daneben ein 1-m-Maßstab.
+// MASSSTAB FÜR ALLE MODELLE: 1 Einheit = 1 Meter (siehe MASSSTAB.md)
 const mensch = new THREE.Group();
 {
   const mat = new THREE.MeshStandardMaterial({ color: 0x7a8cff, roughness: 0.7 });
@@ -272,7 +273,25 @@ const mensch = new THREE.Group();
   teil(new THREE.CapsuleGeometry(0.05, 0.55, 4, 12), -0.25, 1.0, 0);
   teil(new THREE.CapsuleGeometry(0.05, 0.55, 4, 12), 0.25, 1.0, 0);
   teil(new THREE.SphereGeometry(0.12, 20, 16), 0, 1.48, 0);
-  mensch.visible = false; szene.add(mensch);
+  // 📏 Maßstab: 1 Meter hoch, rot-weiß in 10-cm-Streifen
+  const streifen = [new THREE.MeshStandardMaterial({ color: 0xd62828, roughness: 0.6 }), new THREE.MeshStandardMaterial({ color: 0xf5f5f5, roughness: 0.6 })];
+  for (let k = 0; k < 10; k++) {
+    const s = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.1, 0.04), streifen[k % 2]);
+    s.position.set(0.55, 0.05 + k * 0.1, 0); s.castShadow = true; mensch.add(s);
+  }
+  // Schilder mit der Größe
+  const schild = (text, x, y) => {
+    const c = document.createElement('canvas'); c.width = 256; c.height = 80;
+    const g = c.getContext('2d');
+    g.fillStyle = 'rgba(20,22,27,.85)'; g.beginPath(); g.roundRect(0, 0, 256, 80, 20); g.fill();
+    g.fillStyle = '#fff'; g.font = 'bold 44px system-ui'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, 128, 42);
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, depthTest: false }));
+    sp.scale.set(0.4, 0.125, 1); sp.position.set(x, y, 0); sp.renderOrder = 10; mensch.add(sp);
+  };
+  schild('1,60 m', 0, 1.78);
+  schild('1 m', 0.55, 1.12);
+  mensch.visible = true; szene.add(mensch);
 }
 
 let inhalt = new THREE.Group(); szene.add(inhalt);
@@ -335,7 +354,7 @@ async function zeigeModelle(liste) {
   mensch.position.set(gr.x / 2 + Math.max(0.3, radius * 0.15) + 0.25, 0, 0);
   if (liste.length === 1) {
     const s = liste[0];
-    $('infoBox').innerHTML = `<b>${s.spiel ? s.spiel + ' / ' : ''}${s.stamm}</b><br>📏 Breite ${meter(s._gr.x)} · Höhe ${meter(s._gr.y)} · Tiefe ${meter(s._gr.z)}<br>🔺 ${s._z.dreiecke} Dreiecke · 🎨 ${s._z.materialien} Materialien`;
+    $('infoBox').innerHTML = `<b>${s.spiel ? s.spiel + ' / ' : ''}${s.stamm}</b><br>📏 Breite ${meter(s._gr.x)} · Höhe ${meter(s._gr.y)} · Tiefe ${meter(s._gr.z)}<br>🔺 ${s._z.dreiecke} Dreiecke · 🎨 ${s._z.materialien} Materialien<br>🧍 ${Math.round(s._gr.y / 1.6 * 100)} % so hoch wie der Mensch (1,60 m)`;
   } else $('infoBox').innerHTML = `<b>👀 ${liste.length} Varianten nebeneinander</b><br>Klick links auf eine, um sie allein zu sehen`;
   nebenLabelListe = liste.length > 1 ? labels : [];
   for (const l of nebenLabelListe) { l.el = document.createElement('div'); l.el.textContent = l.text; $('nebenLabels').appendChild(l.el); }

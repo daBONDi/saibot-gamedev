@@ -1,0 +1,27 @@
+# 📏 Maßstab für alle 3D-Modelle
+
+**1 Einheit = 1 Meter.** Jedes Modell wird so groß gebaut, wie es in echt wäre.
+
+## Vergleichsfigur
+- In der 3D-Vorschau steht immer ein **Mensch mit 1,60 m** und daneben ein **rot-weißer 1-Meter-Maßstab** (10-cm-Streifen).
+- Modelle stehen mit der Unterseite auf dem Boden (Höhe 0) und schauen mit der Vorderseite nach vorne.
+  - In Sculta: Z ist oben, vorne ist −Y.
+  - In Three.js/GLB: Y ist oben, vorne ist +Z.
+
+## Figuren in den Spielen
+| Spiel | Figur | Größe |
+| --- | --- | --- |
+| Farming Game | Farmer | ca. 1,90 m (mit Hut ca. 2,2 m) |
+
+## Typische echte Größen (zum Nachschauen)
+| Ding | Größe |
+| --- | --- |
+| Obstkiste | 50 × 40 × 30 cm |
+| Schatztruhe | 80 × 50 × 65 cm |
+| Stuhl (Sitzhöhe) | 45 cm |
+| Tisch | 75 cm hoch |
+| Tür | 2,00 m hoch, 90 cm breit |
+| Stockwerk | ca. 3 m |
+| Auto | 4,5 m lang, 1,5 m hoch |
+| Traktor | ca. 4 m lang, 3 m hoch |
+| Laubbaum | 8–20 m |
