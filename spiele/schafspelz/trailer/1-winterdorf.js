@@ -15,10 +15,7 @@
     text(t, bx + b / 2, by + h / 2, gr, '#1b1f3a', 'center', false);
   };
   const name = (n, x, y) => text(n, x, y, 15, '#ffffff');
-  const augeRot = (x, y, gr, r = 1) => {   // 🔴 Böses Auge – auch wenn das Schaf nach links guckt
-    const kx = x + 21 * gr * r, ky = y - 14 * gr;
-    ctx.save(); ctx.shadowColor = '#ff2a2a'; ctx.shadowBlur = 14; ctx.fillStyle = '#ff2a2a'; ellipse(kx + 6 * gr * r, ky - 2 * gr, 3 * gr, 2 * gr); ctx.fill(); ctx.restore();
-  };
+  const augeRot = (x, y, gr, r = 1) => trAugeRot(x, y, gr, r);   // 🔴 Böses Auge (r = -1: Schaf guckt nach links)
   const plopp = (s, a, b) => huepfRein(vPhase(s, a, b));   // „Plopp“-Größe für Texte
 
   // ---------- ❄️ Das Winterdorf malen ----------

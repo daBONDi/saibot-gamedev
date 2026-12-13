@@ -175,7 +175,7 @@
     schaeferHut(x, y, gr, r);
   }
   const name = (n, x, y) => text(n, x, y, 15, '#ffffff');
-  const augeRot = (x, y, gr, r = 1) => { const k = trKopf(x, y, gr, r); ctx.save(); ctx.shadowColor = '#ff2a2a'; ctx.shadowBlur = 14; ctx.fillStyle = '#ff2a2a'; ellipse(k.x + 6 * gr * r, k.y - 2 * gr, 3 * gr, 2 * gr); ctx.fill(); ctx.restore(); };   // 🔴 (schaut auch nach links richtig)
+  const augeRot = trAugeRot;   // 🔴 (4. Wert: -1 = Schaf schaut nach links)
   const titelPlopp = (t, y, s, a, gr, farbe, x = W / 2) => { const k = huepfRein(vPhase(s, a, a + 0.4)); if (k <= 0) return; ctx.save(); ctx.translate(x, y); ctx.scale(k, k); text(t, 0, 0, gr, farbe); ctx.restore(); };
   const KIKERIKI = () => { ton(520, 0, 0.12, 'sawtooth', 0.07, 780); ton(780, 0.14, 0.12, 'sawtooth', 0.07, 700); ton(700, 0.28, 0.5, 'sawtooth', 0.07, 1000); };
   const QUAK = () => { ton(420, 0, 0.12, 'square', 0.08, 300); ton(400, 0.16, 0.12, 'square', 0.08, 280); };

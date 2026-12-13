@@ -236,7 +236,8 @@ function vSchild(x, y, t, farbe = '#fff', gr = 18) { text(t, x, y, gr, farbe); }
 function vBlase(x, y, t, groesse = 15) {   // 💬 Sprechblase (Spitze zeigt nach unten auf (x, y))
   ctx.font = `bold ${groesse}px system-ui, sans-serif`;
   const b = ctx.measureText(t).width + 24, h = groesse + 18;
-  const bx = begrenzt(x - b / 2, 6, VB - b - 6), by = y - h - 12;
+  const breite = neuesVideo && VIDEOS[neuesVideo.art] && VIDEOS[neuesVideo.art].trailer ? W : VB;   // Trailer sind breiter als Erklär-Videos
+  const bx = begrenzt(x - b / 2, 6, breite - b - 6), by = y - h - 12;
   ctx.fillStyle = '#fff'; rundesRechteck(bx, by, b, h, 10); ctx.fill();
   dreieck(x - 8, by + h - 1, x + 8, by + h - 1, x, y);
   text(t, bx + b / 2, by + h / 2, groesse, '#1b1f3a', 'center', false);

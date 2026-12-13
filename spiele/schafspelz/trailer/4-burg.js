@@ -387,7 +387,7 @@
       let sx = K.E.x, sy = K.E.y - 22, dreh = 0;
       if (s > auf + 0.25) { const p = flugBahn(K.E, (s - auf - 0.25) * 0.55); sx = p.x; sy = p.y; dreh = (s - auf) * 5; }
       if (s > auf + 0.9) stern(880, 110, s - auf - 0.9);   // ✨ Pling – weg ist er!
-      ctx.save(); ctx.translate(sx, sy); ctx.rotate(dreh); trSchaf(0, 0, F.socke, 1.3, -1); nase(0, 0, 1.3, 160, -1); if (s > 0.3) trAugeRot(0, 0, 1.3); ctx.restore();
+      ctx.save(); ctx.translate(sx, sy); ctx.rotate(dreh); trSchaf(0, 0, F.socke, 1.3, -1); nase(0, 0, 1.3, 160, -1); if (s > 0.3) trAugeRot(0, 0, 1.3, -1); ctx.restore();
       loeffel(K);
       [['Lotte', F.lotte, 80], ['Bolle', F.bolle, 170], ['Wolke', F.wolke, 260]].forEach(([n, f, x], j) => { trSchaf(x, 500 + (j % 2) * 10, f, 1.1, 1); if (n === 'Bolle') hut(x, 500 + 10, 1.1); });
       trSchaf(870, 505, F.flocke, 1.1, -1); ziegenDeko(870, 505, 1.1, -1);
