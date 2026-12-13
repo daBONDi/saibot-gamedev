@@ -371,10 +371,14 @@ Object.assign(WAFFEN, {
     cd: 0.62, kosten: 6, speed: 760, bremse: 1.3, schaden: 52, klecks: 19, spur: 7, streu: 0.02, anzahl: 1, reichweite: 320, schussLaufen: 0.4 },
   farbrush: { typ: 'spritzer', name: 'Farbrush', emoji: '🧽', info: 'Ganz kurze Reichweite, aber viele Kugeln auf einmal – malt richtig viel! Ein Treffer macht wenig Schaden.', modell: { form: 'farbrush' },
     cd: 0.09, kosten: 1.7, speed: 430, bremse: 3.3, schaden: 6, klecks: 19, spur: 9, streu: 0.55, anzahl: 4, reichweite: 130 },
+  // 🪭 Farbfächer: wie der Pinsel – aber erst kurz ausholen, dann fliegt die Tinte viel weiter
+  farbfaecher: { typ: 'pinsel', name: 'Farbfächer', emoji: '🪭', info: 'Wie der Pinsel: halten = schieben. Beim Schwingen erst kurz ausholen – dann fliegt die Tinte richtig weit!', modell: { form: 'faecher' }, ulti: 'welle', reichweite: 240,
+    nah: { rollBreite: 16, rollSchaden: 3, rollTempo: 200, rollKosten: 1.6, schwingCd: 0.72, schwingDauer: 0.62, abwurf: 0.42, art: 'seite' },
+    schwung: { anzahl: 6, streu: 0.5, speed: 640, bremse: 1.9, schaden: 34, klecks: 14, spur: 8, kosten: 6 } },
 });
 // Welche Firma baut welche Waffe?
 for (const [f, liste] of Object.entries({
-  zwecko: ['roller', 'pinsel', 'breitroller', 'gigaroller', 'miniroller', 'bogen', 'flitzbogen', 'tana', 'wirbeltana', 'grosstana'],
+  zwecko: ['roller', 'pinsel', 'farbfaecher', 'breitroller', 'gigaroller', 'miniroller', 'bogen', 'flitzbogen', 'tana', 'wirbeltana', 'grosstana'],
   altra:  ['sniper', 'miniliter', 'liter', 'kanone', 'langbogen', 'farblon'],
   u24:    ['spritzer', 'doppel', 'eimer', 'blubber', 'klecksling', 'schwerling', 'miniling', 'schirm', 'campingschirm', 'abkoppler', 'oneschirm', 'farbrush'],
 })) for (const w of liste) WAFFEN[w].firma = f;
@@ -441,6 +445,7 @@ const SET_DATEN = [
   ['oneschirm', 'klebe', 'laser',   400,   'wand',      'trifarb', 550],
   ['farblon',  'marker', 'sauger',  450,   'springturm', 'raketen', 600],
   ['farbrush', 'springturm', 'welle', 300, 'marker',    'sauger',  450],
+  ['farbfaecher', 'klecks', 'welle', 450, 'marker',   'hammerhai', 600],
 ];
 // Jede Waffe gibt es außerdem von den 3 Firmen – jede Firma mit eigener Bombe und Ulti (wie Watzo)
 const FIRMEN_VARIANTEN = {
@@ -3276,6 +3281,29 @@ function baueWaffe(art, m, team, watzo = false, variante = null) {
       break;
     }
     case 'pinsel': {
+      if (WAFFEN[art] && WAFFEN[art].modell && WAFFEN[art].modell.form === 'faecher') {   // 🪭 Farbfächer: aufgeklappter Riesenfächer
+        const holz = mat('#7d4a22', { roughness: 0.55 }), lack = mat('#2b1a10', { roughness: 0.3, metalness: 0.2 });
+        g.add(zylinder(lack, 1.2, 1.4, 7, 0, -1.5, 0), ringY(MAT_GOLD, 1.45, 0.35, 0, 1.6, 0), kugel(MAT_GOLD, 1.3, 0, -5.4, 0));   // Griff mit Goldring
+        const quaste = new THREE.Group(); quaste.position.y = -6.4; g.add(quaste); ud.quaste = quaste;                                  // Quaste unten
+        quaste.add(zylinder(mat('#e63946'), 0.25, 0.25, 2.4, 0, -1.2, 0), new THREE.Mesh(new THREE.ConeGeometry(1, 3, 8), mat('#e63946')));
+        quaste.children[1].position.y = -3.4; quaste.children[1].rotation.x = Math.PI;
+        const kopf = new THREE.Group(); kopf.position.set(0, 2.2, 0); g.add(kopf); ud.pinselKopf = kopf;
+        const R = 17, R0 = 4, a0 = -0.15, bogen = 1.95, N = 10;                       // von vorne-unten bis nach oben aufgeklappt
+        const papier = [mat(TEAMS[team].col, { side: THREE.DoubleSide, roughness: 0.6 }), mat('#fff6e6', { side: THREE.DoubleSide, roughness: 0.7 })];
+        for (let i = 0; i < N; i++) {
+          const seg = new THREE.Mesh(new THREE.RingGeometry(R0, R, 3, 1, a0 + i * bogen / N, bogen / N), papier[i % 2]);
+          seg.rotation.z = 0; seg.position.z = (i % 2 ? 0.15 : -0.15); kopf.add(seg);   // leicht gefaltet (Zickzack)
+        }
+        for (let i = 0; i <= N; i++) { const a = a0 + i * bogen / N, rippe = klotz(holz, R + 0.5, 0.5, 0.7, (R + 0.5) / 2, 0, 0); const h = new THREE.Group(); h.rotation.z = a; h.add(rippe); kopf.add(h); }   // Holzrippen
+        const rand = new THREE.Mesh(new THREE.TorusGeometry(R, 0.75, 6, 30, bogen), tinte); rand.rotation.z = a0; kopf.add(rand);   // Tinten-Rand
+        for (let i = 0; i < 6; i++) { const a = a0 + (i + 0.5) * bogen / 6; kopf.add(kugel(tinte, 0.9 + (i % 2) * 0.4, Math.cos(a) * (R + 0.6), Math.sin(a) * (R + 0.6) - 1.2, 0, 1, 1.8, 1)); }   // Tropfen
+        kopf.add(zylinderZ(MAT_GOLD, 1.4, 1.4, 2.2, 0, 0, 0));                         // Gelenk-Niete
+        const blume = new THREE.Group(); blume.position.set(Math.cos(a0 + bogen * 0.55) * 11, Math.sin(a0 + bogen * 0.55) * 11, 0.4); kopf.add(blume);   // kleine Blume aufs Papier gemalt
+        for (let i = 0; i < 5; i++) { const a = i * 1.256; blume.add(kugel(mat(TEAMS[team].hell), 1.1, Math.cos(a) * 1.4, Math.sin(a) * 1.4, 0, 1, 1, 0.3)); }
+        blume.add(kugel(MAT_GOLD, 0.8, 0, 0, 0.2, 1, 1, 0.4));
+        ud.blitz = kugel(blitzMat, 2.5, 14, 8, 0); kopf.add(ud.blitz);
+        break;
+      }
       // Langer Holzstiel schräg nach unten, unten ein riesiger Pinselkopf
       const ende = { x: 15, y: -9 }, len = Math.hypot(ende.x, ende.y);
       const holz = mat('#b07a45', { roughness: 0.7 }), holzDunkel = mat('#7d5128', { roughness: 0.7 });
@@ -4746,6 +4774,9 @@ function neueRunde(auf, karteId, farben) {
   kleckse = auf.map(a => neuerKlecks(a.team === 1 ? 1 : 0, zahl(a.nr, 0, 3, 0), aufZuExtra(a)));
   spieler = kleckse.find(e => e.spieler) || kleckse[0];
   spieler.spieler = true;
+  if (boxErlaubt()) for (const e of kleckse) if (boxRein(e, true)) {   // 📦 schon im Intro stehen alle oben auf ihren Stahlboxen
+    const B = e.inBox; B.ankunft = 0; B.raus = 0; B.intro = true; e.z = BOX_SCHWEBE;
+  }
   baueHaendeWaffe(spieler.waffe, kontoAussehen(), konto.an);
   rest = RUNDE; zeit = 0; pfiff10 = false; lobbySuche = null;
   matchHighlights = []; splatListe = []; highlightAnzeige = []; todesKam = null; soloAuslo = null; aufnahme = { puffer: [], clips: [], tickT: 0 }; aufnahmeEv = [];
@@ -4809,13 +4840,14 @@ function introUpdate(dt) {
     kameraOverride = { pos: mischen([W / 2 - 400, 1500, H / 2 + 3300], [W / 2 + 500, 430, H / 2 + 1150], f), ziel: mischen([W / 2, 250, H / 2 - 1500], [W / 2, 0, H / 2], f) };
   } else if (t < t3) {     // 2./3. Kamera fährt an einem Team vorbei – alle winken
     const team = t < t2 ? 0 : 1, f = weich((t - (team ? t2 : t1)) / (t2 - t1)), b = BASIS[team], vor = team ? -1 : 1;
-    kameraOverride = { pos: [b.x + vor * (230 - f * 40), 95 - f * 20, b.y + 250 - f * 500], ziel: [b.x + vor * 20, 55, b.y] };
+    const hb = kleckse.some(e => e.inBox) ? bodenHoehe(b.x, b.y) + BOX_SCHWEBE : 0;   // 📦 alle stehen oben auf ihren Boxen
+    kameraOverride = { pos: [b.x + vor * (230 - f * 40), hb + 95 - f * 20, b.y + 250 - f * 500], ziel: [b.x + vor * 20, hb + 55, b.y] };
   } else if (t < t4) {     // 4. Beide Teams von oben
     const f = weich((t - t3) / (t4 - t3));
     kameraOverride = { pos: [W / 2, 520 - f * 80, H / 2 + 1050 - f * 80], ziel: [W / 2, 20, H / 2] };
   } else {                 // 5. Kamera fliegt in deinen Kopf
     const f = weich((t - t4) / (INTRO_DAUER - t4 - 0.1));
-    const auge = [p.x, AUGE, p.y], blick = [p.x + Math.cos(p.winkel) * 100, AUGE, p.y + Math.sin(p.winkel) * 100];
+    const ah = hAbs(p) + AUGE, auge = [p.x, ah, p.y], blick = [p.x + Math.cos(p.winkel) * 100, ah, p.y + Math.sin(p.winkel) * 100];
     kameraOverride = { pos: mischen([W / 2, 440, H / 2 + 970], auge, f), ziel: mischen([W / 2, 20, H / 2], blick, f) };
   }
   if (t >= INTRO_DAUER || introSkip) introEnde();
@@ -4825,7 +4857,11 @@ function introEnde() {
   for (const e of kleckse) { e.emote = null; e.koerper.rotation.z = 0; e.koerper.position.x = 0; }
   zustand = 'spiel'; startCountdown = 3; letzteSek = 99; ton('piep');
   if (spielArt === 'kabeljau') kabIntroFertig();
-  for (const e of kleckse) if (!e.tot && lokalGesteuert(e)) boxRein(e, true);   // 📦 alle starten in ihrer Start-Box
+  for (const e of kleckse) {   // 📦 alle starten von ihrer Stahlbox (die steht seit dem Intro schon da)
+    if (e.tot || !lokalGesteuert(e)) continue;
+    if (e.inBox && e.inBox.intro) { const B = e.inBox; B.intro = false; B.t = BOX_ZEIT; B.alter = 0; B.klicks = mausKlicks; }
+    else boxRein(e, true);
+  }
 }
 
 function meldung(text) { meldungen.push({ text, t: 3 }); if (meldungen.length > 4) meldungen.shift(); }
@@ -5185,7 +5221,7 @@ function schiessen(e, dt) {
     if (e.taucht) return;
     const steht = Math.hypot(e.vx, e.vy) < 30;
     // Klicken = schwingen (Pinsel: gedrückt halten im Stehen = immer weiter schwingen)
-    if ((neuGedrueckt || (e.waffe === 'pinsel' && e.schiesst && steht)) && e.schussCd <= 0) {
+    if ((neuGedrueckt || (typVon(e.waffe) === 'pinsel' && e.schiesst && steht)) && e.schussCd <= 0) {
       if (e.tinte < w.schwung.kosten) { if (e.spieler) leerHinweis = 1.5; return; }
       e.schwingT = n.schwingDauer; e.schussCd = n.schwingCd; e.schwingSeite = -e.schwingSeite;
       e.schwungArt = typVon(e.waffe) === 'roller' ? (e.z > 0 ? 'hoch' : 'seite') : n.art;   // Roller: am Boden waagrecht, im Sprung senkrecht
@@ -5193,7 +5229,7 @@ function schiessen(e, dt) {
       return;
     }
     // Gedrückt halten = rollen / schieben
-    if (!e.schiesst || e.haltT < 0.2 || e.z > 0 || (e.waffe === 'pinsel' && steht)) return;
+    if (!e.schiesst || e.haltT < 0.2 || e.z > 0 || (typVon(e.waffe) === 'pinsel' && steht)) return;
     if (e.tinte < 0.5) { if (e.spieler) leerHinweis = 1.5; return; }
     e.rollt = true;
     e.tinte -= (n.rollKosten + Math.hypot(e.vx, e.vy) * 0.03) * (1 - e.bonus.tinte) * dt;
@@ -5207,7 +5243,7 @@ function schiessen(e, dt) {
         if (f.team === e.team || f.tot || Math.abs(hAbs(f) - hAbs(e)) > 20) continue;
         if (Math.hypot(f.x - fx, f.y - fy) < n.rollBreite + 10) treffen(f, n.rollSchaden, e);
       }
-      if (e.spieler && Math.hypot(e.vx, e.vy) > 40 && Math.random() < 0.3) ton(e.waffe === 'pinsel' ? 'pinsel' : 'roll');
+      if (e.spieler && Math.hypot(e.vx, e.vy) > 40 && Math.random() < 0.3) ton(typVon(e.waffe) === 'pinsel' ? 'pinsel' : 'roll');
     }
     return;
   }
