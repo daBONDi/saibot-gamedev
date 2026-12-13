@@ -6,6 +6,7 @@
 // ===== Die Liste: oben das Neueste =====
 // "video" = Name von einem Video unten in VIDEOS
 const NEUIGKEITEN = [
+  { v: 87, emoji: '🏠', titel: 'Neu: Die Lobby (Warte-Stall)', text: 'Raum erstellen oder Code eingeben – und schon stehst du im Warte-Stall! Lauf mit deinen Freunden herum, chatte (Sprechblasen!), zeig Emotes mit 1–6 und such dir an den Farbtöpfen deine Farbe aus. Der Gastgeber wählt Karte und Modus und drückt START. (Idee von Tobias)' },
   { v: 86, emoji: '❄️', titel: 'Match-Trailer: Winterdorf', text: '👻 Schleich-Wolf, 🛡️ Beschützer und 👃 Spürnase: Nur Spuren im Schnee … KLONK gegen das Schild! Und Flocke riecht nach WOLF. Rauswurf mit dem Schlitten! (Idee von Tobias)', trailer: 'matchWinter' },
   { v: 86, emoji: '🌋', titel: 'Match-Trailer: Vulkaninsel', text: '🐍 Schlangenwolf, 🩺 Tierarzt und 🦅 Geier: Ein Wettrennen um die Säure-Wolle! Wer ist zuerst da? (Idee von Tobias)', trailer: 'matchVulkan' },
   { v: 86, emoji: '🏝️', titel: 'Match-Trailer: Schafsinsel', text: '⚡ Turbo-Wolf, 💨 Flitzer und 🚨 Alarm-Schaf: Zweimal HAPS hintereinander – RIIING an der Brücke – WUUUSCH! (Idee von Tobias)', trailer: 'matchInsel' },

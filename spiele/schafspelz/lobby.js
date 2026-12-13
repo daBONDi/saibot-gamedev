@@ -17,7 +17,7 @@ const LB_MODI = [
 ];
 // Knöpfe
 const LB_VERLASSEN = { x: 14, y: 14, w: 180, h: 38 };
-const LB_SHOP = { x: 40, y: 92, w: 110, h: 112 };            // (der Kleiderschrank)
+const LB_SHOP = { x: 40, y: 112, w: 110, h: 104 };            // (der Kleiderschrank)
 const LB_LINKS = { x: 628, y: 118, w: 34, h: 46 };
 const LB_RECHTS = { x: 888, y: 118, w: 34, h: 46 };
 const LB_MODUS = { x: 668, y: 160, w: 214, h: 32 };
@@ -273,7 +273,7 @@ function lbStall() {
   ctx.fillStyle = '#9a6234'; ctx.fillRect(LB_TUER.x - 38, 118, 76, 98);
   ctx.strokeStyle = '#5a3418'; ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(LB_TUER.x - 38, 118); ctx.lineTo(LB_TUER.x + 38, 214); ctx.moveTo(LB_TUER.x + 38, 118); ctx.lineTo(LB_TUER.x - 38, 214); ctx.stroke();
   // Laternen
-  for (const lx of [175, 345, 760]) {
+  for (const lx of [740, 935]) {
     const fl = 0.85 + Math.sin(zeit * 9 + lx) * 0.08;
     const g = ctx.createRadialGradient(lx, 70, 4, lx, 70, 90 * fl); g.addColorStop(0, 'rgba(255,210,120,0.45)'); g.addColorStop(1, 'rgba(255,210,120,0)');
     ctx.fillStyle = g; ctx.fillRect(lx - 100, 0, 200, 180);
@@ -295,8 +295,8 @@ function lbSchrank() {   // 🛍️ Kleiderschrank = Shop
   ctx.fillStyle = hover ? '#a8743f' : '#8f5f31'; rundesRechteck(r.x, r.y, r.w, r.h, 8); ctx.fill();
   ctx.strokeStyle = '#4a2c14'; ctx.lineWidth = 3; ctx.stroke();
   ctx.beginPath(); ctx.moveTo(r.x + r.w / 2, r.y + 6); ctx.lineTo(r.x + r.w / 2, r.y + r.h - 6); ctx.stroke();
-  ctx.fillStyle = '#ffd166'; ellipse(r.x + r.w / 2 - 7, r.y + 60, 3, 3); ctx.fill(); ellipse(r.x + r.w / 2 + 7, r.y + 60, 3, 3); ctx.fill();
-  text('🎩', r.x + r.w / 2, r.y + 30, 26, '#fff', 'center', false);
+  ctx.fillStyle = '#ffd166'; ellipse(r.x + r.w / 2 - 7, r.y + 54, 3, 3); ctx.fill(); ellipse(r.x + r.w / 2 + 7, r.y + 54, 3, 3); ctx.fill();
+  text('🎩', r.x + r.w / 2, r.y + 28, 26, '#fff', 'center', false);
   text('🛍️ Shop', r.x + r.w / 2, r.y + r.h - 18, 15, '#fff');
 }
 function lbTafel() {   // 🗺️ Welche Karte wird gespielt?
@@ -360,7 +360,7 @@ function zeichneLobby() {
   const liste = lbSpielerListe();
   text(`👥 ${liste.length} / ${MP_MAX}`, W - 110, 32, 20, '#fff');
   zeichneTonKnopf();
-  zeichneKnopf(LB_VERLASSEN, '🚪 Raum verlassen', '#ff8a8a');
+  zeichneKnopf(LB_VERLASSEN, '🚪 Verlassen', '#ff8a8a');
   LB_EMOTES.forEach((e, i) => { const r = lbEmoteKnopf(i); ctx.fillStyle = imRechteck(maus, r) ? '#ffffff55' : 'rgba(20,12,4,0.45)'; rundesRechteck(r.x, r.y, r.w, r.h, 9); ctx.fill(); text(e, r.x + r.w / 2, r.y + r.h / 2 + 1, 22, '#fff', 'center', false); text(String(i + 1), r.x + r.w - 7, r.y + r.h - 6, 10, '#ffd166', 'center', false); });
   lbToepfe();
   // Alle Schafe (hinten zuerst)
@@ -382,7 +382,7 @@ function zeichneLobby() {
     text(liste.length < 2 ? 'Fehlende Plätze füllen Computer-Schafe 🤖' : `${liste.length} Spieler + Computer-Schafe`, LB_START.x + LB_START.w / 2, LB_START.y - 10, 12, '#ffffff', 'center', false);
   } else {
     const punkte = '.'.repeat(1 + Math.floor(zeit * 2) % 3);
-    text(`⏳ Warte auf den Gastgeber${punkte}`, 815, 552, 18, '#ffd166');
+    text(`⏳ Warte auf den Gastgeber${punkte}`, 760, 552, 18, '#ffd166');
   }
   text(touchModus ? '👆 Tippe auf den Boden zum Laufen' : '⌨️ WASD / Pfeile: laufen  •  1–6: Emotes  •  E: Farbtopf  •  T: Chat', W / 2, 594 - 4, 12, '#5a3a18', 'center', false);
   if (nachricht) text(nachricht.text, W / 2, 210, 18, '#ffd166');
