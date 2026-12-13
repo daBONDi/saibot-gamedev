@@ -1166,6 +1166,7 @@ function akkord(name) {
   if (grund > 54) grund -= 12;
   return (akkordCache[name] = (AKKORD_ARTEN[m[3]] || AKKORD_ARTEN['']).map(i => grund + i));
 }
+const BAND = '🎤 Die Kleckstronauten';   // unsere eigene Band (siehe singen())
 const SONGS = {
   stadt: { name: 'Stadtbummel', bpm: 94, swing: 0.12, lead: 'weich', arpArt: 'zupf', pad: 0.03,
     akkorde: ['Fmaj7', 'Em7', 'Dm7', 'Cmaj7', 'Fmaj7', 'Em7', 'Dm7', 'G7'],
@@ -1285,19 +1286,43 @@ Object.assign(SONGS, {
     bass: '0.0o0.0o0.0o0.0o', arp: '0...2...1...2...',
     mel: ['5.5.4.5.6...5...', '4...3...4.......', '5.5.4.5.6...7...', '6...5...4.......', '5.4.3.4.5...3...', '4.3.2.3.4...2...', '3.4.5.6.7.6.5.4.', '5...............'],
     kick: 'x.x.x...x.x.x...', snare: '....x.......x...', hat: 'xxxxxxxxxxxxxxxx', clap: '....x.......x..x', tom: '............xxxx' },
-  // ⏰ Spielt, wenn nur noch 1 Minute übrig ist!
-  finale: { name: 'Noch 1 Minute!!', bpm: 150, lead: 'saege', arpArt: 'zupf', pad: 0.025,
+  // ⏰ Spielt, wenn nur noch 1 Minute übrig ist! Wird immer schneller, Klara singt, die Pieps-Töne drehen durch
+  finale: { name: 'Noch 1 Minute!!', band: BAND, bpm: 158, lead: 'saege', arpArt: 'zupf', pad: 0.025, gesang: [0, 0, 0, 0, 1, 1, 2, 2], chip: '0.1.2.1.0.1.2.1.',
     akkorde: ['Am', 'Am', 'F', 'G', 'Am', 'Am', 'F', 'E'],
     bass: '0.0o0.0o0.0o0.0o', arp: '0123210101232101',
     mel: ['6...6...6...5.6.', '7...6...5.......', '6...6...6...5.6.', '7...8...7.......', '6.6.6.6.7.6.5...', '4.4.4.4.5.4.3...', '4.5.6.7.8.7.6.5.', '6...5...4...3...'],
     kick: 'x...x...x...x...', snare: '....x.......x...', hat: 'xxxxxxxxxxxxxxxx', clap: '....x.......x..x', tom: '............xxxx' },
 });
-const SONG_LISTEN = { menu: ['stadt', 'markt'], lobby: ['lobby', 'wartesaal'], spiel: ['neon', 'funk', 'tinte', 'pop', 'stern', 'gewitter'] };
+// 🎤 Neue Songs von den Kleckstronauten: Punkrock + Piepstöne + Gesang auf Klecksisch
+Object.assign(SONGS, {
+  klecksplosion: { name: 'Klecksplosion', band: BAND, bpm: 176, lead: 'saege', arpArt: '', pad: 0, gesang: [1, 1, 1, 1, 0, 0, 2, 2], chip: '0...2...1...2...',
+    akkorde: ['Em', 'C', 'G', 'D', 'Em', 'C', 'D', 'B'],
+    bass: '0.0.0.0.0.0.0.0.', arp: '',
+    mel: ['3.3.4.5...4.3...', '2...3...4.......', '3.3.4.5...6.5.4.', '4...3...2.......', '5.6.7.6.5.4.5.6.', '7.6.5.4.3.......', '6.6.5.4...5.6...', '7...6...5.......'],
+    kick: 'x...x...x...x...', snare: '....x.......x...', hat: 'x.x.x.x.x.x.x.x.', offen: '..............x.' },
+  pixelpfuetze: { name: 'Pixel-Pfütze', band: BAND, bpm: 140, lead: 'chip', arpArt: '', bassArt: 'chipBass', pad: 0, gesang: [0, 0, 0, 0, 1, 1, 1, 1], chip: '0.1.2.3.4.3.2.1.',
+    akkorde: ['Am', 'F', 'C', 'G', 'Am', 'F', 'G', 'E'],
+    bass: '0.0o0.0o0.0o0.0o', arp: '',
+    mel: ['4.4.5.6.5.4.3...', '4...2...........', '4.4.5.6.7.6.5...', '6...5...........', '6...5...4...5...', '6.......4.......', '5...4...3...4...', '5...............'],
+    kick: 'x...x...x...x...', snare: '....x.......x...', hat: '..x...x...x...x.', clap: '....x.......x...' },
+  tintenhymne: { name: 'Tinten-Hymne', band: BAND, bpm: 162, lead: 'saege', arpArt: 'zupf', pad: 0.02, gesang: [1, 1, 1, 1, 2, 2, 2, 2], chip: '..0...2...0...4.',
+    akkorde: ['C', 'G', 'Am', 'F', 'C', 'G', 'F', 'G'],
+    bass: '0.0.0.0.0.0.0.2.', arp: '0.1.2.1.0.1.2.1.',
+    mel: ['4...4.5.6...5...', '4.......3.......', '4...4.5.6...7...', '6.......5.......', '7...7.6.5...6...', '7.......5.......', '6...5...4...3...', '4...............'],
+    kick: 'x...x...x.x.x...', snare: '....x.......x...', hat: 'x.x.x.x.x.x.x.x.', clap: '....x.......x...', tom: '............xxxx' },
+});
+// Auch die alten Arena-Songs bekommen Gesang und Piepstöne
+Object.assign(SONGS.skatepark, { band: BAND, gesang: [1, 1, 1, 1, 0, 0, 1, 1], chip: '0...1...2...1...' });
+Object.assign(SONGS.vulkan, { band: BAND, gesang: [0, 0, 0, 0, 1, 1, 2, 2] });
+Object.assign(SONGS.farbhafen, { band: BAND, gesang: [1, 1, 0, 0, 1, 1, 0, 0] });
+Object.assign(SONGS.neon, { chip: '0.1.2.1.0.1.2.1.' });
+Object.assign(SONGS.gewitter, { chip: '0.2.4.2.0.2.4.2.' });
+const SONG_LISTEN = { menu: ['stadt', 'markt'], lobby: ['lobby', 'wartesaal'], spiel: ['neon', 'funk', 'tinte', 'pop', 'stern', 'gewitter', 'klecksplosion', 'pixelpfuetze', 'tintenhymne'] };
 function spielSong(karteId) { return Math.random() < 0.5 && SONGS[karteId] ? karteId : SONG_LISTEN.spiel[(Math.random() * SONG_LISTEN.spiel.length) | 0]; }
 function listenSong(art) { const l = SONG_LISTEN[art]; return l[(Math.random() * l.length) | 0]; }
 let musikModus = 'aus', songName = 'stadt', schritt = 0, naechsterSchritt = 0, musikTimer = null, hallBus = null, echoBus = null, rhythmusBus = null, soloBus = null;
 function musikModusSetzen(m, song) {
-  if (song && SONGS[song] && song !== songName) { songName = song; schritt = 0; if (musikAn && m !== 'aus' && zustand !== 'menu') meldung(`🎵 ${SONGS[song].name}`); }
+  if (song && SONGS[song] && song !== songName) { songName = song; schritt = 0; if (musikAn && m !== 'aus' && zustand !== 'menu') meldung(`🎵 ${SONGS[song].band ? SONGS[song].band + ' – ' : ''}${SONGS[song].name}`); }
   musikModus = m;
   if (!ac || musikTimer) return;
   musikTimer = setInterval(musikPlanen, 25);
@@ -1373,7 +1398,61 @@ function stimme(typ, freq, t, lang, laut, { filter = 0, attack = 0.01, hall = 0,
   if (hall && hallBus) { const h = ac.createGain(); h.gain.value = hall; g.connect(h); h.connect(hallBus); }
   if (echo && echoBus) { const h = ac.createGain(); h.gain.value = echo; g.connect(h); h.connect(echoBus); }
 }
-const VOLKS_INSTRUMENTE = new Set(['akkordeon', 'geige', 'floete', 'banjo', 'tuba', 'glockenspiel', 'schiffsglocke', 'marimba']);   // die werden NICHT zur Gitarre
+const VOLKS_INSTRUMENTE = new Set(['akkordeon', 'geige', 'floete', 'banjo', 'tuba', 'glockenspiel', 'schiffsglocke', 'marimba', 'chip', 'chipBass']);
+// 🎤 DIE KLECKSTRONAUTEN – unsere eigene Band! Sängerin Klara Klecks singt auf "Klecksisch" (eine ausgedachte Quatsch-Sprache)
+const VOKALE = { a: [850, 1220, 2810], e: [520, 1900, 2600], i: [330, 2300, 3100], o: [500, 900, 2850], u: [360, 760, 2600] };   // Formanten: so formt der Mund die Vokale
+const KLECKSISCH = ['ka', 'lo', 'bi', 'ru', 'mi', 'ze', 'pa', 'to', 'ni', 'sa', 'ku', 'le', 'do', 'ja', 'be', 'ri', 'wo', 'gu', 'na', 'ti', 'kle', 'blo', 'tro', 'pi', 'mu', 'sho', 'ze', 'bam'];
+const SCHLUSS_SILBEN = ['jee', 'hoo', 'jaa', 'loo', 'woo'];
+function silbeFuer(takt, st, schluss) {   // jedes Mal dieselben Quatsch-Wörter an derselben Stelle – wie ein echter Liedtext
+  let h = 17; for (const c of songName + takt + ':' + st) h = (h * 31 + c.charCodeAt(0)) % 1000003;
+  return schluss ? SCHLUSS_SILBEN[h % SCHLUSS_SILBEN.length] : KLECKSISCH[h % KLECKSISCH.length];
+}
+function singen(midi, t, lang, silbe, laut = 1, tiefer = false) {
+  const f = NOTE(midi), vok = (silbe.match(/[aeiou]/) || ['a'])[0], kons = silbe.slice(0, Math.max(0, silbe.indexOf(vok)));
+  const F = VOKALE[vok].map(x => x * (tiefer ? 0.86 : 1));
+  for (const c of kons) {   // Konsonant vorne dran: k, t, s, p … (ein kurzes Zischen oder Klicken)
+    if ('kg'.includes(c)) krach(2600, 0.03, 0.035 * laut, t, musikGain, 'bandpass');
+    else if ('td'.includes(c)) krach(4500, 0.025, 0.03 * laut, t, musikGain, 'bandpass');
+    else if ('sz'.includes(c)) krach(6500, 0.07, 0.022 * laut, t, musikGain, 'highpass');
+    else if ('pb'.includes(c)) krach(600, 0.03, 0.045 * laut, t, musikGain, 'lowpass');
+    else if (c === 'h') krach(3000, 0.05, 0.015 * laut, t, musikGain, 'bandpass');
+  }
+  const weich = /[mnlwjr]/.test(kons), start = t + (kons && !weich ? 0.025 : 0), ende = start + Math.max(0.12, lang);
+  const aus = ac.createGain(), mix = ac.createGain();
+  aus.gain.setValueAtTime(0.0001, start); aus.gain.linearRampToValueAtTime(laut, start + (weich ? 0.07 : 0.03));
+  aus.gain.setTargetAtTime(laut * 0.8, start + 0.08, 0.2); aus.gain.setTargetAtTime(0.0001, ende, 0.06);
+  const vib = ac.createOscillator(), vg = ac.createGain(); vib.frequency.value = 5.6;
+  vg.gain.setValueAtTime(0, start); vg.gain.linearRampToValueAtTime(lang > 0.3 ? 28 : 10, start + 0.25); vib.connect(vg);
+  for (const [typ, d, g0] of [['sawtooth', -6, 1], ['sawtooth', 6, 1], ['triangle', 0, 0.8]]) {
+    const o = ac.createOscillator(), og = ac.createGain(); o.type = typ; o.frequency.value = f;
+    o.detune.setValueAtTime(d - 90, start); o.detune.linearRampToValueAtTime(d, start + 0.06);   // rutscht von unten in den Ton (wie echte Sänger)
+    vg.connect(o.detune); og.gain.value = g0; o.connect(og); og.connect(mix); o.start(start); o.stop(ende + 0.4);
+  }
+  vib.start(start); vib.stop(ende + 0.4);
+  [[1, 90], [0.6, 110], [0.3, 170]].forEach(([g0, breite], i) => {   // drei Formant-Filter machen aus dem Summen einen Vokal
+    const bp = ac.createBiquadFilter(), g = ac.createGain(); bp.type = 'bandpass'; bp.frequency.value = F[i]; bp.Q.value = F[i] / breite;
+    g.gain.value = g0 * 0.3; mix.connect(bp); bp.connect(g); g.connect(aus);
+  });
+  aus.connect(musikGain);
+  if (hallBus) { const h = ac.createGain(); h.gain.value = 0.45; aus.connect(h); h.connect(hallBus); }
+  if (echoBus) { const h = ac.createGain(); h.gain.value = 0.22; aus.connect(h); h.connect(echoBus); }
+}
+// 👾 Chiptune: Piepstöne wie aus einer alten Spielkonsole (Rechteck mit schmalem Puls)
+const pulsWellen = {};
+function pulsWelle(breite) {
+  if (pulsWellen[breite]) return pulsWellen[breite];
+  const n = 40, re = new Float32Array(n), im = new Float32Array(n);
+  for (let k = 1; k < n; k++) im[k] = (2 / (k * Math.PI)) * Math.sin(k * Math.PI * breite);
+  return (pulsWellen[breite] = ac.createPeriodicWave(re, im));
+}
+function chipTon(f, t, lang, laut, breite = 0.25, rutsch = 0) {
+  const o = ac.createOscillator(), g = ac.createGain();
+  o.setPeriodicWave(pulsWelle(breite)); o.frequency.setValueAtTime(f * (rutsch ? 0.5 : 1), t);
+  if (rutsch) o.frequency.exponentialRampToValueAtTime(f, t + rutsch);
+  g.gain.setValueAtTime(laut, t); g.gain.setValueAtTime(laut * 0.7, t + lang * 0.5); g.gain.linearRampToValueAtTime(0.0001, t + lang);   // treppig wie eine alte Konsole
+  o.connect(g); g.connect(musikGain); o.start(t); o.stop(t + lang + 0.02);
+  if (echoBus) { const h = ac.createGain(); h.gain.value = 0.25; g.connect(h); h.connect(echoBus); }
+}   // die werden NICHT zur Gitarre
 function stampf(t, laut = 1) {   // 👢 Stampfen auf dem Holzdeck
   osz('sine', 120, 45, 0.2, 0.55 * laut, t, musikGain); krach(500, 0.07, 0.25 * laut, t, musikGain, 'lowpass');
 }
@@ -1394,6 +1473,9 @@ function instrument(art, midi, t, d, laut = 1) {
       stimme('sine', f, t, d * 1.4, 0.12 * laut, { attack: 0.03 }); stimme('sawtooth', f, t, d * 1.4, 0.04 * laut, { filter: 420, attack: 0.03 }); return;
     case 'glockenspiel':
       stimme('sine', f * 2, t, 0.6, 0.05 * laut, { hall: 0.5 }); stimme('sine', f * 2 * 2.76, t, 0.2, 0.012 * laut); return;
+    case 'chip':   // 👾 Pieps-Melodie
+      chipTon(f, t, Math.max(0.08, d * 1.6), 0.2 * laut, laut >= 1 ? 0.25 : 0.125); return;
+    case 'chipBass': chipTon(f, t, d * 1.4, 0.2 * laut, 0.5); return;
     case 'schiffsglocke':   // 🔔 DONG – wie auf einem Schiff
       stimme('sine', f, t, 2.5, 0.06 * laut, { hall: 0.6 }); stimme('sine', f * 2.4, t, 1.5, 0.03 * laut); stimme('sine', f * 3.9, t, 0.8, 0.02 * laut); return;
   }
@@ -1411,11 +1493,15 @@ function instrument(art, midi, t, d, laut = 1) {
     default: stimme('square', f, t, d * 0.9, 0.018 * laut, { filter: 2000, hall: 0.2 });   // 'zupf'
   }
 }
+function musikDruck() {   // 0 = normal … 1 = letzte Sekunde (nur in der letzten Minute)
+  if (musikModus !== 'finale' && musikModus !== 'eile') return 0;
+  return Math.max(0, Math.min(1, (60 - rest) / 60));
+}
 function musikPlanen() {
   if (musikModus === 'aus' || !ac) return;
   musikEffekte();
   const song = SONGS[songName], eile = musikModus === 'eile';
-  const sechzehntel = 60 / (song.bpm * (eile ? 1.15 : 1)) / 4;
+  const sechzehntel = 60 / (song.bpm * (1 + musikDruck() * 0.18)) / 4;   // ⏰ in der letzten Minute wird die Musik immer schneller
   if (naechsterSchritt < ac.currentTime - 0.2) naechsterSchritt = ac.currentTime + 0.05;
   while (naechsterSchritt < ac.currentTime + 0.12) {
     try { musikSchritt(song, schritt, naechsterSchritt, sechzehntel, eile); } catch (e) { /* ein falscher Ton ist egal */ }
@@ -1449,9 +1535,21 @@ function musikSchritt(song, s, t, d, eile) {
   const a = zeichen(song.arp, st);
   if (a !== '.' && song.arpArt) instrument(song.arpArt, toene[+a] + 12, t, d, 0.45);
   if (ist(song.skank)) for (const n of ak) stimme('square', NOTE(n + 12), t, 0.07, 0.018, { filter: 2500 });
+  // 👾 Chiptune-Arpeggio: ganz schnell die Akkord-Töne nacheinander (in den letzten 30 Sekunden doppelt so wild)
+  const c = zeichen(song.chip, st), wild = musikDruck() > 0.5 && song.chip;
+  if (c !== '.' && song.chip) chipTon(NOTE(toene[+c] + 24), t, d * 0.9, 0.1, 0.125);
+  if (wild && st % 2 === 1) chipTon(NOTE(toene[(st >> 1) % 3 + 3] + 24), t, d * 0.8, 0.08, 0.125);
   // Melodie
   const m = zeichen(song.mel[takt], st);
   if (m !== '.') {
+    const singt = song.gesang && song.gesang[takt];
+    if (singt) {   // 🎤 Klara Klecks singt die Melodie auf Klecksisch
+      let n = 1; while (n < 8 && st + n < 16 && zeichen(song.mel[takt], st + n) === '.') n++;
+      const letzte = st + n >= 16 && (takt % 4 === 3 || takt === 7);
+      singen(toene[+m] + 12, t, d * n * 0.92, silbeFuer(takt, st, letzte), 1);
+      if (singt === 2) singen(toene[Math.max(0, +m - 1)] + 12, t, d * n * 0.92, silbeFuer(takt, st, letzte), 0.6, true);   // zweite Stimme (Chor)
+      if (song.lead) instrument(song.lead, toene[+m] + 12, t, d, 0.35);   // Gitarre spielt leise mit
+    } else
     instrument(song.leads ? song.leads[takt] : song.lead, toene[+m] + 12, t, d);   // jeder Takt kann ein anderes Instrument haben
     const zw = song.zweite && song.zweite[takt];
     if (zw) instrument(zw, toene[Math.max(0, +m - 1)] + 12, t, d, 0.7);   // zweite Stimme etwas tiefer
