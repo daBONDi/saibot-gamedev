@@ -6177,7 +6177,7 @@ const koederKreis = (() => {
   return g;
 })();
 function koederKreisZeigen() {
-  const p = spieler, an = !!p && !p.tot && p.koederZielT > 0 && !kameraOverride;
+  const p = spieler, an = !!p && !p.tot && p.koederZielT > 0;
   koederKreis.visible = an; if (!an) return;
   const z = koederZiel(p);
   koederKreis.position.set(z.x, bodenHoehe(z.x, z.y) + 1.5, z.y);
