@@ -1,0 +1,5 @@
+{
+  "mcpServers": {
+    "audio": { "type": "http", "url": "http://audio:8000/mcp" }
+  }
+}
