@@ -7585,7 +7585,7 @@ function hud() {
     ctx.globalAlpha = 0.2; ctx.fillStyle = TEAMS[spieler.team].col; ctx.fillRect(0, 0, cw, ch); ctx.globalAlpha = 1;
     ctx.textAlign = 'center'; textMitRand(`🦑 GIGAFISCH! Klick = Rammen (${Math.ceil(spieler.gigaT)} s)`, cw / 2, ch * 0.78, 28, '#ffd166');
   }
-  if (spieler.koederZielT > 0) { ctx.textAlign = 'center'; textMitRand(`🎭 Fläche aussuchen (hoch/runter = weit/nah) – Klick = Bluffbomben los! (${Math.ceil(spieler.koederZielT)} s)`, cw / 2, ch * 0.78, 24, '#ffd166'); }
+  if (spieler.koederZielT > 0) { ctx.textAlign = 'center'; textMitRand(`🎭 Zielen – Klick = Bluffbomben los! (${Math.ceil(spieler.koederZielT)} s)`, cw / 2, ch * 0.72, 24, '#ffd166'); }
   if (spieler.hammerT > 0) { ctx.textAlign = 'center'; textMitRand(`🦈 HAMMERHAI – Klick = Zuschlagen! (${Math.ceil(spieler.hammerT)} s)`, cw / 2, ch * 0.78, 26, '#ffd166'); }
   if (spieler.trifT > 0) { ctx.textAlign = 'center'; textMitRand(`📡 Klick = Peilsender werfen! Noch ${spieler.trifRest} (${Math.ceil(spieler.trifT)} s)`, cw / 2, ch * 0.78, 26, '#ffd166'); }
   if (spieler.panzerT > 0) {   // im Farbpanzer
