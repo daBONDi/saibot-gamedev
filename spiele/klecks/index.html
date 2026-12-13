@@ -3445,27 +3445,33 @@ function baueWaffe(art, m, team, watzo = false, variante = null) {
       break;
     }
     case 'pinsel': {
-      if (WAFFEN[art] && WAFFEN[art].modell && WAFFEN[art].modell.form === 'faecher') {   // 🪭 Farbfächer: aufgeklappter Riesenfächer
-        const holz = mat('#7d4a22', { roughness: 0.55 }), lack = mat('#2b1a10', { roughness: 0.3, metalness: 0.2 });
-        g.add(zylinder(lack, 1.2, 1.4, 7, 0, -1.5, 0), ringY(MAT_GOLD, 1.45, 0.35, 0, 1.6, 0), kugel(MAT_GOLD, 1.3, 0, -5.4, 0));   // Griff mit Goldring
-        const quaste = new THREE.Group(); quaste.position.y = -6.4; g.add(quaste); ud.quaste = quaste;                                  // Quaste unten
-        quaste.add(zylinder(mat('#e63946'), 0.25, 0.25, 2.4, 0, -1.2, 0), new THREE.Mesh(new THREE.ConeGeometry(1, 3, 8), mat('#e63946')));
-        quaste.children[1].position.y = -3.4; quaste.children[1].rotation.x = Math.PI;
-        const kopf = new THREE.Group(); kopf.position.set(0, 2.2, 0); g.add(kopf); ud.pinselKopf = kopf;
-        const R = 17, R0 = 4, a0 = -0.15, bogen = 1.95, N = 10;                       // von vorne-unten bis nach oben aufgeklappt
-        const papier = [mat(TEAMS[team].col, { side: THREE.DoubleSide, roughness: 0.6 }), mat('#fff6e6', { side: THREE.DoubleSide, roughness: 0.7 })];
+      if (WAFFEN[art] && WAFFEN[art].modell && WAFFEN[art].modell.form === 'faecher') {   // 🪭 Farbfächer: lange Stange + breiter Fächer-Borstenkopf
+        const ende = { x: 25, y: -12 }, len = Math.hypot(ende.x, ende.y);
+        const lack = mat('#23262f', { roughness: 0.35, metalness: 0.3 }), holz = mat('#b07a45', { roughness: 0.65 });
+        const stange = new THREE.Group(); stange.rotation.z = Math.atan2(-ende.x, ende.y); g.add(stange);
+        stange.add(zylinder(holz, 1.05, 1.25, len + 7, 0, len / 2 - 3.5, 0));                            // lange Holzstange
+        stange.add(zylinder(MAT_GUMMI, 1.6, 1.6, 5, 0, 0, 0), kugel(lack, 1.7, 0, -7, 0));                  // Griff + Knauf
+        for (let i = 0; i < 4; i++) stange.add(ringY(lack, 1.65, 0.3, 0, -2 + i * 1.4, 0));                 // Griffrillen
+        stange.add(zylinder(m, 1.35, 1.35, 2.2, 0, 7, 0), zylinder(m, 1.3, 1.3, 1.6, 0, len * 0.62, 0));   // Ringe in Teamfarbe
+        const schlaufe = new THREE.Mesh(new THREE.TorusGeometry(1.6, 0.3, 6, 12), MAT_GUMMI); schlaufe.position.y = -9; stange.add(schlaufe);
+        // Kopf sitzt am Ende der Stange und zeigt in Stangen-Richtung
+        const halter = new THREE.Group(); halter.position.set(ende.x, ende.y, 0); halter.rotation.z = stange.rotation.z; g.add(halter);
+        const kopf = new THREE.Group(); halter.add(kopf); ud.pinselKopf = kopf;
+        kopf.add(zylinder(MAT_METALL, 1.9, 1.5, 3.5, 0, -0.5, 0), ringY(MAT_GOLD, 1.95, 0.35, 0, 0.9, 0));  // Metallhülse
+        kopf.add(klotz(MAT_METALL, 2.4, 2.6, 7, 0, 2.2, 0), klotz(MAT_GRAU, 2.6, 0.5, 7.3, 0, 3.3, 0));     // Zwinge (wird breit)
+        kopf.add(kugel(MAT_GOLD, 0.5, 1.3, 2.2, -2.5), kugel(MAT_GOLD, 0.5, 1.3, 2.2, 2.5));               // Nieten
+        // Fächer aus Borsten: spreizt sich breit zur Seite auf
+        const N = 13, spreiz = 1.9, borste = mat('#f3e7cf', { roughness: 0.95 });
         for (let i = 0; i < N; i++) {
-          const seg = new THREE.Mesh(new THREE.RingGeometry(R0, R, 3, 1, a0 + i * bogen / N, bogen / N), papier[i % 2]);
-          seg.rotation.z = 0; seg.position.z = (i % 2 ? 0.15 : -0.15); kopf.add(seg);   // leicht gefaltet (Zickzack)
+          const a = (i / (N - 1) - 0.5) * spreiz, b = new THREE.Group(); b.position.y = 3.5; b.rotation.x = a; kopf.add(b);
+          const l = 13 - Math.abs(a) * 2.2;
+          b.add(klotz(borste, 1.6, l * 0.55, 1.5, 0, l * 0.275, 0));                                       // trockener Teil
+          b.add(klotz(tinte, 1.9, l * 0.5, 1.75, 0, l * 0.75, 0));                                         // vollgesogen mit Tinte
+          b.add(kugel(tinte, 1, 0, l + 0.2, 0, 1, 1.3, 1));                                                // runde Spitze
+          if (i % 3 === 1) b.add(kugel(tinte, 0.55, 0.6, l + 1.6, 0, 1, 1.8, 1));                          // Tropfen
         }
-        for (let i = 0; i <= N; i++) { const a = a0 + i * bogen / N, rippe = klotz(holz, R + 0.5, 0.5, 0.7, (R + 0.5) / 2, 0, 0); const h = new THREE.Group(); h.rotation.z = a; h.add(rippe); kopf.add(h); }   // Holzrippen
-        const rand = new THREE.Mesh(new THREE.TorusGeometry(R, 0.75, 6, 30, bogen), tinte); rand.rotation.z = a0; kopf.add(rand);   // Tinten-Rand
-        for (let i = 0; i < 6; i++) { const a = a0 + (i + 0.5) * bogen / 6; kopf.add(kugel(tinte, 0.9 + (i % 2) * 0.4, Math.cos(a) * (R + 0.6), Math.sin(a) * (R + 0.6) - 1.2, 0, 1, 1.8, 1)); }   // Tropfen
-        kopf.add(zylinderZ(MAT_GOLD, 1.4, 1.4, 2.2, 0, 0, 0));                         // Gelenk-Niete
-        const blume = new THREE.Group(); blume.position.set(Math.cos(a0 + bogen * 0.55) * 11, Math.sin(a0 + bogen * 0.55) * 11, 0.4); kopf.add(blume);   // kleine Blume aufs Papier gemalt
-        for (let i = 0; i < 5; i++) { const a = i * 1.256; blume.add(kugel(mat(TEAMS[team].hell), 1.1, Math.cos(a) * 1.4, Math.sin(a) * 1.4, 0, 1, 1, 0.3)); }
-        blume.add(kugel(MAT_GOLD, 0.8, 0, 0, 0.2, 1, 1, 0.4));
-        ud.blitz = kugel(blitzMat, 2.5, 14, 8, 0); kopf.add(ud.blitz);
+        for (const z of [-1, 1]) { const r2 = klotz(MAT_METALL, 0.7, 9, 0.7, 0, 6.5, 0); const rg = new THREE.Group(); rg.position.y = 3.5; rg.rotation.x = z * spreiz * 0.5; rg.add(r2); kopf.add(rg); }   // Stützbügel außen
+        ud.blitz = kugel(blitzMat, 2.8, 0, 13, 0); kopf.add(ud.blitz);
         break;
       }
       // Langer Holzstiel schräg nach unten, unten ein riesiger Pinselkopf
@@ -3819,7 +3825,7 @@ const schildGeo = new THREE.SphereGeometry(32, 20, 14);
 let haendeWaffe = null, haendeWerfer = null, haendeMinigun = null, swayX = 0, swayY = 0;
 const vmHalter = new THREE.Group(); kamera.add(vmHalter);
 const VM_POS = { doppel: [0, -6, -9, 0.45], kanone: [5, -7, -10, 0.5], spritzer: [5, -6, -9, 0.5], sniper: [5, -5.5, -7, 0.45], eimer: [6, -2.5, -11, 0.5], roller: [2.5, -3.5, -5, 0.55], pinsel: [2.5, -3.5, -5, 0.55] };
-const VM_EXTRA_POS = { farblon: [6, -8, -11, 0.4], farbrush: [5, -7, -10, 0.45], farbfaecher: [6, -6.5, -9, 0.32] }, VM_EXTRA_HAENDE = {};
+const VM_EXTRA_POS = { farblon: [6, -8, -11, 0.4], farbrush: [5, -7, -10, 0.45], farbfaecher: [2.5, -4, -6, 0.42] }, VM_EXTRA_HAENDE = {};
 Object.assign(VM_POS, { ling: [4, -6.5, -9, 0.45], bogen: [5.5, -3, -14, 0.3], schirm: [4, -6.5, -12, 0.4], tana: [5, -5.5, -12, 0.45] });   // nach Waffen-Typ (gilt für alle Lings und Bögen)
 const VM_HAENDE = { doppel: [[1.5, -5, -6], [1.5, -5, 6]], kanone: [[1, -5.5, 0], [13, -4, 0]], spritzer: [[1.5, -5, 0], [15, -1, 0]], sniper: [[2.5, -4, 0], [17, -2, 0]], eimer: [[0, 0, 0]], roller: [[0, 0, 0], [5.5, -4, 0]], pinsel: [[0, 0, 0], [5.5, -3.3, 0]] };
 Object.assign(VM_HAENDE, { schirm: [[-2.5, 0, 0]], tana: [[1.5, 0, 0], [-3.5, 0, 0]], ling: [[0.5, -5, 0], [10, -2, -3.5]], bogen: [[4.3, -3, 0], [-1.8, 0, 0]] });
