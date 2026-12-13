@@ -9450,7 +9450,12 @@ function rollenSpaltenRahmen() {   // Wie groß ist jede Spalte?
   });
 }
 function rollenMax(m) { return m.max ?? (m.wolf ? 3 : 11); }   // Schaf-Rollen bis 11 (so viele Schafe gibt es höchstens)
+function rollenTrailerKnopf() {   // 🎬 Trailer der gerade erklärten Rolle
+  const y0 = KACHEL_Y + 2 * (KACHEL_H + KACHEL_ABSTAND) + 10;
+  return { x: 828, y: y0 + 66, w: 112, h: 26 };
+}
 function klickRollenMenue(p) {
+  if (rollenInfo && typeof rollenTrailerName === 'function' && rollenTrailerName(rollenInfo) && imRechteck(p, rollenTrailerKnopf())) { trailerStarten(rollenTrailerName(rollenInfo), 'rollen'); return; }
   for (const z of rollenZeilen()) {
     const r = z.m.r, e = z.m.extra;
     if (imRechteck(p, z)) rollenInfo = r;
@@ -9527,6 +9532,11 @@ function zeichneRollenMenue() {
   if (rollenInfo) {
     const rolle = ROLLEN[rollenInfo];
     const m = ROLLEN_MENUE.find(m => m.r === rollenInfo), e = m && m.extra;
+    if (typeof rollenTrailerName === 'function' && rollenTrailerName(rollenInfo)) {   // 🎬
+      const tk = rollenTrailerKnopf();
+      ctx.fillStyle = imRechteck(maus, tk) ? '#fff' : '#ff9f43'; rundesRechteck(tk.x, tk.y, tk.w, tk.h, 8); ctx.fill();
+      text('🎬 Trailer', tk.x + tk.w / 2, tk.y + tk.h / 2, 13, '#1b1f3a', 'center', false);
+    }
     text(`${rolle.emoji} ${rolle.name}${m && m.neutral ? ' (neutral)' : ''}${e ? ` · ${e.name}: ${eigene[e.key]}${e.einheit}` : ''}`, 486, y0 + 78, 14, '#ffd166', 'left', false);
     umbrechen(rolle.text, 486, y0 + 93, 450, 13, 11.5, '#fff');
   } else text(touchModus ? 'Tippe auf eine Rolle, dann siehst du hier, was sie kann.' : 'Zeig mit der Maus auf eine Rolle!', 486, y0 + 78, 12, '#c9c3ff', 'left', false);
