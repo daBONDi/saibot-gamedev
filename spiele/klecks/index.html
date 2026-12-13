@@ -393,7 +393,7 @@ const ULTIS = {
   trifarb: { name: 'TriFarb-Artillerie', emoji: '📡', info: 'Wirf 3 Peilsender – dann schießen Farbstrahlen vom Boden in den Himmel!' },
   lautsprecher: { name: 'Megalautsprecher', emoji: '📢', info: 'Stell ihn hin – sein Schallstrahl macht alles vor ihm platt!' },
   sauger:  { name: 'Farbsauger',   emoji: '🌪️', info: 'Saug Gegner-Tinte und Bomben ein – der Kreis füllt sich. Klick = Pyramide werfen, die riesig explodiert!' },
-  koeder:  { name: 'Falschsprung-Bomben', emoji: '🎭', info: '4 Fake-Supersprünge fliegen los – wer nachschaut, wird angemalt!' },
+  koeder:  { name: 'Bluffbomben', emoji: '🎭', info: 'Fläche aussuchen – 12 Fake-Supersprünge landen dort und platzen nach 3 Sek.!' },
   hammerhai: { name: 'Hammerhai-Hammer', emoji: '🦈', info: 'Ein riesiger Hai-Hammer – Klick = Zuschlagen mit Farb-Beben!' },
   stuetzpunkt: { name: 'Klecks-Stützpunkt', emoji: '🏰', info: 'Kuppel-Schild mit Geschütz – Mitspieler springen mit M hin!' },
   kugel:   { name: 'Tuffkugel',    emoji: '🔮', info: 'Hochfliegen, Klicken klicken klicken, werfen – sie bläht sich riesig auf!' },
@@ -3959,6 +3959,7 @@ function mpVomGast(g, d) {
             vx: zahl(d.vx, -600, 600, 0), vy: zahl(d.vy, -600, 600, 0), s: !!d.s, u: !!d.u, sf: !!d.sf, sb: !!d.sb, n: d.n | 0 };
     if (!e || e.tot || !mpLaeuft()) return;
     if (d.tk && e.trifT > 0) e.trifWunsch = true;
+    if (d.tk && e.koederZielT > 0) e.koederWunsch = true;
     if (d.ak) e.abkoppelWunsch = true;
     if (typeof d.sg === 'string' && hat(RUFE, d.sg)) rufen(e, d.sg);
     if (d.da) { e.tanaDashBis = zeit + 0.2; e.dashGetroffen = new Set(); e.dashMalT = 0; e.tinte = Math.max(0, e.tinte - 6); }
@@ -3991,7 +3992,7 @@ function schnappschussBauen() {
   return {
     t: 's', r: r1(rest), kw: mp.karteWahl, fw: mp.farbWahl,
     e: kleckse.map(e => [r0(e.x), r0(e.y), r1(e.z), r2(e.winkel), r2(e.pitch), r0(e.hp), r0(e.tinte), r2(e.ulti), r0(e.vx), r0(e.vy),
-      (e.tot ? 1 : 0) | (e.taucht ? 2 : 0) | (e.rollt ? 4 : 0) | (e.laden ? 8 : 0) | (e.schwungArt === 'hoch' ? 16 : 0) | (e.panzerT > 0 ? 64 : 0) | (e.gigaT > 0 ? 128 : 0) | (e.trifT > 0 ? 256 : 0) | (e.lingT > 0 ? 512 : 0) | (e.schirmAuf ? 1024 : 0) | (e.wirbelBis > zeit ? 2048 : 0) | (e.markiertBis > zeit ? 4096 : 0) | (e.saugerT > 0 ? 8192 : 0) | (e.sprungBlob ? 16384 : 0) | (e.inBox ? 32768 : 0) | (e.hammerT > 0 ? 65536 : 0), r2(e.ladung), r1(e.schild), r1(e.laserT),
+      (e.tot ? 1 : 0) | (e.taucht ? 2 : 0) | (e.rollt ? 4 : 0) | (e.laden ? 8 : 0) | (e.schwungArt === 'hoch' ? 16 : 0) | (e.panzerT > 0 ? 64 : 0) | (e.gigaT > 0 ? 128 : 0) | (e.trifT > 0 ? 256 : 0) | (e.lingT > 0 ? 512 : 0) | (e.schirmAuf ? 1024 : 0) | (e.wirbelBis > zeit ? 2048 : 0) | (e.markiertBis > zeit ? 4096 : 0) | (e.saugerT > 0 ? 8192 : 0) | (e.sprungBlob ? 16384 : 0) | (e.inBox ? 32768 : 0) | (e.hammerT > 0 ? 65536 : 0) | (e.koederZielT > 0 ? 131072 : 0), r2(e.ladung), r1(e.schild), r1(e.laserT),
       r2(e.schwingT), e.schwingSeite, r1(e.rueck), r2(Math.min(9, e.letzterTreffer)), r1(e.wiederT), e.lebenNr || 0, e.ko, e.tode, e.punkte, r0(e.panzer), r1(e.werferT), r1(e.kugelT), e.werferSchuss, r0(e.kugelKraft || 0), e.trifRest || 0, r0(e.saugMenge || 0), r2(e.hammerSchlag ?? -1)]),
     s: schuesse.map(o => [objId(o), r0(o.x), r0(o.y), r0(o.h), r0(o.vx), r0(o.vy), r0(o.vz), o.team, o.w.pfeil ? -1 : o.w.gross ? r1(o.w.gross) : 0]),
     b: bomben.map(o => [objId(o), r0(o.x), r0(o.y), r0(o.h || 0), o.team, BOMBEN_ARTEN.indexOf(o.art === 'tracker' || o.art === 'koeder' ? o.art : o.ulti ? 'rakete' : o.art)]),
@@ -4062,7 +4063,7 @@ function mpSchnappschuss(d) {
     const tot = !!(fl & 1);
     if (tot && !e.tot) { e.todT = 0.5; e.tauchAnim = 0; e.z = 0; e.taucht = false; }
     Object.assign(e, { tot, hp, tinte, schild, laserT, ladung, laden: !!(fl & 8), rollt: !!(fl & 4), schirmAuf: !!(fl & 1024), wirbelBis: fl & 2048 ? zeit + 0.15 : 0, schwingT, schwingSeite,
-      letzterTreffer: lt, wiederT, ko, tode, punkte, panzer: panzer || 0, werferT: werferT || 0, kugelT: kugelT || 0, werferSchuss: werferSchuss || 0, panzerT: fl & 64 ? Math.max(e.panzerT || 0, 0.5) : 0, gigaT: fl & 128 ? Math.max(e.gigaT || 0, 0.5) : 0, trifT: fl & 256 ? Math.max(e.trifT || 0, 0.5) : 0, lingT: fl & 512 ? Math.max(e.lingT || 0, 0.2) : 0, trifRest: trifRest || 0, markiertBis: fl & 4096 ? zeit + 0.3 : 0, saugerT: fl & 8192 ? Math.max(e.saugerT || 0, 0.5) : 0, saugMenge: saugMenge || 0, hammerT: fl & 65536 ? Math.max(e.hammerT || 0, 0.5) : 0, hammerSchlag: typeof hammerSchlag === 'number' ? (hammerSchlag >= 0 && e.hammerSchlag >= 0 && Math.abs(e.hammerSchlag - hammerSchlag) < 0.2 ? e.hammerSchlag : hammerSchlag) : -1, ...(e === spieler && !replay ? {} : { sprungBlob: !!(fl & 16384), inBox: fl & 32768 ? (e.inBox || { x: e.x, y: e.y, t: 9, zx: e.x, zy: e.y }) : null }),
+      letzterTreffer: lt, wiederT, ko, tode, punkte, panzer: panzer || 0, werferT: werferT || 0, kugelT: kugelT || 0, werferSchuss: werferSchuss || 0, panzerT: fl & 64 ? Math.max(e.panzerT || 0, 0.5) : 0, gigaT: fl & 128 ? Math.max(e.gigaT || 0, 0.5) : 0, trifT: fl & 256 ? Math.max(e.trifT || 0, 0.5) : 0, lingT: fl & 512 ? Math.max(e.lingT || 0, 0.2) : 0, trifRest: trifRest || 0, markiertBis: fl & 4096 ? zeit + 0.3 : 0, saugerT: fl & 8192 ? Math.max(e.saugerT || 0, 0.5) : 0, saugMenge: saugMenge || 0, hammerT: fl & 65536 ? Math.max(e.hammerT || 0, 0.5) : 0, koederZielT: fl & 131072 ? Math.max(e.koederZielT || 0, 0.3) : 0, hammerSchlag: typeof hammerSchlag === 'number' ? (hammerSchlag >= 0 && e.hammerSchlag >= 0 && Math.abs(e.hammerSchlag - hammerSchlag) < 0.2 ? e.hammerSchlag : hammerSchlag) : -1, ...(e === spieler && !replay ? {} : { sprungBlob: !!(fl & 16384), inBox: fl & 32768 ? (e.inBox || { x: e.x, y: e.y, t: 9, zx: e.x, zy: e.y }) : null }),
       schwungArt: typVon(e.waffe) === 'roller' ? (fl & 16 ? 'hoch' : 'seite') : undefined });
     e.rueck = Math.max(e.rueck, rueck);
     const neuGeboren = lebenNr !== (e.lebenNr || 0);
@@ -4189,7 +4190,7 @@ function proxiesBewegen(dt, p) {
   }
   for (const wo of wolken) wo.t -= dt;
   for (const b of blasen) blaseZeigen(b);
-  for (const e of kleckse) { if (e.lingT > 0) e.lingT -= dt; if (e.panzerT > 0) e.panzerT -= dt; if (e.gigaT > 0) e.gigaT -= dt; if (e.trifT > 0) e.trifT -= dt; if (e.hammerT > 0) e.hammerT -= dt; if (e.hammerSchlag >= 0) e.hammerSchlag += dt; }
+  for (const e of kleckse) { if (e.lingT > 0) e.lingT -= dt; if (e.panzerT > 0) e.panzerT -= dt; if (e.gigaT > 0) e.gigaT -= dt; if (e.trifT > 0) e.trifT -= dt; if (e.hammerT > 0) e.hammerT -= dt; if (e.hammerSchlag >= 0) e.hammerSchlag += dt; if (e.koederZielT > 0) e.koederZielT -= dt; }
   for (let i = strahlen.length - 1; i >= 0; i--) {
     const s = strahlen[i]; s.t -= dt; s.mesh.material.opacity = Math.max(0, s.t * 4);
     if (s.t <= 0) { scene.remove(s.mesh); strahlen.splice(i, 1); }
@@ -5031,7 +5032,7 @@ function schiessen(e, dt) {
   e.schussCd -= dt;
   e.rollt = false;
   if (e.tot || e.taucht) e.schirmAuf = false;
-  if (e.tot || e.laserT > 0 || e.kugelT > 0 || e.gigaT > 0 || e.trifT > 0 || e.hammerT > 0) return;
+  if (e.tot || e.laserT > 0 || e.kugelT > 0 || e.gigaT > 0 || e.trifT > 0 || e.hammerT > 0 || e.koederZielT > 0) return;
   if (e.panzerT > 0) {   // Farbpanzer: Minigun
     if (e.schiesst && e.schussCd <= 0) {
       e.schussCd = 0.05; e.rueck = 0.6;
@@ -5725,7 +5726,7 @@ function sprungZiele(e) {
   return liste.slice(0, 9);
 }
 function sprungStarten(e, z) {
-  if (e.tot || e.superSprung || e.panzerT > 0 || e.gigaT > 0 || e.kugelT > 0 || e.saugerT > 0 || e.trifT > 0 || e.hammerT > 0) return false;
+  if (e.tot || e.superSprung || e.panzerT > 0 || e.gigaT > 0 || e.kugelT > 0 || e.saugerT > 0 || e.trifT > 0 || e.hammerT > 0 || e.koederZielT > 0) return false;
   const zx = z.wer ? z.wer.x : z.x, zy = z.wer ? z.wer.y : z.y;
   const f = freieStelle(zx + (z.wer ? 0 : 18), zy, e.r || 12, bodenHoehe(zx, zy));
   const d = Math.hypot(f.x - e.x, f.y - e.y);
@@ -5733,10 +5734,9 @@ function sprungStarten(e, z) {
   e.sprungBlob = true;   // erst zur Pfütze schmelzen …
   e.taucht = false; e.laden = false; e.ladung = 0; e.lingT = 0; e.schirmAuf = false;
   spritzer(e.x, e.y, hAbs(e) + 2, e.team, 14, 200);
-  // Landeplatz-Ring (sieht man, wo jemand gleich landet)
-  const rg = new THREE.RingGeometry(16, 22, 28); rg.rotateX(-Math.PI / 2);
-  const ring = new THREE.Mesh(rg, new THREE.MeshBasicMaterial({ color: TEAMS[e.team].hell, transparent: true, depthWrite: false }));
-  ring.position.set(f.x, bodenHoehe(f.x, f.y) + 1.5, f.y); scene.add(ring); strahlen.push({ mesh: ring, t: e.superSprung.dauer + 0.2 });
+  // Landeplatz (sieht man, wo jemand gleich landet)
+  const marker = baueSprungMarker(e.team);   // gleiche Landestelle wie bei den Bluffbomben
+  marker.position.set(f.x, bodenHoehe(f.x, f.y), f.y); scene.add(marker); sprungMarker.push({ mesh: marker, t: 0, ende: e.superSprung.dauer + 0.2 });
   if (e.spieler || Math.hypot(e.x - spieler.x, e.y - spieler.y) < 600) ton('sprung');
   return true;
 }
@@ -6103,7 +6103,7 @@ function pyramideZeigen(x, y, h, winkel, R, team) {
 }
 
 // ================== 🎭 FALSCHSPRUNG-BOMBEN, 🦈 HAMMERHAI-HAMMER, 🏰 KLECKS-STÜTZPUNKT ==================
-const KOEDER_ZEIT = 2.6, KOEDER_ANZAHL = 4;               // so lange steht ein Köder, bevor er platzt
+const KOEDER_ZEIT = 3, KOEDER_ANZAHL = 12, KOEDER_FLAECHE = 150, KOEDER_ZIELEN = 5;   // ~3 s bis zum Platzen, 12 Köder in einem Kreis, 5 s zum Zielen
 const HAMMER_ZEIT = 7, HAMMER_AUFPRALL = 0.36, HAMMER_ENDE = 0.85, HAMMER_CD = 0.8;
 const STUETZ_R = 85, STUETZ_HP = 650, STUETZ_ZEIT = 14, STUETZ_REICHWEITE = 360;
 const STUETZ_SCHUSS = { bremse: 0.6, klecks: 13, spur: 0, schaden: 14 };
@@ -6129,57 +6129,95 @@ function koederFlugZeigen(b, dt) {
   }
 }
 function koederWerfen(e, mx, my) {
-  const ziele = [[mx, my]];
-  const a0 = Math.random() * Math.PI * 2;
-  for (let i = 1; i < KOEDER_ANZAHL; i++) { const a = a0 + i * Math.PI * 2 / (KOEDER_ANZAHL - 1); ziele.push([mx + Math.cos(a) * 110, my + Math.sin(a) * 110]); }
-  ziele.forEach(([x, y], i) => {
-    x = Math.max(25, Math.min(W - 25, x)); y = Math.max(25, Math.min(H - 25, y));
-    if (istWand(x, y) || inLava(x, y)) { x = (x + e.x) / 2; y = (y + e.y) / 2; }
-    if (istWand(x, y) || inLava(x, y)) return;
-    const f = freieStelle(x, y, 12, bodenHoehe(x, y));
-    const d = Math.hypot(f.x - e.x, f.y - e.y);
-    bombeWerfen(e, f.x, f.y, { ulti: true, art: 'koeder', max: 1500, dauer: 0.9 + d / 1400 + i * 0.15, hoehe: 260 + d * 0.15, r: 0, schaden: 0 });
-  });
-  spritzer(e.x, e.y, hAbs(e) + 10, e.team, 20, 220);
-  if (e.spieler || (spieler && Math.hypot(e.x - spieler.x, e.y - spieler.y) < 600)) ton('sprung');
+  let n = 0;
+  for (let i = 0; i < KOEDER_ANZAHL * 3 && n < KOEDER_ANZAHL; i++) {   // zufällig in der Fläche verteilt
+    const a = Math.random() * Math.PI * 2, r = Math.sqrt(Math.random()) * KOEDER_FLAECHE;
+    const x = Math.max(25, Math.min(W - 25, mx + Math.cos(a) * r)), y = Math.max(25, Math.min(H - 25, my + Math.sin(a) * r));
+    if (istWand(x, y) || inLava(x, y) || imGleis(x, y, 10)) continue;
+    const d = Math.hypot(x - e.x, y - e.y);
+    bombeWerfen(e, x, y, { ulti: true, art: 'koeder', max: 1500, dauer: 1.0 + d / 1300 + n * 0.06 + Math.random() * 0.15, hoehe: 300 + d * 0.2, r: 0, schaden: 0 });
+    n++;
+  }
+  spritzer(e.x, e.y, hAbs(e) + 20, e.team, 25, 240);
+  if (e.spieler || (spieler && Math.hypot(e.x - spieler.x, e.y - spieler.y) < 600)) { ton('sprung'); ton('wurf'); }
+}
+// Zielen: wohin kommt die Fläche? (nach oben schauen = weiter weg)
+function koederZiel(e) {
+  const d = 180 + Math.max(0, Math.min(1, (e.pitch + 0.6) / 1.1)) * 520;
+  let x = e.x + Math.cos(e.winkel) * d, y = e.y + Math.sin(e.winkel) * d;
+  return { x: Math.max(40, Math.min(W - 40, x)), y: Math.max(40, Math.min(H - 40, y)) };
+}
+function koederZielUpdate(e, dt) {
+  e.koederZielT -= dt;
+  const bot = !e.spieler && !e.mensch;
+  if (e.koederWunsch || bot || e.koederZielT <= 0) {
+    e.koederWunsch = false; e.koederZielT = 0;
+    let z;
+    if (bot) {   // 🤖 Bots: dahin, wo die meisten Gegner sind
+      let best = null, bn = -1;
+      for (const f of kleckse) if (f.team !== e.team && !f.tot && Math.hypot(f.x - e.x, f.y - e.y) < 700) {
+        const n = kleckse.filter(o => o.team === f.team && !o.tot && Math.hypot(o.x - f.x, o.y - f.y) < KOEDER_FLAECHE).length;
+        if (n > bn) { bn = n; best = f; }
+      }
+      z = best ? { x: best.x, y: best.y } : { x: e.x + Math.cos(e.winkel) * 350, y: e.y + Math.sin(e.winkel) * 350 };
+    } else z = koederZiel(e);
+    koederWerfen(e, z.x, z.y);
+  }
+}
+// Zielkreis am Boden (nur für dich)
+const koederKreis = (() => {
+  const g = new THREE.Group();
+  const rg = new THREE.RingGeometry(KOEDER_FLAECHE - 6, KOEDER_FLAECHE, 56); rg.rotateX(-Math.PI / 2);
+  g.add(new THREE.Mesh(rg, new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.8, depthWrite: false })));
+  const sg = new THREE.CircleGeometry(KOEDER_FLAECHE - 6, 56); sg.rotateX(-Math.PI / 2);
+  const flaeche = new THREE.Mesh(sg, new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.15, depthWrite: false })); g.add(flaeche);
+  const kg = new THREE.RingGeometry(16, 22, 28); kg.rotateX(-Math.PI / 2);
+  for (let i = 0; i < 6; i++) { const m = new THREE.Mesh(kg, new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.45, depthWrite: false })); const a = i * 1.05, r = 40 + (i % 3) * 30; m.position.set(Math.cos(a) * r, 0.5, Math.sin(a) * r); g.add(m); }
+  g.userData.flaeche = flaeche; g.visible = false; scene.add(g);
+  return g;
+})();
+function koederKreisZeigen() {
+  const p = spieler, an = !!p && !p.tot && p.koederZielT > 0 && !kameraOverride;
+  koederKreis.visible = an; if (!an) return;
+  const z = koederZiel(p);
+  koederKreis.position.set(z.x, bodenHoehe(z.x, z.y) + 1.5, z.y);
+  koederKreis.rotation.y += 0.01;
+  for (const c of koederKreis.children) c.material.color.set(TEAMS[p.team].hell);
+  koederKreis.userData.flaeche.material.opacity = 0.12 + Math.sin(zeit * 6) * 0.05;
 }
 function koederLanden(b) {
   geraetSetzen('koeder', b.zx, b.zy, b.team, b.wer, Math.random() * 6.28, baueKoeder(b.team));
-  spritzer(b.zx, b.zy, bodenHoehe(b.zx, b.zy) + 4, b.team, 12, 180);
+  geraete[geraete.length - 1].zuendZeit = KOEDER_ZEIT - 0.4 + Math.random() * 0.8;   // jeder platzt ein bisschen anders
+  spritzer(b.zx, b.zy, bodenHoehe(b.zx, b.zy) + 4, b.team, 8, 160);
   if (spieler && Math.hypot(b.zx - spieler.x, b.zy - spieler.y) < 500) ton('plopp');
 }
-// Der gelandete Köder: ein wackeliger Farbklecks mit großen Augen und einer Zündschnur
-function baueKoeder(team) {
-  const g = new THREE.Group(), koerper = new THREE.Group(); g.add(koerper);
-  const m = mat(TEAMS[team].col, { roughness: 0.1, metalness: 0.1, emissive: TEAMS[team].col, emissiveIntensity: 0.2 });
-  koerper.add(kugel(m, 10, 0, 9, 0, 1, 0.9, 1));
-  koerper.add(kugel(m, 4, 7, 2, 5), kugel(m, 3.5, -6, 2, -6), kugel(m, 3, -2, 2, 8));   // Füßchen-Kleckse
-  koerper.add(kugel(mat('#ffffff', { transparent: true, opacity: 0.6, roughness: 0 }), 2.6, -3, 14, -4, 1.3, 0.7, 1));
-  const weiss = mat('#ffffff', { roughness: 0.25 }), schwarz = mat('#111111');
-  for (const s of [-1, 1]) koerper.add(kugel(weiss, 3.2, 8, 12, s * 3.8), kugel(schwarz, 1.6, 10.6, 12.4, s * 3.8));
-  koerper.add(zylinder(MAT_SCHWARZ, 0.5, 0.5, 6, 0, 20, 0));                           // Zündschnur
-  const funkeMat = mat('#ffd166', { emissive: '#ffb703', emissiveIntensity: 2 });
-  const funke = kugel(funkeMat, 1.8, 0, 23.5, 0); koerper.add(funke);
+// Supersprung-Landestelle: Ring am Boden + Lichtsäule (genauso sieht ein echter Supersprung aus – das ist der Bluff!)
+function baueSprungMarker(team) {
+  const g = new THREE.Group();
   const rg = new THREE.RingGeometry(16, 22, 28); rg.rotateX(-Math.PI / 2);
-  const ring = new THREE.Mesh(rg, new THREE.MeshBasicMaterial({ color: TEAMS[team].hell, transparent: true, opacity: 0.8, depthWrite: false })); ring.position.y = 1.2; g.add(ring);
-  const wg = new THREE.RingGeometry(98, 105, 48); wg.rotateX(-Math.PI / 2);
-  const warn = new THREE.Mesh(wg, new THREE.MeshBasicMaterial({ color: '#ff3b3b', transparent: true, opacity: 0, depthWrite: false })); warn.position.y = 1; g.add(warn);
-  g.userData = { koerper, m, funke, funkeMat, ring, warn };
+  const ring = new THREE.Mesh(rg, new THREE.MeshBasicMaterial({ color: TEAMS[team].hell, transparent: true, opacity: 0.9, depthWrite: false })); ring.position.y = 1.5; g.add(ring);
+  const ig = new THREE.CircleGeometry(16, 28); ig.rotateX(-Math.PI / 2);
+  const innen = new THREE.Mesh(ig, new THREE.MeshBasicMaterial({ color: TEAMS[team].col, transparent: true, opacity: 0.3, depthWrite: false })); innen.position.y = 1.3; g.add(innen);
+  const sg = new THREE.CylinderGeometry(9, 14, 1, 20, 1, true); sg.translate(0, 0.5, 0);
+  const saeule = new THREE.Mesh(sg, new THREE.MeshBasicMaterial({ color: TEAMS[team].hell, transparent: true, opacity: 0.35, side: THREE.DoubleSide, depthWrite: false })); saeule.scale.y = 160; g.add(saeule);
+  g.userData = { ring, innen, saeule };
   return g;
 }
-function koederAnim(g) {
-  const ud = g.mesh.userData, k = Math.min(1, g.t / KOEDER_ZEIT);
-  const land = Math.max(0, 1 - g.t * 5);                                     // plumps!
-  const tempo = 6 + k * 30;
-  ud.koerper.scale.set(1 + land * 0.4 + Math.sin(g.t * tempo) * 0.05 * (1 + k), 1 - land * 0.4 + k * 0.25 + Math.sin(g.t * tempo + 1.5) * 0.06, 1 + land * 0.4);
-  ud.koerper.rotation.y = Math.sin(g.t * 3) * 0.6;
-  ud.m.emissiveIntensity = 0.2 + (Math.sin(g.t * tempo) > 0 ? k * 1.4 : 0);
-  ud.funke.scale.setScalar(0.7 + Math.random() * 0.8); ud.funkeMat.emissiveIntensity = 1.5 + Math.random() * 1.5;
-  ud.ring.material.opacity = 0.8 * (1 - k);
-  ud.warn.material.opacity = k > 0.55 ? (Math.sin(g.t * tempo) > 0 ? 0.6 : 0.15) : 0;
+function sprungMarkerAnim(g, t) {   // pulsiert
+  const ud = g.userData, p = 1 + Math.sin(t * 9) * 0.1;
+  ud.ring.scale.setScalar(p); ud.innen.scale.setScalar(p);
+  ud.saeule.material.opacity = 0.25 + Math.sin(t * 9) * 0.1;
+  ud.saeule.scale.set(1, Math.min(1, t * 4) * 160, 1);
 }
-function koederTreffer(x, y, h, team) {
-  for (const g of geraete) if (g.art === 'koeder' && g.team !== team && h - bodenHoehe(g.x, g.y) < 28 && Math.hypot(x - g.x, y - g.y) < 14) return g;
+function baueKoeder(team) { return baueSprungMarker(team); }
+let sprungMarker = [];
+function koederAnim(g) {
+  sprungMarkerAnim(g.mesh, g.t);
+  const ud = g.mesh.userData, z = g.zuendZeit || KOEDER_ZEIT;
+  if (g.t > z - 0.3) { const k = (g.t - z + 0.3) / 0.3; ud.innen.material.opacity = 0.3 + k * 0.6; ud.ring.scale.setScalar(1 - k * 0.3); }   // ganz kurz vorher: wird hell – PLATSCH
+}
+function koederTreffer(x, y, h, team, r = 16) {
+  for (const g of geraete) if (g.art === 'koeder' && g.team !== team && h - bodenHoehe(g.x, g.y) < 60 && Math.hypot(x - g.x, y - g.y) < r) return g;
   return null;
 }
 
@@ -6422,12 +6460,10 @@ function ultiStarten(e, zx, zy) {
       e.saugerT = SAUGER_ZEIT; e.saugMenge = 0; e.laden = false; e.ladung = 0; e.lingT = 0;
       if (e.spieler) meldung('🌪️ Saug Gegner-Tinte und Bomben ein – dann Klick!');
       break;
-    case 'koeder': {   // 🎭 4 Fake-Supersprünge losschicken
-      let mx = zx, my = zy;
-      if (e.spieler || e.mensch) { const d = 200 + Math.max(0, Math.min(1, (e.pitch + 0.7) / 1.2)) * 450; mx = e.x + Math.cos(e.winkel) * d; my = e.y + Math.sin(e.winkel) * d; }
-      koederWerfen(e, mx, my);
+    case 'koeder':   // 🎭 Bluffbomben: erst die Fläche aussuchen, dann Klick
+      e.koederZielT = KOEDER_ZIELEN; e.koederWunsch = false; e.laden = false; e.ladung = 0; e.lingT = 0;
+      if (e.spieler) meldung('🎭 Bluffbomben: Fläche aussuchen – Klick = Feuer!');
       break;
-    }
     case 'hammerhai':   // 🦈 Riesen-Hammer in die Hand
       e.hammerT = HAMMER_ZEIT; e.hammerSchlag = -1; e.hammerCd = 0.2; e.taucht = false; e.laden = false; e.ladung = 0; e.lingT = 0;
       spritzer(e.x, e.y, hAbs(e) + 30, e.team, 20, 200);
@@ -6488,7 +6524,7 @@ function treffen(e, schaden, wer) {
 }
 
 function erwischt(e, wer) {
-  e.tot = true; e.wiederT = e.puppe ? 1.5 : 4; e.tode++; e.todT = 0.5; e.tauchAnim = 0; e.taucht = false; e.laden = false; e.ladung = 0; e.lingT = 0; e.slam = false; e.z = 0; e.vz = 0; e.laserT = 0; e.werferT = 0; e.kugelT = 0; e.panzer = 0; e.panzerT = 0; e.gigaT = 0; e.trifT = 0; e.dashT = 0; e.saugerT = 0; e.saugMenge = 0; e.superSprung = null; e.sprungBlob = false; e.markiertBis = 0; e.hammerT = 0; e.hammerSchlag = -1;
+  e.tot = true; e.wiederT = e.puppe ? 1.5 : 4; e.tode++; e.todT = 0.5; e.tauchAnim = 0; e.taucht = false; e.laden = false; e.ladung = 0; e.lingT = 0; e.slam = false; e.z = 0; e.vz = 0; e.laserT = 0; e.werferT = 0; e.kugelT = 0; e.panzer = 0; e.panzerT = 0; e.gigaT = 0; e.trifT = 0; e.dashT = 0; e.saugerT = 0; e.saugMenge = 0; e.superSprung = null; e.sprungBlob = false; e.markiertBis = 0; e.hammerT = 0; e.hammerSchlag = -1; e.koederZielT = 0;
   const farbe = wer ? wer.team : 1 - e.team;
   klecks(e.x, e.y, 45, farbe, wer);
   spritzer(e.x, e.y, 15, farbe, 40, 260);
@@ -6779,6 +6815,7 @@ function steuerung(p, dt) {
   p.schirmHalten = !!tasten.KeyF;   // ☂️ F halten = Schirm auf, ohne zu schießen
   const neueKlicks = mausKlicks - (p.klickStand || 0); p.klickStand = mausKlicks;
   if (p.gigaT > 0 && neueKlicks > 0 && !(p.dashCd > 0)) { p.dashT = 0.3; p.dashCd = 0.9; ton('wusch'); }   // Gigafisch-Rammen (läuft bei Freunden auf dem eigenen Computer)
+  if (p.koederZielT > 0 && neueKlicks > 0) { if (istGast()) mp.bitte.tk = 1; else p.koederWunsch = true; }   // 🎭 Bluffbomben abfeuern
   if (p.trifT > 0 && neueKlicks > 0) { if (istGast()) mp.bitte.tk = 1; else p.trifWunsch = true; }   // Klick merken, bis man wieder werfen darf
   if (p.kugelT > 0 && neueKlicks > 0) {   // Tuffkugel: schnell klicken = mehr Kraft
     if (istGast()) mp.bitte.kk = (mp.bitte.kk || 0) + neueKlicks;
@@ -6839,7 +6876,7 @@ function update(dt) {
       if (e.wiederT <= 0) {
         const p = spawnPunkt(e);
         Object.assign(e, { x: p.x, y: p.y, z: 0, vx: 0, vy: 0, vz: 0, hp: 100, tinte: 100, tot: false, letzterTreffer: 9,
-          winkel: e.team ? Math.PI : 0, pitch: 0, schild: 0, spawnT: 0.45, z: 260, vz: -60, schwingT: 0, lebenNr: (e.lebenNr || 0) + 1, panzer: 0, panzerT: 0, werferT: 0, kugelT: 0, gigaT: 0, trifT: 0, dashT: 0, saugerT: 0, saugMenge: 0, superSprung: null, sprungBlob: false, markiertBis: 0, hammerT: 0, hammerSchlag: -1 });
+          winkel: e.team ? Math.PI : 0, pitch: 0, schild: 0, spawnT: 0.45, z: 260, vz: -60, schwingT: 0, lebenNr: (e.lebenNr || 0) + 1, panzer: 0, panzerT: 0, werferT: 0, kugelT: 0, gigaT: 0, trifT: 0, dashT: 0, saugerT: 0, saugMenge: 0, superSprung: null, sprungBlob: false, markiertBis: 0, hammerT: 0, hammerSchlag: -1, koederZielT: 0 });
         if (lokalGesteuert(e)) boxRein(e);   // 📦 zurück in die Start-Box
         else if (e.mensch && boxErlaubt()) { e.z = 0; e.vz = 0; }   // Freunde machen das auf ihrem eigenen Computer
         if (e.spieler) ton('plopp');
@@ -6859,6 +6896,7 @@ function update(dt) {
     if (e.gigaT > 0) gigaUpdate(e, dt);
     if (e.trifT > 0) trifUpdate(e, dt);
     if (e.hammerT > 0) hammerUpdate(e, dt);
+    if (e.koederZielT > 0) koederZielUpdate(e, dt);
     lavaPruefen(e, dt);
     e.rueck = Math.max(0, e.rueck - dt * 8);
   }
@@ -6881,6 +6919,7 @@ function update(dt) {
         spritzer(px, py, s.h, s.team, 4); naheKlatsch(px, py); weg = true; break;
       }
       if (s.h <= bh) {
+        const kb = koederTreffer(s.x, s.y, bh, s.team, 22); if (kb) kb.t = Math.max(kb.t, (kb.zuendZeit || KOEDER_ZEIT) - 0.1);   // 🎭 Köder angemalt: platzt sofort
         if (!istWand(s.x, s.y)) klecks(s.x, s.y, w.klecks, s.team, s.wer);
         spritzer(s.x, s.y, bh + 1, s.team, 3, 80); naheKlatsch(s.x, s.y);
         if (w.huepfen && (s.sprung || 0) < w.huepfen) { s.sprung = (s.sprung || 0) + 1; s.h = bh + 0.5; s.vz = 230 - s.sprung * 40; s.vx *= 0.85; s.vy *= 0.85; continue; }   // Blase hüpft weiter
@@ -6895,7 +6934,7 @@ function update(dt) {
       if (fw) { fw.treffer = 0.12; if (fw.art === 'schirm' || fw.art === 'stuetzpunkt') fw.hp -= w.schaden; spritzer(s.x, s.y, s.h, s.team, 4); weg = true; break; }   // Farbwand hält den Tropfen ab
       if (rettungsTreffer(s.x, s.y, s.h, s.team, Math.max(8, w.schaden || 8), s.wer)) { spritzer(s.x, s.y, s.h, s.team, 5); weg = true; break; }   // 🫧 Rettungsblase angemalt
       const kd = koederTreffer(s.x, s.y, s.h, s.team);
-      if (kd) { kd.t = Math.max(kd.t, KOEDER_ZEIT - 0.2); spritzer(s.x, s.y, s.h, s.team, 5); weg = true; break; }   // 🎭 Köder angeschossen: platzt sofort!
+      if (kd) { kd.t = Math.max(kd.t, (kd.zuendZeit || KOEDER_ZEIT) - 0.1); spritzer(s.x, s.y, s.h, s.team, 5); weg = true; break; }   // 🎭 Köder angeschossen: platzt sofort!
       const tu = turmTreffer(s.x, s.y, s.h, s.team);
       if (tu) { tu.treffer = 0.12; tu.hp -= w.schaden; spritzer(s.x, s.y, s.h, s.team, 5); if (s.wer && s.wer.spieler) ton('treffer'); weg = true; break; }   // 🗼 Springturm getroffen
       for (const e of kleckse) {
@@ -7012,9 +7051,9 @@ function update(dt) {
       if (g.t > MARKER_ZEIT) weg = true;
     } else if (g.art === 'koeder') {   // 🎭 Köder: wackelt immer schneller – dann PLATSCH
       koederAnim(g);
-      if (g.t >= KOEDER_ZEIT) {
-        explodieren(g.x, g.y, 100, 95, g.team, g.wer, false);
-        spritzer(g.x, g.y, bodenHoehe(g.x, g.y) + 10, g.team, 30, 340);
+      if (g.t >= (g.zuendZeit || KOEDER_ZEIT)) {
+        explodieren(g.x, g.y, 75, 75, g.team, g.wer, false);
+        spritzer(g.x, g.y, bodenHoehe(g.x, g.y) + 10, g.team, 20, 300);
         weg = true;
       }
     } else if (g.art === 'stuetzpunkt') {   // 🏰 Kuppel + Geschütz
@@ -7368,6 +7407,11 @@ function welt3D(dt) {
   for (const s of schuesse) {   // Tropfen sind länglich in Flugrichtung
     s.mesh.position.set(s.x, s.h, s.y); s.mesh.lookAt(s.x + s.vx, s.h + s.vz, s.y + s.vy); const gr = s.w.gross || 1; if (!s.mesh.userData.pfeil) s.mesh.scale.set(0.8 * gr, 0.8 * gr, 1.7 * gr);
   }
+  koederKreisZeigen();
+  for (let i = sprungMarker.length - 1; i >= 0; i--) {   // echte Supersprung-Landestellen
+    const m = sprungMarker[i]; m.t += dt; sprungMarkerAnim(m.mesh, m.t);
+    if (m.t >= m.ende) { wegUndEntsorgen(m.mesh); sprungMarker.splice(i, 1); }
+  }
   for (const b of bomben) {
     if (b.art === 'koeder') { koederFlugZeigen(b, dt); continue; }
     if (b.ulti && b.mesh.userData.flamme) {   // Rakete zeigt in Flugrichtung, Flamme flackert
@@ -7541,6 +7585,7 @@ function hud() {
     ctx.globalAlpha = 0.2; ctx.fillStyle = TEAMS[spieler.team].col; ctx.fillRect(0, 0, cw, ch); ctx.globalAlpha = 1;
     ctx.textAlign = 'center'; textMitRand(`🦑 GIGAFISCH! Klick = Rammen (${Math.ceil(spieler.gigaT)} s)`, cw / 2, ch * 0.78, 28, '#ffd166');
   }
+  if (spieler.koederZielT > 0) { ctx.textAlign = 'center'; textMitRand(`🎭 Fläche aussuchen (hoch/runter = weit/nah) – Klick = Bluffbomben los! (${Math.ceil(spieler.koederZielT)} s)`, cw / 2, ch * 0.78, 24, '#ffd166'); }
   if (spieler.hammerT > 0) { ctx.textAlign = 'center'; textMitRand(`🦈 HAMMERHAI – Klick = Zuschlagen! (${Math.ceil(spieler.hammerT)} s)`, cw / 2, ch * 0.78, 26, '#ffd166'); }
   if (spieler.trifT > 0) { ctx.textAlign = 'center'; textMitRand(`📡 Klick = Peilsender werfen! Noch ${spieler.trifRest} (${Math.ceil(spieler.trifT)} s)`, cw / 2, ch * 0.78, 26, '#ffd166'); }
   if (spieler.panzerT > 0) {   // im Farbpanzer
@@ -8048,7 +8093,7 @@ function feierStarten(pO, pL) {
   feier = { pO, pL, sieger, mvp, phase: 0, t: 0, weiter: false, mein: spieler.team, moderator: Math.random() < 0.5 ? 'tini' : 'brummi',
     kamStart: { pos: kamera.position.toArray(), ziel: kamera.position.clone().addScaledVector(richtung, 100).toArray() } };
   for (const e of kleckse) {
-    Object.assign(e, { hammerT: 0, hammerSchlag: -1, saugerT: 0, saugMenge: 0, markiertBis: 0, superSprung: null, sprungBlob: false, tot: false, todT: 0, spawnT: 0, taucht: false, tauchAnim: 0, schild: 0, gigaT: 0, panzerT: 0, kugelT: 0, laserT: 0, werferT: 0, trifT: 0, wirbelBis: 0, tanaDashBis: 0, schwingT: 0, laden: false, ladung: 0, rueck: 0 });
+    Object.assign(e, { hammerT: 0, hammerSchlag: -1, koederZielT: 0, saugerT: 0, saugMenge: 0, markiertBis: 0, superSprung: null, sprungBlob: false, tot: false, todT: 0, spawnT: 0, taucht: false, tauchAnim: 0, schild: 0, gigaT: 0, panzerT: 0, kugelT: 0, laserT: 0, werferT: 0, trifT: 0, wirbelBis: 0, tanaDashBis: 0, schwingT: 0, laden: false, ladung: 0, rueck: 0 });
     e.emote = null; e.koerper.rotation.z = 0;
   }
   for (const b of bomben) wegUndEntsorgen(b.mesh); bomben = [];
@@ -9313,7 +9358,7 @@ function neuerFisch(art, x, y) {
     letzterTreffer: 9, ko: 0, tode: 0, punkte: 0, spawnT: 0.45, landT: 0, todT: 0, tauchAnim: 0, lauf: 0, vmPhase: 0,
     ki: { ziel: null, zielT: 0, stuckT: 0, lastX: 0, lastY: 0, tanken: false, strafe: 1, strafeT: 0, seite: Math.random() < 0.5 ? 1 : -1, umwegT: 0, umwegA: 0, pause: 0 },
     bonus: { ...BONUS_LEER, tempo: A.tempo - 1, feindfarbe: A.tempo * 0.6 }, ultiArt: 'regen', bombe: 'klecks',
-    schirmHP: 0, schirmAuf: false, schirmWiederT: 0, schirmTreffer: 0, panzer: 0, panzerT: 0, werferT: 0, werferSchuss: 0, kugelT: 0, kugelKraft: 0, gigaT: 0, dashT: 0, dashCd: 0, trifT: 0, trifRest: 0, trifCd: 0, laserT: 0, laserTick: 0, hammerT: 0, hammerSchlag: -1,
+    schirmHP: 0, schirmAuf: false, schirmWiederT: 0, schirmTreffer: 0, panzer: 0, panzerT: 0, werferT: 0, werferSchuss: 0, kugelT: 0, kugelKraft: 0, gigaT: 0, dashT: 0, dashCd: 0, trifT: 0, trifRest: 0, trifCd: 0, laserT: 0, laserTick: 0, hammerT: 0, hammerSchlag: -1, koederZielT: 0,
     angriffCd: 1 + Math.random(), angriffT: 0, beissT: 0, spurT: 0, totZeit: 0,
   };
   e.gruppe = baueFisch(art);
@@ -10559,7 +10604,7 @@ function kabeljauTeil2(dt) {
     if (e.rettung) rettungsUpdate(e, dt);
     else if (e.rettungsMesh) e.rettungsMesh.visible = false;
     // ⚡ Spezial: immer bereit, solange noch Ladungen übrig sind (und gerade keins läuft)
-    const laeuft = e.laserT > 0 || e.kugelT > 0 || e.panzerT > 0 || e.gigaT > 0 || e.werferT > 0 || e.trifT > 0 || e.saugerT > 0 || e.hammerT > 0 || e.schild > 0 || e.slam;
+    const laeuft = e.laserT > 0 || e.kugelT > 0 || e.panzerT > 0 || e.gigaT > 0 || e.werferT > 0 || e.trifT > 0 || e.saugerT > 0 || e.hammerT > 0 || e.koederZielT > 0 || e.schild > 0 || e.slam;
     e.ulti = (e.spezialRest || 0) > 0 && !laeuft ? 1 : 0;
     // 🌊 Flut: im Wasser tut es weh
     if (!e.tot && e.z < 5 && imFlutWasser(e.x, e.y)) { e.nassT = (e.nassT || 0) + dt; if (e.nassT > 0.25) { e.nassT = 0; treffen(e, 14, null); if (e.spieler) rotBlitz = 0.3; } }
