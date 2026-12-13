@@ -2382,6 +2382,43 @@ function vRauchWolke(x, y, k, farbe = '220,200,255') {   // 💨 PUFF!
 const FEST_MUSIK = (t0, dauer) => { const m = []; for (let t = t0; t < t0 + dauer - 0.2; t += 0.3) { const i = Math.round((t - t0) / 0.3); m.push([t, () => { ton([262, 330, 392, 330, 294, 349, 440, 349][i % 8], 0, 0.2, 'square', 0.04); if (i % 2 === 0) ton(70, 0, 0.12, 'sine', 0.2, 45); }]); } return m; };
 const MAEH_SCHREI = () => { ton(620, 0, 0.5, 'sawtooth', 0.12, 420); ton(640, 0.05, 0.45, 'square', 0.05, 430); };
 
+// ----- Gemeinsame Bausteine für die Match-Trailer (auch für trailer/*.js) -----
+// trZaun(y) · trHeu(x, y, gr) · trGlockenPfahl(x, y, schwingt) · trName(text, x, y) · trAugeRot(x, y, gr)
+// trBlitz(s, [zeiten]) = Foto-Blitz · trKarte(x, y, name, farbe, {rot, tot, leuchten, stimmen}) = Karte beim Herden-Treffen
+const trZaun = y => { ctx.fillStyle = '#8a5a2b'; for (let x = 10; x < W; x += 55) ctx.fillRect(x, y - 40, 9, 46); ctx.fillRect(0, y - 32, W, 6); ctx.fillRect(0, y - 14, W, 6); };
+const trHeu = (x, y, gr = 1) => { ctx.fillStyle = '#e8c45a'; rundesRechteck(x - 100 * gr, y - 140 * gr, 200 * gr, 140 * gr, 28 * gr); ctx.fill(); ctx.strokeStyle = '#c9a23e'; ctx.lineWidth = 3; for (let i = 0; i < 4; i++) { ctx.beginPath(); ctx.moveTo(x - 88 * gr, y - 112 * gr + i * 28 * gr); ctx.lineTo(x + 88 * gr, y - 112 * gr + i * 28 * gr); ctx.stroke(); } };
+const trGlockenPfahl = (x, y, schwing) => { ctx.fillStyle = '#7a4a22'; ctx.fillRect(x - 6, y - 150, 12, 150); ctx.fillRect(x - 40, y - 150, 80, 10); vAlarmGlocke(x, y - 112, 1.6, schwing); };
+const trName = (n, x, y) => text(n, x, y, 15, '#ffffff');
+const trAugeRot = (x, y, gr) => { const k = trKopf(x, y, gr); ctx.save(); ctx.shadowColor = '#ff2a2a'; ctx.shadowBlur = 14; ctx.fillStyle = '#ff2a2a'; ellipse(k.x + 6 * gr, k.y - 2 * gr, 3 * gr, 2 * gr); ctx.fill(); ctx.restore(); };
+const trBlitz = (s, wann) => { for (const z of wann) { const k = (s - z) / 0.25; if (k > 0 && k < 1) { ctx.fillStyle = `rgba(255,255,255,${0.85 * (1 - k)})`; ctx.fillRect(0, 0, W, H); } } };
+const trKarte = (x, y, n, f, opt = {}) => {   // Eine Karte beim Herden-Treffen
+  ctx.fillStyle = opt.rot ? 'rgba(255,60,60,0.35)' : opt.tot ? 'rgba(80,80,90,0.6)' : 'rgba(255,255,255,0.14)'; rundesRechteck(x, y, 170, 120, 14); ctx.fill();
+  if (opt.leuchten) { ctx.strokeStyle = '#ffd166'; ctx.lineWidth = 4; rundesRechteck(x, y, 170, 120, 14); ctx.stroke(); }
+  ctx.globalAlpha = opt.tot ? 0.4 : 1; trSchaf(x + 60, y + 78, f, 0.9); ctx.globalAlpha = 1;
+  text(n, x + 125, y + 30, 16, '#fff'); if (opt.tot) text('👻', x + 125, y + 70, 30, '#fff', 'center', false);
+  for (let i = 0; i < (opt.stimmen || 0); i++) { ctx.fillStyle = ['#ff9ecf', '#c9a0ff', '#8fd3ff', '#9be89b'][i % 4]; ellipse(x + 112 + i * 16, y + 100, 7, 7); ctx.fill(); }
+};
+function trTreffenRaum(titel = 'Wer ist der Wolf?') { trRaum('#2a1c40', '#140c24'); text(titel, W / 2, 84, 26, '#ffd166'); }
+// End-Karte für 3 Rollen: hintergrund(s) malt das Bild dahinter
+function trEndKarte3(rollen, hintergrund, dauer = 5.2) {
+  return { dauer, logo: true, malen(s) {
+    hintergrund(s);
+    ctx.fillStyle = 'rgba(20,8,40,0.5)'; ctx.fillRect(0, 0, W, H);
+    if (s < 0.3) { ctx.fillStyle = `rgba(255,255,255,${0.8 * (1 - s / 0.3)})`; ctx.fillRect(0, 0, W, H); }
+    const k = huepfRein(Math.min(1, s / 0.4));
+    ctx.save(); ctx.translate(W / 2, 135); ctx.scale(k, k); ctx.shadowColor = '#000'; ctx.shadowOffsetY = 5; text('🐺 WOLF IM SCHAFSPELZ 🐑', 0, 0, 46, '#ffd166'); ctx.restore();
+    if (s > 0.5) { const k2 = huepfRein(Math.min(1, (s - 0.5) / 0.4)); ctx.save(); ctx.translate(W / 2, 220); ctx.rotate(-0.04); ctx.scale(k2, k2); text('NEUE ROLLEN', 0, 0, 58, '#ffffff'); ctx.restore(); }
+    rollen.forEach((r, i) => {
+      const k3 = huepfRein(vPhase(s, 1.0 + i * 0.25, 1.4 + i * 0.25)); if (k3 <= 0) return;
+      ctx.save(); ctx.translate(W / 2 - 230 + i * 230, 330); ctx.scale(k3, k3);
+      ctx.fillStyle = rollenFarbe(r); ellipse(0, 0, 48, 48); ctx.fill(); text(ROLLEN[r].emoji, 0, 4, 48, '#fff', 'center', false);
+      text(ROLLEN[r].name, 0, 70, 20, '#ffffff'); ctx.restore();
+    });
+    if (s > 2.0) { ctx.save(); ctx.translate(W / 2, 470); ctx.rotate(-0.05); const p = 1 + Math.sin(zeit * 6) * 0.04; ctx.scale(p, p); text('JETZT SPIELEN!', 0, 0, 48, '#ffd166'); ctx.restore(); }
+  } };
+}
+const ENDE_MUSIK = [[0, TRAILER_FINALE(131)], ...melodie(1.0, [523, 659, 784], 0.25, 'square', 0.05), ...melodie(2.0, [523, 659, 784, 1047], 0.12, 'square', 0.05)];
+
 // 🎬 Ein ganzes MATCH als Zeichentrick (Idee von Tobias: „das Ganze soll wie ein animiertes Match sein“)
 // Mitspieler: 📸 Bolle (Fotograf, blau) · 😱 Wolke (Angsthase, gelb) · 🎭 Krümel (Verkleidungs-Wolf, grün)
 //             Lotte (pink) · Socke (lila)
@@ -2397,20 +2434,14 @@ const MAEH_SCHREI = () => { ton(620, 0, 0.5, 'sawtooth', 0.12, 420); ton(640, 0.
     ctx.fillStyle = mischFarbe('#6abf4b', '#3d6a30', abend); ctx.fillRect(0, 330, W, H - 330);
     ctx.fillStyle = mischFarbe('#ffe066', '#c9a23e', abend); for (let i = 0; i < 40; i++) ctx.fillRect((i * 97) % W, 345 + (i * 53) % 180, 4, 4);
   };
-  const zaun = y => { ctx.fillStyle = '#8a5a2b'; for (let x = 10; x < W; x += 55) ctx.fillRect(x, y - 40, 9, 46); ctx.fillRect(0, y - 32, W, 6); ctx.fillRect(0, y - 14, W, 6); };
-  const heu = (x, y, gr = 1) => { ctx.fillStyle = '#e8c45a'; rundesRechteck(x - 100 * gr, y - 140 * gr, 200 * gr, 140 * gr, 28 * gr); ctx.fill(); ctx.strokeStyle = '#c9a23e'; ctx.lineWidth = 3; for (let i = 0; i < 4; i++) { ctx.beginPath(); ctx.moveTo(x - 88 * gr, y - 112 * gr + i * 28 * gr); ctx.lineTo(x + 88 * gr, y - 112 * gr + i * 28 * gr); ctx.stroke(); } };
-  const glocke = (x, y, schwing) => { ctx.fillStyle = '#7a4a22'; ctx.fillRect(x - 6, y - 150, 12, 150); ctx.fillRect(x - 40, y - 150, 80, 10); vAlarmGlocke(x, y - 112, 1.6, schwing); };
-  const name = (n, x, y) => text(n, x, y, 15, '#ffffff');
-  const augeRot = (x, y, gr) => { const k = trKopf(x, y, gr); ctx.save(); ctx.shadowColor = '#ff2a2a'; ctx.shadowBlur = 14; ctx.fillStyle = '#ff2a2a'; ellipse(k.x + 6 * gr, k.y - 2 * gr, 3 * gr, 2 * gr); ctx.fill(); ctx.restore(); };
+  const zaun = trZaun;
+  const heu = trHeu;
+  const glocke = trGlockenPfahl;
+  const name = trName;
+  const augeRot = trAugeRot;
   const gruenerZipfel = (x, y, gr, richtung = 1) => { ctx.fillStyle = F.kruemel; ellipse(x - 24 * gr * richtung, y - 10 * gr, 7 * gr, 6 * gr); ctx.fill(); };   // 🎭 Verräterisch!
-  const blitzFoto = (s, wann) => { for (const z of wann) { const k = (s - z) / 0.25; if (k > 0 && k < 1) { ctx.fillStyle = `rgba(255,255,255,${0.85 * (1 - k)})`; ctx.fillRect(0, 0, W, H); } } };
-  const karte = (x, y, n, f, opt = {}) => {   // Eine Karte beim Herden-Treffen
-    ctx.fillStyle = opt.rot ? 'rgba(255,60,60,0.35)' : opt.tot ? 'rgba(80,80,90,0.6)' : 'rgba(255,255,255,0.14)'; rundesRechteck(x, y, 170, 120, 14); ctx.fill();
-    if (opt.leuchten) { ctx.strokeStyle = '#ffd166'; ctx.lineWidth = 4; rundesRechteck(x, y, 170, 120, 14); ctx.stroke(); }
-    ctx.globalAlpha = opt.tot ? 0.4 : 1; trSchaf(x + 60, y + 78, f, 0.9); ctx.globalAlpha = 1;
-    text(n, x + 125, y + 30, 16, '#fff'); if (opt.tot) text('👻', x + 125, y + 70, 30, '#fff', 'center', false);
-    for (let i = 0; i < (opt.stimmen || 0); i++) { ctx.fillStyle = ['#ff9ecf', '#c9a0ff', '#8fd3ff', '#9be89b'][i % 4]; ellipse(x + 112 + i * 16, y + 100, 7, 7); ctx.fill(); }
-  };
+  const blitzFoto = trBlitz;
+  const karte = trKarte;
 
   const teile = [
     // ---------- 1. Das Match beginnt ----------
