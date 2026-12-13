@@ -1407,35 +1407,69 @@ function silbeFuer(takt, st, schluss) {   // jedes Mal dieselben Quatsch-Wörter
   let h = 17; for (const c of songName + takt + ':' + st) h = (h * 31 + c.charCodeAt(0)) % 1000003;
   return schluss ? SCHLUSS_SILBEN[h % SCHLUSS_SILBEN.length] : KLECKSISCH[h % KLECKSISCH.length];
 }
+// Stimmbänder: weicher als ein Sägezahn (die Obertöne werden schnell leiser) – so klingt es nach Mensch statt nach Summer
+let _glottis = null;
+function glottisWelle() {
+  if (_glottis) return _glottis;
+  const n = 64, re = new Float32Array(n), im = new Float32Array(n);
+  for (let k = 1; k < n; k++) im[k] = Math.pow(k, -1.7) * (k % 2 ? 1 : 0.8);
+  return (_glottis = ac.createPeriodicWave(re, im));
+}
+function zitterQuelle(start, ende, staerke) {   // ganz langsames, zufälliges Wackeln (Tonhöhe/Lautstärke) – echte Stimmen sind nie perfekt
+  const q = ac.createBufferSource(), lp = ac.createBiquadFilter(), g = ac.createGain();
+  q.buffer = rauschen; q.loop = true; q.playbackRate.value = 0.5 + Math.random() * 0.5;
+  lp.type = 'lowpass'; lp.frequency.value = 5; g.gain.value = staerke;
+  q.connect(lp); lp.connect(g); q.start(start, Math.random() * 0.4); q.stop(ende);
+  return g;
+}
 function singen(midi, t, lang, silbe, laut = 1, tiefer = false) {
   const f = NOTE(midi), vok = (silbe.match(/[aeiou]/) || ['a'])[0], kons = silbe.slice(0, Math.max(0, silbe.indexOf(vok)));
-  const F = VOKALE[vok].map(x => x * (tiefer ? 0.86 : 1));
+  const F = VOKALE[vok].map(x => x * (tiefer ? 0.88 : 1));
+  F[0] = Math.max(F[0], f * 1.15);   // bei hohen Tönen öffnet man den Mund weiter
   for (const c of kons) {   // Konsonant vorne dran: k, t, s, p … (ein kurzes Zischen oder Klicken)
-    if ('kg'.includes(c)) krach(2600, 0.03, 0.035 * laut, t, musikGain, 'bandpass');
-    else if ('td'.includes(c)) krach(4500, 0.025, 0.03 * laut, t, musikGain, 'bandpass');
-    else if ('sz'.includes(c)) krach(6500, 0.07, 0.022 * laut, t, musikGain, 'highpass');
-    else if ('pb'.includes(c)) krach(600, 0.03, 0.045 * laut, t, musikGain, 'lowpass');
-    else if (c === 'h') krach(3000, 0.05, 0.015 * laut, t, musikGain, 'bandpass');
+    if ('kg'.includes(c)) krach(2400, 0.035, 0.03 * laut, t, musikGain, 'bandpass');
+    else if ('td'.includes(c)) krach(4200, 0.03, 0.026 * laut, t, musikGain, 'bandpass');
+    else if ('sz'.includes(c)) krach(6500, 0.08, 0.02 * laut, t, musikGain, 'highpass');
+    else if ('pb'.includes(c)) krach(500, 0.035, 0.04 * laut, t, musikGain, 'lowpass');
+    else if (c === 'h') krach(2500, 0.06, 0.015 * laut, t, musikGain, 'bandpass');
   }
-  const weich = /[mnlwjr]/.test(kons), start = t + (kons && !weich ? 0.025 : 0), ende = start + Math.max(0.12, lang);
+  const weich = /[mnlwjr]/.test(kons), start = t + (kons && !weich ? 0.03 : 0), ende = start + Math.max(0.14, lang), stop = ende + 0.45;
   const aus = ac.createGain(), mix = ac.createGain();
-  aus.gain.setValueAtTime(0.0001, start); aus.gain.linearRampToValueAtTime(laut, start + (weich ? 0.07 : 0.03));
-  aus.gain.setTargetAtTime(laut * 0.8, start + 0.08, 0.2); aus.gain.setTargetAtTime(0.0001, ende, 0.06);
-  const vib = ac.createOscillator(), vg = ac.createGain(); vib.frequency.value = 5.6;
-  vg.gain.setValueAtTime(0, start); vg.gain.linearRampToValueAtTime(lang > 0.3 ? 28 : 10, start + 0.25); vib.connect(vg);
-  for (const [typ, d, g0] of [['sawtooth', -6, 1], ['sawtooth', 6, 1], ['triangle', 0, 0.8]]) {
-    const o = ac.createOscillator(), og = ac.createGain(); o.type = typ; o.frequency.value = f;
-    o.detune.setValueAtTime(d - 90, start); o.detune.linearRampToValueAtTime(d, start + 0.06);   // rutscht von unten in den Ton (wie echte Sänger)
-    vg.connect(o.detune); og.gain.value = g0; o.connect(og); og.connect(mix); o.start(start); o.stop(ende + 0.4);
+  // Lautstärke: weich rein, leicht wackelnd, am Ende sanft weg
+  aus.gain.setValueAtTime(0.0001, start); aus.gain.linearRampToValueAtTime(laut, start + (weich ? 0.08 : 0.04));
+  aus.gain.setTargetAtTime(laut * 0.82, start + 0.1, 0.25); aus.gain.setTargetAtTime(0.0001, ende, 0.08);
+  const schimmer = zitterQuelle(start, stop, 0.9 * laut); schimmer.connect(aus.gain);
+  // Vibrato kommt erst nach einer Weile (wie bei echten Sängern) und ist nicht ganz gleichmäßig
+  const vib = ac.createOscillator(), vg = ac.createGain(); vib.frequency.setValueAtTime(5.2 + Math.random() * 0.8, start);
+  vg.gain.setValueAtTime(0, start); vg.gain.setValueAtTime(0, start + Math.min(0.2, lang * 0.4)); vg.gain.linearRampToValueAtTime(lang > 0.3 ? 30 : 8, start + Math.min(0.55, lang)); vib.connect(vg);
+  const zittern = zitterQuelle(start, stop, 900);   // ein paar Cent Tonhöhen-Wackeln
+  // Zwei Stimmen ganz leicht verschoben = "doppelt aufgenommen" (klingt voller)
+  for (const [d, verz, g0] of [[-5, 0, 1], [6, 0.014, 0.7]]) {
+    const o = ac.createOscillator(), og = ac.createGain(); o.setPeriodicWave(glottisWelle()); o.frequency.value = f;
+    const s0 = start + verz;
+    o.detune.setValueAtTime(d - 70, s0); o.detune.setTargetAtTime(d, s0, 0.025);   // rutscht von unten in den Ton
+    vg.connect(o.detune); zittern.connect(o.detune);
+    og.gain.value = g0; o.connect(og); og.connect(mix); o.start(s0); o.stop(stop);
   }
-  vib.start(start); vib.stop(ende + 0.4);
-  [[1, 90], [0.6, 110], [0.3, 170]].forEach(([g0, breite], i) => {   // drei Formant-Filter machen aus dem Summen einen Vokal
-    const bp = ac.createBiquadFilter(), g = ac.createGain(); bp.type = 'bandpass'; bp.frequency.value = F[i]; bp.Q.value = F[i] / breite;
-    g.gain.value = g0 * 0.3; mix.connect(bp); bp.connect(g); g.connect(aus);
+  vib.start(start); vib.stop(stop);
+  // Atem: ein bisschen Hauch läuft durch denselben "Mund"
+  const atem = ac.createBufferSource(), ahp = ac.createBiquadFilter(), ag = ac.createGain();
+  atem.buffer = rauschen; atem.loop = true; ahp.type = 'highpass'; ahp.frequency.value = 1200; ag.gain.value = 0.18;
+  atem.connect(ahp); ahp.connect(ag); ag.connect(mix); atem.start(start); atem.stop(stop);
+  // Der Mund: 5 Formant-Filter. Sie gleiten vom Konsonanten in den Vokal (wie ein Mund, der sich bewegt)
+  const glide = 'pbmw'.includes(kons[0] || '') ? 0.75 : 'kg'.includes(kons[0] || '') ? 1.15 : kons ? 0.9 : 1;
+  const filter = [[F[0], 80, 1], [F[1], 100, 0.55], [F[2], 150, 0.3], [3500, 250, 0.14], [4600, 320, 0.07]];
+  const sumpf = ac.createBiquadFilter(); sumpf.type = 'lowpass'; sumpf.frequency.value = 6000;   // nimmt das Kratzige oben raus
+  const tiefw = ac.createBiquadFilter(); tiefw.type = 'highpass'; tiefw.frequency.value = 140;
+  filter.forEach(([ff, breite, g0], i) => {
+    const bp = ac.createBiquadFilter(), g = ac.createGain(); bp.type = 'bandpass'; bp.Q.value = ff / breite;
+    bp.frequency.setValueAtTime(ff * (i < 3 ? glide : 1), start); bp.frequency.setTargetAtTime(ff, start, 0.035);
+    g.gain.value = g0 * 0.22; mix.connect(bp); bp.connect(g); g.connect(sumpf);
   });
+  sumpf.connect(tiefw); tiefw.connect(aus);
   aus.connect(musikGain);
-  if (hallBus) { const h = ac.createGain(); h.gain.value = 0.45; aus.connect(h); h.connect(hallBus); }
-  if (echoBus) { const h = ac.createGain(); h.gain.value = 0.22; aus.connect(h); h.connect(echoBus); }
+  if (hallBus) { const h = ac.createGain(); h.gain.value = 0.5; aus.connect(h); h.connect(hallBus); }
+  if (echoBus) { const h = ac.createGain(); h.gain.value = 0.2; aus.connect(h); h.connect(echoBus); }
 }
 // 👾 Chiptune: Piepstöne wie aus einer alten Spielkonsole (Rechteck mit schmalem Puls)
 const pulsWellen = {};
