@@ -10831,3 +10831,33 @@ addEventListener('resize', () => {
   renderer.setSize(innerWidth, innerHeight);
 });
 addEventListener('beforeunload', speichern);
+
+// ===== 📱 v88 Handysteuerung: handy-steuerung.js fragt hier nach, was gerade los ist (am PC ändert das nichts) =====
+window.farmHandy = {
+  canvas: renderer.domElement,
+  zustand: () => ({
+    zuFuss: !aktiv && !mitfahrt && !ragdoll,
+    fahrzeug: !!aktiv,
+    mitfahrt: !!mitfahrt,
+    flug: !!(aktiv && aktiv.flug),
+    luft: !!(aktiv && aktiv.flug && flugHoehe(aktiv) > 0),
+    pferd: !!(aktiv && aktiv.typ.pferd),
+    gummi: !!(aktiv && aktiv.typ.gummi),
+    mensch: !!(aktiv && aktiv.typ.mensch),
+    kran: !!(aktiv && aktiv.kran),
+    turbo: !!(aktiv && (aktiv.typ.turbo || aktiv.typ.monster)),
+    handGang: !!(aktiv && handGangMoeglich(aktiv)),
+    bauen: building,
+    entfernen: !!entfernen,
+    ego: ansicht === 'ego',
+    saege: saegeAn,
+    angel: !!angel,
+    melk: !!melk,
+    ragdoll: !!ragdoll,
+  }),
+  geraete: () => (aktiv && !aktiv.kran && !aktiv.mulde && aktiv.typ.geraete ? aktiv.typ.geraete : [])
+    .filter(a => GERAETE[a] && GERAETE[a].taste)
+    .map(a => ({ taste: GERAETE[a].taste, emoji: GERAETE[a].emoji, name: GERAETE[a].name, an: aktiv.werkzeug === a })),
+  emotes: () => emoteMenuZeigen(true),
+  karteOffen: () => kartePanel.style.display === 'block',
+};

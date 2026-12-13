@@ -158,10 +158,15 @@
         mausArt: 'zeiger',             // ... und pointerdown/pointerup
         empfindlichkeit: 1.8,
         zeigerSperre: true,
+        ziel: '#spiel',                // Das HUD-Canvas (davor liegt noch das 3D-Canvas)
         // Nur im echten Spiel – Titelbild, Werkstatt, Test, Pause & Ende bleiben normal antippbar
         sichtbar: () => {
           const s = !!(Handy.gesperrt && A().spielt && A().spielt());
-          document.documentElement.classList.toggle('handy-spielt', s);
+          const html = document.documentElement;
+          if (html.classList.contains('handy-spielt') !== s) {
+            html.classList.toggle('handy-spielt', s);
+            setTimeout(() => dispatchEvent(new Event('resize')), 50);   // 3D-Bild an die neue Größe anpassen
+          }
           return s;
         },
         // Tippen auf die Wischfläche, wenn du kaputt bist = anderer Kamera zuschauen

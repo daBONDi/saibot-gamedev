@@ -20,6 +20,13 @@
        });
      </script>
 
+   Weitere Knopf-Optionen: umschalten, groesse:'gross'|'klein', wenn:()=>bool,
+   text/name auch als Funktion, zielen (Ziehen auf dem Knopf = umschauen;
+   Standard bei maus:0). Hilfen: Handy.schreiben('text'), Handy.codeEingeben().
+   Bei mehreren <canvas> (Three.js + HUD) `ziel` setzen!
+   Echte Finger-Ereignisse auf der Steuerung werden NICHT ans Spiel
+   weitergereicht – das Spiel bekommt nur die nachgemachten Ereignisse.
+
    Testen am PC: Adresse mit ?handy=1 öffnen.
    =================================================================== */
 (function () {
@@ -143,7 +150,7 @@
   #handy .hk.klein{width:50px;height:50px;font-size:20px}
   #handy .hk small{display:block;font-size:10px;margin-top:2px;opacity:.85}
   #handy .hk.an{background:rgba(255,209,102,.7);transform:scale(.92)}
-  #handy-oben{position:absolute;top:8px;left:50%;transform:translateX(-50%);display:flex;gap:8px}
+  #handy-oben{position:absolute;top:8px;left:50%;transform:translateX(-50%);display:flex;flex-wrap:wrap;justify-content:center;gap:8px;max-width:calc(100% - 140px)}
   #handy-oben .hk{width:auto;min-width:46px;height:40px;border-radius:12px;font-size:18px;padding:0 10px}
   #handy-voll{position:absolute;left:8px;top:8px;width:42px!important;height:42px!important;border-radius:12px!important;font-size:20px!important}
   #handy.versteckt .spiel{display:none!important}
@@ -161,9 +168,17 @@
     return e;
   }
 
-  // Knopf: { text, taste | maus | tippen | aktion, halten:true, umschalten:false, groesse:'gross'|'klein', wenn:()=>bool, name }
-  function knopfBauen(k, eltern, istOben) {
-    const b = el('div', { class: 'hk' + (k.groesse ? ' ' + k.groesse : '') + (istOben ? '' : ''), html: k.text + (k.name ? '<small>' + k.name + '</small>' : '') }, eltern);
+  // Knopf: { text, taste | maus | tippen | aktion, umschalten:false, groesse:'gross'|'klein', wenn:()=>bool, name, zielen }
+  // text und name dürfen auch Funktionen sein (werden laufend aktualisiert).
+  // zielen: Finger auf dem Knopf ziehen = umschauen (Standard bei maus:0, also Feuerknöpfe).
+  const alleKnoepfe = [];
+  function knopfInhalt(k) {
+    const t = typeof k.text === 'function' ? k.text() : k.text;
+    const n = typeof k.name === 'function' ? k.name() : k.name;
+    return (t || '') + (n ? '<small>' + n + '</small>' : '');
+  }
+  function knopfBauen(k, eltern) {
+    const b = el('div', { class: 'hk' + (k.groesse ? ' ' + k.groesse : ''), html: knopfInhalt(k) }, eltern);
     let an = false;
     const runter = () => {
       if (k.umschalten) { an = !an; b.classList.toggle('an', an); senden(an); return; }
@@ -176,12 +191,31 @@
       if (k.taste) { (Array.isArray(k.taste) ? k.taste : [k.taste]).forEach(t => taste(t, r)); }
       if (k.maus !== undefined) maus(r ? 'down' : 'up', k.maus);
     }
+    // Beim Verstecken: alles loslassen und Umschalt-Zustand zurücksetzen
+    k._loslassen = () => {
+      if (aktiv.size || an) { aktiv.clear(); if (an) { an = false; senden(false); } else senden(false); }
+      b.classList.remove('an');
+    };
+    const zielen = k.zielen !== undefined ? k.zielen : k.maus === 0;
+    const letzte = new Map();
     const aktiv = new Set();
-    b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); try { b.setPointerCapture(e.pointerId); } catch (_) {} if (!aktiv.size) runter(); aktiv.add(e.pointerId); });
-    const los = e => { if (!aktiv.has(e.pointerId)) return; aktiv.delete(e.pointerId); if (!aktiv.size) hoch(); };
+    b.addEventListener('pointerdown', e => {
+      e.preventDefault(); e.stopPropagation();
+      try { b.setPointerCapture(e.pointerId); } catch (_) {}
+      letzte.set(e.pointerId, [e.clientX, e.clientY]);
+      if (!aktiv.size) runter(); aktiv.add(e.pointerId);
+    });
+    b.addEventListener('pointermove', e => {
+      if (!zielen || !cfg.umschauen || !letzte.has(e.pointerId)) return;
+      const [x, y] = letzte.get(e.pointerId);
+      letzte.set(e.pointerId, [e.clientX, e.clientY]);
+      bewegen(e.clientX - x, e.clientY - y);
+    });
+    const los = e => { letzte.delete(e.pointerId); if (!aktiv.has(e.pointerId)) return; aktiv.delete(e.pointerId); if (!aktiv.size) hoch(); };
     b.addEventListener('pointerup', los); b.addEventListener('pointercancel', los);
     b.addEventListener('contextmenu', e => e.preventDefault());
     k._el = b;
+    alleKnoepfe.push(k);
     return b;
   }
 
@@ -190,6 +224,12 @@
     aktiv: istTouch,
     stick: { x: 0, y: 0, aktiv: false },  // analoger Wert -1..1 für Spiele, die das nutzen wollen
     taste, tippen, maus, bewegen,
+    // Text Buchstabe für Buchstabe "eintippen" (z. B. Geheimcodes)
+    schreiben(text, abstand) {
+      [...String(text)].forEach((z, i) => setTimeout(() => { taste(z, true); taste(z, false); }, i * (abstand || 120)));
+    },
+    // Fragt nach einem Text und tippt ihn ein
+    codeEingeben(frage) { const t = prompt(frage || 'Code eingeben:'); if (t) Handy.schreiben(t); },
     start(c) {
       cfg = c || {};
       if (!istTouch) return;
@@ -218,6 +258,11 @@
     document.body.style.userSelect = 'none';
 
     wurzel = el('div', { id: 'handy', class: cfg.quer === false ? '' : 'quer' }, document.body);
+    // Echte Finger-Ereignisse auf der Steuerung sollen NICHT beim Spiel ankommen
+    // (sonst z. B. doppeltes Drehen über window-pointermove). Die Steuerung schickt ihre eigenen.
+    ['pointerdown', 'pointermove', 'pointerup', 'pointercancel', 'touchstart', 'touchmove', 'touchend',
+      'mousedown', 'mousemove', 'mouseup', 'click', 'dblclick', 'wheel', 'contextmenu']
+      .forEach(t => wurzel.addEventListener(t, e => { e.stopPropagation(); if (t === 'contextmenu') e.preventDefault(); }));
 
     // Umschauen (rechts wischen)
     if (cfg.umschauen) {
@@ -308,7 +353,7 @@
     knopfBox = el('div', { id: 'handy-knoepfe', class: 'spiel' }, wurzel);
     (cfg.knoepfe || []).forEach(k => knopfBauen(k, knopfBox));
     obenBox = el('div', { id: 'handy-oben', class: 'spiel' }, wurzel);
-    (cfg.oben || []).forEach(k => knopfBauen(k, obenBox, true));
+    (cfg.oben || []).forEach(k => knopfBauen(k, obenBox));
 
     // Vollbild-Knopf (immer da)
     const voll = knopfBauen({ text: '⛶', aktion: vollbild }, wurzel);
@@ -330,12 +375,17 @@
       }
       for (const k of (cfg.knoepfe || []).concat(cfg.oben || [])) {
         if (k.wenn && k._el) { let w = true; try { w = !!k.wenn(); } catch (_) {} k._el.style.display = w ? '' : 'none'; }
+        if (k._el && (typeof k.text === 'function' || typeof k.name === 'function')) {
+          let h = ''; try { h = knopfInhalt(k); } catch (_) {}
+          if (h !== k._html) { k._html = h; k._el.innerHTML = h; }
+        }
       }
       requestAnimationFrame(pruefen);
     })();
   }
 
   function loslassenAlles() {
+    for (const k of alleKnoepfe) if (k._loslassen) k._loslassen();
     for (const [code, n] of gedrueckt) if (n > 0) { gedrueckt.set(code, 1); taste(infos.get(code), false); }
     document.querySelectorAll('#handy .hk.an').forEach(b => b.classList.remove('an'));
   }
