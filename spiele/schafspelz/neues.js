@@ -6,6 +6,7 @@
 // ===== Die Liste: oben das Neueste =====
 // "video" = Name von einem Video unten in VIDEOS
 const NEUIGKEITEN = [
+  { v: 81, emoji: '🧶', titel: 'Neue Rolle: Totenträger', text: 'Wolf-Rolle (Idee von Tobias): Drück Q bei der Wolle – du TRÄGST sie vom Tatort weg! Wirf sie in eine Grube 🕳️, dann ist sie für immer weg. Aber wer dich mit der Wolle sieht, verpetzt dich beim Treffen!', video: 'traeger', trailer: 'traegerTrailer' },
   { v: 80, emoji: '📱', titel: 'Handysteuerung', text: 'Am Handy läufst du mit dem Joystick links, tippst auf die runden Knöpfe und wischst in 3D zum Umschauen. Mini-Spiele, Treffen und Shop gehen mit dem Finger. Neu: Knopf 📒 fürs Mordschaf-Notizbuch und 🎭 zum Verwandeln im Wolf-Verstecken. Im Chat schickt 💬 deine Nachricht ab. Tipp: Handy quer halten!' },
   { v: 79, emoji: '🔍', titel: 'Neue Rolle: Snitch', text: 'Schaf-Rolle (Idee von Tobias): Mach ALLE Aufgaben – dann sieht JEDER, wer die Wölfe sind! Aber bei der letzten Aufgabe wissen die Wölfe, wer du bist …', video: 'snitch', trailer: 'snitchTrailer' },
   { v: 78, emoji: '🌊', titel: 'Die Tiefsee-Station ist jetzt riesig!', text: 'Die Station hat jetzt 9 Räume mit Glasröhren als Wände und 12 Blasen-Schächte. Neue Orte: 🔬 Forschungslabor (Proben merken) und 🌿 Seegrasfarm (Krebse verscheuchen). Überall schweben leuchtende Quallen, und es liegen alte Taucherhelme, Anker und Schatzkisten herum. Damit sind ALLE 7 Karten groß! 🎉' },
@@ -2034,5 +2035,70 @@ VIDEOS.doppelwolfTrailer = {
       if (s > 2.2) text('😏', 760, 400, 34, '#fff', 'center', false);
     } },
     trLogo('👥 DER DOPPELWOLF', '#b48cff', 'Neue Wolf-Rolle'),
+  ],
+};
+
+// ===== 🧶 Totenträger (Idee von Tobias) =====
+function vWolleRuecken(x, y, farbe, gr = 1, laeuft = false) {   // Wolle auf dem Rücken, wackelt beim Laufen
+  vWolleHaufen(x, y - 34 * gr + (laeuft ? Math.sin(zeit * 12) * 2 : 0), farbe, gr * 0.8);
+}
+VIDEOS.traeger = {
+  titel: '🧶 Der Totenträger',
+  szenen: [
+    { dauer: 5, text: 'Der Totenträger ist ein Wolf 🐺. Nach dem HAPS bleibt Wolle liegen – und wer die findet, ruft ein Treffen ein!',
+      toene: [[1.0, () => sound.haps()]],
+      malen(s) { vWiese(); vSchaf(330, 290, VFARBEN.bolle, 1.6); text('🐺', 330, 200, 30, '#fff', 'center', false);
+        if (s < 1) vSchaf(500, 290, VFARBEN.lotte, 1.4, -1); else vWolleHaufen(500, 300, VFARBEN.lotte, 1.4); } },
+    { dauer: 5.5, text: 'Also drück Q bei der Wolle: Du TRÄGST sie weg! 🧶 Mit Wolle auf dem Rücken bist du etwas langsamer.',
+      toene: [[1.2, () => sound.plopp()]],
+      malen(s) { vWiese(); const x = vMisch(420, 760, vPhase(s, 1.6, 5.2));
+        if (s < 1.2) vWolleHaufen(500, 300, VFARBEN.lotte, 1.4);
+        vSchaf(s < 1.2 ? vMisch(330, 420, vPhase(s, 0, 1)) : x, 290, VFARBEN.bolle, 1.6, 1, s < 1 || s > 1.6);
+        if (s >= 1.2) vWolleRuecken(x, 290, VFARBEN.lotte, 1.3, s > 1.6); } },
+    { dauer: 5.5, text: 'Wirf sie in eine Grube 🕳️ (Q) – PLUMPS! Die ist für immer weg. Keiner kann sie mehr melden! 😈',
+      toene: [[2.4, () => sound.plopp()]],
+      malen(s) { vWiese(); vGrube(560, 320);
+        vSchaf(vMisch(240, 470, vPhase(s, 0, 2)), 290, VFARBEN.bolle, 1.6, 1, s < 2);
+        if (s < 2.4) vWolleRuecken(vMisch(240, 470, vPhase(s, 0, 2)) + (s > 2 ? (s - 2) * 200 : 0), 290 + (s > 2 ? (s - 2) * 60 : 0), VFARBEN.lotte, 1.3, s < 2);
+        if (s > 2.6) text('😈', 470, 190, 36, '#fff', 'center', false); } },
+    { dauer: 5.5, text: 'Aber VORSICHT: Wer dich mit der Wolle sieht, verpetzt dich beim Herden-Treffen! 😱',
+      malen(s) { vWiese(); vSchaf(vMisch(200, 420, vPhase(s, 0, 3)), 300, VFARBEN.bolle, 1.5, 1, s < 3); vWolleRuecken(vMisch(200, 420, vPhase(s, 0, 3)), 300, VFARBEN.lotte, 1.2, s < 3);
+        vSchaf(640, 280, VFARBEN.wolke, 1.4, -1);
+        if (s > 1.2) vBlase(640, 200, 'Was trägst DU denn da?! 😱🧶'); } },
+  ],
+};
+VIDEOS.traegerTrailer = {
+  titel: '🧶 Der Totenträger – Trailer', trailer: true,
+  musik: [
+    [0.1, () => DROHN(7)], ...melodie(0.5, [196, 0, 208, 0, 196, 0, 185, 0], 0.4, 'triangle', 0.05),
+    [3.6, () => sound.haps()], [3.7, () => BUMM()],
+    ...[4.6, 5.4, 6.2, 7.0, 7.8].map(z => [z, () => ton(90, 0, 0.18, 'sine', 0.18, 60)]),   // schwere Schritte
+    [9.6, () => sound.plopp()], [9.7, () => BUMM()],
+    [11.8, () => sound.glocke()], [12.6, () => BUMM()],
+    [14.4, TRAILER_FINALE(98)],
+  ],
+  szenen: [
+    trSchwarz('Keine Wolle ... kein Treffen.'),
+    { dauer: 1.6, harterSchnitt: true, untertitel: 'HAPS.', malen(s) {
+      trRaum('#2a0404', '#000');
+      trSchaf(W / 2 - 80, 470, '#20202a', 2.2); vWolleHaufen(W / 2 + 120, 480, '#ffe066', 2.2);
+    } },
+    { dauer: 4.4, untertitel: 'Er räumt auf.', malen(s) {
+      nachtWiese(0.3);
+      const x = 160 + s * 140;
+      trSchaf(x, 470, '#20202a', 2.0, 1, true); vWolleHaufen(x - 6, 395 + Math.sin(zeit * 12) * 3, '#ffe066', 1.7);
+    } },
+    { dauer: 2.4, harterSchnitt: true, untertitel: 'Spurlos.', malen(s) {
+      nachtWiese(0.5);
+      ctx.fillStyle = '#6b4f3a'; ellipse(W / 2, 470, 150, 50); ctx.fill(); ctx.fillStyle = '#0a0503'; ellipse(W / 2, 472, 120, 36); ctx.fill();
+      if (s < 0.5) vWolleHaufen(W / 2, 360 + s * 220, '#ffe066', 1.8);
+    } },
+    { dauer: 3.2, untertitel: 'Es sei denn ... jemand hat zugesehen.', malen(s) {
+      trRaum('#101828', '#05070d');
+      trSchaf(W / 2, 470, '#ffffff', 2.4, -1);
+      const b = 0.5 + Math.sin(zeit * 9) * 0.5;
+      text('👀', W / 2 - 40, 330, 50 + b * 4, '#fff', 'center', false);
+    } },
+    trLogo('🧶 DER TOTENTRÄGER', '#c9b8a0', 'Neue Wolf-Rolle'),
   ],
 };
