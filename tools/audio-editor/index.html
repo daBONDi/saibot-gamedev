@@ -137,10 +137,16 @@ async function laden(s) {
   if (!s.ladeVersprechen) s.ladeVersprechen = fetch(s.url).then(r => r.arrayBuffer()).then(b => ctx.decodeAudioData(b)).then(p => {
     s.puffer = p; s.original = p;
     // Krach-Erkennung: kaputte KI-Sounds sind fast durchgehend volles Rauschen
-    const d = p.getChannelData(0); let q = 0, mx = 0;
-    for (let j = 0; j < d.length; j++) { q += d[j] * d[j]; mx = Math.max(mx, Math.abs(d[j])); }
-    s.kracht = mx > 0 && Math.sqrt(q / d.length) / mx > 0.5;
-    if (s.el) { s.el.querySelector('small').textContent = infoText(s); welle(s.canvas, p); }
+    // (gemessen: kaputt = RMS ~0,8 und >9000 harte Sprünge pro Sekunde; normal = RMS <0,25, kaum Sprünge)
+    const d = p.getChannelData(0); let q = 0, mx = 0, spruenge = 0;
+    for (let j = 0; j < d.length; j++) {
+      q += d[j] * d[j]; mx = Math.max(mx, Math.abs(d[j]));
+      if (j && Math.abs(d[j] - d[j - 1]) > 0.5) spruenge++;
+    }
+    const rms = Math.sqrt(q / d.length);
+    s.messung = `RMS ${rms.toFixed(2)}, Sprünge/s ${Math.round(spruenge / p.duration)}`;
+    s.kracht = rms > 0.35 || spruenge / p.duration > 2000 || (mx > 0 && rms / mx > 0.5);
+    if (s.el) { const sm = s.el.querySelector('small'); sm.textContent = infoText(s); sm.title = s.messung; welle(s.canvas, p); }
     return p;
   }).catch(() => { if (s.el) s.el.querySelector('small').textContent = 'Fehler beim Laden'; });
   return s.ladeVersprechen;
@@ -170,7 +176,7 @@ function zeichneListe() {
       const s = samples[i];
       const el = document.createElement('div'); el.className = 'sample';
       el.innerHTML = `<button class="play">▶️</button>
-        <div class="name">${s.variante || s.stamm}<small>${s.puffer ? infoText(s) : 'lädt …'}</small></div>
+        <div class="name">${s.variante || s.stamm}<small title="${s.messung || ''}">${s.puffer ? infoText(s) : 'lädt …'}</small></div>
         <canvas></canvas>
         <div class="knoepfe"><button data-m="fav" title="Favorit (F)">⭐</button><button data-m="weg" title="Schlecht (X)">👎</button><button data-m="edit" title="Bearbeiten (E)">✂️</button></div>`;
       s.el = el; s.canvas = el.querySelector('canvas');
