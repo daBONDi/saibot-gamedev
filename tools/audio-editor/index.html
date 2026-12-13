@@ -24,6 +24,7 @@
   .sample.aktiv { border-color:var(--akzent); background:#2a2e38; }
   .sample.fav .name { color:var(--gut); }
   .sample.weg { opacity:.4; }
+  .name small { white-space:nowrap; }
   .play { width:40px; height:40px; border-radius:50%; font-size:18px; padding:0; }
   .name { font-weight:600; font-size:14px; }
   .name small { display:block; color:var(--grau); font-weight:400; }
@@ -135,11 +136,17 @@ async function laden(s) {
   if (s.puffer) return s.puffer;
   if (!s.ladeVersprechen) s.ladeVersprechen = fetch(s.url).then(r => r.arrayBuffer()).then(b => ctx.decodeAudioData(b)).then(p => {
     s.puffer = p; s.original = p;
-    if (s.el) { s.el.querySelector('small').textContent = `${s.variante} · ${p.duration.toFixed(2)} s`; welle(s.canvas, p); }
+    // Krach-Erkennung: kaputte KI-Sounds sind fast durchgehend volles Rauschen
+    const d = p.getChannelData(0); let q = 0, mx = 0;
+    for (let j = 0; j < d.length; j++) { q += d[j] * d[j]; mx = Math.max(mx, Math.abs(d[j])); }
+    s.kracht = mx > 0 && Math.sqrt(q / d.length) / mx > 0.5;
+    if (s.el) { s.el.querySelector('small').textContent = infoText(s); welle(s.canvas, p); }
     return p;
   }).catch(() => { if (s.el) s.el.querySelector('small').textContent = 'Fehler beim Laden'; });
   return s.ladeVersprechen;
 }
+
+function infoText(s) { return `${s.variante} · ${s.puffer.duration.toFixed(2)} s${s.kracht ? ' · ⚠️ KRACHEN' : ''}`; }
 
 function sichtbar(s) {
   const q = $('suche').value.toLowerCase();
@@ -163,7 +170,7 @@ function zeichneListe() {
       const s = samples[i];
       const el = document.createElement('div'); el.className = 'sample';
       el.innerHTML = `<button class="play">▶️</button>
-        <div class="name">${s.variante || s.stamm}<small>${s.puffer ? s.puffer.duration.toFixed(2) + ' s' : 'lädt …'}</small></div>
+        <div class="name">${s.variante || s.stamm}<small>${s.puffer ? infoText(s) : 'lädt …'}</small></div>
         <canvas></canvas>
         <div class="knoepfe"><button data-m="fav" title="Favorit (F)">⭐</button><button data-m="weg" title="Schlecht (X)">👎</button><button data-m="edit" title="Bearbeiten (E)">✂️</button></div>`;
       s.el = el; s.canvas = el.querySelector('canvas');
