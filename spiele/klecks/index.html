@@ -6167,7 +6167,7 @@ function koederZielUpdate(e, dt) {
 // Zielkreis am Boden (nur für dich)
 const koederKreis = (() => {
   const g = new THREE.Group();
-  const rg = new THREE.RingGeometry(KOEDER_FLAECHE - 6, KOEDER_FLAECHE, 56); rg.rotateX(-Math.PI / 2);
+  const rg = new THREE.RingGeometry(KOEDER_FLAECHE - 10, KOEDER_FLAECHE, 56); rg.rotateX(-Math.PI / 2);
   g.add(new THREE.Mesh(rg, new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.8, depthWrite: false })));
   const sg = new THREE.CircleGeometry(KOEDER_FLAECHE - 6, 56); sg.rotateX(-Math.PI / 2);
   const flaeche = new THREE.Mesh(sg, new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.15, depthWrite: false })); g.add(flaeche);
@@ -6183,7 +6183,7 @@ function koederKreisZeigen() {
   koederKreis.position.set(z.x, bodenHoehe(z.x, z.y) + 1.5, z.y);
   koederKreis.rotation.y += 0.01;
   for (const c of koederKreis.children) c.material.color.set(TEAMS[p.team].hell);
-  koederKreis.userData.flaeche.material.opacity = 0.12 + Math.sin(zeit * 6) * 0.05;
+  koederKreis.userData.flaeche.material.opacity = 0.22 + Math.sin(zeit * 6) * 0.07;
 }
 function koederLanden(b) {
   geraetSetzen('koeder', b.zx, b.zy, b.team, b.wer, Math.random() * 6.28, baueKoeder(b.team));
