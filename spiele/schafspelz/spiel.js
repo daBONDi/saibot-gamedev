@@ -19,7 +19,7 @@ const ZIEGE_CHANCE = 0.2;             // Wie oft DU die Ziege bist, wenn du kein
 
 // 🛠️ Entwickler-Modus: Funktioniert NUR auf deinem Computer (localhost), nie auf der Webseite!
 // Rolle aussuchen mit der Adresse:  http://localhost:8080/spiele/schafspelz/?rolle=ziege
-// Möglich: schaf, wolf, ziege, spuernase, flitzer, beschuetzer, bastler, angsthase, schaefer, maehneur, beweiser, lasso, schleicher, verkleider, turbo, schlange, luegner, schlachter, hammer, geier, fotograf, tierarzt, gluecksschaf, alarm, mordschaf, doppelwolf
+// Möglich: schaf, wolf, ziege, spuernase, flitzer, beschuetzer, bastler, angsthase, schaefer, maehneur, beweiser, lasso, schleicher, verkleider, turbo, schlange, luegner, schlachter, hammer, geier, fotograf, tierarzt, gluecksschaf, alarm, mordschaf, doppelwolf, traeger
 const ENTWICKLER = typeof location !== 'undefined' && ['localhost', '127.0.0.1'].includes(location.hostname);
 function entwicklerRolle() {
   if (!ENTWICKLER) return null;
@@ -84,6 +84,7 @@ const ROLLEN = {
   schlange:    { name: 'Schlangenwolf',     emoji: '🐍', text: 'Du spuckst SÄURE! Die Wolle deiner Opfer löst sich in 3 Stufen auf – zum Schluss bleibt nur ein Knochen 🦴, dann gar nichts mehr. Keine Spuren!' },
   turbo:       { name: 'Turbo-Wolf',        emoji: '⚡', text: 'Du kannst viel öfter fressen als andere Wölfe!' },
   luegner:     { name: 'Lügenbaron',        emoji: '🤥', text: 'Beim Herden-Treffen darfst du LÜGEN: Schwärze ein Schaf an – viele glauben dir!' },
+  traeger:     { name: 'Totenträger',       emoji: '🧶', knopf: 'Tragen', text: 'Drück Q bei der Wolle von einem gefressenen Tier: Du TRÄGST sie weg! Q nochmal = ablegen. Wirf sie in eine Grube 🕳️ – dann ist sie für immer weg! Aber wer dich mit der Wolle sieht, weiß Bescheid ...' },
   doppelwolf:  { name: 'Doppelwolf',        emoji: '👥', knopf: 'Kopie', pause: 40, text: 'Drück Q: Eine KOPIE von dir (oder einem anderen Wolf) läuft zu den Schafen und tut so, als ob sie arbeitet. Alle denken, du warst bei ihnen – ALIBI! Aber wer dich zweimal sieht ...' },
   schlachter:  { name: 'Schlachter',        emoji: '🔪', text: 'Beim Herden-Treffen darfst du RATEN: Klick ein Schaf an und rate seine Rolle. Richtig? HAPS – gefressen! Falsch? Dann frisst du DICH selbst! 1-mal pro Treffen – und für jedes gefressene Schaf 1-mal mehr!' },
   hammer:      { name: 'Hammerschwinger',   emoji: '🔨', text: 'Mach 1 Aufgabe – dann bekommst du den HAMMER! Beim Herden-Treffen haust du einmal auf ein Schaf: Ist es ein Wolf, fliegt der WOLF raus! Ist es ein Schaf oder die Ziege, fliegst DU raus! Nur 1-mal pro Spiel.' },
@@ -129,7 +130,7 @@ const MAEHNEUR_PAUSE = 8;    // So lange muss er warten, bis er wieder rein darf
 const darfInGrube = s => (s.istWolf && !(E.sns && !jagdZ)) || (s.rolle === 'maehneur' && !gebannt(s));   // (🎭 SNS: Wölfe nicht in die Gruben!)   // (🌀 Beim Wolfsfluch nicht!)
 function maehneurWarte(s) { return s.rolle === 'maehneur' && !s.istWolf ? Math.max(0, MAEHNEUR_PAUSE - (zeit - (s.rausZeit ?? -99))) : 0; }
 const SCHAEFER_REICHWEITE = 150;   // So weit reicht der Hirtenstab
-const WOLF_ROLLEN = ['schleicher', 'verkleider', 'turbo', 'schlange', 'luegner', 'schlachter', 'doppelwolf'];
+const WOLF_ROLLEN = ['schleicher', 'verkleider', 'turbo', 'schlange', 'luegner', 'schlachter', 'doppelwolf', 'traeger'];
 // 🔪 Schlachter (Idee von Tobias): rät beim Herden-Treffen die Rolle von einem Schaf.
 // Richtig → das Schaf wird sofort gefressen. Falsch → der Schlachter frisst sich selbst!
 const SCHLACHT_KNOPF = { x: 80, y: 450, w: 230, h: 44 };      // (Da, wo beim Lügenbaron der Lügen-Knopf ist)
@@ -191,7 +192,7 @@ const STANDARD = {
 // Gibt es mehr Rollen als Tiere, wird ausgelost. Wer keine Rolle bekommt, ist ein ganz normales Schaf (oder ein normaler Wolf).
 const ROLLEN_ANZAHL = {
   spuernase: 1, flitzer: 1, beschuetzer: 1, bastler: 1, angsthase: 0, schaefer: 1, maehneur: 0, beweiser: 1, lasso: 1, ziege: 1,
-  schleicher: 1, verkleider: 1, turbo: 1, schlange: 1, luegner: 1, schlachter: 1, doppelwolf: 1, hammer: 1, geier: 1, fotograf: 1, tierarzt: 1, gluecksschaf: 1, alarm: 1, mordschaf: 1, snitch: 1,
+  schleicher: 1, verkleider: 1, turbo: 1, schlange: 1, luegner: 1, schlachter: 1, doppelwolf: 1, traeger: 1, hammer: 1, geier: 1, fotograf: 1, tierarzt: 1, gluecksschaf: 1, alarm: 1, mordschaf: 1, snitch: 1,
 };
 // Was man bei jeder Rolle extra einstellen kann
 const ROLLEN_MENUE = [
@@ -218,6 +219,7 @@ const ROLLEN_MENUE = [
   { r: 'schlange',    extra: { key: 'aufloesen',         name: 'Auflösen',    min: 3, max: 20, schritt: 1, einheit: ' s' }, wolf: true },
   { r: 'luegner',     wolf: true },
   { r: 'schlachter',  wolf: true },
+  { r: 'traeger',     wolf: true },   // 🧶
   { r: 'doppelwolf',  wolf: true, extra: { key: 'pause_doppelwolf', name: 'Pause', min: 5, max: 90, schritt: 5, einheit: ' s' } },
   { r: 'geier',       extra: { key: 'geierZiel',         name: 'Wolle',       min: 1, max: 6, schritt: 1, einheit: '×' }, neutral: true },   // 🦅
 ];
@@ -1479,7 +1481,7 @@ function bewegeSpieler(dt) {
   const laenge = Math.hypot(dx, dy);
   spieler.laeuft = laenge > 0;
   if (laenge > 0) {
-    const tempo = (jagdZ && spielerIstWolf ? JAGD_TEMPO_WERWOLF * (jagdZ.finale ? JAGD_FINALE_TEMPO : 1) : TEMPO_SPIELER) * (spieler.sprint > 0 ? 1.8 : 1);
+    const tempo = (jagdZ && spielerIstWolf ? JAGD_TEMPO_WERWOLF * (jagdZ.finale ? JAGD_FINALE_TEMPO : 1) : TEMPO_SPIELER) * (spieler.sprint > 0 ? 1.8 : 1) * (spieler.traegt ? TRAEGER_TEMPO : 1);
     if (!spieler.lebt) {   // 👻 Geister fliegen – sogar durch Wände!
       spieler.x += dx / laenge * tempo * GEIST_FLUG * dt; spieler.y += dy / laenge * tempo * GEIST_FLUG * dt;
     } else schiebe(spieler, dx / laenge * tempo * dt, dy / laenge * tempo * dt);
@@ -1524,7 +1526,7 @@ function bewegeBot(s, dt) {
         s.grubenPlan = { phase: 'hin', von, nach, ziel: s.ziel };
     }
   }
-  if (laufeZu(s, s.ziel, TEMPO_SCHAF * (s.rolle === 'flitzer' ? 1.25 : 1) * (s.meldet ? 1.4 : 1), dt)) {
+  if (laufeZu(s, s.ziel, TEMPO_SCHAF * (s.rolle === 'flitzer' ? 1.25 : 1) * (s.meldet ? 1.4 : 1) * (s.traegt ? TRAEGER_TEMPO : 1), dt)) {
     if (s.ziel.ort === null) {   // War unterwegs zum Reparieren
       s.warte = 1;
     } else {
@@ -1669,6 +1671,7 @@ function wolfSabotageDenken(w, dt) {
 }
 // Nach dem Fressen: Schnell weg – und dafür sorgen, dass keiner meldet
 function wolfNachTat(w, opfer, zeugen) {
+  if (w.rolle === 'traeger' && traegerBotStart(w, opfer)) return;   // 🧶
   w.ungeduld = 0;
   if (!sabotage && sabotagePause <= 0 && !snsMatch() && Math.random() < 0.45) starteSabotage(Math.random() < 0.65 ? 'fluch' : 'gatter');   // 🌀 Jetzt kann keiner melden!
   if (zeugen.length && w.rolle === 'schleicher' && !(w.faehigkeit > 0) && !gebannt(w)) { w.laden = SCHLEICH_LADEN; w.ladenDauer = 3; w.faehigkeit = rollenPause('schleicher'); }
@@ -1693,6 +1696,7 @@ function wolfLogik(w, dt) {
     }
     return;
   }
+  if (w.traegt) { w.pirsch = null; return; }   // 🧶 Erst die Wolle loswerden!
   wolfSabotageDenken(w, dt);
   if (w.cooldown > 0) { w.pirsch = null; return; }   // (Noch satt: Er tut so, als ob er arbeitet)
   w.ungeduld = (w.ungeduld || 0) + dt;
@@ -1743,6 +1747,7 @@ function wolfLogik(w, dt) {
 function fressen(opfer, w) {
   if (opfer.inGrube != null || w.inGrube != null) return;   // 🕳️ In der Grube bist du sicher!
   if (w.verwandeltBis > zeit) return;   // 🫧 Beim Verwandeln kann man nicht fressen
+  if (w.traegt) { if (w.istSpieler) zeigeNachricht('🧶 Mit Wolle im Maul kannst du nicht fressen! Erst ablegen (Q).', 2); return false; }
   if (!jagdZ && gluecksRettung(opfer, w)) return;   // 🍀 Daneben!
   // Beschützt? Dann klappt es nicht!
   if (opfer.geschuetzt && !fluchAktiv()) {   // (🌀 Beim Wolfsfluch hilft kein Schutzschild!)
@@ -2037,6 +2042,74 @@ function naechsteGrube(p, max) {
   return best;
 }
 
+// ===== 🧶 Totenträger (Idee von Tobias): Wolle wegtragen und verstecken =====
+const TRAEGER_TEMPO = 0.75;      // So schnell läuft man mit der Wolle auf dem Rücken
+const TRAEGER_GRUBE = 80;        // So nah muss man an der Grube sein, um die Wolle reinzuwerfen
+function traegerWolle(s, max) { return wolle.find(w => dist(s, w) < max && w.opfer && !w.opfer.lebt && w.aufloesen == null); }
+function traegerAufheben(s, w) {
+  if (!w || s.traegt || !s.lebt || !wolle.includes(w)) return;
+  wolle = wolle.filter(x => x !== w);
+  s.traegt = w; w.getragenSeit = zeit;
+  effektAn(s, 'icon', 1.2, { text: '🧶' });
+  if (s === spieler || dist(s, spieler) < sicht + 20) sound.plopp();
+  if (s === spieler) zeigeNachricht('🧶 Du trägst die Wolle! Schnell weg – und lass dich nicht erwischen! (Q = ablegen)', 3);
+}
+function traegerAblegen(s) {
+  const w = s.traegt; if (!w) return;
+  s.traegt = null;
+  const g = naechsteGrube(s, TRAEGER_GRUBE);
+  if (g !== null) {   // 🕳️ Weg damit – für immer!
+    const G = KARTE.gruben[g];
+    funken(G.x, G.y, 18, ['#ffffff', w.opfer.farbe || '#ffffff'], 90, 5, 0.7, 60);
+    if (s === spieler || dist(s, spieler) < sicht + 20) sound.plopp();
+    if (s === spieler) zeigeNachricht('🕳️ Plumps! Die Wolle ist in der Grube verschwunden. Die findet keiner mehr! 😈', 3);
+    return;
+  }
+  w.x = begrenzt(s.x + (s.richtung || 1) * 22, 50, WELT_B - 50); w.y = begrenzt(s.y + 10, 60, WELT_H - 50);
+  w.ort = naechsterOrt(w); w.seit = zeit; w.plumps = false;
+  wolle.push(w);
+  if (s === spieler) zeigeNachricht('🧶 Abgelegt. Hoffentlich findet sie hier keiner ...', 2.5);
+}
+// Wer den Totenträger mit der Wolle sieht, weiß Bescheid!
+let traegerZeugenUhr = 0;
+function traegerUpdate(dt) {
+  traegerZeugenUhr -= dt;
+  const pruefen = traegerZeugenUhr <= 0;
+  if (pruefen) traegerZeugenUhr = 0.4;
+  for (const w of schafe) {
+    if (!w.traegt) continue;
+    if (!w.lebt) { traegerAblegen(w); continue; }
+    if (!w.istSpieler && !w.mensch) {   // 🤖 Computer-Totenträger: zur Grube (oder weit weg) tragen
+      const z = w.traegerZiel;
+      if (!z || dist(w, z) < (z.grube ? 45 : 60) || zeit - w.traegt.getragenSeit > 14) { traegerAblegen(w); w.traegerZiel = null; w.ziel = null; w.warte = 1; }
+      else if (!w.ziel || w.ziel.traeger !== true) { w.ziel = { x: z.x, y: z.y, ort: null, traeger: true }; w.warte = 0; w.amOrt = null; }
+    }
+    if (!pruefen || w.inGrube != null) continue;
+    for (const s of schafe) {
+      if (s === w || s.istSpieler || s.mensch || !s.lebt || s.istWolf) continue;
+      if (dist(s, w) > 240 || !sichtOk(s, w)) continue;
+      if (s.verdacht && s.verdacht.getragen && s.verdacht.wer === w) continue;
+      s.verdacht = { wer: w, ort: naechsterOrt(w), getragen: true, opferName: w.traegt.opfer.istSpieler && !mp.aktiv ? 'DICH' : w.traegt.opfer.name };
+      effektAn(s, 'icon', 1.6, { text: '😱' });
+    }
+  }
+}
+// 🤖 Gleich nach dem Fressen: Wolle schnappen und weg damit
+function traegerBotStart(w, opfer) {
+  if (w.traegt || Math.random() > 0.85) return false;
+  const h = wolle.find(x => x.opfer === opfer);
+  if (!h) return false;
+  traegerAufheben(w, h);
+  const g = naechsteGrube(w, 700);
+  if (g !== null) { const G = KARTE.gruben[g]; w.traegerZiel = { x: G.x, y: G.y, grube: true }; }
+  else {   // Keine Grube in der Nähe? Dann in eine einsame Ecke weit weg
+    const o = [...ORTE].sort((a, b) => dist(b, opfer) - dist(a, opfer))[Math.floor(Math.random() * 2)] || ORTE[0];
+    w.traegerZiel = { x: o.x + (Math.random() - 0.5) * 160, y: o.y + 90 + Math.random() * 60, grube: false };
+  }
+  w.ziel = null; w.pirsch = null; w.jagt = null;
+  return true;
+}
+
 // Computer-Wolf plant einen Weg durch die Gruben
 function planeGrube(w, max) {
   if (w.istWolf && !darfInGrube(w)) return;   // 🎭
@@ -2194,7 +2267,7 @@ function alleAktionen() {
     const opfer = schafe.find(s => s.lebt && !s.istSpieler && !s.istWolf && s.inGrube == null && dist(s, spieler) < FRESS_WEITE && sichtOk(spieler, s) && snsDarfFressen(spieler, s));
     if (opfer) aktionDazu(L, 'fressen', { text: 'Fressen!', tun: () => fressen(opfer, spieler) });
   }
-  if (darfInGrube(spieler)) {   // 🕳️ Wölfe und der Mäh-negeur 🪛
+  if (darfInGrube(spieler) && !spieler.traegt) {   // 🕳️ Wölfe und der Mäh-negeur 🪛 (🧶 Mit Wolle: Q wirft sie rein)
     const g = naechsteGrube(spieler, 50), warte = maehneurWarte(spieler);
     if (g !== null && warte > 0) aktionDazu(L, 'grube', { text: `Grube in ${Math.ceil(warte)}`, tun: () => sound.fehler() });
     else if (g !== null) aktionDazu(L, 'grube', { text: 'In die Grube', tun: () => springeInGrube(spieler, g) });
@@ -2238,6 +2311,7 @@ function aktion() {
 
 // ===== Herden-Treffen =====
 function starteTreffen(melder, fund) {
+  for (const s of schafe) if (s.traegt) { traegerAblegen(s); s.traegerZiel = null; }   // 🧶 Beim Treffen fällt die Wolle runter
   zustand = 'treffen';
   miniSpiel = null;
   sabotage = null;
@@ -2283,6 +2357,10 @@ function starteTreffen(melder, fund) {
         teile.push(v.wer.istSpieler && !mp.aktiv
           ? `DU warst ${v.ort.bei} bei „${v.ort.aufgabe}“ – aber nichts hat geleuchtet! Nur Wölfe tun so! 🤨`
           : `${v.wer.name} war ${v.ort.bei} bei „${v.ort.aufgabe}“ – aber nichts hat geleuchtet! Nur Wölfe tun so! 🤨`);
+      } else if (v.getragen) {   // 🧶
+        teile.push(v.wer.istSpieler && !mp.aktiv
+          ? `Ich hab DICH ${v.ort.bei} gesehen – mit der WOLLE von ${v.opferName} auf dem Rücken!! 🧶😱`
+          : `Ich hab ${v.wer.name} ${v.ort.bei} gesehen – mit der WOLLE von ${v.opferName} auf dem Rücken!! 🧶😱`);
       } else if (v.snitch) {   // 🔍 v79
         teile.push(v.wer.istSpieler && !mp.aktiv ? 'Der Snitch hat es verraten: DU bist ein Wolf! Du leuchtest ROT! 🔍🐺' : `Der Snitch hat es verraten: ${v.wer.name} ist ein Wolf! Schaut, wie rot er leuchtet! 🔍🐺`);
       } else if (v.flucht) {   // 🏃 v74
@@ -3536,6 +3614,7 @@ const SPUREN = {
   blitz:   '⚡ Riesige Sprungspuren – war in Eile!',
   kratzer: '🔪 Feine Kratzer, wie von einem Messer',
   zettel:  '📜 Ein Zettel: „Das war {n}!“',
+  schleif: '🧶 Schleifspuren – hier wurde etwas WEGGEZOGEN!',
 };
 const NORMALE_SPUREN = ['pfoten', 'haare', 'geruch'];
 const WOLF_ARTEN = [   // Die Seite „Täter-Art“ – mit Spuren-Lexikon
@@ -3547,6 +3626,7 @@ const WOLF_ARTEN = [   // Die Seite „Täter-Art“ – mit Spuren-Lexikon
   { rolle: 'turbo', spur: 'blitz', hinweis: 'riesige Sprünge' },
   { rolle: 'schlachter', spur: 'kratzer', hinweis: 'Messer-Kratzer' },
   { rolle: 'luegner', spur: 'zettel', hinweis: 'ein Lügen-Zettel' },
+  { rolle: 'traeger', spur: 'schleif', hinweis: 'Schleifspuren' },   // 🧶
 ];
 const SPUR_CHANCE = 0.8;   // So oft lässt ein besonderer Wolf seine besondere Spur liegen (sonst sieht es aus wie ein normaler Wolf!)
 function spurenMachen(w, opfer) {
@@ -3954,6 +4034,14 @@ function rollenAktion() {
     case 'fotograf': return {   // 📸
       text: spieler.foto ? 'Neues Foto' : 'Foto machen', moeglich: true,
       tun() { fotoMachen(spieler); } };
+    case 'traeger': {   // 🧶
+      if (spieler.traegt) {
+        const g = naechsteGrube(spieler, TRAEGER_GRUBE);
+        return { text: g !== null ? 'In die Grube! 🕳️' : 'Ablegen', moeglich: true, keinePause: true, tun() { traegerAblegen(spieler); } };
+      }
+      const w = traegerWolle(spieler, 80);
+      return { text: w ? 'Wolle tragen 🧶' : 'Tragen', moeglich: !!w, keinePause: true, hinweis: '🧶 Geh zur Wolle von einem gefressenen Tier!', tun() { traegerAufheben(spieler, w); } };
+    }
     case 'doppelwolf': return { text: 'Kopie machen', moeglich: true };   // 👥 (Was passiert, steht in doppelQ)
     case 'verkleider': return {   // 🎭 Öffnet ein Menü mit allen Schafen
       text: 'Verkleiden', moeglich: verkleidZiele().length > 0, hinweis: 'Es gibt kein Schaf mehr, als das du dich verkleiden kannst!',
@@ -4035,7 +4123,7 @@ function nutzeFaehigkeit() {
     mpSende({ t: 'faehigkeit', z: a.ziel ? schafe.indexOf(a.ziel) : -1 });
     spieler.faehigkeitZeit = zeit;
     if (spieler.rolle === 'bastler') { effektAn(spieler, 'werkzeug', 1.3); funken(spieler.x, spieler.y - 55, 15, GOLD, 120, 3, 0.6, 150); zeigeNachricht('🔧 Repariert!', 2); }
-    else if (spieler.rolle !== 'spuernase') a.tun();   // (Was die Spürnase riecht, sagt uns der Gastgeber)
+    else if (spieler.rolle !== 'spuernase' && spieler.rolle !== 'traeger') a.tun();   // (Was die Spürnase riecht, sagt uns der Gastgeber)
     if (!a.keinePause) spieler.faehigkeit = faehigkeitsPause();
     return;
   }
@@ -4072,6 +4160,7 @@ function gastFaehigkeit(s, z) {
       effektAn(s, 'meckern', 1.3);
       if (dist(s, spieler) < sicht + 20) sound.meckern();
       break;
+    case 'traeger': if (!s.istWolf) return; if (s.traegt) traegerAblegen(s); else traegerAufheben(s, traegerWolle(s, 130)); break;   // 🧶
     case 'doppelwolf': if (!s.istWolf) return; kopieMachen(s, z && z.istWolf && z.lebt ? z : s); break;   // 👥
     case 'schleicher': if (!s.istWolf || s.laden > 0) return; s.laden = SCHLEICH_LADEN; s.ladenDauer = 0; break;
     case 'verkleider': if (!s.istWolf || !z || !z.lebt || z === s) return; verwandlungsZeugen(s, 'wechsel', s.verkleidet ? s.verkleidet.als : s, z); s.verkleidet = { als: z, t: E.verkleidung }; break;   // (Geht jetzt von überall – mit dem Menü)
@@ -6260,6 +6349,7 @@ function update(dt) {
   wolle = wolle.filter(w => w.aufloesen == null || w.aufloesen > 0);
 
   neueRollenBots();   // 🩺🚨
+  traegerUpdate(dt);   // 🧶
   susUpdate(dt);   // 🤨 v74: Wer kommt mir da entgegen?
   snitchUpdate();   // 🔍 v79
   kopienUpdate(dt);   // 👥
@@ -6447,7 +6537,13 @@ function zeichneSchaf(s) {
   }
   const vw = effekte.find(e => e.art === 'blase' && e.ziel === s);   // 🫧 Verwandelt sich gerade?
   if (vw) { zeichneVerwandlung(s, vw); if (1 - vw.t / vw.max < 0.6) name = vw.vonS.name; }
-  else zeichneSchafKoerper(s.x, s.y, farbe, s.richtung, s.phase, s.laeuft, 1, false, (s.verkleidet ? s.verkleidet.als : s).outfit);   // (🎭 Verkleidet? Dann auch mit den Sachen vom anderen!)
+  else zeichneSchafKoerper(s.x, s.y, farbe, s.richtung, s.phase, s.laeuft, 1, false, (s.verkleidet ? s.verkleidet.als : s).outfit);
+  if (s.traegt) {   // 🧶 Die Wolle wackelt auf dem Rücken
+    const wk = s.laeuft ? Math.sin(s.phase) * 2 : 0;
+    ctx.save(); ctx.translate(s.x - s.richtung * 4, s.y - 30 + wk); ctx.scale(0.75, 0.75);
+    zeichneWollHaufen({ ...s.traegt, x: 0, y: 0 });
+    ctx.restore();
+  }   // (🎭 Verkleidet? Dann auch mit den Sachen vom anderen!)
   if (s.entlarvt && !s.gesnitcht) {   // (🤠 Lasso-Halsband – nicht beim 🔍 Snitch)
     ctx.strokeStyle = '#c8954a'; ctx.lineWidth = 3;
     ellipse(s.x + s.richtung * 16, s.y - 8, 7, 11); ctx.stroke();
@@ -9101,7 +9197,7 @@ const INTRO_PSST = 1.8, INTRO_TEAM = 6.0, INTRO_ROLLE = 10.0;
 const ROLLEN_FARBE = {
   spuernase: '#c9a0ff', flitzer: '#7df9ff', beschuetzer: '#4ade80', bastler: '#ffb347', angsthase: '#ff9ecf', schaefer: '#9be89b',
   maehneur: '#f1c40f', beweiser: '#d9b38c', lasso: '#ff9f43', schleicher: '#9aa4b5', verkleider: '#ff6fb5', schlange: '#7bd389',
-  snitch: '#ffe066', turbo: '#ffd23f', luegner: '#ff8a5c', schlachter: '#ff4d4d', werwolf: '#ff4d4d', hammer: '#e8a33d', geier: '#c08457', fotograf: '#e9e4c8', tierarzt: '#ff8fa3', gluecksschaf: '#4ade80', alarm: '#ff5a5a', mordschaf: '#8a7bd8', doppelwolf: '#b48cff',
+  snitch: '#ffe066', turbo: '#ffd23f', luegner: '#ff8a5c', schlachter: '#ff4d4d', werwolf: '#ff4d4d', hammer: '#e8a33d', geier: '#c08457', fotograf: '#e9e4c8', tierarzt: '#ff8fa3', gluecksschaf: '#4ade80', alarm: '#ff5a5a', mordschaf: '#8a7bd8', doppelwolf: '#b48cff', traeger: '#c9b8a0',
 };
 function introRollenBild() {   // Bekommst du ein eigenes Bild für deine Rolle?
   const r = spieler.rolle;
@@ -10625,7 +10721,10 @@ function d3SchafZeigen(s) {
 }
 function d3WolleZeigen() {   // Wollhaufen (da wurde jemand gefressen ...)
   const T = D3.T;
-  while (D3.wolle.length < wolle.length) {
+  // 🧶 Auch die Wolle, die ein Totenträger gerade auf dem Rücken trägt
+  const liste = wolle.concat(schafe.filter(s => s.traegt && s.lebt && s.inGrube == null && !(s.unsichtbar > 0 && !s.istSpieler) && !(s.istSpieler && D3.an))
+    .map(s => ({ ...s.traegt, x: s.x, y: s.y, traeger: s })));
+  while (D3.wolle.length < liste.length) {
     const g = new T.Group();
     // 🐑 v72: Die hintere Hälfte vom Schaf (mit Bissrand und Knochen) + ausgerissene Wollfetzen rundherum
     const wm = () => new T.MeshLambertMaterial({ color: '#ffffff' }), fest = m => { m.userData.fest = true; return m; };
@@ -10650,12 +10749,15 @@ function d3WolleZeigen() {   // Wollhaufen (da wurde jemand gefressen ...)
     D3.szene.add(g); D3.wolle.push(g);
   }
   D3.wolle.forEach((g, k) => {
-    const w = wolle[k];
+    const w = liste[k];
     g.visible = !!w;
     if (!w) return;
     const stufe = saeureStufe(w);
     const [x, , z] = d3Pos(w.x, w.y); g.position.set(x, 0, z);
-    g.scale.set(stufe === 2 ? 0.8 : stufe === 1 ? 0.85 : 1, stufe === 2 ? 0.45 : stufe === 1 ? 0.85 : 1, stufe === 2 ? 0.8 : stufe === 1 ? 0.85 : 1);
+    if (w.traeger) {   // 🧶 oben auf dem Rücken, wackelt beim Laufen
+      g.position.y = 0.85 + (w.traeger.laeuft ? Math.abs(Math.sin(w.traeger.phase * 0.5)) * 0.06 : 0);
+      g.scale.setScalar(0.55);
+    } else g.scale.set(stufe === 2 ? 0.8 : stufe === 1 ? 0.85 : 1, stufe === 2 ? 0.45 : stufe === 1 ? 0.85 : 1, stufe === 2 ? 0.8 : stufe === 1 ? 0.85 : 1);
     if (stufe === 3) g.scale.setScalar(1);
     g.children.forEach(c => {
       if (c.userData.knochen) { c.visible = stufe === 3; return; }
@@ -11197,6 +11299,7 @@ function mpHostTick() {
     ko: kopien.map(k => [Math.round(k.x), Math.round(k.y), k.richtung, k.laeuft ? 1 : 0, schafe.indexOf(k.kopieVon), schafe.indexOf(k.macher)]),   // 👥
     sch: schafe.map(s => [Math.round(s.x), Math.round(s.y), s.richtung, s.laeuft ? 1 : 0, s.lebt ? 1 : 0, s.inGrube != null ? 1 : 0, s.unsichtbar > 0 ? 1 : 0, s.verkleidet ? schafe.indexOf(s.verkleidet.als) : -1, s.laden > 0 ? Math.round(s.laden * 10) : 0]),
     wo: wolle.map(w => [Math.round(w.x), Math.round(w.y), schafe.indexOf(w.opfer), w.angst ? 1 : 0, w.aufloesen != null ? r1(w.aufloesen) : -1]),
+    tr: schafe.map(o => o.traegt ? schafe.indexOf(o.traegt.opfer) : -1),   // 🧶 Wer trägt gerade Wolle?
     sab: sabotage ? [sabotage.art, Math.ceil(sabotage.t)] : null,
     fo: fortschritt(), gl: glockeGenutzt ? 1 : 0,
     jg: jagdZ ? [jagdZ.phase === 'jagd' ? 1 : 0, r1(jagdZ.phase === 'jagd' ? jagdZ.rest : jagdZ.t)] : null,
@@ -11440,6 +11543,10 @@ function mpSchnappschuss(d) {
   { const alt = wolle;   // 🦴 v73: Wann ist der Haufen aufgetaucht? (fürs Umkippen – sonst kippt er bei jedem Paket neu)
   wolle = d.wo.map(a => ({ x: a[0], y: a[1], opfer: schafe[a[2]] || spieler, angst: !!a[3], aufloesen: a[4] >= 0 ? a[4] : null, aufloeseMax: E.aufloesen, ort: naechsterOrt({ x: a[0], y: a[1] }),
     seit: (alt.find(w => w.x === a[0] && w.y === a[1]) || {}).seit ?? zeit, plumps: !!(alt.find(w => w.x === a[0] && w.y === a[1]) || {}).plumps })); }
+  if (Array.isArray(d.tr)) schafe.forEach((o, i) => {   // 🧶
+    const k = d.tr[i];
+    o.traegt = k >= 0 ? (o.traegt && o.traegt.opfer === (schafe[k] || spieler) ? o.traegt : { opfer: schafe[k] || spieler, seit: zeit - 5, getragenSeit: zeit }) : null;
+  });
   sabotage = d.sab ? { art: d.sab[0], t: d.sab[1] } : null;
   mp.fortschritt = d.fo;
   glockeGenutzt = !!d.gl;
@@ -11465,7 +11572,7 @@ function alleAktionenGast() {
     const opfer = schafe.find(s => s.lebt && s !== spieler && !s.istWolf && s.inGrube == null && dist(s, spieler) < FRESS_WEITE && sichtOk(spieler, s) && snsDarfFressen(spieler, s));
     if (opfer) aktionDazu(L, 'fressen', { text: 'Fressen!', tun: () => { mpSende({ t: 'fressen', z: schafe.indexOf(opfer) }); spieler.cooldown = 2; } });
   }
-  if (darfInGrube(spieler)) {   // 🕳️ Durch die Gruben schleichen (Wolf und Mäh-negeur)
+  if (darfInGrube(spieler) && !spieler.traegt) {   // 🕳️ Durch die Gruben schleichen (Wolf und Mäh-negeur)
     const g = naechsteGrube(spieler, 50), warte = maehneurWarte(spieler);
     if (g !== null && warte > 0) aktionDazu(L, 'grube', { text: `Grube in ${Math.ceil(warte)}`, tun: () => sound.fehler() });
     else if (g !== null) aktionDazu(L, 'grube', { text: 'In die Grube', tun: () => springeInGrube(spieler, g) });
