@@ -6,6 +6,7 @@
 // ===== Die Liste: oben das Neueste =====
 // "video" = Name von einem Video unten in VIDEOS
 const NEUIGKEITEN = [
+  { v: 84, emoji: '🎥', titel: 'Großer Trailer: 3 Rollen auf einmal!', text: 'Ein Lagerfeuer-Fest auf dem Hof … und dann: 😱 Angsthase, 🎭 Verkleidungs-Wolf und 📸 Fotograf – jede Rolle mit eigener Geschichte, Namens-Banner und „Deine Rolle ist …“. (Idee von Tobias)', trailer: 'dreiRollenTrailer' },
   { v: 83, emoji: '🎬', titel: 'Neue Rollen-Trailer für ALLE Rollen', text: 'Alle Rollen-Trailer laufen jetzt gleich ab: kleine Geschichte → großes Namens-Banner → „Deine Rolle ist …“ → Stück aus dem Spiel → NEUE ROLLE – JETZT SPIELEN! Und JEDE Rolle hat jetzt einen Trailer! Im Rollen-Menü: Rolle antippen → 🎬 Trailer.', trailer: 'spuernaseTrailer' },
   { v: 81, emoji: '🧶', titel: 'Neue Rolle: Totenträger', text: 'Wolf-Rolle (Idee von Tobias): Drück Q bei der Wolle – du TRÄGST sie vom Tatort weg! Versteck sie in einer einsamen Ecke! Aber wer dich mit der Wolle sieht, verpetzt dich beim Treffen!', video: 'traeger', trailer: 'traegerTrailer' },
   { v: 80, emoji: '📱', titel: 'Handysteuerung', text: 'Am Handy läufst du mit dem Joystick links, tippst auf die runden Knöpfe und wischst in 3D zum Umschauen. Mini-Spiele, Treffen und Shop gehen mit dem Finger. Neu: Knopf 📒 fürs Mordschaf-Notizbuch und 🎭 zum Verwandeln im Wolf-Verstecken. Im Chat schickt 💬 deine Nachricht ab. Tipp: Handy quer halten!' },
@@ -2168,13 +2169,13 @@ function trBanner(r) {
     text(R.emoji, 420, 150 + Math.sin(zeit * 5) * 6, 80 * k, '#fff', 'center', false);
     // Der schräge Namens-Streifen fliegt von rechts rein
     const b = vPhase(s, 0.15, 0.45), x = vMisch(W + 500, W - 60, 1 - Math.pow(1 - b, 3));
-    ctx.save(); ctx.translate(x, 440); ctx.rotate(-0.12);
+    ctx.save(); ctx.translate(x, 415); ctx.rotate(-0.12);
     ctx.fillStyle = '#ffffff'; ctx.fillRect(-900, -70, 1000, 140);
     ctx.fillStyle = T.farbe === '#6fe3ff' ? '#1b4f8a' : mischFarbe(T.farbe, '#000000', 0.35); ctx.fillRect(-900, -60, 1000, 120);
     ctx.transform(1, 0, -0.25, 1, 0, 0);   // schräge Buchstaben
     ctx.shadowColor = '#000'; ctx.shadowBlur = 0; ctx.shadowOffsetX = 5; ctx.shadowOffsetY = 5;
     const name = R.name.toUpperCase();
-    text(name, -40, 4, name.length > 12 ? 62 : 82, '#ffffff', 'right', false);
+    text(name, -40, 4, name.length > 14 ? 54 : name.length > 10 ? 66 : 82, '#ffffff', 'right', false);
     ctx.restore();
     if (s < 0.12) { ctx.fillStyle = `rgba(255,255,255,${1 - s / 0.12})`; ctx.fillRect(0, 0, W, H); }
   } };
@@ -2350,3 +2351,182 @@ for (const r of Object.keys(ROLLEN)) {
   }
   rollenTrailerFormat(VIDEOS[rollenTrailerName(r)], r);
 }
+
+// ===== 🎥 GROSSER TRAILER: 3 Rollen auf einmal (Idee von Tobias – so aufgebaut wie der „New Roles“-Trailer bei Among Us) =====
+// Fest am Lagerfeuer → 😱 Angsthase → 🎭 Verkleidungs-Wolf → 📸 Fotograf → alle zusammen → End-Karte
+function trBaue(teile) {   // [{ szene, toene: [[zeit in der Szene, fn]] }] → { szenen, musik }
+  const szenen = [], musik = []; let t = 0;
+  for (const { szene, toene } of teile) { szenen.push(szene); for (const [z, f] of toene || []) musik.push([t + z, f]); t += szene.dauer; }
+  musik.sort((a, b) => a[0] - b[0]);
+  return { szenen, musik };
+}
+function vFeuer(x, y, gr = 1) {   // 🔥 Lagerfeuer mit flackernden Flammen
+  ctx.fillStyle = '#5a3a1e';
+  ctx.save(); ctx.translate(x, y); ctx.rotate(0.3); ctx.fillRect(-50 * gr, -7 * gr, 100 * gr, 14 * gr); ctx.rotate(-0.6); ctx.fillRect(-50 * gr, -7 * gr, 100 * gr, 14 * gr); ctx.restore();
+  const g = ctx.createRadialGradient(x, y - 30 * gr, 5, x, y - 30 * gr, 220 * gr);
+  g.addColorStop(0, 'rgba(255,170,60,0.35)'); g.addColorStop(1, 'rgba(255,120,0,0)');
+  ctx.fillStyle = g; ctx.fillRect(x - 240 * gr, y - 260 * gr, 480 * gr, 400 * gr);
+  for (const [f, b, h, o] of [['#ff5a1f', 34, 70, 0], ['#ffb02e', 24, 52, 1.7], ['#fff2a8', 12, 30, 3.1]]) {
+    const fl = Math.sin(zeit * 13 + o) * 5 * gr;
+    ctx.fillStyle = f; ctx.beginPath(); ctx.moveTo(x - b * gr, y); ctx.quadraticCurveTo(x - b * gr, y - h * 0.6 * gr, x + fl, y - h * gr); ctx.quadraticCurveTo(x + b * gr, y - h * 0.6 * gr, x + b * gr, y); ctx.fill();
+  }
+}
+function vLichterkette(y) {   // Bunte Lämpchen über dem Fest
+  ctx.strokeStyle = '#333'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(0, y); for (let x = 0; x <= W; x += 40) ctx.lineTo(x, y + Math.sin(x / 120) * 18); ctx.stroke();
+  const farben = ['#ff6b6b', '#ffd166', '#4ade80', '#6fe3ff', '#c9a0ff'];
+  for (let i = 0, x = 20; x < W; x += 60, i++) { const an = Math.sin(zeit * 4 + i) > -0.3; ctx.fillStyle = an ? farben[i % 5] : '#333'; ellipse(x, y + Math.sin(x / 120) * 18 + 10, 7, 9); ctx.fill(); }
+}
+function vRauchWolke(x, y, k, farbe = '220,200,255') {   // 💨 PUFF!
+  for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2, d = 30 + k * 90; ctx.fillStyle = `rgba(${farbe},${Math.max(0, 0.9 - k * 0.8)})`; ellipse(x + Math.cos(a) * d, y + Math.sin(a) * d * 0.6, 50 + k * 30, 40 + k * 25); ctx.fill(); }
+}
+const FEST_MUSIK = (t0, dauer) => { const m = []; for (let t = t0; t < t0 + dauer - 0.2; t += 0.3) { const i = Math.round((t - t0) / 0.3); m.push([t, () => { ton([262, 330, 392, 330, 294, 349, 440, 349][i % 8], 0, 0.2, 'square', 0.04); if (i % 2 === 0) ton(70, 0, 0.12, 'sine', 0.2, 45); }]); } return m; };
+const MAEH_SCHREI = () => { ton(620, 0, 0.5, 'sawtooth', 0.12, 420); ton(640, 0.05, 0.45, 'square', 0.05, 430); };
+
+(function () {
+  const fest = (s, tanz = true) => {   // Das Lagerfeuer-Fest
+    nachtWiese(0.1); vLichterkette(140);
+    vFeuer(W / 2, 430, 1.1);
+    const gaeste = [['#ff9ecf', 250, 410], ['#8fd3ff', 360, 470], ['#ffe066', 600, 470], ['#9be89b', 710, 410], ['#c9a0ff', 160, 470]];
+    gaeste.forEach(([f, x, y], j) => trSchaf(x, y - (tanz ? Math.abs(Math.sin(zeit * 6 + j)) * 14 : 0), f, 1.3, x < W / 2 ? 1 : -1));
+    text('📻', 800, 470, 40, '#fff', 'center', false);
+    if (tanz) for (let i = 0; i < 4; i++) text('♪', 800 + Math.sin(zeit * 2 + i) * 30, 420 - ((zeit * 50 + i * 40) % 160), 26, '#ffd166', 'center', false);
+  };
+  const busch = (x, y) => { ctx.fillStyle = '#0d2a14'; for (const [dx, dy, r] of [[-60, 0, 60], [0, -30, 70], [60, 0, 60], [0, 20, 60]]) { ellipse(x + dx, y + dy, r, r * 0.8); ctx.fill(); } };
+  const augen = (x, y, offen = 1) => { ctx.save(); ctx.shadowColor = '#ff2a2a'; ctx.shadowBlur = 16; ctx.fillStyle = '#ff2a2a'; for (const d of [-22, 22]) { ellipse(x + d, y, 12, 7 * offen); ctx.fill(); } ctx.restore(); };
+
+  const teile = [
+    // ---------- Anfang: Fest auf dem Hof ----------
+    { szene: { dauer: 4.6, malen(s) { fest(s); } }, toene: FEST_MUSIK(0.1, 4.5) },
+    { szene: { dauer: 2.4, harterSchnitt: true, malen(s) {   // Im Gebüsch ...
+      ctx.fillStyle = '#03080a'; ctx.fillRect(0, 0, W, H); busch(W / 2, 330);
+      augen(W / 2, 320, s < 1.2 || s > 1.4 ? 1 : 0.1);
+    } }, toene: [[0.1, () => DROHN(2.3)], [0.6, () => fressTon.knurren()]] },
+    { szene: { dauer: 3.0, harterSchnitt: true, malen(s) {   // Titel
+      trRaum('#1a0d2e', '#05030a');
+      const k = huepfRein(Math.min(1, s / 0.35));
+      ctx.save(); ctx.translate(W / 2, 200); ctx.scale(k, k); ctx.shadowColor = '#ffd166'; ctx.shadowBlur = 20; text('🐺 WOLF IM SCHAFSPELZ 🐑', 0, 0, 46, '#ffd166'); ctx.restore();
+      if (s > 0.6) trailerTitel('3 NEUE ROLLEN', 270, s - 0.6, 30, '#ffffff');
+      [['😱', '#ff9ecf'], ['🎭', '#ff6fb5'], ['📸', '#e9e4c8']].forEach(([e, f], i) => {
+        const k2 = huepfRein(vPhase(s, 1.0 + i * 0.3, 1.35 + i * 0.3)); if (k2 <= 0) return;
+        ctx.save(); ctx.translate(W / 2 - 160 + i * 160, 390); ctx.scale(k2, k2);
+        ctx.fillStyle = f; ellipse(0, 0, 55, 55); ctx.fill(); text(e, 0, 4, 56, '#fff', 'center', false); ctx.restore();
+      });
+    } }, toene: [[0.05, () => BUMM()], [1.0, () => sound.plopp()], [1.3, () => sound.plopp()], [1.6, () => sound.plopp()]] },
+
+    // ---------- 😱 ANGSTHASE ----------
+    { szene: { dauer: 3.6, harterSchnitt: true, malen(s) {   // Er zittert am Rand vom Fest
+      nachtWiese(0.3);
+      ctx.globalAlpha = 0.5; vFeuer(820, 470, 0.6); ctx.globalAlpha = 1;
+      busch(140, 430);
+      const zitter = Math.sin(zeit * 45) * 3;
+      trSchaf(430 + zitter, 450, '#ffffff', 2.0, s < 1.8 ? 1 : -1);   // schaut sich um
+      text(s < 1.8 ? '😰' : '😨', 430, 300, 44, '#fff', 'center', false);
+      if (s > 2.4) augen(140, 420, 1);
+    } }, toene: [[0.2, () => sound.angst()], [2.4, () => HERZ()], [2.9, () => HERZ()]] },
+    { szene: { dauer: 1.8, harterSchnitt: true, malen(s) {   // HAPS!
+      trRaum('#2a0404', '#000');
+      trSchaf(vMisch(-100, W / 2, vPhase(s, 0, 0.4)), 460, '#20202a', 2.6, 1, true);
+      if (s > 0.4) { ctx.fillStyle = `rgba(255,40,40,${Math.max(0, 0.6 - (s - 0.4))})`; ctx.fillRect(0, 0, W, H); text('HAPS!', W / 2, 220, 90, '#ff4d4d'); }
+    } }, toene: [[0.4, () => { sound.haps(); BUMM(); }]] },
+    { szene: { dauer: 3.4, harterSchnitt: true, malen(s) {   // MÄÄÄH! – alle hören es
+      nachtWiese(0.2);
+      for (let i = 0; i < 4; i++) { const w = ((s * 1.6 + i * 0.25) % 1); ctx.strokeStyle = `rgba(255,158,207,${1 - w})`; ctx.lineWidth = 8; ellipse(W / 2, 420, 60 + w * 420, 25 + w * 170); ctx.stroke(); }
+      vWolleHaufen(W / 2, 440, '#ffffff', 2.0);
+      ctx.save(); ctx.translate(W / 2 + Math.sin(zeit * 50) * 4, 250); ctx.rotate(Math.sin(zeit * 30) * 0.05); text('MÄÄÄÄÄH!!', 0, 0, 78, '#ff9ecf'); ctx.restore();
+      [[110, '#8fd3ff'], [850, '#ffe066'], [760, '#9be89b']].forEach(([x, f], j) => { trSchaf(x, 480 - j * 20, f, 1.1, x < W / 2 ? 1 : -1); if (s > 0.8 + j * 0.3) text('❗', x, 410 - j * 20, 34, '#ffd166', 'center', false); });
+    } }, toene: [[0.1, MAEH_SCHREI], [1.0, MAEH_SCHREI], [1.9, MAEH_SCHREI]] },
+    { szene: trBanner('angsthase'), toene: bannerMusik(0) },
+    { szene: trDeineRolle('angsthase'), toene: rolleMusik(0, 'angsthase') },
+    { szene: trSpielSzene('angsthase'), toene: spielMusik(0) },
+
+    // ---------- 🎭 VERKLEIDUNGS-WOLF ----------
+    { szene: { dauer: 3.6, harterSchnitt: true, malen(s) {   // Hinter dem Heuballen ...
+      nachtWiese(0.25);
+      const lx = vMisch(-80, 520, vPhase(s, 0, 3.4));
+      trSchaf(lx, 470, '#ff9ecf', 1.6, 1, true); text('Lotte', lx, 395, 16, '#fff');
+      const guck = vPhase(s, 1.2, 1.8);
+      trSchaf(720 - guck * 60, 440, '#20202a', 1.8, -1);
+      ctx.fillStyle = '#e8c45a'; rundesRechteck(700, 350, 220, 150, 30); ctx.fill();   // Heuballen
+      ctx.strokeStyle = '#c9a23e'; ctx.lineWidth = 3; for (let i = 0; i < 4; i++) { ctx.beginPath(); ctx.moveTo(712, 380 + i * 30); ctx.lineTo(908, 380 + i * 30); ctx.stroke(); }
+      if (guck > 0.5) text('😏', 640, 330, 40, '#fff', 'center', false);
+    } }, toene: [[0.1, () => DROHN(3.5)], ...melodie(0.3, [247, 0, 262, 0, 247, 0, 233, 0], 0.4, 'triangle', 0.05)] },
+    { szene: { dauer: 2.6, harterSchnitt: true, malen(s) {   // PUFF!
+      trRaum('#1d0a28', '#05030a');
+      if (s < 0.5) trSchaf(W / 2, 450, '#20202a', 2.4);
+      else trSchaf(W / 2, 450, '#ff9ecf', 2.4);
+      if (s > 0.3) vRauchWolke(W / 2, 400, vPhase(s, 0.3, 1.6));
+      if (s > 1.4) { const k = huepfRein(vPhase(s, 1.4, 1.8)); ctx.save(); ctx.translate(W / 2 + 150, 260); ctx.scale(k, k); text('🎭', 0, 0, 70, '#fff', 'center', false); ctx.restore(); }
+      if (s > 1.8) { ctx.save(); ctx.shadowColor = '#ff2a2a'; ctx.shadowBlur = 14; ctx.fillStyle = '#ff2a2a'; const k = trKopf(W / 2, 450, 2.4); ellipse(k.x + 14, k.y - 4, 5, 3); ctx.fill(); ctx.restore(); }
+    } }, toene: [[0.3, () => { sound.plopp(); rauschen(0.6, 2000, 300, 0.3); }], [1.4, () => BUMM()]] },
+    { szene: { dauer: 3.8, harterSchnitt: true, malen(s) {   // „Hallo Lotte!“ … und die ECHTE Lotte?
+      nachtWiese(0.1);
+      const x = vMisch(200, 430, vPhase(s, 0, 1.5));
+      trSchaf(x, 450, '#ff9ecf', 1.6, 1, s < 1.5); text('Lotte', x, 375, 16, '#fff');
+      [['#8fd3ff', 600], ['#ffe066', 740]].forEach(([f, ax], j) => { trSchaf(ax, 450 + j * 15, f, 1.4, -1); if (s > 0.6 + j * 0.4 && s < 2.6) vBlase(ax, 380 + j * 15, 'Hallo Lotte! 👋', 15); });
+      if (s > 2.4) { trSchaf(110, 330, '#ff9ecf', 1.2, 1); text('Lotte', 110, 270, 14, '#fff'); vBlase(110, 260, 'Hä?! Ich bin doch hier! 😳', 15); }
+    } }, toene: [[0.7, () => sound.pling()], [1.1, () => sound.pling()], [2.4, () => BUMM()]] },
+    { szene: trBanner('verkleider'), toene: bannerMusik(0) },
+    { szene: trDeineRolle('verkleider'), toene: rolleMusik(0, 'verkleider') },
+    { szene: trSpielSzene('verkleider'), toene: spielMusik(0) },
+
+    // ---------- 📸 FOTOGRAF ----------
+    { szene: { dauer: 3.2, harterSchnitt: true, malen(s) {   // Er fotografiert alles
+      nachtWiese(0.15);
+      trSchaf(W / 2 - 60, 460, '#ffffff', 2.0); vKamera(W / 2 + 20, 430, 1.4);
+      trSchaf(800, 450, '#ffe066', 1.3, -1); if (s > 1.0) text('✌️', 800, 380, 30, '#fff', 'center', false);
+      for (const z of [0.5, 1.2, 2.2]) { const k = (s - z) / 0.25; if (k > 0 && k < 1) { ctx.fillStyle = `rgba(255,255,255,${0.9 * (1 - k)})`; ctx.fillRect(0, 0, W, H); } }
+    } }, toene: [[0.5, KLICK], [1.2, KLICK], [2.2, KLICK], ...melodie(0.2, [392, 0, 494, 0, 587, 0, 494, 0], 0.35, 'triangle', 0.045)] },
+    { szene: { dauer: 3.6, harterSchnitt: true, malen(s) {   // Der Wolf schleicht sich an … KLICK!
+      nachtWiese(0.4);
+      trSchaf(700, 460, '#8fd3ff', 1.6, -1);
+      trSchaf(200 + Math.min(1, s / 2.8) * 400, 470, '#20202a', 1.7, 1, s < 2.8);
+      if (s > 2.0) { trSchaf(80, 470, '#ffffff', 1.2); vKamera(120, 455, 0.9); }
+      if (s > 3.2) { ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, W, H); }
+    } }, toene: [[0.1, () => DROHN(3.5)], ...[1.0, 1.6, 2.2, 2.7].map(z => [z, HERZ]), [3.2, KLICK]] },
+    { szene: { dauer: 2.8, harterSchnitt: true, malen(s) {   // Das Foto: ERWISCHT!
+      trRaum('#140c08', '#000');
+      const y = -200 + Math.min(1, s / 0.7) * 500;
+      vPolaroid(W / 2, y, 360, 220, -0.08 + Math.min(1, s / 0.7) * 0.05, (x, yy) => {
+        ctx.fillStyle = '#1a2a1a'; ctx.fillRect(x, yy, 360, 220);
+        trSchaf(x + 150, yy + 160, '#20202a', 1.6); trSchaf(x + 260, yy + 170, '#8fd3ff', 1.2, -1);
+        text('HAPS!', x + 200, yy + 50, 40, '#ff4d4d');
+      });
+      if (s > 1.3) text('ERWISCHT! 🐺', W / 2, 120, 50, '#ff4d4d');
+    } }, toene: [[0.7, () => sound.klack()], [1.3, () => BUMM()]] },
+    { szene: trBanner('fotograf'), toene: bannerMusik(0) },
+    { szene: trDeineRolle('fotograf'), toene: rolleMusik(0, 'fotograf') },
+    { szene: trSpielSzene('fotograf'), toene: spielMusik(0) },
+
+    // ---------- Alle zusammen + Ende ----------
+    { szene: { dauer: 3.4, harterSchnitt: true, malen(s) {   // Drei Bilder nebeneinander
+      ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
+      [['angsthase', '😱'], ['verkleider', '🎭'], ['fotograf', '📸']].forEach(([r, e], i) => {
+        const k = vPhase(s, i * 0.25, i * 0.25 + 0.4), x0 = i * W / 3, y = vMisch(-H, 0, 1 - Math.pow(1 - k, 3));
+        ctx.save(); ctx.beginPath(); ctx.rect(x0 + 4, TRAILER_BALKEN + y, W / 3 - 8, H - 2 * TRAILER_BALKEN); ctx.clip();
+        const f = rollenFarbe(r);
+        ctx.fillStyle = mischFarbe(f, '#000000', 0.5); ctx.fillRect(x0, 0, W / 3, H);
+        rollenSchaf(r, x0 + W / 6, 400 + y, 1.8, i === 1 ? -1 : 1);
+        text(e, x0 + W / 6, 250 + y + Math.sin(zeit * 4 + i) * 6, 54, '#fff', 'center', false);
+        text(ROLLEN[r].name.toUpperCase(), x0 + W / 6, 480 + y, ROLLEN[r].name.length > 12 ? 20 : 26, '#ffffff');
+        ctx.restore();
+      });
+    } }, toene: [[0, () => BUMM()], [0.25, () => BUMM()], [0.5, () => BUMM()], ...FEST_MUSIK(0.8, 2.6)] },
+    { szene: { dauer: 5.2, logo: true, malen(s) {   // End-Karte
+      fest(s, true);
+      ctx.fillStyle = 'rgba(20,8,40,0.55)'; ctx.fillRect(0, 0, W, H);
+      if (s < 0.3) { ctx.fillStyle = `rgba(255,255,255,${0.8 * (1 - s / 0.3)})`; ctx.fillRect(0, 0, W, H); }
+      const k = huepfRein(Math.min(1, s / 0.4));
+      ctx.save(); ctx.translate(W / 2, 135); ctx.scale(k, k); ctx.shadowColor = '#000'; ctx.shadowOffsetY = 5; text('🐺 WOLF IM SCHAFSPELZ 🐑', 0, 0, 46, '#ffd166'); ctx.restore();
+      if (s > 0.5) { const k2 = huepfRein(Math.min(1, (s - 0.5) / 0.4)); ctx.save(); ctx.translate(W / 2, 220); ctx.rotate(-0.04); ctx.scale(k2, k2); text('NEUE ROLLEN', 0, 0, 58, '#ffffff'); ctx.restore(); }
+      [['angsthase', '😱'], ['verkleider', '🎭'], ['fotograf', '📸']].forEach(([r, e], i) => {
+        const k3 = huepfRein(vPhase(s, 1.0 + i * 0.25, 1.4 + i * 0.25)); if (k3 <= 0) return;
+        ctx.save(); ctx.translate(W / 2 - 230 + i * 230, 330); ctx.scale(k3, k3);
+        ctx.fillStyle = rollenFarbe(r); ellipse(0, 0, 48, 48); ctx.fill(); text(e, 0, 4, 48, '#fff', 'center', false);
+        text(ROLLEN[r].name, 0, 70, 20, '#ffffff'); ctx.restore();
+      });
+      if (s > 2.0) { ctx.save(); ctx.translate(W / 2, 470); ctx.rotate(-0.05); const p = 1 + Math.sin(zeit * 6) * 0.04; ctx.scale(p, p); text('JETZT SPIELEN!', 0, 0, 48, '#ffd166'); ctx.restore(); }
+    } }, toene: [[0, TRAILER_FINALE(131)], ...melodie(1.0, [523, 659, 784], 0.25, 'square', 0.05), ...melodie(2.0, [523, 659, 784, 1047], 0.12, 'square', 0.05)] },
+  ];
+  const { szenen, musik } = trBaue(teile);
+  VIDEOS.dreiRollenTrailer = { titel: '🎥 3 neue Rollen – Trailer', trailer: true, szenen, musik };
+})();
