@@ -7216,7 +7216,7 @@ function animiereFigur(e, v, dt) {
       const sa = Math.max(0.5, Math.min(2.9, 1.5 + th * 0.9));
       ud.arme.forEach(arm => { arm.schulter.rotation.z = sa; arm.ellbogen.rotation.z = 0.25; });
       const [px, py] = [(6 * Math.sin(sa) + 6 * Math.sin(sa + 0.25)) * 0.88, 14 - 6 * Math.cos(sa) - 6 * Math.cos(sa + 0.25)];
-      e.hammerModell.position.set(px, py, 0); e.hammerModell.rotation.z = th;
+      e.hammerModell.position.set(px, py, 0); e.hammerModell.rotation.z = -th;   // am Körper ist vorne andersrum
       hammerAnimieren(e.hammerModell, e);
     }
   }
