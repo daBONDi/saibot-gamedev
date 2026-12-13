@@ -7992,8 +7992,12 @@ addEventListener('keydown', e => {
 addEventListener('keyup', e => { tasten[e.key.toLowerCase()] = false; });
 addEventListener('keydown', e => { if (e.key.toLowerCase() === VOICE_TASTE && !e.repeat) voiceMikroHolen(); });   // (Beim ersten Mal fragt der Browser nach dem Mikro)
 addEventListener('blur', () => { for (const k in tasten) tasten[k] = false; });
+// 📱 Handy: Echte Finger-Events (pointerType 'touch') ignorieren, solange die Handy-Steuerung zu sehen ist –
+// die Knöpfe/Wischfläche schicken ihre eigenen "Maus"-Events. Am PC ändert sich nichts.
+const handyFinger = e => !!(window.Handy && Handy.aktiv && e.pointerType === 'touch');
 canvas.addEventListener('pointerdown', e => {
   tonStart();
+  if (handyFinger(e) && Handy.gesperrt) return;   // 📱 Im Spiel greift man mit dem Knopf, nicht durch Tippen
   if (nachsitzen || werkstattOffen) return;   // (Da wird im Menü geklickt)
   if (zustand === 'titel') { if (mp.rolle !== 'gast') neuesSpiel(); return; }
   if (zustand === 'geschafft') { if (mp.rolle !== 'gast') neuesSpiel(); return; }
@@ -8010,8 +8014,9 @@ canvas.addEventListener('pointerdown', e => {
   else if (e.button === 0 && schwebendSpieler && !gegriffen && !gepackt) spielerPacken(schwebendSpieler);
   if (e.button === 2) werfen();
 });
-addEventListener('pointerup', e => { if (e.button === 0) loslassen(); });
+addEventListener('pointerup', e => { if (handyFinger(e)) return; if (e.button === 0) loslassen(); });
 addEventListener('pointermove', e => {
+  if (handyFinger(e)) return;   // 📱 Umschauen kommt über die Wischfläche
   if (zustand !== 'spiel' || pause || !mausGefangen) return;
   blick.links -= (e.movementX || 0) * MAUS_EMPFINDLICH;
   blick.hoch = begrenzt(blick.hoch - (e.movementY || 0) * MAUS_EMPFINDLICH, -1.4, 1.4);
@@ -8020,6 +8025,22 @@ canvas.addEventListener('wheel', e => {
   if (gegriffen) { halteAbstand = begrenzt(halteAbstand - e.deltaY * 0.002, 1.2, 3.2); e.preventDefault(); }
 }, { passive: false });
 canvas.addEventListener('contextmenu', e => e.preventDefault());   // Kein Menü bei Rechtsklick
+// 📱 Für die Handy-Steuerung (handy.js in index.html): Was ist gerade los im Spiel?
+window.aragHandy = {
+  spielt: () => zustand === 'spiel' && mausGefangen && !pause && !werkstattOffen && !nachsitzen,
+  tot: () => tot,
+  troll: () => !!troll,
+  kriecher: () => !!(troll && monster[troll.nr] && monster[troll.nr].art === 'kriecher'),
+  haelt: () => !!(gegriffen || gepackt),
+  gepackt: () => !!mp.packer,
+  lobby: () => lobby,
+  intro: () => introZeit >= 0,
+  mp: () => mp.aktiv,
+  voice: () => mp.aktiv && VOICE_AN && !voice.aus,
+  voiceAn: () => mp.aktiv && VOICE_AN,
+  e: () => !!((lobby && lobbyKnopf()) || (!troll && tuerBeiMir())),
+  abstand: d => { if (gegriffen) halteAbstand = begrenzt(halteAbstand + d, 1.2, 3.2); },
+};
 
 // =====================================================================
 // ===== Multiplayer (mit PeerJS) =====

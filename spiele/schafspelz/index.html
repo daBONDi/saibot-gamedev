@@ -186,11 +186,40 @@
     });
   </script>
   <script src="karten.js?v=41"></script>
-  <script src="spiel.js?v=79"></script>
+  <script src="spiel.js?v=80"></script>
   <script src="minispiele.js?v=2"></script>
   <script src="minispiele2.js?v=2"></script>
   <script src="kosmetik.js?v=30"></script>
-  <script src="neues.js?v=40"></script>
+  <script src="neues.js?v=41"></script>
+  <!-- 📱 Handysteuerung: Joystick, Aktions-Knöpfe und Wischen (3D) malt das Spiel schon selbst.
+       handy.js ergänzt nur kleine Extra-Knöpfe für Sachen, die sonst nur per Taste gingen. -->
+  <script src="../../handy.js?v=1"></script>
+  <style>
+    /* Extra-Knöpfe unten in der Mitte (zwischen Joystick und Aktions-Knöpfen) statt oben */
+    #handy #handy-oben { top: auto; bottom: 14px; left: 30%; transform: none; }
+  </style>
+  <script>
+    if (Handy.aktiv) {
+      touchModus = true;   // Gleich die Handy-Knöpfe im Spiel zeigen (auch am PC mit ?handy=1)
+      document.getElementById('chat-eingabe').setAttribute('enterkeyhint', 'send');   // Handy-Tastatur: „Senden“
+    }
+    Handy.start({
+      stick: false,              // Das Spiel hat schon einen eigenen Joystick
+      umschauen: false,          // 3D-Umschauen per Wischen kann das Spiel selbst
+      zeigerSperre: false,       // Kein vorgetäuschter Pointer-Lock (sonst geht 2D/3D durcheinander)
+      quer: false,               // „Dreh dein Handy quer“ zeigt das Spiel selbst
+      vollbildVersteckt: true,   // Vollbild-Knopf gibt es oben in der Leiste
+      // Nur zu sehen, wenn man herumlaufen kann (nicht im Menü, Treffen, Mini-Spiel, Notizbuch oder Chat)
+      sichtbar: () => zustand === 'spiel' && !miniSpiel && !notizOffen && !beweisWahl && !verkleidWahl &&
+        document.activeElement !== document.getElementById('chat-eingabe'),
+      oben: [
+        // 📒 Mordschaf-Notizbuch (sonst Taste N)
+        { text: '📒', name: 'Notizen', tippen: 'n', wenn: () => spieler && spieler.rolle === 'mordschaf' },
+        // 🎭 Wolf-Verstecken (SNS): verwandeln (sonst Taste Q – dort gibt es keinen runden Fähigkeits-Knopf)
+        { text: '🎭', name: 'Verwandeln', tippen: 'q', wenn: () => snsAn() && spielerIstWolf && spieler.lebt && spieler.inGrube == null },
+      ],
+    });
+  </script>
   <!-- ⭐ Bewertungs-Knopf (schickt Bewertungen in den Supabase-Briefkasten) -->
   <script src="../../feedback.js?v=1" data-spiel="schafspelz" data-ort=".leiste"></script>
 </body>

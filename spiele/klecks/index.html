@@ -11647,6 +11647,70 @@ function schleife(t) {
   requestAnimationFrame(schleife);
 }
 requestAnimationFrame(schleife);
+
+// 📱 Für die Handysteuerung (handy.js): ein paar Spiel-Infos nach außen zeigen (nur lesen, ändert nichts am Spiel)
+window.klecksInfo = {
+  get zustand() { return zustand; }, get modus() { return modus; }, get spielArt() { return spielArt; },
+  get spieler() { return spieler; }, get stadtZiel() { return stadtZiel; },
+  get rufMenu() { return rufMenu; }, get sprungMenu() { return sprungMenu; },
+  get gast() { return istGast(); },
+  rufAnzahl: RUF_LISTE.length,
+  sprungAnzahl() { return spieler ? sprungZiele(spieler).length : 0; },
+  waffe() { return spieler && WAFFEN[spieler.waffe]; },
+  waffenTyp() { return spieler ? typVon(spieler.waffe) : ''; },
+  introWeiter() { if (zustand === 'intro') introSkip = true; if (zustand === 'feier' && feier) feier.weiter = true; },
+};
+</script>
+<script src="../../handy.js?v=1"></script>
+<script>
+// 📱 Handysteuerung – auf dem PC passiert hier gar nichts (außer mit ?handy=1)
+(function () {
+  if (!window.Handy) return;
+  const K = () => window.klecksInfo || {};
+  const z = () => K().zustand;
+  const kampf = () => (z() === 'spiel' || z() === 'lobby') && K().spieler && !K().spieler.tot;   // Waffen gibt's nur im Match und in der Lobby (nicht in der Stadt)
+  const menuOffen = () => K().rufMenu || K().sprungMenu;
+  const ziffer = n => ({ text: String(n), tippen: String(n), groesse: 'klein',
+    wenn: () => (K().rufMenu && n <= K().rufAnzahl) || (K().sprungMenu && n <= K().sprungAnzahl()) });
+  Handy.start({
+    stick: 'wasd',
+    umschauen: 'maus',
+    empfindlichkeit: 1.3,
+    sichtbar: () => !!Handy.gesperrt || z() === 'replay',
+    tippen: { aktion: () => K().introWeiter && K().introWeiter() },   // Intro / Siegerehrung: Tippen = weiter
+    knoepfe: [
+      { text: '🔫', name: 'Malen', maus: 0, groesse: 'gross', wenn: kampf },
+      { text: '⤴️', name: 'Springen', taste: ' ', wenn: () => kampf() || z() === 'stadt' || z() === 'intro' },
+      { text: '🦑', name: 'Abtauchen', taste: 'Shift', wenn: kampf },
+      { text: '🏃', name: 'Rennen', taste: 'Shift', wenn: () => z() === 'stadt' },
+      { text: '🚪', name: 'Rein', tippen: 'e', groesse: 'gross', wenn: () => z() === 'stadt' && K().stadtZiel },
+      { text: '💣', name: 'Bombe', taste: 'e', wenn: () => kampf() && !K().spieler.traegt },
+      { text: '🤾', name: 'Werfen', taste: 'e', wenn: () => kampf() && K().spielArt === 'kabeljau' && K().spieler.traegt },
+      { text: '⚡', name: 'ULTI!', tippen: 'q', wenn: () => kampf() && K().spieler.ulti >= 1 },
+      { text: '☂️', name: 'Schirm', taste: 'f', wenn: () => kampf() && K().modus !== 'lobby' && K().waffe() && K().waffe().schirmHP > 0 },
+      { text: '🚀', name: 'Losschicken', maus: 2, wenn: () => kampf() && K().waffe() && K().waffe().abkoppeln },
+      { text: '💨', name: 'Dash', maus: 2, wenn: () => kampf() && K().waffenTyp() === 'tana' },
+      { text: '⏭️', name: 'Weiter', tippen: ' ', groesse: 'gross', wenn: () => z() === 'replay' },
+      { text: '✖️', name: 'Ende', tippen: 'Escape', wenn: () => z() === 'replay' },
+    ],
+    oben: [
+      { text: '⏸️', aktion: () => document.exitPointerLock(), wenn: () => z() !== 'replay' && !menuOffen() },   // Pause (in der Stadt: Menü)
+      { text: '▶️ Start', tippen: 'Enter', wenn: () => z() === 'lobby' && K().modus === 'lobby' && !K().gast && !menuOffen() },
+      { text: '🗺️', tippen: 'k', wenn: () => z() === 'lobby' && K().modus === 'lobby' && !K().gast && !menuOffen() },
+      { text: '🎨', tippen: 'f', wenn: () => z() === 'lobby' && K().modus === 'lobby' && !K().gast && !menuOffen() },
+      { text: '👥', tippen: 't', wenn: () => z() === 'lobby' && K().modus === 'lobby' && !menuOffen() },
+      { text: '📢', tippen: 'c', wenn: () => kampf() && !K().sprungMenu },
+      { text: '🗼', tippen: 'm', wenn: () => z() === 'spiel' && K().modus === 'match' && kampf() && !K().rufMenu },
+      ziffer(1), ziffer(2), ziffer(3), ziffer(4), ziffer(5), ziffer(6), ziffer(7), ziffer(8), ziffer(9),
+      { text: '👁️', tippen: 'v', wenn: () => kampf() && !menuOffen() },
+      { text: '🎵', tippen: 'n', wenn: () => !menuOffen() },
+      { text: '🤫', wenn: () => z() === 'stadt', aktion: () => {   // Geheimcode eintippen (z. B. für Cheats)
+        const t = prompt('🤫 Geheimcode:');
+        if (t) [...t].forEach((ch, i) => setTimeout(() => Handy.tippen(ch), i * 150));
+      } },
+    ],
+  });
+})();
 </script>
 </body>
 </html>

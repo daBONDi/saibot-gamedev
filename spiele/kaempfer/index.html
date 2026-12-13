@@ -93,7 +93,27 @@
     addEventListener('unhandledrejection', e => zeigeFehler(String(e.reason && e.reason.stack || e.reason).split('\n').slice(0, 2).join(' ')));
   </script>
   <!-- ?v=... ändern, damit der Browser sicher die neue Version lädt -->
-  <script type="module" src="spiel.js?v=15"></script>
+  <script type="module" src="spiel.js?v=16"></script>
+  <!-- 📱 Handysteuerung: Joystick links, Wischen rechts zum Umschauen, Knöpfe zum Schießen -->
+  <script src="../../handy.js?v=1"></script>
+  <script>
+    Handy.start({
+      stick: 'wasd',                 // Joystick = W A S D
+      umschauen: 'zeiger',           // Rechts wischen = Maus bewegen
+      mausArt: 'zeiger',             // Das Spiel hört auf pointer-Events
+      ziel: '#spiel',                // Das HUD-Canvas (das 3D-Canvas liegt dahinter)
+      empfindlichkeit: 2.5,
+      sichtbar: () => window.kaempferImKampf && window.kaempferImKampf(),   // Nur im Kampf
+      knoepfe: [
+        { text: '🔵🟣', name: 'Feuer', maus: 0, groesse: 'gross' },   // = Linksklick (Laser + Kanone)
+        { text: '🟢', name: 'Rakete', taste: 'q' },                    // = Q / Rechtsklick
+      ],
+      oben: [
+        { text: '⏸️', taste: 'Escape' },   // Pause
+        { text: '🔊', tippen: 'm' },        // Ton an/aus
+      ],
+    });
+  </script>
   <!-- ⭐ Bewertungs-Knopf (schickt Bewertungen in den Supabase-Briefkasten) -->
   <script src="../../feedback.js?v=1" data-spiel="kaempfer" data-ort=".leiste"></script>
 </body>

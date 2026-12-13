@@ -53,6 +53,21 @@
   #tasche { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); background: #1d2218ee; border: 3px solid #ffd166; border-radius: 16px; padding: 18px 26px; min-width: 300px; }
   #tasche h2 { margin: 0 0 10px; }
   #lootFenster { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); display: flex; gap: 22px; pointer-events: auto; background: #1d2218f2; border: 3px solid #ffd166; border-radius: 16px; padding: 16px 20px 40px; max-width: 96vw; box-shadow: 0 10px 40px #000a; }
+  /* 📱 Handy: Platz für die Touch-Knöpfe schaffen (PC unverändert) */
+  .nurHandy { display: none; }
+  .ist-handy .nurHandy { display: inline-block; }
+  .ist-handy #hilfe { display: none; }
+  .ist-handy #kompass { top: 54px; width: 340px; height: 24px; }
+  .ist-handy #timer { top: 82px; font-size: 18px; }
+  .ist-handy #karte:not(.gross) { width: 120px; height: 120px; top: 8px; right: 8px; }
+  .ist-handy #nachrichten { top: 140px; right: 140px; font-size: 13px; }
+  .ist-handy #waffeBox { right: auto; left: 50%; transform: translateX(-50%); bottom: 6px; text-align: center; }
+  .ist-handy #munition { font-size: 26px; }
+  .ist-handy #waffenSlots { right: auto; left: 50%; transform: translateX(-50%); bottom: 58px; font-size: 12px; }
+  .ist-handy #auftraege { top: 60px; font-size: 11px; max-width: 200px; }
+  .ist-handy #leben { width: 180px; bottom: 8px; left: 8px; }
+  .ist-handy #lootFenster { transform: translate(-50%, -50%) scale(0.72); max-width: none; }
+  .ist-handy .lf-tipp { display: none; }
   #lootFenster h2 { margin: 0 0 8px; font-size: 19px; color: #ffd166; }
   .lf-tipp { position: absolute; bottom: 10px; left: 0; right: 0; text-align: center; font-size: 14px; color: #c8d0b0; }
   .lf-pfeil { align-self: center; font-size: 34px; opacity: 0.6; }
@@ -205,7 +220,7 @@
   <div id="lootFenster" class="weg">
     <div><h2>🎒 Dein Rucksack <span id="lfPlatz"></span></h2><div id="lfInv" class="slots"></div></div>
     <div class="lf-pfeil">⇄</div>
-    <div><h2 id="lfName">📦 Kiste</h2><div id="lfBeute" class="slots"></div><button id="lfAlles" style="margin:10px 0 0">✋ Alles nehmen (Leertaste)</button></div>
+    <div><h2 id="lfName">📦 Kiste</h2><div id="lfBeute" class="slots"></div><button id="lfAlles" style="margin:10px 0 0">✋ Alles nehmen (Leertaste)</button> <button id="lfZu" class="nurHandy" style="margin:10px 0 0">✖ Zu</button></div>
     <div class="lf-tipp">Klick auf ein Ding = rüberlegen · <b>E</b> oder <b>Esc</b> = schließen · Vorsicht: Die Roboter warten nicht!</div>
   </div>
 </div>
@@ -4898,6 +4913,12 @@ document.addEventListener('pointerlockchange', () => {
   else if (P.loot) return;
   else { pausiert = true; maus = false; P.zielen = false; for (const k in tasten) tasten[k] = false; $('pause').classList.remove('weg'); }
 });
+// 📱 Für die Handysteuerung (handy.js): Spielzustand von außen lesbar machen
+window.OBERWELT = {
+  get zustand() { return zustand; }, get gesperrt() { return gesperrt; }, get pausiert() { return pausiert; },
+  get P() { return P; }, get nacht() { return !!raid.nacht; },
+  lootZu() { lootSchliessen(); },
+};
 function sperren() { try { const r = renderer.domElement.requestPointerLock(); if (r && r.catch) r.catch(() => {}); } catch (e) {} }
 $('weiterKnopf').onclick = () => { audio(); sperren(); };
 $('abbrechenKnopf').onclick = () => { $('pause').classList.add('weg'); raidEnde(false, 'Du hast den Raid abgebrochen.'); };
@@ -5357,6 +5378,7 @@ function lootAblegen(id) {
   SND.klack(); lootMalen();
 }
 $('lfBeute').onclick = e => { const sl = e.target.closest('.slot'); if (sl && sl.dataset.id) lootNehmen(sl.dataset.id); };
+$('lfZu').onclick = () => lootSchliessen();
 $('lfInv').onclick = e => { const sl = e.target.closest('.slot'); if (sl && sl.dataset.id) lootAblegen(sl.dataset.id); };
 $('lfAlles').onclick = () => { if (P.loot) { nehmen(P.loot); lootMalen(); } };
 
@@ -7237,6 +7259,48 @@ setTimeout(() => {
   camera.position.set(...INTRO_SHOTS[0].von); camera.lookAt(...INTRO_SHOTS[0].blick);
   requestAnimationFrame(schleife);
 }, 30);
+</script>
+<!-- 📱 Handysteuerung -->
+<script src="../../handy.js?v=1"></script>
+<script>
+(function () {
+  const OW = () => window.OBERWELT;
+  const imRaid = () => { const o = OW(); return !!o && o.zustand === 'raid' && o.gesperrt && !o.pausiert && !o.P.loot; };
+  const hat = id => { const o = OW(); return !!o && o.P.inv[id] > 0; };
+  Handy.start({
+    stick: 'wasd',
+    stickSprint: 'Shift',          // Stick ganz nach vorne = rennen
+    umschauen: 'maus',
+    empfindlichkeit: 1.6,
+    zeigerSperre: true,
+    sichtbar: imRaid,
+    knoepfe: [
+      { text: '🔫', name: 'Schuss', maus: 0, groesse: 'gross' },
+      { text: '🎯', name: 'Zielen', maus: 2, umschalten: true },
+      { text: '⤴', name: 'Springen', taste: 'Space' },
+      { text: '🔄', name: 'Laden', taste: 'r' },
+      { text: '✋', name: 'Suchen', taste: 'e' },
+      { text: '🤫', name: 'Leise', tippen: 'c' },
+      { text: '🔁', name: 'Waffe', tippen: 'q', wenn: () => OW().P.slots.length > 1 },
+    ],
+    oben: [
+      { text: '⏸', aktion: () => document.exitPointerLock() },
+      { text: '🗺️', tippen: 'm' },
+      { text: '🎒', taste: 'Tab', umschalten: true },
+      { text: '📍', tippen: 'v' },
+      { text: '🔦', tippen: 'l', wenn: () => OW().nacht },
+      { text: '🩹', tippen: 'h', wenn: () => hat('medkit') },
+      { text: '💉', tippen: 'f', wenn: () => hat('spritze') },
+      { text: '💣', tippen: 'g', wenn: () => hat('handgranate') },
+      { text: '⚡', tippen: '3', wenn: () => hat('emp') },
+      { text: '💨', tippen: '4', wenn: () => hat('rauchgr') },
+      { text: '🪤', tippen: '5', wenn: () => hat('falle') },
+      { text: '📻', tippen: '6', wenn: () => hat('koeder') },
+      { text: '🔰', tippen: '7', wenn: () => hat('schild') },
+      { text: '🍫', tippen: '8', wenn: () => hat('riegel') },
+    ],
+  });
+})();
 </script>
 </body>
 </html>

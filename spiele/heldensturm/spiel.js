@@ -4165,6 +4165,7 @@ function baueFaehigkeitenAnzeige() {
   $('faehigkeiten').innerHTML = f.map(([t, x], i) =>
     `<div class="faeh"><div class="t">${t}</div><div class="sym">${x.sym}</div><div class="n">${x.name}</div><div class="cd" id="cd${i}" style="display:none"></div></div>`).join('');
   $('heldName').textContent = d.symbol + ' ' + d.name;
+  if (window.Handy && Handy.aktiv && window.heldensturmHandy) window.heldensturmHandy(d);   // 📱 Knöpfe zeigen die Fähigkeiten
 }
 function hudUpdate(dt) {
   if (!ich) return;

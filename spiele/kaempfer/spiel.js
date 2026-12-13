@@ -4253,7 +4253,7 @@ function zeichneHUD() {
 
   text(tonAn ? '🔊 M' : '🔇 M', W - 30, H - 14, 14, '#fff', 'center', false);
 
-  if (zustand === 'spiel' && touchModus && !pause) zeichneTouch();
+  if (zustand === 'spiel' && touchModus && !pause && !handyAn()) zeichneTouch();   // 📱 handy.js hat eigene Knöpfe
 
   if (pause && zustand === 'spiel') {
     ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillRect(0, 0, W, H);
@@ -5902,7 +5902,7 @@ canvas.addEventListener('pointerdown', e => {
 });
 addEventListener('pointermove', e => {
   if (e.pointerType === 'touch') { touchBewegt(e); return; }
-  if (zustand === 'spiel' && !pause && !intro && (mausGefangen || e.buttons)) {
+  if (zustand === 'spiel' && !pause && !intro && (mausGefangen || e.buttons || handyAn())) {
     blick.links += (e.movementX || 0) * MAUS_EMPFINDLICH;
     blick.hoch = begrenzt(blick.hoch - (e.movementY || 0) * MAUS_EMPFINDLICH, -0.5, 0.4);
   }
@@ -5937,6 +5937,7 @@ function knopfBei(p) {
   return null;
 }
 function touchRunter(e) {
+  if (handyAn()) { if (pause) { pause = false; mausFangen(); } return; }   // 📱 handy.js macht die Knöpfe
   const p = punkt(e);
   if (pause) { pause = false; return; }
   const knopf = knopfBei(p);
@@ -6013,6 +6014,12 @@ function zeichneTouch() {
   if (BOOST_AN) knopf('boost', '💨', Math.max(0, 1 - m.boostPause / m.typ.boostPause), '#6fe3ff');
   knopf('pause', '⏸️', 1, '#fff');
 }
+
+// 📱 handy.js (../../handy.js): Joystick, Wischen und Knöpfe als Überlagerung.
+// Ist es aktiv, schalten wir die alten, ins Bild gemalten Touch-Knöpfe ab.
+function handyAn() { return !!(window.Handy && window.Handy.aktiv); }
+// Die Handy-Steuerung ist nur im Kampf zu sehen (nicht im Menü, im Intro oder in der Pause)
+window.kaempferImKampf = () => zustand === 'spiel' && !pause && !intro;
 
 // ===== Spielschleife =====
 function fehlerMelden(wo, e) {   // Zeigt den Fehler in der roten Box (siehe index.html)

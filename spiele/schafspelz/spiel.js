@@ -10851,7 +10851,7 @@ canvas.addEventListener('pointerdown', e => {
     return;
   }
   if (e.pointerType === 'touch' || e.pointerType === 'pen') touchModus = true;
-  else if (e.pointerType === 'mouse') touchModus = false;
+  else if (e.pointerType === 'mouse' && !(window.Handy && Handy.aktiv)) touchModus = false;   // (📱 ?handy=1 am PC: Handy-Knöpfe bleiben)
   const p = punkt(e);
   if (imRechteck(p, KNOPF_3D) && ['spiel', 'treffen', 'ende'].includes(zustand)) { d3Umschalten(); return; }   // 🎮 3D an/aus
 
@@ -11592,7 +11592,13 @@ $mp('chat-eingabe').addEventListener('keydown', e => {
   if (e.key === 'Escape') chatSchliessen();
 });
 $mp('chat-eingabe').addEventListener('keyup', e => e.stopPropagation());
-$mp('chat-knopf').addEventListener('click', () => { tonStart(); chatOeffnen(); });
+$mp('chat-knopf').addEventListener('click', () => {
+  tonStart();
+  // 📱 Am Handy: Ist das Eingabefeld schon offen, schickt 💬 die Nachricht ab (oder macht es wieder zu)
+  const eingabe = $mp('chat-eingabe');
+  if (window.Handy && Handy.aktiv && eingabe.style.display === 'block') { if (eingabe.value.trim()) chatSenden(); else chatSchliessen(); return; }
+  chatOeffnen();
+});
 mpLobbyZeigen();
 
 // ===== Spielschleife =====

@@ -960,7 +960,14 @@ function spielerEingabe(a) {
     if (kn(9) && !padAlt[9]) pausieren();
     padAlt = { 3: kn(3), 9: kn(9) };
   }
-  Object.assign(e, { gas, lenk, sprung, boost, drift, nick, gier: drift && !a.boden && p ? 0 : lenk, roll });
+  // 📱 Handy: Joystick analog wie ein Gamepad-Stick (sanftes Lenken statt nur ganz links/rechts)
+  const hs = window.Handy && Handy.aktiv && Handy.stick && Handy.stick.aktiv ? Handy.stick : null;
+  if (hs) {
+    const weich = v => { const b = Math.abs(v); return b < 0.12 ? 0 : Math.sign(v) * Math.min(1, (b - 0.12) / 0.7); };
+    gas = -weich(hs.y); lenk = weich(hs.x); nick = gas;
+    if (drift && !a.boden) roll = lenk;   // Drift-Knopf in der Luft = rollen (wie beim Gamepad)
+  }
+  Object.assign(e, { gas, lenk, sprung, boost, drift, nick, gier: drift && !a.boden && (p || hs) ? 0 : lenk, roll });
 }
 
 // =====================================================================
@@ -1908,7 +1915,7 @@ function replayStarten() {
   replay.winkel = 0; replay.kamPos.set(replay.tor.pos.x, 12, replay.tor.pos.z - Math.sign(replay.tor.pos.z || 1) * 30);
   ball.mesh.visible = true;
   $('replayBanner').classList.remove('versteckt');
-  $('replayTipp').textContent = netz.gast ? '' : 'Leertaste = überspringen';
+  $('replayTipp').textContent = netz.gast ? '' : (window.Handy && Handy.aktiv ? '⤴ Springen = überspringen' : 'Leertaste = überspringen');
 }
 function replayStoppen() {
   if (!replay.aktiv && replay.frames.length === 0) return;
@@ -2172,12 +2179,12 @@ function freestyleStarten() {
   spiel.nochmal = freestyleStarten;
   W.boostFrei = true;
   $('tafelText').textContent = '🤸 FREESTYLE · Esc = Menü';
-  untermeldung('Endlos Boost! R = Ball zu dir · T = Ball aufs Dach · G = Ball hoch in die Luft', 6);
+  untermeldung(window.Handy && Handy.aktiv ? 'Endlos Boost! Knöpfe oben: ⚽ Ball zu dir · ⬆️ aufs Dach · 🎈 in die Luft' : 'Endlos Boost! R = Ball zu dir · T = Ball aufs Dach · G = Ball hoch in die Luft', 6);
   $('freestyleHilfe').classList.remove('versteckt'); freestyleListe();
 }
 function freestyleListe() {
   const ids = Object.keys(TRICKS), heute = ids.filter(k => trick.session[k]).length;
-  $('freestyleHilfe').innerHTML = `<b>✨ Tricks heute: ${heute}/${ids.length}</b><div class="fsGitter">${ids.map(k => `<span class="${trick.session[k] ? 'ok' : profil.tricks[k] ? 'alt' : ''}" title="${TRICKS[k][2]}">${trick.session[k] ? '✅' : '⬜'} ${TRICKS[k][0]}</span>`).join('')}</div><small><kbd>R</kbd> Ball zu dir · <kbd>T</kbd> aufs Dach · <kbd>G</kbd> in die Luft</small>`;
+  $('freestyleHilfe').innerHTML = `<b>✨ Tricks heute: ${heute}/${ids.length}</b><div class="fsGitter">${ids.map(k => `<span class="${trick.session[k] ? 'ok' : profil.tricks[k] ? 'alt' : ''}" title="${TRICKS[k][2]}">${trick.session[k] ? '✅' : '⬜'} ${TRICKS[k][0]}</span>`).join('')}</div><small>${window.Handy && Handy.aktiv ? '⚽ ⬆️ 🎈 Knöpfe oben: Ball zu dir · aufs Dach · in die Luft' : '<kbd>R</kbd> Ball zu dir · <kbd>T</kbd> aufs Dach · <kbd>G</kbd> in die Luft'}</small>`;
 }
 function freestyleUpdate(dt) {
   const tr = spiel.training;

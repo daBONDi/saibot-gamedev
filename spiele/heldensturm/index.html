@@ -233,7 +233,71 @@
     .erfolgToast b { display: block; font-size: 20px; font-style: italic; }
     .erfolgToast i { font-size: 12px; color: #cfd8ff; }
     @keyframes toastRein { from { transform: scale(.5); opacity: 0; } }
+
+    /* 📱 Handy (nur wenn handy.js ein Touch-Gerät erkennt: Klasse ist-handy) */
+    .nurHandy { display: none; }
+    .ist-handy .nurHandy { display: block; }
+    .ist-handy .nurPC { display: none; }
+    .ist-handy button:hover { transform: none; filter: none; }
+    .ist-handy .hwKachel:hover { transform: none; border-color: rgba(255,255,255,.1); }
+    .ist-handy .hwKachel.an { transform: scale(1.05); border-color: #ffb13b; }
+    .ist-handy #titel { padding-top: 6px; }
+    .ist-handy .logo { font-size: 52px; }
+    .ist-handy #titelHelden { height: 96px; margin-bottom: -8px; }
+    .ist-handy #titelHelden img { height: 96px !important; margin: 0 -14px; }
+    .ist-handy button.gross { font-size: 26px; padding: 10px 46px; }
+    .ist-handy #heldwahl { padding: 6px 6px 6px 56px; }
+    .ist-handy .hwKopf h2 { font-size: 26px; }
+    .ist-handy .hwInnen { flex-direction: row; align-items: flex-start; gap: 10px; margin-top: 6px; }
+    .ist-handy #hwListe { max-height: calc(100vh - 64px); }
+    .ist-handy .hwGitter { grid-template-columns: repeat(auto-fill, minmax(72px, 1fr)); gap: 6px; }
+    .ist-handy .hwKachel { height: 86px; }
+    .ist-handy .hwKachel img { width: 76px; }
+    .ist-handy #hwDetail { width: 250px; max-width: none; max-height: calc(100vh - 64px); overflow-y: auto; padding: 8px 10px; }
+    .ist-handy .hwBild { height: 110px; }
+    .ist-handy .hwBild img { height: 124px; }
+    .ist-handy #hwDetail h3 { font-size: 20px; margin: 4px 0 2px; }
+    .ist-handy #hwLos { position: sticky; bottom: 0; margin: 6px 0 0; width: 100%; padding: 10px; }
+    .ist-handy .hwTipp { display: none; }
+    .ist-handy #hud #oben { top: 52px; transform: translateX(-50%) scale(.7); transform-origin: top center; }
+    .ist-handy #links { left: 58px; top: 8px; bottom: auto; transform: scale(.7); transform-origin: top left; }
+    .ist-handy #killfeed { left: 10px; right: auto; top: 78px; align-items: flex-start; transform: scale(.7); transform-origin: top left; }
+    .ist-handy #rechts { right: 10px; top: 8px; bottom: auto; transform: scale(.6); transform-origin: top right; }
+    .ist-handy #ulti { bottom: 8px; transform: scale(.75); transform-origin: bottom center; }
   </style>
+  <!-- 📱 Handysteuerung (klassisches Skript VOR spiel.js, damit Pointer-Lock vorgetäuscht wird) -->
+  <script src="../../handy.js?v=1"></script>
+  <script>
+    (function () {
+      const K = {
+        lmb:   { text: '🔫', maus: 0, groesse: 'gross', name: 'Schuss' },
+        spring:{ text: '⤴', taste: ' ', name: 'Springen' },
+        rmb:   { text: '🎯', maus: 2, name: 'Rechts' },
+        shift: { text: '💨', taste: 'Shift', name: 'Shift' },
+        e:     { text: '✨', taste: 'e', name: 'E' },
+        q:     { text: '⚡', taste: 'q', name: 'ULTI' },
+        r:     { text: '🔄', taste: 'r', groesse: 'klein', name: 'Laden' },
+      };
+      Handy.start({
+        stick: 'wasd',
+        umschauen: 'maus',
+        empfindlichkeit: 1.5,
+        zeigerSperre: true,
+        // sichtbar: Standard = solange das Spiel "gesperrt" ist (nur im laufenden Match)
+        knoepfe: [K.lmb, K.spring, K.rmb, K.shift, K.e, K.q, K.r],
+        oben: [
+          { text: '⏸', aktion: () => document.exitPointerLock() },
+          { text: '🦸', tippen: 'h' },
+          { text: '📋', taste: 'Tab' },
+        ],
+      });
+      // spiel.js ruft das beim Heldenwechsel auf → Knöpfe zeigen die Fähigkeiten des Helden
+      window.heldensturmHandy = function (d) {
+        const setz = (k, sym, name) => { if (k._el) k._el.innerHTML = sym + '<small>' + name + '</small>'; };
+        setz(K.rmb, d.rmb.sym, 'Rechts'); setz(K.shift, d.shift.sym, 'Shift'); setz(K.e, d.e.sym, 'E'); setz(K.q, d.q.sym, 'ULTI');
+      };
+    })();
+  </script>
 </head>
 <body>
   <div id="hud" class="versteckt">
@@ -289,10 +353,14 @@
       <button id="online-knopf" class="blauK">🌐 ONLINE MIT FREUNDEN</button>
       <button id="spindKnopf" class="spindK">🎁 SPIND</button>
     </div>
-    <div class="steuerung">
+    <div class="steuerung nurPC">
       <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> laufen · <kbd>Maus</kbd> zielen · <kbd>Leertaste</kbd> springen<br>
       <kbd>Linke Maus</kbd> schießen · <kbd>Rechte Maus</kbd> Zweitfeuer · <kbd>Shift</kbd> und <kbd>E</kbd> Fähigkeiten · <kbd>Q</kbd> ULTI<br>
       <kbd>R</kbd> nachladen · <kbd>H</kbd> Held wechseln (im Spawn) · <kbd>Tab</kbd> Punkte-Tabelle · <kbd>Esc</kbd> Pause
+    </div>
+    <div class="steuerung nurHandy">
+      📱 Links wischen = laufen · Rechts wischen = zielen · 🔫 schießen · ⤴ springen<br>
+      Rechte Knöpfe = Fähigkeiten · ⚡ ULTI · ⏸ Pause · 🦸 Held wechseln · 📋 Punkte · ⛶ Vollbild
     </div>
   </div>
 
@@ -355,6 +423,6 @@
   <script type="importmap">
   { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/" } }
   </script>
-  <script type="module" src="spiel.js?v=17"></script>
+  <script type="module" src="spiel.js?v=18"></script>
 </body>
 </html>

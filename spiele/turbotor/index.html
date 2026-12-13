@@ -100,6 +100,39 @@
     .teil.stilTeil { background: rgba(150,60,255,.18); }
     .trainBtn.frei { background: linear-gradient(90deg, #9a5cff, #ff5fb0); }
     #onStatus, #lobInfo { min-height: 26px; color: #ffd98a; font-weight: bold; }
+
+    /* 📱 Handy: Menüs scrollbar + kleiner, HUD weg von den Daumen-Knöpfen */
+    .handyHilfe { display: none; }
+    html.ist-handy .overlay { justify-content: flex-start; overflow-y: auto; -webkit-overflow-scrolling: touch; touch-action: pan-y; padding: 14px 10px 30px; }
+    html.ist-handy .overlay > :first-child { margin-top: auto; } html.ist-handy .overlay > :last-child { margin-bottom: auto; }
+    html.ist-handy h1 { font-size: 44px; } html.ist-handy h2 { font-size: 30px; margin-bottom: 8px; }
+    html.ist-handy p { margin: 6px 0; } html.ist-handy .overlay p[style] { font-size: 16px !important; }
+    html.ist-handy .einst { font-size: 15px; line-height: 2; margin: 6px; }
+    html.ist-handy button { font-size: 19px; padding: 10px 24px; margin: 5px; }
+    html.ist-handy button:hover { transform: none; } html.ist-handy button:active { transform: scale(.94); }
+    html.ist-handy .klein button, html.ist-handy button.klein { font-size: 16px; padding: 9px 14px; }
+    html.ist-handy .steuerung { display: none; }
+    html.ist-handy .handyHilfe { display: block; margin-top: 8px; font-size: 14px; line-height: 1.6; color: #cfd8ff; background: rgba(255,255,255,.06); padding: 8px 14px; border-radius: 12px; }
+    html.ist-handy .kasten { min-width: 0; padding: 10px 14px; }
+    html.ist-handy .trainBtn { width: min(520px, 90vw); font-size: 18px !important; }
+    html.ist-handy #garage { width: min(470px, 62vw); padding: 10px; touch-action: pan-y; }
+    html.ist-handy #garageListe { grid-template-columns: 1fr; }
+    html.ist-handy #erfolgeListe, html.ist-handy #trickBuchListe { grid-template-columns: 1fr 1fr; max-height: none; }
+    html.ist-handy #turnierBaum { flex-wrap: wrap; justify-content: center; margin: 8px; }
+    html.ist-handy #tafel { top: 54px; font-size: 22px; } html.ist-handy #uhr { font-size: 20px; min-width: 80px; }
+    html.ist-handy #toreBlau, html.ist-handy #toreOrange { min-width: 46px; }
+    html.ist-handy #tafelText { top: 90px; font-size: 13px; } html.ist-handy #chaosAnzeige { top: 112px; font-size: 14px; }
+    html.ist-handy #boost { right: auto; bottom: auto; left: 56px; top: 4px; transform: scale(.55); transform-origin: top left; }
+    html.ist-handy #karte { right: auto; bottom: auto; left: 8px; top: 82px; width: 70px; height: 100px; opacity: .85; }
+    html.ist-handy #tempo { left: 50%; bottom: 6px; transform: translateX(-50%); font-size: 20px; }
+    html.ist-handy #kamera { display: none; }
+    html.ist-handy #trickBox { left: 86px; top: 40%; } html.ist-handy .trick { font-size: 17px; }
+    html.ist-handy #comboAnz { left: 86px; font-size: 24px; }
+    html.ist-handy #meldung { font-size: 44px; } html.ist-handy #untermeldung { font-size: 18px; top: 32%; }
+    html.ist-handy #replayBanner { font-size: 30px; }
+    html.ist-handy #freestyleHilfe { top: 54px; font-size: 11px; padding: 5px 8px; max-width: 40vw; }
+    html.ist-handy #ticker { top: 54px; } html.ist-handy .tick { font-size: 12px; }
+    html.ist-handy #toasts { top: 56px; } html.ist-handy .toast { font-size: 15px; }
   </style>
 </head>
 <body>
@@ -142,6 +175,8 @@
       ✨ Tricks (Salto, Fassrolle, Luftschuss …) geben Stilpunkte – mehrere schnell hintereinander = COMBO!<br>
       <kbd>C</kbd> Ball-Kamera an/aus · <kbd>M</kbd> Musik an/aus · <kbd>Esc</kbd> Pause · 🎮 Gamepad geht auch (RT Gas, A Springen, B Boost)
     </div>
+    <div class="handyHilfe">📱 Linker Daumen: Joystick = lenken + Gas (nach unten = rückwärts), in der Luft = drehen<br>
+      ⤴ Springen (2× = Salto in Joystick-Richtung) · 🔥 Boost (damit fliegst du!) · 💨 Drift (in der Luft: rollen) · 🎥 Ball-Kamera · ⛶ Vollbild</div>
     <p id="statistik"></p>
   </div>
 
@@ -229,6 +264,33 @@
   <script type="importmap">
   { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/" } }
   </script>
-  <script type="module" src="spiel.js?v=10"></script>
+  <script type="module" src="spiel.js?v=11"></script>
+  <script src="../../handy.js?v=1"></script>
+  <script>
+    // 📱 Handysteuerung – nur im Spiel sichtbar (nicht in Menüs, Pause oder am Spielende)
+    (function () {
+      const offen = id => { const e = document.getElementById(id); return e && !e.classList.contains('versteckt'); };
+      const imSpiel = () => offen('hud') && !offen('pause') && !offen('ende');
+      Handy.start({
+        stick: 'wasd',
+        umschauen: false,
+        zeigerSperre: false,
+        sichtbar: imSpiel,
+        knoepfe: [
+          { text: '⤴', name: 'Springen', taste: 'Space', groesse: 'gross' },
+          { text: '🔥', name: 'Boost', taste: 'Shift', groesse: 'gross' },
+          { text: '💨', name: 'Drift', taste: 'x' },
+          { text: '🎥', name: 'Ball-Kam', tippen: 'c' },
+        ],
+        oben: [
+          { text: '⏸', tippen: 'Escape' },
+          { text: '🎵', tippen: 'm' },
+          { text: '⚽', name: 'zu dir', tippen: 'r', wenn: () => offen('freestyleHilfe') },
+          { text: '⬆️', name: 'Dach', tippen: 't', wenn: () => offen('freestyleHilfe') },
+          { text: '🎈', name: 'Luft', tippen: 'g', wenn: () => offen('freestyleHilfe') },
+        ],
+      });
+    })();
+  </script>
 </body>
 </html>

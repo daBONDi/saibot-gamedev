@@ -6,6 +6,7 @@
 // ===== Die Liste: oben das Neueste =====
 // "video" = Name von einem Video unten in VIDEOS
 const NEUIGKEITEN = [
+  { v: 80, emoji: '📱', titel: 'Handysteuerung', text: 'Am Handy läufst du mit dem Joystick links, tippst auf die runden Knöpfe und wischst in 3D zum Umschauen. Mini-Spiele, Treffen und Shop gehen mit dem Finger. Neu: Knopf 📒 fürs Mordschaf-Notizbuch und 🎭 zum Verwandeln im Wolf-Verstecken. Im Chat schickt 💬 deine Nachricht ab. Tipp: Handy quer halten!' },
   { v: 79, emoji: '🔍', titel: 'Neue Rolle: Snitch', text: 'Schaf-Rolle (Idee von Tobias): Mach ALLE Aufgaben – dann sieht JEDER, wer die Wölfe sind! Aber bei der letzten Aufgabe wissen die Wölfe, wer du bist …', video: 'snitch', trailer: 'snitchTrailer' },
   { v: 78, emoji: '🌊', titel: 'Die Tiefsee-Station ist jetzt riesig!', text: 'Die Station hat jetzt 9 Räume mit Glasröhren als Wände und 12 Blasen-Schächte. Neue Orte: 🔬 Forschungslabor (Proben merken) und 🌿 Seegrasfarm (Krebse verscheuchen). Überall schweben leuchtende Quallen, und es liegen alte Taucherhelme, Anker und Schatzkisten herum. Damit sind ALLE 7 Karten groß! 🎉' },
   { v: 78, emoji: '🏰', titel: 'Schafsburg: weniger offen', text: 'In der Burg stehen jetzt mehr kleine Mauern, man kann sich also besser verstecken. Im Burggarten gibt es einen Seerosenteich. Überall stehen Ritterrüstungen mit Schild, Kerzenleuchter mit flackernden Kerzen und wehende Banner mit Schaf-Wappen.' },

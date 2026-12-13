@@ -98,6 +98,10 @@
     html:fullscreen body { padding: 0; justify-content: center; }
     html:fullscreen .leiste { display: none; }
     html:fullscreen #buehne { width: min(100vw, calc(100vh * 1.6)); border-radius: 0; }
+    /* 📱 Handy: Beim Spielen nur noch das Bild, so groß wie geht */
+    html.handy-spielt body { padding: 0; justify-content: center; }
+    html.handy-spielt .leiste { display: none; }
+    html.handy-spielt #buehne { width: min(100vw, calc(100vh * 1.6)); width: min(100vw, calc(100dvh * 1.6)); border-radius: 0; }
   </style>
 </head>
 <body>
@@ -130,8 +134,65 @@
     });
   </script>
   <!-- ?v=... ändern, damit der Browser sicher die neue Version lädt -->
-  <script type="module" src="spiel.js?v=67"></script>
+  <script type="module" src="spiel.js?v=68"></script>
   <!-- ⭐ Bewertungs-Knopf (schickt Bewertungen in den Supabase-Briefkasten) -->
   <script src="../../feedback.js?v=1" data-spiel="arag" data-ort=".leiste"></script>
+  <!-- 📱 Handysteuerung: Joystick links, rechts wischen = umschauen, Knöpfe rechts -->
+  <script src="../../handy.js?v=1"></script>
+  <script>
+    (function () {
+      const A = () => window.aragHandy || {};   // (spiel.js ist ein Modul und lädt etwas später)
+      const ja = name => () => !!(A()[name] && A()[name]());
+      const nein = name => () => !(A()[name] && A()[name]());
+      const normal = () => !ja('troll')();
+      // Geheimcode eintippen (z. B. für ... psst 😈): jeder Buchstabe wird wie eine Taste gedrückt
+      function codeEingeben() {
+        const t = prompt('⌨️ Code eintippen:');
+        if (!t) return;
+        [...t].forEach((c, i) => setTimeout(() => Handy.tippen(c), i * 120));
+      }
+      Handy.start({
+        stick: 'wasd',
+        stickSprint: 'Shift',          // Joystick ganz nach vorne = rennen
+        umschauen: 'zeiger',           // Das Spiel hört auf pointermove
+        mausArt: 'zeiger',             // ... und pointerdown/pointerup
+        empfindlichkeit: 1.8,
+        zeigerSperre: true,
+        // Nur im echten Spiel – Titelbild, Werkstatt, Test, Pause & Ende bleiben normal antippbar
+        sichtbar: () => {
+          const s = !!(Handy.gesperrt && A().spielt && A().spielt());
+          document.documentElement.classList.toggle('handy-spielt', s);
+          return s;
+        },
+        // Tippen auf die Wischfläche, wenn du kaputt bist = anderer Kamera zuschauen
+        tippen: { aktion: () => { if (ja('tot')()) { Handy.maus('down', 0); setTimeout(() => Handy.maus('up', 0), 60); } } },
+        knoepfe: [
+          { text: '⤴', name: 'Springen', taste: ' ', groesse: 'gross' },
+          { text: '🧲', name: 'Greifen', groesse: 'gross', wenn: () => normal() && nein('tot')(),
+            aktion: () => { if (ja('haelt')()) Handy.maus('up', 0); else { Handy.maus('down', 0); } } },
+          { text: '🚀', name: 'Werfen', wenn: () => normal() && ja('haelt')(), aktion: () => Handy.maus('down', 2) },
+          { text: '✋', name: 'Benutzen', taste: 'e', wenn: () => ja('e')() || ja('kriecher')() },
+          { text: '🔦', name: 'Licht', tippen: 'f', wenn: () => normal() && nein('tot')() },
+          { text: '🦆', name: 'Ducken', taste: 'c', umschalten: true, wenn: () => normal() || ja('kriecher')() },
+          { text: '🎙️', name: 'Sprechen', taste: 'v', wenn: ja('voice') },
+          { text: '➕', name: 'weiter', groesse: 'klein', wenn: ja('haelt'), aktion: () => A().abstand(0.4) },
+          { text: '➖', name: 'näher', groesse: 'klein', wenn: ja('haelt'), aktion: () => A().abstand(-0.4) },
+          // 😈 Monster-Modus
+          { text: '🔄', name: 'Monster', tippen: 'q', wenn: ja('troll') },
+          { text: '💡', name: 'Flackern', tippen: '1', wenn: ja('troll') },
+          { text: '👻', name: 'Weg', tippen: '2', wenn: ja('troll') },
+          { text: '🔊', name: 'Geräusch', tippen: '3', wenn: ja('troll') },
+          // Kaputt (allein): aufgeben
+          { text: '🏳️', name: 'Aufgeben', wenn: () => ja('tot')() && nein('mp')(), aktion: () => { Handy.maus('down', 2); setTimeout(() => Handy.maus('up', 2), 60); } },
+        ],
+        oben: [
+          { text: '⏸', aktion: () => document.exitPointerLock() },
+          { text: '🔊', tippen: 'm' },
+          { text: '🎧', tippen: 'n', wenn: ja('voiceAn') },
+          { text: '⌨️', aktion: codeEingeben },
+        ],
+      });
+    })();
+  </script>
 </body>
 </html>

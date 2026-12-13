@@ -67,6 +67,13 @@
   .unten .box { max-width: 44rem; padding: 0.8rem 1.2rem; background: #2a2f55ee; }
   .wahl.gr button { font-size: 1.1rem; padding: 0.45rem 1rem; }
   .zeitchen { color: #ffd166; margin-left: 0.5rem; }
+  .nurHandy { display: none; }
+  .ist-handy .nurHandy { display: block; }
+  .ist-handy .nurPC { display: none; }
+  .ist-handy #welt { touch-action: none; }
+  .ist-handy #malpanel { width: min(300px, 46vw); padding: 0.5rem 0.6rem; }
+  .ist-handy #farbkreis { width: 130px; height: 130px; }
+  .ist-handy #hell { height: 90px; }
   a.zurueck { position: fixed; top: 0.6rem; left: 0.6rem; color: #c9c3ff; font-size: 0.9rem; z-index: 11; }
 </style>
 </head>
@@ -142,7 +149,8 @@
 <div id="malpanel" class="hidden">
   <div>
     <h1 style="font-size:1.8rem">🎨 Malmodus</h1>
-    <p class="klein">🖱️ <b>Linke Maustaste auf dir = malen</b> · <b>rechte Maustaste gedrückt halten + ziehen = Kamera drehen</b> (auch beim Malen!) · WASD = drehen · Mausrad = näher/weiter · kurzer Rechtsklick = 💧 Farbe aufsaugen (auch vom Zimmer!)</p>
+    <p class="klein nurHandy">👆 <b>Finger auf dir = malen</b> · <b>Finger daneben ziehen = Kamera drehen</b> · <b>2 Finger = drehen + näher/weiter</b></p>
+    <p class="klein nurPC">🖱️ <b>Linke Maustaste auf dir = malen</b> · <b>rechte Maustaste gedrückt halten + ziehen = Kamera drehen</b> (auch beim Malen!) · WASD = drehen · Mausrad = näher/weiter · kurzer Rechtsklick = 💧 Farbe aufsaugen (auch vom Zimmer!)</p>
     <div class="werkzeuge" id="werkzeuge">
       <button data-w="pinsel" class="an">🖌️ Pinsel</button><button data-w="eimer">🪣 Eimer</button><button data-w="pipette">💧 Pipette</button>
     </div>
@@ -1309,6 +1317,37 @@ addEventListener('mouseup', e => {
   }
   malZug = null;
 });
+// 📱 Handy: Im Malmodus malt der Finger direkt (wie die linke Maustaste). Zwei Finger = drehen + zoomen
+const malFinger = new Map();
+let zweiFinger = null;
+function zweiFingerInfo() { const [a, b] = [...malFinger.values()]; return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, d: Math.hypot(a.x - b.x, a.y - b.y) || 1 }; }
+welt.addEventListener('pointerdown', e => {
+  if (e.pointerType !== 'touch' || !(window.Handy && Handy.aktiv)) return;
+  e.preventDefault();   // keine doppelten "Maus"-Klicks vom Browser
+  if (!malModus) return;
+  try { welt.setPointerCapture(e.pointerId); } catch (_) { /* egal */ }
+  malFinger.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (malFinger.size === 1) { mausXY = [e.clientX, e.clientY]; malKlick({ button: 0, clientX: e.clientX, clientY: e.clientY }); }
+  else if (malFinger.size === 2) { malZug = null; zweiFinger = zweiFingerInfo(); }
+});
+welt.addEventListener('pointermove', e => {
+  if (e.pointerType !== 'touch' || !malModus || !malFinger.has(e.pointerId)) return;
+  malFinger.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (malFinger.size >= 2 && zweiFinger) {
+    const n = zweiFingerInfo();
+    malYaw -= (n.x - zweiFinger.x) * 0.01; malPitch = Math.max(-1.35, Math.min(1.35, malPitch + (n.y - zweiFinger.y) * 0.01));
+    malZoom = Math.max(0.45, Math.min(2.5, malZoom * zweiFinger.d / n.d));
+    zweiFinger = n;
+  } else if (malFinger.size === 1) dispatchEvent(new MouseEvent('mousemove', { clientX: e.clientX, clientY: e.clientY }));
+});
+function malFingerLos(e) {
+  if (!malFinger.has(e.pointerId)) return;
+  malFinger.delete(e.pointerId);
+  if (malFinger.size < 2) zweiFinger = null;
+  if (!malFinger.size) malZug = null;
+}
+welt.addEventListener('pointerup', malFingerLos);
+welt.addEventListener('pointercancel', malFingerLos);
 welt.addEventListener('wheel', e => { if (malModus) { e.preventDefault(); malZoom = Math.max(0.45, Math.min(2.5, malZoom * (e.deltaY > 0 ? 1.12 : 0.89))); } }, { passive: false });
 function malKamera() {   // Die Kamera schaut dich von vorne an (drehbar)
   ich.fig.g.updateMatrixWorld(true);   // Erst die Figur an ihren Platz rechnen, dann messen
@@ -1481,9 +1520,9 @@ function hudMalen() {
     ctx.fillStyle = '#1b1f3acc'; ctx.beginPath(); ctx.roundRect(12, ch - 120, 260, 108, 14); ctx.fill();
     ctx.fillStyle = hex(pipette); ctx.beginPath(); ctx.arc(52, ch - 66, 28, 0, 7); ctx.fill(); ctx.strokeStyle = '#fff'; ctx.lineWidth = 3; ctx.stroke();
     ctx.textAlign = 'left'; ctx.font = 'bold 14px system-ui'; ctx.fillStyle = '#fff';
-    ctx.fillText('🎨 Pipette (Rechtsklick)', 92, ch - 92); ctx.fillText(`Pose: ${POSEN[ich.pose]} (Q/E)`, 92, ch - 68);
+    ctx.fillText(window.Handy && Handy.aktiv ? '💧 Pipette (Knopf)' : '🎨 Pipette (Rechtsklick)', 92, ch - 92); ctx.fillText(`Pose: ${POSEN[ich.pose]}${window.Handy && Handy.aktiv ? '' : ' (Q/E)'}`, 92, ch - 68);
     ctx.fillText(ich.fig.augen.visible ? '👀 Augen offen!' : '😌 Augen zu – gut so!', 92, ch - 44);
-    ctx.font = '12px system-ui'; ctx.fillStyle = '#c9c3ff'; ctx.fillText(ich.haft ? `🦎 ${ich.haft === 'decke' ? 'An der Decke' : 'An der Wand'} · Leertaste = los` : 'Tab = anmalen · G = alles · Leertaste = klettern', 92, ch - 22);
+    ctx.font = '12px system-ui'; ctx.fillStyle = '#c9c3ff'; ctx.fillText(ich.haft ? `🦎 ${ich.haft === 'decke' ? 'An der Decke' : 'An der Wand'} · ${window.Handy && Handy.aktiv ? '🦎-Knopf' : 'Leertaste'} = los` : (window.Handy && Handy.aktiv ? '🎨 = anmalen · 🖌️ = alles · 🦎 = klettern' : 'Tab = anmalen · G = alles · Leertaste = klettern'), 92, ch - 22);
   }
   // Fadenkreuz
   if (!blind) {
@@ -1497,7 +1536,7 @@ function hudMalen() {
   meldungen.forEach((m, i) => { ctx.globalAlpha = Math.min(1, m.t); rand(m.text, cw / 2, 100 + i * 28, 18); });
   ctx.globalAlpha = 1;
   if (malModus && mausXY && werkzeug === 'pinsel') { ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(mausXY[0], mausXY[1], 3 + pinselGr() * 1.4, 0, 7); ctx.stroke(); ctx.strokeStyle = hex(pipette); ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(mausXY[0], mausXY[1], 1 + pinselGr() * 1.4, 0, 7); ctx.stroke(); }
-  if (document.pointerLockElement !== welt && $('malpanel').classList.contains('hidden')) rand('🖱️ Klick ins Bild zum Steuern', cw / 2, ch - 30, 18, '#ffd166');
+  if (!(window.Handy && Handy.aktiv) && document.pointerLockElement !== welt && $('malpanel').classList.contains('hidden')) rand('🖱️ Klick ins Bild zum Steuern', cw / 2, ch - 30, 18, '#ffd166');
 }
 
 // ===================== ONLINE MIT FREUNDEN (PeerJS) =====================
@@ -1786,6 +1825,48 @@ function schleife(t) {
 }
 requestAnimationFrame(schleife);
 globalThis.__fv = c => eval(c);   // nur zum Testen
+// 📱 Für die Handysteuerung (handy.js): Was ist gerade los?
+window.farbversteck = {
+  get imSpiel() { return !!ich && ['verstecken', 'suchen'].includes(phase); },
+  get malModus() { return malModus; },
+  get rolle() { return ich ? ich.rolle : null; },
+  get gefunden() { return !!(ich && ich.gefunden); },
+  get haft() { return ich ? ich.haft : null; },
+};
+</script>
+<!-- 📱 Handysteuerung -->
+<script src="../../handy.js?v=1"></script>
+<script>
+(function () {
+  const fv = () => window.farbversteck || {};
+  const verstecker = () => fv().rolle === 'verstecker' && !fv().gefunden;
+  Handy.start({
+    stick: 'wasd',
+    stickSprint: 'Shift',              // Stick ganz nach vorne = rennen
+    umschauen: 'maus',
+    empfindlichkeit: 1.6,
+    sichtbar: () => {
+      const an = fv().imSpiel && !fv().malModus;
+      // Im Spiel gleich "Maus fangen" (auf dem Handy nur vorgetäuscht), damit Umschauen sofort geht
+      if (an && !Handy.gesperrt) { const w = document.getElementById('welt'); if (w) w.requestPointerLock(); }
+      return an;
+    },
+    // Kurz auf den Bildschirm tippen = antippen (nur als Sucher)
+    tippen: { aktion: () => { if (fv().rolle === 'sucher') { Handy.maus('down', 0); setTimeout(() => Handy.maus('up', 0), 60); } } },
+    knoepfe: [
+      { text: '👆', name: 'Antippen', maus: 0, groesse: 'gross', wenn: () => fv().rolle === 'sucher' },
+      { text: '🎨', name: 'Malen', tippen: 'Tab', groesse: 'gross', wenn: verstecker },
+      { text: '💧', name: 'Pipette', maus: 2, wenn: verstecker },
+      { text: '🦎', name: 'Klettern', tippen: ' ', wenn: verstecker },
+      { text: '🖌️', name: 'Alles', tippen: 'g', wenn: () => verstecker() && !fv().haft },
+      { text: '🏃', name: 'Rennen', taste: 'Shift', wenn: () => !fv().haft },
+    ],
+    oben: [
+      { text: '◀🧍', name: 'Pose', tippen: 'q', wenn: () => verstecker() && !fv().haft },
+      { text: '🧍▶', name: 'Pose', tippen: 'e', wenn: () => verstecker() && !fv().haft },
+    ],
+  });
+})();
 </script>
 </body>
 </html>
