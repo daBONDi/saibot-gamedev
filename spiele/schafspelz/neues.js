@@ -6,7 +6,7 @@
 // ===== Die Liste: oben das Neueste =====
 // "video" = Name von einem Video unten in VIDEOS
 const NEUIGKEITEN = [
-  { v: 81, emoji: '🧶', titel: 'Neue Rolle: Totenträger', text: 'Wolf-Rolle (Idee von Tobias): Drück Q bei der Wolle – du TRÄGST sie vom Tatort weg! Wirf sie in eine Grube 🕳️, dann ist sie für immer weg. Aber wer dich mit der Wolle sieht, verpetzt dich beim Treffen!', video: 'traeger', trailer: 'traegerTrailer' },
+  { v: 81, emoji: '🧶', titel: 'Neue Rolle: Totenträger', text: 'Wolf-Rolle (Idee von Tobias): Drück Q bei der Wolle – du TRÄGST sie vom Tatort weg! Versteck sie in einer einsamen Ecke! Aber wer dich mit der Wolle sieht, verpetzt dich beim Treffen!', video: 'traeger', trailer: 'traegerTrailer' },
   { v: 80, emoji: '📱', titel: 'Handysteuerung', text: 'Am Handy läufst du mit dem Joystick links, tippst auf die runden Knöpfe und wischst in 3D zum Umschauen. Mini-Spiele, Treffen und Shop gehen mit dem Finger. Neu: Knopf 📒 fürs Mordschaf-Notizbuch und 🎭 zum Verwandeln im Wolf-Verstecken. Im Chat schickt 💬 deine Nachricht ab. Tipp: Handy quer halten!' },
   { v: 79, emoji: '🔍', titel: 'Neue Rolle: Snitch', text: 'Schaf-Rolle (Idee von Tobias): Mach ALLE Aufgaben – dann sieht JEDER, wer die Wölfe sind! Aber bei der letzten Aufgabe wissen die Wölfe, wer du bist …', video: 'snitch', trailer: 'snitchTrailer' },
   { v: 78, emoji: '🌊', titel: 'Die Tiefsee-Station ist jetzt riesig!', text: 'Die Station hat jetzt 9 Räume mit Glasröhren als Wände und 12 Blasen-Schächte. Neue Orte: 🔬 Forschungslabor (Proben merken) und 🌿 Seegrasfarm (Krebse verscheuchen). Überall schweben leuchtende Quallen, und es liegen alte Taucherhelme, Anker und Schatzkisten herum. Damit sind ALLE 7 Karten groß! 🎉' },
@@ -2055,12 +2055,12 @@ VIDEOS.traeger = {
         if (s < 1.2) vWolleHaufen(500, 300, VFARBEN.lotte, 1.4);
         vSchaf(s < 1.2 ? vMisch(330, 420, vPhase(s, 0, 1)) : x, 290, VFARBEN.bolle, 1.6, 1, s < 1 || s > 1.6);
         if (s >= 1.2) vWolleRuecken(x, 290, VFARBEN.lotte, 1.3, s > 1.6); } },
-    { dauer: 5.5, text: 'Wirf sie in eine Grube 🕳️ (Q) – PLUMPS! Die ist für immer weg. Keiner kann sie mehr melden! 😈',
+    { dauer: 5.5, text: 'Q nochmal = ablegen. Versteck sie in einer einsamen Ecke, wo so schnell keiner hinkommt! 😈',
       toene: [[2.4, () => sound.plopp()]],
-      malen(s) { vWiese(); vGrube(560, 320);
-        vSchaf(vMisch(240, 470, vPhase(s, 0, 2)), 290, VFARBEN.bolle, 1.6, 1, s < 2);
-        if (s < 2.4) vWolleRuecken(vMisch(240, 470, vPhase(s, 0, 2)) + (s > 2 ? (s - 2) * 200 : 0), 290 + (s > 2 ? (s - 2) * 60 : 0), VFARBEN.lotte, 1.3, s < 2);
-        if (s > 2.6) text('😈', 470, 190, 36, '#fff', 'center', false); } },
+      malen(s) { vWiese(); const x = vMisch(240, 640, vPhase(s, 0, 2));
+        if (s < 2.4) vWolleRuecken(x, 290, VFARBEN.lotte, 1.3, s < 2); else vWolleHaufen(700, 310, VFARBEN.lotte, 1.3);
+        vSchaf(s < 2.4 ? x : vMisch(640, 400, vPhase(s, 2.6, 4.5)), 290, VFARBEN.bolle, 1.6, s < 2.4 ? 1 : -1, s < 2 || (s > 2.6 && s < 4.5));
+        if (s > 2.6) text('😈', vMisch(640, 400, vPhase(s, 2.6, 4.5)), 190, 36, '#fff', 'center', false); } },
     { dauer: 5.5, text: 'Aber VORSICHT: Wer dich mit der Wolle sieht, verpetzt dich beim Herden-Treffen! 😱',
       malen(s) { vWiese(); vSchaf(vMisch(200, 420, vPhase(s, 0, 3)), 300, VFARBEN.bolle, 1.5, 1, s < 3); vWolleRuecken(vMisch(200, 420, vPhase(s, 0, 3)), 300, VFARBEN.lotte, 1.2, s < 3);
         vSchaf(640, 280, VFARBEN.wolke, 1.4, -1);
@@ -2088,10 +2088,10 @@ VIDEOS.traegerTrailer = {
       const x = 160 + s * 140;
       trSchaf(x, 470, '#20202a', 2.0, 1, true); vWolleHaufen(x - 6, 395 + Math.sin(zeit * 12) * 3, '#ffe066', 1.7);
     } },
-    { dauer: 2.4, harterSchnitt: true, untertitel: 'Spurlos.', malen(s) {
+    { dauer: 2.4, harterSchnitt: true, untertitel: 'Weit weg vom Tatort.', malen(s) {
       nachtWiese(0.5);
-      ctx.fillStyle = '#6b4f3a'; ellipse(W / 2, 470, 150, 50); ctx.fill(); ctx.fillStyle = '#0a0503'; ellipse(W / 2, 472, 120, 36); ctx.fill();
-      if (s < 0.5) vWolleHaufen(W / 2, 360 + s * 220, '#ffe066', 1.8);
+      vWolleHaufen(W / 2 + 160, 480, '#ffe066', 1.8);
+      trSchaf(W / 2 - 60 - s * 120, 470, '#20202a', 2.0, -1, true);
     } },
     { dauer: 3.2, untertitel: 'Es sei denn ... jemand hat zugesehen.', malen(s) {
       trRaum('#101828', '#05070d');

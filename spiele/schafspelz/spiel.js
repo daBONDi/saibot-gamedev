@@ -84,7 +84,7 @@ const ROLLEN = {
   schlange:    { name: 'Schlangenwolf',     emoji: '🐍', text: 'Du spuckst SÄURE! Die Wolle deiner Opfer löst sich in 3 Stufen auf – zum Schluss bleibt nur ein Knochen 🦴, dann gar nichts mehr. Keine Spuren!' },
   turbo:       { name: 'Turbo-Wolf',        emoji: '⚡', text: 'Du kannst viel öfter fressen als andere Wölfe!' },
   luegner:     { name: 'Lügenbaron',        emoji: '🤥', text: 'Beim Herden-Treffen darfst du LÜGEN: Schwärze ein Schaf an – viele glauben dir!' },
-  traeger:     { name: 'Totenträger',       emoji: '🧶', knopf: 'Tragen', text: 'Drück Q bei der Wolle von einem gefressenen Tier: Du TRÄGST sie weg! Q nochmal = ablegen. Wirf sie in eine Grube 🕳️ – dann ist sie für immer weg! Aber wer dich mit der Wolle sieht, weiß Bescheid ...' },
+  traeger:     { name: 'Totenträger',       emoji: '🧶', knopf: 'Tragen', text: 'Drück Q bei der Wolle von einem gefressenen Tier: Du TRÄGST sie weg! Q nochmal = ablegen. Versteck sie dort, wo keiner hinkommt! Aber wer dich mit der Wolle sieht, weiß Bescheid ...' },
   doppelwolf:  { name: 'Doppelwolf',        emoji: '👥', knopf: 'Kopie', pause: 40, text: 'Drück Q: Eine KOPIE von dir (oder einem anderen Wolf) läuft zu den Schafen und tut so, als ob sie arbeitet. Alle denken, du warst bei ihnen – ALIBI! Aber wer dich zweimal sieht ...' },
   schlachter:  { name: 'Schlachter',        emoji: '🔪', text: 'Beim Herden-Treffen darfst du RATEN: Klick ein Schaf an und rate seine Rolle. Richtig? HAPS – gefressen! Falsch? Dann frisst du DICH selbst! 1-mal pro Treffen – und für jedes gefressene Schaf 1-mal mehr!' },
   hammer:      { name: 'Hammerschwinger',   emoji: '🔨', text: 'Mach 1 Aufgabe – dann bekommst du den HAMMER! Beim Herden-Treffen haust du einmal auf ein Schaf: Ist es ein Wolf, fliegt der WOLF raus! Ist es ein Schaf oder die Ziege, fliegst DU raus! Nur 1-mal pro Spiel.' },
@@ -2044,7 +2044,6 @@ function naechsteGrube(p, max) {
 
 // ===== 🧶 Totenträger (Idee von Tobias): Wolle wegtragen und verstecken =====
 const TRAEGER_TEMPO = 0.75;      // So schnell läuft man mit der Wolle auf dem Rücken
-const TRAEGER_GRUBE = 80;        // So nah muss man an der Grube sein, um die Wolle reinzuwerfen
 function traegerWolle(s, max) { return wolle.find(w => dist(s, w) < max && w.opfer && !w.opfer.lebt && w.aufloesen == null); }
 function traegerAufheben(s, w) {
   if (!w || s.traegt || !s.lebt || !wolle.includes(w)) return;
@@ -2056,15 +2055,7 @@ function traegerAufheben(s, w) {
 }
 function traegerAblegen(s) {
   const w = s.traegt; if (!w) return;
-  s.traegt = null;
-  const g = naechsteGrube(s, TRAEGER_GRUBE);
-  if (g !== null) {   // 🕳️ Weg damit – für immer!
-    const G = KARTE.gruben[g];
-    funken(G.x, G.y, 18, ['#ffffff', w.opfer.farbe || '#ffffff'], 90, 5, 0.7, 60);
-    if (s === spieler || dist(s, spieler) < sicht + 20) sound.plopp();
-    if (s === spieler) zeigeNachricht('🕳️ Plumps! Die Wolle ist in der Grube verschwunden. Die findet keiner mehr! 😈', 3);
-    return;
-  }
+  s.traegt = null;   // (In die Grube werfen geht NICHT – das war zu stark, sagt Tobias)
   w.x = begrenzt(s.x + (s.richtung || 1) * 22, 50, WELT_B - 50); w.y = begrenzt(s.y + 10, 60, WELT_H - 50);
   w.ort = naechsterOrt(w); w.seit = zeit; w.plumps = false;
   wolle.push(w);
@@ -2081,7 +2072,7 @@ function traegerUpdate(dt) {
     if (!w.lebt) { traegerAblegen(w); continue; }
     if (!w.istSpieler && !w.mensch) {   // 🤖 Computer-Totenträger: zur Grube (oder weit weg) tragen
       const z = w.traegerZiel;
-      if (!z || dist(w, z) < (z.grube ? 45 : 60) || zeit - w.traegt.getragenSeit > 14) { traegerAblegen(w); w.traegerZiel = null; w.ziel = null; w.warte = 1; }
+      if (!z || dist(w, z) < 60 || zeit - w.traegt.getragenSeit > 14) { traegerAblegen(w); w.traegerZiel = null; w.ziel = null; w.warte = 1; }
       else if (!w.ziel || w.ziel.traeger !== true) { w.ziel = { x: z.x, y: z.y, ort: null, traeger: true }; w.warte = 0; w.amOrt = null; }
     }
     if (!pruefen || w.inGrube != null) continue;
@@ -2100,12 +2091,9 @@ function traegerBotStart(w, opfer) {
   const h = wolle.find(x => x.opfer === opfer);
   if (!h) return false;
   traegerAufheben(w, h);
-  const g = naechsteGrube(w, 700);
-  if (g !== null) { const G = KARTE.gruben[g]; w.traegerZiel = { x: G.x, y: G.y, grube: true }; }
-  else {   // Keine Grube in der Nähe? Dann in eine einsame Ecke weit weg
-    const o = [...ORTE].sort((a, b) => dist(b, opfer) - dist(a, opfer))[Math.floor(Math.random() * 2)] || ORTE[0];
-    w.traegerZiel = { x: o.x + (Math.random() - 0.5) * 160, y: o.y + 90 + Math.random() * 60, grube: false };
-  }
+  // In eine einsame Ecke weit weg tragen
+  const o = [...ORTE].sort((a, b) => dist(b, opfer) - dist(a, opfer))[Math.floor(Math.random() * 2)] || ORTE[0];
+  w.traegerZiel = { x: o.x + (Math.random() - 0.5) * 160, y: o.y + 90 + Math.random() * 60 };
   w.ziel = null; w.pirsch = null; w.jagt = null;
   return true;
 }
@@ -2267,7 +2255,7 @@ function alleAktionen() {
     const opfer = schafe.find(s => s.lebt && !s.istSpieler && !s.istWolf && s.inGrube == null && dist(s, spieler) < FRESS_WEITE && sichtOk(spieler, s) && snsDarfFressen(spieler, s));
     if (opfer) aktionDazu(L, 'fressen', { text: 'Fressen!', tun: () => fressen(opfer, spieler) });
   }
-  if (darfInGrube(spieler) && !spieler.traegt) {   // 🕳️ Wölfe und der Mäh-negeur 🪛 (🧶 Mit Wolle: Q wirft sie rein)
+  if (darfInGrube(spieler) && !spieler.traegt) {   // 🕳️ Wölfe und der Mäh-negeur 🪛 (🧶 Mit Wolle passt du nicht rein)
     const g = naechsteGrube(spieler, 50), warte = maehneurWarte(spieler);
     if (g !== null && warte > 0) aktionDazu(L, 'grube', { text: `Grube in ${Math.ceil(warte)}`, tun: () => sound.fehler() });
     else if (g !== null) aktionDazu(L, 'grube', { text: 'In die Grube', tun: () => springeInGrube(spieler, g) });
@@ -4036,8 +4024,7 @@ function rollenAktion() {
       tun() { fotoMachen(spieler); } };
     case 'traeger': {   // 🧶
       if (spieler.traegt) {
-        const g = naechsteGrube(spieler, TRAEGER_GRUBE);
-        return { text: g !== null ? 'In die Grube! 🕳️' : 'Ablegen', moeglich: true, keinePause: true, tun() { traegerAblegen(spieler); } };
+        return { text: 'Ablegen', moeglich: true, keinePause: true, tun() { traegerAblegen(spieler); } };
       }
       const w = traegerWolle(spieler, 80);
       return { text: w ? 'Wolle tragen 🧶' : 'Tragen', moeglich: !!w, keinePause: true, hinweis: '🧶 Geh zur Wolle von einem gefressenen Tier!', tun() { traegerAufheben(spieler, w); } };
