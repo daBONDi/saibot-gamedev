@@ -4,6 +4,7 @@
 // =====================================================================
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';   // Klebt viele kleine Teile zu einem zusammen (schneller!)
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';   // Lädt fertige 3D-Modelle (.glb), z. B. die Obstkisten
 
 // ===== Einstellungen (hier kannst du alles ändern!) =====
 const START_GELD = 250000;
@@ -625,6 +626,36 @@ const TANKSTELLE = { x: 31.2, z: 21.6 };   // Die Hof-Tankstelle steht in der Sc
   kasten(scene, mx, 6.6, mz, 0.03, 1.8, 0.03, 0x222222, false);   // Kabel
   const scheunenSchild = schild('🏚️ Scheune', '#ffd166', 5);
   scheunenSchild.position.set(mx, S.hoehe + 0.6, S.z1 - 0.6); scene.add(scheunenSchild);
+}
+
+// ===== 🍎 v89: Obstkisten vor der Scheune (3D-Modell "obstkiste_v2" aus Sculta, mit gesprühtem ACME) =====
+// Links neben dem Scheunentor: 2 Kisten unten, 1 oben drauf, in zwei davon liegen Äpfel. Die Schrift zeigt zum Hof.
+{
+  const S = SCHEUNE;
+  const KISTEN = [   // [x, z, y, Drehung, mit Äpfeln?]   (eine Kiste ist 0,5 m breit, 0,4 m tief, 0,3 m hoch)
+    [S.x1 + 0.55, S.z1 - 0.45, 0, Math.PI + 0.05, true],
+    [S.x1 + 1.12, S.z1 - 0.47, 0, Math.PI - 0.04, false],
+    [S.x1 + 0.84, S.z1 - 0.46, 0.3, Math.PI + 0.12, true],
+  ];
+  const apfelMat = [mat(0xc8231e, { roughness: 0.45 }), mat(0xd94a1f, { roughness: 0.45 }), mat(0x8fbf2a, { roughness: 0.5 })];
+  const apfelGeo = new THREE.SphereGeometry(0.042, 10, 8);
+  new GLTFLoader().load('assets/models/obstkiste_v2.glb', gltf => {
+    for (const [x, z, y, dreh, aepfel] of KISTEN) {
+      const kiste = gltf.scene.clone(true);
+      kiste.traverse(o => { if (o.isMesh) o.castShadow = o.receiveShadow = true; });
+      kiste.position.set(x, y, z); kiste.rotation.y = dreh;
+      if (aepfel) for (let k = 0; k < 25; k++) {   // Äpfel: eine volle Schicht (5 × 4) und 5 oben drauf
+        const a = new THREE.Mesh(apfelGeo, apfelMat[k % 7 === 3 ? 2 : k % 2]);
+        const oben = k >= 20, spalte = k % 5, reihe = Math.floor(k / 5);
+        if (oben) a.position.set(-0.13 + spalte * 0.065, 0.29, -0.03 + (spalte % 2) * 0.06);
+        else a.position.set(-0.17 + spalte * 0.085 + (reihe % 2) * 0.02, 0.235 + Math.random() * 0.012, -0.12 + reihe * 0.08);
+        a.rotation.set(Math.random() * 3, Math.random() * 3, 0);
+        a.castShadow = true; kiste.add(a);
+      }
+      scene.add(kiste);
+    }
+  });
+  hindernisse.push({ x: S.x1 + 0.84, z: S.z1 - 0.46, hb: 0.6, ht: 0.25 });
 }
 const inScheune = (x, z, rand = 0) => x > SCHEUNE.x1 - rand && x < SCHEUNE.x2 + rand && z > SCHEUNE.z1 - rand && z < SCHEUNE.z2 + rand;
 
