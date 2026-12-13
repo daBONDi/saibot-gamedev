@@ -632,9 +632,9 @@ const TANKSTELLE = { x: 31.2, z: 21.6 };   // Die Hof-Tankstelle steht in der Sc
 // Links neben dem Scheunentor: 2 Kisten unten, 1 oben drauf, in zwei davon liegen Äpfel. Die Schrift zeigt zum Hof.
 {
   const S = SCHEUNE;
-  // 📏 Maßstab: Modelle sind im Viewer für einen 1,60-m-Menschen gebaut. Der Farmer ist 1,90 m groß,
-  // also wird alles um 1,90 / 1,60 vergrößert, damit es zum Farmer passt.
-  const GROESSE = 1.9 / 1.6;
+  // 📏 Maßstab: Modelle sind im Viewer für einen 1,80-m-Menschen gebaut. Der Farmer ist 1,90 m groß,
+  // also wird alles um 1,90 / 1,80 vergrößert, damit es zum Farmer passt.
+  const GROESSE = 1.9 / 1.8;
   const KISTEN = [   // [x, z, y, Drehung, mit Äpfeln?]   (eine Kiste ist 0,5 m breit, 0,4 m tief, 0,3 m hoch – mal GROESSE)
     [S.x1 + 0.4 + 0.25 * GROESSE, S.z1 - 0.45 * GROESSE, 0, Math.PI + 0.05, true],
     [S.x1 + 0.4 + 0.82 * GROESSE, S.z1 - 0.47 * GROESSE, 0, Math.PI - 0.04, false],

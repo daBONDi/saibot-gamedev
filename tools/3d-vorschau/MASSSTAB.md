@@ -3,7 +3,7 @@
 **1 Einheit = 1 Meter.** Jedes Modell wird so groß gebaut, wie es in echt wäre.
 
 ## Vergleichsfigur
-- In der 3D-Vorschau steht immer ein **Mensch mit 1,60 m** und daneben ein **rot-weißer 1-Meter-Maßstab** (10-cm-Streifen).
+- In der 3D-Vorschau steht immer ein **Mensch mit 1,80 m** und daneben ein **rot-weißer 1-Meter-Maßstab** (10-cm-Streifen).
 - Modelle stehen mit der Unterseite auf dem Boden (Höhe 0) und schauen mit der Vorderseite nach vorne.
   - In Sculta: Z ist oben, vorne ist −Y.
   - In Three.js/GLB: Y ist oben, vorne ist +Z.
