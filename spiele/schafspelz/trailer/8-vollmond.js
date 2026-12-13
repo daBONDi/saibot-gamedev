@@ -111,6 +111,7 @@
   // 🌕 Der Werwolf aus dem echten Spiel (zeichneWerwolf), nur größer
   const werwolf = (x, y, gr, richtung = 1, laeuft = false, nameAn = true) => {
     ctx.save(); ctx.translate(x, y); ctx.scale(gr, gr);
+    if (!nameAn) { ctx.beginPath(); ctx.rect(-300, -43, 600, 400); ctx.clip(); }   // (ohne Namensschild)
     zeichneWerwolf({ x: 0, y: 0, richtung, laeuft, phase: zeit * 14, name: nameAn ? 'Socke' : '', istSpieler: false });
     ctx.restore();
   };
@@ -171,7 +172,7 @@
   const teile = [
     // ---------- 1. Vollmond über dem alten Hof ----------
     { szene: { dauer: 3.6, malen(s) {
-      hof({ gruben: [[640, 520]] });
+      hof({ gruben: [[640, 520]], mondX: 850, mondY: 135 });
       trGlockenPfahl(W / 2, 470, s < 1.4);
       [['Lotte', F.lotte, 150, 1], ['Bolle', F.bolle, 290, 1], ['Socke', F.socke, 620, -1], ['Krümel', F.kruemel, 760, -1], ['Wolke', F.wolke, 880, -1]].forEach(([n, f, x, r], j) => {
         const y = 480 + (j % 2) * 18 - Math.abs(Math.sin(zeit * 5 + j)) * 4;
@@ -183,14 +184,15 @@
       gross('Werwolf-Jagd!', W / 2, 212, 30, '#ff9a9a', s, 1.1);
     } }, toene: [[0.1, () => sound.glocke()], [0.3, () => DROHN(3.4)], [1.6, () => sound.huuu()], ...nachtMusik(0.5, 3.0)] },
 
-    { szene: { dauer: 3.2, harterSchnitt: true, malen(s) {   // Pssst …
+    { szene: { dauer: 3.0, harterSchnitt: true, malen(s) {   // Pssst …
       ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
-      ctx.globalAlpha = 0.35; ctx.fillStyle = '#fff4c8'; ellipse(W / 2, 300, 150, 150); ctx.fill(); ctx.globalAlpha = 1;   // Mond hinter allen
+      const mg = ctx.createRadialGradient(W / 2, 470, 20, W / 2, 470, 420); mg.addColorStop(0, 'rgba(255,245,200,0.22)'); mg.addColorStop(1, 'rgba(255,245,200,0)');
+      ctx.fillStyle = mg; ctx.fillRect(0, 0, W, H);   // Fahles Mondlicht von unten
       trailerTitel('Pssst …', 120, s, 28, '#bbbbbb');
       if (s > 0.7) trailerTitel('Einer von euch ist ein WERWOLF 🌕', 175, s - 0.7, 32, '#ff6b6b');
       [F.lotte, F.bolle, F.socke, F.kruemel, F.wolke].forEach((f, i) => { const x = 180 + i * 150; trSchaf(x, 430, '#15151c', 1.4); if (i === 2 && s > 1.5) augeRot(x, 430, 1.4); });
       if (s > 2.0) trailerTitel('Überlebt bis zum Sonnenaufgang! ☀️', 510, s - 2.0, 24, '#ffd166');
-    } }, toene: [[0.1, () => DROHN(3.1)], [1.5, () => fressTon.knurren()], [2.0, HERZ]] },
+    } }, toene: [[0.1, () => DROHN(2.9)], [1.5, () => fressTon.knurren()], [2.0, HERZ]] },
 
     // ---------- 2. Socke zählt bis 15 – alle verstecken sich ----------
     { szene: { dauer: 4.2, harterSchnitt: true, malen(s) {
@@ -268,7 +270,7 @@
       const beug = s > 1.5 ? Math.min(1, (s - 1.5) / 0.3) * 0.25 : 0;
       ctx.save(); ctx.translate(wx, 470); ctx.rotate(beug); werwolf(0, 0, 1.8, 1, s < 1.3); ctx.restore();
       if (s > 1.5) text('👃', wx + 110, 430, 30, '#fff', 'center', false);
-      if (s > 2.2) vBlase(wx + 40, 360, 'Grrr … ich pass da nicht rein! 😤', 17);
+      if (s > 2.2) vBlase(wx + 40, 325, 'Grrr … ich pass da nicht rein! 😤', 17);
       nebel(510, 0.8);
     } }, toene: [[0.1, () => sound.plumps()], [1.3, () => sound.rutsch()], [1.6, () => sound.schnuppern()], [2.2, () => sound.knurren()]] },
     { szene: trBanner('maehneur', F.bolle), toene: bannerMusik(0) },
@@ -329,16 +331,19 @@
       ctx.save(); ctx.translate(790, 410); ctx.scale(0.35, 0.35); gatter(0, 0, 0.15, true); werwolf(-140 + Math.min(1, s / 3) * 60, -10, 1.4, 1, true, false); ctx.restore();
       text('📍 Gatter', 815, 330, 15, '#ff6b6b');
       // Das Scheunendach ganz nah
-      ctx.fillStyle = '#1a0f12'; ctx.beginPath(); ctx.moveTo(-20, 600); ctx.lineTo(520, 380); ctx.lineTo(560, 600); ctx.fill();
-      ctx.strokeStyle = '#2b1a1e'; ctx.lineWidth = 3; for (let i = 0; i < 8; i++) { ctx.beginPath(); ctx.moveTo(i * 70, 600); ctx.lineTo(i * 70 + 70 * 0.9, 600 - 70 * 0.9 * 0.4 * (i + 1) / 1.2); ctx.stroke(); }
-      wolke(330, 470, 1.8, 1); name('Wolke', 330, 370);
-      if (s > 0.3 && s < 1.9) vBlase(330, 360, 'Keine Panik – ich mach das von HIER! 🔧', 17);
+      ctx.fillStyle = '#4a2c24'; ctx.beginPath(); ctx.moveTo(-20, 560); ctx.lineTo(600, 470); ctx.lineTo(620, 620); ctx.lineTo(-20, 620); ctx.fill();   // Schräges Scheunendach
+      ctx.strokeStyle = '#2e1a14'; ctx.lineWidth = 3;
+      for (let i = 0; i < 5; i++) { const y = 560 + i * 18; ctx.beginPath(); ctx.moveTo(-20, y); ctx.lineTo(610, y - 90 + i * 2); ctx.stroke(); }   // Dachschindeln
+      ctx.fillStyle = '#6b4232'; ctx.beginPath(); ctx.moveTo(-20, 556); ctx.lineTo(600, 466); ctx.lineTo(600, 474); ctx.lineTo(-20, 564); ctx.fill();   // Dachkante im Mondlicht
+      ctx.fillStyle = '#2b1a14'; ctx.fillRect(470, 420, 34, 70); ctx.fillStyle = '#1a0f0b'; ctx.fillRect(464, 412, 46, 12);   // Schornstein
+      wolke(300, 500, 1.8, 1); name('Wolke', 300, 400);
+      if (s > 0.3 && s < 1.9) vBlase(300, 390, 'Keine Panik – ich mach das von HIER! 🔧', 17);
       // Der Reparieren-Knopf wird gedrückt
       const bx = W - 100, by = H - TRAILER_BALKEN - 70, druck = s > 2.0 && s < 2.3;
       ctx.fillStyle = druck ? '#ffffff' : 'rgba(20,20,40,0.8)'; ellipse(bx, by, druck ? 44 : 48, druck ? 44 : 48); ctx.fill();
       ctx.strokeStyle = '#ffb347'; ctx.lineWidth = 4; ellipse(bx, by, 48, 48); ctx.stroke();
       text('🔧', bx, by - 6, 34, '#fff', 'center', false); text('Reparieren', bx, by + 28, 12, '#fff', 'center', true);
-      if (s > 2.0) { const w = vPhase(s, 2.0, 3.0); ctx.strokeStyle = `rgba(255,179,71,${1 - w})`; ctx.lineWidth = 6; ellipse(330, 470, 40 + w * 260, 20 + w * 120); ctx.stroke(); text('🔧', 400, 380 - w * 30, 40, '#fff', 'center', false); }
+      if (s > 2.0) { const w = vPhase(s, 2.0, 3.0); ctx.strokeStyle = `rgba(255,179,71,${1 - w})`; ctx.lineWidth = 6; ellipse(300, 500, 40 + w * 260, 20 + w * 120); ctx.stroke(); text('🔧', 370, 400 - w * 30, 40, '#fff', 'center', false); }
     } }, toene: [[0.3, () => sound.pling()], [2.0, () => { sound.klack(); sound.zap(); }]] },
     { szene: trBanner('bastler', F.wolke), toene: bannerMusik(0) },
     { szene: trDeineRolle('bastler', F.wolke, 2.8), toene: rolleMusik(0, 'bastler') },
@@ -412,7 +417,7 @@
       });
       ctx.globalAlpha = 0.45; trSchaf(640, 400 + Math.sin(zeit * 3) * 8, '#e8ecff', 1.0, -1, false, true); ctx.globalAlpha = 1;   // Lotte als Geist
       // Der Werwolf drückt die Nase ans Gatter … bis die Sonne kommt
-      if (s < 3.6) { werwolf(430 + Math.sin(zeit * 6) * 6, 490, 1.5, 1); if (s < 3.0) text('Grrr…', 400, 380, 20, '#ff9a9a'); }
+      if (s < 3.6) { werwolf(430 + Math.sin(zeit * 6) * 6, 490, 1.5, 1); if (s < 3.0) text('Grrr…', 470, 350, 22, '#ff9a9a'); }
       else {
         trSchaf(430, 495, F.socke, 1.3, 1); name('Socke', 430, 420);
         vRauchWolke(430, 460, vPhase(s, 3.6, 4.6));
@@ -431,7 +436,7 @@
 
     // ---------- 12. Die Schafe gewinnen! ----------
     { szene: { dauer: 3.6, harterSchnitt: true, malen(s) {
-      hof({ sonne: 1, baeume: [[120, 1.1], [880, 1.0]], scheuneX: 700 });
+      hof({ sonne: 1, baeume: [[120, 1.1], [880, 1.0]], scheune: false });
       for (let i = 0; i < 40; i++) { ctx.fillStyle = ['#ff6b6b', '#ffd166', '#4ade80', '#6fe3ff', '#c9a0ff'][i % 5]; ctx.fillRect((i * 131 + Math.sin(zeit + i) * 30) % W, ((zeit * 140 + i * 47) % (H + 40)) - 20, 8, 12); }
       bolle(300, 480 - Math.abs(Math.sin(zeit * 7)) * 30, 1.5, 1);
       trSchaf(460, 480 - Math.abs(Math.sin(zeit * 7 + 1)) * 30, F.kruemel, 1.5, 1);
@@ -439,7 +444,7 @@
       ctx.globalAlpha = 0.5; trSchaf(160, 400 + Math.sin(zeit * 3) * 10, '#e8ecff', 1.2, 1, false, true); ctx.globalAlpha = 1;   // Lotte jubelt als Geist mit
       trSchaf(830, 500, F.socke, 1.2, -1); text('😴', 830, 430, 30, '#fff', 'center', false);   // Socke ist müde …
       gross('☀️ SCHAFE GEWINNEN! 🎉', W / 2, 160, 54, '#4ade80', s, 0.1);
-      if (s > 0.8) trailerTitel('Die Sonne geht auf – die Schafe haben überlebt!', 225, s - 0.8, 22, '#1b1f3a');
+      if (s > 0.8) { ctx.globalAlpha = Math.min(1, (s - 0.8) / 0.6); text('Die Sonne geht auf – die Schafe haben überlebt!', W / 2, 228, 24, '#ffffff'); ctx.globalAlpha = 1; }
     } }, toene: [[0.1, () => sound.siegSchafe()], ...melodie(0.4, [523, 659, 784, 1047, 784, 1047], 0.18, 'square', 0.05)] },
 
     // ---------- Ende ----------

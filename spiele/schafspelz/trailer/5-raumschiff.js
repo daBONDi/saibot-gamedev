@@ -161,9 +161,9 @@
     RAEUME.forEach((n, i) => {
       const rx = x + (i % 3) * rb, ry = y + Math.floor(i / 3) * rh;
       ctx.fillStyle = '#5b6474'; ctx.fillRect(rx + 3, ry + 3, rb - 6, rh - 6);
-      text(n, rx + rb / 2, ry + rh / 2 + 12, 11, '#cfd6e2', 'center', false);
+      text(n, rx + rb / 2, ry + rh - 14, 11, '#cfd6e2', 'center', false);
     });
-    if (tat) { const tx = x + (tat % 3 + 0.5) * rb, ty = y + (Math.floor(tat / 3) + 0.5) * rh - 8; ctx.strokeStyle = '#ff4d4d'; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(tx - 9, ty - 9); ctx.lineTo(tx + 9, ty + 9); ctx.moveTo(tx + 9, ty - 9); ctx.lineTo(tx - 9, ty + 9); ctx.stroke(); }
+    if (tat) { const tx = x + (tat % 3 + 0.5) * rb, ty = y + (Math.floor(tat / 3) + 0.4) * rh; ctx.strokeStyle = '#ff4d4d'; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(tx - 9, ty - 9); ctx.lineTo(tx + 9, ty + 9); ctx.moveTo(tx + 9, ty - 9); ctx.lineTo(tx - 9, ty + 9); ctx.stroke(); }
     if (punkt) { const px = x + punkt[0] * b, py = y + punkt[1] * h; ctx.fillStyle = pfarbe; ellipse(px, py, 8, 8); ctx.fill(); ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ellipse(px, py, 8, 8); ctx.stroke(); text(pname, px, py - 16, 12, '#fff', 'center', true); }
   }
   function aufgaben(x, y, fertig, gesamt = 4) {   // 📋 Aufgaben-Zettel (wie im Spiel oben links)
@@ -188,8 +188,8 @@
       schild(W / 2, 120, 'BRÜCKE', '#ffd166');
       glockenSaeule(W / 2, 520, s < 1.3);
       [['Lotte', F.lotte, 120], ['Bolle', F.bolle, 240], ['Krümel', F.kruemel, 360], ['Wolke', F.wolke, 600], ['Socke', F.socke, 720], ['Flocke', F.flocke, 840]].forEach(([n, f, x], j) => {
-        const y = 480 + (j % 2) * 24 - Math.abs(Math.sin(zeit * 5 + j)) * 6; trSchaf(x, y, f, 1.15, x < W / 2 ? 1 : -1); name(n, x, y - 62);
-        if (n === 'Bolle') hut(x, y, 1.15, 1);
+        const y = 480 + (j % 2) * 24 - Math.abs(Math.sin(zeit * 5 + j)) * 6; trSchaf(x, y, f, 1.35, x < W / 2 ? 1 : -1); name(n, x, y - 70);
+        if (n === 'Bolle') hut(x, y, 1.35, 1);
       });
       if (s > 0.7) { knall('🚀 NEUES SPIEL! 🚀', W / 2, 190, vPhase(s, 0.7, 1.1), 50, '#ffd166'); }
       if (s > 1.3) { ctx.globalAlpha = vPhase(s, 1.3, 1.7); text('auf der Spaceship Mäh', W / 2, 245, 24, '#7df9ff'); ctx.globalAlpha = 1; }
@@ -225,15 +225,15 @@
       // Die Kopie läuft zum Reaktor …
       if (puff) {
         const kx = vMisch(470, 790, vPhase(s, 1.3, 3.0));
-        trSchaf(kx, 470, F.socke, 1.4, 1, s > 1.3 && s < 3.0);
+        trSchaf(kx, 470, F.socke, 1.6, 1, s > 1.3 && s < 3.0);
         text('Kopie 👥', kx, 400, 15, '#d6c2ff');
       }
       // … und die ECHTE Socke springt in den Schacht
       const rx = puff ? vMisch(470, 190, vPhase(s, 1.4, 2.3)) : vMisch(-80, 470, vPhase(s, 0, 0.9));
       const runter = vPhase(s, 2.4, 3.0) * 110;
       ctx.save(); ctx.beginPath(); ctx.rect(0, 0, W, 500); if (runter > 0) ctx.clip();
-      trSchaf(rx, 470 + runter, F.socke, 1.4, puff ? -1 : 1, (s < 0.9) || (s > 1.4 && s < 2.3));
-      if (s > 1.4 && runter < 40) augeRot(rx, 470 + runter, 1.4, -1);
+      trSchaf(rx, 470 + runter, F.socke, 1.6, puff ? -1 : 1, (s < 0.9) || (s > 1.4 && s < 2.3));
+      if (s > 1.4 && runter < 40) augeRot(rx, 470 + runter, 1.6, -1);
       ctx.restore();
       if (s > 1.4 && s < 2.4) text('echt 😈', rx, 400, 15, '#ff6b6b');
       if (s > 1.0) vRauchWolke(470, 450, vPhase(s, 1.0, 2.0));
@@ -247,13 +247,13 @@
       schiff({ fenster: [[60, 840, true]], tempo: 8, boden: '#3f4660' });
       schild(W / 2, 120, 'STERNWARTE');
       teleskop(640, 500);
-      trSchaf(560, 480, F.lotte, 1.3, 1); name('Lotte', 560, 412);
+      trSchaf(560, 480, F.lotte, 1.5, 1); name('Lotte', 560, 412);
       if (s > 0.3) blase(560, 395, 'So viele Sterne … ✨');
       const auf = vPhase(s, 1.1, 1.4); schacht(220, 505, auf);
       if (auf > 0) {   // Socke kommt aus dem Schacht
         const hoch = vPhase(s, 1.4, 2.0) * 100;
         ctx.save(); ctx.beginPath(); ctx.rect(0, 0, W, 505); ctx.clip();
-        trSchaf(220, 575 - hoch, F.socke, 1.3, 1); if (hoch > 60) augeRot(220, 575 - hoch, 1.3);
+        trSchaf(220, 575 - hoch, F.socke, 1.5, 1); if (hoch > 60) augeRot(220, 575 - hoch, 1.5);
         ctx.restore();
       }
       if (s > 2.1) text('😈', 220, 360, 40, '#fff', 'center', false);
@@ -269,12 +269,12 @@
       schiff({ fenster: [[60, 840, true]], tempo: 8, boden: '#3f4660' });
       schild(W / 2, 120, 'STERNWARTE');
       teleskop(640, 500);
-      vWolleHaufen(560, 490, F.lotte, 1.6);
+      vWolleHaufen(560, 495, F.lotte, 2.0);
       const bx = vMisch(-80, 400, vPhase(s, 0, 1.0));
-      trSchaf(bx, 480, F.bolle, 1.4, 1, s < 1.0); hut(bx, 480, 1.4, 1); name('Bolle', bx, 400);
+      trSchaf(bx, 480, F.bolle, 1.6, 1, s < 1.0); hut(bx, 480, 1.6, 1); name('Bolle', bx, 400);
       if (s > 1.0 && s < 1.7) blase(bx, 385, 'Oh nein, Lotte! 😱');
       if (s > 1.6) {   // Lupe kreist über der Wolle
-        const a = (s - 1.6) * 5; vLupe(560 + Math.cos(a) * 30, 470 + Math.sin(a) * 12, 1.6);
+        const a = (s - 1.6) * 5; vLupe(560 + Math.cos(a) * 50, 440 + Math.sin(a) * 14, 1.3);
         ctx.globalAlpha = vPhase(s, 2.0, 2.4);
         ctx.fillStyle = 'rgba(10,14,24,0.85)'; rundesRechteck(560, 180, 340, 80, 12); ctx.fill();
         ctx.strokeStyle = '#ffd166'; ctx.lineWidth = 3; rundesRechteck(560, 180, 340, 80, 12); ctx.stroke();
@@ -301,7 +301,7 @@
       ctx.strokeStyle = '#8a7bd8'; ctx.lineWidth = 3; rundesRechteck(560, 80, 370, 330, 14); ctx.stroke();
       text('🕵️ VERHÖR: Krümel', 745, 106, 18, '#ffd166', 'center', false);
       const k = vPhase(s, 0.8, 1.9);
-      miniSchiff(590, 135, 310, 200, 7, s > 0.8 ? [0.5, vMisch(0.5, 0.2, k)] : null, 'Krümel', F.kruemel);
+      miniSchiff(590, 135, 310, 200, 7, s > 0.8 ? [0.5, vMisch(0.47, 0.13, k)] : null, 'Krümel', F.kruemel);
       if (s > 1.9) text('beim Reaktor – weit weg vom Tatort', 745, 372, 15, '#9be89b', 'center', false);
       if (s > 3.0) { ctx.globalAlpha = vPhase(s, 3.0, 3.4); text('Hmm … SOCKE war am Reaktor? 🤔', W / 2, 520, 24, '#ffffff'); ctx.globalAlpha = 1; }
     } }, toene: [[0.2, () => sound.klack()], ...[0.9, 1.2, 1.5, 1.8].map(z => [z, TICK]), [2.0, () => sound.pling()], [3.0, () => sound.hmm()]] },
@@ -314,7 +314,7 @@
       if (raum === 2) for (let i = 0; i < 5; i++) text('🌷', 620 + i * 50, 500, 30, '#fff', 'center', false); else konsole(680, 500);
       speedStriche(420, 540, 1);
       const sx = 360 + Math.sin(zeit * 8) * 8;
-      trSchaf(sx, 480, F.wolke, 1.4, 1, true); name('Wolke', sx, 400);
+      trSchaf(sx, 480, F.wolke, 1.6, 1, true); name('Wolke', sx, 400);
       const fertig = Math.min(3, Math.floor((s + 0.2) / 1.1));
       aufgaben(30, 400 - 30 - 38 - 4 * 26 + 10, fertig);
       for (let i = 0; i < 3; i++) { const z = 0.9 + i * 1.1; if (s > z && s < z + 0.6) knall('✅', 680, 300 - (s - z) * 60, vPhase(s, z, z + 0.2), 50, '#fff'); }
@@ -326,7 +326,7 @@
     { szene: { dauer: 3.4, harterSchnitt: true, malen(s) {
       schiff({ fenster: [[60, 240, false], [400, 240, true], [730, 170, false]], rot: 0.6 });
       if (s < 1.6) {   // Socke (der Wolf) sieht plötzlich: 🔍 über Wolke!
-        trSchaf(700, 480, F.wolke, 1.4, 1); name('Wolke', 700, 400);
+        trSchaf(700, 480, F.wolke, 1.6, 1); name('Wolke', 700, 400);
         const b = 0.5 + Math.sin(zeit * 10) * 0.5;
         ctx.strokeStyle = `rgba(255,224,102,${0.4 + b * 0.6})`; ctx.lineWidth = 5; ellipse(700, 470, 80, 62); ctx.stroke();
         knall('🔍', 700, 330, vPhase(s, 0.3, 0.6), 54, '#fff');
@@ -338,7 +338,7 @@
         const k = s - 1.6;
         speedStriche(420, 540, 1);
         const wx = 560 + k * 60 + Math.sin(zeit * 9) * 6, sx = 150 + k * 160;
-        trSchaf(wx, 480, F.wolke, 1.4, 1, true); text('😱', wx, 390, 34, '#fff', 'center', false);
+        trSchaf(wx, 480, F.wolke, 1.6, 1, true); text('😱', wx, 390, 34, '#fff', 'center', false);
         trSchaf(sx, 485, F.socke, 1.6, 1, true); augeRot(sx, 485, 1.6);
         knall('LAUF, WOLKE!', W / 2, 200, vPhase(s, 1.7, 2.0), 50, '#ffd166');
       }
@@ -350,11 +350,11 @@
       schild(780, 120, 'LEBENSERHALTUNG');
       const voll = vPhase(s, 0.1, 1.6);
       sauerstoff(780, 500, voll);
-      trSchaf(640, 480, F.wolke, 1.4, 1); name('Wolke', 640, 400);
+      trSchaf(640, 480, F.wolke, 1.6, 1); name('Wolke', 640, 400);
       const sx = vMisch(80, 420, vPhase(s, 0, 1.6));
       if (s > 1.6) rotLeuchten(sx, 485, 1.6);
       trSchaf(sx, 485, F.socke, 1.6, 1, s < 1.6); augeRot(sx, 485, 1.6);
-      if (s > 1.6) { text('🐺', sx, 370, 40, '#fff', 'center', false); name('Socke', sx, 405, '#ff6b6b'); }
+      if (s > 1.6) { text('🐺', sx, 345, 40, '#fff', 'center', false); name('Socke', sx, 398, '#ff6b6b'); }
       if (s > 1.6 && s < 2.4) { ctx.fillStyle = `rgba(255,255,255,${0.8 * (1 - (s - 1.6) / 0.8)})`; ctx.fillRect(0, 0, W, H); }
       if (s > 1.7) blase(640, 385, 'GESCHAFFT! 😤', 18);
       if (s > 2.1) { knall('Jetzt sieht JEDER den Wolf! 🔴', W / 2 - 40, 200, vPhase(s, 2.1, 2.4), 34, '#ff6b6b'); }
@@ -364,24 +364,24 @@
       schiff({ fenster: [[60, 840, true]], tempo: 60, rot: 0.4 });
       schild(W / 2, 120, 'BRÜCKE', '#ffd166');
       glockenSaeule(W / 2, 520, true);
-      trSchaf(W / 2 - 110, 490, F.wolke, 1.3, 1);
+      trSchaf(W / 2 - 110, 490, F.wolke, 1.5, 1);
       knall('🔔 HERDEN-TREFFEN!', W / 2, 210, vPhase(s, 0.1, 0.5), 56, '#ffd166');
     } }, toene: [[0.05, () => sound.glocke()], [0.1, () => BUMM()], [0.9, () => sound.glocke()]] },
 
     // ---------- 9. Das Treffen ----------
     { szene: { dauer: 4.6, harterSchnitt: true, malen(s) {
       trTreffenRaum('🚀 Wer ist der Wolf?');
-      trKarte(110, 140, 'Bolle', F.bolle); hut(170, 218, 0.9, 1);
-      trKarte(395, 140, 'Wolke', F.wolke); trKarte(680, 140, 'Socke', F.socke, { rot: true, leuchten: s > 3.2 });
-      trKarte(110, 330, 'Krümel', F.kruemel); trKarte(395, 330, 'Flocke', F.flocke); trKarte(680, 330, 'Lotte', F.lotte, { tot: true });
-      text('🔴', 840, 160, 22, '#fff', 'center', false);
-      if (s > 0.3 && s < 1.8) blase(765, 135, 'Ich war am REAKTOR! Frag Krümel! 😇', 16);
-      if (s > 1.6 && s < 3.2) blase(195, 325, 'Stimmt … Socke war bei uns 🤔', 16);
-      if (s > 3.0) blase(480, 135, 'Aber er LEUCHTET ROT! 🔴', 17);
+      trKarte(110, 170, 'Bolle', F.bolle); hut(170, 248, 0.9, 1);
+      trKarte(395, 170, 'Wolke', F.wolke); trKarte(680, 170, 'Socke', F.socke, { rot: true, leuchten: s > 3.2 });
+      trKarte(110, 350, 'Krümel', F.kruemel); trKarte(395, 350, 'Flocke', F.flocke); trKarte(680, 350, 'Lotte', F.lotte, { tot: true });
+      text('🔴', 702, 192, 22, '#fff', 'center', false);
+      if (s > 0.3 && s < 1.8) blase(765, 165, 'Ich war am REAKTOR! Frag Krümel! 😇', 16);
+      if (s > 1.6 && s < 3.2) blase(195, 345, 'Stimmt … Socke war bei uns 🤔', 16);
+      if (s > 3.0) blase(480, 165, 'Aber er LEUCHTET ROT! 🔴', 17);
     } }, toene: [[0.3, () => sound.klack()], [1.6, () => sound.hmm()], [3.0, () => sound.klack()], [3.2, () => BUMM()]] },
     { szene: { dauer: 4.0, harterSchnitt: true, malen(s) {   // 📒 Bolles Notizbuch löst den Fall
       trRaum('#1a1230', '#08050f');
-      ctx.save(); ctx.translate(W / 2, 300); ctx.rotate(-0.03);
+      ctx.save(); ctx.translate(W / 2, 324); ctx.scale(0.86, 0.86); ctx.rotate(-0.03);
       ctx.fillStyle = '#6b4a2a'; rundesRechteck(-330, -210, 660, 430, 16); ctx.fill();   // Einband
       ctx.fillStyle = '#fbf6e6'; ctx.fillRect(-310, -195, 300, 400); ctx.fillRect(10, -195, 300, 400);   // 2 Seiten
       ctx.strokeStyle = '#b9d3ea'; ctx.lineWidth = 1; for (let y = -150; y < 200; y += 30) { ctx.beginPath(); ctx.moveTo(-300, y); ctx.lineTo(-20, y); ctx.moveTo(20, y); ctx.lineTo(300, y); ctx.stroke(); }
@@ -397,18 +397,17 @@
         text('= ? 👥', 160, -90, 26, '#3a2f1e', 'center', false);
         ctx.globalAlpha = 1;
       }
-      if (s > 2.4) { knall('DOPPELWOLF! 👥🐺', 160, 130, vPhase(s, 2.4, 2.7), 30, '#c0392b'); }
+      if (s > 2.4) { knall('DOPPELWOLF! 🐺', 160, 125, vPhase(s, 2.4, 2.7), 26, '#c0392b'); ctx.strokeStyle = '#ff2a2a'; ctx.lineWidth = 5; ellipse(160, 125, 135, 32); ctx.stroke(); }
       ctx.restore();
-      if (s > 2.4) { ctx.strokeStyle = '#ff2a2a'; ctx.lineWidth = 5; ellipse(W / 2 + 160, 425, 150, 34); ctx.stroke(); }
-      if (s > 2.9) blase(W / 2, 92, 'Die am Reaktor war nur eine KOPIE!', 17);
+      if (s > 2.9) { ctx.globalAlpha = vPhase(s, 2.9, 3.2); text('Die Socke am Reaktor war nur eine KOPIE! 👥', W / 2, 104, 24, '#ffd166'); ctx.globalAlpha = 1; }
     } }, toene: [[0.2, () => sound.knarz()], ...[0.2, 0.6, 1.0, 1.4].map(z => [z, TICK]), [1.6, () => sound.plopp()], [2.4, () => BUMM()], [2.9, () => sound.alarm()]] },
     { szene: { dauer: 2.6, harterSchnitt: true, malen(s) {   // Alle stimmen für Socke
       trTreffenRaum('🚀 Wer ist der Wolf?');
       const st = Math.floor(vPhase(s, 0.2, 1.3) * 4.99);
-      trKarte(110, 140, 'Bolle', F.bolle); hut(170, 218, 0.9, 1);
-      trKarte(395, 140, 'Wolke', F.wolke); trKarte(680, 140, 'Socke', F.socke, { rot: true, leuchten: true, stimmen: st });
-      trKarte(110, 330, 'Krümel', F.kruemel); trKarte(395, 330, 'Flocke', F.flocke); trKarte(680, 330, 'Lotte', F.lotte, { tot: true });
-      if (s > 1.5) { text('😳', 655, 190, 36, '#fff', 'center', false); knall('RAUS IN DIE LUFTSCHLEUSE!', W / 2, 500, vPhase(s, 1.5, 1.8), 34, '#ff6b6b'); }
+      trKarte(110, 170, 'Bolle', F.bolle); hut(170, 248, 0.9, 1);
+      trKarte(395, 170, 'Wolke', F.wolke); trKarte(680, 170, 'Socke', F.socke, { rot: true, leuchten: true, stimmen: st });
+      trKarte(110, 350, 'Krümel', F.kruemel); trKarte(395, 350, 'Flocke', F.flocke); trKarte(680, 350, 'Lotte', F.lotte, { tot: true });
+      if (s > 1.5) { text('😳', 655, 220, 36, '#fff', 'center', false); knall('RAUS IN DIE LUFTSCHLEUSE!', W / 2, 500, vPhase(s, 1.5, 1.8), 34, '#ff6b6b'); }
     } }, toene: [...[0.3, 0.55, 0.8, 1.05].map(z => [z, () => sound.klack()]), [1.5, () => BUMM()]] },
 
     // ---------- 10. Rauswurf: Luftschleuse! ----------
@@ -472,8 +471,8 @@
       schild(W / 2, 120, 'BRÜCKE', '#ffd166');
       for (let i = 0; i < 40; i++) { ctx.fillStyle = ['#ff6b6b', '#ffd166', '#4ade80', '#6fe3ff', '#c9a0ff'][i % 5]; ctx.fillRect((i * 131 + Math.sin(zeit + i) * 30) % W, ((zeit * 140 + i * 47) % (H + 40)) - 20, 8, 12); }
       [[F.bolle, 220, 'Bolle'], [F.wolke, 380, 'Wolke'], [F.kruemel, 540, 'Krümel'], [F.flocke, 700, 'Flocke']].forEach(([f, x, n], j) => {
-        const y = 480 - Math.abs(Math.sin(zeit * 7 + j)) * 30; trSchaf(x, y, f, 1.4, 1);
-        if (n === 'Bolle') hut(x, y, 1.4, 1); if (n === 'Wolke') text('🔍', x, y - 80, 30, '#fff', 'center', false);
+        const y = 480 - Math.abs(Math.sin(zeit * 7 + j)) * 30; trSchaf(x, y, f, 1.6, 1);
+        if (n === 'Bolle') hut(x, y, 1.6, 1); if (n === 'Wolke') text('🔍', x, y - 80, 30, '#fff', 'center', false);
       });
       ctx.globalAlpha = 0.5; trSchaf(850, 420 + Math.sin(zeit * 3) * 10, F.lotte, 1.2, -1, false, true); ctx.globalAlpha = 1;   // Lotte jubelt als Geist mit
       knall('🐑 SCHAFE GEWINNEN! 🎉', W / 2, 220, vPhase(s, 0.1, 0.5), 54, '#4ade80');

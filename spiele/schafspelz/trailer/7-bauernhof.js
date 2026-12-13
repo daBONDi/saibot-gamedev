@@ -17,10 +17,10 @@
     if (abend > 0.6) {   // Sterne + Mond
       ctx.fillStyle = `rgba(255,255,255,${(abend - 0.6) * 2})`;
       for (let i = 0; i < 45; i++) ctx.fillRect((i * 173) % W, 70 + (i * 61) % 220, 2, 2);
-      ctx.fillStyle = '#f5f0c8'; ellipse(170, 130, 34, 34); ctx.fill();
-      ctx.fillStyle = 'rgba(245,240,200,0.15)'; ellipse(170, 130, 60, 60); ctx.fill();
+      ctx.fillStyle = 'rgba(245,240,200,0.15)'; ellipse(880, 125, 60, 60); ctx.fill();
+      ctx.fillStyle = '#f5f0c8'; ellipse(880, 125, 34, 34); ctx.fill();
     }
-    if (abend < 0.85) {   // Die Sonne geht unter
+    if (abend < 0.7) {   // Die Sonne geht unter
       const sy = 120 + abend * 260;
       ctx.fillStyle = mischFarbe('#fff1a8', '#ff5a2a', Math.min(1, abend * 1.4));
       ellipse(760, sy, 46, 46); ctx.fill();
@@ -176,7 +176,7 @@
   }
   const name = (n, x, y) => text(n, x, y, 15, '#ffffff');
   const augeRot = trAugeRot;
-  const titelPlopp = (t, y, s, a, gr, farbe) => { const k = huepfRein(vPhase(s, a, a + 0.4)); if (k <= 0) return; ctx.save(); ctx.translate(W / 2, y); ctx.scale(k, k); text(t, 0, 0, gr, farbe); ctx.restore(); };
+  const titelPlopp = (t, y, s, a, gr, farbe, x = W / 2) => { const k = huepfRein(vPhase(s, a, a + 0.4)); if (k <= 0) return; ctx.save(); ctx.translate(x, y); ctx.scale(k, k); text(t, 0, 0, gr, farbe); ctx.restore(); };
   const KIKERIKI = () => { ton(520, 0, 0.12, 'sawtooth', 0.07, 780); ton(780, 0.14, 0.12, 'sawtooth', 0.07, 700); ton(700, 0.28, 0.5, 'sawtooth', 0.07, 1000); };
   const QUAK = () => { ton(420, 0, 0.12, 'square', 0.08, 300); ton(400, 0.16, 0.12, 'square', 0.08, 280); };
   // 🍂 Eigene kleine Herbst-Melodie (Walzer: Bum – tschak – tschak)
@@ -200,16 +200,16 @@
   const teile = [
     // ---------- 1. Das Match beginnt bei der Mühle ----------
     { szene: { dauer: 3.4, malen(s) {
-      hof(0.12); muehle(790, 420, 1.15); apfelbaum(110, 440, 0.9, 0);
+      hof(0.12); muehle(800, 430, 1.1); apfelbaum(110, 440, 0.9, 0);
       kuerbis(640, 470, 0.8); kuerbis(680, 478, 0.6);
-      [['Lotte', F.lotte, 230], ['Bolle', F.bolle, 340], ['Wolke', F.wolke, 450], ['Krümel', F.kruemel, 560], ['Socke', F.socke, 300], ['Flocke', F.flocke, 510]].forEach(([n, f, x], j) => {
-        const rein = vPhase(s, j * 0.12, 0.6 + j * 0.12), xx = vMisch(j % 2 ? 1000 : -60, x, rein), y = (j < 4 ? 470 : 530) - Math.abs(Math.sin(zeit * 5 + j)) * (rein >= 1 ? 6 : 0);
-        if (n === 'Bolle') schaefer(xx, y, 1.15, 1, rein < 1); else trSchaf(xx, y, f, 1.15, xx < W / 2 ? 1 : -1, rein < 1);
-        if (rein >= 1) name(n, x, y - 62);
+      [['Socke', F.socke, 100], ['Lotte', F.lotte, 195], ['Bolle', F.bolle, 290], ['Wolke', F.wolke, 385], ['Krümel', F.kruemel, 480], ['Flocke', F.flocke, 575]].forEach(([n, f, x], j) => {
+        const rein = vPhase(s, j * 0.12, 0.6 + j * 0.12), xx = vMisch(-80 - j * 40, x, rein), y = 495 - Math.abs(Math.sin(zeit * 5 + j)) * (rein >= 1 ? 6 : 0);
+        if (n === 'Bolle') schaefer(xx, y, 1.1, 1, rein < 1); else trSchaf(xx, y, f, 1.1, 1, rein < 1);
+        if (rein >= 1) name(n, x, y - 58);
       });
       blaetter(16);
-      titelPlopp('🌾 NEUES SPIEL! 🌾', 150, s, 0.9, 48, '#ffd166');
-      if (s > 1.4) { ctx.globalAlpha = vPhase(s, 1.4, 1.9); text('Herbst auf dem Bauernhof 🍂', W / 2, 200, 22, '#fff'); ctx.globalAlpha = 1; }
+      titelPlopp('🌾 NEUES SPIEL! 🌾', 150, s, 0.9, 46, '#ffd166', 340);
+      if (s > 1.4) { ctx.globalAlpha = vPhase(s, 1.4, 1.9); text('Herbst auf dem Bauernhof 🍂', 340, 200, 22, '#fff'); ctx.globalAlpha = 1; }
     } }, toene: [[0.1, KIKERIKI], ...HERBST_MUSIK(0.6, 2.8)] },
     { szene: { dauer: 3.0, harterSchnitt: true, malen(s) {   // Pssst … (Schatten vor dem Abendrot)
       const g = ctx.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#3a1030'); g.addColorStop(0.6, '#ff6a2a'); g.addColorStop(1, '#2a0a14');
@@ -243,11 +243,12 @@
 
     // ---------- 3. Herden-Treffen – der Schlachter rät ----------
     { szene: { dauer: 2.2, harterSchnitt: true, malen(s) {
-      hof(0.35); muehle(W / 2, 450, 1.1);
-      vAlarmGlocke(W / 2 + 70, 360, 1.4, true);
+      hof(0.35); muehle(W / 2, 490, 0.85);
+      ctx.fillStyle = '#7a4a22'; ctx.fillRect(W / 2 + 30, 400, 70, 8); ctx.fillRect(W / 2 + 92, 400, 8, 26);   // Halter für die Glocke
+      vAlarmGlocke(W / 2 + 96, 450, 1.2, true);
       [[F.socke, 260], [F.kruemel, 680]].forEach(([f, x]) => { trSchaf(x, 500, f, 1.2, x < W / 2 ? 1 : -1, true); text('❗', x, 430, 28, '#ffd166', 'center', false); });
       blaetter(12);
-      titelPlopp('🔔 HERDEN-TREFFEN!', 140, s, 0.1, 52, '#ffd166');
+      titelPlopp('🔔 HERDEN-TREFFEN!', 130, s, 0.1, 52, '#ffd166');
     } }, toene: [[0.05, () => sound.glocke()], [0.15, () => BUMM()], [1.0, () => sound.glocke()]] },
     { szene: { dauer: 3.8, harterSchnitt: true, malen(s) {   // Flocke wählt heimlich Lotte …
       scheunenRaum('Wer ist der Wolf?');
@@ -351,11 +352,11 @@
       hof(0.72); teich(560, 430, 230, 55, 0.4);
       ente(470, 425, 1.0, 1); ente(640, 445, 0.9, -1); ente(560, 410, 0.8, 1);
       apfelbaum(880, 440, 0.9, 2, 0.4);
-      schaefer(700, 510, 1.4, -1); name('Bolle', 700, 435);
-      const wx = vMisch(-60, 330, vPhase(s, 0, 0.8)); trSchaf(wx, 520, F.wolke, 1.4, 1, s < 0.8); name('Wolke', wx, 445);
-      if (s > 0.6 && s < 2.1) vBlase(wx + 10, 425, 'Bolle! FLOCKE ist der Wolf! 🍀', 15);
-      if (s > 2.1) vBlase(700, 415, 'Sicher?! Treff ich ein Schaf, muss ICH gehen! 😬', 15);
-      if (s > 3.0) text('💧', 735, 455, 22, '#8fd3ff', 'center', false);
+      schaefer(700, 500, 1.4, -1); name('Bolle', 700, 425);
+      const wx = vMisch(-60, 330, vPhase(s, 0, 0.8)); trSchaf(wx, 500, F.wolke, 1.4, 1, s < 0.8); name('Wolke', wx, 425);
+      if (s > 0.6 && s < 2.1) vBlase(wx + 10, 408, 'Bolle! FLOCKE ist der Wolf! 🍀', 15);
+      if (s > 2.1) vBlase(700, 405, 'Sicher?! Treff ich ein Schaf, muss ICH gehen! 😬', 15);
+      if (s > 3.0) text('💧', 735, 445, 22, '#8fd3ff', 'center', false);
       ortSchild('📍 Teich'); blaetter(8);
     } }, toene: [[0.1, QUAK], [0.6, () => sound.pling()], [2.1, () => sound.hmm()], [3.0, QUAK], ...HERBST_MUSIK(0.3, 3.8, 0.025)] },
 
@@ -364,10 +365,10 @@
       hof(0.9); huehnerhaus(190, 460, 1.1, 0.6);
       huhn(320, 500, 1.0, -1, true); huhn(90, 520, 0.9, 1, true);
       kuerbis(470, 440, 0.8, true);
-      trSchaf(300, 520, F.kruemel, 1.3, -1); name('Krümel', 300, 450); text('🥚', 250, 530, 22, '#fff', 'center', false);
+      trSchaf(300, 500, F.kruemel, 1.3, -1); name('Krümel', 300, 432); text('🥚', 250, 512, 22, '#fff', 'center', false);
       const fx = vMisch(720, 520, vPhase(s, 0.2, 2.6)); trSchaf(fx, 500, F.flocke, 1.35, -1, s > 0.2 && s < 2.6); augeRot(fx, 500, 1.35);
-      const bx = vMisch(1010, 700, vPhase(s, 0.6, 2.8)); schaefer(bx, 510, 1.4, -1, s > 0.6 && s < 2.8, -0.5);
-      if (s > 2.7) vBlase(bx - 10, 435, 'Jetzt oder nie! 😤', 15);
+      const bx = vMisch(1010, 700, vPhase(s, 0.6, 2.8)); schaefer(bx, 500, 1.4, -1, s > 0.6 && s < 2.8, -0.5);
+      if (s > 2.7) vBlase(bx - 10, 425, 'Jetzt oder nie! 😤', 15);
       ortSchild('📍 Hühnerhaus');
     } }, toene: [[0.1, () => DROHN(3.5)], ...[0.4, 1.0, 1.5, 1.9, 2.2, 2.5, 2.75, 3.0, 3.2, 3.4].map(z => [z, HERZ])] },
     { szene: { dauer: 1.8, harterSchnitt: true, malen(s) {   // BONK!
@@ -391,12 +392,12 @@
     { szene: { dauer: 4.2, harterSchnitt: true, malen(s) {
       katapultHof(s);
       // Das Katapult
-      const P = { x: 600, y: 470 }, L = 200, a0 = Math.PI - 0.3, a1 = Math.PI * 1.5 + 0.3;
+      const P = { x: 690, y: 440 }, L = 200, a0 = Math.PI - 0.3, a1 = Math.PI * 1.5 + 0.3;
       const schwung = vPhase(s, 2.0, 2.25), a = a0 + (a1 - a0) * schwung * schwung + (s > 1.4 && s < 2.0 ? Math.sin(zeit * 50) * 0.01 : 0);
       const E = { x: P.x + Math.cos(a) * L, y: P.y + Math.sin(a) * L };
-      ctx.fillStyle = '#7a5230'; ctx.fillRect(520, 498, 170, 32);
-      ctx.fillStyle = '#4a3220'; for (const x of [545, 665]) { ellipse(x, 536, 19, 19); ctx.fill(); }
-      ctx.fillStyle = '#9a6a3a'; dreieck(560, 500, 640, 500, P.x, P.y - 6);
+      ctx.fillStyle = '#7a5230'; ctx.fillRect(610, 468, 170, 32);
+      ctx.fillStyle = '#4a3220'; for (const x of [635, 755]) { ellipse(x, 506, 19, 19); ctx.fill(); }
+      ctx.fillStyle = '#9a6a3a'; dreieck(650, 470, 730, 470, P.x, P.y - 6);
       ctx.strokeStyle = '#8a5a2b'; ctx.lineWidth = 14; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(P.x, P.y); ctx.lineTo(E.x, E.y); ctx.stroke(); ctx.lineCap = 'butt';
       let sx = E.x, sy = E.y - 22, dreh = 0;
       if (s > 2.25) { const f = s - 2.25; sx = E.x + f * 520; sy = E.y - 22 - f * 900 + f * f * 260; dreh = f * 9; }
@@ -404,11 +405,11 @@
       ctx.fillStyle = '#6e4b2a'; ctx.beginPath(); ctx.arc(E.x, E.y - 6, 32, Math.PI * 0.05 + a - a0, Math.PI * 0.95 + a - a0); ctx.fill();
       if (s < 2.0) name('Flocke', sx, sy - 55);
       if (s > 0.3 && s < 2.0) vBlase(sx, sy - 75, 'Aber ich hab doch RICHTIG geraten! 😭', 15);
-      if (s > 2.1) text('BOING!', 760, 200, 46 + (s - 2.1) * 30, '#ffd166');
+      if (s > 2.1) text('BOING!', 780, 200, 46 + (s - 2.1) * 30, '#ffd166');
       // Die Herde schaut zu
-      schaefer(110, 520, 1.15, 1); trSchaf(220, 530, F.wolke, 1.1, 1); trSchaf(310, 515, F.kruemel, 1.1, 1); trSchaf(400, 530, F.socke, 1.1, 1);
-      ctx.globalAlpha = 0.5; trSchaf(270, 440 + Math.sin(zeit * 3) * 8, F.lotte, 1.0, 1, false, true); ctx.globalAlpha = 1;
-      if (s > 2.4) text('👋', 400, 460, 26, '#fff', 'center', false);
+      schaefer(110, 495, 1.15, 1); trSchaf(220, 505, F.wolke, 1.1, 1); trSchaf(310, 490, F.kruemel, 1.1, 1); trSchaf(400, 505, F.socke, 1.1, 1);
+      ctx.globalAlpha = 0.5; trSchaf(270, 415 + Math.sin(zeit * 3) * 8, F.lotte, 1.0, 1, false, true); ctx.globalAlpha = 1;
+      if (s > 2.4) text('👋', 400, 440, 26, '#fff', 'center', false);
     } }, toene: [[0.3, () => sound.knarz()], [1.4, TICK], [1.6, TICK], [1.8, TICK], [2.0, () => { sound.boing(); rauschen(1.4, 300, 2500, 0.3); }], [2.4, () => sound.jaul()]] },
     { szene: { dauer: 3.0, harterSchnitt: true, malen(s) {   // … und PLATSCH in den Ententeich!
       hof(0.8); teich(W / 2, 470, 300, 70, 0.4);
