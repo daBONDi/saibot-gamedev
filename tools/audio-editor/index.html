@@ -1,0 +1,343 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>🎧 Audio-Editor</title>
+<style>
+  :root { --bg:#16181d; --karte:#22252d; --rand:#323642; --text:#e8e8ec; --grau:#9a9fb0; --akzent:#ffb02e; --gut:#3ccf6e; --schlecht:#ff5a5a; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:system-ui, sans-serif; background:var(--bg); color:var(--text); }
+  header { position:sticky; top:0; z-index:5; background:#1c1f26; border-bottom:1px solid var(--rand); padding:12px 20px; display:flex; flex-wrap:wrap; gap:12px; align-items:center; }
+  h1 { font-size:20px; margin:0 12px 0 0; }
+  select, input[type=search], button { font:inherit; background:var(--karte); color:var(--text); border:1px solid var(--rand); border-radius:8px; padding:6px 10px; }
+  button { cursor:pointer; }
+  button:hover { border-color:var(--akzent); }
+  button.an { background:var(--akzent); color:#111; border-color:var(--akzent); }
+  label { color:var(--grau); font-size:14px; display:flex; gap:6px; align-items:center; }
+  main { padding:16px 20px 120px; max-width:1200px; margin:auto; }
+  .hinweis { color:var(--grau); font-size:14px; }
+  .gruppe { background:var(--karte); border:1px solid var(--rand); border-radius:12px; margin:14px 0; padding:12px 14px; }
+  .gruppe h2 { margin:0 0 2px; font-size:17px; }
+  .prompt { color:var(--grau); font-size:13px; margin-bottom:8px; font-style:italic; }
+  .sample { display:grid; grid-template-columns:44px 110px 1fr auto; gap:10px; align-items:center; padding:6px; border-radius:8px; border:2px solid transparent; }
+  .sample.aktiv { border-color:var(--akzent); background:#2a2e38; }
+  .sample.fav .name { color:var(--gut); }
+  .sample.weg { opacity:.4; }
+  .play { width:40px; height:40px; border-radius:50%; font-size:18px; padding:0; }
+  .name { font-weight:600; font-size:14px; }
+  .name small { display:block; color:var(--grau); font-weight:400; }
+  canvas { width:100%; height:56px; background:#14161b; border-radius:6px; cursor:pointer; display:block; }
+  .knoepfe { display:flex; gap:4px; }
+  .knoepfe button { padding:4px 8px; }
+  .leer { text-align:center; color:var(--grau); padding:40px; }
+  #werkbank { position:fixed; left:0; right:0; bottom:0; background:#1c1f26; border-top:2px solid var(--akzent); padding:10px 20px; display:none; gap:10px; flex-wrap:wrap; align-items:center; z-index:6; }
+  #werkbank.offen { display:flex; }
+  #werkbank b { margin-right:8px; }
+  #wbWelle { width:100%; height:90px; }
+  kbd { background:#333; border-radius:4px; padding:1px 5px; font-size:12px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>🎧 Audio-Editor</h1>
+  <label>Spiel <select id="spielWahl"></select></label>
+  <label>Ordner <select id="ordnerWahl"><option value="sounds">🔊 sounds</option><option value="musik">🎵 musik</option></select></label>
+  <input type="search" id="suche" placeholder="🔍 Suchen …">
+  <button id="nurFav">⭐ Nur Favoriten</button>
+  <button id="wegAus">🙈 Schlechte ausblenden</button>
+  <label>Lautstärke <input type="range" id="laut" min="0" max="1.5" step="0.05" value="1"></label>
+  <label>Tempo <input type="range" id="tempo" min="0.5" max="2" step="0.05" value="1"> <span id="tempoZahl">1.00×</span></label>
+  <label><input type="checkbox" id="schleife"> Schleife</label>
+  <button id="kopieren">📋 Favoriten kopieren</button>
+  <button id="neuLaden">🔄</button>
+</header>
+<main>
+  <p class="hinweis">Tasten: <kbd>↑</kbd><kbd>↓</kbd> auswählen · <kbd>Leertaste</kbd> abspielen · <kbd>F</kbd> Favorit ⭐ · <kbd>X</kbd> schlecht 👎 · <kbd>E</kbd> bearbeiten ✂️ · Klick in die Welle = ab dort spielen</p>
+  <div id="liste"></div>
+</main>
+
+<div id="werkbank">
+  <b id="wbName">✂️</b>
+  <canvas id="wbWelle"></canvas>
+  <span class="hinweis">Ziehen in der Welle = Stück auswählen</span>
+  <button id="wbPlay">▶️ Auswahl spielen</button>
+  <button id="wbZuschneiden">✂️ Zuschneiden</button>
+  <button id="wbLauter">🔊 Maximal laut</button>
+  <button id="wbFade">📉 Ausblenden</button>
+  <button id="wbRueck">🔁 Rückwärts</button>
+  <button id="wbReset">↩️ Original</button>
+  <button id="wbSpeichern">💾 Als WAV herunterladen</button>
+  <button id="wbZu">✖</button>
+</div>
+
+<script>
+// Läuft nur über den lokalen Server (localhost:8080), denn er zeigt die Ordnerinhalte an.
+const WURZEL = '../../spiele/';
+const $ = id => document.getElementById(id);
+const ctx = new (window.AudioContext || window.webkitAudioContext)();
+const gain = ctx.createGain(); gain.connect(ctx.destination);
+
+let samples = [];        // {datei, url, gruppe, variante, puffer, canvas, el}
+let aktiv = -1;
+let quelle = null, startZeit = 0, startOffset = 0, spieltIdx = -1;
+let nurFav = false, wegAus = false;
+const marken = JSON.parse(localStorage.getItem('audioEditorMarken') || '{}');
+const merken = () => localStorage.setItem('audioEditorMarken', JSON.stringify(marken));
+
+async function ordnerLesen(pfad) {
+  const r = await fetch(pfad);
+  if (!r.ok) return [];
+  const html = await r.text();
+  return [...html.matchAll(/href="\.\/([^"]+)"/g)].map(m => decodeURIComponent(m[1]));
+}
+
+async function spieleLaden() {
+  const ordner = (await ordnerLesen(WURZEL)).filter(n => n.endsWith('/') && !n.startsWith('.')).map(n => n.slice(0, -1));
+  const merk = localStorage.getItem('audioEditorSpiel');
+  $('spielWahl').innerHTML = ordner.map(o => `<option ${o === merk ? 'selected' : ''}>${o}</option>`).join('');
+  if (!merk && ordner.includes('klecks')) $('spielWahl').value = 'klecks';
+  await samplesLaden();
+}
+
+async function creditsLesen(spiel) {
+  const r = await fetch(`${WURZEL}${spiel}/assets/CREDITS.md`);
+  if (!r.ok) return {};
+  const info = {};
+  for (const z of (await r.text()).split('\n')) {
+    const m = z.match(/`assets\/[^`]*\/([^`/]+)\.ogg`.*?Prompt: "([^"]*)", Seed (\d+)/);
+    if (m) info[m[1]] = { prompt: m[2], seed: m[3] };
+  }
+  return info;
+}
+
+async function samplesLaden() {
+  stopp();
+  const spiel = $('spielWahl').value, ordner = $('ordnerWahl').value;
+  localStorage.setItem('audioEditorSpiel', spiel);
+  const basis = `${WURZEL}${spiel}/assets/${ordner}/`;
+  const dateien = (await ordnerLesen(basis)).filter(n => /\.(ogg|mp3|wav)$/i.test(n));
+  // .wav nur zeigen, wenn es keine .ogg mit gleichem Namen gibt
+  const ogg = new Set(dateien.filter(d => d.endsWith('.ogg')).map(d => d.slice(0, -4)));
+  const zeigen = dateien.filter(d => !(d.endsWith('.wav') && ogg.has(d.slice(0, -4))));
+  const info = await creditsLesen(spiel);
+  samples = zeigen.sort().map(d => {
+    const stamm = d.replace(/\.[^.]+$/, '');
+    const m = stamm.match(/^(.*)_v(\d+)$/);
+    return { datei: d, stamm, url: basis + d, gruppe: m ? m[1] : stamm, variante: m ? 'v' + m[2] : '', info: info[stamm], schluessel: `${spiel}/${ordner}/${stamm}` };
+  });
+  aktiv = -1;
+  zeichneListe();
+  for (const s of samples) laden(s); // im Hintergrund dekodieren
+}
+
+async function laden(s) {
+  if (s.puffer) return s.puffer;
+  if (!s.ladeVersprechen) s.ladeVersprechen = fetch(s.url).then(r => r.arrayBuffer()).then(b => ctx.decodeAudioData(b)).then(p => {
+    s.puffer = p; s.original = p;
+    if (s.el) { s.el.querySelector('small').textContent = `${s.variante} · ${p.duration.toFixed(2)} s`; welle(s.canvas, p); }
+    return p;
+  }).catch(() => { if (s.el) s.el.querySelector('small').textContent = 'Fehler beim Laden'; });
+  return s.ladeVersprechen;
+}
+
+function sichtbar(s) {
+  const q = $('suche').value.toLowerCase();
+  const mk = marken[s.schluessel];
+  if (nurFav && mk !== 'fav') return false;
+  if (wegAus && mk === 'weg') return false;
+  return !q || s.stamm.toLowerCase().includes(q) || (s.info?.prompt || '').toLowerCase().includes(q);
+}
+
+function zeichneListe() {
+  const liste = $('liste'); liste.innerHTML = '';
+  const gruppen = {};
+  samples.forEach((s, i) => { s.el = null; if (sichtbar(s)) (gruppen[s.gruppe] ||= []).push(i); });
+  const namen = Object.keys(gruppen);
+  if (!namen.length) { liste.innerHTML = `<div class="leer">Keine Sounds gefunden 🤷<br>Die KI legt sie in <code>spiele/${$('spielWahl').value}/assets/${$('ordnerWahl').value}/</code> ab.</div>`; return; }
+  for (const g of namen) {
+    const box = document.createElement('div'); box.className = 'gruppe';
+    const erstes = samples[gruppen[g][0]];
+    box.innerHTML = `<h2>${g}</h2>` + (erstes.info ? `<div class="prompt">„${erstes.info.prompt}"</div>` : '');
+    for (const i of gruppen[g]) {
+      const s = samples[i];
+      const el = document.createElement('div'); el.className = 'sample';
+      el.innerHTML = `<button class="play">▶️</button>
+        <div class="name">${s.variante || s.stamm}<small>${s.puffer ? s.puffer.duration.toFixed(2) + ' s' : 'lädt …'}</small></div>
+        <canvas></canvas>
+        <div class="knoepfe"><button data-m="fav" title="Favorit (F)">⭐</button><button data-m="weg" title="Schlecht (X)">👎</button><button data-m="edit" title="Bearbeiten (E)">✂️</button></div>`;
+      s.el = el; s.canvas = el.querySelector('canvas');
+      el.querySelector('.play').onclick = () => { waehle(i); umschalten(i); };
+      s.canvas.onclick = e => { waehle(i); const r = s.canvas.getBoundingClientRect(); spiele(i, (e.clientX - r.left) / r.width); };
+      el.querySelectorAll('[data-m]').forEach(b => b.onclick = () => { waehle(i); b.dataset.m === 'edit' ? werkbankAuf(i) : markiere(i, b.dataset.m); });
+      box.appendChild(el);
+      markeAnzeigen(s);
+      if (s.puffer) welle(s.canvas, s.puffer);
+    }
+    liste.appendChild(box);
+  }
+  if (aktiv >= 0 && samples[aktiv].el) samples[aktiv].el.classList.add('aktiv');
+}
+
+function markeAnzeigen(s) {
+  if (!s.el) return;
+  const mk = marken[s.schluessel];
+  s.el.classList.toggle('fav', mk === 'fav'); s.el.classList.toggle('weg', mk === 'weg');
+  s.el.querySelector('[data-m=fav]').classList.toggle('an', mk === 'fav');
+  s.el.querySelector('[data-m=weg]').classList.toggle('an', mk === 'weg');
+}
+
+function markiere(i, art) {
+  const s = samples[i];
+  marken[s.schluessel] === art ? delete marken[s.schluessel] : (marken[s.schluessel] = art);
+  merken(); markeAnzeigen(s);
+}
+
+function welle(canvas, puffer, fortschritt = -1, auswahl = null) {
+  const dpr = devicePixelRatio || 1;
+  const w = canvas.width = canvas.clientWidth * dpr, h = canvas.height = canvas.clientHeight * dpr;
+  const g = canvas.getContext('2d');
+  g.fillStyle = '#14161b'; g.fillRect(0, 0, w, h);
+  if (auswahl) { g.fillStyle = 'rgba(255,176,46,.25)'; g.fillRect(auswahl[0] * w, 0, (auswahl[1] - auswahl[0]) * w, h); }
+  const d = puffer.getChannelData(0), schritt = Math.max(1, Math.floor(d.length / w));
+  for (let x = 0; x < w; x++) {
+    let mn = 1, mx = -1;
+    for (let j = x * schritt; j < (x + 1) * schritt && j < d.length; j++) { const v = d[j]; if (v < mn) mn = v; if (v > mx) mx = v; }
+    g.fillStyle = fortschritt >= 0 && x / w < fortschritt ? '#ffb02e' : '#5b8cff';
+    g.fillRect(x, (1 - mx) * h / 2, 1, Math.max(1, (mx - mn) * h / 2));
+  }
+}
+
+async function spiele(i, ab = 0, bis = 1) {
+  stopp();
+  const s = samples[i]; const p = await laden(s); if (!p) return;
+  if (ctx.state === 'suspended') await ctx.resume();
+  quelle = ctx.createBufferSource(); quelle.buffer = p;
+  quelle.playbackRate.value = +$('tempo').value;
+  quelle.loop = $('schleife').checked;
+  if (quelle.loop) { quelle.loopStart = ab * p.duration; quelle.loopEnd = bis * p.duration; }
+  quelle.connect(gain);
+  startOffset = ab * p.duration; startZeit = ctx.currentTime; spieltIdx = i;
+  if (quelle.loop) quelle.start(0, startOffset); else quelle.start(0, startOffset, (bis - ab) * p.duration);
+  const q = quelle;
+  q.onended = () => { if (quelle === q) stopp(); };
+  if (s.el) s.el.querySelector('.play').textContent = '⏹️';
+  animiere();
+}
+
+function stopp() {
+  if (quelle) { const q = quelle; quelle = null; try { q.stop(); } catch {} }
+  if (spieltIdx >= 0) { const s = samples[spieltIdx]; if (s?.el) { s.el.querySelector('.play').textContent = '▶️'; if (s.puffer) welle(s.canvas, s.puffer); } }
+  spieltIdx = -1;
+}
+
+function umschalten(i) { spieltIdx === i ? stopp() : spiele(i); }
+
+function animiere() {
+  if (!quelle || spieltIdx < 0) return;
+  const s = samples[spieltIdx], p = s.puffer;
+  let t = startOffset + (ctx.currentTime - startZeit) * quelle.playbackRate.value;
+  if (quelle.loop) t = quelle.loopStart + (t - quelle.loopStart) % (quelle.loopEnd - quelle.loopStart);
+  if (s.el) welle(s.canvas, p, t / p.duration);
+  requestAnimationFrame(animiere);
+}
+
+function waehle(i) {
+  if (aktiv >= 0 && samples[aktiv]?.el) samples[aktiv].el.classList.remove('aktiv');
+  aktiv = i;
+  const el = samples[i]?.el; if (el) { el.classList.add('aktiv'); el.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }
+}
+
+// ---------- Werkbank (Bearbeiten) ----------
+let wb = -1, auswahl = [0, 1];
+function werkbankAuf(i) {
+  wb = i; auswahl = [0, 1];
+  $('wbName').textContent = '✂️ ' + samples[i].stamm;
+  $('werkbank').classList.add('offen');
+  laden(samples[i]).then(wbZeichnen);
+}
+function wbZeichnen() { if (wb >= 0 && samples[wb].puffer) welle($('wbWelle'), samples[wb].puffer, -1, auswahl); }
+function neuerPuffer(alt, laenge) { return ctx.createBuffer(alt.numberOfChannels, Math.max(1, laenge), alt.sampleRate); }
+function bearbeite(fn) { const s = samples[wb]; s.puffer = fn(s.puffer); auswahl = [0, 1]; wbZeichnen(); if (s.el) { welle(s.canvas, s.puffer); s.el.querySelector('small').textContent = `${s.variante} · ${s.puffer.duration.toFixed(2)} s ✏️`; } }
+
+(() => {
+  const c = $('wbWelle'); let ziehen = false, anfang = 0;
+  const pos = e => { const r = c.getBoundingClientRect(); return Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)); };
+  c.onpointerdown = e => { ziehen = true; anfang = pos(e); auswahl = [anfang, anfang]; c.setPointerCapture(e.pointerId); };
+  c.onpointermove = e => { if (!ziehen) return; const p = pos(e); auswahl = [Math.min(anfang, p), Math.max(anfang, p)]; wbZeichnen(); };
+  c.onpointerup = () => { ziehen = false; if (auswahl[1] - auswahl[0] < 0.005) auswahl = [0, 1]; wbZeichnen(); };
+})();
+$('wbPlay').onclick = () => spiele(wb, auswahl[0], auswahl[1]);
+$('wbZuschneiden').onclick = () => bearbeite(p => {
+  const a = Math.floor(auswahl[0] * p.length), b = Math.floor(auswahl[1] * p.length), n = neuerPuffer(p, b - a);
+  for (let k = 0; k < p.numberOfChannels; k++) n.getChannelData(k).set(p.getChannelData(k).subarray(a, b));
+  return n;
+});
+$('wbLauter').onclick = () => bearbeite(p => {
+  let max = 0; for (let k = 0; k < p.numberOfChannels; k++) for (const v of p.getChannelData(k)) max = Math.max(max, Math.abs(v));
+  const f = max > 0 ? 0.98 / max : 1, n = neuerPuffer(p, p.length);
+  for (let k = 0; k < p.numberOfChannels; k++) { const q = p.getChannelData(k), z = n.getChannelData(k); for (let j = 0; j < q.length; j++) z[j] = q[j] * f; }
+  return n;
+});
+$('wbFade').onclick = () => bearbeite(p => {
+  const n = neuerPuffer(p, p.length), start = Math.floor((auswahl[1] - auswahl[0] < 1 ? auswahl[0] : 0.7) * p.length);
+  for (let k = 0; k < p.numberOfChannels; k++) { const q = p.getChannelData(k), z = n.getChannelData(k);
+    for (let j = 0; j < q.length; j++) z[j] = j < start ? q[j] : q[j] * (1 - (j - start) / (q.length - start)); }
+  return n;
+});
+$('wbRueck').onclick = () => bearbeite(p => {
+  const n = neuerPuffer(p, p.length);
+  for (let k = 0; k < p.numberOfChannels; k++) { n.getChannelData(k).set(p.getChannelData(k)); n.getChannelData(k).reverse(); }
+  return n;
+});
+$('wbReset').onclick = () => bearbeite(() => samples[wb].original);
+$('wbZu').onclick = () => { $('werkbank').classList.remove('offen'); wb = -1; };
+$('wbSpeichern').onclick = () => {
+  const s = samples[wb], blob = alsWav(s.puffer);
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = s.stamm + '_bearbeitet.wav'; a.click();
+};
+function alsWav(p) {
+  const kn = p.numberOfChannels, len = p.length, buf = new ArrayBuffer(44 + len * kn * 2), v = new DataView(buf);
+  const str = (o, t) => [...t].forEach((c, i) => v.setUint8(o + i, c.charCodeAt(0)));
+  str(0, 'RIFF'); v.setUint32(4, 36 + len * kn * 2, true); str(8, 'WAVEfmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true);
+  v.setUint16(22, kn, true); v.setUint32(24, p.sampleRate, true); v.setUint32(28, p.sampleRate * kn * 2, true); v.setUint16(32, kn * 2, true);
+  v.setUint16(34, 16, true); str(36, 'data'); v.setUint32(40, len * kn * 2, true);
+  const kanaele = [...Array(kn)].map((_, k) => p.getChannelData(k));
+  let o = 44; for (let j = 0; j < len; j++) for (let k = 0; k < kn; k++) { const x = Math.max(-1, Math.min(1, kanaele[k][j])); v.setInt16(o, x < 0 ? x * 0x8000 : x * 0x7fff, true); o += 2; }
+  return new Blob([buf], { type: 'audio/wav' });
+}
+
+// ---------- Bedienung ----------
+$('spielWahl').onchange = samplesLaden;
+$('ordnerWahl').onchange = samplesLaden;
+$('neuLaden').onclick = samplesLaden;
+$('suche').oninput = zeichneListe;
+$('nurFav').onclick = e => { nurFav = !nurFav; e.target.classList.toggle('an', nurFav); zeichneListe(); };
+$('wegAus').onclick = e => { wegAus = !wegAus; e.target.classList.toggle('an', wegAus); zeichneListe(); };
+$('laut').oninput = e => gain.gain.value = +e.target.value;
+$('tempo').oninput = e => { $('tempoZahl').textContent = (+e.target.value).toFixed(2) + '×'; if (quelle) quelle.playbackRate.value = +e.target.value; };
+$('kopieren').onclick = () => {
+  const favs = samples.filter(s => marken[s.schluessel] === 'fav').map(s => s.stamm);
+  const weg = samples.filter(s => marken[s.schluessel] === 'weg').map(s => s.stamm);
+  const text = `Spiel ${$('spielWahl').value}\nGut: ${favs.join(', ') || '–'}\nSchlecht: ${weg.join(', ') || '–'}`;
+  navigator.clipboard.writeText(text).then(() => alert('Kopiert! Füg es im Chat ein:\n\n' + text), () => prompt('Kopier das hier:', text));
+};
+document.addEventListener('keydown', e => {
+  if (e.target.matches('input[type=search]')) return;
+  const sicht = samples.map((s, i) => s.el ? i : -1).filter(i => i >= 0);
+  const pos = sicht.indexOf(aktiv);
+  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+    e.preventDefault();
+    const n = sicht[Math.max(0, Math.min(sicht.length - 1, pos + (e.key === 'ArrowDown' ? 1 : -1)))];
+    if (n !== undefined) { waehle(n); spiele(n); }
+  } else if (aktiv < 0) return;
+  else if (e.key === ' ') { e.preventDefault(); umschalten(aktiv); }
+  else if (e.key === 'f' || e.key === 'F') markiere(aktiv, 'fav');
+  else if (e.key === 'x' || e.key === 'X') markiere(aktiv, 'weg');
+  else if (e.key === 'e' || e.key === 'E') werkbankAuf(aktiv);
+});
+
+spieleLaden();
+</script>
+</body>
+</html>
