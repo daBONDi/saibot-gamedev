@@ -372,9 +372,10 @@ Object.assign(WAFFEN, {
   farbrush: { typ: 'spritzer', name: 'Farbrush', emoji: '🧽', info: 'Ganz kurze Reichweite, aber viele Kugeln auf einmal – malt richtig viel! Ein Treffer macht wenig Schaden.', modell: { form: 'farbrush' },
     cd: 0.09, kosten: 1.7, speed: 430, bremse: 3.3, schaden: 6, klecks: 19, spur: 9, streu: 0.55, anzahl: 4, reichweite: 130 },
   // 🪭 Farbfächer: wie der Pinsel – aber erst kurz ausholen, dann fliegt die Tinte viel weiter
-  farbfaecher: { typ: 'pinsel', name: 'Farbfächer', emoji: '🪭', info: 'Wie der Pinsel: halten = schieben. Beim Schwingen erst kurz ausholen – dann fliegt die Tinte richtig weit!', modell: { form: 'faecher' }, ulti: 'welle', reichweite: 240,
-    nah: { rollBreite: 16, rollSchaden: 3, rollTempo: 200, rollKosten: 1.6, schwingCd: 0.72, schwingDauer: 0.62, abwurf: 0.42, art: 'seite' },
-    schwung: { anzahl: 6, streu: 0.5, speed: 640, bremse: 1.9, schaden: 34, klecks: 14, spur: 8, kosten: 6 } },
+  farbfaecher: { typ: 'pinsel', name: 'Farbfächer', emoji: '🪭', info: 'Halten im Laufen = schieben. Klicken oder halten im Stehen = fächern: nur der ERSTE Schwung braucht kurz zum Ausholen, danach fächerst du ganz schnell weiter! 2 Treffer reichen.', modell: { form: 'faecher' }, ulti: 'welle', reichweite: 240,
+    nah: { rollBreite: 18, rollSchaden: 3, rollTempo: 205, rollKosten: 1.6, schwingCd: 0.5, schwingDauer: 0.5, abwurf: 0.4, art: 'seite',
+      schnell: { schwingCd: 0.21, schwingDauer: 0.21, abwurf: 0.07, kette: 0.35 } },   // ⚡ Folge-Schwünge: schnelles Rumfächern
+    schwung: { anzahl: 6, streu: 0.55, speed: 620, bremse: 1.9, schaden: 26, klecks: 14, spur: 8, kosten: 3.5 } },
 });
 // Welche Firma baut welche Waffe?
 for (const [f, liste] of Object.entries({
@@ -4248,6 +4249,7 @@ function mpSchnappschuss(d) {
     if (!e || !Array.isArray(a)) return;
     const [x, y, z, w, pi, hp, tinte, ulti, vx, vy, fl, ladung, schild, laserT, schwingT, schwingSeite, rueck, lt, wiederT, lebenNr, ko, tode, punkte, panzer, werferT, kugelT, werferSchuss, kugelKraft, trifRest, saugMenge, hammerSchlag] = a;
     const tot = !!(fl & 1);
+    { const nw = WAFFEN[e.waffe] && WAFFEN[e.waffe].nah; if (nw && nw.schnell && schwingT > (e.schwingT || 0) + 0.02) e.schnellSchwung = schwingT <= nw.schnell.schwingDauer + 0.03; }
     if (tot && !e.tot) { e.todT = 0.5; e.tauchAnim = 0; e.z = 0; e.taucht = false; }
     Object.assign(e, { tot, hp, tinte, schild, laserT, ladung, laden: !!(fl & 8), rollt: !!(fl & 4), schirmAuf: !!(fl & 1024), wirbelBis: fl & 2048 ? zeit + 0.15 : 0, schwingT, schwingSeite,
       letzterTreffer: lt, wiederT, ko, tode, punkte, panzer: panzer || 0, werferT: werferT || 0, kugelT: kugelT || 0, werferSchuss: werferSchuss || 0, panzerT: fl & 64 ? Math.max(e.panzerT || 0, 0.5) : 0, gigaT: fl & 128 ? Math.max(e.gigaT || 0, 0.5) : 0, trifT: fl & 256 ? Math.max(e.trifT || 0, 0.5) : 0, lingT: fl & 512 ? Math.max(e.lingT || 0, 0.2) : 0, trifRest: trifRest || 0, markiertBis: fl & 4096 ? zeit + 0.3 : 0, saugerT: fl & 8192 ? Math.max(e.saugerT || 0, 0.5) : 0, saugMenge: saugMenge || 0, hammerT: fl & 65536 ? (hammerSchlag > 0 ? hammerSchlag : Math.max(e.hammerT || 0, 0.3)) : 0, koederZielT: fl & 131072 ? Math.max(e.koederZielT || 0, 0.3) : 0, ...(e === spieler && !replay ? {} : { sprungBlob: !!(fl & 16384), inBox: fl & 32768 ? (e.inBox || { x: e.x, y: e.y, t: 9, zx: e.x, zy: e.y }) : null }),
@@ -5376,7 +5378,7 @@ function schiessen(e, dt) {
     e.haltT = e.schiesst ? e.haltT + dt : 0;
     // Ein Schwung läuft gerade: im richtigen Moment fliegt die Farbe los
     if (e.schwingT > 0) {
-      const vorher = e.schwingT, abwurf = n.schwingDauer - n.abwurf;
+      const sp = schwungP(e, n), vorher = e.schwingT, abwurf = sp.schwingDauer - sp.abwurf;
       e.schwingT -= dt;
       if (vorher > abwurf && e.schwingT <= abwurf) schwungWerfen(e, w);
       return;
@@ -5386,7 +5388,10 @@ function schiessen(e, dt) {
     // Klicken = schwingen (Pinsel: gedrückt halten im Stehen = immer weiter schwingen)
     if ((neuGedrueckt || (typVon(e.waffe) === 'pinsel' && e.schiesst && steht)) && e.schussCd <= 0) {
       if (e.tinte < w.schwung.kosten) { if (e.spieler) leerHinweis = 1.5; return; }
-      e.schwingT = n.schwingDauer; e.schussCd = n.schwingCd; e.schwingSeite = -e.schwingSeite;
+      e.schnellSchwung = !!(n.schnell && zeit < (e.kettenEnde || 0));   // 🪭 noch in der Kette? dann schnell!
+      const sp = schwungP(e, n);
+      if (n.schnell) e.kettenEnde = zeit + sp.schwingDauer + n.schnell.kette;
+      e.schwingT = sp.schwingDauer; e.schussCd = sp.schwingCd; e.schwingSeite = -e.schwingSeite;
       e.schwungArt = typVon(e.waffe) === 'roller' ? (e.z > 0 ? 'hoch' : 'seite') : n.art;   // Roller: am Boden waagrecht, im Sprung senkrecht
       if (e.spieler) ton('wusch');
       return;
@@ -5717,11 +5722,14 @@ function schwungWerfen(e, w) {
   if (d < 400) ton('platsch', e.spieler ? 0.35 : 0.3 * (1 - d / 400));
 }
 
+// 🪭 Fächer: erster Schwung langsam (ausholen), Folge-Schwünge schnell
+function schwungP(e, n) { return n.schnell && e.schnellSchwung ? n.schnell : n; }
 // Wie weit ist der Schwung? hoch = Roller über den Kopf, seite = Pinsel zur Seite
 function schwungKurve(e) {
   const w = WAFFEN[e.waffe];
   if (!w.nah || !(e.schwingT > 0)) return { hoch: 0, seite: 0 };
-  const f0 = 1 - e.schwingT / w.nah.schwingDauer, a = w.nah.abwurf / w.nah.schwingDauer;
+  const sp = schwungP(e, w.nah);
+  const f0 = Math.max(0, 1 - e.schwingT / sp.schwingDauer), a = sp.abwurf / sp.schwingDauer;
   const f = f0 < a ? f0 / a * 0.5 : 0.5 + (f0 - a) / (1 - a) * 0.5;   // Ausholen dauert so lange wie bis zum Abwurf
   if ((e.schwungArt || w.nah.art) === 'hoch') {
     const hoch = f < 0.4 ? Math.sin(f / 0.4 * Math.PI / 2) * 2.4 : f < 0.6 ? 2.4 - (f - 0.4) / 0.2 * 2.8 : -0.4 * (1 - (f - 0.6) / 0.4);
