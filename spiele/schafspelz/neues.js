@@ -6,6 +6,14 @@
 // ===== Die Liste: oben das Neueste =====
 // "video" = Name von einem Video unten in VIDEOS
 const NEUIGKEITEN = [
+  { v: 86, emoji: '❄️', titel: 'Match-Trailer: Winterdorf', text: '👻 Schleich-Wolf, 🛡️ Beschützer und 👃 Spürnase: Nur Spuren im Schnee … KLONK gegen das Schild! Und Flocke riecht nach WOLF. Rauswurf mit dem Schlitten! (Idee von Tobias)', trailer: 'matchWinter' },
+  { v: 86, emoji: '🌋', titel: 'Match-Trailer: Vulkaninsel', text: '🐍 Schlangenwolf, 🩺 Tierarzt und 🦅 Geier: Ein Wettrennen um die Säure-Wolle! Wer ist zuerst da? (Idee von Tobias)', trailer: 'matchVulkan' },
+  { v: 86, emoji: '🏝️', titel: 'Match-Trailer: Schafsinsel', text: '⚡ Turbo-Wolf, 💨 Flitzer und 🚨 Alarm-Schaf: Zweimal HAPS hintereinander – RIIING an der Brücke – WUUUSCH! (Idee von Tobias)', trailer: 'matchInsel' },
+  { v: 86, emoji: '🏰', titel: 'Match-Trailer: Schafsburg', text: '🤥 Lügenbaron, 🤠 Lassoschaf und 🐐 Ziege: Die Lügennase wächst, das Lasso fängt Lotte aus der Luft – und die Ziege will unbedingt raus! (Idee von Tobias)', trailer: 'matchBurg' },
+  { v: 86, emoji: '🚀', titel: 'Match-Trailer: Spaceship Mäh', text: '👥 Doppelwolf, 🔍 Snitch und 🕵️ Mordschaf: Ein Krimi im Weltall – wie kann Socke an ZWEI Orten gleichzeitig sein? (Idee von Tobias)', trailer: 'matchRaumschiff' },
+  { v: 86, emoji: '🌊', titel: 'Match-Trailer: Tiefsee-Station', text: '🧶 Totenträger, 📦 Beweiser und 🔨 Hammerschwinger: Die Wolle verschwindet – aber der Geist schickt eine Pfotenspur … BONK! (Idee von Tobias)', trailer: 'matchTiefsee' },
+  { v: 86, emoji: '🌾', titel: 'Match-Trailer: Herbst auf dem Bauernhof', text: '🔪 Schlachter, 🍀 Glücksschaf und 🧑‍🌾 Schäfer: Der Schlachter rät richtig … aber das Glücksschaf hat Glück! (Idee von Tobias)', trailer: 'matchHof' },
+  { v: 86, emoji: '🌕', titel: 'Match-Trailer: Vollmond-Nacht', text: '🌕 Werwolf, 🪛 Mäh-negeur und 🔧 Bastler: Zähl bis 15 – AUUUH! – und dann überleben bis zum Sonnenaufgang! (Idee von Tobias)', trailer: 'matchVollmond' },
   { v: 84, emoji: '🎥', titel: 'Großer Trailer: 3 Rollen auf einmal!', text: 'Ein ganzes Match als Zeichentrick: 📸 Bolle knipst, 🎭 Krümel verkleidet sich als Lotte, 😱 Wolke schreit – und beim Herden-Treffen zeigt das FOTO, wer es war! (Idee von Tobias)', trailer: 'matchTrailer' },
   { v: 83, emoji: '🎬', titel: 'Neue Rollen-Trailer für ALLE Rollen', text: 'Alle Rollen-Trailer laufen jetzt gleich ab: kleine Geschichte → großes Namens-Banner → „Deine Rolle ist …“ → Stück aus dem Spiel → NEUE ROLLE – JETZT SPIELEN! Und JEDE Rolle hat jetzt einen Trailer! Im Rollen-Menü: Rolle antippen → 🎬 Trailer.', trailer: 'spuernaseTrailer' },
   { v: 81, emoji: '🧶', titel: 'Neue Rolle: Totenträger', text: 'Wolf-Rolle (Idee von Tobias): Drück Q bei der Wolle – du TRÄGST sie vom Tatort weg! Versteck sie in einer einsamen Ecke! Aber wer dich mit der Wolle sieht, verpetzt dich beim Treffen!', video: 'traeger', trailer: 'traegerTrailer' },
