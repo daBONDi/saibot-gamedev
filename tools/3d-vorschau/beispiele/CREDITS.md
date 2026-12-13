@@ -1,7 +1,7 @@
 # Quellen
 
 ## 3D-Modelle
-- `baum_v1.glb`, `baum_v2.glb`, `schatztruhe_v1.glb`, `schatztruhe_v2.glb`, `obstkiste_v1.glb`, `obstkiste_v2.glb`: selbst gebaut mit Sculta (Claude + Tobias)
+- `baum_v1.glb`, `baum_v2.glb`, `schatztruhe_v1.glb`, `schatztruhe_v2.glb`, `obstkiste_v1.glb`, `obstkiste_v2.glb`, `drache_v1.glb`: selbst gebaut mit Sculta (Claude + Tobias)
 
 ## Texturen (CC0, frei verwendbar)
 - `textures/rough_wood/`: „Rough Wood“ von Rob Tuytel, Poly Haven, https://polyhaven.com/a/rough_wood, Lizenz CC0
@@ -10,3 +10,7 @@
 - `textures/coated_pine/`: „Coated Pine“ von Charlotte Baglioni & Rico Cilliers, Poly Haven, https://polyhaven.com/a/coated_pine, Lizenz CC0
   - `coated_pine_hell_*`: selbst aufgehellt (helle Kiefer) und um 90° gedreht; eingebettet in `obstkiste_v1.glb` und `obstkiste_v2.glb`
 - `textures/acme_spray.png`: selbst gemacht mit ImageMagick (Schrift DejaVu Sans Bold, freie Lizenz), Sprüh-Look; eingebettet in `obstkiste_v2.glb`
+- `textures/drachenschuppen/`: selbst gemacht (Programm `werkzeuge/schuppen-textur.py`), eingebettet in `drache_v1.glb`
+- `textures/fabric_leather_01/`: „Fabric Leather 01“ von Rob Tuytel, Poly Haven, https://polyhaven.com/a/fabric_leather_01, Lizenz CC0 (Flughaut vom Drachen)
+- `textures/marble_cliff_03/`: „Marble Cliff 03“ von Amal Kumar, Poly Haven, https://polyhaven.com/a/marble_cliff_03, Lizenz CC0 (Hörner, Krallen, Bauch vom Drachen)
+- `textures/cliff_side/`: „Cliff Side“ von James Ray Cock, Jenelle van Heerden & Dario Barresi, Poly Haven, https://polyhaven.com/a/cliff_side, Lizenz CC0 (Felsen vom Drachen)
