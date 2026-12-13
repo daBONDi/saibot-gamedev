@@ -7901,8 +7901,8 @@ function hud() {
   }
   if (spieler.koederZielT > 0) { ctx.textAlign = 'center'; textMitRand(`🎭 Zielen – Klick = Bluffbomben los! (${Math.ceil(spieler.koederZielT)} s)`, cw / 2, ch * 0.72, 24, '#ffd166'); }
   if (spieler.trankBis > zeit && !spieler.tot) {   // 🥤 Supergetränk-Anzeige
-    ctx.textAlign = 'center'; textMitRand(`🥤 SUPERGETRÄNK  ${Math.ceil(spieler.trankBis - zeit)} s`, cw / 2, ch * 0.2, 22, '#7dffb0');
-    ctx.font = '14px system-ui'; ctx.fillStyle = '#ffffffcc'; ctx.fillText('🏃 flink · ⬆️ hoch springen · 🟣 Gegnerfarbe egal · 🚀 schneller Supersprung · ⏱️ schneller wieder da', cw / 2, ch * 0.2 + 22);
+    ctx.textAlign = 'center'; textMitRand(`🥤 SUPERGETRÄNK  ${Math.ceil(spieler.trankBis - zeit)} s`, cw / 2, ch - 70, 22, '#7dffb0');
+    ctx.font = '14px system-ui'; ctx.fillStyle = '#ffffffcc'; ctx.fillText('🏃 flink · ⬆️ hoch springen · 🟣 Gegnerfarbe egal · 🚀 schneller Supersprung · ⏱️ schneller wieder da', cw / 2, ch - 48);
   }
   if (spieler.hammerT > 0) { ctx.textAlign = 'center'; textMitRand(HAI_GESAMT - spieler.hammerT < HAI_AUFSTEIGEN ? '🦈 Rauf auf den Hai …' : '🦈 HAIHAMMER! Festhalten …', cw / 2, ch * 0.72, 30, '#ffd166'); }
   if (spieler.trifT > 0) { ctx.textAlign = 'center'; textMitRand(`📡 Klick = Peilsender werfen! Noch ${spieler.trifRest} (${Math.ceil(spieler.trifT)} s)`, cw / 2, ch * 0.78, 26, '#ffd166'); }
