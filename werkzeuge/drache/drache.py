@@ -4,7 +4,8 @@ Maßstab: 1 Einheit = 1 m, Z oben, vorne = -Y. Steht auf einem Felsen (Oberkante
 import math, random, sys
 
 random.seed(42)
-G = 1.8                      # Höhe der Felsspitze (Drache steht darauf)
+MIT_FELS = '--ohne-fels' not in sys.argv     # python3 drache.py --ohne-fels → Drache steht auf dem Boden (für Spiele)
+G = 1.8 if MIT_FELS else 0.0   # Höhe der Felsspitze (Drache steht darauf)
 out = []
 nr = [0]
 def emit(s): out.append(s)
@@ -85,19 +86,20 @@ M_AUG = 'mat("auge", color=(0.85,0.8,1.0), emissive=(2.0,1.7,3.5))'
 M_FEL = 'mat("fels", color=(0.3,0.3,0.32), roughness=0.9)'
 
 # ---------------- Felsen (spitzer Berggipfel) ----------------
-emit('berg = cone(3.0, 1.15, %s, segs=9, z0=0) | %s | flat()' % (f(G), M_FEL))
-emit('berg_top = sphere(1.25, segs=8) | scale(1,0.95,0.3) | move(0,0.35,%s) | %s | flat()' % (f(G-0.1), M_FEL))
-for i in range(16):
-    a = i/16*2*math.pi + random.uniform(-0.2, 0.2)
-    rr = random.uniform(1.3, 2.7)
-    zs = max(0, G*(3.0-rr)/1.85) - 0.15
-    raus = (math.cos(a), math.sin(a), 0)
-    h = random.uniform(0.5, 1.4) * (0.6 if rr < 1.8 else 1)
-    stachel('fels', (rr*math.cos(a), rr*math.sin(a), zs), add(mul(raus, random.uniform(0.2, 0.7)), (0, 0, 1)), h, random.uniform(0.25, 0.5), M_FEL + ' | flat()', n=5)
-for i in range(7):   # Geröll am Fuß
-    a = random.uniform(0, 2*math.pi); rr = random.uniform(2.4, 2.9)
-    nm = name('geroell')
-    emit('%s = sphere(%s, segs=6) | scale(1.3,1,0.6) | rot(0,0,%s) | move(%s,%s,0.1) | %s | flat()' % (nm, f(random.uniform(0.25, 0.45)), f(random.uniform(0, 90)), f(rr*math.cos(a)), f(rr*math.sin(a)), M_FEL))
+if MIT_FELS:
+    emit('berg = cone(3.0, 1.15, %s, segs=9, z0=0) | %s | flat()' % (f(G), M_FEL))
+    emit('berg_top = sphere(1.25, segs=8) | scale(1,0.95,0.3) | move(0,0.35,%s) | %s | flat()' % (f(G-0.1), M_FEL))
+    for i in range(16):
+        a = i/16*2*math.pi + random.uniform(-0.2, 0.2)
+        rr = random.uniform(1.3, 2.7)
+        zs = max(0, G*(3.0-rr)/1.85) - 0.15
+        raus = (math.cos(a), math.sin(a), 0)
+        h = random.uniform(0.5, 1.4) * (0.6 if rr < 1.8 else 1)
+        stachel('fels', (rr*math.cos(a), rr*math.sin(a), zs), add(mul(raus, random.uniform(0.2, 0.7)), (0, 0, 1)), h, random.uniform(0.25, 0.5), M_FEL + ' | flat()', n=5)
+    for i in range(7):   # Geröll am Fuß
+        a = random.uniform(0, 2*math.pi); rr = random.uniform(2.4, 2.9)
+        nm = name('geroell')
+        emit('%s = sphere(%s, segs=6) | scale(1.3,1,0.6) | rot(0,0,%s) | move(%s,%s,0.1) | %s | flat()' % (nm, f(random.uniform(0.25, 0.45)), f(random.uniform(0, 90)), f(rr*math.cos(a)), f(rr*math.sin(a)), M_FEL))
 
 # ---------------- Körper ----------------
 ei('koerper', g((0, 0.95, 2.05)), 0.78, (1, 1.05, 0.95), 25, M_SCH)        # Becken
@@ -203,7 +205,10 @@ for s, hoch in ((1, 0.6), (-1, 0.0)):
         stachel('kralle', fin, (math.sin(w)*0.4, -0.6, -1), 0.2, 0.035, M_KRA, krumm=(0, 0.4, 0))
 
 # ---------------- Schwanz (hängt vom Felsen und ringelt sich unten herum) ----------------
-schwanz = catmull([g((0, 1.55, 1.85)), g((0.25, 2.35, 1.35)), (1.0, 3.0, 2.3), (2.2, 3.0, 1.2), (3.3, 1.6, 0.45), (3.4, -0.6, 0.32),
+if not MIT_FELS:   # Schwanz liegt am Boden und ringelt sich um die Füße
+    schwanz = catmull([g((0, 1.55, 1.85)), g((0.25, 2.35, 1.2)), (0.7, 3.0, 0.5), (1.6, 3.4, 0.24), (2.7, 2.6, 0.2), (3.1, 0.9, 0.18),
+                       (2.7, -0.7, 0.17), (1.5, -1.7, 0.16), (0.1, -2.0, 0.16), (-1.1, -1.6, 0.18), (-1.5, -0.8, 0.3)], 80)
+else: schwanz = catmull([g((0, 1.55, 1.85)), g((0.25, 2.35, 1.35)), (1.0, 3.0, 2.3), (2.2, 3.0, 1.2), (3.3, 1.6, 0.45), (3.4, -0.6, 0.32),
                    (2.4, -2.6, 0.28), (0.6, -3.6, 0.26), (-1.2, -3.3, 0.24), (-1.9, -2.2, 0.35), (-1.3, -1.8, 0.5)], 80)
 rohr('schwanz', schwanz, 0.42, 0.03, M_SCH, kugeln=False)
 kugel('schwanz', schwanz[0], 0.41, M_SCH)
