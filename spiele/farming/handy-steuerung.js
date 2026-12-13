@@ -140,7 +140,7 @@
   css.textContent = `
   html.ist-handy #hud{top:56px;left:8px;width:175px;padding:6px 9px;font-size:11px;line-height:1.35;max-height:calc(100vh - 70px)}
   html.ist-handy #hud h2{font-size:14px;margin:0 0 3px}
-  html.ist-handy #hud > button, html.ist-handy #hud input[type=range]{display:none}
+  html.ist-handy #hud > button:not(.fb-knopf), html.ist-handy #hud input[type=range]{display:none}
   html.ist-handy #bauleiste button:not(.aktiv){display:none}
   html.ist-handy.handy-hud-aus #hud{display:none}
   html.ist-handy #help{display:none!important}
