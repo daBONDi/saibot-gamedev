@@ -57,7 +57,7 @@
   <button id="neuLaden">🔄</button>
 </header>
 <main>
-  <p class="hinweis">Tasten: <kbd>↑</kbd><kbd>↓</kbd> auswählen · <kbd>Leertaste</kbd> abspielen · <kbd>F</kbd> Favorit ⭐ · <kbd>X</kbd> schlecht 👎 · <kbd>E</kbd> bearbeiten ✂️ · Klick in die Welle = ab dort spielen</p>
+  <p class="hinweis">Tasten: <kbd>↑</kbd><kbd>↓</kbd> auswählen · <kbd>Leertaste</kbd> abspielen · <kbd>F</kbd> Favorit ⭐ · <kbd>X</kbd> schlecht 👎 · <kbd>E</kbd> bearbeiten ✂️ · <kbd>C</kbd> Namen kopieren 📋 · Klick in die Welle = ab dort spielen</p>
   <div id="liste"></div>
 </main>
 
@@ -185,12 +185,12 @@ function zeichneListe() {
       el.innerHTML = `<button class="play">▶️</button>
         <div class="name">${s.kracht ? '<span class="warnung">⚠️ KRACHEN</span>' : ''}${s.variante || s.stamm}<small title="${s.messung || ''}">${s.puffer ? infoText(s) : 'lädt …'}</small></div>
         <canvas></canvas>
-        <div class="knoepfe"><button data-m="fav" title="Favorit (F)">⭐</button><button data-m="weg" title="Schlecht (X)">👎</button><button data-m="edit" title="Bearbeiten (E)">✂️</button></div>`;
+        <div class="knoepfe"><button data-m="kopie" title="Namen kopieren (C)">📋</button><button data-m="fav" title="Favorit (F)">⭐</button><button data-m="weg" title="Schlecht (X)">👎</button><button data-m="edit" title="Bearbeiten (E)">✂️</button></div>`;
       s.el = el; s.canvas = el.querySelector('canvas');
       if (s.kracht) el.classList.add('kaputt');
       el.querySelector('.play').onclick = () => { waehle(i); umschalten(i); };
       s.canvas.onclick = e => { waehle(i); const r = s.canvas.getBoundingClientRect(); spiele(i, (e.clientX - r.left) / r.width); };
-      el.querySelectorAll('[data-m]').forEach(b => b.onclick = () => { waehle(i); b.dataset.m === 'edit' ? werkbankAuf(i) : markiere(i, b.dataset.m); });
+      el.querySelectorAll('[data-m]').forEach(b => b.onclick = () => { waehle(i); b.dataset.m === 'edit' ? werkbankAuf(i) : b.dataset.m === 'kopie' ? nameKopieren(i, b) : markiere(i, b.dataset.m); });
       box.appendChild(el);
       markeAnzeigen(s);
       if (s.puffer) welle(s.canvas, s.puffer);
@@ -206,6 +206,12 @@ function markeAnzeigen(s) {
   s.el.classList.toggle('fav', mk === 'fav'); s.el.classList.toggle('weg', mk === 'weg');
   s.el.querySelector('[data-m=fav]').classList.toggle('an', mk === 'fav');
   s.el.querySelector('[data-m=weg]').classList.toggle('an', mk === 'weg');
+}
+
+function nameKopieren(i, knopf) {
+  const name = samples[i].stamm;
+  const fertig = () => { if (!knopf) return; knopf.textContent = '✅'; setTimeout(() => knopf.textContent = '📋', 1000); };
+  navigator.clipboard.writeText(name).then(fertig, () => prompt('Kopier den Namen:', name));
 }
 
 function markiere(i, art) {
@@ -357,6 +363,7 @@ document.addEventListener('keydown', e => {
   else if (e.key === 'f' || e.key === 'F') markiere(aktiv, 'fav');
   else if (e.key === 'x' || e.key === 'X') markiere(aktiv, 'weg');
   else if (e.key === 'e' || e.key === 'E') werkbankAuf(aktiv);
+  else if (e.key === 'c' || e.key === 'C') nameKopieren(aktiv, samples[aktiv].el?.querySelector('[data-m=kopie]'));
 });
 
 spieleLaden();
