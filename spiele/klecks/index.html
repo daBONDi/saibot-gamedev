@@ -9041,7 +9041,7 @@ $('kontoName').addEventListener('keydown', e => { e.stopPropagation(); if (e.key
 
 // ---------- Hauptmenü ----------
 function menuZeigen() {
-  zustand = 'menu'; anprobe = null;
+  zustand = 'menu'; anprobe = null; festShirtsAktualisieren();
   nurZeigen('menu');
   $('menuName').textContent = konto.name;
   $('menuMuenzen').textContent = konto.muenzen;
@@ -9597,6 +9597,7 @@ const stadtSp = { x: 0, y: 150, z: 0, vx: 0, vy: 0, vz: 0, winkel: -Math.PI / 2,
   tinte: 100, ladung: 0, landT: 0, lauf: 0, nr: 0, schwingT: 0, schwingSeite: 1, bonus: { ...BONUS_LEER }, gruppe: null, waffe: 'spritzer' };
 let stadtZiel = null;
 function stadtFigurBauen() {
+  festShirtsAktualisieren();   // 🎉 Fest-T-Shirt in der richtigen Farbe
   const e = stadtSp;
   if (e.gruppe) stadtGruppe.remove(e.gruppe);
   e.waffe = SETS[konto.an.waffe].basis; e.bonus = bonusVon(konto.an);
@@ -12629,6 +12630,535 @@ function stadtHud(cw, ch) {
   }
   ctx.font = '14px system-ui'; ctx.fillStyle = '#ffffffcc'; ctx.textAlign = 'center';
   ctx.fillText('WASD laufen · Shift rennen · Leertaste springen · Maus umschauen · V Kamera · Esc Menü', cw / 2, ch - 18);
+}
+
+// ================== 🎉 KLECKSFEST (eigenes Fest-Event, Thema steht in fest.js) ==================
+// Während des Fests: in der Stadt abstimmen (3 Teams), Fest-Kämpfe gegen Bots in den Festfarben, Fest-Punkte und Fest-Ränge.
+// Ab Halbzeit: 🔺 Dreifarben-Kampf (4 gegen 2 gegen 2) mit dem 🗼 Klecks-Signal in der Mitte. Nach dem Fest: 🏆 Ergebnis-Show.
+// Es gibt keinen Server: die anderen Fest-Teilnehmer werden im Spiel simuliert (immer gleich für dieselbe Fest-id) + deine echten Punkte.
+const FEST_RAENGE = [{ name: 'Fan', emoji: '🎈', ab: 0 }, { name: 'Superfan', emoji: '⭐', ab: 60 }, { name: 'Fest-Held', emoji: '🦸', ab: 180 }, { name: 'Fest-König', emoji: '👑', ab: 400 }];
+const FEST_SHIRTS = ['festshirt_a', 'festshirt_b', 'festshirt_c'];   // Bots tragen das Shirt ihres Fest-Teams
+const FEST_VORSPULEN = (() => { try { const v = Number(new URLSearchParams(location.search).get('festVorspulen')); return Number.isFinite(v) ? Math.max(-2000, Math.min(2000, v)) : 0; } catch (e) { return 0; } })();
+function festJetzt() { return Date.now() + FEST_VORSPULEN * 3600e3; }   // zum Testen: ?festVorspulen=12 (Stunden)
+function festFarbTeile(hex) {   // aus einer Farbe: hell + dunkel (wie bei FARB_PAARE)
+  const n = parseInt(hex.slice(1), 16), r = n >> 16, g = (n >> 8) & 255, b = n & 255;
+  const h = (x, y, z) => '#' + [x, y, z].map(v => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, '0')).join('');
+  return { col: hex.toLowerCase(), hell: h(r + (255 - r) * 0.45, g + (255 - g) * 0.45, b + (255 - b) * 0.45), dunkel: h(r * 0.62, g * 0.62, b * 0.62) };
+}
+const FEST = (function festLaden() {   // fest.js prüfen – ist etwas kaputt, gibt es einfach kein Fest
+  try {
+    const f = window.KLECKSFEST;
+    if (!f || typeof f !== 'object' || typeof f.id !== 'string' || !f.id || !Array.isArray(f.teams) || f.teams.length !== 3) return null;
+    const start = Date.parse(String(f.start || '')), dauer = Number(f.dauerStunden);
+    if (!Number.isFinite(start) || !(dauer > 0)) return null;
+    const teams = f.teams.map((t, i) => {
+      const farbe = t && /^#[0-9a-f]{6}$/i.test(t.farbe) ? t.farbe : ['#ff5a36', '#ffd23f', '#3fd2ff'][i];
+      return { name: String((t && t.name) || 'Team ' + (i + 1)).slice(0, 16), emoji: String((t && t.emoji) || '🎉').slice(0, 8), ...festFarbTeile(farbe) };
+    });
+    return { id: f.id.slice(0, 60), frage: String(f.frage || 'Welches Team ist das beste?').slice(0, 90), start, halbzeit: start + dauer * 1800e3, ende: start + dauer * 3600e3, teams };
+  } catch (e) { return null; }
+})();
+function festPhase() {   // 'keins' | 'bald' | 'laeuft' | 'halbzeit' (2. Hälfte) | 'vorbei'
+  if (!FEST) return 'keins';
+  const t = festJetzt();
+  return t < FEST.start ? 'bald' : t < FEST.halbzeit ? 'laeuft' : t < FEST.ende ? 'halbzeit' : 'vorbei';
+}
+function festLaeuft() { const p = festPhase(); return p === 'laeuft' || p === 'halbzeit'; }
+function festAnteil() { return FEST ? Math.max(0, Math.min(1, (festJetzt() - FEST.start) / (FEST.ende - FEST.start))) : 0; }
+function festK() { return FEST && konto && konto.fest && konto.fest.id === FEST.id ? konto.fest : null; }   // deine Fest-Daten (nur fürs aktuelle Fest)
+function festKontoHolen() { if (!festK()) konto.fest = festKontoPruefen({ id: FEST.id }); return konto.fest; }
+function festRang(p) { let i = 0; FEST_RAENGE.forEach((r, j) => { if (p >= r.ab) i = j; }); return i; }
+function festMax(liste) { let b = 0; liste.forEach((v, i) => { if (v > liste[b]) b = i; }); return b; }
+function festEsc(t) { return String(t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]); }
+function festZeitText(ms) {
+  const min = Math.max(0, Math.round(ms / 60000)), h = Math.floor(min / 60), d = Math.floor(h / 24);
+  return d >= 2 ? `${d} Tagen` : h >= 1 ? `${h} Std. ${min % 60} Min.` : `${min} Min.`;
+}
+function festSaat(id) { let h = 2166136261; for (const c of id) h = Math.imul(h ^ c.codePointAt(0), 16777619); return h >>> 0; }
+// 🌍 Simulierte Welt: wie viele Stimmen/Punkte haben die Teams (gesät aus der Fest-id) – plus deine echten Fest-Punkte (×12)
+function festWelt(anteil) {
+  const r = zufallsZahl(festSaat(FEST.id)), a = Math.max(0, Math.min(1, anteil));
+  const beliebt = [0, 1, 2].map(() => 0.75 + r() * 0.5), staerke = [0, 1, 2].map(() => 0.85 + r() * 0.3), dreiS = [0, 1, 2].map(() => 0.85 + r() * 0.3);
+  const k = festK(), mein = k ? k.team : -1, summe = beliebt[0] + beliebt[1] + beliebt[2];
+  return {
+    stimmen: beliebt.map((b, i) => Math.round(b / summe * 4200 * Math.min(1, 0.2 + a * 1.6)) + (i === mein ? 1 : 0)),
+    punkte: staerke.map((s, i) => Math.round(s * 36000 * a) + (i === mein ? k.punkte * 12 : 0)),
+    drei: dreiS.map((s, i) => Math.round(s * 14000 * Math.max(0, a - 0.5) * 2) + (i === mein ? k.dreiPunkte * 12 : 0)),
+  };
+}
+function festFuehrer() {   // wer hat zur Halbzeit geführt? (wird beim ersten Mal gemerkt)
+  const k = festK();
+  if (k && k.fuehrer >= 0) return k.fuehrer;
+  const f = festMax(festWelt(0.5).punkte);
+  if (k && festJetzt() >= FEST.halbzeit) { k.fuehrer = f; speichern(); }
+  return f;
+}
+function festErgebnis() {
+  const w = festWelt(1);
+  const kat = [{ name: 'Stimmen', emoji: '🗳️', werte: w.stimmen, wert: 1 }, { name: 'Fest-Kämpfe', emoji: '🎨', werte: w.punkte, wert: 2 }, { name: 'Dreifarben-Kämpfe', emoji: '🔺', werte: w.drei, wert: 2 }];
+  const gesamt = [0, 0, 0];
+  for (const c of kat) { c.gewinner = festMax(c.werte); gesamt[c.gewinner] += c.wert; }
+  const best = Math.max(...gesamt), kand = [0, 1, 2].filter(i => gesamt[i] === best);
+  const sieger = kand.reduce((a, b) => (w.punkte[b] > w.punkte[a] ? b : a));   // Gleichstand: mehr Fest-Punkte gewinnt
+  return { kat, gesamt, sieger };
+}
+function festShirtsAktualisieren() {   // Farben/Emojis der Fest-T-Shirts aus fest.js
+  if (!FEST) return;
+  FEST_SHIRTS.forEach((id, i) => Object.assign(HEMDEN[id], { farbe: FEST.teams[i].col, festLogo: FEST.teams[i].emoji, emoji: FEST.teams[i].emoji }));
+  const k = festK(), T = k && k.team >= 0 ? FEST.teams[k.team] : null;
+  Object.assign(HEMDEN.festshirt, T ? { farbe: T.col, festLogo: T.emoji, emoji: T.emoji, name: `Fest-T-Shirt ${T.name}` } : { farbe: '#ffffff', festLogo: '🎉', emoji: '🎉', name: 'Fest-T-Shirt' });
+}
+festShirtsAktualisieren();
+function festFarbenSetzen(liste) {   // liste[t] = welches Fest-Team spielt als Team t
+  liste.forEach((ft, t) => { const T = FEST.teams[ft]; Object.assign(TEAMS[t], { name: T.name, emoji: T.emoji, col: T.col, hell: T.hell, dunkel: T.dunkel }); });
+  farbenAnwenden();
+}
+function festRundePlanen(art) {   // wer spielt in welchem Team? (du + Bots in Fest-T-Shirts)
+  const k = festK(), mein = k && k.team >= 0 ? k.team : 0, drei = art === 'drei';
+  const bot = (team, nr, ft) => ({ team, nr, name: BOT_NAMEN[team][nr], set: zufall(SETS), aussehen: zufallsAussehen(), an: { hemd: FEST_SHIRTS[ft], schuhe: zufall(SCHUHE), kopf: zufall(KOEPFE) } });
+  const ich = (team) => ({ ...mpMeineDaten(), team, nr: 0, mensch: 'host' });
+  const auf = [];
+  let farben;
+  if (!drei) {
+    const andere = [0, 1, 2].filter(t => t !== mein);
+    farben = [mein, zufallAus(andere)];
+    auf.push(ich(0)); for (let nr = 1; nr < 4; nr++) auf.push(bot(0, nr, mein));
+    for (let nr = 0; nr < 4; nr++) auf.push(bot(1, nr, farben[1]));
+  } else {   // 🔺 Halbzeit-Führer verteidigt mit 4, die zwei anderen greifen mit je 2 an
+    const L = festFuehrer(), andere = [0, 1, 2].filter(t => t !== L);
+    if (mein === L) {
+      farben = [L, andere[0], andere[1]];
+      auf.push(ich(0)); for (let nr = 1; nr < 4; nr++) auf.push(bot(0, nr, L));
+    } else {
+      farben = [L, mein, andere.find(t => t !== mein)];
+      for (let nr = 0; nr < 4; nr++) auf.push(bot(0, nr, L));
+      auf.push(ich(1));
+    }
+    for (const t of [1, 2]) for (let nr = 0; nr < 2; nr++) if (!auf.some(a => a.team === t && a.nr === nr)) auf.push(bot(t, nr, farben[t]));
+  }
+  return { auf, farben, drei };
+}
+function festLobbyText() {
+  const n = festKampf && festKampf.art === 'drei' ? 3 : 2;
+  return (n === 3 ? '🔺 Dreifarben-Kampf: ' : '🎉 Fest-Kampf: ') + TEAMS.slice(0, n).map(t => `${t.emoji} ${t.name}`).join(' gegen ');
+}
+function festNachKampf(gewonnen, punkte) {   // nach einem Fest-Kampf: Fest-Punkte gutschreiben (gibt HTML für die Statistik zurück)
+  if (!FEST || !festRunde) return '';
+  const k = festK(); if (!k || k.team < 0) return '';
+  const drei = festRunde.art === 'drei', vorher = festRang(k.punkte);
+  const plus = (drei ? (gewonnen ? 40 : 15) : (gewonnen ? 20 : 8)) + Math.min(10, Math.floor((punkte || 0) / 300));
+  k.punkte += plus; k.kaempfe++; if (gewonnen) k.siege++;
+  if (drei) { k.drei++; k.dreiPunkte += plus; if (gewonnen) k.dreiSiege++; }
+  speichern();
+  const T = FEST.teams[k.team], ri = festRang(k.punkte), R = FEST_RAENGE[ri];
+  let html = `<br><span style="color:#ff9ad3;font-weight:bold">🎉 +${plus} Fest-Punkte für Team ${festEsc(T.emoji + ' ' + T.name)}</span> · ${R.emoji} ${R.name} (${k.punkte} P.)`;
+  if (ri > vorher) { html += `<br><span style="font-size:1.3rem;color:#ffd166">🆙 NEUER FEST-RANG: ${R.emoji} ${R.name}!</span>`; setTimeout(() => ton('fanfare'), 1200); }
+  return html;
+}
+
+// ---------- 🗳️ Fest-Stand (Fenster) ----------
+let festWahl = -1;
+function festKnopf(text, f, cls) { return knopf([text], f, cls); }
+function festEl(tag, text, cls) { const e = document.createElement(tag); if (text !== undefined) e.textContent = text; if (cls) e.className = cls; return e; }
+function festZeilen(box, werte, einheit, sofort = true) {   // 3 Balken (eine Zeile pro Team)
+  const max = Math.max(1, ...werte), zeilen = [];
+  FEST.teams.forEach((T, i) => {
+    const z = festEl('div', undefined, 'festZeile'), bahn = festEl('div', undefined, 'bahn'), fuell = festEl('div');
+    fuell.style.background = `linear-gradient(90deg, ${T.dunkel}, ${T.col})`; bahn.append(fuell);
+    const n = festEl('span', `${T.emoji} ${T.name}`, 'name'); n.style.color = T.hell;
+    z.append(n, bahn, festEl('span', `${werte[i].toLocaleString('de-DE')} ${einheit}`, 'wert'));
+    box.append(z); zeilen.push(z);
+    const w = werte[i] / max * 100;
+    if (sofort) fuell.style.width = w + '%'; else setTimeout(() => { fuell.style.width = w + '%'; }, 60);
+  });
+  return zeilen;
+}
+function festOeffnen() {
+  if (!FEST) return;
+  zustand = 'wahl'; festWahl = -1;
+  if (document.pointerLockElement) document.exitPointerLock();
+  nurZeigen('fest'); festZeichnen();
+}
+function festZeichnen() {
+  const box = $('festBox'); box.replaceChildren();
+  const ph = festPhase(), k = festK(), jetzt = festJetzt();
+  const h = festEl('h1', '🎉 KLECKSFEST'); h.style.fontSize = '2.4rem'; box.append(h);
+  const fr = festEl('p', '❓ ' + FEST.frage); fr.style.cssText = 'font-size:1.5rem;font-weight:bold;color:#fff'; box.append(fr);
+  if (ph === 'bald') box.append(festEl('p', `⏳ Das Fest beginnt in ${festZeitText(FEST.start - jetzt)}.`));
+  else if (ph === 'vorbei') box.append(festEl('p', '🏁 Das Fest ist vorbei! Die Ergebnis-Show kommt, wenn du in die Stadt gehst.'));
+  else {
+    box.append(festEl('p', `⏳ Noch ${festZeitText(FEST.ende - jetzt)}  ·  ` + (ph === 'halbzeit' ? '🔺 Zweite Hälfte: der Dreifarben-Kampf ist offen!' : `📣 Halbzeit in ${festZeitText(FEST.halbzeit - jetzt)}`)));
+    if (!k || k.team < 0) {
+      box.append(festEl('h2', '🗳️ Wähl dein Team! (nur einmal pro Fest)'));
+      const reihe = festEl('div', undefined, 'festTeams');
+      FEST.teams.forEach((T, i) => {
+        const b = festEl('button'); b.append(festEl('b', T.emoji), festEl('span', T.name));
+        b.style.borderColor = T.col; if (festWahl === i) { b.style.background = T.dunkel; b.style.transform = 'scale(1.1)'; }
+        b.onclick = () => { ton('klick'); festWahl = i; festZeichnen(); };
+        reihe.append(b);
+      });
+      box.append(reihe);
+      if (festWahl >= 0) { const T = FEST.teams[festWahl]; box.append(festKnopf(`✅ Ja, ich bin Team ${T.emoji} ${T.name}!`, () => festAbstimmen(festWahl), 'gross')); }
+      box.append(festEl('p', '👕 Du bekommst ein Fest-T-Shirt in deiner Teamfarbe!', 'kleinText'));
+    } else {
+      const T = FEST.teams[k.team], ri = festRang(k.punkte), R = FEST_RAENGE[ri], N = FEST_RAENGE[ri + 1];
+      const du = festEl('h2', `Du bist Team ${T.emoji} ${T.name}!`); du.style.color = T.hell; du.style.fontSize = '1.5rem'; box.append(du);
+      box.append(festEl('p', `${R.emoji} Fest-Rang: ${R.name}  ·  ${k.punkte} Fest-Punkte` + (N ? `  ·  noch ${N.ab - k.punkte} bis ${N.emoji} ${N.name}` : '  ·  höchster Rang! 👑')));
+      if (N) { const bahn = festEl('div', undefined, 'balken'); bahn.style.cssText = 'height:0.9rem;margin:0.3rem auto;max-width:26rem;background:#ffffff18'; const f = festEl('div'); f.style.cssText = `width:${(k.punkte - R.ab) / (N.ab - R.ab) * 100}%;background:${T.col}`; bahn.append(f); box.append(bahn); }
+      box.append(festEl('p', `🎨 Fest-Kämpfe: ${k.kaempfe} (${k.siege} Siege)  ·  🔺 Dreifarben: ${k.drei} (${k.dreiSiege} Siege)`, 'kleinText'));
+      box.append(festKnopf('🎉 Fest-Kampf starten', () => festKampfStarten('fest'), 'gross'));
+      box.append(festEl('p', 'Dein Team gegen ein anderes Fest-Team (4 gegen 4). Sieg = 20 Fest-Punkte, sonst 8 (+ Bonus fürs Malen).', 'kleinText'));
+      if (ph === 'halbzeit') {
+        const L = festFuehrer(), LT = FEST.teams[L];
+        box.append(festKnopf('🔺 Dreifarben-Kampf starten', () => festKampfStarten('drei'), 'gross'));
+        box.append(festEl('p', (k.team === L ? `🛡️ Dein Team hat zur Halbzeit geführt: Ihr VERTEIDIGT mit 4 Spielern gegen 2 + 2 Angreifer!`
+          : `⚔️ Team ${LT.emoji} ${LT.name} hat geführt und verteidigt mit 4. Du greifst mit 2 an – erobert das 🗼 Klecks-Signal in der Mitte!`) + ' Sieg = 40 Fest-Punkte, sonst 15.', 'kleinText'));
+      } else { const b = festKnopf(`🔺 Dreifarben-Kampf (ab Halbzeit, in ${festZeitText(FEST.halbzeit - jetzt)})`, () => {}, 'gross'); b.disabled = true; b.style.opacity = '0.45'; box.append(b); }
+      if (konto.an.hemd !== 'festshirt' && konto.besitz.hemd.includes('festshirt')) box.append(festKnopf('👕 Fest-T-Shirt anziehen', () => { ton('kauf'); konto.an.hemd = 'festshirt'; speichern(); stadtFigurBauen(); festZeichnen(); }, 'klein'));
+      box.append(festEl('p', '🤖 Fest-Kämpfe gibt es gegen Bots (nicht online mit Freunden).', 'kleinText'));
+    }
+    box.append(festEl('h2', '📊 Zwischenstand'));
+    const w = festWelt(festAnteil());
+    festZeilen(box, w.stimmen, 'Stimmen');
+    if (ph === 'halbzeit') { box.append(festEl('p', '🎨 Fest-Punkte zur Halbzeit:', 'kleinText')); festZeilen(box, festWelt(0.5).punkte, 'P.'); }
+    else box.append(festEl('p', '🤫 Die Fest-Punkte werden erst zur Halbzeit verraten!', 'kleinText'));
+    box.append(festEl('p', '(Die anderen Fest-Fans werden im Spiel simuliert – deine Fest-Punkte zählen echt mit!)', 'kleinText'));
+  }
+  box.append(festKnopf('⬅ Zurück in die Stadt', festZu, 'klein'));
+}
+function festZu() { festWahl = -1; ton('klick'); shopVonStadt = true; stadtBetreten(); }
+function festAbstimmen(i) {
+  if (!festLaeuft() || !(i >= 0 && i < 3)) return;
+  const k = festKontoHolen(); if (k.team >= 0) return;
+  k.team = i; sacheGeben('hemd', 'festshirt'); konto.an.hemd = 'festshirt';
+  festShirtsAktualisieren(); speichern(); stadtFigurBauen();
+  ton('sieg'); meldung(`🎉 Du bist jetzt Team ${FEST.teams[i].emoji} ${FEST.teams[i].name}! Dein Fest-T-Shirt hast du schon an 👕`);
+  festWahl = -1; festZeichnen();
+}
+function festKampfStarten(art) {
+  const k = festK();
+  if (!festLaeuft() || !k || k.team < 0 || (art === 'drei' && festPhase() !== 'halbzeit')) return;
+  ton('klick'); festKampf = { art };
+  nurZeigen(null); lobbyBetreten();
+}
+
+// ---------- 📣 Halbzeit-Bericht und 🏆 Ergebnis-Show ----------
+function festBeimBetreten() {   // beim Betreten der Stadt: gibt true zurück, wenn ein Fenster aufgeht
+  if (!FEST || !konto) return false;
+  const ph = festPhase(), k = festK();
+  if (ph === 'vorbei' && k && k.team >= 0 && !k.showGesehen) { festShowStarten(); return true; }
+  if (ph === 'halbzeit' && !(k && k.halbzeitGesehen)) { festHalbzeitZeigen(); return true; }
+  return false;
+}
+function festFensterAuf(id) { zustand = 'wahl'; if (document.pointerLockElement) document.exitPointerLock(); nurZeigen(id); }
+function festFensterZu() { festShowToken++; ton('klick'); shopVonStadt = true; stadtBetreten(); }
+function festHalbzeitZeigen() {
+  const k = festKontoHolen(); k.halbzeitGesehen = true; speichern();
+  festFensterAuf('festShow');
+  const box = $('festShowBox'); box.replaceChildren();
+  box.append(festEl('h1', '📣 HALBZEIT-BERICHT'), festEl('p', '🎉 Klecksfest: ' + FEST.frage));
+  const L = festFuehrer(), LT = FEST.teams[L];
+  box.append(festEl('h2', '🎨 Fest-Punkte bis zur Halbzeit'));
+  festZeilen(box, festWelt(0.5).punkte, 'P.', false);
+  const fuehrt = festEl('p', `🥇 Team ${LT.emoji} ${LT.name} führt!`, 'festGross festPop'); fuehrt.style.color = LT.hell; fuehrt.style.animationDelay = '1.4s'; box.append(fuehrt);
+  box.append(festEl('p', `🔺 Ab jetzt gibt es den DREIFARBEN-KAMPF: Team ${LT.name} verteidigt mit 4 Spielern. Die zwei anderen Teams greifen mit je 2 Spielern an. In der Mitte steht das 🗼 Klecks-Signal – wer es erobert, bekommt einen Farb-Leuchtturm, der ganz viel Farbe verspritzt!`));
+  if (k.team >= 0) box.append(festEl('p', k.team === L ? '🛡️ Dein Team führt – ihr seid die Verteidiger!' : '⚔️ Dein Team greift an – holt euch das Klecks-Signal!', 'festGross'));
+  box.append(festEl('p', '(Die anderen Fest-Fans werden im Spiel simuliert.)', 'kleinText'));
+  box.append(festKnopf('👍 Los geht\'s!', festFensterZu, 'gross'));
+  ton('fanfare');
+}
+let festShowToken = 0;
+function festShowStarten() {
+  const k = festK(); if (!k || k.team < 0) return;
+  const E = festErgebnis(), mein = k.team, gewonnen = E.sieger === mein, ri = festRang(k.punkte);
+  const belohnung = (gewonnen ? 500 : 200) + ri * 100;
+  const schonBezahlt = k.showGesehen;
+  if (!schonBezahlt) { k.showGesehen = true; konto.muenzen += belohnung; speichern(); }   // gleich speichern: auch wenn man das Fenster schließt
+  festFensterAuf('festShow');
+  const token = ++festShowToken, box = $('festShowBox');
+  const spaeter = (s, f) => setTimeout(() => { if (token === festShowToken) f(); }, s * 1000);
+  box.replaceChildren(festEl('h1', '🏆 KLECKSFEST-ERGEBNIS'), festEl('p', '❓ ' + FEST.frage));
+  const buehne = festEl('div'); box.append(buehne);
+  const unten = festEl('div'); box.append(unten);
+  const skip = festKnopf('⏩ Überspringen', () => { festShowToken++; alles(true); }, 'klein'); unten.append(skip);
+  const kategorie = (c, sofort) => {
+    const d = festEl('div', undefined, 'festKat'); buehne.append(d);
+    d.append(festEl('h2', `${c.emoji} ${c.name}  (zählt ${c.wert}×)`));
+    festZeilen(d, c.werte, c.name === 'Stimmen' ? 'Stimmen' : 'P.', sofort);
+    const T = FEST.teams[c.gewinner], urteil = () => { d.classList.add('gewinner'); const p = festEl('p', `➜ ${T.emoji} ${T.name} gewinnt! (+${c.wert})`, 'festPop'); p.style.cssText = `font-weight:bold;font-size:1.3rem;color:${T.hell}`; d.append(p); };
+    if (sofort) urteil(); else { ton('wirbel'); spaeter(3.4, () => { urteil(); ton('fanfare'); }); }
+  };
+  const finale = () => {
+    const T = FEST.teams[E.sieger];
+    const s = festEl('p', `🏆 SIEGER: Team ${T.emoji} ${T.name}!`, 'festGross festPop'); s.style.color = T.hell; s.style.fontSize = '2.8rem'; buehne.append(s);
+    buehne.append(festEl('p', 'Gesamt: ' + FEST.teams.map((t, i) => `${t.emoji} ${E.gesamt[i]}`).join('  ·  ')));
+    const du = festEl('p', gewonnen ? '🎉 DEIN TEAM HAT GEWONNEN!' : `💪 Dein Team ${FEST.teams[mein].emoji} hat super mitgemacht!`, 'festGross festPop'); du.style.animationDelay = '0.5s'; buehne.append(du);
+    const R = FEST_RAENGE[ri];
+    buehne.append(festEl('p', `Dein Fest-Rang: ${R.emoji} ${R.name} (${k.punkte} Fest-Punkte)`));
+    const geld = festEl('p', schonBezahlt ? '🪙 (Belohnung schon abgeholt)' : `🪙 +${belohnung} Münzen! (${gewonnen ? 500 : 200} fürs Team + ${ri * 100} Rang-Bonus)`, 'festPop'); geld.style.cssText += ';font-size:1.5rem;color:#ffd166;animation-delay:0.9s'; buehne.append(geld);
+    unten.replaceChildren(festKnopf('🏙️ Weiter in die Stadt', festFensterZu, 'gross'));
+  };
+  function alles(sofort) {   // ⏩ alles auf einmal zeigen
+    buehne.replaceChildren(); for (const c of E.kat) kategorie(c, sofort); finale();
+    ton(gewonnen ? 'vollJubel' : 'sieg');
+  }
+  const t0 = festEl('p', '🥁 Trommelwirbel …', 'festGross'); buehne.append(t0); ton('wirbel');
+  E.kat.forEach((c, i) => spaeter(3.6 + i * 4.4, () => { if (i === 0) t0.remove(); kategorie(c, false); }));
+  spaeter(3.6 + 3 * 4.4 + 0.3, () => { finale(); ton(gewonnen ? 'vollJubel' : 'sieg'); });
+}
+
+// ---------- 🏙️ Fest-Stadt: Abendhimmel, Lichterketten, Fest-Stand mit Banner, Feuerwerk ----------
+let festStadt = null;
+function festBannerTex() {
+  const c = leinwand(1024, 224), x = c.getContext('2d');
+  FEST.teams.forEach((T, i) => { x.fillStyle = T.col; x.fillRect(i * 1024 / 3, 0, 1024 / 3 + 1, 224); });
+  x.fillStyle = 'rgba(20,18,50,0.72)'; x.fillRect(14, 14, 996, 196);
+  x.textAlign = 'center'; x.textBaseline = 'middle';
+  x.font = 'bold 40px system-ui, sans-serif'; x.fillStyle = '#ffd166'; x.fillText('🎉 KLECKSFEST 🎉', 512, 52);
+  let g = 64; x.font = `900 ${g}px system-ui, sans-serif`; while (x.measureText(FEST.frage).width > 960 && g > 24) { g -= 4; x.font = `900 ${g}px system-ui, sans-serif`; }
+  x.lineWidth = 8; x.strokeStyle = '#1b1f3a'; x.strokeText(FEST.frage, 512, 118); x.fillStyle = '#ffffff'; x.fillText(FEST.frage, 512, 118);
+  x.font = '48px system-ui, "Segoe UI Emoji", sans-serif'; x.fillText(FEST.teams.map(t => t.emoji).join('   ·   '), 512, 182);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+function festStadtBauen() {
+  const g = new THREE.Group(); stadtGruppe.add(g);
+  const S = festStadt = { gruppe: g, an: false, birnenMats: [], fw: null,
+    ziel: { fest: true, x: 0, y: -165, r: 55, text: '🎉 Klecksfest-Stand: Team wählen & Fest-Kämpfe' },
+    hindernis: { x: -78, y: -254, w: 156, h: 52 } };
+  // 🎪 Fest-Stand vor den Läden: Theke, 3 bunte Fronten mit Emojis, gestreiftes Dach
+  const holz = mat('#f3e7cf', { roughness: 0.85 }), dunkel = mat('#2b2f4a');
+  g.add(klotz(holz, 150, 32, 44, 0, 16, -228));
+  FEST.teams.forEach((T, i) => {
+    const x = -50 + i * 50, m = mat(T.col, { emissive: T.col, emissiveIntensity: 0.35 });
+    g.add(klotz(m, 46, 26, 1, x, 16, -205.7));
+    const sch = new THREE.Mesh(new THREE.PlaneGeometry(24, 24), new THREE.MeshBasicMaterial({ map: festLogoTex(T.emoji), transparent: true })); sch.position.set(x, 48, -206); g.add(sch);
+    const dach = klotz(m, 50, 3, 58, x, 76, -224); dach.rotation.x = -0.22; g.add(dach);
+  });
+  for (const sx of [-72, 72]) for (const sz of [-248, -208]) g.add(zylinder(dunkel, 1.5, 1.5, 76, sx, 38, sz));
+  const schildF = schild('🎉 KLECKSFEST', 'Team wählen & Fest-Kämpfe', '#ff5fa2', 120, 28); schildF.position.set(0, 98, -198); g.add(schildF);
+  // 🏳️ großes Banner mit der Fest-Frage auf zwei hohen Stangen
+  const tex = festBannerTex();
+  for (const sx of [-158, 158]) g.add(zylinder(MAT_METALL, 2.5, 3, 214, sx, 107, -240), kugel(MAT_GOLD, 5, sx, 217, -240));
+  for (const dreh of [0, Math.PI]) { const b = new THREE.Mesh(new THREE.PlaneGeometry(300, 66), new THREE.MeshBasicMaterial({ map: tex })); b.position.set(0, 172, dreh ? -240.6 : -239.4); b.rotation.y = dreh; g.add(b); }
+  // 💡 Mast auf dem Brunnen + Lichterketten zu den Häusern (Birnen in den 3 Festfarben)
+  g.add(zylinder(MAT_METALL, 1.2, 1.8, 92, 0, 128, 0), kugel(MAT_GOLD, 6, 0, 176, 0));
+  const oben = new THREE.Vector3(0, 168, 0);
+  const anker = [[-480, 110, -332], [-160, 110, -332], [160, 110, -332], [480, 110, -332], [-510, 100, 0], [510, 100, 0], [-430, 92, 344], [430, 88, 344], [-200, 128, 284], [200, 128, 284]];
+  const birnen = [[], [], []], kabel = mat('#2b2f4a');
+  anker.forEach(([ax, ay, az], k) => {
+    const ende = new THREE.Vector3(ax, ay, az), punkte = [];
+    for (let i = 0; i <= 24; i++) { const u = i / 24, p = oben.clone().lerp(ende, u); p.y -= 26 * 4 * u * (1 - u); punkte.push(p); if (i > 0 && i < 24 && i % 1 === 0) birnen[(i + k) % 3].push(p); }
+    g.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(punkte), new THREE.LineBasicMaterial({ color: '#1b1f3a' })));
+  });
+  const birneGeo = new THREE.SphereGeometry(2.6, 8, 6);
+  birnen.forEach((liste, t) => {
+    const m = new THREE.MeshBasicMaterial({ color: FEST.teams[t].col }); S.birnenMats.push(m);
+    const im = new THREE.InstancedMesh(birneGeo, m, liste.length);
+    liste.forEach((p, i) => { dummy.position.copy(p); dummy.scale.setScalar(1); dummy.rotation.set(0, 0, 0); dummy.updateMatrix(); im.setMatrixAt(i, dummy.matrix); });
+    g.add(im);
+  });
+  // 🏮 Lampions an den 4 Laternen
+  for (const [x, z] of [[-220, -140], [220, -140], [-220, 150], [220, 150]]) FEST.teams.forEach((T, i) => {
+    const a = i / 3 * Math.PI * 2, l = kugel(new THREE.MeshBasicMaterial({ color: T.hell }), 4.5, x + Math.cos(a) * 9, 52, z + Math.sin(a) * 9, 1, 1.3, 1); g.add(l);
+  });
+  // 🎆 Feuerwerk: ein Punkte-Netz für alle Funken
+  const N = 1400, geo = new THREE.BufferGeometry();
+  const pos = new Float32Array(N * 3), col = new Float32Array(N * 3);
+  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('color', new THREE.BufferAttribute(col, 3)); geo.setDrawRange(0, 0);
+  const punkte = new THREE.Points(geo, new THREE.PointsMaterial({ size: 9, map: teilchenPunkt, vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
+  punkte.frustumCulled = false; g.add(punkte);
+  S.fw = { N, geo, pos, col, teile: [], naechste: 0.5 };
+  g.traverse(o => { o.castShadow = false; });
+}
+function festStadtAn(an) {   // Fest-Deko ein/aus (+ Stand als Ziel und Hindernis)
+  festShirtsAktualisieren();
+  if (an && !festStadt && FEST) festStadtBauen();
+  if (!festStadt) return;
+  festStadt.an = an; festStadt.gruppe.visible = an;
+  const iz = STADT_ZIELE.indexOf(festStadt.ziel), ih = stadtHindernisse.indexOf(festStadt.hindernis);
+  if (an && iz < 0) STADT_ZIELE.push(festStadt.ziel); else if (!an && iz >= 0) STADT_ZIELE.splice(iz, 1);
+  if (an && ih < 0) stadtHindernisse.push(festStadt.hindernis); else if (!an && ih >= 0) stadtHindernisse.splice(ih, 1);
+}
+function festStadtUpdate(dt) {
+  const S = festStadt; if (!S || !S.an) return;
+  S.birnenMats.forEach((m, t) => m.color.set(FEST.teams[t].col).multiplyScalar(0.65 + 0.35 * Math.max(0, Math.sin(zeit * 2.5 + t * 2.1))));   // 💡 blinken
+  const F = S.fw;
+  F.naechste -= dt;
+  if (F.naechste <= 0 && dt > 0) {   // 🚀 neue Rakete
+    F.naechste = 0.5 + Math.random() * 1.2;
+    const farbe = new THREE.Color(FEST.teams[(Math.random() * 3) | 0].hell);
+    F.teile.push({ x: (Math.random() - 0.5) * 1500, y: 60, z: -300 - Math.random() * 900 + (Math.random() < 0.35 ? 1300 : 0), vx: (Math.random() - 0.5) * 40, vy: 430 + Math.random() * 120, vz: 0, t: 0, leben: 1 + Math.random() * 0.5, rakete: true, farbe });
+  }
+  for (let i = F.teile.length - 1; i >= 0; i--) {
+    const p = F.teile[i];
+    p.t += dt; p.vy -= (p.rakete ? 150 : 70) * dt; const br = Math.exp(-(p.rakete ? 0.2 : 1.3) * dt); p.vx *= br; p.vy *= br; p.vz *= br;
+    p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt;
+    if (p.t < p.leben) continue;
+    F.teile.splice(i, 1);
+    if (p.rakete && F.teile.length < F.N - 80) {   // 💥 BUMM – Funken in alle Richtungen
+      for (let k = 0; k < 70; k++) {
+        const u = Math.random() * 2 - 1, a = Math.random() * Math.PI * 2, r = Math.sqrt(1 - u * u), v = 150 + Math.random() * 70;
+        F.teile.push({ x: p.x, y: p.y, z: p.z, vx: r * Math.cos(a) * v, vy: u * v, vz: r * Math.sin(a) * v, t: 0, leben: 1.3 + Math.random() * 0.7, farbe: Math.random() < 0.15 ? new THREE.Color('#ffffff') : p.farbe });
+      }
+      if (zustand === 'stadt') ton('feuerwerk', 0.35);
+    }
+  }
+  const n = Math.min(F.N, F.teile.length);
+  for (let i = 0; i < n; i++) {
+    const p = F.teile[i], h = p.rakete ? 1 : Math.max(0, 1 - p.t / p.leben) * (0.7 + 0.3 * Math.sin(p.t * 30 + i));
+    F.pos[i * 3] = p.x; F.pos[i * 3 + 1] = p.y; F.pos[i * 3 + 2] = p.z;
+    F.col[i * 3] = p.farbe.r * h; F.col[i * 3 + 1] = p.farbe.g * h; F.col[i * 3 + 2] = p.farbe.b * h;
+  }
+  F.geo.setDrawRange(0, n); F.geo.attributes.position.needsUpdate = true; F.geo.attributes.color.needsUpdate = true;
+}
+function festStadtHud(cw, ch) {
+  if (!festStadt || !festStadt.an) return;
+  const k = festK(), ph = festPhase();
+  ctx.fillStyle = '#1b1f3acc'; ctx.beginPath(); ctx.roundRect(12, 82, 330, 62, 12); ctx.fill();
+  ctx.textAlign = 'left'; ctx.font = 'bold 16px system-ui'; ctx.fillStyle = '#ff9ad3';
+  ctx.fillText(`🎉 Klecksfest · noch ${festZeitText(FEST.ende - festJetzt())}${ph === 'halbzeit' ? ' · 🔺' : ''}`, 24, 106);
+  ctx.font = 'bold 15px system-ui';
+  if (k && k.team >= 0) { const T = FEST.teams[k.team], R = FEST_RAENGE[festRang(k.punkte)]; ctx.fillStyle = T.hell; ctx.fillText(`${T.emoji} Team ${T.name} · ${R.emoji} ${R.name} · ${k.punkte} P.`, 24, 130); }
+  else { ctx.fillStyle = '#ffffff'; ctx.fillText('🗳️ Wähl dein Team am Fest-Stand!', 24, 130); }
+}
+let festMusikLaedt = false;
+function festMusikStarten() {   // 🎵 Fest-Lied in der Stadt (KI-Lied, sonst bleibt die normale Stadt-Musik)
+  if (!festLaeuft() || !ac) return false;
+  if (musikModus === 'festlied' && liedQuelle) return true;
+  const bereit = FEST_LIEDER.filter(d => liedBereit(d));
+  if (bereit.length) { const ok = liedSpielen(zufallAus(bereit), 'festlied', 0, true); if (ok && musikAn) meldung('🎵 Die Kleckstronauten – Farbfest 🎉'); return ok; }
+  if (!festMusikLaedt) {
+    festMusikLaedt = true;
+    for (const d of FEST_LIEDER) {
+      if (liedPuffer[d]) continue;
+      liedPuffer[d] = 'laedt';
+      fetch(d).then(r => r.arrayBuffer()).then(b => ac.decodeAudioData(b)).then(p => {
+        liedPuffer[d] = p;
+        if ((zustand === 'stadt' || zustand === 'wahl') && musikModus === 'menu' && festLaeuft()) festMusikStarten();
+      }).catch(() => { delete liedPuffer[d]; });
+    }
+  }
+  return false;
+}
+
+// ---------- 🔺 DREIFARBEN-KAMPF: Klecks-Signal in der Mitte ----------
+const SIGNAL_R = 46, SIGNAL_ZEIT = 4, LEUCHT_DAUER = 18, SIGNAL_PAUSE = 10, LEUCHT_R = 360;
+function dreiSieger(p) {   // Index vom besten Team, -1 bei Gleichstand ganz oben
+  const b = festMax(p), zweit = Math.max(...p.filter((_, i) => i !== b));
+  return Math.abs(p[b] - zweit) < 1e-9 ? -1 : b;
+}
+function signalWeg() { if (signal) { wegUndEntsorgen(signal.g); signal = null; } }
+function signalBauen() {   // eine flache, freie Stelle in der Mitte suchen
+  signalWeg();
+  let x = W / 2, y = H / 2;
+  const gut = (px, py) => {
+    const h0 = bodenHoehe(px, py);
+    return [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1], [0.7, 0.7], [-0.7, -0.7], [0.7, -0.7], [-0.7, 0.7]].every(([dx, dy]) => {
+      const qx = px + dx * SIGNAL_R, qy = py + dy * SIGNAL_R;
+      return qx > 30 && qy > 30 && qx < W - 30 && qy < H - 30 && !istWand(qx, qy) && !inLava(qx, qy) && !imGleis(qx, qy, 10) && Math.abs(bodenHoehe(qx, qy) - h0) < 2;
+    });
+  };
+  suche: for (let r = 0; r < 700; r += 16) for (let i = 0; i < (r ? 24 : 1); i++) {
+    const a = i / 24 * Math.PI * 2, px = W / 2 + Math.cos(a) * r, py = H / 2 + Math.sin(a) * r * 0.7;
+    if (gut(px, py)) { x = px; y = py; break suche; }
+  }
+  const h = bodenHoehe(x, y), g = new THREE.Group(); g.position.set(x, h, y); scene.add(g);
+  const ringMat = new THREE.MeshBasicMaterial({ color: '#ffffff' }), scheibeMat = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.55, depthWrite: false });
+  const kristallMat = mat('#ffffff', { emissive: '#ffffff', emissiveIntensity: 0.6, roughness: 0.2 });
+  const strahlMat = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.3, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
+  g.add(zylinder(MAT_GRAU, SIGNAL_R - 8, SIGNAL_R - 4, 5, 0, 2.5, 0), ringY(ringMat, SIGNAL_R - 4, 1.8, 0, 5.4, 0));
+  const sg = new THREE.CircleGeometry(SIGNAL_R - 10, 32); sg.rotateX(-Math.PI / 2);
+  const scheibe = new THREE.Mesh(sg, scheibeMat); scheibe.position.y = 5.6; g.add(scheibe);
+  for (let i = 0; i < 3; i++) { const a = i / 3 * Math.PI * 2; g.add(zylinder(MAT_METALL, 1.2, 1.6, 26, Math.cos(a) * 14, 18, Math.sin(a) * 14)); }   // Dreibein
+  const kristall = new THREE.Mesh(new THREE.OctahedronGeometry(10), kristallMat); kristall.position.y = 42; kristall.scale.y = 1.5; g.add(kristall);
+  const strahl = new THREE.Mesh(new THREE.CylinderGeometry(16, 22, 700, 18, 1, true), strahlMat); strahl.position.y = 380; strahl.visible = false; g.add(strahl);
+  signal = { x, y, h, g, team: -1, fort: [0, 0, 0], leuchtT: 0, pauseT: 0, tick: 0, erobert: [0, 0, 0], umkaempft: false, ringMat, scheibe, scheibeMat, kristall, kristallMat, strahl, strahlMat };
+  signalZeigen();
+}
+function signalUpdate(dt) {   // nur beim Gastgeber / allein (Dreifarben gibt es nicht online)
+  const s = signal; if (!s) return;
+  if (s.leuchtT > 0) {   // 🗼 Farb-Leuchtturm spritzt Farbe im Kreis
+    s.leuchtT -= dt; s.tick -= dt;
+    while (s.tick <= 0) {
+      s.tick += 0.09;
+      const a = Math.random() * Math.PI * 2, d = 50 + Math.random() * LEUCHT_R, px = s.x + Math.cos(a) * d, py = s.y + Math.sin(a) * d;
+      if (px > 0 && py > 0 && px < W && py < H && !istWand(px, py)) klecks(px, py, 20 + Math.random() * 16, s.team, null, false);
+      spritzer(s.x, s.y, s.h + 70, s.team, 2, 320);
+    }
+    if (s.leuchtT <= 0) { s.leuchtT = 0; s.team = -1; s.pauseT = SIGNAL_PAUSE; meldung('🗼 Der Farb-Leuchtturm ist leer – gleich ist das Klecks-Signal wieder frei!'); }
+  } else if (s.pauseT > 0) {
+    s.pauseT -= dt;
+    if (s.pauseT <= 0) { meldung('🗼 Das Klecks-Signal ist wieder frei!'); ton('piep'); }
+  } else {
+    const da = [false, false, false];
+    for (const e of kleckse) {
+      if (e.tot || e.inBox || e.superSprung) continue;
+      if (Math.hypot(e.x - s.x, e.y - s.y) < SIGNAL_R && Math.abs(hAbs(e) - s.h) < 25) da[e.team] = true;
+    }
+    const angreifer = [1, 2].filter(t => da[t]);
+    s.umkaempft = (da[0] && angreifer.length > 0) || angreifer.length > 1;
+    for (const t of [1, 2]) {
+      if (angreifer.length === 1 && angreifer[0] === t && !da[0]) s.fort[t] += dt / SIGNAL_ZEIT;   // nur ein Angreifer-Team drauf, kein Verteidiger
+      else if (!da[t]) s.fort[t] = Math.max(0, s.fort[t] - dt * 0.15);                            // langsam wieder zurück
+    }
+    const t = [1, 2].find(i => s.fort[i] >= 1);
+    if (t) {   // ✅ erobert!
+      s.team = t; s.leuchtT = LEUCHT_DAUER; s.tick = 0; s.fort = [0, 0, 0]; s.erobert[t]++;
+      klecks(s.x, s.y, 90, t, null, false);
+      for (let i = 0; i < 4; i++) spritzer(s.x, s.y, s.h + 30 + i * 40, t, 14, 300);
+      meldung(`🗼 ${TEAMS[t].emoji} Team ${TEAMS[t].name} hat das Klecks-Signal erobert! Der Farb-Leuchtturm spritzt!`);
+      ton(spieler && spieler.team === t ? 'sieg' : 'alarm');
+    }
+  }
+  signalZeigen();
+}
+function signalZeigen() {
+  const s = signal; if (!s) return;
+  const best = s.fort[1] >= s.fort[2] ? 1 : 2, f = s.fort[best];
+  const farbe = s.team >= 0 ? TEAMS[s.team].col : f > 0.01 ? TEAMS[best].col : s.pauseT > 0 ? '#5a5f80' : '#ffffff';
+  s.ringMat.color.set(s.umkaempft && Math.sin(zeit * 20) > 0 ? '#ff3b3b' : farbe);
+  s.kristallMat.color.set(farbe); s.kristallMat.emissive.set(farbe);
+  s.scheibeMat.color.set(TEAMS[best].col); s.scheibe.scale.setScalar(Math.max(0.01, s.team >= 0 ? 1 : f)); s.scheibe.visible = f > 0.01 || s.team >= 0;
+  s.kristall.rotation.y = zeit * (s.leuchtT > 0 ? 6 : 1.5); s.kristall.position.y = 42 + Math.sin(zeit * 3) * 3;
+  s.strahl.visible = s.leuchtT > 0;
+  if (s.strahl.visible) { s.strahlMat.color.set(TEAMS[s.team].col); s.strahl.scale.set(1 + Math.sin(zeit * 8) * 0.12, 1, 1 + Math.sin(zeit * 8) * 0.12); s.strahlMat.opacity = 0.22 + Math.min(1, s.leuchtT) * 0.15; }
+}
+function signalZielSetzen(b) {   // 🤖 Bots: Angreifer gehen abwechselnd zum Signal, ein Verteidiger passt auf
+  const s = signal, k = b.ki;
+  if (!s || k.tanken || s.leuchtT > 0 || s.pauseT > 0 || (k.signalPause || 0) > zeit) return false;
+  const will = b.team === 0 ? b.nr === 1 && (s.fort[1] > 0.05 || s.fort[2] > 0.05) : (b.nr + Math.floor(zeit / 15)) % 2 === 0 || s.fort[b.team] > 0.1;
+  if (!will) { k.signalT = 0; return false; }
+  const d = Math.hypot(s.x - b.x, s.y - b.y);
+  k.signalT = d < 60 ? 0 : (k.signalT || 0) + 1 / 60;   // klappt es lange nicht (Wand im Weg?), erst mal was anderes machen
+  if (k.signalT > 12) { k.signalT = 0; k.signalPause = zeit + 10; return false; }
+  k.ziel = { x: s.x + Math.cos(b.nr * 2.1 + b.team) * 12, y: s.y + Math.sin(b.nr * 2.1 + b.team) * 12 }; k.zielT = 1;
+  return true;
+}
+function dreiHud(cw, ch) {   // 🔺 Zeit, 3 Farbbalken und das Klecks-Signal
+  const bw = Math.min(420, cw - 40), bx = (cw - bw) / 2;
+  ctx.fillStyle = '#1b1f3acc'; ctx.beginPath(); ctx.roundRect(bx - 10, 8, bw + 20, 118, 14); ctx.fill();
+  const min = Math.floor(Math.ceil(rest) / 60), sek = Math.ceil(rest) % 60;
+  ctx.fillStyle = rest <= 10 ? '#ff6060' : '#fff'; ctx.font = 'bold 24px system-ui'; ctx.textAlign = 'center';
+  ctx.fillText(`${min}:${String(sek).padStart(2, '0')}`, cw / 2, 34);
+  for (let t = 0; t < 3; t++) {
+    const p = zaehler[t + 1] / flaeche, y = 44 + t * 18, lx = bx + 96, lw = bw - 150;
+    ctx.textAlign = 'left'; ctx.font = 'bold 13px system-ui'; ctx.fillStyle = TEAMS[t].hell;
+    ctx.fillText(`${TEAMS[t].emoji} ${t === spieler.team ? 'DU' : t === 0 ? 'Verteid.' : 'Angreif.'}`, bx, y + 11);
+    ctx.fillStyle = '#ffffff22'; ctx.fillRect(lx, y, lw, 13);
+    ctx.fillStyle = TEAMS[t].col; ctx.fillRect(lx, y, lw * Math.min(1, p * 2), 13);
+    if (t === spieler.team) { ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.strokeRect(lx - 1, y - 1, lw + 2, 15); }
+    ctx.textAlign = 'right'; ctx.fillStyle = '#fff'; ctx.fillText((p * 100).toFixed(1) + '%', bx + bw, y + 11);
+  }
+  const s = signal; if (!s) return;
+  let text, farbe = '#ffffff';
+  if (s.leuchtT > 0) { text = `🗼 Farb-Leuchtturm: ${TEAMS[s.team].emoji} ${TEAMS[s.team].name} (${Math.ceil(s.leuchtT)} s)`; farbe = TEAMS[s.team].hell; }
+  else if (s.pauseT > 0) text = `🗼 Klecks-Signal lädt … (${Math.ceil(s.pauseT)} s)`;
+  else {
+    const best = s.fort[1] >= s.fort[2] ? 1 : 2;
+    text = s.umkaempft ? '🗼 Klecks-Signal: UMKÄMPFT! ⚔️' : s.fort[best] > 0.01 ? `🗼 ${TEAMS[best].emoji} erobert das Signal … ${Math.round(s.fort[best] * 100)}%` : '🗼 Klecks-Signal: frei (in der Mitte)';
+    if (s.fort[best] > 0.01) farbe = TEAMS[best].hell;
+  }
+  ctx.textAlign = 'center'; ctx.font = 'bold 14px system-ui'; ctx.fillStyle = farbe; ctx.fillText(text, cw / 2, 116);
 }
 
 $('wahlBots').onclick = () => { ton('klick'); festKampf = null; lobbyBetreten(); };
