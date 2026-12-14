@@ -12982,6 +12982,7 @@ function festStadtAn(an) {   // Fest-Deko ein/aus (+ Stand als Ziel und Hinderni
 }
 function festStadtUpdate(dt) {
   const S = festStadt; if (!S || !S.an) return;
+  if (zustand === 'stadt' && musikModus === 'menu' && FEST_LIEDER.some(d => liedBereit(d))) festMusikStarten();   // 🎵 Fest-Lied ist fertig geladen
   S.birnenMats.forEach((m, t) => m.color.set(FEST.teams[t].col).multiplyScalar(0.65 + 0.35 * Math.max(0, Math.sin(zeit * 2.5 + t * 2.1))));   // 💡 blinken
   const F = S.fw;
   F.naechste -= dt;

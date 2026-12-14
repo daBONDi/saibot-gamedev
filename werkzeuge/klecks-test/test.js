@@ -1,0 +1,146 @@
+// 🧪 Klecksfest-Test (headless). Start:  TZ=Europe/Berlin node werkzeuge/klecks-test/test.js
+const { laden, text } = require('./umgebung');
+let fehler = 0;
+const ok = (b, was) => { console.log((b ? '  ✅ ' : '  ❌ ') + was); if (!b) fehler++; };
+const START = Date.parse('2026-12-14T08:00');
+const H = 3600e3;
+
+function spielen(U, sek, dt = 1 / 30) {   // Spiel-Schleife ohne Bild: update + (manchmal) Zeichnen
+  const K = U.K;
+  for (let i = 0; i < sek / dt; i++) {
+    if (K('zustand') === 'intro') K('introEnde()');
+    if (['spiel', 'lobby'].includes(K('zustand'))) K(`update(${dt})`);
+    if (K('zustand') === 'feier') { K(`feierUpdate(${dt})`); K('feierHud(1280, 720)'); }
+    if (i % 10 === 0) { K('hud()'); if (K('spieler')) K(`welt3D(${dt})`); }
+  }
+}
+function zaehlerOk(K) {
+  const z = K('[...zaehler]'), f = K('flaeche');
+  return z[0] + z[1] + z[2] + z[3] === f && z.every(v => v >= 0);
+}
+function kontoMachen(K) { K('konto = neuesKonto("Tester", HAUTFARBEN[0], HAARFARBEN[0], "kurz"); konten.set(konto.name, konto); speichern()'); }
+function rundeFertig(U) {
+  const K = U.K;
+  K('rest = 0.01'); K('update(0.05)');
+  ok(K('zustand') === 'feier', 'Siegerehrung startet');
+  for (let i = 0; i < 8 && K('zustand') === 'feier'; i++) { spielen(U, 0.3); K('feier && (feier.weiter = true)'); spielen(U, 0.1); }
+  ok(K('zustand') === 'ende', 'Siegerehrung fertig → Ergebnis-Fenster');
+}
+
+console.log('\n1) Ohne Fest (fest.js leer) – normale Revier-Runde');
+{
+  const U = laden({ festCode: 'window.KLECKSFEST = null;', jetzt: START + 2 * H }), K = U.K;
+  kontoMachen(K);
+  ok(K('festPhase()') === 'keins', 'kein Fest');
+  K('stadtBetreten(true)');
+  ok(K('zustand') === 'stadt' && !K('STADT_ZIELE.some(z => z.fest)'), 'Stadt ohne Fest-Stand');
+  K('stadtUpdate(0.1); stadtZeigen(0.1); hud()');
+  K('lobbyBetreten()'); spielen(U, 0.5); K('neueRunde()');
+  ok(!K('dreiKampf') && !K('festRunde') && K('kleckse.length') === 8 && K('kleckse.every(e => e.team === 0 || e.team === 1)'), '8 Spieler in 2 Teams');
+  spielen(U, 6);
+  ok(zaehlerOk(K) && K('zaehler[3]') === 0 && K('zaehler[1] > 0 && zaehler[2] > 0'), `Zähler stimmen (${K('zaehler.join("/")')})`);
+  rundeFertig(U);
+  ok(!/Fest-Punkte/.test(U.text(U.ids.statistik)), 'keine Fest-Punkte im normalen Kampf');
+  ok(U.ids.balken3.style.display === 'none', 'kein dritter Balken');
+}
+
+console.log('\n2) Fest läuft (1. Hälfte): abstimmen + Fest-Kampf');
+const lager = {};
+{
+  const U = laden({ jetzt: START + 2 * H }), K = U.K;
+  kontoMachen(K);
+  ok(K('festPhase()') === 'laeuft', 'Phase: läuft');
+  K('stadtBetreten(true)');
+  ok(K('festStadt && festStadt.an') && K('STADT_ZIELE.some(z => z.fest)'), 'Fest-Stadt an, Stand ist ein Ziel');
+  for (let i = 0; i < 120; i++) { K('stadtUpdate(1/30)'); K('stadtZeigen(1/30)'); }
+  K('hud()');
+  ok(K('festStadt.fw.teile.length') > 0, `Feuerwerk fliegt (${K('festStadt.fw.teile.length')} Funken)`);
+  K('festOeffnen()');
+  ok(K('zustand') === 'wahl' && /Wähl dein Team/.test(U.text(U.ids.festBox)), 'Fest-Stand: Team wählen');
+  K('festKampfStarten("fest")'); ok(!K('festKampf'), 'ohne Team kein Fest-Kampf');
+  K('festWahl = 1; festZeichnen()'); K('festAbstimmen(1)');
+  ok(K('konto.fest.team') === 1 && K('konto.an.hemd') === 'festshirt' && K('HEMDEN.festshirt.farbe') === '#ffd23f', 'Team Pommes gewählt, gelbes Fest-T-Shirt an');
+  K('festAbstimmen(2)'); ok(K('konto.fest.team') === 1, 'nur einmal abstimmen');
+  K('festKampfStarten("drei")'); ok(!K('festKampf'), 'Dreifarben vor Halbzeit gesperrt');
+  K('festKampfStarten("fest")');
+  ok(K('zustand') === 'lobby' && K('TEAMS[0].name') === 'Pommes', 'Lobby in Festfarben');
+  K('hud()');
+  K('neueRunde()');
+  ok(K('festRunde && festRunde.art') === 'fest' && !K('dreiKampf'), 'Fest-Runde läuft');
+  ok(K('TEAMS[0].col') === '#ffd23f' && ['Pizza', 'Nudeln'].includes(K('TEAMS[1].name')), `Gegner: ${K('TEAMS[1].name')}`);
+  ok(K('kleckse.filter(e => !e.spieler).every(e => e.an ? true : true)') && K('spieler.team') === 0, 'du bist in Team 0');
+  spielen(U, 6);
+  ok(zaehlerOk(K), `Zähler stimmen (${K('zaehler.join("/")')})`);
+  rundeFertig(U);
+  ok(K('konto.fest.punkte') > 0 && K('konto.fest.kaempfe') === 1, `Fest-Punkte: ${K('konto.fest.punkte')}`);
+  ok(/Fest-Punkte/.test(U.text(U.ids.statistik)), 'Fest-Punkte im Ergebnis');
+  K('lobbyBetreten()'); ok(K('festKampf && festKampf.art') === 'fest', '"Nochmal" bleibt Fest-Kampf');
+  K('stadtBetreten(true)'); ok(!K('festKampf'), 'zurück in der Stadt: kein Fest-Kampf mehr geplant');
+  K('festKampf = {art: "fest"}; mp.aktiv = true; lobbyBetreten(true)'); ok(!K('festKampf'), 'online: Fest-Kampf wird abgeschaltet'); K('mp.aktiv = false');
+  Object.assign(lager, Object.fromEntries(U.lager));
+}
+
+console.log('\n3) Halbzeit: Bericht + Dreifarben-Kampf');
+function mitLager(opt) { const U = laden(opt); for (const [k, v] of Object.entries(lager)) U.lager.set(k, v); U.K('konten.clear(); for (const k of JSON.parse(localStorage.getItem("klecks3d-konten"))) konten.set(k.name, kontoReparieren(k)); konto = konten.get("Tester")'); return U; }
+for (const variante of ['angreifer', 'verteidiger']) {
+  const U = mitLager({ jetzt: START + 14 * H }), K = U.K;
+  ok(K('festPhase()') === 'halbzeit' && K('konto.fest.team') === 1, `[${variante}] Phase Halbzeit, Konto geladen`);
+  if (variante === 'verteidiger') { K('konto.fest.halbzeitGesehen = true; konto.fest.fuehrer = 1'); }
+  K('stadtBetreten(true)');
+  if (variante === 'angreifer') {
+    ok(K('zustand') === 'wahl' && /HALBZEIT/.test(U.text(U.ids.festShowBox)), 'Halbzeit-Bericht erscheint');
+    K('festFensterZu()'); ok(K('zustand') === 'stadt', 'danach in der Stadt'); K('stadtBetreten(true)'); ok(K('zustand') === 'stadt', 'Bericht nur einmal');
+    if (K('konto.fest.fuehrer') === 1) K('konto.fest.fuehrer = 0');   // Test: Kind greift an
+  }
+  K('festOeffnen()'); ok(/Dreifarben-Kampf starten/.test(U.text(U.ids.festBox)), 'Dreifarben-Knopf offen');
+  K('festKampfStarten("drei")'); K('hud()'); K('neueRunde()');
+  const n = [0, 1, 2].map(t => K(`kleckse.filter(e => e.team === ${t}).length`));
+  ok(K('dreiKampf') && n.join() === '4,2,2', `4 gegen 2 gegen 2 (${n})`);
+  ok(K('spieler.team') === (variante === 'verteidiger' ? 0 : 1), `du bist ${variante} (Team ${K('spieler.team')})`);
+  ok(new Set(K('TEAMS.map(t => t.name)')).size === 3 && K(`TEAMS[spieler.team].name`) === 'Pommes', `Farben: ${K('TEAMS.map(t => t.emoji).join(" ")')}`);
+  ok(!!K('signal') && !K('istWand(signal.x, signal.y)'), `Klecks-Signal steht bei ${K('Math.round(signal.x)')},${K('Math.round(signal.y)')}`);
+  spielen(U, 15);
+  ok(zaehlerOk(K) && K('zaehler[3]') > 0, `3 Farben am Boden (${K('zaehler.join("/")')})`);
+  // Signal erobern: Verteidiger weg, ein Team-2-Angreifer (Index 1) drauf
+  K('for (const e of kleckse) if (e.team === 0) { e.tot = true; e.wiederT = 99; }');
+  K('const a = kleckse.find(e => e.team === 1); a.inBox = null; a.superSprung = null; a.tot = false; a.x = signal.x; a.y = signal.y; a.z = 0; a.ki.tanken = true; for (const e of kleckse) if (e.team === 2) { e.tot = true; e.wiederT = 99; }');
+  for (let i = 0; i < 150 && K('signal.team') < 0; i++) { K('const a = kleckse.find(e => e.team === 1 && !e.tot); if (a) { a.x = signal.x; a.y = signal.y; a.z = 0; a.inBox = null; a.superSprung = null; }'); K('update(1/30)'); }
+  ok(K('signal.team') === 1 && K('signal.leuchtT') > 0, 'Angreifer erobern das Klecks-Signal → Farb-Leuchtturm');
+  const vorher = K('zaehler[2]'); K('for (const e of kleckse) e.tot = false'); spielen(U, 3);
+  ok(K('zaehler[2]') > vorher, 'Leuchtturm spritzt Farbe');
+  spielen(U, 18); ok(K('signal.team') === -1 && K('signal.pauseT >= 0'), 'Leuchtturm wieder aus');
+  ok(zaehlerOk(K), 'Zähler stimmen noch');
+  const drei0 = K('konto.fest.drei');
+  rundeFertig(U);
+  ok(K('konto.fest.drei') === drei0 + 1 && U.ids.balken3.style.display === '', 'Dreifarben-Kampf gezählt, 3. Balken sichtbar');
+  K('stadtBetreten(true)'); ok(!K('signal') && !K('dreiKampf'), 'aufgeräumt');
+  K("$('wahlBots').onclick()"); K('neueRunde()');
+  ok(!K('dreiKampf') && !K('festRunde') && K('kleckse.length') === 8 && K('kleckse.every(e => e.team < 2)'), 'normale Runde danach wieder normal');
+  Object.assign(lager, Object.fromEntries(U.lager));
+}
+
+console.log('\n4) Fest vorbei: Ergebnis-Show');
+{
+  const U = mitLager({ jetzt: START + 30 * H }), K = U.K;
+  const geld = K('konto.muenzen');
+  ok(K('festPhase()') === 'vorbei', 'Phase: vorbei');
+  K('stadtBetreten(true)');
+  ok(K('zustand') === 'wahl' && K('konto.fest.showGesehen'), 'Ergebnis-Show startet');
+  const plus = K('konto.muenzen') - geld; ok(plus >= 200, `Belohnung +${plus} Münzen`);
+  U.timerLaufen();
+  const t = U.text(U.ids.festShowBox); ok(/SIEGER/.test(t) && /Stimmen/.test(t) && /Dreifarben/.test(t), 'Show zeigt Kategorien + Sieger');
+  K('festFensterZu()'); ok(K('zustand') === 'stadt' && !K('festStadt && festStadt.an'), 'Stadt wieder normal');
+  K('stadtBetreten(true)'); ok(K('zustand') === 'stadt' && K('konto.muenzen') - geld === plus, 'Show nur einmal');
+}
+console.log('\n5) Klecks-Signal auf allen Arenen');
+{
+  const U = laden({ jetzt: START + 2 * H }), K = U.K;
+  kontoMachen(K);
+  for (const id of K('REVIER_ARENEN')) {
+    K(`modus = 'match'; karteLaden('${id}'); signalBauen()`);
+    const s = K('[signal.x, signal.y, signal.h, istWand(signal.x, signal.y), inLava(signal.x, signal.y)]');
+    ok(!s[3] && !s[4], `${id}: Signal bei ${Math.round(s[0])},${Math.round(s[1])} (Höhe ${Math.round(s[2])})`);
+  }
+}
+console.log(fehler ? `\n❌ ${fehler} Fehler` : '\n✅ Alles gut!');
+process.exit(fehler ? 1 : 0);

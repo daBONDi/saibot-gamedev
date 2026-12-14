@@ -24,7 +24,7 @@ function element(tag, id) {
   const el = { tagName: tag, id, style: {}, dataset: {}, children: [], classList: klassen(), textContent: '', innerHTML: '', value: '', width: 1280, height: 720, disabled: false, className: '',
     append(...c) { el.children.push(...c); }, prepend(...c) { el.children.unshift(...c); }, appendChild(c) { el.children.push(c); return c; },
     replaceChildren(...c) { el.children = [...c]; }, remove() {}, addEventListener() {}, removeEventListener() {}, setAttribute() {},
-    getContext() { return stub('ctx2d'); }, focus() {}, blur() {}, click() { if (el.onclick) el.onclick(); }, requestPointerLock() {},
+    getContext() { const c = stub('ctx2d'); c.measureText = t => ({ width: String(t).length * 12 + 1 }); return c; }, focus() {}, blur() {}, click() { if (el.onclick) el.onclick(); }, requestPointerLock() {},
     getBoundingClientRect() { return { left: 0, top: 0, width: 1280, height: 720 }; }, querySelector() { return element('x'); }, querySelectorAll() { return []; }, toDataURL() { return ''; } };
   el.parentElement = { style: {}, classList: klassen() };
   return el;
