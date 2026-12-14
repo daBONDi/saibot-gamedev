@@ -1023,6 +1023,7 @@ function audioStart() {
     sfxGain = ac.createGain(); sfxGain.connect(haupt);
     musikGain = ac.createGain(); musikGain.gain.value = musikAn ? MUSIK_LAUT : 0; musikGain.connect(haupt);
     dateiSoundsLaden();
+    endspurtLaden();
     return true;
   } catch (e) { return false; }
 }
@@ -1342,7 +1343,40 @@ const SONG_LISTEN = { menu: ['stadt', 'markt'], lobby: ['lobby', 'wartesaal'], s
 function spielSong(karteId) { return Math.random() < 0.5 && SONGS[karteId] ? karteId : SONG_LISTEN.spiel[(Math.random() * SONG_LISTEN.spiel.length) | 0]; }
 function listenSong(art) { const l = SONG_LISTEN[art]; return l[(Math.random() * l.length) | 0]; }
 let musikModus = 'aus', songName = 'stadt', schritt = 0, naechsterSchritt = 0, musikTimer = null, hallBus = null, echoBus = null, rhythmusBus = null, soloBus = null;
+// ⏰ Endspurt-Musik für die letzte Minute im Revierkampf (KI-Lieder, siehe assets/CREDITS.md)
+// Knapper Kampf (weniger als 8 % Unterschied) → der wildere v4, sonst v1. Fehlt eine Datei, spielt das selbstgebaute Finale.
+const ENDSPURT = { knapp: 'assets/musik/revier_endspurt_turbo_v4.ogg', klar: 'assets/musik/revier_endspurt_turbo_v1.ogg' };
+const ENDSPURT_KNAPP = 8, ENDSPURT_LAUT = 0.75;
+const endspurtPuffer = {};
+let endspurtQuelle = null, endspurtGain = null;
+function endspurtLaden() {
+  for (const k in ENDSPURT) {
+    if (endspurtPuffer[k]) continue;
+    endspurtPuffer[k] = 'laedt';
+    fetch(ENDSPURT[k]).then(r => r.arrayBuffer()).then(b => ac.decodeAudioData(b)).then(p => { endspurtPuffer[k] = p; }).catch(() => { delete endspurtPuffer[k]; });
+  }
+}
+function endspurtStarten() {   // true = KI-Lied läuft, false = selbstgebautes Finale nehmen
+  if (spielArt !== 'revier' || !ac || !flaeche) return false;
+  const pO = zaehler[1] / flaeche * 100, pL = zaehler[2] / flaeche * 100;
+  const art = Math.abs(pO - pL) < ENDSPURT_KNAPP ? 'knapp' : 'klar';
+  const p = endspurtPuffer[art];
+  if (!p || p === 'laedt') return false;
+  endspurtStoppen();
+  endspurtGain = ac.createGain(); endspurtGain.gain.value = ENDSPURT_LAUT; endspurtGain.connect(musikGain);
+  endspurtQuelle = ac.createBufferSource(); endspurtQuelle.buffer = p; endspurtQuelle.connect(endspurtGain);
+  endspurtQuelle.start(ac.currentTime, Math.max(0, p.duration - rest - 3));   // so starten, dass der Höhepunkt genau ans Rundenende kommt
+  musikModusSetzen('endspurt');
+  if (art === 'knapp') setTimeout(() => { if (musikModus === 'endspurt') meldung('🔥 Es ist KNAPP – gib nochmal alles!'); }, 1500);
+  return true;
+}
+function endspurtStoppen() {
+  if (!endspurtQuelle) return;
+  const q = endspurtQuelle, g = endspurtGain; endspurtQuelle = endspurtGain = null;
+  try { g.gain.setTargetAtTime(0, ac.currentTime, 0.4); q.stop(ac.currentTime + 2.5); } catch (e) { /* schon aus */ }
+}
 function musikModusSetzen(m, song) {
+  if (m !== 'endspurt') endspurtStoppen();
   if (song && SONGS[song] && song !== songName) { songName = song; schritt = 0; if (musikAn && m !== 'aus' && zustand !== 'menu') meldung(`🎵 ${SONGS[song].band ? SONGS[song].band + ' – ' : ''}${SONGS[song].name}`); }
   musikModus = m;
   if (!ac || musikTimer) return;
@@ -1553,7 +1587,7 @@ function musikDruck() {   // 0 = normal … 1 = letzte Sekunde (nur in der letzt
   return Math.max(0, Math.min(1, (60 - rest) / 60));
 }
 function musikPlanen() {
-  if (musikModus === 'aus' || !ac) return;
+  if (musikModus === 'aus' || musikModus === 'endspurt' || !ac) return;   // im Endspurt läuft das KI-Lied
   musikEffekte();
   const song = SONGS[songName], eile = musikModus === 'eile';
   const sechzehntel = 60 / (song.bpm * (1 + musikDruck() * 0.18)) / 4;   // ⏰ in der letzten Minute wird die Musik immer schneller
@@ -4502,7 +4536,7 @@ function gastUpdate(dt) {
     darf = false;
   } else if (modus === 'match') {
     rest = Math.max(0, rest - dt);
-    if (rest <= 60 && musikModus === 'spiel') { musikModusSetzen('finale', 'finale'); meldung('⏰ NOCH 1 MINUTE!!'); ton('alarm'); }
+    if (rest <= 60 && musikModus === 'spiel') { if (!endspurtStarten()) musikModusSetzen('finale', 'finale'); meldung('⏰ NOCH 1 MINUTE!!'); ton('alarm'); }
     if (rest <= 30 && musikModus === 'finale') { musikModusSetzen('eile'); meldung('🔥 Letzte 30 Sekunden!'); }
     if (rest <= 10 && !pfiff10) { pfiff10 = true; meldung('⏰ Noch 10 Sekunden!'); }
     if (rest <= 3 && rest > 0 && Math.ceil(rest) !== letzteSek) { letzteSek = Math.ceil(rest); ton('piep'); }
@@ -7304,7 +7338,7 @@ function update(dt) {
   else if (spielArt === 'story') { zeit += dt; klatschCd -= dt; storyUpdate(dt); if (zustand !== 'spiel' && zustand !== 'pause') return; }   // 🔍 Story-Level
   else {
   zeit += dt; rest -= dt; klatschCd -= dt;
-  if (rest <= 60 && musikModus === 'spiel') { musikModusSetzen('finale', 'finale'); meldung('⏰ NOCH 1 MINUTE!!'); ton('alarm'); }
+  if (rest <= 60 && musikModus === 'spiel') { if (!endspurtStarten()) musikModusSetzen('finale', 'finale'); meldung('⏰ NOCH 1 MINUTE!!'); ton('alarm'); }
   if (rest <= 30 && musikModus === 'finale') { musikModusSetzen('eile'); meldung('🔥 Letzte 30 Sekunden!'); }
   if (rest <= 10 && !pfiff10) { pfiff10 = true; meldung('⏰ Noch 10 Sekunden!'); }
   if (rest <= 3 && Math.ceil(rest) !== letzteSek) { letzteSek = Math.ceil(rest); ton('piep'); }
