@@ -1378,13 +1378,24 @@ function liedStoppen() {
   const q = liedQuelle, g = liedGain; liedQuelle = liedGain = null;
   try { g.gain.setTargetAtTime(0, ac.currentTime, 0.4); q.stop(ac.currentTime + 2.5); } catch (e) { /* schon aus */ }
 }
+let kampfLiedGeplant = null, kampfLiedKarte = null;
 function kampfMusikStarten(karteId) {   // Revierkampf: meistens ein KI-Lied, sonst ein selbstgebauter Song
+  kampfLiedGeplant = null; kampfLiedKarte = karteId;
   const bereit = KAMPF_LIEDER.filter(l => liedBereit(l.datei));
   if (bereit.length && Math.random() < KAMPF_LIED_ANTEIL) {
-    const l = bereit[(Math.random() * bereit.length) | 0];
-    if (liedSpielen(l.datei, 'kampflied', 0, true)) { if (musikAn) meldung('🎵 Die Kleckstronauten – ' + l.name); return; }
+    kampfLiedGeplant = bereit[(Math.random() * bereit.length) | 0];
+    musikModusSetzen('aus');   // im Intro nur die Fanfare – das Lied startet erst bei LOS (kampfLiedLos)
+    return;
   }
   musikModusSetzen('spiel', spielSong(karteId));
+}
+function kampfLiedLos() {   // bei LOS: Lied so starten, dass es genau endet, wenn die letzte Minute (Endspurt) beginnt
+  const l = kampfLiedGeplant; kampfLiedGeplant = null;
+  if (!l) return;
+  const p = liedBereit(l.datei), bisEndspurt = rest - 60;
+  const ok = p && bisEndspurt > 5 && liedSpielen(l.datei, 'kampflied', Math.max(0, p.duration - bisEndspurt), p.duration < bisEndspurt - 1);
+  if (!ok) { musikModusSetzen('spiel', spielSong(kampfLiedKarte)); return; }
+  if (musikAn) meldung('🎵 Die Kleckstronauten – ' + l.name);
 }
 function endspurtStarten() {   // true = KI-Lied läuft, false = selbstgebautes Finale nehmen
   if (spielArt !== 'revier' || !ac || !flaeche) return false;
@@ -4552,7 +4563,7 @@ function gastUpdate(dt) {
     startCountdown -= dt;
     const jetzt = Math.ceil(startCountdown);
     if (jetzt !== vorher) ton(jetzt > 0 ? 'piep' : 'los');
-    if (startCountdown <= 0) meldung(`LOS! Mal alles ${TEAMS[spieler.team].name} an! ${TEAMS[spieler.team].emoji}`);
+    if (startCountdown <= 0) { meldung(`LOS! Mal alles ${TEAMS[spieler.team].name} an! ${TEAMS[spieler.team].emoji}`); kampfLiedLos(); }
     darf = false;
   } else if (modus === 'match') {
     rest = Math.max(0, rest - dt);
@@ -7351,7 +7362,7 @@ function update(dt) {
     startCountdown -= dt;
     const jetzt = Math.ceil(startCountdown);
     if (jetzt !== vorher) ton(jetzt > 0 ? 'piep' : 'los');
-    if (startCountdown <= 0) meldung(`LOS! Mal alles ${TEAMS[spieler.team].name} an! ${TEAMS[spieler.team].emoji}`);
+    if (startCountdown <= 0) { meldung(`LOS! Mal alles ${TEAMS[spieler.team].name} an! ${TEAMS[spieler.team].emoji}`); kampfLiedLos(); }
     return;
   }
   else if (spielArt === 'kabeljau') { zeit += dt; klatschCd -= dt; kabeljauUpdate(dt); if (zustand !== 'spiel' && zustand !== 'pause') return; }   // 🐟 Wellen statt Rundenzeit
