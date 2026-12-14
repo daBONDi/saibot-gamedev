@@ -236,6 +236,7 @@
   </div>
 </div>
 
+<script src="fest.js?v=1"></script>   <!-- 🎉 Klecksfest-Thema (kann fehlen) -->
 <script type="importmap">
 { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js" } }
 </script>
@@ -265,10 +266,11 @@ const FARB_PAARE = [
   [{ name: 'Mint', emoji: '🍃', col: '#5effa0', hell: '#aaffcc', dunkel: '#1fa85a' }, { name: 'Magenta', emoji: '💗', col: '#e01fff', hell: '#ef8fff', dunkel: '#8f12a8' }],
   [{ name: 'Gold', emoji: '⭐', col: '#ffb21f', hell: '#ffd88a', dunkel: '#a86c00' }, { name: 'Petrol', emoji: '🌊', col: '#1f8fa8', hell: '#7fd0e0', dunkel: '#0f5566' }],
 ];
-const TEAMS = [{ ...FARB_PAARE[0][0] }, { ...FARB_PAARE[0][1] }];
+const TEAMS = [{ ...FARB_PAARE[0][0] }, { ...FARB_PAARE[0][1] }, { name: 'Gelb', emoji: '🟡', col: '#ffd21f', hell: '#ffe680', dunkel: '#b38f00' }];   // Team 3 gibt es nur im 🔺 Dreifarben-Kampf
+const gegner = t => (t === 0 ? 1 : 0);   // "das andere Team" (im Dreifarben-Kampf: die Verteidiger)
 let farbNr = 0;
-const NAMEN = [['Du', 'Blubb', 'Spritzi', 'Klacks'], ['Gloop', 'Schmatz', 'Plörre', 'Kleckerich']];
-const BASIS = [{ x: 80 * KS, y: H / 2 }, { x: W - 80 * KS, y: H / 2 }];
+const NAMEN = [['Du', 'Blubb', 'Spritzi', 'Klacks'], ['Gloop', 'Schmatz', 'Plörre', 'Kleckerich'], ['Zacki', 'Wusel', 'Pling', 'Murks']];
+const BASIS = [{ x: 80 * KS, y: H / 2 }, { x: W - 80 * KS, y: H / 2 }, { x: W - 80 * KS, y: H / 2 }];   // Team 3 (Dreifarben) startet mit Team 2 rechts
 
 // ================== FIRMEN ==================
 // 3 Firmen machen Waffen UND Kleidung. Trägst du 3 Sachen von derselben Firma, bekommst du ihren Firmen-Bonus!
@@ -665,7 +667,7 @@ wand(560, 440, 40, 120);
 // ================== FARB-FELD ==================
 // 0 = leer, 1 = orange, 2 = lila, 255 = Wand
 const feld = new Uint8Array(GW * GH);
-const zaehler = [0, 0, 0];
+const zaehler = [0, 0, 0, 0];   // leer, Team 1, Team 2, Team 3 (nur Dreifarben-Kampf)
 let flaeche = 0;
 // Die Arenen. spiegel(): jede Wand gibt es auch auf der anderen Seite (fair für beide Teams)
 function spiegel(liste) {
@@ -1878,7 +1880,7 @@ function karteLaden(name) {
   karte = name;
   waende.length = 0; waende.push(...KARTEN[name]);
   feldBerechnen(); wandKarteMalen();
-  zaehler[0] = flaeche; zaehler[1] = zaehler[2] = 0;
+  zaehler[0] = flaeche; zaehler[1] = zaehler[2] = zaehler[3] = 0;
   fctx.clearRect(0, 0, W, H); farbeGeaendert = true;
   for (const k in kartenGruppe) kartenGruppe[k].visible = k === name;
   randGruppe.visible = !(ARENEN[name] && (ARENEN[name].nurKabeljau || ARENEN[name].nurStory));
@@ -4108,8 +4110,8 @@ const geoPfeilFeder = new THREE.BoxGeometry(0.3, 3.2, 5).translate(0, 0, -8.5);
 const MAT_PFEIL_HOLZ = new THREE.MeshStandardMaterial({ color: '#c99a5b', roughness: 0.7 });
 function bauePfeil(team) {
   const m = new THREE.Mesh(geoPfeilSchaft, MAT_PFEIL_HOLZ);
-  m.add(new THREE.Mesh(geoPfeilSpitze, teamMat[team ? 1 : 0]));
-  for (let i = 0; i < 3; i++) { const f = new THREE.Mesh(geoPfeilFeder, teamMat[team ? 1 : 0]); f.rotation.z = i * Math.PI * 2 / 3; m.add(f); }
+  m.add(new THREE.Mesh(geoPfeilSpitze, (teamMat[team] || teamMat[0])));
+  for (let i = 0; i < 3; i++) { const f = new THREE.Mesh(geoPfeilFeder, (teamMat[team] || teamMat[0])); f.rotation.z = i * Math.PI * 2 / 3; m.add(f); }
   m.userData.pfeil = true;
   return m;
 }
@@ -4565,7 +4567,10 @@ function gastUpdate(dt) {
     startCountdown -= dt;
     const jetzt = Math.ceil(startCountdown);
     if (jetzt !== vorher) ton(jetzt > 0 ? 'piep' : 'los');
-    if (startCountdown <= 0) { meldung(`LOS! Mal alles ${TEAMS[spieler.team].name} an! ${TEAMS[spieler.team].emoji}`); kampfLiedLos(); }
+    if (startCountdown <= 0) {
+      meldung(`LOS! Mal alles ${TEAMS[spieler.team].name} an! ${TEAMS[spieler.team].emoji}`); kampfLiedLos();
+      if (dreiKampf) meldung(spieler.team === 0 ? '🛡️ Verteidigt! Lasst die Angreifer nicht aufs 🗼 Klecks-Signal!' : '🗼 Stell dich aufs Klecks-Signal in der Mitte – dann spritzt der Farb-Leuchtturm für euch!');
+    }
     darf = false;
   } else if (modus === 'match') {
     rest = Math.max(0, rest - dt);
@@ -4952,6 +4957,7 @@ function koMeldung(e, wer) {
 
 // ================== SPIELZUSTAND ==================
 let zustand = 'menu', zeit = 0, rest = RUNDE;
+let festKampf = null, festRunde = null, dreiKampf = false, signal = null;   // 🎉 Klecksfest: geplanter Fest-Kampf / laufende Fest-Runde / 🔺 Dreifarben-Kampf / 🗼 Klecks-Signal
 let geraete = [], wellen = [], tornados = [], blasen = [];
 let kleckse = [], schuesse = [], bomben = [], wolken = [], strahlen = [], partikel = [], meldungen = [];
 let startCountdown = 0, letzteSek = 99, klatschCd = 0;
@@ -4960,7 +4966,8 @@ let spieler = null, rotBlitz = 0, leerHinweis = 0, pfiff10 = false, bildZaehler 
 function spawnPunkt(e) {
   if (e.heim) return { ...e.heim };
   if (modus === 'lobby') return { x: LOBBY_SPAWN.x + (e.nr % 2) * 40, y: LOBBY_SPAWN.y + ((e.nr >> 1) - 1.5) * 60 };
-  return { x: BASIS[e.team].x, y: H / 2 + (e.nr - 1.5) * 70 };
+  const nr = e.team === 2 ? e.nr + 2 : e.nr;   // 🔺 Dreifarben: Team 3 steht neben Team 2
+  return { x: BASIS[e.team].x, y: H / 2 + (nr - 1.5) * 70 };
 }
 function zufallAus(liste) { return liste[(Math.random() * liste.length) | 0]; }
 function zufall(obj) { const k = Object.keys(obj).filter(id => !obj[id].versteckt); return k[(Math.random() * k.length) | 0]; }
@@ -5163,18 +5170,25 @@ function weltLeeren(meldungenBehalten = false) {
   if (!meldungenBehalten) meldungen = [];
   geraete = []; wellen = []; tornados = []; blasen = [];
   bombeLos = ultiWunsch = sprungWunsch = false;
+  dreiKampf = false; festRunde = null; signalWeg();   // 🔺 Dreifarben-Kampf aufräumen
 }
 function neueRunde(auf, karteId, farben) {
+  let plan = null;   // 🎉 Fest-Kampf / 🔺 Dreifarben-Kampf (nur allein mit Bots, nie online)
+  if (!auf && festKampf && !mp.aktiv) { plan = festKampf.plan || festRundePlanen(festKampf.art); festKampf.plan = null; auf = plan.auf; }
   if (!auf) auf = matchAufstellung();
   if (karteId === undefined) karteId = mp.karteWahl === 'zufall' ? zufallAus(aktuelleArenen()) : mp.karteWahl;   // 🗺️ feste Arenen (wechseln alle 2 Stunden)
   if (farben === undefined) farben = mp.farbWahl < 0 ? Math.floor(Math.random() * FARB_PAARE.length) : mp.farbWahl;
   if (!hat(ARENEN, karteId)) karteId = 'farbhafen';
   farben = zahl(farben, 0, FARB_PAARE.length - 1, 0) | 0;
-  farbenSetzen(farben);
+  if (plan) festFarbenSetzen(plan.farben); else farbenSetzen(farben);
   weltLeeren(true);
+  dreiKampf = !!(plan && plan.drei); festRunde = plan ? { art: plan.drei ? 'drei' : 'fest', teams: plan.farben } : null;
   modus = 'match'; karteLaden(karteId);
-  for (let t = 0; t < 2; t++) klecks(BASIS[t].x, BASIS[t].y, 110, t, null);
-  kleckse = auf.map(a => neuerKlecks(a.team === 1 ? 1 : 0, zahl(a.nr, 0, 3, 0), aufZuExtra(a)));
+  if (dreiKampf) {   // 🔺 Verteidiger links, die beiden Angreifer-Teams teilen sich die rechte Basis (oben / unten)
+    klecks(BASIS[0].x, BASIS[0].y, 110, 0, null); klecks(BASIS[1].x, BASIS[1].y - 60, 80, 1, null); klecks(BASIS[1].x, BASIS[1].y + 60, 80, 2, null);
+  } else for (let t = 0; t < 2; t++) klecks(BASIS[t].x, BASIS[t].y, 110, t, null);
+  kleckse = auf.map(a => neuerKlecks(a.team === 2 && dreiKampf ? 2 : a.team === 1 ? 1 : 0, zahl(a.nr, 0, 3, 0), aufZuExtra(a)));
+  if (dreiKampf) signalBauen();
   spieler = kleckse.find(e => e.spieler) || kleckse[0];
   spieler.spieler = true;
   if (boxErlaubt()) for (const e of kleckse) if (boxRein(e, true)) {   // 📦 schon im Intro stehen alle oben auf ihren Stahlboxen
@@ -5227,7 +5241,7 @@ const INTRO_TEIL = [2.8, 5.2, 7.6, 8.8];
 function weich(f) { f = Math.max(0, Math.min(1, f)); return f * f * (3 - 2 * f); }
 function mischen(a, b, f) { return a.map((v, i) => v + (b[i] - v) * f); }
 function introTeamWinken(team) {
-  for (const e of kleckse) e.emote = e.team === team ? { art: 'winken', t0: zeit, versatz: e.nr * 0.6 } : null;
+  for (const e of kleckse) e.emote = e.team === team || (team === 1 && e.team === 2) ? { art: 'winken', t0: zeit, versatz: e.nr * 0.6 } : null;
 }
 function introUpdate(dt) {
   if (spielArt === 'kabeljau') { kabIntroUpdate(dt); return; }   // 🚁 Kabeljau Run hat sein eigenes Intro
@@ -5400,7 +5414,7 @@ function bewege(e, dx, dy, dt) {
     if (e.spieler) ton('boing'); else if (spieler && Math.hypot(e.x - spieler.x, e.y - spieler.y) < 400) ton('boing', 0.4);
   }
   // Die gegnerische Basis ist verboten!
-  const gb = BASIS[1 - e.team], gd = Math.hypot(e.x - gb.x, e.y - gb.y);
+  const gb = BASIS[gegner(e.team)], gd = Math.hypot(e.x - gb.x, e.y - gb.y);
   if (modus === 'match' && spielArt !== 'story' && gd < 100) { e.x = gb.x + (e.x - gb.x) / gd * 100; e.y = gb.y + (e.y - gb.y) / gd * 100; }   // (im Story-Modus darf man überall hin)
   werte(e, dt, feind);
 }
@@ -5441,7 +5455,7 @@ function tauchtVersteckt(e) { return e.taucht && (e.amKlettern || besitzer(e.x, 
 function tauchenPruefen(e) {
   const amBoden = e.z <= 0;
   const unter = amBoden ? besitzer(e.x, e.y) : 0;
-  const eigen = unter === e.team + 1, feind = unter === 2 - e.team;
+  const eigen = unter === e.team + 1, feind = unter > 0 && unter < 254 && !eigen;   // (auch mit 3 Teams richtig)
   const vorher = e.taucht;
   const zone = zoneBei(e.x, e.y);
   e.inEigen = eigen || !!e.amKlettern;
@@ -5930,7 +5944,7 @@ function schirmBlockt(e, x, y, h, schaden) {
     if (Math.abs(winkelDiff(e.winkel, Math.atan2(dy, dx))) > (sw.blockW || 1.05)) return false;
   }
   e.schirmHP -= schaden; e.schirmTreffer = 0.12;
-  spritzer(x, y, h, 1 - e.team, 3, 90);
+  spritzer(x, y, h, gegner(e.team), 3, 90);
   if (e.schirmHP <= 0) {
     e.schirmHP = 0; e.schirmAuf = false; e.schirmWiederT = 6;
     spritzer(e.x + Math.cos(e.winkel) * 20, e.y + Math.sin(e.winkel) * 20, 25, e.team, 20, 220);
@@ -7041,7 +7055,7 @@ function treffen(e, schaden, wer) {
 function erwischt(e, wer) {
   const trank = e.trankBis > zeit; e.trankBis = 0;   // 🥤 Getränk ist weg – aber man ist schneller wieder da
   e.tot = true; e.wiederT = e.puppe ? 1.5 : trank ? 2.2 : 4; e.tode++; e.todT = 0.5; e.tauchAnim = 0; e.taucht = false; e.laden = false; e.ladung = 0; e.lingT = 0; e.slam = false; e.z = 0; e.vz = 0; e.laserT = 0; e.werferT = 0; e.kugelT = 0; e.panzer = 0; e.panzerT = 0; e.gigaT = 0; e.trifT = 0; e.dashT = 0; e.saugerT = 0; e.saugMenge = 0; e.superSprung = null; e.sprungBlob = false; e.markiertBis = 0; e.hammerT = 0; e.hammerSchlag = -1; e.koederZielT = 0;
-  const farbe = wer ? wer.team : 1 - e.team;
+  const farbe = wer ? wer.team : gegner(e.team);
   klecks(e.x, e.y, 45, farbe, wer);
   spritzer(e.x, e.y, 15, farbe, 40, 260);
   if (wer) wer.ko++;
@@ -7054,7 +7068,7 @@ function erwischt(e, wer) {
 
 // ================== COMPUTER-GEGNER (KI) ==================
 function neuesZiel(b) {
-  const k = b.ki, gb = BASIS[1 - b.team];
+  const k = b.ki, gb = BASIS[gegner(b.team)];
   let best = null, bs = -1e9;
   for (let i = 0; i < 40; i++) {
     const cx = (Math.random() * GW) | 0, cy = (Math.random() * GH) | 0, v = feld[cy * GW + cx];
@@ -7364,7 +7378,10 @@ function update(dt) {
     startCountdown -= dt;
     const jetzt = Math.ceil(startCountdown);
     if (jetzt !== vorher) ton(jetzt > 0 ? 'piep' : 'los');
-    if (startCountdown <= 0) { meldung(`LOS! Mal alles ${TEAMS[spieler.team].name} an! ${TEAMS[spieler.team].emoji}`); kampfLiedLos(); }
+    if (startCountdown <= 0) {
+      meldung(`LOS! Mal alles ${TEAMS[spieler.team].name} an! ${TEAMS[spieler.team].emoji}`); kampfLiedLos();
+      if (dreiKampf) meldung(spieler.team === 0 ? '🛡️ Verteidigt! Lasst die Angreifer nicht aufs 🗼 Klecks-Signal!' : '🗼 Stell dich aufs Klecks-Signal in der Mitte – dann spritzt der Farb-Leuchtturm für euch!');
+    }
     return;
   }
   else if (spielArt === 'kabeljau') { zeit += dt; klatschCd -= dt; kabeljauUpdate(dt); if (zustand !== 'spiel' && zustand !== 'pause') return; }   // 🐟 Wellen statt Rundenzeit
@@ -7376,6 +7393,7 @@ function update(dt) {
   if (rest <= 10 && !pfiff10) { pfiff10 = true; meldung('⏰ Noch 10 Sekunden!'); }
   if (rest <= 3 && Math.ceil(rest) !== letzteSek) { letzteSek = Math.ceil(rest); ton('piep'); }
   if (rest <= 0) { rest = 0; rundenEnde(); return; }
+  if (dreiKampf) signalUpdate(dt);   // 🗼 Klecks-Signal in der Mitte
   }
 
   for (const e of kleckse) {
@@ -7488,7 +7506,7 @@ function update(dt) {
   // Liegende Bomben: Klebebombe, Sprinkler, Mine, Farbwand
   for (let i = geraete.length - 1; i >= 0; i--) {
     const g = geraete[i], ud = g.mesh.userData;
-    if (g.kaputt) { spritzer(g.x, g.y, 10, 1 - g.team, 12, 200); wegUndEntsorgen(g.mesh); geraete.splice(i, 1); continue; }   // vom Lautsprecher zerstört
+    if (g.kaputt) { spritzer(g.x, g.y, 10, gegner(g.team), 12, 200); wegUndEntsorgen(g.mesh); geraete.splice(i, 1); continue; }   // vom Lautsprecher zerstört
     g.t += dt; g.treffer = Math.max(0, g.treffer - dt);
     let weg = false;
     if (g.art === 'klebe') {
@@ -7572,7 +7590,7 @@ function update(dt) {
       kuehlboxUpdate(g);
       kuehlboxAnim(g);
       if (g.hp <= 0 || g.t > KUEHL_ZEIT || g.rest <= 0) {
-        weg = true; spritzer(g.x, g.y, bodenHoehe(g.x, g.y) + 15, g.hp <= 0 ? 1 - g.team : g.team, 25, 240);
+        weg = true; spritzer(g.x, g.y, bodenHoehe(g.x, g.y) + 15, g.hp <= 0 ? gegner(g.team) : g.team, 25, 240);
         if (g.hp <= 0 && g.wer && g.wer.spieler) meldung('💥 Deine Kühlbox wurde kaputt gemacht!');
         if (Math.hypot(spieler.x - g.x, spieler.y - g.y) < 600) ton(g.hp <= 0 ? 'platsch' : 'plopp');
       }
@@ -7580,14 +7598,14 @@ function update(dt) {
       stuetzpunktUpdate(g, dt);
       stuetzpunktAnim(g);
       if (g.hp <= 0 || g.t > STUETZ_ZEIT) {
-        weg = true; spritzer(g.x, g.y, bodenHoehe(g.x, g.y) + 30, g.hp <= 0 ? 1 - g.team : g.team, 35, 300);
+        weg = true; spritzer(g.x, g.y, bodenHoehe(g.x, g.y) + 30, g.hp <= 0 ? gegner(g.team) : g.team, 35, 300);
         if (g.hp <= 0 && g.wer && g.wer.spieler) meldung('💥 Dein Stützpunkt wurde zerstört!');
         if (Math.hypot(spieler.x - g.x, spieler.y - g.y) < 600) ton('platsch');
       }
     } else if (g.art === 'springturm') {   // 🗼 bleibt stehen, bis er kaputt ist
       geraetMarkerTurmAnim(g);
       if (g.hp <= 0) {
-        weg = true; spritzer(g.x, g.y, bodenHoehe(g.x, g.y) + 30, 1 - g.team, 25, 260);
+        weg = true; spritzer(g.x, g.y, bodenHoehe(g.x, g.y) + 30, gegner(g.team), 25, 260);
         mpEreignis({ k: 'turmweg', i: kleckse.indexOf(g.wer) }); turmWegMeldung(g.wer);
         if (Math.hypot(spieler.x - g.x, spieler.y - g.y) < 600) ton('platsch');
       }
@@ -7963,7 +7981,7 @@ function welt3D(dt) {
     w.mesh.scale.setScalar(Math.min(1, w.t * 2, (7 - w.t) * 3 + 0.2));
   }
   // Teilchen
-  const zahl = [0, 0];
+  const zahl = [0, 0, 0];
   for (const p of partikel) {
     const m = teilchenMesh[p.team]; if (zahl[p.team] >= PMAX) continue;
     dummy.position.set(p.x, p.h, p.y); dummy.scale.setScalar(p.r); dummy.updateMatrix();
@@ -8348,7 +8366,7 @@ function vollErwischtHud(cw, ch) {
   if (k > VOLL_DAUER) { vollErwischt = null; return; }
   const rein = Math.min(1, k / 0.25), raus = k > VOLL_DAUER - 0.4 ? (VOLL_DAUER - k) / 0.4 : 1;
   const pop = rein < 1 ? 0.3 + rein * 1.0 + Math.sin(rein * Math.PI) * 0.35 : 1 + Math.sin(k * 10) * 0.04;
-  const sieger = TEAMS[1 - vollErwischt.team];
+  const sieger = TEAMS[gegner(vollErwischt.team)];
   ctx.save(); ctx.globalAlpha = Math.max(0, raus);
   // Farbstreifen quer übers Bild
   ctx.fillStyle = sieger.col; ctx.globalAlpha = Math.max(0, raus) * 0.75;
