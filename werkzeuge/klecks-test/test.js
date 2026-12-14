@@ -98,6 +98,8 @@ for (const variante of ['angreifer', 'verteidiger']) {
   ok(K('dreiKampf') && n.join() === '4,2,2', `4 gegen 2 gegen 2 (${n})`);
   ok(K('spieler.team') === (variante === 'verteidiger' ? 0 : 1), `du bist ${variante} (Team ${K('spieler.team')})`);
   ok(new Set(K('TEAMS.map(t => t.name)')).size === 3 && K(`TEAMS[spieler.team].name`) === 'Pommes', `Farben: ${K('TEAMS.map(t => t.emoji).join(" ")')}`);
+  ok(K('kleckse.filter(e => e.team === 1).every(e => spawnPunkt(e).x < W / 3)') && K('kleckse.filter(e => e.team === 2).every(e => spawnPunkt(e).x > W * 2 / 3)'), 'Angreifer starten links UND rechts');
+  ok(K('kleckse.filter(e => e.team === 0).every(e => { const p = spawnPunkt(e); return p.x > W / 4 && p.x < W * 3 / 4 && !istWand(p.x, p.y); })'), `Verteidiger starten in der Mitte (${K('Math.round(BASIS[0].x)')},${K('Math.round(BASIS[0].y)')})`);
   ok(!!K('signal') && !K('istWand(signal.x, signal.y)'), `Klecks-Signal steht bei ${K('Math.round(signal.x)')},${K('Math.round(signal.y)')}`);
   spielen(U, 15);
   ok(zaehlerOk(K) && K('zaehler[3]') > 0, `3 Farben am Boden (${K('zaehler.join("/")')})`);
@@ -140,6 +142,10 @@ console.log('\n5) Klecks-Signal auf allen Arenen');
     K(`modus = 'match'; karteLaden('${id}'); signalBauen()`);
     const s = K('[signal.x, signal.y, signal.h, istWand(signal.x, signal.y), inLava(signal.x, signal.y)]');
     ok(!s[3] && !s[4], `${id}: Signal bei ${Math.round(s[0])},${Math.round(s[1])} (Höhe ${Math.round(s[2])})`);
+    K('dreiBasenSetzen()');
+    const v = K('[BASIS[0].x, BASIS[0].y, Math.hypot(BASIS[0].x - signal.x, BASIS[0].y - signal.y), istWand(BASIS[0].x, BASIS[0].y), inLava(BASIS[0].x, BASIS[0].y), Math.abs(Math.hypot(BASIS[0].x - BASIS[1].x, BASIS[0].y - BASIS[1].y) - Math.hypot(BASIS[0].x - BASIS[2].x, BASIS[0].y - BASIS[2].y))]');
+    ok(!v[3] && !v[4] && v[2] > 150 && v[5] < 500, `${id}: Verteidiger-Start ${Math.round(v[0])},${Math.round(v[1])} (${Math.round(v[2])} vom Signal, Unterschied links/rechts ${Math.round(v[5])})`);
+    K('signalWeg()'); ok(K('BASIS[0].x === BASIS_NORMAL[0].x && BASIS[1].x === BASIS_NORMAL[1].x'), `${id}: Startplätze danach wieder normal`);
   }
 }
 console.log(fehler ? `\n❌ ${fehler} Fehler` : '\n✅ Alles gut!');

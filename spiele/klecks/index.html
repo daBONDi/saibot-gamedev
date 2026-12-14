@@ -292,7 +292,8 @@ const TEAMS = [{ ...FARB_PAARE[0][0] }, { ...FARB_PAARE[0][1] }, { name: 'Gelb',
 const gegner = t => (t === 0 ? 1 : 0);   // "das andere Team" (im Dreifarben-Kampf: die Verteidiger)
 let farbNr = 0;
 const NAMEN = [['Du', 'Blubb', 'Spritzi', 'Klacks'], ['Gloop', 'Schmatz', 'Plörre', 'Kleckerich'], ['Zacki', 'Wusel', 'Pling', 'Murks']];
-const BASIS = [{ x: 80 * KS, y: H / 2 }, { x: W - 80 * KS, y: H / 2 }, { x: W - 80 * KS, y: H / 2 }];   // Team 3 (Dreifarben) startet mit Team 2 rechts
+const BASIS = [{ x: 80 * KS, y: H / 2 }, { x: W - 80 * KS, y: H / 2 }, { x: W - 80 * KS, y: H / 2 }];   // 🔺 im Dreifarben-Kampf umgestellt (dreiBasenSetzen)
+const BASIS_NORMAL = BASIS.map(b => ({ ...b }));
 
 // ================== FIRMEN ==================
 // 3 Firmen machen Waffen UND Kleidung. Trägst du 3 Sachen von derselben Firma, bekommst du ihren Firmen-Bonus!
@@ -5018,8 +5019,9 @@ let spieler = null, rotBlitz = 0, leerHinweis = 0, pfiff10 = false, bildZaehler 
 function spawnPunkt(e) {
   if (e.heim) return { ...e.heim };
   if (modus === 'lobby') return { x: LOBBY_SPAWN.x + (e.nr % 2) * 40, y: LOBBY_SPAWN.y + ((e.nr >> 1) - 1.5) * 60 };
-  const nr = e.team === 2 ? e.nr + 2 : e.nr;   // 🔺 Dreifarben: Team 3 steht neben Team 2
-  return { x: BASIS[e.team].x, y: H / 2 + (nr - 1.5) * 70 };
+  const b = BASIS[e.team];
+  if (dreiKampf) return e.team === 0 ? { x: b.x + (e.nr - 1.5) * 50, y: b.y } : { x: b.x, y: b.y + (e.nr - 0.5) * 70 };   // 🔺 Verteidiger in der Mitte, Angreifer je an einem Ende
+  return { x: b.x, y: H / 2 + (e.nr - 1.5) * 70 };
 }
 function zufallAus(liste) { return liste[(Math.random() * liste.length) | 0]; }
 function zufall(obj) { const k = Object.keys(obj).filter(id => !obj[id].versteckt); return k[(Math.random() * k.length) | 0]; }
@@ -5236,11 +5238,11 @@ function neueRunde(auf, karteId, farben) {
   weltLeeren(true);
   dreiKampf = !!(plan && plan.drei); festRunde = plan ? { art: plan.drei ? 'drei' : 'fest', teams: plan.farben } : null;
   modus = 'match'; karteLaden(karteId);
-  if (dreiKampf) {   // 🔺 Verteidiger links, die beiden Angreifer-Teams teilen sich die rechte Basis (oben / unten)
-    klecks(BASIS[0].x, BASIS[0].y, 110, 0, null); klecks(BASIS[1].x, BASIS[1].y - 60, 80, 1, null); klecks(BASIS[1].x, BASIS[1].y + 60, 80, 2, null);
+  if (dreiKampf) {   // 🔺 wie beim großen Vorbild: Angreifer links und rechts, Verteidiger in der Mitte beim Klecks-Signal
+    signalBauen(); dreiBasenSetzen();
+    for (let t = 0; t < 3; t++) klecks(BASIS[t].x, BASIS[t].y, t ? 110 : 90, t, null);
   } else for (let t = 0; t < 2; t++) klecks(BASIS[t].x, BASIS[t].y, 110, t, null);
   kleckse = auf.map(a => neuerKlecks(a.team === 2 && dreiKampf ? 2 : a.team === 1 ? 1 : 0, zahl(a.nr, 0, 3, 0), aufZuExtra(a)));
-  if (dreiKampf) signalBauen();
   spieler = kleckse.find(e => e.spieler) || kleckse[0];
   spieler.spieler = true;
   if (boxErlaubt()) for (const e of kleckse) if (boxRein(e, true)) {   // 📦 schon im Intro stehen alle oben auf ihren Stahlboxen
@@ -13049,7 +13051,37 @@ function dreiSieger(p) {   // Index vom besten Team, -1 bei Gleichstand ganz obe
   const b = festMax(p), zweit = Math.max(...p.filter((_, i) => i !== b));
   return Math.abs(p[b] - zweit) < 1e-9 ? -1 : b;
 }
-function signalWeg() { if (signal) { wegUndEntsorgen(signal.g); signal = null; } }
+function signalWeg() {
+  if (signal) { wegUndEntsorgen(signal.g); signal = null; }
+  if (dreiBasisGruppe) { wegUndEntsorgen(dreiBasisGruppe); dreiBasisGruppe = null; }
+  BASIS.forEach((b, i) => Object.assign(b, BASIS_NORMAL[i]));   // Startplätze wieder normal
+  basisRingMat.forEach((m, t) => m.color.set(TEAMS[t].dunkel));
+}
+let dreiBasisGruppe = null;
+function dreiBasenSetzen() {   // Angreifer A = linke Basis, Angreifer B = rechte Basis, Verteidiger = freie Stelle in der Mitte (neben dem Signal)
+  Object.assign(BASIS[1], BASIS_NORMAL[0]); Object.assign(BASIS[2], BASIS_NORMAL[1]);
+  basisRingMat[0].color.set(TEAMS[1].dunkel); basisRingMat[1].color.set(TEAMS[2].dunkel);   // die Ringe der Startplattformen in den Angreifer-Farben
+  const R = 95, sx = signal ? signal.x : W / 2, sy = signal ? signal.y : H / 2;
+  const gut = (px, py) => {
+    const h0 = bodenHoehe(px, py);
+    for (let k = 0; k < 12; k++) for (const rr of [0, R * 0.5, R]) {
+      const a = k / 12 * Math.PI * 2, qx = px + Math.cos(a) * rr, qy = py + Math.sin(a) * rr;
+      if (qx < 40 || qy < 40 || qx > W - 40 || qy > H - 40 || istWand(qx, qy) || inLava(qx, qy) || imGleis(qx, qy, 10) || Math.abs(bodenHoehe(qx, qy) - h0) > 2) return false;
+    }
+    return true;
+  };
+  let x = W / 2, y = sy + 260;
+  suche: for (const dx of [0, -50, 50, -100, 100, -150, 150, -200, 200]) for (let r = 240; r < 620; r += 20) for (const v of [1, -1]) {   // genau in der Mitte zwischen beiden Angreifer-Basen (fair!), ober- oder unterhalb vom Signal
+    const px = W / 2 + dx, py = sy + v * r;
+    if (Math.hypot(px - sx, py - sy) > 220 && gut(px, py)) { x = px; y = py; break suche; }
+  }
+  Object.assign(BASIS[0], { x, y });
+  const h = bodenHoehe(x, y), g = new THREE.Group(); g.position.set(x, h + 0.6, y); scene.add(g);   // Start-Pad der Verteidiger
+  const padMat = new THREE.MeshBasicMaterial({ color: TEAMS[0].dunkel });   // eigenes Material (wird mit der Gruppe entsorgt)
+  const rg = new THREE.RingGeometry(84, 94, 48); rg.rotateX(-Math.PI / 2); g.add(new THREE.Mesh(rg, padMat));
+  const pg = new THREE.CircleGeometry(30, 32); pg.rotateX(-Math.PI / 2); g.add(new THREE.Mesh(pg, padMat));
+  dreiBasisGruppe = g;
+}
 function signalBauen() {   // eine flache, freie Stelle in der Mitte suchen
   signalWeg();
   let x = W / 2, y = H / 2;
