@@ -633,6 +633,7 @@ function kontoReparieren(k) {
   for (const f of ['schichten', 'siege', 'kaviar', 'rettungen', 'bosse', 'riesen']) v.kabStats[f] = Math.max(0, Math.floor(Number(k.kabStats && k.kabStats[f]) || 0));
   v.abzeichen = Array.isArray(k.abzeichen) ? k.abzeichen.filter(a => typeof a === 'string').slice(0, 30) : [];
   v.kabKarte = ['auto', 'insel', 'wrack', 'piraten'].includes(k.kabKarte) ? k.kabKarte : 'auto';
+  v.fest = festKontoPruefen(k.fest);   // 🎉 Klecksfest: Team, Fest-Punkte, schon gesehene Shows
   v.story = { intro: !!(k.story && k.story.intro), fertig: Array.isArray(k.story && k.story.fertig) ? k.story.fertig.filter(a => typeof a === 'string').slice(0, 60) : [] };   // 🔍 Story-Modus
   for (const slot of Object.keys(SLOT_LISTE)) {
     const liste = SLOT_LISTE[slot];
@@ -654,6 +655,13 @@ function speichern() {
     localStorage.setItem('klecks3d-konten', JSON.stringify([...konten.values()]));
     if (konto) localStorage.setItem('klecks3d-aktiv', konto.name);
   } catch (e) {}
+}
+function festKontoPruefen(f) {   // 🎉 nur erlaubte Werte (gehört immer zu EINEM Fest – der id aus fest.js)
+  if (!f || typeof f !== 'object' || typeof f.id !== 'string') return null;
+  const n = (v, max) => Math.max(0, Math.min(max, Math.floor(Number(v) || 0)));
+  return { id: f.id.slice(0, 60), team: [0, 1, 2].includes(f.team) ? f.team : -1, punkte: n(f.punkte, 1e6), kaempfe: n(f.kaempfe, 1e5), siege: n(f.siege, 1e5),
+    drei: n(f.drei, 1e5), dreiSiege: n(f.dreiSiege, 1e5), dreiPunkte: n(f.dreiPunkte, 1e6), fuehrer: [0, 1, 2].includes(f.fuehrer) ? f.fuehrer : -1,
+    halbzeitGesehen: !!f.halbzeitGesehen, showGesehen: !!f.showGesehen };
 }
 function kontoAussehen() { return { haut: konto.haut, haar: konto.haar, frisur: konto.frisur, figur: konto.figur }; }
 
