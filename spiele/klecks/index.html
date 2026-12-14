@@ -1388,12 +1388,13 @@ const KAMPF_LIEDER = [
   { datei: 'assets/musik/revier_klecksrock_chops_v1.ogg', name: 'Klecksrock' },
   { datei: 'assets/musik/revier_pixelpunk_chops_v2.ogg', name: 'Pixelpunk' },
   { datei: 'assets/musik/revier_spritzska_chops_v2.ogg', name: 'Spritz-Ska' },
+  { datei: 'assets/musik/revier_farbfest_chops_v2.ogg', name: 'Farbfest' },
 ];
 const KAMPF_LIED_ANTEIL = 0.7;   // so oft läuft ein KI-Lied statt eines selbstgebauten
 // Knapper Kampf (weniger als 8 % Unterschied) → der wildere v4, sonst v1. Fehlt eine Datei, spielt das selbstgebaute Finale.
 const ENDSPURT = { knapp: 'assets/musik/revier_endspurt_turbo_v4.ogg', klar: 'assets/musik/revier_endspurt_turbo_v1.ogg' };
 const ENDSPURT_KNAPP = 8, DATEI_MUSIK_LAUT = 0.75;
-const FEST_LIEDER = ['assets/musik/revier_farbfest_chops_v1.ogg', 'assets/musik/revier_farbfest_chops_v2.ogg'];   // 🎉 Musik in der Fest-Stadt
+const FEST_LIEDER = ['assets/musik/revier_farbfest_chops_v2.ogg'];   // vom Kind ausgesucht   // 🎉 Musik in der Fest-Stadt
 const liedPuffer = {};
 let liedQuelle = null, liedGain = null;
 function liederLaden() {
