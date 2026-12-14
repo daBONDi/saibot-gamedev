@@ -5031,7 +5031,7 @@ function neuerKlecks(team, nr, extra = {}) {
   const e = {
     team, nr, spieler: sp, name: NAMEN[team][nr] || 'Bot', mensch: null, lebenNr: 0,
     set: sp ? konto.an.waffe : zufall(SETS), waffe: null,
-    x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, r: 16, hp: 100, tinte: 100, winkel: team ? Math.PI : 0, pitch: 0,
+    x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, r: 16, hp: 100, tinte: 100, winkel: startBlick({ team }), pitch: 0,
     tot: false, wiederT: 0, schussCd: 0, bombeCd: 2, taucht: false, willTauchen: false, schiesst: false, saugerT: 0, saugMenge: 0, markiertBis: 0, superSprung: null,
     ladung: 0, laden: false, rollT: 0, rollt: false, schwingT: 0, schwingSeite: 1, haltT: 0, vorherSchiesst: false, schild: 0, slam: false, ulti: 0, rueck: 0,
     letzterTreffer: 9, ko: 0, tode: 0, punkte: 0,
@@ -5312,7 +5312,7 @@ function introUpdate(dt) {
     const f = weich(t / t1);
     kameraOverride = { pos: mischen([W / 2 - 400, 1500, H / 2 + 3300], [W / 2 + 500, 430, H / 2 + 1150], f), ziel: mischen([W / 2, 250, H / 2 - 1500], [W / 2, 0, H / 2], f) };
   } else if (t < t3) {     // 2./3. Kamera fährt an einem Team vorbei – alle winken
-    const team = t < t2 ? 0 : 1, f = weich((t - (team ? t2 : t1)) / (t2 - t1)), b = BASIS[team], vor = team ? -1 : 1;
+    const team = t < t2 ? 0 : 1, f = weich((t - (team ? t2 : t1)) / (t2 - t1)), b = BASIS[team], vor = b.x > W / 2 ? -1 : 1;   // Kamera steht vor der Basis (Richtung Arena)
     const hb = kleckse.some(e => e.inBox) ? bodenHoehe(b.x, b.y) + BOX_SCHWEBE : 0;   // 📦 alle stehen oben auf ihren Boxen
     kameraOverride = { pos: [b.x + vor * (230 - f * 40), hb + 95 - f * 20, b.y + 250 - f * 500], ziel: [b.x + vor * 20, hb + 55, b.y] };
   } else if (t < t4) {     // 4. Beide Teams von oben
@@ -6262,15 +6262,24 @@ const BOX_MIN = 110, BOX_MAX = 560, BOX_ZEIT = 5;   // so nah / weit kann man fl
 const BOX_SCHWEBE = 130;   // so hoch über dem Boden schwebt die Stahlbox (da stehst du drauf)
 function boxErlaubt() { return modus === 'match' && spielArt !== 'kabeljau' && !!ARENEN[karte] && !ARENEN[karte].nurKabeljau; }
 function lokalGesteuert(e) { return e.spieler || (!istGast() && !e.mensch && !e.puppe && !e.fisch); }
+function startBlick(e) {   // wohin man beim Start schaut: zur Mitte (🔺 Dreifarben: zum Klecks-Signal – egal, wo die Basis liegt)
+  if (!dreiKampf) return e.team ? Math.PI : 0;
+  const b = BASIS[e.team] || BASIS[0], zx = signal ? signal.x : W / 2, zy = signal ? signal.y : H / 2;
+  return Math.atan2(zy - b.y, zx - b.x);
+}
+function vorwaertsWert(team, x) {   // wie weit "vorne" (Richtung Gegner) eine Stelle liegt – für Bots
+  if (!dreiKampf) return team === 0 ? x : W - x;
+  return BASIS[team].x < W / 3 ? x : BASIS[team].x > W * 2 / 3 ? W - x : W / 2 - Math.abs(x - W / 2);
+}
 function boxRein(e, start = false) {
   if (!boxErlaubt()) return false;
   const p = spawnPunkt(e);
   e.x = p.x; e.y = p.y; e.z = 0; e.vx = e.vy = e.vz = 0; e.superSprung = null;
-  e.winkel = e.team ? Math.PI : 0; e.pitch = -0.15;
+  e.winkel = startBlick(e); e.pitch = -0.15;
   e.inBox = { x: p.x, y: p.y, t: BOX_ZEIT, alter: 0, ankunft: 0.7, raus: 0.6, zx: p.x, zy: p.y, klicks: mausKlicks, start, warte: 0.35 + Math.random() * 1.2 };
   e.z = BOX_SCHWEBE + 220;
   if (!e.spieler) {   // 🤖 Bots: irgendwo nach vorne Richtung Mitte
-    const a = (e.team ? Math.PI : 0) + (Math.random() - 0.5) * 1.3, d = 260 + Math.random() * 280;
+    const a = startBlick(e) + (Math.random() - 0.5) * 1.3, d = 260 + Math.random() * 280;
     e.inBox.zx = p.x + Math.cos(a) * d; e.inBox.zy = p.y + Math.sin(a) * d; boxZielPruefen(e);
   } else boxZielen(e);
   return true;
@@ -6283,11 +6292,11 @@ function boxZielPruefen(e) {   // Landeplatz darf nicht in der Wand, in der Lava
     if (!istWand(x, y) && !inLava(x, y) && !imGleis(x, y, 20)) { const f = freieStelle(x, y, 14, bodenHoehe(x, y)); B.zx = f.x; B.zy = f.y; return; }
     dx *= 0.85; dy *= 0.85;
   }
-  B.zx = B.x + (e.team ? -60 : 60); B.zy = B.y;
+  const sb = startBlick(e); B.zx = B.x + Math.cos(sb) * 60; B.zy = B.y + Math.sin(sb) * 60;
 }
 function boxZielen(e) {   // Maus links/rechts = Richtung, hoch/runter = wie weit
   const B = e.inBox; if (!B) return;
-  const vorne = e.team ? Math.PI : 0;
+  const vorne = startBlick(e);
   const da = Math.max(-1.35, Math.min(1.35, winkelDiff(vorne, e.winkel)));
   e.winkel = vorne + da;
   e.pitch = Math.max(-0.7, Math.min(0.5, e.pitch));
@@ -6440,7 +6449,7 @@ function stahlBoxenZeigen(dt) {
       st.weg = null; st.an = true;
       st.g.visible = true; st.g.position.set(e.x, hAbs(e) - 0.5, e.y); st.g.rotation.set(0, -e.winkel, 0);
     } else if (st && st.an) {   // 🚀 gerade abgeschossen: die Box fliegt weg
-      st.an = false; const a = (e.team ? Math.PI : 0) + (Math.random() < 0.5 ? 1 : -1) * (Math.PI / 2 + Math.random() * 0.4);   // zur Seite weg (nicht in die Kamera)
+      st.an = false; const a = startBlick(e) + (Math.random() < 0.5 ? 1 : -1) * (Math.PI / 2 + Math.random() * 0.4);   // zur Seite weg (nicht in die Kamera)
       st.weg = { t: 0, x: st.g.position.x, h: st.g.position.y, y: st.g.position.z, dx: Math.cos(a), dy: Math.sin(a) };
     }
     if (st && st.weg) {
@@ -7136,7 +7145,7 @@ function neuesZiel(b) {
     let s;
     if (k.tanken) { if (v !== b.team + 1) continue; s = -d; }
     else {
-      const vorwaerts = b.team === 0 ? x : W - x;
+      const vorwaerts = vorwaertsWert(b.team, x);
       s = (v === b.team + 1 ? -400 : v === 0 ? 0 : 150) - d * 0.5 + vorwaerts * 0.15 + Math.random() * 100;
       if (bodenHoehe(x, y) > 50) s += 120;     // oben auf Podesten ist es spannend – da will man hin!
     }
@@ -7461,7 +7470,7 @@ function update(dt) {
       if (e.wiederT <= 0) {
         const p = spawnPunkt(e);
         Object.assign(e, { x: p.x, y: p.y, z: 0, vx: 0, vy: 0, vz: 0, hp: 100, tinte: 100, tot: false, letzterTreffer: 9,
-          winkel: e.team ? Math.PI : 0, pitch: 0, schild: 0, spawnT: 0.45, z: 260, vz: -60, schwingT: 0, lebenNr: (e.lebenNr || 0) + 1, panzer: 0, panzerT: 0, werferT: 0, kugelT: 0, gigaT: 0, trifT: 0, dashT: 0, saugerT: 0, saugMenge: 0, superSprung: null, sprungBlob: false, markiertBis: 0, hammerT: 0, hammerSchlag: -1, koederZielT: 0 });
+          winkel: startBlick(e), pitch: 0, schild: 0, spawnT: 0.45, z: 260, vz: -60, schwingT: 0, lebenNr: (e.lebenNr || 0) + 1, panzer: 0, panzerT: 0, werferT: 0, kugelT: 0, gigaT: 0, trifT: 0, dashT: 0, saugerT: 0, saugMenge: 0, superSprung: null, sprungBlob: false, markiertBis: 0, hammerT: 0, hammerSchlag: -1, koederZielT: 0 });
         if (lokalGesteuert(e)) boxRein(e);   // 📦 zurück in die Start-Box
         else if (e.mensch && boxErlaubt()) { e.z = 0; e.vz = 0; }   // Freunde machen das auf ihrem eigenen Computer
         if (e.spieler) ton('plopp');

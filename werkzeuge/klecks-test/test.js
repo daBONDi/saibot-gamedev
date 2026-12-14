@@ -99,6 +99,8 @@ for (const variante of ['angreifer', 'verteidiger']) {
   ok(K('spieler.team') === (variante === 'verteidiger' ? 0 : 1), `du bist ${variante} (Team ${K('spieler.team')})`);
   ok(new Set(K('TEAMS.map(t => t.name)')).size === 3 && K(`TEAMS[spieler.team].name`) === 'Pommes', `Farben: ${K('TEAMS.map(t => t.emoji).join(" ")')}`);
   ok(K('kleckse.filter(e => e.team === 1).every(e => spawnPunkt(e).x < W / 3)') && K('kleckse.filter(e => e.team === 2).every(e => spawnPunkt(e).x > W * 2 / 3)'), 'Angreifer starten links UND rechts');
+  ok(K('kleckse.every(e => { const b = BASIS[e.team], w = startBlick(e), zx = b.x + Math.cos(w) * 100, zy = b.y + Math.sin(w) * 100; return Math.hypot(zx - signal.x, zy - signal.y) < Math.hypot(b.x - signal.x, b.y - signal.y); })'), 'alle schauen beim Start Richtung Signal (nicht zur Wand)');
+  ok(K('kleckse.filter(e => e.team === 1 && e.inBox).every(e => e.inBox.zx > e.inBox.x)'), 'linke Angreifer fliegen mit der Box nach RECHTS in die Arena');
   ok(K('kleckse.filter(e => e.team === 0).every(e => { const p = spawnPunkt(e); return p.x > W / 4 && p.x < W * 3 / 4 && !istWand(p.x, p.y); })'), `Verteidiger starten in der Mitte (${K('Math.round(BASIS[0].x)')},${K('Math.round(BASIS[0].y)')})`);
   ok(!!K('signal') && !K('istWand(signal.x, signal.y)'), `Klecks-Signal steht bei ${K('Math.round(signal.x)')},${K('Math.round(signal.y)')}`);
   spielen(U, 15);
