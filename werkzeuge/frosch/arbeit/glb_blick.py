@@ -17,7 +17,10 @@ def qm(q):
     return [[1-2*(y*y+z*z), 2*(x*y-z*w), 2*(x*z+y*w)], [2*(x*y+z*w), 1-2*(x*x+z*z), 2*(y*z-x*w)], [2*(x*z-y*w), 2*(y*z+x*w), 1-2*(x*x+y*y)]]
 def mv(m, v): return [m[r][0]*v[0]+m[r][1]*v[1]+m[r][2]*v[2] for r in range(3)]
 tris = []
+import os
+FILT = os.environ.get('NUR')
 for nd in j['nodes']:
+    if FILT and not nd['name'].startswith(tuple(FILT.split(','))): continue
     R = qm(nd.get('rotation', [0, 0, 0, 1])); S = nd.get('scale', [1, 1, 1]); T = nd.get('translation', [0, 0, 0])
     det = S[0]*S[1]*S[2]
     for pr in j['meshes'][nd['mesh']]['primitives']:
