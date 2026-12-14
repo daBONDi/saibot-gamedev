@@ -227,7 +227,7 @@
 <div id="ende" class="overlay hidden">
   <div class="box">
     <h1 id="sieger">…</h1>
-    <div class="balken"><div id="balkenO" style="background:#ff8a1f"></div><div id="balkenL" style="background:#a347ff"></div></div>
+    <div class="balken"><div id="balkenO" style="background:#ff8a1f"></div><div id="balkenL" style="background:#a347ff"></div><div id="balken3" style="background:#ffd21f;display:none"></div></div>
     <p id="statistik"></p>
     <div id="highlights"></div>
     <button class="gross hidden" id="replayKnopf">🎬 Highlight-Aufnahmen ansehen</button>
@@ -513,6 +513,11 @@ const HEMDEN = {
   papageihemd:  { name: 'Papageien-Hemd', emoji: '🦜', preis: 0, info: '⚡ Ulti +15%, 🏃 +4% – genau wie Dr. Papagei!', bonus: { ulti: 0.15, tempo: 0.04 }, farbe: '#2fbf71', blumen: true, papagei: true, aermel: 'kurz', versteckt: true, belohnung: true },
   kapitaensjacke: { name: 'Kapitänsjacke', emoji: '⚓', preis: 0, info: '🛡️ 12% weniger Schaden, ⚡ Ulti +8%', bonus: { schutz: 0.12, ulti: 0.08 }, farbe: '#1b2440', jacke: true, kapitaen: true, aermel: 'lang', versteckt: true, belohnung: true },
   held:     { name: 'Heldenkostüm',  emoji: '🦸', preis: 800, info: '🏃 +8% Laufen, ⬆️ +20% Springen – mit Umhang!', bonus: { tempo: 0.08, sprung: 0.2 }, farbe: '#3b6fd8', umhang: '#e63946', logo: true, aermel: 'lang' },
+  // 🎉 Klecksfest: dein Fest-T-Shirt (Farbe + Emoji kommen aus fest.js) und die Shirts für Bots der 3 Fest-Teams
+  festshirt:   { name: 'Fest-T-Shirt', emoji: '🎉', preis: 0, info: '🎉 Zeigt dein Klecksfest-Team! ⚡ Ulti +5%', bonus: { ulti: 0.05 }, farbe: '#ffffff', festLogo: '🎉', aermel: 'kurz', versteckt: true, belohnung: true, fest: true },
+  festshirt_a: { name: 'Fest-T-Shirt', emoji: '🎉', preis: 0, info: '', bonus: { ulti: 0.05 }, farbe: '#ffffff', festLogo: '🎉', aermel: 'kurz', versteckt: true },
+  festshirt_b: { name: 'Fest-T-Shirt', emoji: '🎉', preis: 0, info: '', bonus: { ulti: 0.05 }, farbe: '#ffffff', festLogo: '🎉', aermel: 'kurz', versteckt: true },
+  festshirt_c: { name: 'Fest-T-Shirt', emoji: '🎉', preis: 0, info: '', bonus: { ulti: 0.05 }, farbe: '#ffffff', festLogo: '🎉', aermel: 'kurz', versteckt: true },
 };
 const SCHUHE = {
   turnschuhe: { name: 'Turnschuhe',   emoji: '👟', preis: 0,   info: 'Für den Anfang', bonus: {}, farbe: '#ffffff', akzent: '#e63946', sohle: '#dddddd' },
@@ -1145,6 +1150,7 @@ const SOUNDS = {
   piep:    (t, v) => osz('square', 880, 880, 0.12, 0.08 * v, t, sfxGain, 3000),
   los:     (t, v) => osz('square', 1320, 1320, 0.4, 0.1 * v, t, sfxGain, 3000),
   plopp:   (t, v) => osz('sine', 200, 900, 0.12, 0.12 * v, t),
+  feuerwerk: (t, v) => { krach(300, 0.7, 0.1 * v, t, sfxGain); krach(4000, 0.5, 0.035 * v, t + 0.06, sfxGain, 'highpass'); },   // 🎆
   kauf:    (t, v) => { osz('square', 988, 988, 0.08, 0.07 * v, t, sfxGain, 3000); osz('square', 1319, 1319, 0.3, 0.07 * v, t + 0.08, sfxGain, 3000); },
   nein:    (t, v) => osz('square', 220, 150, 0.2, 0.06 * v, t, sfxGain, 1500),
   laser:   (t, v) => { osz('sawtooth', 150, 110, LASER_ZEIT, 0.07 * v, t, sfxGain, 900); osz('sine', 900, 1300, LASER_ZEIT, 0.03 * v, t); krach(2500, LASER_ZEIT, 0.12 * v, t, sfxGain, 'bandpass'); },
@@ -1357,6 +1363,7 @@ const KAMPF_LIED_ANTEIL = 0.7;   // so oft läuft ein KI-Lied statt eines selbst
 // Knapper Kampf (weniger als 8 % Unterschied) → der wildere v4, sonst v1. Fehlt eine Datei, spielt das selbstgebaute Finale.
 const ENDSPURT = { knapp: 'assets/musik/revier_endspurt_turbo_v4.ogg', klar: 'assets/musik/revier_endspurt_turbo_v1.ogg' };
 const ENDSPURT_KNAPP = 8, DATEI_MUSIK_LAUT = 0.75;
+const FEST_LIEDER = ['assets/musik/revier_farbfest_chops_v1.ogg', 'assets/musik/revier_farbfest_chops_v2.ogg'];   // 🎉 Musik in der Fest-Stadt
 const liedPuffer = {};
 let liedQuelle = null, liedGain = null;
 function liederLaden() {
@@ -1411,7 +1418,7 @@ function endspurtStarten() {   // true = KI-Lied läuft, false = selbstgebautes 
   return true;
 }
 function musikModusSetzen(m, song) {
-  if (m !== 'endspurt' && m !== 'kampflied') liedStoppen();
+  if (m !== 'endspurt' && m !== 'kampflied' && m !== 'festlied') liedStoppen();
   if (song && SONGS[song] && song !== songName) { songName = song; schritt = 0; if (musikAn && m !== 'aus' && zustand !== 'menu') meldung(`🎵 ${SONGS[song].band ? SONGS[song].band + ' – ' : ''}${SONGS[song].name}`); }
   musikModus = m;
   if (!ac || musikTimer) return;
@@ -1622,7 +1629,7 @@ function musikDruck() {   // 0 = normal … 1 = letzte Sekunde (nur in der letzt
   return Math.max(0, Math.min(1, (60 - rest) / 60));
 }
 function musikPlanen() {
-  if (musikModus === 'aus' || musikModus === 'endspurt' || musikModus === 'kampflied' || !ac) return;   // KI-Lied läuft
+  if (musikModus === 'aus' || musikModus === 'endspurt' || musikModus === 'kampflied' || musikModus === 'festlied' || !ac) return;   // KI-Lied läuft
   musikEffekte();
   const song = SONGS[songName], eile = musikModus === 'eile';
   const sechzehntel = 60 / (song.bpm * (1 + musikDruck() * 0.18)) / 4;   // ⏰ in der letzten Minute wird die Musik immer schneller
@@ -2846,6 +2853,14 @@ const trikotNummer = (() => {
 
 // Firmen-Logo als kleines Bild (für Hemden, Waffen und Läden)
 const logoCache = {};
+function festLogoTex(emoji) {   // 🎉 Emoji als Bild (für Fest-T-Shirts)
+  const k = 'fest:' + emoji; if (logoCache[k]) return logoCache[k];
+  const c = leinwand(128, 128), x = c.getContext('2d');
+  x.fillStyle = '#ffffffdd'; x.beginPath(); x.arc(64, 64, 60, 0, 7); x.fill();
+  x.font = '84px system-ui, "Segoe UI Emoji", "Apple Color Emoji", sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(emoji, 64, 70);
+  const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
+  return (logoCache[k] = tex);
+}
 function firmenLogo(f) {
   if (logoCache[f]) return logoCache[f];
   const F = FIRMEN[f], c = leinwand(128, 64), x = c.getContext('2d');
@@ -3284,6 +3299,10 @@ function baueJunge(m, team, aussehen, an) {
       ober.add(kugel(mat(farben[i % 4]), 1.1, Math.cos(a) * 6.5, y, Math.sin(a) * 6.5));
     }
     for (const y of [4, 7, 10, 13]) ober.add(kugel(MAT_WEISS, 0.6, 6.7, y, 0));
+  }
+  if (hemd.festLogo) {   // 🎉 Fest-T-Shirt: großes Team-Emoji vorne und hinten
+    const tex = festLogoTex(hemd.festLogo);
+    for (const s of [1, -1]) { const l = new THREE.Mesh(new THREE.PlaneGeometry(6, 6), new THREE.MeshBasicMaterial({ map: tex, transparent: true })); l.rotation.y = s * Math.PI / 2; l.position.set(s * 6.62, 9.5, 0); ober.add(l); }
   }
   if (hemd.firma) {   // Firmen-Logo vorne auf der Brust
     const logo = new THREE.Mesh(new THREE.PlaneGeometry(5, 2.5), new THREE.MeshBasicMaterial({ map: firmenLogo(hemd.firma), transparent: true }));
@@ -7153,6 +7172,7 @@ function ki(b, dt) {
   for (const e of kleckse) {
     if (e.team === b.team || e.tot) continue;
     const d = Math.hypot(e.x - b.x, e.y - b.y);
+    if (dreiKampf && b.team > 0 && e.team > 0 && d > 140) continue;   // 🔺 Angreifer kümmern sich lieber um die Verteidiger
     const mk = e.markiertBis > zeit;   // 🧲 markierte Gegner sieht das ganze Team
     if (d > sichtweite || (!roentgen && !mk && (tauchtVersteckt(e) || imGebuesch(e)) && d > 90)) continue;     // Abgetauchte (oder im Gebüsch) sieht man fast nicht!
     if (!roentgen && !sicht(b.x, b.y, e.x, e.y)) continue;
@@ -7254,7 +7274,7 @@ function ki(b, dt) {
       if (bombeWerfen(b, feind.x, feind.y)) b.bombeCd = 7;
     }
   } else {
-    if (!k.ziel || k.zielT <= 0 || Math.hypot(k.ziel.x - b.x, k.ziel.y - b.y) < 25) neuesZiel(b);
+    if (!(dreiKampf && signalZielSetzen(b)) && (!k.ziel || k.zielT <= 0 || Math.hypot(k.ziel.x - b.x, k.ziel.y - b.y) < 25)) neuesZiel(b);   // 🗼 oder zum Klecks-Signal
     k.zielT -= dt;
     const a = Math.atan2(k.ziel.y - b.y, k.ziel.x - b.x);
     dx = Math.cos(a); dy = Math.sin(a);
@@ -8153,6 +8173,7 @@ function hud() {
   if (modus === 'lobby') lobbyHud(cw, ch);
   else if (spielArt === 'kabeljau') kabeljauHud(cw, ch);
   else if (spielArt === 'story') storyHud(cw, ch);
+  else if (dreiKampf) dreiHud(cw, ch);   // 🔺 3 Balken + Klecks-Signal
   else {
   // Zeit + Farbanteil oben
   const pO = zaehler[1] / flaeche, pL = zaehler[2] / flaeche;
@@ -8213,6 +8234,11 @@ function hud() {
     } else { ctx.fillStyle = TEAMS[spieler.team].dunkel; ctx.beginPath(); ctx.arc(ex, ey, 3, 0, 7); ctx.fill(); }
   }
   kabeljauMinikarte(mx, my, mw, mh);
+  if (dreiKampf && signal) {   // 🗼 Klecks-Signal auf der Karte
+    const sx = mx + signal.x / W * mw, sy = my + signal.y / H * mh;
+    ctx.fillStyle = signal.team >= 0 ? TEAMS[signal.team].col : '#ffffff'; ctx.strokeStyle = '#1b1f3a'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(sx, sy - 8); ctx.lineTo(sx + 6, sy + 5); ctx.lineTo(sx - 6, sy + 5); ctx.closePath(); ctx.fill(); ctx.stroke();
+  }
   for (const pg of rufPings) {   // 👋 "Zu mir!" / 🆘 "Hilfe!" blinkt auf der Karte
     const k = (performance.now() / 1000 - pg.start) % 1, px = mx + pg.x / W * mw, py = my + pg.y / H * mh;
     ctx.strokeStyle = pg.farbe; ctx.lineWidth = 3; ctx.globalAlpha = 1 - k;
@@ -8639,13 +8665,14 @@ let feier = null;
 const FEIER_PHASEN = [['daswars', 2.4], ['auswertung', 11], ['sieger', 5.5], ['verlierer', 5], ['mvp', 5.5]];
 // Zeitplan der Auswertung (Sekunden): aufhellen, tanzen, auf 15 % zählen, Spannungspause, Endergebnis, Urteil
 const AW = { hell: 0.8, tanzEnde: 3.2, auf15: 4.6, pauseEnde: 5.8, ende: 7.6 };
-function feierStarten(pO, pL) {
-  const sieger = pO === pL ? -1 : pO > pL ? 0 : 1;
+function feierStarten(pO, pL, p3) {
+  const drei = p3 !== undefined;   // 🔺 Dreifarben-Kampf: 3 Teams
+  const sieger = drei ? dreiSieger([pO, pL, p3]) : pO === pL ? -1 : pO > pL ? 0 : 1;
   // Bester Spieler: Färben zählt doppelt!
   let mvp = null, best = -1;
   for (const e of kleckse) { const w = (e.punkte || 0) * 2 + (e.ko || 0) * 100; e.mvpWert = w; if (w > best) { best = w; mvp = e; } }
   const richtung = new THREE.Vector3(); kamera.getWorldDirection(richtung);
-  feier = { pO, pL, sieger, mvp, phase: 0, t: 0, weiter: false, mein: spieler.team, moderator: Math.random() < 0.5 ? 'tini' : 'brummi',
+  feier = { pO, pL, p3: p3 || 0, drei, sieger, mvp, phase: 0, t: 0, weiter: false, mein: spieler.team, moderator: Math.random() < 0.5 ? 'tini' : 'brummi',
     kamStart: { pos: kamera.position.toArray(), ziel: kamera.position.clone().addScaledVector(richtung, 100).toArray() } };
   for (const e of kleckse) {
     Object.assign(e, { hammerT: 0, hammerSchlag: -1, koederZielT: 0, saugerT: 0, saugMenge: 0, markiertBis: 0, superSprung: null, sprungBlob: false, tot: false, todT: 0, spawnT: 0, taucht: false, tauchAnim: 0, schild: 0, gigaT: 0, panzerT: 0, kugelT: 0, laserT: 0, werferT: 0, trifT: 0, wirbelBis: 0, tanaDashBis: 0, schwingT: 0, laden: false, ladung: 0, rueck: 0 });
@@ -8668,12 +8695,12 @@ function feierPhaseStarten() {
   const f = feier, [name] = FEIER_PHASEN[f.phase];
   f.t = 0;
   kroneMvp.visible = false;
-  const fahnenTeam = f.phase === 2 ? 1 - Math.max(0, f.sieger) : Math.max(0, f.sieger);
+  const fahnenTeam = f.phase === 2 ? gegner(Math.max(0, f.sieger)) : Math.max(0, f.sieger);
   buehneFahnen.forEach((fa, i) => fa.material.color.set(f.sieger < 0 ? TEAMS[i % 2].col : i % 2 ? TEAMS[fahnenTeam].col : TEAMS[fahnenTeam].hell));
   if (name === 'daswars') { ton('pfiff'); }
   else if (name === 'auswertung') { for (const e of kleckse) e.emote = null; f.zaehlTon = 0; f.urteil = false; f.wirbel = false; }
   else if (name === 'sieger') { feierAufstellen(kleckse.filter(e => e.team === (f.sieger < 0 ? 0 : f.sieger)), f.sieger < 0 ? 'sieg' : 'sieg'); ton('sieg'); }
-  else if (name === 'verlierer') { feierAufstellen(kleckse.filter(e => e.team === (f.sieger < 0 ? 1 : 1 - f.sieger)), f.sieger < 0 ? 'sieg' : 'nieder'); ton(f.sieger < 0 ? 'sieg' : 'niederlage'); }
+  else if (name === 'verlierer') { feierAufstellen(f.drei ? kleckse.filter(e => e.team !== Math.max(0, f.sieger)) : kleckse.filter(e => e.team === (f.sieger < 0 ? 1 : 1 - f.sieger)), f.sieger < 0 ? 'sieg' : 'nieder'); ton(f.sieger < 0 ? 'sieg' : 'niederlage'); }
   else if (name === 'mvp') {
     for (const e of kleckse) e.emote = null;
     const m = f.mvp; m.x = BUEHNE.x; m.y = BUEHNE.y - 40; m.z = BUEHNE.h + 10; m.winkel = Math.PI / 2;
@@ -8734,12 +8761,14 @@ function feierHud(cw, ch) {
     return;
   }
   if (name === 'auswertung') {
-    const mein = f.mein, geg = 1 - mein, pM = mein === 0 ? f.pO : f.pL, pG = mein === 0 ? f.pL : f.pO;
+    const mein = f.mein, geg = gegner(mein), pM = mein === 0 ? f.pO : f.pL, pG = mein === 0 ? f.pL : f.pO;
     ctx.fillStyle = 'rgba(10,8,30,0.35)'; ctx.fillRect(0, 0, cw, ch);
     // Werte: erst auf 15 %, kurze Pause, dann das Endergebnis
     const wert = p => t < AW.tanzEnde ? 0 : t < AW.auf15 ? Math.min(p, 15) * weich((t - AW.tanzEnde) / (AW.auf15 - AW.tanzEnde)) : t < AW.pauseEnde ? Math.min(p, 15) : Math.min(p, 15) + (p - Math.min(p, 15)) * weich((t - AW.pauseEnde) / (AW.ende - AW.pauseEnde));
     const maxH = ch * 0.52, unten = ch * 0.86, sb = Math.min(170, cw * 0.14), urteil = t > AW.ende;
-    for (const [team, p, xm, text] of [[mein, pM, cw * 0.5, 'DEIN TEAM'], [geg, pG, cw * 0.78, 'GEGNER']]) {
+    const saeulen = f.drei ? [0, 1, 2].map((tm, i) => [tm, [f.pO, f.pL, f.p3][tm], cw * (0.42 + i * 0.2), tm === mein ? 'DEIN TEAM' : tm === 0 ? 'VERTEIDIGER' : 'ANGREIFER'])   // 🔺
+                           : [[mein, pM, cw * 0.5, 'DEIN TEAM'], [geg, pG, cw * 0.78, 'GEGNER']];
+    for (const [team, p, xm, text] of saeulen) {
       const w = wert(p), hgt = Math.max(6, maxH * Math.min(1, w / 70)), gewinner = urteil && f.sieger === team;
       ctx.fillStyle = 'rgba(0,0,0,0.55)'; ctx.beginPath(); ctx.roundRect(xm - sb / 2 - 8, unten - maxH - 8, sb + 16, maxH + 16, 16); ctx.fill();
       if (gewinner) { ctx.save(); ctx.shadowColor = TEAMS[team].hell; ctx.shadowBlur = 40 + Math.sin(t * 8) * 15; }
@@ -8783,9 +8812,10 @@ function feierHud(cw, ch) {
     }
     if (t < AW.hell) { ctx.fillStyle = `rgba(0,0,0,${1 - t / AW.hell})`; ctx.fillRect(0, 0, cw, ch); }   // aus dem Dunkeln auftauchen
   } else if (name === 'sieger' || name === 'verlierer') {
-    const team = name === 'sieger' ? Math.max(0, f.sieger) : (f.sieger < 0 ? 1 : 1 - f.sieger), gewinnt = name === 'sieger' || f.sieger < 0;
-    textMitRand(gewinnt ? `🏆 ${TEAMS[team].name}: Sieger-Tanz!` : `😵 ${TEAMS[team].name}: Verlierer-Tanz …`, cw / 2, ch * 0.16, Math.min(46, cw / 16), TEAMS[team].hell);
-    const leute = kleckse.filter(e => e.team === team);
+    const team = name === 'sieger' ? Math.max(0, f.sieger) : (f.sieger < 0 ? 1 : gegner(f.sieger)), gewinnt = name === 'sieger' || f.sieger < 0;
+    const dreiVerlierer = f.drei && name === 'verlierer';   // 🔺 zwei Teams tanzen zusammen
+    textMitRand(dreiVerlierer ? (gewinnt ? '🤝 Alle anderen: auch ein Sieger-Tanz!' : '😵 Die anderen Teams: Verlierer-Tanz …') : gewinnt ? `🏆 ${TEAMS[team].name}: Sieger-Tanz!` : `😵 ${TEAMS[team].name}: Verlierer-Tanz …`, cw / 2, ch * 0.16, Math.min(46, cw / 16), dreiVerlierer ? '#ffffff' : TEAMS[team].hell);
+    const leute = dreiVerlierer ? kleckse.filter(e => e.team !== Math.max(0, f.sieger)) : kleckse.filter(e => e.team === team);
     ctx.font = 'bold 15px system-ui'; ctx.fillStyle = '#fff';
     ctx.fillText(leute.map(e => `${e.spieler ? '⭐' + konto.name : e.name}: ${EMOTE_NAMEN[gewinnt ? 'sieg' : 'niederlage'][emoteArt(e)]}`).join('   ·   '), cw / 2, ch - balkenH / 2 + 5);
   } else if (name === 'mvp') {
@@ -8818,13 +8848,17 @@ function rundenEnde(daten) {
   $('nochmal').textContent = istGast() ? '⏳ Warte auf den Gastgeber …' : istHost() ? '🔁 Nochmal mit Freunden (Lobby)' : '🔁 Nochmal (Lobby)';
   if (daten && Array.isArray(daten.st)) kleckse.forEach((e, i) => { const st = daten.st[i]; if (Array.isArray(st)) { e.punkte = zahl(st[0], 0, 1e6, 0); e.ko = zahl(st[1], 0, 999, 0); } });   // für „Bester Spieler“
   const meinTeam = spieler.team;
-  const gewonnen = meinTeam === 0 ? pO > pL : pL > pO;
+  const p3 = dreiKampf ? zaehler[3] / flaeche * 100 : 0, drei = dreiKampf;   // 🔺 drittes Team
+  const dreiSieg = drei ? dreiSieger([pO, pL, p3]) : -1;
+  const gewonnen = drei ? dreiSieg === meinTeam : meinTeam === 0 ? pO > pL : pL > pO;
   setTimeout(() => { if (zustand !== 'spiel') musikModusSetzen('menu', listenSong('menu')); }, 22000);
-  document.getElementById('sieger').textContent = pO === pL ? '🤝 Unentschieden!' : (pO > pL ? `${TEAMS[0].emoji} ${TEAMS[0].name} gewinnt!` : `${TEAMS[1].emoji} ${TEAMS[1].name} gewinnt!`) + (gewonnen ? ' 🏆' : ' 😵');
-  const summe = pO + pL || 1;
-  const bO = document.getElementById('balkenO'), bL = document.getElementById('balkenL');
-  bO.style.width = bL.style.width = '0';
-  bO.textContent = pO.toFixed(1) + '%'; bL.textContent = pL.toFixed(1) + '%';
+  document.getElementById('sieger').textContent = drei ? (dreiSieg < 0 ? '🤝 Unentschieden!' : `${TEAMS[dreiSieg].emoji} ${TEAMS[dreiSieg].name} gewinnt!` + (gewonnen ? ' 🏆' : ' 😵'))
+    : pO === pL ? '🤝 Unentschieden!' : (pO > pL ? `${TEAMS[0].emoji} ${TEAMS[0].name} gewinnt!` : `${TEAMS[1].emoji} ${TEAMS[1].name} gewinnt!`) + (gewonnen ? ' 🏆' : ' 😵');
+  const summe = pO + pL + p3 || 1;
+  const bO = document.getElementById('balkenO'), bL = document.getElementById('balkenL'), b3 = document.getElementById('balken3');
+  bO.style.width = bL.style.width = b3.style.width = '0';
+  bO.textContent = pO.toFixed(1) + '%'; bL.textContent = pL.toFixed(1) + '%'; b3.textContent = drei ? p3.toFixed(1) + '%' : '';
+  b3.style.display = drei ? '' : 'none'; b3.style.background = TEAMS[2].col;
   // Münzen verdienen und im Konto speichern
   const verdient = Math.round(spieler.punkte / 25) + spieler.ko * 10 + (gewonnen ? 100 : 30);
   const neu = spieler.punkte > konto.rekord;
@@ -8834,9 +8868,10 @@ function rundenEnde(daten) {
   document.getElementById('statistik').innerHTML =
     `🎨 Du hast <b>${spieler.punkte}</b> Farbkästchen gemalt ${neu ? '– <b>NEUER REKORD!</b> 🌟' : `(Rekord: ${konto.rekord})`}<br>` +
     `🎯 Erwischt: <b>${spieler.ko}</b> &nbsp; 💦 Selbst erwischt worden: <b>${spieler.tode}</b><br>` +
-    `<span style="font-size:1.4rem;color:#ffd166">🪙 +${verdient} Münzen</span> (jetzt: ${konto.muenzen})`;
-  endeDaten = { bO, bL, wO: pO / summe * 100, wL: pL / summe * 100 };
-  feierStarten(pO, pL);   // erst die Siegerehrung, dann das Ergebnis-Fenster
+    `<span style="font-size:1.4rem;color:#ffd166">🪙 +${verdient} Münzen</span> (jetzt: ${konto.muenzen})` +
+    (festRunde && !istGast() ? festNachKampf(gewonnen, spieler.punkte) : '');   // 🎉 Fest-Punkte
+  endeDaten = { bO, bL, b3, wO: pO / summe * 100, wL: pL / summe * 100, w3: p3 / summe * 100 };
+  feierStarten(pO, pL, drei ? p3 : undefined);   // erst die Siegerehrung, dann das Ergebnis-Fenster
 }
 let endeDaten = null;
 function rundenEndeAnzeigen() {
@@ -8848,7 +8883,7 @@ function rundenEndeAnzeigen() {
   rk.classList.toggle('hidden', !fertig.length);
   rk.textContent = `🎬 Highlight-Aufnahmen ansehen (${fertig.length})`;
   rk.onclick = () => replayStarten(fertig);
-  const d = endeDaten; if (d) setTimeout(() => { d.bO.style.width = d.wO + '%'; d.bL.style.width = d.wL + '%'; }, 100);
+  const d = endeDaten; if (d) setTimeout(() => { d.bO.style.width = d.wO + '%'; d.bL.style.width = d.wL + '%'; if (d.b3) d.b3.style.width = (d.w3 || 0) + '%'; }, 100);
 }
 
 function highlightsListe() {   // ⭐ Match-Highlights unter dem Ergebnis
@@ -9028,7 +9063,7 @@ function shopZeigen() {
     const info = document.createElement('small');
     info.textContent = it.info;
     karte.append(em, nm, info);
-    if (it.belohnung) { const bs = document.createElement('div'); bs.textContent = '🏅 Kabeljau-Belohnung'; bs.style.cssText = 'background:#ff8a1f;color:#fff;border-radius:8px;padding:1px 8px;font-size:12px;font-weight:bold;align-self:center'; karte.append(bs); }
+    if (it.belohnung) { const bs = document.createElement('div'); bs.textContent = it.fest ? '🎉 Klecksfest-Shirt' : '🏅 Kabeljau-Belohnung'; bs.style.cssText = 'background:#ff8a1f;color:#fff;border-radius:8px;padding:1px 8px;font-size:12px;font-weight:bold;align-self:center'; karte.append(bs); }
     if (it.firma) {   // Firmen-Schild
       const fs = document.createElement('div'), FF = FIRMEN[it.firma];
       fs.textContent = `${FF.emoji} ${FF.name}`; fs.style.cssText = `background:${FF.farbe};color:${FF.farbe2 === '#1b1b22' ? '#fff' : FF.farbe2};border-radius:8px;padding:1px 8px;font-size:12px;font-weight:bold;align-self:center`;
