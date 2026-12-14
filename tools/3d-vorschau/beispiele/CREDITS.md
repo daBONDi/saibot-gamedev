@@ -1,7 +1,7 @@
 # Quellen
 
 ## 3D-Modelle
-- `baum_v1.glb`, `baum_v2.glb`, `schatztruhe_v1.glb`, `schatztruhe_v2.glb`, `obstkiste_v1.glb`, `obstkiste_v2.glb`, `drache_v1.glb`, `drache_v2.glb` (ohne Felsen), `weltraumsoldat_v1.glb`, `frosch_v1.glb`, `frosch_v2.glb` (auf Seerosenblatt), `laterne_v1.glb` (Straßenlaterne 3,1 m), `laterne_v2.glb` (Gartenlaterne 1,2 m): selbst gebaut mit Sculta (Claude + Tobias)
+- `baum_v1.glb`, `baum_v2.glb`, `schatztruhe_v1.glb`, `schatztruhe_v2.glb`, `obstkiste_v1.glb`, `obstkiste_v2.glb`, `drache_v1.glb`, `drache_v2.glb` (ohne Felsen), `weltraumsoldat_v1.glb`, `frosch_v1.glb`, `frosch_v2.glb` (auf Seerosenblatt), `frosch_v3.glb` (Comic-Frosch mit schwarzen Umrisslinien, Programm `werkzeuge/frosch/frosch_comic.py` + `comic-umriss.py`), `laterne_v1.glb` (Straßenlaterne 3,1 m), `laterne_v2.glb` (Gartenlaterne 1,2 m): selbst gebaut mit Sculta (Claude + Tobias)
 
 ## Texturen (CC0, frei verwendbar)
 - `textures/rough_wood/`: „Rough Wood“ von Rob Tuytel, Poly Haven, https://polyhaven.com/a/rough_wood, Lizenz CC0
