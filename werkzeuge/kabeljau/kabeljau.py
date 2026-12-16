@@ -60,13 +60,15 @@ def kugel(pre, c, r, mat, s=(1, 1, 1)):
     """Ellipsoid, achsen-gerade. s = Streckung in Spiel-Achsen (x, y, z)."""
     nm = name(pre)
     emit('%s = sphere(%s) | scale(%s,%s,%s) | move%s | %s' % (nm, f(r), g(s[2]), g(s[0]), g(s[1]), S(c), mat)); return nm
-def scheibe(pre, c, r, mat, n, flach=0.3):
+def scheibe(pre, c, r, mat, n, flach=0.3, segs=12):
     """Flache Linse mit Radius r, deren Achse in Richtung n (Spiel-Koordinaten) zeigt."""
     nm = name(pre)
     sn = norm((n[2], -n[0], n[1]))                       # Normale in Sculta-Achsen
     a = math.degrees(math.acos(max(-1, min(1, sn[2]))))
     b = math.degrees(math.atan2(sn[0], -sn[1])) if abs(sn[2]) < 0.9999 else 0
-    emit('%s = sphere(%s) | scale(1,1,%s) | rot(%s,0,0) | rot(0,0,%s) | move%s | %s' % (nm, f(r), g(flach), g(a), g(b), S(c), mat)); return nm
+    t = r * flach   # flache Linse mit wenigen Dreiecken (statt einer ganzen Kugel)
+    prof = [(0, t), (r*0.55, t*0.85), (r*0.88, t*0.45), (r, 0), (r*0.8, -t*0.45), (0, -t*0.6)]
+    emit('%s = revolve([%s], segs=%d) | rot(%s,0,0) | rot(0,0,%s) | move%s | %s' % (nm, ','.join('(%s,%s)' % (f(x), f(y)) for x, y in prof), segs, g(a), g(b), S(c), mat)); return nm
 def kreis(r, n=14):
     return '[' + ','.join('(%s,%s)' % (f(r*math.cos(2*math.pi*i/n)), f(r*math.sin(2*math.pi*i/n))) for i in range(n)) + ']'
 def rohr(pre, pts, r0, r1, mat, n=12):
@@ -180,10 +182,10 @@ for seite, lid in ((1, 'lidL'), (-1, 'lidR')):
     c = add(p, mul(nn, r*0.55 - 1.3))
     blick = norm((0.9, 0.16, seite*0.42))
     kugel('vorne', c, r, WEISS)
-    scheibe('vorne', add(c, mul(blick, r*0.9)), r*0.52, IRIS, blick, 0.3)
-    scheibe('vorne', add(c, mul(blick, r*1.0)), r*0.32, PUP, blick, 0.3)
+    scheibe('vorne', add(c, mul(blick, r*0.9)), r*0.52, IRIS, blick, 0.3, 24)
+    scheibe('vorne', add(c, mul(blick, r*1.0)), r*0.32, PUP, blick, 0.3, 20)
     hoch = norm(add(blick, (0.1, 0.42, -seite*0.1)))
-    kugel('vorne', add(c, mul(hoch, r*1.02)), r*0.12, GLANZ)
+    scheibe('vorne', add(c, mul(hoch, r*1.02)), r*0.13, GLANZ, hoch, 0.6, 8)
     # Lid: dünne Scheibe durch die Augenmitte – das Spiel zieht sie zum Blinzeln in die Höhe
     kugel(lid, c, r*1.07, HAUT, (1, 0.06, 1))
     # Braue (etwas grimmig: vorne tiefer)
