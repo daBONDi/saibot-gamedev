@@ -14,7 +14,7 @@ for teil in "kabeljau:" "knirps:--auge 1.3" "dicker:--dick 1.3"; do
   sculta eval --no-strict --scene --out arbeit/$n.glb --render arbeit/$n.png --view iso --size 512 arbeit/$n.sculta > /dev/null
   cp arbeit/$n.glb "$Z/${n}_v1.glb"; cp arbeit/$n.png "$Z/${n}_v1.png"
   python3 /workspace/werkzeuge/glb-texturieren.py arbeit/$n.glb "$Z/${n}_v2.glb" \
-    haut=$T:0.3:0.42,0.55,0.40:0:0.45 bauch=$T:0.3:0.91,0.92,0.84:0:0.55 > /dev/null
+    haut=$T:0.1:0.42,0.55,0.40:0:0.45 bauch=$T:0.1:0.91,0.92,0.84:0:0.55 > /dev/null
   cp arbeit/$n.png "$Z/${n}_v2.png"
   echo "✅ $n"
 done

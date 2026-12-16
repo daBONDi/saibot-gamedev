@@ -186,8 +186,8 @@ for seite, lid in ((1, 'lidL'), (-1, 'lidR')):
     scheibe('vorne', add(c, mul(blick, r*1.0)), r*0.32, PUP, blick, 0.3, 20)
     hoch = norm(add(blick, (0.1, 0.42, -seite*0.1)))
     scheibe('vorne', add(c, mul(hoch, r*1.02)), r*0.13, GLANZ, hoch, 0.6, 8)
-    # Lid: dünne Scheibe durch die Augenmitte – das Spiel zieht sie zum Blinzeln in die Höhe
-    kugel(lid, c, r*1.07, HAUT, (1, 0.06, 1))
+    # Lid: Haut-Kugel über dem Auge
+    kugel(lid, c, r*1.07*0.05, HAUT)   # winzig in der Augenmitte versteckt – das Spiel bläst es zum Blinzeln auf (×20)
     # Braue (etwas grimmig: vorne tiefer)
     pts = []
     for k in range(5):

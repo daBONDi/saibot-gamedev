@@ -9906,7 +9906,7 @@ function fischModellEinsetzen(g, k, art, A, haut, bauch, tinte) {   // true = ne
   };
   for (const t of v.teile) {
     let m = mats[t.mname] || t.glbMat;
-    if ((t.mname === 'haut' || t.mname === 'bauch') && t.glbMat.map) { m.map = t.glbMat.map; m.normalMap = t.glbMat.normalMap; m.roughnessMap = t.glbMat.roughnessMap; m.needsUpdate = true; }   // 🐟 Schuppen (v2)
+    if ((t.mname === 'haut' || t.mname === 'bauch') && t.glbMat.map) { m.map = t.glbMat.map; m.normalMap = t.glbMat.normalMap; m.normalScale.set(0.45, 0.45); m.roughnessMap = t.glbMat.roughnessMap; m.color.multiplyScalar(1.25); m.needsUpdate = true; }   // 🐟 Schuppen (v2)
     const ziel = holeGelenk(t.prefix), mesh = new THREE.Mesh(t.geo, m);
     if (ziel !== k) { const p = ziel.userData.pos; mesh.position.set(-p[0], -p[1], -p[2]); }
     ziel.add(mesh);
@@ -10454,7 +10454,7 @@ function fischZeigen(e, dt) {
     if (ud.koerper) { const th = Math.min(Math.PI, k * 2.2 * Math.PI); ud.koerper.rotation.x = th; ud.koerper.rotation.z = Math.sin(zeit * 40) * 0.15 * (1 - k); ud.koerper.position.y = (ud.basisY || 0) + 12 * (1 - Math.cos(th)); }   // um die Bauchmitte drehen
     if (ud.schwanz) ud.schwanz.rotation.y = Math.sin(zeit * 40) * 0.8;   // zappelt
     if (ud.hinten) ud.hinten.rotation.y = Math.sin(zeit * 40 + 1) * 0.3;
-    if (ud.lider) ud.lider.forEach(l => { l.scale.y = 16; });   // 😵 Augen zu
+    if (ud.lider) ud.lider.forEach(l => { l.scale.set(20, 20, 20); });   // 😵 Augen zu
     if (ud.maul) ud.maul.rotation.z = -0.5;
     const platz = k > 0.75 ? (k - 0.75) / 0.25 : 0;
     g.scale.set(A.groesse * (1 + platz * 0.6), A.groesse * Math.max(0.01, 1 - platz), A.groesse * (1 + platz * 0.6));
@@ -10496,7 +10496,7 @@ function fischZeigen(e, dt) {
     e.blinzelT = (e.blinzelT ?? Math.random() * 3) - dt;
     if (e.blinzelT < -0.14) e.blinzelT = 1.5 + Math.random() * 3.5;
     const zu = e.blinzelT < 0 ? 1 : getroffen > 0 ? 0.75 : (e.angriffT > 0 || e.beissT > 0 || e.puste != null || (e.ramm && e.ramm.phase === 'zielen')) ? 0.4 : 0;
-    ud.lider.forEach(l => { l.scale.y += (1 + zu * 15 - l.scale.y) * Math.min(1, dt * 30); });
+    ud.lider.forEach(l => { l.userData.zu = (l.userData.zu || 0) + (zu - (l.userData.zu || 0)) * Math.min(1, dt * 30); const z2 = l.userData.zu; if (z2 < 0.03) l.scale.setScalar(1); else l.scale.set(20, 20 * z2, 20); });   // Lid-Kugel ist im Modell winzig (×20 = ganzes Auge zu)
   }
   if (ud.koerper) {
     ud.koerper.rotation.z = e.angriffT > 0 ? 0.35 : e.sprung ? -0.3 : e.spawnT > 0 ? -0.6 + auftauch * 0.6 : getroffen * -0.25;   // holt aus / taucht auf / wird zurückgeworfen
