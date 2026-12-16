@@ -178,12 +178,12 @@ for seite, lid in ((1, 'lidL'), (-1, 'lidR')):
     p, nn = huelle(EX, 0.5, seite)
     r = 3.2 * AUGE
     c = add(p, mul(nn, r*0.55 - 1.3))
-    blick = norm(add(mul(nn, 0.5), (0.8, 0.06, 0)))
+    blick = norm((0.9, 0.16, seite*0.42))
     kugel('vorne', c, r, WEISS)
-    scheibe('vorne', add(c, mul(blick, r*0.9)), r*0.62, IRIS, blick, 0.32)
-    scheibe('vorne', add(c, mul(blick, r*0.97)), r*0.38, PUP, blick, 0.3)
-    hoch = norm(add(blick, (0.15, 0.55, 0)))
-    kugel('vorne', add(c, mul(hoch, r*0.98)), r*0.13, GLANZ)
+    scheibe('vorne', add(c, mul(blick, r*0.9)), r*0.52, IRIS, blick, 0.3)
+    scheibe('vorne', add(c, mul(blick, r*1.0)), r*0.32, PUP, blick, 0.3)
+    hoch = norm(add(blick, (0.1, 0.42, -seite*0.1)))
+    kugel('vorne', add(c, mul(hoch, r*1.02)), r*0.12, GLANZ)
     # Lid: dünne Scheibe durch die Augenmitte – das Spiel zieht sie zum Blinzeln in die Höhe
     kugel(lid, c, r*1.07, HAUT, (1, 0.06, 1))
     # Braue (etwas grimmig: vorne tiefer)
@@ -257,19 +257,20 @@ for seite, pre in ((1, 'flosseL'), (-1, 'flosseR')):
     p, nn = huelle(6.8, -0.3, seite)
     piv = add(p, mul(nn, -0.4))
     GELENK[pre] = piv
-    # Umriss in (zurück, nach außen) – wird nach außen-unten gekippt
-    form = [(0.6, -1.0), (0.6, 1.0)] + [(-7.6*math.cos(a), 1.0 + 5.2*math.sin(a)) for a in [0.55 - i*0.16 for i in range(8)]]
+    # Fächer in (hinten b, außen o), dann nach außen-unten gekippt
+    R = 7.2
+    form = [(-0.9, 0.0), (1.2, -0.2)] + [(R*math.cos(t)*(0.85 + 0.15*math.sin(t*3)), 0.4 + R*0.75*math.sin(t)) for t in [0.05 + i*0.16 for i in range(8)]]
+    KIPP = 50
     nm = name(pre)
-    pts2 = [(f(seite*(-y + 1.6)), f(-x)) for x, y in form]   # Sculta: x = außen, y = −vorne
+    pts2 = [(seite*o, b) for b, o in form]                 # Sculta: x = außen, y = hinten
     if seite < 0: pts2 = pts2[::-1]
-    emit('%s = extrude2d([%s], %s, %s) | rot(0,%s,0) | move%s | %s' % (nm, ','.join('(%s,%s)' % q for q in pts2), f(-0.3), f(0.3), g(seite*38), S(piv), TINTE))
-    for k in range(4):   # Strahlen
-        x, y = form[2+k*2]
-        q0 = (0, 0, 0); q1 = (x*0.85, 0, seite*(-y*0.85 + 1.6))
-        def kipp(q):
-            a = math.radians(38)
-            return (q[0], -abs(q[2])*math.sin(a), q[2]*math.cos(a))
-        rohr(pre, [add(piv, kipp(q0)), add(piv, kipp(q1))], 0.3, 0.18, TINTE_D, n=6)
+    emit('%s = extrude2d([%s], %s, %s) | rot(0,%s,0) | move%s | %s' % (nm, ','.join('(%s,%s)' % (f(x), f(y)) for x, y in pts2), f(-0.3), f(0.3), g(seite*KIPP), S(piv), TINTE))
+    def kipp(b, o):   # gleiche Drehung für die Strahlen (Spiel-Koordinaten)
+        k = math.radians(KIPP)
+        return add(piv, (-b, -o*math.sin(k), seite*o*math.cos(k)))
+    for k in range(4):
+        b2, o2 = form[3+k*2]
+        rohr(pre, [kipp(0.2, 0.2), kipp(b2*0.88, o2*0.88)], 0.36, 0.2, TINTE_D, n=6)
 
 # ===================== BEINCHEN mit Gummistiefeln =====================
 for seite, pre in ((1, 'beinL'), (-1, 'beinR')):
