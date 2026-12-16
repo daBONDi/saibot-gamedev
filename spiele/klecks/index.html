@@ -260,7 +260,7 @@
 
 <script src="fest.js?v=1"></script>   <!-- 🎉 Klecksfest-Thema (kann fehlen) -->
 <script type="importmap">
-{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js" } }
+{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/" } }
 </script>
 <script type="module">
 import * as THREE from 'three';
@@ -9841,6 +9841,84 @@ function rangBalkenHtml() {   // kleiner Fortschrittsbalken (nur eigene feste Te
 }
 let kab = null, kaviarKugeln = [], kabMeshes = [];
 
+// 🐟 3D-MODELLE für die Kabeljaus – gebaut mit Sculta (werkzeuge/kabeljau/bauen.sh), anschauen in der 3D-Vorschau.
+// v1 = glatter Cartoon-Look, v2 = mit Fischschuppen. Solange ein Modell noch lädt (oder fehlt), wird der alte Fisch gebaut.
+// Die Teile heißen vorne_/hinten_/schwanz_/maul_/lidL_/lidR_/flosseL_/flosseR_/beinL_/beinR_ und hängen an Gelenken (<name>.gelenke.json).
+const FISCH_MODELL_VARIANTE = 'v1';
+const FISCH_MODELL = { knirps: 'knirps', kabeljau: 'kabeljau', dicker: 'dicker', riese: 'kabeljau', panzer: 'kabeljau', spucker: 'kabeljau', stelze: 'kabeljau', ramme: 'kabeljau', wels: 'kabeljau', blase: 'kabeljau' };
+const FISCH_EINHEIT = 0.03;   // 1 Spiel-Einheit = 3 cm im Modell (der Kabeljau ist ca. 1 m lang)
+const fischVorlagen = {};     // Modellname → { teile, gelenke } (oder 'laedt')
+let gltfLader = null;
+async function fischModelleLaden() {
+  try { if (!gltfLader) { const m = await import('three/addons/loaders/GLTFLoader.js'); gltfLader = new m.GLTFLoader(); } } catch (e) { return; }
+  for (const n of new Set(Object.values(FISCH_MODELL))) {
+    if (fischVorlagen[n]) continue;
+    fischVorlagen[n] = 'laedt';
+    Promise.all([gltfLader.loadAsync(`assets/models/${n}_${FISCH_MODELL_VARIANTE}.glb`), fetch(`assets/models/${n}.gelenke.json`).then(r => r.json())])
+      .then(([gltf, gelenke]) => { fischVorlagen[n] = fischVorlageMachen(gltf.scene, gelenke); })
+      .catch(() => { delete fischVorlagen[n]; });
+  }
+}
+function fischVorlageMachen(szene, gelenke) {   // Modell (Meter, vorne = +Z) → Spiel-Einheiten (vorne = +x). Gleiche Teile mit gleichem Material werden zusammengelegt (schneller).
+  const halter = new THREE.Group(); halter.rotation.y = Math.PI / 2; halter.scale.setScalar(1 / FISCH_EINHEIT); halter.add(szene); halter.updateMatrixWorld(true);
+  const gruppen = new Map();
+  szene.traverse(o => {
+    if (!o.isMesh) return;
+    let n = o; while (n.parent && n.parent !== szene) n = n.parent;
+    const prefix = (n.name || o.name).split('_')[0], mname = o.material.name || '';
+    const geo = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone();
+    geo.applyMatrix4(o.matrixWorld);
+    const key = prefix + '|' + mname;
+    if (!gruppen.has(key)) gruppen.set(key, { prefix, mname, glbMat: o.material, geos: [] });
+    gruppen.get(key).geos.push(geo);
+  });
+  const teile = [];
+  for (const t of gruppen.values()) {
+    const attr = ['position', 'normal', 'uv'].filter(a => t.geos.every(g => g.attributes[a]));
+    const geo = new THREE.BufferGeometry();
+    for (const a of attr) {
+      const n = t.geos[0].attributes[a].itemSize, arr = new Float32Array(t.geos.reduce((s, g) => s + g.attributes[a].count * n, 0));
+      let o = 0;
+      for (const g of t.geos) { const q = g.attributes[a]; for (let i = 0; i < q.count; i++) { arr[o++] = q.getX(i); arr[o++] = q.getY(i); if (n > 2) arr[o++] = q.getZ(i); } }
+      geo.setAttribute(a, new THREE.BufferAttribute(arr, n));
+    }
+    geo.computeBoundingSphere();
+    teile.push({ prefix: t.prefix, mname: t.mname, glbMat: t.glbMat, geo });
+  }
+  const G = {};
+  for (const [k, p] of Object.entries(gelenke)) G[k] = [p[0], p[1], -p[2]];   // die Drehung spiegelt die Seite (der Fisch ist symmetrisch)
+  return { teile, gelenke: G };
+}
+function fischModellEinsetzen(g, k, art, A, haut, bauch, tinte) {   // true = neues Modell drin, false = alten Fisch bauen
+  const v = fischVorlagen[FISCH_MODELL[art]];
+  if (!v || v === 'laedt') return false;
+  const ud = g.userData, G = v.gelenke;
+  const dunkel = tinte.clone(); dunkel.color.multiplyScalar(0.55); dunkel.emissiveIntensity *= 0.4;
+  const mats = { haut, bauch, flecken: mat(new THREE.Color(A.farbe).multiplyScalar(0.6), { roughness: 0.5 }), tinte, tinte_dunkel: dunkel };
+  const gelenk = {};
+  const holeGelenk = (p) => {
+    if (p === 'vorne') return k;
+    if (gelenk[p]) return gelenk[p];
+    const pos = G[p] || [0, 0, 0], eltern = p === 'schwanz' && G.hinten ? holeGelenk('hinten') : p.startsWith('bein') ? g : k;
+    const ep = eltern === k || eltern === g ? [0, 0, 0] : G.hinten;
+    const grp = new THREE.Group(); grp.position.set(pos[0] - ep[0], pos[1] - ep[1], pos[2] - ep[2]); grp.userData.pos = pos;
+    eltern.add(grp); return gelenk[p] = grp;
+  };
+  for (const t of v.teile) {
+    let m = mats[t.mname] || t.glbMat;
+    if ((t.mname === 'haut' || t.mname === 'bauch') && t.glbMat.map) { m.map = t.glbMat.map; m.normalMap = t.glbMat.normalMap; m.roughnessMap = t.glbMat.roughnessMap; m.needsUpdate = true; }   // 🐟 Schuppen (v2)
+    const ziel = holeGelenk(t.prefix), mesh = new THREE.Mesh(t.geo, m);
+    if (ziel !== k) { const p = ziel.userData.pos; mesh.position.set(-p[0], -p[1], -p[2]); }
+    ziel.add(mesh);
+  }
+  ud.modell = true;
+  ud.hinten = gelenk.hinten; ud.schwanz = gelenk.schwanz; ud.maul = gelenk.maul;
+  ud.flossen = ['flosseL', 'flosseR'].filter(p => gelenk[p]).map(p => { const f = gelenk[p]; f.userData.s = Math.sign(G[p][2]) || 1; f.userData.neu = true; return f; });
+  ud.beine = ['beinL', 'beinR'].filter(p => gelenk[p]).map(p => gelenk[p]);
+  ud.lider = ['lidL', 'lidR'].filter(p => gelenk[p]).map(p => gelenk[p]);
+  return true;
+}
+fischModelleLaden();
 function baueFisch(art) {
   const A = FISCH_ARTEN[art], g = new THREE.Group(), ud = g.userData;
   const haut = mat(A.farbe, { roughness: 0.45 }), bauch = mat(A.bauch, { roughness: 0.6 }), tinte = tintenMaterial(1, 0.3);
@@ -9946,23 +10024,25 @@ function baueFisch(art) {
     ud.zuendschnur = kugel(mat('#ff3b3b', { emissive: '#ff3b3b', emissiveIntensity: 0 }), 2.2, -2, 26, 0); k.add(ud.zuendschnur);   // leuchtet, wenn er gleich platzt
   } else {
     const dick = art === 'dicker' ? 1.3 : art === 'riese' ? 1.15 : 1;
-    k.add(kugel(haut, 10, 0, 12, 0, 1.6, 0.85 * dick, 0.75 * dick));                     // Körper
-    k.add(kugel(bauch, 9, 2, 9.5, 0, 1.35, 0.55 * dick, 0.62 * dick));                   // heller Bauch
-    for (const [x, y, z] of [[-6, 16, 5], [2, 17, -5], [-10, 13, -6], [6, 15, 6]]) k.add(kugel(mat(new THREE.Color(A.farbe).multiplyScalar(0.7)), 1.6, x, y, z * dick, 1, 0.7, 0.4));   // Flecken
-    const weiss = mat('#ffffff'), schw = mat('#111111'), auge = art === 'knirps' ? 4.2 : 3.4;
-    for (const s of [-1, 1]) k.add(kugel(weiss, auge, 11, 16, s * 5 * dick), kugel(schw, auge * 0.5, 13.2, 16.5, s * 5.4 * dick), kugel(weiss, auge * 0.17, 13.9, 17.5, s * 5.6 * dick));
-    const maul = new THREE.Group(); maul.position.set(14, 10, 0); k.add(maul); ud.maul = maul;
-    maul.add(klotz(mat(new THREE.Color(A.farbe).multiplyScalar(0.8)), 6, 2, 8, 2, -1, 0), klotz(mat('#c2405a'), 4, 1, 6, 1.5, 0, 0));
-    k.add(zylinder(mat('#c9b27a'), 0.4, 0.25, 6, 15, 4, 0));                             // Bartfaden (den haben echte Kabeljaus!)
-    for (const [x, h] of [[6, 5], [-1, 6], [-8, 4.5]]) { const f = klotz(tinte, 6, h, 0.8, x, 19 + h / 2 - 1, 0); f.rotation.z = -0.3; k.add(f); }   // 3 Rückenflossen in Tinte
-    ud.flossen = [];
-    for (const s of [-1, 1]) { const f = klotz(tinte, 5, 1, 4, 6, 9, s * 7.5 * dick); f.rotation.x = s * 0.6; f.userData.s = s; k.add(f); ud.flossen.push(f); }   // Brustflossen (schlagen beim Laufen)
-    const schwanz = new THREE.Group(); schwanz.position.set(-15, 12, 0); k.add(schwanz); ud.schwanz = schwanz;
-    for (const s of [-1, 1]) { const f = klotz(tinte, 9, 7, 1, -4, s * 3, 0); f.rotation.z = s * 0.5; schwanz.add(f); }
-    ud.beine = [];
-    for (const s of [-1, 1]) {                                                            // kleine Lauf-Beinchen (Cartoon!)
-      const b = new THREE.Group(); b.position.set(0, 5, s * 4 * dick); g.add(b); ud.beine.push(b);
-      b.add(zylinder(haut, 1.3, 1.1, 5, 0, -2.5, 0), klotz(mat('#4a5a48'), 4, 1.4, 3, 1, -5, 0));
+    if (!fischModellEinsetzen(g, k, art, A, haut, bauch, tinte)) {   // 🐟 neues 3D-Modell – sonst der alte Fisch:
+      k.add(kugel(haut, 10, 0, 12, 0, 1.6, 0.85 * dick, 0.75 * dick));                     // Körper
+      k.add(kugel(bauch, 9, 2, 9.5, 0, 1.35, 0.55 * dick, 0.62 * dick));                   // heller Bauch
+      for (const [x, y, z] of [[-6, 16, 5], [2, 17, -5], [-10, 13, -6], [6, 15, 6]]) k.add(kugel(mat(new THREE.Color(A.farbe).multiplyScalar(0.7)), 1.6, x, y, z * dick, 1, 0.7, 0.4));   // Flecken
+      const weiss = mat('#ffffff'), schw = mat('#111111'), auge = art === 'knirps' ? 4.2 : 3.4;
+      for (const s of [-1, 1]) k.add(kugel(weiss, auge, 11, 16, s * 5 * dick), kugel(schw, auge * 0.5, 13.2, 16.5, s * 5.4 * dick), kugel(weiss, auge * 0.17, 13.9, 17.5, s * 5.6 * dick));
+      const maul = new THREE.Group(); maul.position.set(14, 10, 0); k.add(maul); ud.maul = maul;
+      maul.add(klotz(mat(new THREE.Color(A.farbe).multiplyScalar(0.8)), 6, 2, 8, 2, -1, 0), klotz(mat('#c2405a'), 4, 1, 6, 1.5, 0, 0));
+      k.add(zylinder(mat('#c9b27a'), 0.4, 0.25, 6, 15, 4, 0));                             // Bartfaden (den haben echte Kabeljaus!)
+      for (const [x, h] of [[6, 5], [-1, 6], [-8, 4.5]]) { const f = klotz(tinte, 6, h, 0.8, x, 19 + h / 2 - 1, 0); f.rotation.z = -0.3; k.add(f); }   // 3 Rückenflossen in Tinte
+      ud.flossen = [];
+      for (const s of [-1, 1]) { const f = klotz(tinte, 5, 1, 4, 6, 9, s * 7.5 * dick); f.rotation.x = s * 0.6; f.userData.s = s; k.add(f); ud.flossen.push(f); }   // Brustflossen (schlagen beim Laufen)
+      const schwanz = new THREE.Group(); schwanz.position.set(-15, 12, 0); k.add(schwanz); ud.schwanz = schwanz;
+      for (const s of [-1, 1]) { const f = klotz(tinte, 9, 7, 1, -4, s * 3, 0); f.rotation.z = s * 0.5; schwanz.add(f); }
+      ud.beine = [];
+      for (const s of [-1, 1]) {                                                            // kleine Lauf-Beinchen (Cartoon!)
+        const b = new THREE.Group(); b.position.set(0, 5, s * 4 * dick); g.add(b); ud.beine.push(b);
+        b.add(zylinder(haut, 1.3, 1.1, 5, 0, -2.5, 0), klotz(mat('#4a5a48'), 4, 1.4, 3, 1, -5, 0));
+      }
     }
     if (art === 'panzer') {   // Topfdeckel-Schild + Helm
       const deckel = new THREE.Group(); deckel.position.set(21, 12, 0); k.add(deckel); ud.deckel = deckel;
@@ -10373,6 +10453,9 @@ function fischZeigen(e, dt) {
     const k = Math.min(1, e.totZeit / 0.6);
     if (ud.koerper) { const th = Math.min(Math.PI, k * 2.2 * Math.PI); ud.koerper.rotation.x = th; ud.koerper.rotation.z = Math.sin(zeit * 40) * 0.15 * (1 - k); ud.koerper.position.y = (ud.basisY || 0) + 12 * (1 - Math.cos(th)); }   // um die Bauchmitte drehen
     if (ud.schwanz) ud.schwanz.rotation.y = Math.sin(zeit * 40) * 0.8;   // zappelt
+    if (ud.hinten) ud.hinten.rotation.y = Math.sin(zeit * 40 + 1) * 0.3;
+    if (ud.lider) ud.lider.forEach(l => { l.scale.y = 16; });   // 😵 Augen zu
+    if (ud.maul) ud.maul.rotation.z = -0.5;
     const platz = k > 0.75 ? (k - 0.75) / 0.25 : 0;
     g.scale.set(A.groesse * (1 + platz * 0.6), A.groesse * Math.max(0.01, 1 - platz), A.groesse * (1 + platz * 0.6));
     g.position.y = hAbs(e) + Math.sin(Math.min(1, k * 1.4) * Math.PI) * 30;
@@ -10395,10 +10478,26 @@ function fischZeigen(e, dt) {
   const atmen = Math.sin(ph * 2.4) * 0.025;                       // atmet ein und aus
   const getroffen = e.letzterTreffer < 0.15 ? 1 - e.letzterTreffer / 0.15 : 0;   // zuckt bei Treffern zusammen
   g.scale.set(s * (1 + q * 0.15 + getroffen * 0.1), s * (1 - q * 0.25 + wackel + atmen - getroffen * 0.12), s * (1 + q * 0.15 + getroffen * 0.1));
-  if (ud.schwanz) ud.schwanz.rotation.y = Math.sin(zeit * (laeuft ? 14 : 4) + e.x * 0.01) * (laeuft ? 0.65 : 0.35) + (kreisel ? 0.6 : 0);
-  if (ud.beine) ud.beine.forEach((b, i) => { b.rotation.z = laeuft ? Math.sin(e.lauf * 2 + i * Math.PI) * 0.8 : 0; b.scale.y = e.sprung ? 1.6 : 1; });
-  if (ud.flossen) ud.flossen.forEach(f => { f.rotation.x = f.userData.s * (0.6 + Math.sin(zeit * (laeuft ? 16 : 5) + f.userData.s) * (laeuft ? 0.55 : 0.2)); });   // Brustflossen paddeln
-  if (ud.maul) ud.maul.rotation.z = -(e.beissT > 0 ? 0.8 : 0.1 + Math.max(0, Math.sin(ph * 1.7)) * 0.18);   // schnappt nach Luft
+  if (ud.hinten) {   // 🐟 Schlängeln: erst der Hinterkörper, kurz danach die Schwanzflosse (wie eine Welle)
+    const w = zeit * (laeuft ? 12 : 3.6) + e.x * 0.01, amp = laeuft ? 1 : 0.5;
+    ud.hinten.rotation.y = Math.sin(w) * 0.2 * amp + (kreisel ? 0.35 : 0);
+    ud.schwanz.rotation.y = Math.sin(w - 1.2) * 0.6 * amp + (kreisel ? 0.4 : 0);
+    ud.schwanz.rotation.z = Math.sin(w * 0.5) * 0.08;
+  } else if (ud.schwanz) ud.schwanz.rotation.y = Math.sin(zeit * (laeuft ? 14 : 4) + e.x * 0.01) * (laeuft ? 0.65 : 0.35) + (kreisel ? 0.6 : 0);
+  if (ud.beine) ud.beine.forEach((b, i) => { const ph2 = e.lauf * 2 + i * Math.PI; b.rotation.z = laeuft ? Math.sin(ph2) * (ud.modell ? 0.6 : 0.8) : 0; b.rotation.x = ud.modell && laeuft ? Math.max(0, Math.cos(ph2)) * 0.15 * (i ? 1 : -1) : 0; b.scale.y = e.sprung ? 1.6 : 1; });   // 👢 Stiefel stapfen
+  if (ud.flossen) ud.flossen.forEach(f => {   // Brustflossen paddeln
+    const s = f.userData.s, w = zeit * (laeuft ? 16 : 5) + s;
+    if (f.userData.neu) { f.rotation.x = s * Math.sin(w) * (laeuft ? 0.5 : 0.18); f.rotation.y = s * (Math.sin(w + 1.3) * (laeuft ? 0.35 : 0.12) + (e.angriffT > 0 ? 0.5 : 0)); }
+    else f.rotation.x = s * (0.6 + Math.sin(w) * (laeuft ? 0.55 : 0.2));
+  });
+  e.blubbT = Math.max(0, (e.blubbT || 0) - dt);
+  if (ud.maul) ud.maul.rotation.z = -(e.beissT > 0 ? (ud.modell ? 0.6 : 0.8) : e.blubbT > 0 ? Math.sin(e.blubbT / 0.5 * Math.PI * 3) ** 2 * 0.4 : (ud.modell ? 0.03 : 0.1) + Math.max(0, Math.sin(ph * 1.7)) * (ud.modell ? 0.1 : 0.18));   // schnappt nach Luft / blubbert
+  if (ud.lider) {   // 👀 blinzeln, grimmig gucken beim Angreifen, zukneifen bei Treffern
+    e.blinzelT = (e.blinzelT ?? Math.random() * 3) - dt;
+    if (e.blinzelT < -0.14) e.blinzelT = 1.5 + Math.random() * 3.5;
+    const zu = e.blinzelT < 0 ? 1 : getroffen > 0 ? 0.75 : (e.angriffT > 0 || e.beissT > 0 || e.puste != null || (e.ramm && e.ramm.phase === 'zielen')) ? 0.4 : 0;
+    ud.lider.forEach(l => { l.scale.y += (1 + zu * 15 - l.scale.y) * Math.min(1, dt * 30); });
+  }
   if (ud.koerper) {
     ud.koerper.rotation.z = e.angriffT > 0 ? 0.35 : e.sprung ? -0.3 : e.spawnT > 0 ? -0.6 + auftauch * 0.6 : getroffen * -0.25;   // holt aus / taucht auf / wird zurückgeworfen
     ud.koerper.rotation.x = laeuft ? Math.sin(e.lauf * 2) * 0.08 : 0;   // wackelt beim Laufen von Seite zu Seite
