@@ -1069,15 +1069,25 @@ function audioStart() {
 // Solange eine Datei noch lädt oder fehlt, spielt der selbstgebaute Ersatz-Ton.
 const DATEI_SOUNDS = {
   abtauchen: { datei: 'assets/sounds/abtauchen.ogg', laut: 0.35, ersatz: 'blubb' },   // 🌊 in die Farbe abtauchen
+  // 🐟 Kabeljau-Sounds (KI, je 4 Varianten – jedes Mal eine zufällige; wenn das Kind Lieblinge aussucht, hier nur die ⭐ lassen)
+  kab_auftauchen:     { dateien: [1, 2, 3, 4].map(n => `assets/sounds/kab_auftauchen_v${n}.ogg`), laut: 0.45, ersatz: 'blubb' },
+  kab_blubb:          { dateien: [1, 2, 3, 4].map(n => `assets/sounds/kab_blubb_v${n}.ogg`), laut: 0.4, ersatz: 'blubb' },
+  kab_aua:            { dateien: [1, 2, 3, 4].map(n => `assets/sounds/kab_aua_v${n}.ogg`), laut: 0.45, ersatz: 'treffer' },
+  kab_plopp:          { dateien: [1, 2, 3, 4].map(n => `assets/sounds/kab_plopp_v${n}.ogg`), laut: 0.55, ersatz: 'plopp' },
+  kab_klatsch:        { dateien: [1, 2, 3, 4].map(n => `assets/sounds/kab_klatsch_v${n}.ogg`), laut: 0.6, ersatz: 'treffer' },
+  kab_bauchplatscher: { dateien: [1, 2, 3, 4].map(n => `assets/sounds/kab_bauchplatscher_v${n}.ogg`), laut: 0.7, ersatz: 'plopp' },
+  kab_boss:           { dateien: [1, 2, 3, 4].map(n => `assets/sounds/kab_boss_v${n}.ogg`), laut: 0.6, ersatz: 'alarm' },
+  kab_kaviar:         { dateien: [1, 2, 3, 4].map(n => `assets/sounds/kab_kaviar_v${n}.ogg`), laut: 0.5, ersatz: 'klick' },
 };
 const dateiPuffer = {};
 function dateiSoundsLaden() {
   for (const [name, s] of Object.entries(DATEI_SOUNDS)) {
-    fetch(s.datei).then(r => r.arrayBuffer()).then(b => ac.decodeAudioData(b)).then(p => { dateiPuffer[name] = p; }).catch(() => {});
+    for (const d of s.dateien || [s.datei])   // mehrere Varianten → alle laden
+      fetch(d).then(r => r.arrayBuffer()).then(b => ac.decodeAudioData(b)).then(p => { (dateiPuffer[name] = dateiPuffer[name] || []).push(p); }).catch(() => {});
   }
 }
 function dateiSound(name, t, v) {
-  const s = DATEI_SOUNDS[name], p = dateiPuffer[name];
+  const s = DATEI_SOUNDS[name], l = dateiPuffer[name], p = l && l[(Math.random() * l.length) | 0];
   if (!p) { SOUNDS[s.ersatz](t, v); return; }
   const q = ac.createBufferSource(), g = ac.createGain();
   q.buffer = p; q.playbackRate.value = 0.95 + Math.random() * 0.1;   // klingt nicht jedes Mal exakt gleich
@@ -1175,6 +1185,14 @@ const SOUNDS = {
   ulti:    (t, v) => { osz('sine', 300, 1400, 0.5, 0.2 * v, t); osz('triangle', 450, 2100, 0.5, 0.08 * v, t + 0.1); },
   sprung:  (t, v) => osz('sine', 300, 650, 0.12, 0.08 * v, t),
   abtauchen: (t, v) => dateiSound('abtauchen', t, v),
+  kab_auftauchen: (t, v) => dateiSound('kab_auftauchen', t, v),
+  kab_blubb: (t, v) => dateiSound('kab_blubb', t, v),
+  kab_aua: (t, v) => dateiSound('kab_aua', t, v),
+  kab_plopp: (t, v) => dateiSound('kab_plopp', t, v),
+  kab_klatsch: (t, v) => dateiSound('kab_klatsch', t, v),
+  kab_bauchplatscher: (t, v) => dateiSound('kab_bauchplatscher', t, v),
+  kab_boss: (t, v) => dateiSound('kab_boss', t, v),
+  kab_kaviar: (t, v) => dateiSound('kab_kaviar', t, v),
   blubb:   (t, v) => { for (let i = 0; i < 3; i++) osz('sine', 350 + i * 120, 900 + i * 200, 0.06, 0.08 * v, t + i * 0.06); },
   auf:     (t, v) => osz('sine', 900, 350, 0.12, 0.07 * v, t),
   wurf:    (t, v) => krach(1300, 0.25, 0.09 * v, t, sfxGain, 'bandpass'),
@@ -7147,6 +7165,7 @@ function treffen(e, schaden, wer) {
   e.hp -= schaden * (1 - e.bonus.schutz); e.letzterTreffer = 0;
   if (e.spieler) rotBlitz = Math.min(0.4, rotBlitz + schaden / 150);
   if (schaden > 6) { if (e.spieler) ton('aua'); else if (wer && wer.spieler) ton('treffer'); mpEreignis({ k: 'tr', i: kleckse.indexOf(e), w: wer ? kleckse.indexOf(wer) : -1, s: r0(schaden) }); }
+  if (e.fisch && schaden > 6 && !(e.auaT > zeit) && e.hp > 0) { e.auaT = zeit + 0.4; ton('kab_aua', fischLaut(e) * 0.8); }   // 🐟 Aua!
   if (e.hp <= 0) erwischt(e, wer);
 }
 
@@ -7157,7 +7176,7 @@ function erwischt(e, wer) {
   klecks(e.x, e.y, 45, farbe, wer);
   spritzer(e.x, e.y, 15, farbe, 40, 260);
   if (wer) wer.ko++;
-  if (e.fisch) { e.totZeit = 0; const A = FISCH_ARTEN[e.fisch]; if (spielArt !== 'kabeljau') { /* im Story-Modus kein Kaviar */ } else if (A.boss && !A.keinKaviar) kaviarFallenLassen(e); else if (e.goldfisch) kaviarFallenLassen(e, 1); if (A.boss && wer && !wer.fisch) wer.bossKo = (wer.bossKo || 0) + 1; e.puste = null; e.ramm = null; }   // 🟠 Bossfische (und Goldfische) lassen Kaviar fallen
+  if (e.fisch) { ton('kab_plopp', fischLaut(e, 900)); e.totZeit = 0; const A = FISCH_ARTEN[e.fisch]; if (spielArt !== 'kabeljau') { /* im Story-Modus kein Kaviar */ } else if (A.boss && !A.keinKaviar) kaviarFallenLassen(e); else if (e.goldfisch) kaviarFallenLassen(e, 1); if (A.boss && wer && !wer.fisch) wer.bossKo = (wer.bossKo || 0) + 1; e.puste = null; e.ramm = null; }   // 🟠 Bossfische (und Goldfische) lassen Kaviar fallen
   if (spielArt === 'kabeljau' && !e.fisch) { e.wiederT = 1e9; e.rettung = true; e.rettungHP = 0; if (e.traegt) { e.traegt.traeger = null; e.traegt = null; } }   // 🫧 wird zur Rettungsblase
   koMeldung(e, wer);
   if (wer && !wer.spieler && !wer.mensch && !replay && Math.random() < 0.25) rufen(wer, Math.random() < 0.7 ? 'erwischt' : 'xd');   // Bots freuen sich
@@ -10054,6 +10073,7 @@ function warnLinie(x, y, a, len, breite, t) {
   m.position.set(x, bodenHoehe(x, y) + 1.3, y); m.rotation.y = -a; scene.add(m);
   strahlen.push({ mesh: m, t });
 }
+function fischLaut(f, d = 750) { return Math.max(0, 1 - Math.hypot(f.x - spieler.x, f.y - spieler.y) / d); }   // 🔊 leiser, je weiter weg
 function nahBeimSpieler(f, d = 700) { return Math.hypot(f.x - spieler.x, f.y - spieler.y) < d; }
 // 🚜 Ramm-Barsch: zielen ➜ losrasen ➜ benommen
 function rammeKi(f, dt, A) {
@@ -10191,6 +10211,7 @@ function fischKi(f, dt) {
   const A = FISCH_ARTEN[f.fisch];
   f.angriffCd -= dt; f.spurT -= dt; f.beissT = Math.max(0, f.beissT - dt);
   if (f.spurT <= 0) { f.spurT = 0.3; if (f.z <= 1 && !istWand(f.x, f.y)) klecks(f.x, f.y, A.spur, 1, f, false); }   // Fische hinterlassen ihre Tinte
+  if (Math.random() < dt * 0.06 && fischLaut(f, 500) > 0) { ton('kab_blubb', fischLaut(f, 500) * 0.7); f.blubbT = 0.5; }   // 🫧 blubbert ab und zu (Maul geht auf)
   if (f.ramm) { rammeKi(f, dt, A); return; }
   if (f.wirbel) { wirbelKi(f, dt, A); return; }
   if (f.rochenFlug) { rochenKi(f, dt, A); return; }
@@ -10213,7 +10234,7 @@ function fischKi(f, dt) {
   }
   if (f.angriffT > 0) {   // 🐡 Dicker Kabeljau holt aus …
     f.angriffT -= dt;
-    if (f.angriffT <= 0) { explodieren(f.angriffX, f.angriffY, A.stampfR || 75, A.schaden, 1, f, false); f.angriffCd = A.cd; f.landT = 0.3; if (f.fisch === 'riese') wackeln = Math.max(wackeln, 0.8); }
+    if (f.angriffT <= 0) { ton('kab_bauchplatscher', fischLaut(f, 1000)); explodieren(f.angriffX, f.angriffY, A.stampfR || 75, A.schaden, 1, f, false); f.angriffCd = A.cd; f.landT = 0.3; if (f.fisch === 'riese') wackeln = Math.max(wackeln, 0.8); }
     bewege(f, 0, 0, dt); return;
   }
   let ziel = null, zd = 1e9;
@@ -10336,7 +10357,7 @@ function fischKi(f, dt) {
       warnRing(f.angriffX, f.angriffY, 75, 0.8); return;
     }
   } else if (zd < A.nah + ziel.r && f.angriffCd <= 0 && Math.abs(hAbs(ziel) - hAbs(f)) < 30) {   // beißen / klatschen
-    treffen(ziel, A.schaden, f); f.angriffCd = A.cd; f.beissT = 0.25;
+    treffen(ziel, A.schaden, f); f.angriffCd = A.cd; f.beissT = 0.25; ton('kab_klatsch', fischLaut(f));
     f.vx += Math.cos(a) * 140; f.vy += Math.sin(a) * 140;
   }
   let dx = Math.cos(a) * vor, dy = Math.sin(a) * vor;
@@ -10455,7 +10476,7 @@ function kaviarUpdate(dt) {
       if (k.h <= bh + 2) for (const e of kleckse) {   // aufheben (jeder trägt nur eine)
         if (e.team !== 0 || (e.tot && !e.rettung) || e.traegt || e.imHeli || Math.hypot(e.x - k.x, e.y - k.y) > 26) continue;   // 🛟 Rettungsringe dürfen sammeln
         if (e === k.werfer && zeit - (k.wurfEnde || 0) < 0.6) continue;   // nicht gleich wieder aufheben
-        k.traeger = e; e.traegt = k; if (e.spieler) { ton('klick'); meldung(e.rettung ? '🟠 Kaviar geschnappt! Lass dich retten, dann kannst du ihn abgeben 🛟' : '🟠 Kaviarkugel! Bring sie zum Stahlbehälter in der Mitte ⚙️'); }
+        k.traeger = e; e.traegt = k; if (e.spieler) { ton('kab_kaviar'); meldung(e.rettung ? '🟠 Kaviar geschnappt! Lass dich retten, dann kannst du ihn abgeben 🛟' : '🟠 Kaviarkugel! Bring sie zum Stahlbehälter in der Mitte ⚙️'); }
         break;
       }
     }
@@ -10559,7 +10580,8 @@ function fischSpawnen(art, gold = false) {
     if (gold) { f.goldfisch = true; f.name = 'Gold-Knirps'; f.gruppe.userData.mat.color.set('#ffd166'); }
     if (kab && kab.ereignis === 'nacht') fischGluehen(f);
     spritzer(x, y, 5, 1, 16, 260);   // Platsch – aus dem Wasser gesprungen!
-    if (A.boss) { meldung(`⚠️ ${A.emoji} Ein ${A.name} kommt!`); ton('alarm'); }
+    ton('kab_auftauchen', fischLaut(f) * 0.8);
+    if (A.boss) { meldung(`⚠️ ${A.emoji} Ein ${A.name} kommt!`); ton('alarm'); ton('kab_boss', 0.5 + fischLaut(f, 1400) * 0.5); }
     return f;
   }
   return null;
