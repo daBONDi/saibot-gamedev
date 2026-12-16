@@ -12,6 +12,7 @@
 | Spiel | Figur | Größe |
 | --- | --- | --- |
 | Farming Game | Farmer | ca. 1,90 m (mit Hut ca. 2,2 m) |
+| Klecks-Krieg | Kabeljau (Kabeljau Run) | ca. 1,3 m lang, 0,8 m hoch (1 Spiel-Einheit = 3 cm) |
 
 ## Typische echte Größen (zum Nachschauen)
 | Ding | Größe |

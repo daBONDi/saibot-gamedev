@@ -152,3 +152,7 @@
 - `assets/sounds/kab_kaviar_v2.ogg` – KI-Soundeffekt, Stable Audio 3 Small-SFX (Stability AI Community License), Prompt: "picking up a shiny slimy caviar ball, soft squish with a bright magical sparkle chime", Seed 800389680, 1 s, 2026-12-16
 - `assets/sounds/kab_kaviar_v3.ogg` – KI-Soundeffekt, Stable Audio 3 Small-SFX (Stability AI Community License), Prompt: "picking up a shiny slimy caviar ball, soft squish with a bright magical sparkle chime", Seed 1013034139, 1 s, 2026-12-16
 - `assets/sounds/kab_kaviar_v4.ogg` – KI-Soundeffekt, Stable Audio 3 Small-SFX (Stability AI Community License), Prompt: "picking up a shiny slimy caviar ball, soft squish with a bright magical sparkle chime", Seed 1841412983, 1 s, 2026-12-16
+
+## 🐟 Kabeljau-Modelle (2026-12-16)
+- `assets/models/kabeljau_v1/v2.glb`, `knirps_v1/v2.glb`, `dicker_v1/v2.glb` (+ `.png`, `.gelenke.json`) – selbst gebaut mit Sculta (Generator `werkzeuge/kabeljau/kabeljau.py`, Bauen: `werkzeuge/kabeljau/bauen.sh`). v1 = glatt, v2 = mit Schuppen-Textur.
+- `assets/textures/fischschuppen/` – selbst erzeugt mit `werkzeuge/kabeljau/fischschuppen-textur.py` (eigenes Programm, kein Download).
