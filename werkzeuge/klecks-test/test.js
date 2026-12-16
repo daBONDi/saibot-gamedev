@@ -150,5 +150,31 @@ console.log('\n5) Klecks-Signal auf allen Arenen');
     K('signalWeg()'); ok(K('BASIS[0].x === BASIS_NORMAL[0].x && BASIS[1].x === BASIS_NORMAL[1].x'), `${id}: Startplätze danach wieder normal`);
   }
 }
+console.log('\n🎵 Ort-Lieder (alte selbstgebaute Songs aus)');
+{
+  const U = laden({ festCode: 'window.KLECKSFEST = null;', jetzt: START + 2 * H }), K = U.K;
+  kontoMachen(K);
+  // Kleiner Schein-Audio-Kasten: merkt sich, welches Lied gerade läuft
+  K(`(() => { const knoten = () => ({ connect() {}, gain: { value: 1, setTargetAtTime() {} } });
+    ac = { currentTime: 0, createGain: knoten, createBufferSource: () => ({ connect() {}, start() { window.__laeuft = this.buffer.datei; }, stop() {} }) };
+    musikGain = knoten(); musikTimer = 1;
+    for (const l of Object.values(ORT_LIEDER).flat()) liedPuffer[l] = { duration: 90, datei: l };
+    for (const l of KAMPF_LIEDER) liedPuffer[l.datei] = { duration: 120, datei: l.datei };
+  })()`);
+  ok(K('SELBSTGEBAUTE_MUSIK') === false, 'selbstgebaute Musik ist aus');
+  const ort = (befehl, name) => { K(befehl); ok(K('musikModus') === 'ortlied' && K('ORT_LIEDER.' + name + '.includes(window.__laeuft)'), `${name}: ${K('window.__laeuft')}`); };
+  ort('ortMusik("stadt")', 'stadt');
+  ort('ortMusik("lobby")', 'lobby');
+  ort('ortMusik("farbcast")', 'farbcast');
+  ort('ortMusik("feier")', 'feier');
+  ort('ortMusik("kabeljau")', 'kabeljau');
+  const erstes = K('window.__laeuft'); K('ortMusik("kabeljau", true)');
+  ok(K('window.__laeuft') !== erstes, 'Kabeljau Welle 2: anderes Lied');
+  ort('ortMusik("kabeljauSturm")', 'kabeljauSturm');
+  ort('ortMusik("story")', 'story');
+  K('musikPlanen()'); ok(true, 'musikPlanen spielt nichts Altes (kein Fehler)');
+  K('kampfMusikStarten("farbhafen")'); ok(K('kampfLiedGeplant !== null'), 'Revierkampf: immer ein KI-Kampflied');
+  K('ORT_LIEDER.lobby = []; ortMusik("lobby")'); ok(K('musikModus') === 'aus', 'leere Liste = still');
+}
 console.log(fehler ? `\n❌ ${fehler} Fehler` : '\n✅ Alles gut!');
 process.exit(fehler ? 1 : 0);

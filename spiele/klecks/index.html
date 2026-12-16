@@ -1396,6 +1396,38 @@ const KAMPF_LIED_ANTEIL = 0.7;   // so oft läuft ein KI-Lied statt eines selbst
 const ENDSPURT = { knapp: 'assets/musik/revier_endspurt_turbo_v4.ogg', klar: 'assets/musik/revier_endspurt_turbo_v1.ogg' };
 const ENDSPURT_KNAPP = 8, DATEI_MUSIK_LAUT = 0.75;
 const FEST_LIEDER = ['assets/musik/revier_farbfest_chops_v2.ogg'];   // vom Kind ausgesucht   // 🎉 Musik in der Fest-Stadt
+// 🎵 Ort-Lieder (KI-Lieder für Stadt, Lobby, Farbcast, Siegerehrung, Kabeljau Run, Story). Die alten selbstgebauten Songs sind AUS (Wunsch vom Kind).
+// Leere Liste = an dem Ort ist es still. Wenn das Kind Lieblinge aussucht: hier nur die ⭐-Dateien stehen lassen.
+const SELBSTGEBAUTE_MUSIK = false;
+const ORT_LIEDER = {
+  stadt: ['assets/musik/ort_stadt_chops_v1.ogg', 'assets/musik/ort_stadt_chops_v2.ogg'],
+  lobby: ['assets/musik/ort_lobby_chops_v1.ogg', 'assets/musik/ort_lobby_chops_v2.ogg'],
+  farbcast: ['assets/musik/ort_farbcast_v1.ogg', 'assets/musik/ort_farbcast_v2.ogg'],
+  feier: ['assets/musik/ort_siegerehrung_chops_v1.ogg', 'assets/musik/ort_siegerehrung_chops_v2.ogg'],
+  kabeljau: ['assets/musik/ort_kabeljau_chops_v1.ogg', 'assets/musik/ort_kabeljau_chops_v2.ogg'],
+  kabeljauSturm: ['assets/musik/ort_kabeljau_sturm_v1.ogg', 'assets/musik/ort_kabeljau_sturm_v2.ogg'],
+  story: ['assets/musik/ort_story_v1.ogg', 'assets/musik/ort_story_v2.ogg'],
+};
+let ortJetzt = null, ortDatei = null;
+function ortMusik(ort, anders) {   // spielt ein Lied für diesen Ort in Schleife (anders = ein anderes als gerade läuft)
+  const liste = ORT_LIEDER[ort] || [];
+  if (!anders && ort === ortJetzt && musikModus === 'ortlied' && liedQuelle) return;
+  ortJetzt = ort;
+  if (!liste.length || !ac) { ortDatei = null; musikModusSetzen('aus'); ortJetzt = ac ? ort : null; return; }
+  let wahl = liste.filter(d => !anders || d !== ortDatei);
+  if (!wahl.length) wahl = liste;
+  const bereit = wahl.filter(d => liedBereit(d));
+  if (bereit.length) { ortDatei = zufallAus(bereit); liedSpielen(ortDatei, 'ortlied', 0, true); return; }
+  musikModusSetzen('aus'); ortJetzt = ort;   // noch nicht geladen → kurz still, dann geht's los
+  for (const d of wahl) {
+    if (liedPuffer[d]) continue;
+    liedPuffer[d] = 'laedt';
+    fetch(d).then(r => r.arrayBuffer()).then(b => ac.decodeAudioData(b)).then(pf => {
+      liedPuffer[d] = pf;
+      if (ortJetzt === ort && musikModus === 'aus') ortMusik(ort);
+    }).catch(() => { delete liedPuffer[d]; });
+  }
+}
 const liedPuffer = {};
 let liedQuelle = null, liedGain = null;
 function liederLaden() {
@@ -1425,19 +1457,19 @@ let kampfLiedGeplant = null, kampfLiedKarte = null;
 function kampfMusikStarten(karteId) {   // Revierkampf: meistens ein KI-Lied, sonst ein selbstgebauter Song
   kampfLiedGeplant = null; kampfLiedKarte = karteId;
   const bereit = KAMPF_LIEDER.filter(l => liedBereit(l.datei));
-  if (bereit.length && Math.random() < KAMPF_LIED_ANTEIL) {
+  if (bereit.length && (!SELBSTGEBAUTE_MUSIK || Math.random() < KAMPF_LIED_ANTEIL)) {
     kampfLiedGeplant = bereit[(Math.random() * bereit.length) | 0];
     musikModusSetzen('aus');   // im Intro nur die Fanfare – das Lied startet erst bei LOS (kampfLiedLos)
     return;
   }
-  musikModusSetzen('spiel', spielSong(karteId));
+  if (SELBSTGEBAUTE_MUSIK) musikModusSetzen('spiel', spielSong(karteId)); else musikModusSetzen('spiel');
 }
 function kampfLiedLos() {   // bei LOS: Lied so starten, dass es genau endet, wenn die letzte Minute (Endspurt) beginnt
   const l = kampfLiedGeplant; kampfLiedGeplant = null;
   if (!l) return;
   const p = liedBereit(l.datei), bisEndspurt = rest - 60;
   const ok = p && bisEndspurt > 5 && liedSpielen(l.datei, 'kampflied', Math.max(0, p.duration - bisEndspurt), p.duration < bisEndspurt - 1);
-  if (!ok) { musikModusSetzen('spiel', spielSong(kampfLiedKarte)); return; }
+  if (!ok) { if (SELBSTGEBAUTE_MUSIK) musikModusSetzen('spiel', spielSong(kampfLiedKarte)); else musikModusSetzen('spiel'); return; }
   if (musikAn) meldung('🎵 Die Kleckstronauten – ' + l.name);
 }
 function endspurtStarten() {   // true = KI-Lied läuft, false = selbstgebautes Finale nehmen
@@ -1450,7 +1482,8 @@ function endspurtStarten() {   // true = KI-Lied läuft, false = selbstgebautes 
   return true;
 }
 function musikModusSetzen(m, song) {
-  if (m !== 'endspurt' && m !== 'kampflied' && m !== 'festlied') liedStoppen();
+  if (m !== 'endspurt' && m !== 'kampflied' && m !== 'festlied' && m !== 'ortlied') liedStoppen();
+  if (m !== 'ortlied') ortJetzt = null;
   if (song && SONGS[song] && song !== songName) { songName = song; schritt = 0; if (musikAn && m !== 'aus' && zustand !== 'menu') meldung(`🎵 ${SONGS[song].band ? SONGS[song].band + ' – ' : ''}${SONGS[song].name}`); }
   musikModus = m;
   if (!ac || musikTimer) return;
@@ -1661,7 +1694,7 @@ function musikDruck() {   // 0 = normal … 1 = letzte Sekunde (nur in der letzt
   return Math.max(0, Math.min(1, (60 - rest) / 60));
 }
 function musikPlanen() {
-  if (musikModus === 'aus' || musikModus === 'endspurt' || musikModus === 'kampflied' || musikModus === 'festlied' || !ac) return;   // KI-Lied läuft
+  if (!SELBSTGEBAUTE_MUSIK || musikModus === 'aus' || musikModus === 'endspurt' || musikModus === 'kampflied' || musikModus === 'festlied' || musikModus === 'ortlied' || !ac) return;   // KI-Lied läuft (alte Songs sind aus)
   musikEffekte();
   const song = SONGS[songName], eile = musikModus === 'eile';
   const sechzehntel = 60 / (song.bpm * (1 + musikDruck() * 0.18)) / 4;   // ⏰ in der letzten Minute wird die Musik immer schneller
@@ -1741,7 +1774,7 @@ function musikUmschalten() {
 // Browser erlauben Sound erst nach dem ersten Klick
 function musikWecken() {   // beim ersten Klick/Tastendruck: Sound einschalten und die Musik-Uhr sicher starten
   if (!audioStart()) return;
-  if (!musikTimer || (musikModus === 'aus' && zustand === 'menu')) musikModusSetzen(musikModus === 'aus' ? 'menu' : musikModus, musikModus === 'aus' ? listenSong('menu') : undefined);
+  if (!musikTimer || (musikModus === 'aus' && zustand === 'menu' && !ortJetzt)) { if (musikModus === 'aus' || musikModus === 'menu') ortMusik('stadt'); else musikModusSetzen(musikModus); }
 }
 addEventListener('pointerdown', musikWecken);
 addEventListener('keydown', musikWecken);
@@ -4378,7 +4411,7 @@ function lobbyAufbauen(auf) {
   baueHaendeWaffe(spieler.waffe, kontoAussehen(), konto.an);
   startCountdown = 0;
   if (zustand === 'pause') pauseVon = 'lobby'; else zustand = 'lobby';
-  if (!warLobby) { nurZeigen(null); audioStart(); musikModusSetzen('menu', listenSong('lobby')); }
+  if (!warLobby) { nurZeigen(null); audioStart(); ortMusik('lobby'); }
 }
 function mpLobbyNeu() {   // Gastgeber: Lobby neu aufbauen und allen schicken
   const auf = lobbyAufstellung();
@@ -4627,7 +4660,7 @@ function gastUpdate(dt) {
     darf = false;
   } else if (modus === 'match') {
     rest = Math.max(0, rest - dt);
-    if (rest <= 60 && (musikModus === 'spiel' || musikModus === 'kampflied')) { if (!endspurtStarten()) musikModusSetzen('finale', 'finale'); meldung('⏰ NOCH 1 MINUTE!!'); ton('alarm'); }
+    if (rest <= 60 && (musikModus === 'spiel' || musikModus === 'kampflied')) { if (!endspurtStarten()) musikModusSetzen('finale', SELBSTGEBAUTE_MUSIK ? 'finale' : undefined); meldung('⏰ NOCH 1 MINUTE!!'); ton('alarm'); }
     if (rest <= 30 && musikModus === 'finale') { musikModusSetzen('eile'); meldung('🔥 Letzte 30 Sekunden!'); }
     if (rest <= 10 && !pfiff10) { pfiff10 = true; meldung('⏰ Noch 10 Sekunden!'); }
     if (rest <= 3 && rest > 0 && Math.ceil(rest) !== letzteSek) { letzteSek = Math.ceil(rest); ton('piep'); }
@@ -7454,7 +7487,7 @@ function update(dt) {
   else if (spielArt === 'story') { zeit += dt; klatschCd -= dt; storyUpdate(dt); if (zustand !== 'spiel' && zustand !== 'pause') return; }   // 🔍 Story-Level
   else {
   zeit += dt; rest -= dt; klatschCd -= dt;
-  if (rest <= 60 && (musikModus === 'spiel' || musikModus === 'kampflied')) { if (!endspurtStarten()) musikModusSetzen('finale', 'finale'); meldung('⏰ NOCH 1 MINUTE!!'); ton('alarm'); }
+  if (rest <= 60 && (musikModus === 'spiel' || musikModus === 'kampflied')) { if (!endspurtStarten()) musikModusSetzen('finale', SELBSTGEBAUTE_MUSIK ? 'finale' : undefined); meldung('⏰ NOCH 1 MINUTE!!'); ton('alarm'); }
   if (rest <= 30 && musikModus === 'finale') { musikModusSetzen('eile'); meldung('🔥 Letzte 30 Sekunden!'); }
   if (rest <= 10 && !pfiff10) { pfiff10 = true; meldung('⏰ Noch 10 Sekunden!'); }
   if (rest <= 3 && Math.ceil(rest) !== letzteSek) { letzteSek = Math.ceil(rest); ton('piep'); }
@@ -8882,7 +8915,7 @@ function rundenEnde(daten) {
   zielRing.visible = false;
   if (document.pointerLockElement) document.exitPointerLock();
   musikModusSetzen('aus');
-  setTimeout(() => { if (zustand === 'feier') musikModusSetzen('menu', 'pop'); }, 2500);   // fröhliche Musik zur Siegerehrung
+  setTimeout(() => { if (zustand === 'feier') ortMusik('feier'); }, 2500);   // fröhliche Musik zur Siegerehrung
   const pO = daten ? zahl(daten.pO, 0, 100, 0) : zaehler[1] / flaeche * 100, pL = daten ? zahl(daten.pL, 0, 100, 0) : zaehler[2] / flaeche * 100;
   if (daten && Array.isArray(daten.st)) {   // eigene Punkte vom Gastgeber
     const st = daten.st[kleckse.indexOf(spieler)];
@@ -8897,7 +8930,7 @@ function rundenEnde(daten) {
   const p3 = dreiKampf ? zaehler[3] / flaeche * 100 : 0, drei = dreiKampf;   // 🔺 drittes Team
   const dreiSieg = drei ? dreiSieger([pO, pL, p3]) : -1;
   const gewonnen = drei ? dreiSieg === meinTeam : meinTeam === 0 ? pO > pL : pL > pO;
-  setTimeout(() => { if (zustand !== 'spiel') musikModusSetzen('menu', listenSong('menu')); }, 22000);
+  setTimeout(() => { if (zustand !== 'spiel') ortMusik('stadt'); }, 22000);
   document.getElementById('sieger').textContent = drei ? (dreiSieg < 0 ? '🤝 Unentschieden!' : `${TEAMS[dreiSieg].emoji} ${TEAMS[dreiSieg].name} gewinnt!` + (gewonnen ? ' 🏆' : ' 😵'))
     : pO === pL ? '🤝 Unentschieden!' : (pO > pL ? `${TEAMS[0].emoji} ${TEAMS[0].name} gewinnt!` : `${TEAMS[1].emoji} ${TEAMS[1].name} gewinnt!`) + (gewonnen ? ' 🏆' : ' 😵');
   const summe = pO + pL + p3 || 1;
@@ -8921,7 +8954,7 @@ function rundenEnde(daten) {
 }
 let endeDaten = null;
 function rundenEndeAnzeigen() {
-  musikModusSetzen('menu', listenSong('menu'));
+  ortMusik('stadt');
   setTimeout(() => ton('kauf'), 500);
   document.getElementById('ende').classList.remove('hidden');
   highlightsListe();
@@ -9675,7 +9708,7 @@ function stadtBetreten(ohneMaus = false) {
   festKampf = null; festStadtAn(festLaeuft());   // 🎉 Klecksfest: Lichter, Feuerwerk, Stand
   sonneAuf(STADT.x, STADT.z); himmelSetzen(STANDARD_THEMA, festLaeuft() ? 'feststadt' : 'stadt');
   for (const k in kartenGruppe) kartenGruppe[k].visible = false;   // in der Stadt: Arenen weg, die Stadt hat ihren eigenen Hintergrund
-  audioStart(); if (!festMusikStarten()) musikModusSetzen('menu', listenSong('menu'));
+  audioStart(); if (!festMusikStarten()) ortMusik('stadt');
   if (festBeimBetreten()) return;   // 📣 Halbzeit-Bericht / 🏆 Ergebnis-Show
   if (!ohneMaus) mausFangen();
 }
@@ -10511,7 +10544,7 @@ function kabeljauStarten() {
   nurZeigen(null);
   zustand = 'intro'; introT = 0; introSkip = false; startCountdown = 0;   // 🚁 erst kommt der Hubschrauber
   kabIntroStarten();
-  audioStart(); musikModusSetzen('spiel', zufallAus(['kabeljau', 'moewenPolka'])); ton('fanfare');   // 🎵 Shanty oder Polka
+  audioStart(); ortMusik('kabeljau'); ton('fanfare');   // 🎵 Shanty oder Polka
   zielRing.material.color.set(TEAMS[spieler.team].col);
   mausFangen();
 }
@@ -10595,8 +10628,8 @@ function kabeljauUpdate(dt) {
     const NW = WELLEN[kab.welle - 1];
     rest = NW.zeit;
     ton('fanfare');
-    if (kab.welle >= 3) musikModusSetzen('spiel', 'kabeljauSturm');   // 🎵 jetzt wird's wild!
-    else musikModusSetzen('spiel', songName === 'kabeljau' ? 'moewenPolka' : 'kabeljau');   // Welle 2: das andere Lied
+    if (kab.welle >= 3) ortMusik('kabeljauSturm');   // 🎵 jetzt wird's wild!
+    else ortMusik('kabeljau', true);   // Welle 2: das andere Lied
     jagdBlasenWeg();
     if (NW.extra) highlightAnzeige.push({ emoji: '👑', titel: 'EXTRA-WELLE!', text: 'Alle 3 Wellen geschafft! Jetzt kommt der RIESENKABELJAU – besiegt ihn!', start: performance.now() / 1000 });
     else {
@@ -10615,7 +10648,7 @@ function kabeljauEndeZeigen(gewonnen, grund) {
   zustand = 'ende';
   $('pause').classList.add('hidden'); zielRing.visible = false;
   if (document.pointerLockElement) document.exitPointerLock();
-  musikModusSetzen('menu', listenSong('menu'));
+  ortMusik('stadt');
   ton(gewonnen ? 'vollJubel' : 'vollTraurig');
   ereignisBeenden();
   const lohn = RAENGE[kab.rang].lohn;
@@ -11417,7 +11450,7 @@ function farbcastStarten() {
   zustand = 'wahl'; if (document.pointerLockElement) document.exitPointerLock();
   $('fcWeiter').textContent = '⏭ Weiter';
   nurZeigen('farbcast'); ton('farbcastJingle'); if (fc3) fcKonfetti();
-  audioStart(); musikModusSetzen('menu', 'farbcast');   // 🎵 eigene Show-Musik
+  audioStart(); ortMusik('farbcast');   // 🎵 eigene Show-Musik
   requestAnimationFrame(fcSchleife);
 }
 function fcZeileStarten() {
@@ -11440,7 +11473,7 @@ function farbcastWeiter() {
 }
 function farbcastEnde() {
   farbcast = null; nurZeigen(null); zustand = 'stadt'; ton('klick');
-  musikModusSetzen('menu', listenSong('menu'));
+  ortMusik('stadt');
   mausFangen();
 }
 function fcSchleife(jetzt) {
@@ -11940,7 +11973,7 @@ function storyOeffnen() {
 }
 function storyKarteZeigen() {
   zustand = 'wahl'; if (document.pointerLockElement) document.exitPointerLock();
-  musikModusSetzen('menu', 'farbcast');
+  ortMusik('farbcast');
   const fertig = STORY_LEVELS.filter(L => konto.story.fertig.includes(L.id)).length, alle = STORY_LEVELS.length;
   $('storyKapitel').textContent = `${fertig}/${alle} Levels geschafft${fertig >= alle ? ' · 🎉 GESCHICHTE KOMPLETT GESCHAFFT – du hast Tini gerettet!' : ''}`;
   const liste = $('storyLevels'); liste.replaceChildren();
@@ -12009,7 +12042,7 @@ function storyLevelStarten(L) {
   matchHighlights = []; splatListe = []; highlightAnzeige = []; todesKam = null; soloAuslo = null; aufnahme = { puffer: [], clips: [], tickT: 0 }; aufnahmeEv = [];
   nurZeigen(null);
   zustand = 'spiel'; startCountdown = 3; letzteSek = 99;
-  audioStart(); musikModusSetzen('spiel', SONGS[L.song] ? L.song : spielSong(L.karte)); ton('fanfare');
+  audioStart(); ortMusik('story'); ton('fanfare');
   zielRing.material.color.set(TEAMS[0].col);
   highlightAnzeige.push({ emoji: L.emoji, titel: L.name.toUpperCase(), text: L.text, start: performance.now() / 1000 + 0.3 });
   mausFangen();
@@ -12993,7 +13026,7 @@ function festStadtAn(an) {   // Fest-Deko ein/aus (+ Stand als Ziel und Hinderni
 }
 function festStadtUpdate(dt) {
   const S = festStadt; if (!S || !S.an) return;
-  if (zustand === 'stadt' && musikModus === 'menu' && FEST_LIEDER.some(d => liedBereit(d))) festMusikStarten();   // 🎵 Fest-Lied ist fertig geladen
+  if (zustand === 'stadt' && (musikModus === 'menu' || musikModus === 'ortlied' || musikModus === 'aus') && FEST_LIEDER.some(d => liedBereit(d))) festMusikStarten();   // 🎵 Fest-Lied ist fertig geladen
   S.birnenMats.forEach((m, t) => m.color.set(FEST.teams[t].col).multiplyScalar(0.65 + 0.35 * Math.max(0, Math.sin(zeit * 2.5 + t * 2.1))));   // 💡 blinken
   const F = S.fw;
   F.naechste -= dt;
@@ -13047,7 +13080,7 @@ function festMusikStarten() {   // 🎵 Fest-Lied in der Stadt (KI-Lied, sonst b
       liedPuffer[d] = 'laedt';
       fetch(d).then(r => r.arrayBuffer()).then(b => ac.decodeAudioData(b)).then(p => {
         liedPuffer[d] = p;
-        if ((zustand === 'stadt' || zustand === 'wahl') && musikModus === 'menu' && festLaeuft()) festMusikStarten();
+        if ((zustand === 'stadt' || zustand === 'wahl') && (musikModus === 'menu' || musikModus === 'ortlied' || musikModus === 'aus') && festLaeuft()) festMusikStarten();
       }).catch(() => { delete liedPuffer[d]; });
     }
   }
