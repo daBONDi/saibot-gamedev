@@ -67,7 +67,7 @@ function stimmungSetzen(nacht) {
   szene.fog.near = nacht ? 4 : 28; szene.fog.far = nacht ? 34 : 95;
   himmel.intensity = nacht ? 0.22 : 1.0;
   sonne.intensity = nacht ? 0.25 : 2.0; sonne.color.set(nacht ? 0x8fa8ff : 0xfff1d0);
-  kopflampe.intensity = nacht ? 3 : 0; kopfSpot.intensity = nacht ? 40 : 0;
+  kopflampe.intensity = nacht ? 1.2 : 0; kopfSpot.intensity = nacht ? 14 : 0;
 }
 
 addEventListener('resize', () => {
@@ -1453,4 +1453,4 @@ anzeigenImSpiel(false);
 requestAnimationFrame(schleife);
 
 // Für Tests von außen
-window.AFFEN = { spiel, affen, hand, get ich() { return ich; }, offlineStarten, KOLL, setzeBlick(g, n) { gier = g; nick = n; } };
+window.AFFEN = { spiel, affen, hand, lavaSetzen, get ich() { return ich; }, offlineStarten, KOLL, setzeBlick(g, n) { gier = g; nick = n; } };
