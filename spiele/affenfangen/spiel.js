@@ -5,7 +5,7 @@
 // =====================================================================
 import * as THREE from 'three';
 
-const VERSION = 1;
+const VERSION = 2;
 const VORSILBE = 'affenfangen-raum-';
 const PEERJS_URL = 'https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js';
 const MAX_SPIELER = 10;
@@ -25,9 +25,20 @@ const r2 = x => Math.round(x * 100) / 100;
 
 const FARBEN = ['#8a5a32', '#d98a3d', '#f2d16b', '#8d8d8d', '#3b3b3b', '#e86f9a', '#6fb3ff', '#62c46b', '#a67cff', '#ffffff', '#ff5a5a', '#2fd1c4'];
 const BOT_NAMEN = ['Kokos', 'Mango', 'Flitzi', 'Wuschel', 'Bambus', 'Kiwi', 'Zappel', 'Pfirsich', 'Brummi', 'Lulu'];
-const MODUS_NAME = { lava: '🔥 Lava-Affen', parasit: '🦠 Parasit-Jagd', fangen: '🖐️ Klassisch Fangen', frei: '🌴 Freies Klettern' };
+const MODUS_NAME = { lava: '👹 Monster-Seuche', parasit: '🦠 Parasit-Jagd', fangen: '🖐️ Klassisch Fangen', frei: '🌴 Freies Klettern' };
 const RUNDEN_ZEIT = { lava: 150, parasit: 150, fangen: 120, frei: 0 };
 const SONAR_ZEIT = 45;
+// 👹 Die Monster – jedes hat eine Spezialkraft (Taste F)
+const MONSTER = {
+  parasit: { name: '🦠 Parasit', kraft: '🦘 Riesensprung', abk: 7, arm: 0x7f9a86, reich: 2.4 },
+  robo: { name: '🤖 Schrotti', kraft: '📡 Radar', abk: 18, arm: 0x8a8f96, reich: 2.0 },
+  moder: { name: '🍄 Moderbart', kraft: '💨 Stinkwolke', abk: 12, arm: 0x5d6b3a, reich: 2.0 },
+  puppe: { name: '🗿 Bleichling', kraft: '⚡ Blitz-Sprint', abk: 6, arm: 0xe8e4da, reich: 2.2 },
+  spinne: { name: '🕷️ Achtbein', kraft: '🕸️ Netz-Schuss', abk: 9, arm: 0x4a2a5e, reich: 2.0 },
+};
+const MONSTER_TYPEN = Object.keys(MONSTER);
+const monsterOk = t => MONSTER[t] ? t : 'parasit';
+const monsterEmoji = t => MONSTER[monsterOk(t)].name.split(' ')[0];
 
 // ---------------------------------------------------------------------
 //  Grafik
@@ -379,6 +390,11 @@ const SFX = {
   befreit() { [392, 523, 659].forEach((f, i) => ton(f, 0.2, 0.18, 'triangle', null, i * 0.08)); },
   knurren() { ton(70, 0.9, 0.25, 'sawtooth', 50); rauschen(0.9, 180, 3, 0.25); },
   grille() { for (let i = 0; i < 3; i++) ton(4200, 0.04, 0.02, 'square', null, i * 0.07); },
+  blitz() { ton(1400, 0.3, 0.18, 'sawtooth', 200); rauschen(0.3, 3000, 1, 0.25); },
+  netz() { rauschen(0.25, 3500, 1, 0.35); ton(600, 0.2, 0.1, 'triangle', 1200); },
+  wolke() { rauschen(1.2, 220, 0.6, 0.5, 'lowpass'); ton(90, 0.8, 0.15, 'sawtooth', 60); },
+  sprung() { ton(160, 0.4, 0.3, 'sawtooth', 420); },
+  radar() { [0, 0.25, 0.5].forEach(t => ton(1500, 0.15, 0.12, 'square', 1100, t)); },
   vogel() { const f = rnd(1800, 3200); ton(f, 0.12, 0.04, 'sine', f * 1.4); ton(f * 1.1, 0.1, 0.035, 'sine', f * 0.8, 0.16); },
 };
 
@@ -477,10 +493,122 @@ function baueParasit() {
     for (let k = 0; k < 3; k++) { const kr = new THREE.Mesh(new THREE.ConeGeometry(0.035, 0.22, 5), dunkel); kr.position.set((k - 1) * 0.07, -0.05, 0.16); kr.rotation.x = Math.PI / 2 + 0.4; h.add(kr); }
   }
   g.scale.setScalar(1.3);
-  g.userData = { fell: haut, grundFarbe: new THREE.Color(0x7f9a86), arme, haende, ranken, kopf, maxArm: 1.75, parasit: true };
+  g.userData = { fell: haut, arme, haende, maxArm: 1.75, monster: true, schulter: SCHULTER_P,
+    wackel(t) { ranken.forEach((r, k) => { r.rotation.x = Math.sin(t * 3 + k) * 0.35; r.rotation.z = Math.sin(t * 2.3 + k * 2) * 0.3; }); kopf.rotation.z = Math.sin(t * 1.7) * 0.15; } };
   return g;
 }
 const SCHULTER_P = [new THREE.Vector3(-0.38, 0.4, 0.25), new THREE.Vector3(0.38, 0.4, 0.25)];
+const STD = (color, extra = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.8, ...extra });
+const LEUCHT = c => new THREE.MeshStandardMaterial({ color: c, emissive: c, emissiveIntensity: 2.2 });
+function monsterGrund() {
+  const g = new THREE.Group();
+  const teil = (geo, mat, x, y, z, sx = 1, sy = 1, sz = 1, eltern = g) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.scale.set(sx, sy, sz); m.castShadow = true; eltern.add(m); return m; };
+  const armeBauen = (mat, dick, handBauen) => {
+    const armGeo = new THREE.CylinderGeometry(dick * 0.7, dick, 1, 8); armGeo.translate(0, 0.5, 0);
+    const arme = [], haende = [];
+    for (let i = 0; i < 2; i++) {
+      const a = new THREE.Mesh(armGeo, mat); a.castShadow = true; g.add(a); arme.push(a);
+      const h = new THREE.Group(); g.add(h); haende.push(h); handBauen(h);
+    }
+    return { arme, haende };
+  };
+  return { g, teil, armeBauen };
+}
+// 🤖 Schrotti: Schrott-Roboter auf einem Rad, ein rotes Auge, Zangen
+function baueRobo() {
+  const { g, teil, armeBauen } = monsterGrund();
+  const metall = STD(0x8a8f96, { metalness: 0.75, roughness: 0.45 }), rost = STD(0x8a4a22, { roughness: 1 }), dunkel = STD(0x2a2c30, { metalness: 0.5 });
+  teil(new THREE.BoxGeometry(0.72, 0.6, 0.55), metall, 0, 0.05, 0);
+  for (let k = 0; k < 6; k++) teil(new THREE.BoxGeometry(0.12 + Math.random() * 0.12, 0.1 + Math.random() * 0.12, 0.03), rost, (Math.random() - 0.5) * 0.55, Math.random() * 0.45 - 0.18, 0.28);
+  teil(new THREE.BoxGeometry(0.2, 0.2, 0.05), dunkel, 0, 0.05, 0.29);
+  const rad = teil(new THREE.TorusGeometry(0.2, 0.08, 8, 16), dunkel, 0, -0.38, 0); rad.rotation.y = Math.PI / 2;
+  const kopf = new THREE.Group(); kopf.position.set(0, 0.55, 0.05); g.add(kopf);
+  teil(new THREE.BoxGeometry(0.44, 0.34, 0.38), metall, 0, 0, 0, 1, 1, 1, kopf);
+  const auge = teil(new THREE.CylinderGeometry(0.09, 0.09, 0.06, 16), LEUCHT(0xff2a2a), 0.04, 0.04, 0.2, 1, 1, 1, kopf); auge.rotation.x = Math.PI / 2;
+  for (let k = 0; k < 4; k++) teil(new THREE.BoxGeometry(0.03, 0.08, 0.02), dunkel, -0.09 + k * 0.06, -0.1, 0.2, 1, 1, 1, kopf);
+  teil(new THREE.CylinderGeometry(0.015, 0.015, 0.3), dunkel, 0.12, 0.3, 0, 1, 1, 1, kopf);
+  const birne = teil(new THREE.SphereGeometry(0.05, 8, 6), LEUCHT(0xffaa00), 0.12, 0.47, 0, 1, 1, 1, kopf);
+  const { arme, haende } = armeBauen(metall, 0.075, h => {
+    teil(new THREE.SphereGeometry(0.09, 8, 6), dunkel, 0, 0, 0, 1, 1, 1, h);
+    for (const s of [-1, 1]) { const z = teil(new THREE.BoxGeometry(0.04, 0.05, 0.2), metall, s * 0.05, 0, 0.12, 1, 1, 1, h); z.rotation.y = -s * 0.3; }
+  });
+  g.scale.setScalar(1.25);
+  g.userData = { fell: metall, arme, haende, maxArm: 1.4, monster: true, schulter: [new THREE.Vector3(-0.42, 0.2, 0.1), new THREE.Vector3(0.42, 0.2, 0.1)],
+    wackel(t) { kopf.rotation.y = Math.sin(t * 0.9) * 0.4; birne.visible = Math.sin(t * 8) > 0; rad.rotation.x = t * 6; } };
+  return g;
+}
+// 🍄 Moderbart: moosiger, alter Affe mit Pilzen und Fliegen
+function baueModer() {
+  const { g, teil, armeBauen } = monsterGrund();
+  const fell = STD(0x5d6b3a, { roughness: 1 }), moos = STD(0x3f7a2a, { roughness: 1 }), braun = STD(0x4a3520, { roughness: 1 });
+  const pilz = STD(0xd9822b), schwarz = STD(0x111111);
+  teil(new THREE.SphereGeometry(0.45, 16, 12), fell, 0, -0.05, -0.05, 1.05, 0.95, 1);
+  for (let k = 0; k < 10; k++) teil(new THREE.SphereGeometry(0.08 + Math.random() * 0.08, 8, 6), k % 2 ? moos : braun, (Math.random() - 0.5) * 0.7, Math.random() * 0.6 - 0.3, (Math.random() - 0.5) * 0.6);
+  const kopf = new THREE.Group(); kopf.position.set(0, 0.38, 0.28); g.add(kopf);
+  teil(new THREE.SphereGeometry(0.28, 14, 10), fell, 0, 0, 0, 1, 0.9, 1, kopf);
+  for (const s of [-1, 1]) { teil(new THREE.SphereGeometry(0.06, 8, 6), LEUCHT(0xffd21a), s * 0.1, 0.04, 0.23, 1, 0.6, 1, kopf); teil(new THREE.ConeGeometry(0.025, 0.07, 4), STD(0xe8e0b0), s * 0.05, -0.12, 0.25, 1, 1, 1, kopf).rotation.x = Math.PI; }
+  teil(new THREE.SphereGeometry(0.11, 10, 8), schwarz, 0, -0.1, 0.2, 1.2, 0.4, 0.6, kopf);
+  const pilze = [[0.1, 0.26, 0, kopf], [-0.15, 0.22, -0.05, kopf], [0.2, 0.35, -0.3, g], [-0.25, 0.3, -0.25, g], [0, 0.42, -0.15, g]];
+  for (const [x, y, z, el] of pilze) { teil(new THREE.CylinderGeometry(0.025, 0.03, 0.12), STD(0xf3ead2), x, y, z, 1, 1, 1, el); teil(new THREE.SphereGeometry(0.08, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), pilz, x, y + 0.05, z, 1, 0.7, 1, el); }
+  const fliegen = new THREE.Group(); fliegen.position.y = 0.6; g.add(fliegen);
+  for (let k = 0; k < 5; k++) teil(new THREE.SphereGeometry(0.025, 6, 4), schwarz, Math.cos(k * 1.3) * 0.45, Math.sin(k) * 0.15, Math.sin(k * 1.3) * 0.45, 1, 1, 1, fliegen);
+  const { arme, haende } = armeBauen(fell, 0.09, h => { teil(new THREE.SphereGeometry(0.12, 8, 6), braun, 0, 0, 0, 1.1, 0.75, 1.2, h); });
+  g.scale.setScalar(1.25);
+  g.userData = { fell, arme, haende, maxArm: 1.3, monster: true, schulter: SCHULTER,
+    wackel(t) { fliegen.rotation.y = t * 4; fliegen.position.y = 0.6 + Math.sin(t * 5) * 0.08; kopf.rotation.z = Math.sin(t) * 0.12; } };
+  return g;
+}
+// 🗿 Bleichling: große bleiche Puppe ohne Gesicht, mit Rissen
+function baueBleichling() {
+  const { g, teil, armeBauen } = monsterGrund();
+  const weiss = STD(0xe8e4da, { roughness: 0.5 }), riss = STD(0x3a3530);
+  teil(new THREE.CapsuleGeometry(0.22, 0.7, 6, 12), weiss, 0, 0.15, 0, 1.1, 1, 0.8);
+  const spitze = teil(new THREE.ConeGeometry(0.22, 0.5, 12), weiss, 0, -0.45, 0, 1.1, 1, 0.8); spitze.rotation.x = Math.PI;
+  teil(new THREE.CylinderGeometry(0.06, 0.07, 0.2), weiss, 0, 0.72, 0);
+  const kopf = new THREE.Group(); kopf.position.set(0, 0.95, 0.02); g.add(kopf);
+  teil(new THREE.SphereGeometry(0.2, 16, 12), weiss, 0, 0, 0, 0.9, 1.25, 0.95, kopf);
+  for (let k = 0; k < 7; k++) { const r = teil(new THREE.BoxGeometry(0.015, 0.1 + Math.random() * 0.15, 0.015), riss, (Math.random() - 0.5) * 0.3, Math.random() * 0.8 - 0.2, 0.19 - Math.random() * 0.05); r.rotation.z = Math.random() - 0.5; }
+  teil(new THREE.BoxGeometry(0.015, 0.14, 0.015), riss, 0.05, 0.05, 0.18, 1, 1, 1, kopf).rotation.z = 0.5;
+  const { arme, haende } = armeBauen(weiss, 0.05, h => {
+    for (let k = 0; k < 3; k++) { const f = teil(new THREE.ConeGeometry(0.018, 0.26, 5), weiss, (k - 1) * 0.04, 0, 0.12, 1, 1, 1, h); f.rotation.x = Math.PI / 2; }
+  });
+  g.scale.setScalar(1.35);
+  g.userData = { fell: weiss, arme, haende, maxArm: 1.9, monster: true, schulter: [new THREE.Vector3(-0.28, 0.55, 0.05), new THREE.Vector3(0.28, 0.55, 0.05)],
+    wackel(t) { kopf.rotation.z = Math.round(Math.sin(t * 1.3) * 3) / 3 * 0.45; kopf.rotation.x = Math.round(Math.sin(t * 0.7) * 2) / 2 * 0.25; } };
+  return g;
+}
+// 🕷️ Achtbein: Spinnen-Affe mit 6 Beinen auf dem Rücken und vielen roten Augen
+function baueSpinne() {
+  const { g, teil, armeBauen } = monsterGrund();
+  const fell = STD(0x4a2a5e, { roughness: 1 }), dunkel = STD(0x1a1020), zeichen = LEUCHT(0xff2a5a);
+  teil(new THREE.SphereGeometry(0.36, 16, 12), fell, 0, 0.05, 0.1);
+  teil(new THREE.SphereGeometry(0.45, 16, 12), fell, 0, 0.15, -0.45, 1, 0.9, 1.1);
+  teil(new THREE.SphereGeometry(0.1, 8, 6), zeichen, 0, 0.5, -0.5, 1, 0.4, 1.4).material = STD(0xd01a3a, { emissive: 0x500010 });
+  const kopf = new THREE.Group(); kopf.position.set(0, 0.35, 0.38); g.add(kopf);
+  teil(new THREE.SphereGeometry(0.24, 14, 10), fell, 0, 0, 0, 1, 0.9, 1, kopf);
+  for (const [x, y, r] of [[-0.08, 0.08, 0.045], [0.08, 0.08, 0.045], [-0.15, 0.13, 0.03], [0.15, 0.13, 0.03], [-0.04, 0.17, 0.025], [0.04, 0.17, 0.025]]) teil(new THREE.SphereGeometry(r, 8, 6), zeichen, x, y, 0.2, 1, 1, 1, kopf);
+  for (const s of [-1, 1]) { const z = teil(new THREE.ConeGeometry(0.03, 0.14, 5), dunkel, s * 0.06, -0.14, 0.17, 1, 1, 1, kopf); z.rotation.x = Math.PI - 0.3; }
+  const beine = [];
+  for (let k = 0; k < 6; k++) {
+    const s = k % 2 ? 1 : -1, reihe = Math.floor(k / 2);
+    const b = new THREE.Group(); b.position.set(s * 0.3, 0.25, -0.25 - reihe * 0.22); g.add(b);
+    const o = teil(new THREE.CylinderGeometry(0.03, 0.035, 0.5), dunkel, s * 0.22, 0.15, 0, 1, 1, 1, b); o.rotation.z = -s * 1.1;
+    const u = teil(new THREE.CylinderGeometry(0.02, 0.03, 0.55), dunkel, s * 0.48, -0.1, 0, 1, 1, 1, b); u.rotation.z = s * 0.35;
+    beine.push(b);
+  }
+  const { arme, haende } = armeBauen(fell, 0.07, h => { teil(new THREE.SphereGeometry(0.1, 8, 6), dunkel, 0, 0, 0, 1, 0.8, 1.2, h); });
+  g.scale.setScalar(1.2);
+  g.userData = { fell, arme, haende, maxArm: 1.3, monster: true, schulter: [new THREE.Vector3(-0.32, 0.12, 0.2), new THREE.Vector3(0.32, 0.12, 0.2)],
+    wackel(t) { beine.forEach((b, k) => { b.rotation.x = Math.sin(t * 9 + k * 1.7) * 0.35; }); kopf.rotation.y = Math.sin(t * 2) * 0.2; } };
+  return g;
+}
+function baueMonster(typ) {
+  const g = { robo: baueRobo, moder: baueModer, puppe: baueBleichling, spinne: baueSpinne }[typ];
+  const m = g ? g() : baueParasit();
+  m.userData.typ = monsterOk(typ);
+  return m;
+}
+const NETZ_MAT = new THREE.MeshBasicMaterial({ color: 0xffffff, wireframe: true, transparent: true, opacity: 0.8 });
 const KOKON_GEO = new THREE.SphereGeometry(0.62, 16, 12);
 const KOKON_MAT = new THREE.MeshStandardMaterial({ color: 0x6cff4a, emissive: 0x1f8a10, emissiveIntensity: 0.6, transparent: true, opacity: 0.55, roughness: 0.15 });
 
@@ -513,6 +641,7 @@ function neuerAffe(id, name, farbe, art) {
     pos: new THREE.Vector3(0, R, 0), vel: new THREE.Vector3(), ry: 0,
     haende: [new THREE.Vector3(), new THREE.Vector3()],
     lava: false, schutzT: 0, dranZeit: 0, boden: false, schleim: false, laerm: 0, monster: null, kokon: null, marker: null,
+    monsterTyp: 'parasit', faehigT: 3, netzT: 0, langsamT: 0, radarT: 0, netzMesh: null,
     ziel: null, kiT: rnd(0, 0.5), sprungT: 0, steckT: 0, letztePos: new THREE.Vector3(), kletterT: 0,
     netzPos: null, netzRy: 0, netzH: null,
   };
@@ -528,6 +657,7 @@ function affeEntfernen(id) {
   if (e.modell) szene.remove(e.modell);
   if (e.monster) szene.remove(e.monster);
   if (e.kokon) szene.remove(e.kokon);
+  if (e.netzMesh) szene.remove(e.netzMesh);
   if (e.marker) szene.remove(e.marker);
   affen.delete(id);
 }
@@ -537,38 +667,40 @@ function lavaSetzen(e, lava) {
   e.lava = lava;
   const parasit = spiel.modus === 'parasit';
   if (e.modell) {
-    lavaAussehen(e.modell, lava && !parasit);
     if (e.schild.parent) e.schild.parent.remove(e.schild);
-    e.schild = namensSchild((lava ? (parasit ? '🦠 ' : '🔥 ') : '') + e.name, lava); e.modell.add(e.schild);
+    e.schild = namensSchild((lava && spiel.modus !== 'frei' ? monsterEmoji(e.monsterTyp) + ' ' : '') + e.name, lava); e.modell.add(e.schild);
   }
   if (e === ich) { lavaRand(); ichArmeFarbe(); }
 }
 function lavaRand() {
   const l = $('lava');
   if (!ich) { l.style.opacity = 0; return; }
-  const parasit = spiel.modus === 'parasit';
-  l.style.boxShadow = ich.schleim ? 'inset 0 0 160px #3cff2a' : parasit ? 'inset 0 0 140px #7a0010' : 'inset 0 0 120px #ff4d00';
-  l.style.opacity = (ich.lava || ich.schleim) ? 1 : 0;
+  l.style.boxShadow = ich.schleim ? 'inset 0 0 160px #3cff2a' : ich.netzT > 0 ? 'inset 0 0 160px #ffffff' : ich.langsamT > 0 ? 'inset 0 0 160px #8a9a2a' : 'inset 0 0 140px #7a0010';
+  l.style.opacity = (ich.lava || ich.schleim || ich.netzT > 0 || ich.langsamT > 0) ? 1 : 0;
 }
 function schleimSetzen(e, an) {
   if (e.schleim === an) return;
   e.schleim = an;
   if (e === ich) { lavaRand(); if (an) for (const h of hand) h.fest = false; }
 }
-function istMonster(e) { return spiel.modus === 'parasit' && e.lava; }
+function istMonster(e) { return spiel.modus !== 'frei' && e.lava; }
+function festgehalten(e) { return e.schleim || e.netzT > 0; }
 function rotY(v, w) { const c = Math.cos(w), s = Math.sin(w); return hilfV.set(v.x * c + v.z * s, v.y, -v.x * s + v.z * c); }
 
 function modellUpdate(e, dt) {
   if (!e.modell) return;
   // Parasit? Dann den Parasit-Körper statt des Affen zeigen
   const monster = istMonster(e);
-  if (monster && !e.monster) { e.monster = baueParasit(); szene.add(e.monster); }
+  if (monster && e.monster && e.monster.userData.typ !== monsterOk(e.monsterTyp)) { szene.remove(e.monster); e.monster = null; }
+  if (monster && !e.monster) { e.monster = baueMonster(e.monsterTyp); szene.add(e.monster); }
   if (e.monster) e.monster.visible = monster;
   e.modell.visible = !monster;
   const m = monster ? e.monster : e.modell;
   if (e.schild.parent !== m) { if (e.schild.parent) e.schild.parent.remove(e.schild); m.add(e.schild); e.schild.position.y = monster ? 1.2 : 1.15; }
   // Eingeschleimt: grüner Kokon
   if (e.schleim && !e.kokon) { e.kokon = new THREE.Mesh(KOKON_GEO, KOKON_MAT); szene.add(e.kokon); }
+  if (e.netzT > 0 && !e.netzMesh) { e.netzMesh = new THREE.Mesh(KOKON_GEO, NETZ_MAT); szene.add(e.netzMesh); }
+  if (e.netzMesh) { e.netzMesh.visible = e.netzT > 0 && e !== ich; e.netzMesh.position.copy(e.pos); }
   if (e.kokon) { e.kokon.visible = e.schleim && e !== ich; e.kokon.position.copy(e.pos); e.kokon.scale.setScalar(1 + Math.sin(performance.now() / 300 + e.pos.x) * 0.04); }
   m.position.copy(e.pos);
   m.rotation.y = e.ry + Math.PI;
@@ -576,13 +708,9 @@ function modellUpdate(e, dt) {
   const u = m.userData;
   for (let i = 0; i < 2; i++) {
     const lokal = m.worldToLocal(e.haende[i].clone());
-    armSetzen(u.arme[i], u.haende[i], u.parasit ? SCHULTER_P[i] : SCHULTER[i], lokal, u.maxArm || 1.1);
+    armSetzen(u.arme[i], u.haende[i], u.monster ? u.schulter[i] : SCHULTER[i], lokal, u.maxArm || 1.1);
   }
-  if (u.parasit) {
-    const t = performance.now() / 1000;
-    u.ranken.forEach((r, k) => { r.rotation.x = Math.sin(t * 3 + k) * 0.35; r.rotation.z = Math.sin(t * 2.3 + k * 2) * 0.3; });
-    u.kopf.rotation.z = Math.sin(t * 1.7) * 0.15;
-  } else if (e.lava) u.fell.emissiveIntensity = 0.45 + Math.sin(performance.now() / 120 + e.pos.x) * 0.15;
+  if (u.monster) u.wackel(performance.now() / 1000 + e.pos.x);
 }
 
 // ---------------------------------------------------------------------
@@ -610,11 +738,11 @@ const ichHaende = [0, 1].map(() => {
 });
 function ichArmeFarbe() {
   if (!ich) return;
-  const parasit = istMonster(ich);
-  ichFell.color.set(parasit ? 0x7f9a86 : ich.lava ? LAVA_FARBE : ich.farbe);
-  ichHaut.color.set(parasit ? 0x5f7a66 : HAUT);
-  ichFell.emissive.set(ich.lava && !parasit ? 0xff3300 : 0); ichFell.emissiveIntensity = ich.lava && !parasit ? 0.5 : 0;
-  for (const h of ichHaende) h.userData.krallen.visible = parasit;
+  const monster = istMonster(ich);
+  const farbe = monster ? MONSTER[monsterOk(ich.monsterTyp)].arm : null;
+  ichFell.color.set(monster ? farbe : ich.farbe);
+  ichHaut.color.set(monster ? new THREE.Color(farbe).multiplyScalar(0.8) : HAUT);
+  for (const h of ichHaende) h.userData.krallen.visible = monster;
 }
 function handRichtung(seite, ziel) {
   return ziel.set(seite * 0.2, -0.12, -1).normalize().applyQuaternion(kamera.quaternion);
@@ -632,10 +760,11 @@ function ichBewegen(dt) {
   let festAnzahl = 0;
   const ziel = tmpC.set(0, 0, 0);
   const monster = istMonster(e);
-  const reich = monster ? 2.2 : REICH;
+  const reich = monster ? MONSTER[monsterOk(e.monsterTyp)].reich : REICH;
+  const langsam = e.langsamT > 0;
   for (const h of hand) {
     h.pauseT -= dt;
-    if (!h.gedrueckt || e.schleim) { h.fest = false; continue; }
+    if (!h.gedrueckt || festgehalten(e)) { h.fest = false; continue; }
     const dir = handRichtung(h.seite, tmpA);
     if (!h.fest && h.pauseT <= 0) {
       strahl.set(kamera.position, dir); strahl.far = reich;
@@ -667,15 +796,15 @@ function ichBewegen(dt) {
   } else {
     if (warFest) {
       // Losgelassen → SCHWUNG!
-      e.vel.copy(schwung()).multiplyScalar(monster ? 1.45 : 1.3);
-      const max = monster ? MAX_FLUG * 1.2 : MAX_FLUG;
+      e.vel.copy(schwung()).multiplyScalar(monster ? 1.45 : langsam ? 0.8 : 1.3);
+      const max = monster ? MAX_FLUG * 1.2 : langsam ? 7.5 : MAX_FLUG;
       if (e.vel.length() > max) e.vel.setLength(max);
     }
     e.vel.y -= SCHWERKRAFT * dt;
     // Krabbeln mit WASD (nur langsam)
     const vor = (tasten.has('KeyW') ? 1 : 0) - (tasten.has('KeyS') ? 1 : 0);
     const seit = (tasten.has('KeyD') ? 1 : 0) - (tasten.has('KeyA') ? 1 : 0);
-    if (e.schleim) { e.vel.x = e.vel.z = 0; }
+    if (festgehalten(e)) { e.vel.x = e.vel.z = 0; }
     else if (e.boden) {
       if (vor || seit) {
         const sx = -Math.sin(gier) * vor + Math.cos(gier) * seit, sz = -Math.cos(gier) * vor - Math.sin(gier) * seit;
@@ -715,7 +844,7 @@ function ichBewegen(dt) {
     const h = hand[i];
     let wo;
     if (h.fest) wo = tmpA.copy(h.anker);
-    else if (h.gedrueckt && !e.schleim) wo = tmpA.copy(kamera.position).addScaledVector(handRichtung(h.seite, tmpB), reich * 0.85);
+    else if (h.gedrueckt && !festgehalten(e)) wo = tmpA.copy(kamera.position).addScaledVector(handRichtung(h.seite, tmpB), reich * 0.85);
     else wo = kamera.localToWorld(tmpA.set(h.seite * 0.3, -0.33 + Math.sin(jetzt * 2 + i) * 0.01, -0.45));
     e.haende[i].copy(wo);
     ichHaende[i].position.copy(wo);
@@ -750,7 +879,7 @@ function laermUpdate(dt) {
 }
 function parasitKenntZiel(p, o) {
   const d = p.pos.distanceTo(o.pos);
-  return d < 9 || o.laerm * 32 > d || spiel.sonarZeigen > 0;
+  return d < 9 || o.laerm * 32 > d || p.radarT > 0;
 }
 
 function botDenken(e) {
@@ -760,12 +889,13 @@ function botDenken(e) {
     if (jaeger) {
       let best = null, bd = 1e9;
       for (const o of affen.values()) {
-        if (o === e || o.lava || o.schleim) continue;
+        if (o === e || o.lava || festgehalten(o)) continue;
         if (spiel.modus === 'fangen' && o.id === spiel.letzterFaenger && o.schutzT > 0) continue;
         if (spiel.modus === 'parasit' && (o.schutzT > 0 || !parasitKenntZiel(e, o))) continue;
         const d = o.pos.distanceTo(e.pos) - (spiel.modus === 'parasit' ? o.laerm * 8 : 0); if (d < bd) { bd = d; best = o; }
       }
-      if (best && spiel.modus === 'parasit' && Math.random() < 0.08) e.knurrT = 0;
+      e.ziel2 = best;
+      if (!best && spiel.modus === 'parasit' && e.monsterTyp === 'robo' && e.faehigT <= 0) { e.radarT = 4; e.faehigT = MONSTER.robo.abk; }
       if (best) {
         zx = best.pos.x + best.vel.x * 0.35 - e.pos.x; zz = best.pos.z + best.vel.z * 0.35 - e.pos.z;
         hoch = best.pos.y - e.pos.y;
@@ -800,17 +930,30 @@ function botDenken(e) {
   if (e.steckT > 1.5) { w += rnd(-2, 2); e.steckT = 0; }
   let tempo = rnd(4.6, 6.4) * botStufe * (jaeger ? 1.05 : 1) * (spiel.modus === 'frei' ? 0.6 : 1);
   if (spiel.modus === 'parasit') tempo *= jaeger ? 1.12 : (e.leise ? 0.55 : 1);
+  if (e.langsamT > 0) tempo *= 0.55;
   e.vel.x = Math.sin(w) * tempo; e.vel.z = Math.cos(w) * tempo;
   e.vel.y = rnd(3.2, 5.2);
   if (hoch > 1.5 && l < 6) e.vel.y = 7.5;
+  // Monster-Kräfte der Bots
+  const opfer = jaeger && spiel.phase === 'laeuft' ? e.ziel2 : null;
+  if (opfer && e.faehigT <= 0 && Math.random() < 0.5) {
+    const d = opfer.pos.distanceTo(e.pos), typ = e.monsterTyp;
+    if (typ === 'parasit' && d < 11) { e.vel.x = Math.sin(w) * 11; e.vel.z = Math.cos(w) * 11; e.vel.y = 7; e.faehigT = MONSTER.parasit.abk; }
+    else if (typ === 'puppe' && d < 10) { e.vel.x = Math.sin(w) * 17; e.vel.z = Math.cos(w) * 17; e.vel.y = 3; e.faehigT = MONSTER.puppe.abk; ereignis({ k: 'blitz', wer: e.id }); }
+    else if (typ === 'moder' && d < 4) { faehigkeitHost(e, 'moder'); }
+    else if (typ === 'spinne' && d < 14 && d > 2) {
+      const dir = new THREE.Vector3(opfer.pos.x + opfer.vel.x * 0.4 - e.pos.x, opfer.pos.y - e.pos.y + d * 0.03, opfer.pos.z + opfer.vel.z * 0.4 - e.pos.z).normalize();
+      faehigkeitHost(e, 'spinne', dir);
+    }
+  }
   e.ry = Math.atan2(-e.vel.x, -e.vel.z);
   e.sprungT = 0;
   e.kiT = rnd(0.12, 0.45) / botStufe;
   if (spiel.modus === 'parasit' && !jaeger && e.leise) e.kiT += rnd(0.3, 1.2);   // leise schleichen
 }
 function botUpdate(e, dt) {
-  e.schutzT -= dt; e.sprungT += dt; e.kletterT -= dt;
-  if (e.schleim) { e.vel.x = e.vel.z = 0; e.kiT = 0.5; }
+  e.schutzT -= dt; e.sprungT += dt; e.kletterT -= dt; e.faehigT -= dt; e.radarT -= dt;
+  if (festgehalten(e)) { e.vel.x = e.vel.z = 0; e.kiT = 0.5; }
   else if (e.boden) {
     const r = Math.exp(-dt * 8); e.vel.x *= r; e.vel.z *= r;
     e.kiT -= dt;
@@ -857,7 +1000,8 @@ function spawnen() {
 }
 function rundeVorbereiten() {
   spiel.phase = 'warten'; spiel.zeit = 4.5; spiel.letzterFaenger = null;
-  for (const e of affen.values()) { lavaSetzen(e, false); schleimSetzen(e, false); e.laerm = 0; }
+  for (const e of affen.values()) { lavaSetzen(e, false); schleimSetzen(e, false); e.laerm = 0; e.netzT = e.langsamT = 0; e.faehigT = 3; }
+  bilderLeeren();
   spawnen();
   if (netz.aktiv) senden_alle({ t: 'spawn' });
 }
@@ -875,6 +1019,84 @@ function rundeEnde(text) {
   spiel.phase = 'ende'; spiel.zeit = 6; spiel.siegText = text;
   ereignis({ k: 'ende', text });
 }
+// ⚡ Monster-Kräfte, die der Gastgeber rechnet (Stinkwolke, Netz)
+const wolken = [], schuesse = [];
+function faehigkeitHost(e, typ, dir) {
+  e.faehigT = MONSTER[typ].abk;
+  if (typ === 'moder') {
+    const p = e.pos.clone();
+    wolken.push({ pos: p, t: 7 });
+    ereignis({ k: 'wolke', p: [r2(p.x), r2(p.y), r2(p.z)] });
+  } else if (typ === 'spinne' && dir) {
+    const p = e.pos.clone(); p.y += 0.4; p.addScaledVector(dir, 0.6);
+    const v = dir.clone().multiplyScalar(22); v.y += 1.5;
+    schuesse.push({ pos: p, vel: v, von: e.id, t: 1.4 });
+    ereignis({ k: 'netzschuss', p: [r2(p.x), r2(p.y), r2(p.z)], v: [r2(v.x), r2(v.y), r2(v.z)] });
+  }
+}
+function inWand(p) {
+  if (p.y < 0.05) return true;
+  for (const c of KOLL) {
+    if (c.typ === 'box') { if (p.x > c.x0 && p.x < c.x1 && p.y > c.y0 && p.y < c.y1 && p.z > c.z0 && p.z < c.z1) return true; }
+    else if (p.y > c.y0 && p.y < c.y1 && Math.hypot(p.x - c.x, p.z - c.z) < c.r) return true;
+  }
+  return false;
+}
+function effekteUpdate(dt) {
+  for (let i = wolken.length - 1; i >= 0; i--) {
+    const w = wolken[i]; w.t -= dt;
+    for (const e of affen.values()) if (!e.lava && e.pos.distanceTo(w.pos) < 3.3) e.langsamT = 0.5;
+    if (w.t <= 0) wolken.splice(i, 1);
+  }
+  for (let i = schuesse.length - 1; i >= 0; i--) {
+    const s = schuesse[i];
+    s.vel.y -= 6 * dt; s.pos.addScaledVector(s.vel, dt); s.t -= dt;
+    if (inWand(s.pos)) s.t = 0;
+    for (const e of affen.values()) {
+      if (e.lava || festgehalten(e) || e.pos.distanceTo(s.pos) > 0.85) continue;
+      e.netzT = 2.5; s.t = 0;
+      ereignis({ k: 'netz', wer: e.id, von: s.von });
+      break;
+    }
+    if (s.t <= 0) schuesse.splice(i, 1);
+  }
+}
+// Nur zum Anschauen (bei allen): Wolken + fliegende Netze
+const bilder = [];
+const WOLKE_MAT = new THREE.MeshStandardMaterial({ color: 0x9ab83a, transparent: true, opacity: 0.35, depthWrite: false, roughness: 1 });
+const NETZKUGEL_MAT = new THREE.MeshBasicMaterial({ color: 0xffffff, wireframe: true });
+function bildWolke(p) {
+  const g = new THREE.Group(); g.position.copy(p);
+  for (let k = 0; k < 7; k++) { const m = new THREE.Mesh(new THREE.SphereGeometry(rnd(0.8, 1.5), 10, 8), WOLKE_MAT); m.position.set(rnd(-1.6, 1.6), rnd(-0.2, 1.2), rnd(-1.6, 1.6)); g.add(m); }
+  szene.add(g); bilder.push({ g, t: 7, wolke: true });
+}
+function bildNetz(p, v) {
+  const g = new THREE.Mesh(new THREE.IcosahedronGeometry(0.3, 1), NETZKUGEL_MAT); g.position.copy(p);
+  szene.add(g); bilder.push({ g, t: 1.4, vel: v.clone() });
+}
+function bilderUpdate(dt) {
+  for (let i = bilder.length - 1; i >= 0; i--) {
+    const b = bilder[i]; b.t -= dt;
+    if (b.vel) { b.vel.y -= 6 * dt; b.g.position.addScaledVector(b.vel, dt); b.g.rotation.x += dt * 8; if (inWand(b.g.position)) b.t = 0; }
+    if (b.wolke) { b.g.rotation.y += dt * 0.3; b.g.scale.setScalar(Math.min(1, (7 - b.t) * 2) * (b.t < 1 ? b.t : 1)); }
+    if (b.t <= 0) { szene.remove(b.g); bilder.splice(i, 1); }
+  }
+}
+function bilderLeeren() { for (const b of bilder) szene.remove(b.g); bilder.length = 0; wolken.length = 0; schuesse.length = 0; }
+
+// Meine Kraft (Taste F)
+function faehigkeitAusloesen() {
+  if (!ich || !istMonster(ich) || spiel.phase !== 'laeuft' || ich.faehigT > 0 || festgehalten(ich)) return;
+  const typ = monsterOk(ich.monsterTyp);
+  const dir = kamera.getWorldDirection(new THREE.Vector3());
+  const loslassen = () => { for (const h of hand) { h.fest = false; h.pauseT = 0.35; } ich.warFest = false; verlauf.length = 0; };
+  if (typ === 'parasit') { loslassen(); ich.vel.set(dir.x * 11, Math.max(6, dir.y * 11 + 6), dir.z * 11); SFX.sprung(); ich.faehigT = MONSTER.parasit.abk; }
+  else if (typ === 'puppe') { loslassen(); ich.vel.set(dir.x * 18, dir.y * 18 + 2, dir.z * 18); SFX.blitz(); ich.faehigT = MONSTER.puppe.abk; }
+  else if (typ === 'robo') { spiel.sonarZeigen = 4; SFX.radar(); ich.faehigT = MONSTER.robo.abk; }
+  else if (!netz.aktiv || netz.host) faehigkeitHost(ich, typ, dir);
+  else { ich.faehigT = MONSTER[typ].abk; senden(netz.conn, { t: 'kraft', d: [r2(dir.x), r2(dir.y), r2(dir.z)] }); }
+}
+
 function beruehrt(a, b) {
   if (a.pos.distanceTo(b.pos) < 0.9) return true;
   for (const h of a.haende) if (h.distanceTo(b.pos) < 0.55) return true;
@@ -903,13 +1125,14 @@ function regelnUpdate(dt) {
       }
     }
     const frei = liste.filter(e => !e.lava);
-    if (frei.length === 0) rundeEnde('🔥 Die Lava-Affen haben ALLE erwischt!');
+    if (frei.length === 0) rundeEnde('👹 Die Monster haben ALLE erwischt!');
     else if (spiel.zeit <= 0) rundeEnde(`🐒 Überlebt: ${frei.map(e => e.name).join(', ')}!`);
   } else if (spiel.modus === 'parasit') {
     for (const a of liste) {
       if (!a.lava) continue;
       for (const b of liste) {
         if (b.lava || b.schleim || b.schutzT > 0 || !beruehrt(a, b)) continue;
+        b.netzT = 0;
         schleimSetzen(b, true); b.laerm = 0;
         ereignis({ k: 'schleim', wer: b.id, von: a.id });
       }
@@ -965,13 +1188,14 @@ function ereignisZeigen(ev) {
       if (ich && ich.lava) { meldung('🦠 DU BIST DER PARASIT!<br><small>Hör genau hin und schleim alle ein!</small>', '#9dff6a', 3); SFX.knurren(); }
       else meldung('🦠 Der Parasit ist los …<br><small>Sei LEISE und versteck dich!</small>', '#9dff6a', 3);
     }
-    else if (spiel.modus === 'lava') meldung(ich && ich.lava ? '🔥 DU BIST LAVA!<br><small>Fang alle!</small>' : 'LOS! Weg von der Lava! 🔥', '#ffd166', 2.2);
-    else meldung(ich && ich.lava ? '🖐️ DU BIST DRAN!' : 'LOS! 🐒', '#ffd166', 2);
+    else if (spiel.modus === 'lava') meldung(ich && ich.lava ? `${escapen(MONSTER[monsterOk(ich.monsterTyp)].name)}<br>DU BIST EIN MONSTER!<br><small>Fang alle! F = ${MONSTER[monsterOk(ich.monsterTyp)].kraft}</small>` : 'LOS! Lauf vor den Monstern weg! 👹', '#ffd166', 2.6);
+    else meldung(ich && ich.lava ? `👹 DU BIST DRAN!<br><small>F = ${MONSTER[monsterOk(ich.monsterTyp)].kraft}</small>` : 'LOS! 🐒', '#ffd166', 2);
+    if (ich && ich.lava && spiel.modus === 'parasit') meldung(`${escapen(MONSTER[monsterOk(ich.monsterTyp)].name)}<br>DU BIST DAS MONSTER!<br><small>Hör genau hin! F = ${MONSTER[monsterOk(ich.monsterTyp)].kraft}</small>`, '#9dff6a', 3);
     statistik(s => s.runden++);
   }
   else if (ev.k === 'lava') {
-    if (ev.wer === ichId) { meldung('🔥 Du bist jetzt LAVA!', '#ff7a3d', 2); SFX.lava(); statistik(s => s.erwischt++); }
-    else if (ev.von === ichId) { meldung(`Erwischt: ${name(ev.wer)}! 🔥`, '#ffb070', 1.4); SFX.gefangen(); statistik(s => s.gefangen++); }
+    if (ev.wer === ichId) { meldung(`👹 Du bist jetzt ein Monster!<br><small>F = ${MONSTER[monsterOk(ich.monsterTyp)].kraft}</small>`, '#ff7a3d', 2); SFX.lava(); statistik(s => s.erwischt++); }
+    else if (ev.von === ichId) { meldung(`Erwischt: ${name(ev.wer)}! 👹`, '#ffb070', 1.4); SFX.gefangen(); statistik(s => s.gefangen++); }
     else SFX.gefangen();
   }
   else if (ev.k === 'schleim') {
@@ -984,9 +1208,17 @@ function ereignisZeigen(ev) {
     else if (ev.von === ichId) meldung(`🦸 Du hast ${name(ev.wer)} befreit!`, '#b7f5c5', 1.6);
     SFX.befreit();
   }
+  else if (ev.k === 'netz') {
+    if (ev.wer === ichId) meldung('🕸️ Im Netz gefangen!', '#ffffff', 1.5);
+    else if (ev.von === ichId) meldung(`🕸️ Treffer: ${name(ev.wer)}!`, '#ffffff', 1.2);
+    SFX.netz();
+  }
+  else if (ev.k === 'netzschuss' && Array.isArray(ev.p) && Array.isArray(ev.v)) { bildNetz(new THREE.Vector3(zahl(ev.p[0]), zahl(ev.p[1]), zahl(ev.p[2])), new THREE.Vector3(zahl(ev.v[0]), zahl(ev.v[1]), zahl(ev.v[2]))); SFX.netz(); }
+  else if (ev.k === 'wolke' && Array.isArray(ev.p)) { bildWolke(new THREE.Vector3(zahl(ev.p[0]), zahl(ev.p[1]), zahl(ev.p[2]))); SFX.wolke(); }
+  else if (ev.k === 'blitz') SFX.blitz();
   else if (ev.k === 'sonar') { spiel.sonarZeigen = 2.5; SFX.sonar(); }
   else if (ev.k === 'dran') {
-    if (ev.wer === ichId) { meldung('🖐️ DU BIST DRAN!', '#ff7a3d', 1.8); SFX.lava(); }
+    if (ev.wer === ichId) { meldung(`👹 DU BIST DRAN!<br><small>F = ${MONSTER[monsterOk(ich.monsterTyp)].kraft}</small>`, '#ff7a3d', 1.8); SFX.lava(); }
     else if (ev.von === ichId) { meldung(`Abgeschlagen: ${name(ev.wer)}! 😎`, '#b7f5c5', 1.4); SFX.gefangen(); statistik(s => s.gefangen++); }
     else SFX.gefangen();
   }
@@ -1015,13 +1247,16 @@ function hudUpdate(dt) {
   $('hudZeit').textContent = zeit;
   const liste = [...affen.values()];
   let info = '';
-  if (spiel.modus === 'lava') info = `🐒 ${liste.filter(e => !e.lava).length} frei · 🔥 ${liste.filter(e => e.lava).length} Lava`;
+  if (spiel.modus === 'lava') info = `🐒 ${liste.filter(e => !e.lava).length} frei · 👹 ${liste.filter(e => e.lava).length} Monster`;
   if (spiel.modus === 'parasit') info = `🐒 ${liste.filter(e => !e.lava && !e.schleim).length} frei · 🟢 ${liste.filter(e => e.schleim).length} eingeschleimt` + (spiel.phase === 'laeuft' ? ` · 📡 Sonar in ${Math.max(0, Math.ceil(spiel.sonarT))} s` : '');
   if (spiel.modus === 'fangen' && ich) info = `Du warst ${Math.round(ich.dranZeit)} s dran`;
   if (ich && spiel.modus === 'parasit' && !ich.lava) info += ` · 👂 ${'▮'.repeat(Math.round(ich.laerm * 5)) || 'leise'}`;
   else if (ich) info += `${info ? ' · ' : ''}💨 ${Math.round(Math.hypot(ich.vel.x, ich.vel.z) * 3.6)} km/h`;
+  const binMonster = !!(ich && istMonster(ich) && spiel.phase === 'laeuft');
+  window.affenHandy.monster = binMonster;
+  if (binMonster) info += ` · F = ${MONSTER[monsterOk(ich.monsterTyp)].kraft} ${ich.faehigT > 0 ? Math.ceil(ich.faehigT) + ' s' : '✅'}`;
   $('hudInfo').textContent = info;
-  $('liste').innerHTML = liste.map(e => `${e.lava ? (spiel.modus === 'parasit' ? '🦠' : '🔥') : e.schleim ? '🟢' : '🐒'} <span style="color:${e.farbe}">●</span> ${escapen(e.name)}${e === ich ? ' (du)' : ''}`).join('<br>');
+  $('liste').innerHTML = liste.map(e => `${e.lava && spiel.modus !== 'frei' ? monsterEmoji(e.monsterTyp) : e.schleim ? '🟢' : e.netzT > 0 ? '🕸️' : '🐒'} <span style="color:${e.farbe}">●</span> ${escapen(e.name)}${e === ich ? ' (du)' : ''}`).join('<br>');
 }
 function escapen(t) { return String(t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
 
@@ -1063,6 +1298,7 @@ addEventListener('keydown', e => {
   tasten.add(e.code);
   if (e.code === 'KeyQ') hand[0].gedrueckt = true;
   if (e.code === 'KeyE') hand[1].gedrueckt = true;
+  if (e.code === 'KeyF' && !e.repeat) faehigkeitAusloesen();
   if (e.code === 'Space') e.preventDefault();
 });
 addEventListener('keyup', e => {
@@ -1082,6 +1318,19 @@ for (const f of FARBEN) {
   s.onclick = () => { meineFarbe = f; for (const x of $('farben').children) x.className = ''; s.className = 'an'; try { localStorage.setItem('affenfangen-farbe', f); } catch (e) { /* egal */ } };
   $('farben').appendChild(s);
 }
+let meinMonster = 'parasit';
+try { meinMonster = monsterOk(localStorage.getItem('affenfangen-monster')); } catch (e) { /* egal */ }
+for (const t of MONSTER_TYPEN) { const o = document.createElement('option'); o.value = t; o.textContent = `${MONSTER[t].name} – ${MONSTER[t].kraft}`; $('monster').appendChild(o); }
+$('monster').value = meinMonster;
+let vorschau = null;
+function vorschauZeigen() {
+  if (vorschau) kamera.remove(vorschau);
+  vorschau = baueMonster(meinMonster);
+  vorschau.position.set(3.1, -1.2, -4.6);
+  kamera.add(vorschau);
+}
+$('monster').onchange = () => { meinMonster = monsterOk($('monster').value); try { localStorage.setItem('affenfangen-monster', meinMonster); } catch (e) { /* egal */ } vorschauZeigen(); };
+vorschauZeigen();
 function meinName() {
   const n = ($('name').value || '').trim().slice(0, 12) || 'Affe' + Math.floor(rnd(10, 99));
   try { localStorage.setItem('affenfangen-name', n); } catch (e) { /* egal */ }
@@ -1089,12 +1338,13 @@ function meinName() {
 }
 function botsAnlegen(anzahl) {
   const namen = [...BOT_NAMEN].sort(() => Math.random() - 0.5);
-  for (let i = 0; i < anzahl; i++) neuerAffe('b' + i, namen[i % namen.length] + ' 🤖', FARBEN[(i * 5 + 3) % FARBEN.length], 'bot');
+  for (let i = 0; i < anzahl; i++) neuerAffe('b' + i, namen[i % namen.length] + ' 🤖', FARBEN[(i * 5 + 3) % FARBEN.length], 'bot').monsterTyp = MONSTER_TYPEN[Math.floor(Math.random() * MONSTER_TYPEN.length)];
 }
 function anzeigenImSpiel(an) {
   for (const id of ['hud', 'liste', 'ziel']) $(id).hidden = !an;
   $('titel').hidden = an; $('lobby').hidden = true; $('pause').hidden = true;
   window.affenHandy.imSpiel = an;
+  if (vorschau) vorschau.visible = !an;
   for (const m of [...ichArme, ...ichHaende]) m.visible = an;
 }
 window.affenHandy = { imSpiel: false };
@@ -1104,6 +1354,7 @@ function offlineStarten() {
   spiel.modus = $('modus').value; botStufe = +$('stufe').value;
   stimmungSetzen(spiel.modus === 'parasit');
   ich = neuerAffe('ich', meinName(), meineFarbe, 'ich');
+  ich.monsterTyp = meinMonster;
   ichArmeFarbe();
   botsAnlegen(+$('bots').value);
   spiel.laeuft = true;
@@ -1117,6 +1368,7 @@ function zumMenue() {
   netzBeenden();
   spiel.laeuft = false;
   alleEntfernen();
+  bilderLeeren();
   anzeigenImSpiel(false);
   stimmungSetzen(false);
   $('raumcode').hidden = true; $('lava').style.opacity = 0;
@@ -1186,7 +1438,7 @@ function lobbyListe(spieler) {
 }
 function spielerListe() {
   // Liste aller Affen für die Gäste
-  return [...affen.values()].map(e => ({ id: e.id, n: e.name, f: e.farbe, b: e.art === 'bot' ? 1 : 0 }));
+  return [...affen.values()].map(e => ({ id: e.id, n: e.name, f: e.farbe, b: e.art === 'bot' ? 1 : 0, mt: e.monsterTyp }));
 }
 
 // ---------- Gastgeber ----------
@@ -1201,6 +1453,7 @@ async function raumErstellen(versuch = 0) {
     Object.assign(netz, { aktiv: true, host: true, code, gestartet: false });
     alleEntfernen();
     ich = neuerAffe('h', meinName(), meineFarbe, 'ich');
+    ich.monsterTyp = meinMonster;
     lobbyZeigen(); hostLobbyAktualisieren();
   });
   peer.on('connection', conn => {
@@ -1225,11 +1478,11 @@ function hostEmpfangen(conn, d) {
   if (d.t === 'hallo') {
     if (g) return;
     if (netz.gaeste.size + 1 >= MAX_SPIELER) { senden(conn, { t: 'voll' }); setTimeout(() => conn.close(), 500); return; }
-    g = { conn, id: 'g' + (++netz.nr), name: String(d.n || 'Gast').slice(0, 12), farbe: farbeOk(d.f) };
+    g = { conn, id: 'g' + (++netz.nr), name: String(d.n || 'Gast').slice(0, 12), farbe: farbeOk(d.f), mt: monsterOk(d.mt) };
     netz.gaeste.set(conn.peer, g);
     senden(conn, { t: 'willkommen', id: g.id, code: netz.code, v: VERSION });
     if (netz.gestartet) {
-      neuerAffe(g.id, g.name, g.farbe, 'fremd').pos.set(0, 2, 10);
+      const ne = neuerAffe(g.id, g.name, g.farbe, 'fremd'); ne.pos.set(0, 2, 10); ne.monsterTyp = g.mt;
       senden(conn, { t: 'start', m: spiel.modus, liste: spielerListe() });
       senden_alle({ t: 'liste', liste: spielerListe() });
       meldung(`👋 ${escapen(g.name)} ist da!`, '#b7f5c5', 2);
@@ -1239,6 +1492,14 @@ function hostEmpfangen(conn, d) {
   }
   if (!g) return;
   if (d.t === 'tschuess') { gastWeg(conn.peer); return; }
+  if (d.t === 'kraft' && Array.isArray(d.d)) {
+    const e = affen.get(g.id);
+    if (!e || !istMonster(e) || spiel.phase !== 'laeuft' || e.faehigT > 0.5) return;
+    const dir = new THREE.Vector3(zahl(d.d[0], -1, 1), zahl(d.d[1], -1, 1), zahl(d.d[2], -1, 1));
+    if (dir.lengthSq() < 0.01) return;
+    faehigkeitHost(e, monsterOk(e.monsterTyp), dir.normalize());
+    return;
+  }
   if (d.t === 'i' && Array.isArray(d.a)) {
     const e = affen.get(g.id); if (!e) return;
     const a = d.a;
@@ -1258,7 +1519,7 @@ function gastWeg(pid) {
 function hostStarten() {
   spiel.modus = $('modus').value; botStufe = +$('stufe').value;
   stimmungSetzen(spiel.modus === 'parasit');
-  for (const g of netz.gaeste.values()) neuerAffe(g.id, g.name, g.farbe, 'fremd');
+  for (const g of netz.gaeste.values()) neuerAffe(g.id, g.name, g.farbe, 'fremd').monsterTyp = g.mt;
   botsAnlegen(+$('bots').value);
   netz.gestartet = true;
   senden_alle({ t: 'start', m: spiel.modus, liste: spielerListe() });
@@ -1274,7 +1535,7 @@ function spielAnzeigeOnline() {
 function zustandPaket() {
   const a = [];
   for (const e of affen.values()) a.push([e.id, r2(e.pos.x), r2(e.pos.y), r2(e.pos.z), r2(e.ry),
-    r2(e.haende[0].x), r2(e.haende[0].y), r2(e.haende[0].z), r2(e.haende[1].x), r2(e.haende[1].y), r2(e.haende[1].z), e.lava ? 1 : 0, Math.round(e.dranZeit), e.schleim ? 1 : 0, r2(e.laerm)]);
+    r2(e.haende[0].x), r2(e.haende[0].y), r2(e.haende[0].z), r2(e.haende[1].x), r2(e.haende[1].y), r2(e.haende[1].z), e.lava ? 1 : 0, Math.round(e.dranZeit), e.schleim ? 1 : 0, r2(e.laerm), e.netzT > 0 ? 1 : 0, e.langsamT > 0 ? 1 : 0]);
   return { t: 'z', a, m: spiel.modus, ph: spiel.phase, z: r2(spiel.zeit), s: r2(spiel.sonarT) };
 }
 
@@ -1290,7 +1551,7 @@ async function raumBeitreten() {
   peer.on('open', () => {
     const conn = peer.connect(VORSILBE + code, { reliable: true });
     netz.conn = conn;
-    conn.on('open', () => senden(conn, { t: 'hallo', n: meinName(), f: meineFarbe, v: VERSION }));
+    conn.on('open', () => senden(conn, { t: 'hallo', n: meinName(), f: meineFarbe, mt: meinMonster, v: VERSION }));
     conn.on('data', d => { if (d && d.t === 'teil') teilEmpfangen(d, 'host', gastEmpfangen); else gastEmpfangen(d); });
     conn.on('close', () => { if (netz.aktiv) { zumMenue(); $('status').textContent = '😢 Verbindung zum Raum verloren.'; } });
   });
@@ -1324,6 +1585,7 @@ function gastEmpfangen(d) {
     for (const a of d.a) {
       const e = affen.get(a[0]); if (!e) continue;
       lavaSetzen(e, !!a[11]); e.dranZeit = zahl(a[12]); schleimSetzen(e, !!a[13]); e.laerm = zahl(a[14], 0, 1);
+      e.netzT = a[15] ? 0.3 : 0; e.langsamT = a[16] ? 0.3 : 0;
       if (e === ich) continue;
       e.netzPos = new THREE.Vector3(zahl(a[1]), zahl(a[2]), zahl(a[3]));
       e.netzRy = zahl(a[4]);
@@ -1338,6 +1600,7 @@ function listeAnwenden(liste) {
     const id = String(s.id); ids.add(id);
     if (affen.has(id)) continue;
     const e = neuerAffe(id, String(s.n).slice(0, 16), farbeOk(s.f), id === netz.meineId ? 'ich' : 'fremd');
+    e.monsterTyp = monsterOk(s.mt);
     if (id === netz.meineId) { ich = e; e.pos.set(0, 2, 10); }
   }
   for (const id of [...affen.keys()]) if (!ids.has(id)) affeEntfernen(id);
@@ -1387,7 +1650,7 @@ function gruselUpdate(dt) {
     if (e === ich) continue;
     let art = null;
     if (spiel.sonarZeigen > 0 && !e.lava) art = 'sonar';
-    else if (ichMonster && !e.lava && !e.schleim && e.laerm > 0.25) art = 'laerm';
+    else if (ichMonster && spiel.modus === 'parasit' && !e.lava && !e.schleim && e.laerm > 0.25) art = 'laerm';
     if (art && !e.marker) { e.marker = new THREE.Sprite(MARKER_MAT.sonar); e.marker.renderOrder = 999; szene.add(e.marker); }
     if (e.marker) {
       e.marker.visible = !!art;
@@ -1403,19 +1666,19 @@ function gruselUpdate(dt) {
   // Wo ist der nächste Parasit?
   let nah = 1e9;
   for (const e of affen.values()) if (e !== ich && istMonster(e)) nah = Math.min(nah, e.pos.distanceTo(ich.pos));
-  if (!ichMonster && !ich.schleim && nah < 15) {
+  if (spiel.modus === 'parasit' && !ichMonster && !ich.schleim && nah < 15) {
     herzT -= dt;
     if (herzT <= 0) { herzT = 0.35 + nah / 15 * 0.9; SFX.herz(0.15 + (1 - nah / 15) * 0.35); }
     knurrT -= dt;
     if (knurrT <= 0 && nah < 10) { knurrT = rnd(3, 7); SFX.knurren(); }
   }
-  grilleT -= dt; if (grilleT <= 0) { grilleT = rnd(1, 4); if (ac) SFX.grille(); }
+  if (spiel.modus === 'parasit') grilleT -= dt; if (grilleT <= 0) { grilleT = rnd(1, 4); if (ac) SFX.grille(); }
 }
 
 // ---------------------------------------------------------------------
 //  🔁 Hauptschleife
 // ---------------------------------------------------------------------
-let alt = performance.now(), vogelT = 3;
+let alt = performance.now(), vogelT = 3, letzterRand = '';
 function schleife(jetzt) {
   requestAnimationFrame(schleife);
   const dt = Math.min(0.05, (jetzt - alt) / 1000); alt = jetzt;
@@ -1427,8 +1690,12 @@ function schleife(jetzt) {
       for (const e of affen.values()) if (e.art === 'bot') botUpdate(e, dt);
     }
     fremdeGlaetten(dt);
-    if (rechner) { laermUpdate(dt); regelnUpdate(dt); }
-    if (spiel.modus === 'parasit') gruselUpdate(dt);
+    if (rechner) { laermUpdate(dt); regelnUpdate(dt); effekteUpdate(dt); }
+    for (const e of affen.values()) { if (e.art !== 'bot') e.faehigT -= dt; e.netzT -= dt; e.langsamT -= dt; }
+    bilderUpdate(dt);
+    if (spiel.modus !== 'frei') gruselUpdate(dt);
+    const randZustand = `${ich.lava}${ich.schleim}${ich.netzT > 0}${ich.langsamT > 0}`;
+    if (randZustand !== letzterRand) { letzterRand = randZustand; lavaRand(); }
     for (const e of affen.values()) modellUpdate(e, dt);
     // Online senden (15× pro Sekunde)
     if (netz.aktiv) {
@@ -1446,6 +1713,7 @@ function schleife(jetzt) {
     const t = jetzt / 9000;
     kamera.position.set(Math.cos(t) * 22, 9, Math.sin(t) * 22);
     kamera.lookAt(0, 6, 0);
+    if (vorschau) { vorschau.rotation.y = jetzt / 1500; vorschau.userData.wackel(jetzt / 1000); }
   }
   renderer.render(szene, kamera);
 }
