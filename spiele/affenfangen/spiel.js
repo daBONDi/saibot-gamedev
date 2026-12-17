@@ -1326,7 +1326,7 @@ let vorschau = null;
 function vorschauZeigen() {
   if (vorschau) kamera.remove(vorschau);
   vorschau = baueMonster(meinMonster);
-  vorschau.position.set(3.1, -1.2, -4.6);
+  vorschau.position.set(innerWidth > 900 ? 4.6 : 0, -1.3, -5);
   kamera.add(vorschau);
 }
 $('monster').onchange = () => { meinMonster = monsterOk($('monster').value); try { localStorage.setItem('affenfangen-monster', meinMonster); } catch (e) { /* egal */ } vorschauZeigen(); };
