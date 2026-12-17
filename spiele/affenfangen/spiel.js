@@ -25,8 +25,9 @@ const r2 = x => Math.round(x * 100) / 100;
 
 const FARBEN = ['#8a5a32', '#d98a3d', '#f2d16b', '#8d8d8d', '#3b3b3b', '#e86f9a', '#6fb3ff', '#62c46b', '#a67cff', '#ffffff', '#ff5a5a', '#2fd1c4'];
 const BOT_NAMEN = ['Kokos', 'Mango', 'Flitzi', 'Wuschel', 'Bambus', 'Kiwi', 'Zappel', 'Pfirsich', 'Brummi', 'Lulu'];
-const MODUS_NAME = { lava: '🔥 Lava-Affen', fangen: '🖐️ Klassisch Fangen', frei: '🌴 Freies Klettern' };
-const RUNDEN_ZEIT = { lava: 150, fangen: 120, frei: 0 };
+const MODUS_NAME = { lava: '🔥 Lava-Affen', parasit: '🦠 Parasit-Jagd', fangen: '🖐️ Klassisch Fangen', frei: '🌴 Freies Klettern' };
+const RUNDEN_ZEIT = { lava: 150, parasit: 150, fangen: 120, frei: 0 };
+const SONAR_ZEIT = 45;
 
 // ---------------------------------------------------------------------
 //  Grafik
@@ -53,6 +54,21 @@ sonne.shadow.mapSize.set(2048, 2048);
 Object.assign(sonne.shadow.camera, { left: -45, right: 45, top: 45, bottom: -45, near: 1, far: 120 });
 sonne.shadow.bias = -0.0005;
 szene.add(sonne);
+
+// 🌙 Nacht für die Parasit-Jagd
+const himmel = szene.children.find(o => o.isHemisphereLight);
+const kopflampe = new THREE.PointLight(0xfff0c8, 0, 16, 1.4);
+kamera.add(kopflampe); kopflampe.position.set(0, 0.1, 0);
+const kopfSpot = new THREE.SpotLight(0xfff0c8, 0, 30, 0.55, 0.5, 1.2);
+kamera.add(kopfSpot); kamera.add(kopfSpot.target); kopfSpot.target.position.set(0, 0, -1);
+function stimmungSetzen(nacht) {
+  szene.background.set(nacht ? 0x070b14 : 0x9fdcff);
+  szene.fog.color.set(nacht ? 0x070b14 : 0xa8dcc0);
+  szene.fog.near = nacht ? 4 : 28; szene.fog.far = nacht ? 34 : 95;
+  himmel.intensity = nacht ? 0.22 : 1.0;
+  sonne.intensity = nacht ? 0.25 : 2.0; sonne.color.set(nacht ? 0x8fa8ff : 0xfff1d0);
+  kopflampe.intensity = nacht ? 3 : 0; kopfSpot.intensity = nacht ? 40 : 0;
+}
 
 addEventListener('resize', () => {
   renderer.setSize(innerWidth, innerHeight);
@@ -357,6 +373,12 @@ const SFX = {
   piep() { ton(660, 0.12, 0.2, 'square'); },
   los() { ton(880, 0.35, 0.25, 'square'); ton(1320, 0.35, 0.12, 'square'); },
   sieg() { [523, 659, 784, 1047].forEach((f, i) => ton(f, 0.25, 0.2, 'triangle', null, i * 0.13)); },
+  herz(laut) { ton(55, 0.18, laut, 'sine', 40); ton(55, 0.16, laut * 0.8, 'sine', 40, 0.2); },
+  sonar() { ton(1200, 1.2, 0.18, 'sine', 900); ton(1800, 0.8, 0.06, 'sine', 1300, 0.05); },
+  schleim() { ton(200, 0.5, 0.3, 'sawtooth', 70); rauschen(0.6, 300, 2, 0.5); },
+  befreit() { [392, 523, 659].forEach((f, i) => ton(f, 0.2, 0.18, 'triangle', null, i * 0.08)); },
+  knurren() { ton(70, 0.9, 0.25, 'sawtooth', 50); rauschen(0.9, 180, 3, 0.25); },
+  grille() { for (let i = 0; i < 3; i++) ton(4200, 0.04, 0.02, 'square', null, i * 0.07); },
   vogel() { const f = rnd(1800, 3200); ton(f, 0.12, 0.04, 'sine', f * 1.4); ton(f * 1.1, 0.1, 0.035, 'sine', f * 0.8, 0.16); },
 };
 
@@ -412,10 +434,60 @@ function baueAffe(farbe) {
   g.userData = { fell, grundFarbe: new THREE.Color(farbe), arme, haende };
   return g;
 }
-function armSetzen(arm, hand, schulter, ziel) {
+// 🦠 Der Parasit-Affe: keine Beine, lange Krallenarme, Ranken auf dem Rücken
+function baueParasit() {
+  const g = new THREE.Group();
+  const haut = new THREE.MeshStandardMaterial({ color: 0x7f9a86, roughness: 0.35, metalness: 0.05 });
+  const dunkel = new THREE.MeshStandardMaterial({ color: 0x24302a, roughness: 0.6 });
+  const fleck = new THREE.MeshStandardMaterial({ color: 0x4f7a3a, roughness: 0.3 });
+  const zahn = new THREE.MeshStandardMaterial({ color: 0xf2f0d8, roughness: 0.4 });
+  const auge = new THREE.MeshStandardMaterial({ color: 0xb6ff5a, emissive: 0x7dff2a, emissiveIntensity: 2.2 });
+  const teil = (geo, mat, x, y, z, sx = 1, sy = 1, sz = 1) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.scale.set(sx, sy, sz); m.castShadow = true; g.add(m); return m; };
+  // Rumpf: vorgebeugt, unten zerfranst (keine Beine!)
+  const rumpf = teil(new THREE.CapsuleGeometry(0.34, 0.5, 6, 14), haut, 0, 0.05, 0.05, 1.15, 1, 0.85); rumpf.rotation.x = 0.55;
+  for (let k = 0; k < 7; k++) { const w = k / 7 * Math.PI * 2; const z = teil(new THREE.ConeGeometry(0.08, 0.32, 6), haut, Math.cos(w) * 0.25, -0.38, Math.sin(w) * 0.2 - 0.1); z.rotation.x = Math.PI; }
+  for (let k = 0; k < 6; k++) teil(new THREE.SphereGeometry(0.06 + Math.random() * 0.05, 8, 6), fleck, (Math.random() - 0.5) * 0.6, Math.random() * 0.5 - 0.1, -0.1 + Math.random() * 0.4);
+  // Kopf mit Riesen-Grinsen
+  const kopf = new THREE.Group(); kopf.position.set(0, 0.62, 0.3); g.add(kopf);
+  const kt = (geo, mat, x, y, z, sx = 1, sy = 1, sz = 1) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.scale.set(sx, sy, sz); kopf.add(m); return m; };
+  kt(new THREE.SphereGeometry(0.3, 18, 14), haut, 0, 0.05, 0, 0.95, 1.2, 0.95);
+  kt(new THREE.SphereGeometry(0.2, 14, 10), dunkel, 0, -0.05, 0.16, 1.15, 0.55, 0.6);
+  for (let k = 0; k < 9; k++) kt(new THREE.ConeGeometry(0.025, 0.07, 4), zahn, -0.17 + k * 0.042, 0.01, 0.27 - Math.abs(k - 4) * 0.012).rotation.x = Math.PI;
+  for (let k = 0; k < 8; k++) kt(new THREE.ConeGeometry(0.022, 0.06, 4), zahn, -0.15 + k * 0.043, -0.1, 0.26 - Math.abs(k - 3.5) * 0.012);
+  for (const sx of [-1, 1]) {
+    kt(new THREE.SphereGeometry(0.075, 10, 8), dunkel, sx * 0.11, 0.17, 0.21);
+    kt(new THREE.SphereGeometry(0.04, 8, 6), auge, sx * 0.11, 0.17, 0.27);
+    const ohr = kt(new THREE.ConeGeometry(0.09, 0.28, 6), haut, sx * 0.27, 0.28, -0.02); ohr.rotation.z = -sx * 0.6;
+  }
+  // Wackel-Ranken auf dem Rücken
+  const ranken = [];
+  for (let k = 0; k < 3; k++) {
+    const r = new THREE.Group(); r.position.set((k - 1) * 0.2, 0.35, -0.25); g.add(r);
+    let y = 0;
+    for (let j = 0; j < 6; j++) { const s = new THREE.Mesh(new THREE.SphereGeometry(0.07 - j * 0.008, 8, 6), j === 5 ? fleck : haut); s.position.set(0, y, -j * 0.09); y += 0.08; r.add(s); }
+    ranken.push(r);
+  }
+  // Lange Arme mit Krallen
+  const armGeo = new THREE.CylinderGeometry(0.06, 0.1, 1, 8); armGeo.translate(0, 0.5, 0);
+  const arme = [], haende = [];
+  for (let i = 0; i < 2; i++) {
+    const a = new THREE.Mesh(armGeo, haut); a.castShadow = true; g.add(a); arme.push(a);
+    const h = new THREE.Group(); g.add(h); haende.push(h);
+    const ball = new THREE.Mesh(new THREE.SphereGeometry(0.13, 10, 8), haut); ball.scale.set(1.1, 0.7, 1.3); h.add(ball);
+    for (let k = 0; k < 3; k++) { const kr = new THREE.Mesh(new THREE.ConeGeometry(0.035, 0.22, 5), dunkel); kr.position.set((k - 1) * 0.07, -0.05, 0.16); kr.rotation.x = Math.PI / 2 + 0.4; h.add(kr); }
+  }
+  g.scale.setScalar(1.3);
+  g.userData = { fell: haut, grundFarbe: new THREE.Color(0x7f9a86), arme, haende, ranken, kopf, maxArm: 1.75, parasit: true };
+  return g;
+}
+const SCHULTER_P = [new THREE.Vector3(-0.38, 0.4, 0.25), new THREE.Vector3(0.38, 0.4, 0.25)];
+const KOKON_GEO = new THREE.SphereGeometry(0.62, 16, 12);
+const KOKON_MAT = new THREE.MeshStandardMaterial({ color: 0x6cff4a, emissive: 0x1f8a10, emissiveIntensity: 0.6, transparent: true, opacity: 0.55, roughness: 0.15 });
+
+function armSetzen(arm, hand, schulter, ziel, maxL = 1.1) {
   const d = new THREE.Vector3().subVectors(ziel, schulter);
   let l = d.length();
-  if (l > 1.1) { d.multiplyScalar(1.1 / l); l = 1.1; }
+  if (l > maxL) { d.multiplyScalar(maxL / l); l = maxL; }
   hand.position.copy(schulter).add(d);
   arm.position.copy(schulter);
   arm.scale.set(1, Math.max(0.05, l), 1);
@@ -440,7 +512,7 @@ function neuerAffe(id, name, farbe, art) {
     id, name, farbe, art,                 // art: 'ich' | 'bot' | 'fremd'
     pos: new THREE.Vector3(0, R, 0), vel: new THREE.Vector3(), ry: 0,
     haende: [new THREE.Vector3(), new THREE.Vector3()],
-    lava: false, schutzT: 0, dranZeit: 0, boden: false,
+    lava: false, schutzT: 0, dranZeit: 0, boden: false, schleim: false, laerm: 0, monster: null, kokon: null, marker: null,
     ziel: null, kiT: rnd(0, 0.5), sprungT: 0, steckT: 0, letztePos: new THREE.Vector3(), kletterT: 0,
     netzPos: null, netzRy: 0, netzH: null,
   };
@@ -454,33 +526,63 @@ function neuerAffe(id, name, farbe, art) {
 function affeEntfernen(id) {
   const e = affen.get(id); if (!e) return;
   if (e.modell) szene.remove(e.modell);
+  if (e.monster) szene.remove(e.monster);
+  if (e.kokon) szene.remove(e.kokon);
+  if (e.marker) szene.remove(e.marker);
   affen.delete(id);
 }
 function alleEntfernen() { for (const id of [...affen.keys()]) affeEntfernen(id); ich = null; }
 function lavaSetzen(e, lava) {
   if (e.lava === lava) return;
   e.lava = lava;
+  const parasit = spiel.modus === 'parasit';
   if (e.modell) {
-    lavaAussehen(e.modell, lava);
-    e.modell.remove(e.schild);
-    e.schild = namensSchild((lava ? '🔥 ' : '') + e.name, lava); e.modell.add(e.schild);
+    lavaAussehen(e.modell, lava && !parasit);
+    if (e.schild.parent) e.schild.parent.remove(e.schild);
+    e.schild = namensSchild((lava ? (parasit ? '🦠 ' : '🔥 ') : '') + e.name, lava); e.modell.add(e.schild);
   }
-  if (e === ich) { $('lava').style.opacity = lava ? 1 : 0; ichArmeFarbe(); }
+  if (e === ich) { lavaRand(); ichArmeFarbe(); }
 }
+function lavaRand() {
+  const l = $('lava');
+  if (!ich) { l.style.opacity = 0; return; }
+  const parasit = spiel.modus === 'parasit';
+  l.style.boxShadow = ich.schleim ? 'inset 0 0 160px #3cff2a' : parasit ? 'inset 0 0 140px #7a0010' : 'inset 0 0 120px #ff4d00';
+  l.style.opacity = (ich.lava || ich.schleim) ? 1 : 0;
+}
+function schleimSetzen(e, an) {
+  if (e.schleim === an) return;
+  e.schleim = an;
+  if (e === ich) { lavaRand(); if (an) for (const h of hand) h.fest = false; }
+}
+function istMonster(e) { return spiel.modus === 'parasit' && e.lava; }
 function rotY(v, w) { const c = Math.cos(w), s = Math.sin(w); return hilfV.set(v.x * c + v.z * s, v.y, -v.x * s + v.z * c); }
 
 function modellUpdate(e, dt) {
-  const m = e.modell; if (!m) return;
+  if (!e.modell) return;
+  // Parasit? Dann den Parasit-Körper statt des Affen zeigen
+  const monster = istMonster(e);
+  if (monster && !e.monster) { e.monster = baueParasit(); szene.add(e.monster); }
+  if (e.monster) e.monster.visible = monster;
+  e.modell.visible = !monster;
+  const m = monster ? e.monster : e.modell;
+  if (e.schild.parent !== m) { if (e.schild.parent) e.schild.parent.remove(e.schild); m.add(e.schild); e.schild.position.y = monster ? 1.2 : 1.15; }
+  // Eingeschleimt: grüner Kokon
+  if (e.schleim && !e.kokon) { e.kokon = new THREE.Mesh(KOKON_GEO, KOKON_MAT); szene.add(e.kokon); }
+  if (e.kokon) { e.kokon.visible = e.schleim && e !== ich; e.kokon.position.copy(e.pos); e.kokon.scale.setScalar(1 + Math.sin(performance.now() / 300 + e.pos.x) * 0.04); }
   m.position.copy(e.pos);
   m.rotation.y = e.ry + Math.PI;
   m.updateMatrixWorld();
   const u = m.userData;
   for (let i = 0; i < 2; i++) {
     const lokal = m.worldToLocal(e.haende[i].clone());
-    armSetzen(u.arme[i], u.haende[i], SCHULTER[i], lokal);
+    armSetzen(u.arme[i], u.haende[i], u.parasit ? SCHULTER_P[i] : SCHULTER[i], lokal, u.maxArm || 1.1);
   }
-  if (e.lava) u.fell.emissiveIntensity = 0.45 + Math.sin(performance.now() / 120 + e.pos.x) * 0.15;
-  m.visible = true;
+  if (u.parasit) {
+    const t = performance.now() / 1000;
+    u.ranken.forEach((r, k) => { r.rotation.x = Math.sin(t * 3 + k) * 0.35; r.rotation.z = Math.sin(t * 2.3 + k * 2) * 0.3; });
+    u.kopf.rotation.z = Math.sin(t * 1.7) * 0.15;
+  } else if (e.lava) u.fell.emissiveIntensity = 0.45 + Math.sin(performance.now() / 120 + e.pos.x) * 0.15;
 }
 
 // ---------------------------------------------------------------------
@@ -501,12 +603,18 @@ const ichHaende = [0, 1].map(() => {
   const g = new THREE.Group();
   const ball = new THREE.Mesh(new THREE.SphereGeometry(0.1, 14, 10), ichHaut); ball.scale.set(1, 0.8, 1.1); g.add(ball);
   for (let f = 0; f < 3; f++) { const fi = new THREE.Mesh(new THREE.CapsuleGeometry(0.025, 0.07, 4, 6), ichHaut); fi.position.set((f - 1) * 0.045, -0.02, -0.1); fi.rotation.x = Math.PI / 2; g.add(fi); }
+  const krallen = new THREE.Group(); krallen.visible = false; g.add(krallen);
+  for (let f = 0; f < 3; f++) { const k = new THREE.Mesh(new THREE.ConeGeometry(0.02, 0.12, 5), new THREE.MeshStandardMaterial({ color: 0x1c241f })); k.position.set((f - 1) * 0.045, -0.02, -0.19); k.rotation.x = -Math.PI / 2; krallen.add(k); }
+  g.userData.krallen = krallen;
   szene.add(g); return g;
 });
 function ichArmeFarbe() {
   if (!ich) return;
-  ichFell.color.set(ich.lava ? LAVA_FARBE : ich.farbe);
-  ichFell.emissive.set(ich.lava ? 0xff3300 : 0); ichFell.emissiveIntensity = ich.lava ? 0.5 : 0;
+  const parasit = istMonster(ich);
+  ichFell.color.set(parasit ? 0x7f9a86 : ich.lava ? LAVA_FARBE : ich.farbe);
+  ichHaut.color.set(parasit ? 0x5f7a66 : HAUT);
+  ichFell.emissive.set(ich.lava && !parasit ? 0xff3300 : 0); ichFell.emissiveIntensity = ich.lava && !parasit ? 0.5 : 0;
+  for (const h of ichHaende) h.userData.krallen.visible = parasit;
 }
 function handRichtung(seite, ziel) {
   return ziel.set(seite * 0.2, -0.12, -1).normalize().applyQuaternion(kamera.quaternion);
@@ -523,17 +631,20 @@ function ichBewegen(dt) {
   // 1) Hände greifen?
   let festAnzahl = 0;
   const ziel = tmpC.set(0, 0, 0);
+  const monster = istMonster(e);
+  const reich = monster ? 2.2 : REICH;
   for (const h of hand) {
     h.pauseT -= dt;
-    if (!h.gedrueckt) { h.fest = false; continue; }
+    if (!h.gedrueckt || e.schleim) { h.fest = false; continue; }
     const dir = handRichtung(h.seite, tmpA);
     if (!h.fest && h.pauseT <= 0) {
-      strahl.set(kamera.position, dir); strahl.far = REICH;
+      strahl.set(kamera.position, dir); strahl.far = reich;
       const t = strahl.intersectObjects(FASSBAR, false)[0];
       if (t) {
         h.fest = true; h.anker.copy(t.point); h.d = Math.max(0.45, t.distance);
         h.art = t.object.userData.art || 'gras';
         SFX.tap(h.art, e.vel.length() / 3);
+        laermMachen(e, 0.08 + e.vel.length() / 25);
       }
     }
     if (h.fest) {
@@ -556,14 +667,16 @@ function ichBewegen(dt) {
   } else {
     if (warFest) {
       // Losgelassen → SCHWUNG!
-      e.vel.copy(schwung()).multiplyScalar(1.3);
-      if (e.vel.length() > MAX_FLUG) e.vel.setLength(MAX_FLUG);
+      e.vel.copy(schwung()).multiplyScalar(monster ? 1.45 : 1.3);
+      const max = monster ? MAX_FLUG * 1.2 : MAX_FLUG;
+      if (e.vel.length() > max) e.vel.setLength(max);
     }
     e.vel.y -= SCHWERKRAFT * dt;
     // Krabbeln mit WASD (nur langsam)
     const vor = (tasten.has('KeyW') ? 1 : 0) - (tasten.has('KeyS') ? 1 : 0);
     const seit = (tasten.has('KeyD') ? 1 : 0) - (tasten.has('KeyA') ? 1 : 0);
-    if (e.boden) {
+    if (e.schleim) { e.vel.x = e.vel.z = 0; }
+    else if (e.boden) {
       if (vor || seit) {
         const sx = -Math.sin(gier) * vor + Math.cos(gier) * seit, sz = -Math.cos(gier) * vor - Math.sin(gier) * seit;
         const l = Math.hypot(sx, sz) || 1;
@@ -576,7 +689,7 @@ function ichBewegen(dt) {
     }
     const vy = e.vel.y;
     k = schieben(e.pos, e.vel, e.vel.x * dt, e.vel.y * dt, e.vel.z * dt);
-    if (k.boden && vy < -7) SFX.tap('gras', -vy / 4);
+    if (k.boden && vy < -7) { SFX.tap('gras', -vy / 4); laermMachen(e, -vy / 18); }
     if (k.huepf) { e.vel.y = 13.5; SFX.boing(); }
   }
   if (k.wasser && !e.imWasser) SFX.platsch();
@@ -602,7 +715,7 @@ function ichBewegen(dt) {
     const h = hand[i];
     let wo;
     if (h.fest) wo = tmpA.copy(h.anker);
-    else if (h.gedrueckt) wo = tmpA.copy(kamera.position).addScaledVector(handRichtung(h.seite, tmpB), REICH * 0.85);
+    else if (h.gedrueckt && !e.schleim) wo = tmpA.copy(kamera.position).addScaledVector(handRichtung(h.seite, tmpB), reich * 0.85);
     else wo = kamera.localToWorld(tmpA.set(h.seite * 0.3, -0.33 + Math.sin(jetzt * 2 + i) * 0.01, -0.45));
     e.haende[i].copy(wo);
     ichHaende[i].position.copy(wo);
@@ -625,7 +738,20 @@ function schwung() {
 //  🤖 Bots
 // ---------------------------------------------------------------------
 let botStufe = 1;
-function istJaeger(e) { return spiel.modus === 'lava' || spiel.modus === 'fangen' ? e.lava : false; }
+function istJaeger(e) { return spiel.modus !== 'frei' ? e.lava : false; }
+// 👂 Lärm: harte Landungen, Festhalten und schnelles Schwingen hört der Parasit
+function laermMachen(e, x) { e.laerm = Math.min(1, e.laerm + x); }
+function laermUpdate(dt) {
+  for (const e of affen.values()) {
+    const v = Math.hypot(e.vel.x, e.vel.z);
+    if (v > 6.5) e.laerm = Math.min(1, e.laerm + (v - 6.5) * dt * 0.12);
+    e.laerm *= Math.exp(-dt * 0.9);
+  }
+}
+function parasitKenntZiel(p, o) {
+  const d = p.pos.distanceTo(o.pos);
+  return d < 9 || o.laerm * 32 > d || spiel.sonarZeigen > 0;
+}
 
 function botDenken(e) {
   const jaeger = istJaeger(e);
@@ -634,21 +760,31 @@ function botDenken(e) {
     if (jaeger) {
       let best = null, bd = 1e9;
       for (const o of affen.values()) {
-        if (o === e || o.lava) continue;
+        if (o === e || o.lava || o.schleim) continue;
         if (spiel.modus === 'fangen' && o.id === spiel.letzterFaenger && o.schutzT > 0) continue;
-        const d = o.pos.distanceTo(e.pos); if (d < bd) { bd = d; best = o; }
+        if (spiel.modus === 'parasit' && (o.schutzT > 0 || !parasitKenntZiel(e, o))) continue;
+        const d = o.pos.distanceTo(e.pos) - (spiel.modus === 'parasit' ? o.laerm * 8 : 0); if (d < bd) { bd = d; best = o; }
       }
+      if (best && spiel.modus === 'parasit' && Math.random() < 0.08) e.knurrT = 0;
       if (best) {
         zx = best.pos.x + best.vel.x * 0.35 - e.pos.x; zz = best.pos.z + best.vel.z * 0.35 - e.pos.z;
         hoch = best.pos.y - e.pos.y;
       }
     } else {
+      const sicht = spiel.modus === 'parasit' ? 12 : 16;
       for (const o of affen.values()) {
         if (o === e || !o.lava) continue;
         const dx = e.pos.x - o.pos.x, dz = e.pos.z - o.pos.z, d2 = dx * dx + dz * dz + 0.5;
-        if (d2 < 16 * 16) { zx += dx / d2; zz += dz / d2; }
+        if (d2 < sicht * sicht) { zx += dx / d2; zz += dz / d2; }
       }
       if (zx || zz) { const l = Math.hypot(zx, zz); zx /= l; zz /= l; }
+      else if (spiel.modus === 'parasit') {
+        // Eingeschleimte Freunde retten!
+        let best = null, bd = 1e9;
+        for (const o of affen.values()) if (o.schleim && o !== e) { const d = o.pos.distanceTo(e.pos); if (d < bd) { bd = d; best = o; } }
+        if (best) { zx = best.pos.x - e.pos.x; zz = best.pos.z - e.pos.z; hoch = best.pos.y - e.pos.y; e.leise = false; }
+        else e.leise = true;
+      }
     }
   }
   if (!zx && !zz) {
@@ -662,24 +798,28 @@ function botDenken(e) {
   const l = Math.hypot(zx, zz) || 1;
   let w = Math.atan2(zx / l, zz / l) + rnd(-0.35, 0.35);
   if (e.steckT > 1.5) { w += rnd(-2, 2); e.steckT = 0; }
-  const tempo = rnd(4.6, 6.4) * botStufe * (jaeger ? 1.05 : 1) * (spiel.modus === 'frei' ? 0.6 : 1);
+  let tempo = rnd(4.6, 6.4) * botStufe * (jaeger ? 1.05 : 1) * (spiel.modus === 'frei' ? 0.6 : 1);
+  if (spiel.modus === 'parasit') tempo *= jaeger ? 1.12 : (e.leise ? 0.55 : 1);
   e.vel.x = Math.sin(w) * tempo; e.vel.z = Math.cos(w) * tempo;
   e.vel.y = rnd(3.2, 5.2);
   if (hoch > 1.5 && l < 6) e.vel.y = 7.5;
   e.ry = Math.atan2(-e.vel.x, -e.vel.z);
   e.sprungT = 0;
   e.kiT = rnd(0.12, 0.45) / botStufe;
+  if (spiel.modus === 'parasit' && !jaeger && e.leise) e.kiT += rnd(0.3, 1.2);   // leise schleichen
 }
 function botUpdate(e, dt) {
   e.schutzT -= dt; e.sprungT += dt; e.kletterT -= dt;
-  if (e.boden) {
+  if (e.schleim) { e.vel.x = e.vel.z = 0; e.kiT = 0.5; }
+  else if (e.boden) {
     const r = Math.exp(-dt * 8); e.vel.x *= r; e.vel.z *= r;
     e.kiT -= dt;
     if (e.kiT <= 0) botDenken(e);
   }
   e.vel.y -= SCHWERKRAFT * dt;
-  const vx = e.vel.x, vz = e.vel.z;
+  const vx = e.vel.x, vz = e.vel.z, vy = e.vel.y;
   const k = schieben(e.pos, e.vel, e.vel.x * dt, e.vel.y * dt, e.vel.z * dt);
+  if (k.boden && !e.boden && vy < -6) laermMachen(e, -vy / 18);
   if (k.huepf) e.vel.y = 13;
   // An Wänden und Stämmen hochklettern
   if (k.wand && !k.boden && e.kletterT <= 0 && Math.random() < 0.6) { e.vel.y = 6.5 * Math.sqrt(botStufe); e.vel.x = vx * 0.6; e.vel.z = vz * 0.6; e.kletterT = 0.3; }
@@ -694,6 +834,7 @@ function botUpdate(e, dt) {
   for (let i = 0; i < 2; i++) {
     const s = i ? 1 : -1;
     const lokal = new THREE.Vector3(s * 0.45, -0.35 + p * 0.5 + Math.sin(e.sprungT * 9 + i * 3) * 0.08 * p, 0.55 - p * 0.75);
+    if (istMonster(e)) lokal.set(s * 0.6, -0.4 + p * 0.9, 1.3 - p * 1.6 + Math.sin(e.sprungT * 7 + i * 3) * 0.3);
     e.haende[i].copy(e.pos).add(rotY(lokal, e.ry + Math.PI));
   }
 }
@@ -701,7 +842,7 @@ function botUpdate(e, dt) {
 // ---------------------------------------------------------------------
 //  🎮 Spielregeln (rechnet nur der Gastgeber / offline)
 // ---------------------------------------------------------------------
-const spiel = { laeuft: false, modus: 'lava', phase: 'warten', zeit: 0, letzterFaenger: null, siegText: '' };
+const spiel = { laeuft: false, modus: 'lava', phase: 'warten', zeit: 0, letzterFaenger: null, siegText: '', sonarT: SONAR_ZEIT, sonarZeigen: 0 };
 
 function spawnen() {
   const liste = [...affen.values()];
@@ -716,15 +857,15 @@ function spawnen() {
 }
 function rundeVorbereiten() {
   spiel.phase = 'warten'; spiel.zeit = 4.5; spiel.letzterFaenger = null;
-  for (const e of affen.values()) lavaSetzen(e, false);
+  for (const e of affen.values()) { lavaSetzen(e, false); schleimSetzen(e, false); e.laerm = 0; }
   spawnen();
   if (netz.aktiv) senden_alle({ t: 'spawn' });
 }
 function rundeStarten() {
-  spiel.phase = 'laeuft'; spiel.zeit = RUNDEN_ZEIT[spiel.modus];
+  spiel.phase = 'laeuft'; spiel.zeit = RUNDEN_ZEIT[spiel.modus]; spiel.sonarT = SONAR_ZEIT;
   const liste = [...affen.values()];
-  if (spiel.modus === 'lava' || spiel.modus === 'fangen') {
-    const anzahl = spiel.modus === 'lava' && liste.length > 7 ? 2 : 1;
+  if (spiel.modus !== 'frei') {
+    const anzahl = spiel.modus !== 'fangen' && liste.length > 7 ? 2 : 1;
     const gemischt = liste.sort(() => Math.random() - 0.5);
     for (let i = 0; i < anzahl && i < gemischt.length; i++) lavaSetzen(gemischt[i], true);
   }
@@ -764,6 +905,29 @@ function regelnUpdate(dt) {
     const frei = liste.filter(e => !e.lava);
     if (frei.length === 0) rundeEnde('🔥 Die Lava-Affen haben ALLE erwischt!');
     else if (spiel.zeit <= 0) rundeEnde(`🐒 Überlebt: ${frei.map(e => e.name).join(', ')}!`);
+  } else if (spiel.modus === 'parasit') {
+    for (const a of liste) {
+      if (!a.lava) continue;
+      for (const b of liste) {
+        if (b.lava || b.schleim || b.schutzT > 0 || !beruehrt(a, b)) continue;
+        schleimSetzen(b, true); b.laerm = 0;
+        ereignis({ k: 'schleim', wer: b.id, von: a.id });
+      }
+    }
+    // Freunde befreien: einen eingeschleimten Affen berühren
+    for (const a of liste) {
+      if (a.lava || a.schleim) continue;
+      for (const b of liste) {
+        if (!b.schleim || !beruehrt(a, b)) continue;
+        schleimSetzen(b, false); b.schutzT = 3;
+        ereignis({ k: 'befreit', wer: b.id, von: a.id });
+      }
+    }
+    spiel.sonarT -= dt;
+    if (spiel.sonarT <= 0) { spiel.sonarT = SONAR_ZEIT; ereignis({ k: 'sonar' }); }
+    const frei = liste.filter(e => !e.lava && !e.schleim);
+    if (frei.length === 0) rundeEnde('🦠 Der Parasit hat ALLE eingeschleimt!');
+    else if (spiel.zeit <= 0) rundeEnde(`🐒 Die Affen haben überlebt: ${frei.map(e => e.name).join(', ')}!`);
   } else if (spiel.modus === 'fangen') {
     const faenger = liste.find(e => e.lava);
     if (faenger) {
@@ -797,7 +961,11 @@ function ereignisZeigen(ev) {
   else if (ev.k === 'los') {
     if (Array.isArray(ev.lava)) for (const e of affen.values()) lavaSetzen(e, ev.lava.includes(e.id));
     SFX.los();
-    if (spiel.modus === 'lava') meldung(ich && ich.lava ? '🔥 DU BIST LAVA!<br><small>Fang alle!</small>' : 'LOS! Weg von der Lava! 🔥', '#ffd166', 2.2);
+    if (spiel.modus === 'parasit') {
+      if (ich && ich.lava) { meldung('🦠 DU BIST DER PARASIT!<br><small>Hör genau hin und schleim alle ein!</small>', '#9dff6a', 3); SFX.knurren(); }
+      else meldung('🦠 Der Parasit ist los …<br><small>Sei LEISE und versteck dich!</small>', '#9dff6a', 3);
+    }
+    else if (spiel.modus === 'lava') meldung(ich && ich.lava ? '🔥 DU BIST LAVA!<br><small>Fang alle!</small>' : 'LOS! Weg von der Lava! 🔥', '#ffd166', 2.2);
     else meldung(ich && ich.lava ? '🖐️ DU BIST DRAN!' : 'LOS! 🐒', '#ffd166', 2);
     statistik(s => s.runden++);
   }
@@ -806,6 +974,17 @@ function ereignisZeigen(ev) {
     else if (ev.von === ichId) { meldung(`Erwischt: ${name(ev.wer)}! 🔥`, '#ffb070', 1.4); SFX.gefangen(); statistik(s => s.gefangen++); }
     else SFX.gefangen();
   }
+  else if (ev.k === 'schleim') {
+    if (ev.wer === ichId) { meldung('🟢 EINGESCHLEIMT!<br><small>Warte, bis dich ein Freund befreit</small>', '#6cff4a', 2.5); SFX.schleim(); statistik(s => s.erwischt++); }
+    else if (ev.von === ichId) { meldung(`🦠 ${name(ev.wer)} eingeschleimt!`, '#9dff6a', 1.4); SFX.schleim(); statistik(s => s.gefangen++); }
+    else SFX.schleim();
+  }
+  else if (ev.k === 'befreit') {
+    if (ev.wer === ichId) meldung('🎉 Du bist frei!', '#b7f5c5', 1.6);
+    else if (ev.von === ichId) meldung(`🦸 Du hast ${name(ev.wer)} befreit!`, '#b7f5c5', 1.6);
+    SFX.befreit();
+  }
+  else if (ev.k === 'sonar') { spiel.sonarZeigen = 2.5; SFX.sonar(); }
   else if (ev.k === 'dran') {
     if (ev.wer === ichId) { meldung('🖐️ DU BIST DRAN!', '#ff7a3d', 1.8); SFX.lava(); }
     else if (ev.von === ichId) { meldung(`Abgeschlagen: ${name(ev.wer)}! 😎`, '#b7f5c5', 1.4); SFX.gefangen(); statistik(s => s.gefangen++); }
@@ -813,7 +992,7 @@ function ereignisZeigen(ev) {
   }
   else if (ev.k === 'ende') {
     meldung(escapen(ev.text), '#ffd166', 5); SFX.sieg();
-    if (spiel.modus === 'lava' && ich && !ich.lava) statistik(s => s.ueberlebt++);
+    if ((spiel.modus === 'lava' || spiel.modus === 'parasit') && ich && !ich.lava && !ich.schleim) statistik(s => s.ueberlebt++);
   }
 }
 
@@ -837,10 +1016,12 @@ function hudUpdate(dt) {
   const liste = [...affen.values()];
   let info = '';
   if (spiel.modus === 'lava') info = `🐒 ${liste.filter(e => !e.lava).length} frei · 🔥 ${liste.filter(e => e.lava).length} Lava`;
+  if (spiel.modus === 'parasit') info = `🐒 ${liste.filter(e => !e.lava && !e.schleim).length} frei · 🟢 ${liste.filter(e => e.schleim).length} eingeschleimt` + (spiel.phase === 'laeuft' ? ` · 📡 Sonar in ${Math.max(0, Math.ceil(spiel.sonarT))} s` : '');
   if (spiel.modus === 'fangen' && ich) info = `Du warst ${Math.round(ich.dranZeit)} s dran`;
-  if (ich) info += `${info ? ' · ' : ''}💨 ${Math.round(Math.hypot(ich.vel.x, ich.vel.z) * 3.6)} km/h`;
+  if (ich && spiel.modus === 'parasit' && !ich.lava) info += ` · 👂 ${'▮'.repeat(Math.round(ich.laerm * 5)) || 'leise'}`;
+  else if (ich) info += `${info ? ' · ' : ''}💨 ${Math.round(Math.hypot(ich.vel.x, ich.vel.z) * 3.6)} km/h`;
   $('hudInfo').textContent = info;
-  $('liste').innerHTML = liste.map(e => `${e.lava ? '🔥' : '🐒'} <span style="color:${e.farbe}">●</span> ${escapen(e.name)}${e === ich ? ' (du)' : ''}`).join('<br>');
+  $('liste').innerHTML = liste.map(e => `${e.lava ? (spiel.modus === 'parasit' ? '🦠' : '🔥') : e.schleim ? '🟢' : '🐒'} <span style="color:${e.farbe}">●</span> ${escapen(e.name)}${e === ich ? ' (du)' : ''}`).join('<br>');
 }
 function escapen(t) { return String(t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
 
@@ -921,6 +1102,7 @@ window.affenHandy = { imSpiel: false };
 function offlineStarten() {
   alleEntfernen();
   spiel.modus = $('modus').value; botStufe = +$('stufe').value;
+  stimmungSetzen(spiel.modus === 'parasit');
   ich = neuerAffe('ich', meinName(), meineFarbe, 'ich');
   ichArmeFarbe();
   botsAnlegen(+$('bots').value);
@@ -936,6 +1118,7 @@ function zumMenue() {
   spiel.laeuft = false;
   alleEntfernen();
   anzeigenImSpiel(false);
+  stimmungSetzen(false);
   $('raumcode').hidden = true; $('lava').style.opacity = 0;
   if (document.pointerLockElement) document.exitPointerLock();
   statusText();
@@ -1074,6 +1257,7 @@ function gastWeg(pid) {
 }
 function hostStarten() {
   spiel.modus = $('modus').value; botStufe = +$('stufe').value;
+  stimmungSetzen(spiel.modus === 'parasit');
   for (const g of netz.gaeste.values()) neuerAffe(g.id, g.name, g.farbe, 'fremd');
   botsAnlegen(+$('bots').value);
   netz.gestartet = true;
@@ -1090,8 +1274,8 @@ function spielAnzeigeOnline() {
 function zustandPaket() {
   const a = [];
   for (const e of affen.values()) a.push([e.id, r2(e.pos.x), r2(e.pos.y), r2(e.pos.z), r2(e.ry),
-    r2(e.haende[0].x), r2(e.haende[0].y), r2(e.haende[0].z), r2(e.haende[1].x), r2(e.haende[1].y), r2(e.haende[1].z), e.lava ? 1 : 0, Math.round(e.dranZeit)]);
-  return { t: 'z', a, m: spiel.modus, ph: spiel.phase, z: r2(spiel.zeit) };
+    r2(e.haende[0].x), r2(e.haende[0].y), r2(e.haende[0].z), r2(e.haende[1].x), r2(e.haende[1].y), r2(e.haende[1].z), e.lava ? 1 : 0, Math.round(e.dranZeit), e.schleim ? 1 : 0, r2(e.laerm)]);
+  return { t: 'z', a, m: spiel.modus, ph: spiel.phase, z: r2(spiel.zeit), s: r2(spiel.sonarT) };
 }
 
 // ---------- Gast ----------
@@ -1127,6 +1311,7 @@ function gastEmpfangen(d) {
   if (d.t === 'start') {
     alleEntfernen();
     spiel.modus = MODUS_NAME[d.m] ? d.m : 'lava';
+    stimmungSetzen(spiel.modus === 'parasit');
     listeAnwenden(d.liste);
     spielAnzeigeOnline();
     return;
@@ -1135,10 +1320,10 @@ function gastEmpfangen(d) {
   if (d.t === 'spawn' && ich) { const w = Math.random() * Math.PI * 2; ich.pos.set(Math.cos(w) * 10.5, 1, Math.sin(w) * 10.5); ich.vel.set(0, 0, 0); verlauf.length = 0; for (const h of hand) h.fest = false; return; }
   if (d.t === 'ev' && d.ev) { ereignisZeigen(d.ev); return; }
   if (d.t === 'z' && Array.isArray(d.a)) {
-    spiel.modus = MODUS_NAME[d.m] ? d.m : spiel.modus; spiel.phase = String(d.ph); spiel.zeit = zahl(d.z);
+    spiel.modus = MODUS_NAME[d.m] ? d.m : spiel.modus; spiel.phase = String(d.ph); spiel.zeit = zahl(d.z); spiel.sonarT = zahl(d.s);
     for (const a of d.a) {
       const e = affen.get(a[0]); if (!e) continue;
-      lavaSetzen(e, !!a[11]); e.dranZeit = zahl(a[12]);
+      lavaSetzen(e, !!a[11]); e.dranZeit = zahl(a[12]); schleimSetzen(e, !!a[13]); e.laerm = zahl(a[14], 0, 1);
       if (e === ich) continue;
       e.netzPos = new THREE.Vector3(zahl(a[1]), zahl(a[2]), zahl(a[3]));
       e.netzRy = zahl(a[4]);
@@ -1183,6 +1368,51 @@ $('lobRaus').onclick = () => { zumMenue(); $('titel').hidden = false; };
 addEventListener('beforeunload', () => netzBeenden());
 
 // ---------------------------------------------------------------------
+//  👻 Grusel: Herzklopfen, Knurren, Sonar + Lärm-Markierungen
+// ---------------------------------------------------------------------
+function markerBild(farbe) {
+  const c = document.createElement('canvas'); c.width = c.height = 64;
+  const g = c.getContext('2d');
+  g.strokeStyle = farbe; g.lineWidth = 6; g.beginPath(); g.arc(32, 32, 24, 0, 7); g.stroke();
+  g.fillStyle = farbe; g.beginPath(); g.arc(32, 32, 9, 0, 7); g.fill();
+  const t = new THREE.CanvasTexture(c);
+  return new THREE.SpriteMaterial({ map: t, depthTest: false, transparent: true });
+}
+const MARKER_MAT = { sonar: markerBild('#ff4a4a'), laerm: markerBild('#ffd23f') };
+let herzT = 0, knurrT = 5, grilleT = 2;
+function gruselUpdate(dt) {
+  spiel.sonarZeigen -= dt;
+  const ichMonster = ich && istMonster(ich);
+  for (const e of affen.values()) {
+    if (e === ich) continue;
+    let art = null;
+    if (spiel.sonarZeigen > 0 && !e.lava) art = 'sonar';
+    else if (ichMonster && !e.lava && !e.schleim && e.laerm > 0.25) art = 'laerm';
+    if (art && !e.marker) { e.marker = new THREE.Sprite(MARKER_MAT.sonar); e.marker.renderOrder = 999; szene.add(e.marker); }
+    if (e.marker) {
+      e.marker.visible = !!art;
+      if (art) {
+        e.marker.material = MARKER_MAT[art];
+        e.marker.position.set(e.pos.x, e.pos.y + 0.9, e.pos.z);
+        const gr = art === 'laerm' ? 0.4 + e.laerm * 0.8 : 0.7;
+        e.marker.scale.set(gr, gr, 1);
+      }
+    }
+  }
+  if (!ich || spiel.phase !== 'laeuft') return;
+  // Wo ist der nächste Parasit?
+  let nah = 1e9;
+  for (const e of affen.values()) if (e !== ich && istMonster(e)) nah = Math.min(nah, e.pos.distanceTo(ich.pos));
+  if (!ichMonster && !ich.schleim && nah < 15) {
+    herzT -= dt;
+    if (herzT <= 0) { herzT = 0.35 + nah / 15 * 0.9; SFX.herz(0.15 + (1 - nah / 15) * 0.35); }
+    knurrT -= dt;
+    if (knurrT <= 0 && nah < 10) { knurrT = rnd(3, 7); SFX.knurren(); }
+  }
+  grilleT -= dt; if (grilleT <= 0) { grilleT = rnd(1, 4); if (ac) SFX.grille(); }
+}
+
+// ---------------------------------------------------------------------
 //  🔁 Hauptschleife
 // ---------------------------------------------------------------------
 let alt = performance.now(), vogelT = 3;
@@ -1197,7 +1427,8 @@ function schleife(jetzt) {
       for (const e of affen.values()) if (e.art === 'bot') botUpdate(e, dt);
     }
     fremdeGlaetten(dt);
-    if (rechner) regelnUpdate(dt);
+    if (rechner) { laermUpdate(dt); regelnUpdate(dt); }
+    if (spiel.modus === 'parasit') gruselUpdate(dt);
     for (const e of affen.values()) modellUpdate(e, dt);
     // Online senden (15× pro Sekunde)
     if (netz.aktiv) {
@@ -1209,7 +1440,7 @@ function schleife(jetzt) {
       }
     }
     hudUpdate(dt);
-    vogelT -= dt; if (vogelT <= 0) { vogelT = rnd(2, 7); if (ac) SFX.vogel(); }
+    vogelT -= dt; if (vogelT <= 0) { vogelT = rnd(2, 7); if (ac && spiel.modus !== 'parasit') SFX.vogel(); }
   } else {
     // Menü: Kamera kreist langsam um den großen Baum
     const t = jetzt / 9000;

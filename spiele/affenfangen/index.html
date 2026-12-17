@@ -55,6 +55,7 @@
       <div class="zeile"><b>Spiel:</b>
         <select id="modus">
           <option value="lava">🔥 Lava-Affen (wer gefangen wird, wird auch Lava)</option>
+          <option value="parasit">🦠 Parasit-Jagd (Nacht! Ein Monster jagt alle – sei leise!)</option>
           <option value="fangen">🖐️ Klassisch Fangen (einer ist dran)</option>
           <option value="frei">🌴 Freies Klettern (üben)</option>
         </select>
@@ -81,6 +82,7 @@
         Lass los, während du schwingst → du fliegst! 🚀<br>
         Abwechselnd links + rechts = richtig schnell rennen.
         Wände: festhalten und nach unten schauen = hochklettern.<br>
+        <b>🦠 Parasit-Jagd:</b> Der Parasit hört harte Landungen und schnelles Schwingen 👂. Wen er erwischt, der wird eingeschleimt 🟢 – berühr eingeschleimte Freunde, um sie zu befreien! Alle 45 s zeigt ein 📡 Sonar alle durch die Wände.<br>
         WASD = langsam krabbeln · Leertaste = kleiner Hüpfer · Esc = Pause
       </div>
     </div>
@@ -113,7 +115,7 @@
   <script type="importmap">
   { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js" } }
   </script>
-  <script type="module" src="spiel.js?v=1"></script>
+  <script type="module" src="spiel.js?v=2"></script>
   <script src="../../handy.js?v=2"></script>
   <script>
     Handy.start({
