@@ -54,6 +54,7 @@
       <div class="zeile"><b>Name:</b><input id="name" maxlength="12" placeholder="Dein Affenname"></div>
       <div class="zeile"><b>Fellfarbe:</b><div class="farben" id="farben"></div></div>
       <div class="zeile"><b>Dein Monster:</b><select id="monster"></select></div>
+      <div class="zeile"><b>Deine Waffe:</b><select id="waffe"></select></div>
       <div class="zeile"><b>Spiel:</b>
         <select id="modus">
           <option value="lava">👹 Monster-Seuche (wer gefangen wird, wird auch ein Monster)</option>
@@ -84,7 +85,7 @@
         Lass los, während du schwingst → du fliegst! 🚀<br>
         Abwechselnd links + rechts = richtig schnell rennen.
         Wände: festhalten und nach unten schauen = hochklettern.<br>
-        <b>👹 Monster:</b> Wer fängt, ist ein Monster! Such dir oben dein Monster aus. <b>F</b> = Spezialkraft.<br>
+        <b>👹 Monster:</b> Wer fängt, ist ein Monster! Such dir oben dein Monster aus. <b>F</b> = Spezialkraft, <b>R</b> = Waffe (⛏️ Schlag, 🌀 durch Wände bohren, 🔱 weiter Stoß, 🪚 lauter Turbo).<br>
         <b>🦠 Parasit-Jagd:</b> Der Parasit hört harte Landungen und schnelles Schwingen 👂. Wen er erwischt, der wird eingeschleimt 🟢 – berühr eingeschleimte Freunde, um sie zu befreien! Alle 45 s zeigt ein 📡 Sonar alle durch die Wände.<br>
         WASD = langsam krabbeln · Leertaste = kleiner Hüpfer · Esc = Pause
       </div>
@@ -118,7 +119,7 @@
   <script type="importmap">
   { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js" } }
   </script>
-  <script type="module" src="spiel.js?v=5"></script>
+  <script type="module" src="spiel.js?v=6"></script>
   <script src="../../handy.js?v=2"></script>
   <script>
     Handy.start({
@@ -131,6 +132,7 @@
         { text: '🤚', name: 'Linke Hand', taste: 'q', groesse: 'gross', zielen: true },
         { text: '✋', name: 'Rechte Hand', taste: 'e', groesse: 'gross', zielen: true },
         { text: '⤴', name: 'Hüpfer', taste: ' ' },
+        { text: '🪓', name: 'Waffe', taste: 'r', wenn: () => !!(window.affenHandy && window.affenHandy.monster) },
         { text: '⚡', name: 'Monster-Kraft', taste: 'f', wenn: () => !!(window.affenHandy && window.affenHandy.monster) },
       ],
       oben: [ { text: '⏸', tippen: 'Escape' } ]
