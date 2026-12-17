@@ -225,12 +225,12 @@ function karteBauen() {
   // 🍄 Hüpfpilze
   for (const [x, zz] of [[8, 0], [-7, -14], [-26, 2], [4, 15], [28, 4], [-12, 26]]) {
     saeule(x, zz, 0.35, 0, 1.2, MAT.pilzStiel, 'pilz');
-    KOLL.push({ typ: 'zyl', x, z: zz, r: 1.6, y0: 1.2, y1: 1.55, huepf: true });
+    KOLL.push({ typ: 'zyl', x, z: zz, r: 1.6, y0: 1.2, y1: 1.95, huepf: true });
     const hut = deko(new THREE.SphereGeometry(1.65, 18, 10, 0, Math.PI * 2, 0, Math.PI / 2), MAT.pilzHut, x, 1.15, zz);
     hut.scale.y = 0.55; hut.userData.art = 'pilz'; FASSBAR.push(hut);
     for (let k = 0; k < 6; k++) {
       const w = k / 6 * Math.PI * 2;
-      deko(new THREE.SphereGeometry(0.17, 8, 6), MAT.punkt, x + Math.cos(w) * 0.95, 1.65, zz + Math.sin(w) * 0.95, false);
+      deko(new THREE.SphereGeometry(0.17, 8, 6), MAT.punkt, x + Math.cos(w) * 0.95, 1.88, zz + Math.sin(w) * 0.95, false);
     }
   }
 
@@ -728,7 +728,7 @@ function rundeStarten() {
     const gemischt = liste.sort(() => Math.random() - 0.5);
     for (let i = 0; i < anzahl && i < gemischt.length; i++) lavaSetzen(gemischt[i], true);
   }
-  ereignis({ k: 'los' });
+  ereignis({ k: 'los', lava: liste.filter(e => e.lava).map(e => e.id) });
 }
 function rundeEnde(text) {
   spiel.phase = 'ende'; spiel.zeit = 6; spiel.siegText = text;
@@ -791,10 +791,11 @@ function ereignis(ev) {
   if (netz.aktiv && netz.host) senden_alle({ t: 'ev', ev });
 }
 function ereignisZeigen(ev) {
-  const name = id => (affen.get(id) || { name: '?' }).name;
+  const name = id => escapen((affen.get(id) || { name: '?' }).name);
   const ichId = ich && ich.id;
   if (ev.k === 'zahl') { meldung(String(ev.n), '#fff', 0.9); SFX.piep(); }
   else if (ev.k === 'los') {
+    if (Array.isArray(ev.lava)) for (const e of affen.values()) lavaSetzen(e, ev.lava.includes(e.id));
     SFX.los();
     if (spiel.modus === 'lava') meldung(ich && ich.lava ? '🔥 DU BIST LAVA!<br><small>Fang alle!</small>' : 'LOS! Weg von der Lava! 🔥', '#ffd166', 2.2);
     else meldung(ich && ich.lava ? '🖐️ DU BIST DRAN!' : 'LOS! 🐒', '#ffd166', 2);
@@ -811,7 +812,7 @@ function ereignisZeigen(ev) {
     else SFX.gefangen();
   }
   else if (ev.k === 'ende') {
-    meldung(ev.text, '#ffd166', 5); SFX.sieg();
+    meldung(escapen(ev.text), '#ffd166', 5); SFX.sieg();
     if (spiel.modus === 'lava' && ich && !ich.lava) statistik(s => s.ueberlebt++);
   }
 }
