@@ -1,0 +1,51 @@
+# Credits
+
+- `assets/sounds/reissen_v1.ogg` – KI-Soundeffekt, Stable Audio 3 Small-SFX (Stability AI Community License), Prompt: "fabric plush toy seam tearing apart, cotton stuffing ripping, short cartoon rip", Seed 492494489, 1 s, 2026-12-18
+- `assets/sounds/reissen_v2.ogg` – KI-Soundeffekt, Stable Audio 3 Small-SFX (Stability AI Community License), Prompt: "fabric plush toy seam tearing apart, cotton stuffing ripping, short cartoon rip", Seed 1177226771, 1 s, 2026-12-18
+- `assets/sounds/reissen_v3.ogg` – KI-Soundeffekt, Stable Audio 3 Small-SFX (Stability AI Community License), Prompt: "fabric plush toy seam tearing apart, cotton stuffing ripping, short cartoon rip", Seed 2103583814, 1 s, 2026-12-18
+- `assets/sounds/reissen_v4.ogg` – KI-Soundeffekt, Stable Audio 3 Small-SFX (Stability AI Community License), Prompt: "fabric plush toy seam tearing apart, cotton stuffing ripping, short cartoon rip", Seed 1158280010, 1 s, 2026-12-18
+- `assets/sounds/packen_v1.ogg` – KI-Soundeffekt, Stable Audio 3 Small-SFX (Stability AI Community License), Prompt: "big gorilla grabbing, heavy hand slap grab on fur, low grunt", Seed 1476859112, 1 s, 2026-12-18
+- `assets/sounds/packen_v2.ogg` – KI-Soundeffekt, Stable Audio 3 Small-SFX (Stability AI Community License), Prompt: "big gorilla grabbing, heavy hand slap grab on fur, low grunt", Seed 1050000076, 1 s, 2026-12-18
+- `assets/sounds/packen_v3.ogg` – KI-Soundeffekt, Stable Audio 3 Small-SFX (Stability AI Community License), Prompt: "big gorilla grabbing, heavy hand slap grab on fur, low grunt", Seed 457302954, 1 s, 2026-12-18
+- `assets/sounds/packen_v4.ogg` – KI-Soundeffekt, Stable Audio 3 Small-SFX (Stability AI Community License), Prompt: "big gorilla grabbing, heavy hand slap grab on fur, low grunt", Seed 264040839, 1 s, 2026-12-18
+- `assets/sounds/hieb_v1.ogg` – KI-Soundeffekt, Stable Audio 3 Small-SFX (Stability AI Community License), Prompt: "pickaxe swing whoosh and thud hit, short", Seed 367617367, 1 s, 2026-12-18
+- `assets/sounds/hieb_v2.ogg` – KI-Soundeffekt, Stable Audio 3 Small-SFX (Stability AI Community License), Prompt: "pickaxe swing whoosh and thud hit, short", Seed 611347869, 1 s, 2026-12-18
+- `assets/sounds/hieb_v3.ogg` – KI-Soundeffekt, Stable Audio 3 Small-SFX (Stability AI Community License), Prompt: "pickaxe swing whoosh and thud hit, short", Seed 926948732, 1 s, 2026-12-18
+- `assets/sounds/hieb_v4.ogg` – KI-Soundeffekt, Stable Audio 3 Small-SFX (Stability AI Community License), Prompt: "pickaxe swing whoosh and thud hit, short", Seed 936449103, 1 s, 2026-12-18
+- `assets/sounds/stoss_v1.ogg` – KI-Soundeffekt, Stable Audio 3 Small-SFX (Stability AI Community License), Prompt: "fast spear thrust whoosh, sharp air swish", Seed 1844786173, 1 s, 2026-12-18
+- `assets/sounds/stoss_v2.ogg` – KI-Soundeffekt, Stable Audio 3 Small-SFX (Stability AI Community License), Prompt: "fast spear thrust whoosh, sharp air swish", Seed 1662547008, 1 s, 2026-12-18
+- `assets/sounds/stoss_v3.ogg` – KI-Soundeffekt, Stable Audio 3 Small-SFX (Stability AI Community License), Prompt: "fast spear thrust whoosh, sharp air swish", Seed 2126193737, 1 s, 2026-12-18
+- `assets/sounds/stoss_v4.ogg` – KI-Soundeffekt, Stable Audio 3 Small-SFX (Stability AI Community License), Prompt: "fast spear thrust whoosh, sharp air swish", Seed 694873835, 1 s, 2026-12-18
+- `assets/sounds/bohren_v1.ogg` – KI-Soundeffekt, Stable Audio 3 Small-SFX (Stability AI Community License), Prompt: "electric power drill spinning up and drilling, whirring motor", Seed 1665665829, 1 s, 2026-12-18
+- `assets/sounds/bohren_v2.ogg` – KI-Soundeffekt, Stable Audio 3 Small-SFX (Stability AI Community License), Prompt: "electric power drill spinning up and drilling, whirring motor", Seed 2004635220, 1 s, 2026-12-18
+- `assets/sounds/bohren_v3.ogg` – KI-Soundeffekt, Stable Audio 3 Small-SFX (Stability AI Community License), Prompt: "electric power drill spinning up and drilling, whirring motor", Seed 1414865720, 1 s, 2026-12-18
+- `assets/sounds/bohren_v4.ogg` – KI-Soundeffekt, Stable Audio 3 Small-SFX (Stability AI Community License), Prompt: "electric power drill spinning up and drilling, whirring motor", Seed 1005432129, 1 s, 2026-12-18
+- `assets/sounds/saege_v1.ogg` – KI-Soundeffekt, Stable Audio 3 Small-SFX (Stability AI Community License), Prompt: "chainsaw engine revving loud, two-stroke motor", Seed 822568096, 2 s, 2026-12-18
+- `assets/sounds/saege_v2.ogg` – KI-Soundeffekt, Stable Audio 3 Small-SFX (Stability AI Community License), Prompt: "chainsaw engine revving loud, two-stroke motor", Seed 1490358035, 2 s, 2026-12-18
+- `assets/sounds/saege_v3.ogg` – KI-Soundeffekt, Stable Audio 3 Small-SFX (Stability AI Community License), Prompt: "chainsaw engine revving loud, two-stroke motor", Seed 166785771, 2 s, 2026-12-18
+- `assets/sounds/saege_v4.ogg` – KI-Soundeffekt, Stable Audio 3 Small-SFX (Stability AI Community License), Prompt: "chainsaw engine revving loud, two-stroke motor", Seed 1819700470, 2 s, 2026-12-18
+- `assets/sounds/knurren_v1.ogg` – KI-Soundeffekt, Stable Audio 3 Small-SFX (Stability AI Community License), Prompt: "deep scary gorilla monster growl, low rumbling snarl", Seed 439285997, 1 s, 2026-12-18
+- `assets/sounds/knurren_v2.ogg` – KI-Soundeffekt, Stable Audio 3 Small-SFX (Stability AI Community License), Prompt: "deep scary gorilla monster growl, low rumbling snarl", Seed 1892628948, 1 s, 2026-12-18
+- `assets/sounds/knurren_v3.ogg` – KI-Soundeffekt, Stable Audio 3 Small-SFX (Stability AI Community License), Prompt: "deep scary gorilla monster growl, low rumbling snarl", Seed 620468673, 1 s, 2026-12-18
+- `assets/sounds/knurren_v4.ogg` – KI-Soundeffekt, Stable Audio 3 Small-SFX (Stability AI Community License), Prompt: "deep scary gorilla monster growl, low rumbling snarl", Seed 1281304387, 1 s, 2026-12-18
+- `assets/sounds/boing_v1.ogg` – KI-Soundeffekt, Stable Audio 3 Small-SFX (Stability AI Community License), Prompt: "cartoon rubber bounce boing spring, bouncy", Seed 511350649, 1 s, 2026-12-18
+- `assets/sounds/boing_v2.ogg` – KI-Soundeffekt, Stable Audio 3 Small-SFX (Stability AI Community License), Prompt: "cartoon rubber bounce boing spring, bouncy", Seed 1985387670, 1 s, 2026-12-18
+- `assets/sounds/boing_v3.ogg` – KI-Soundeffekt, Stable Audio 3 Small-SFX (Stability AI Community License), Prompt: "cartoon rubber bounce boing spring, bouncy", Seed 779990445, 1 s, 2026-12-18
+- `assets/sounds/boing_v4.ogg` – KI-Soundeffekt, Stable Audio 3 Small-SFX (Stability AI Community License), Prompt: "cartoon rubber bounce boing spring, bouncy", Seed 291957265, 1 s, 2026-12-18
+- `assets/sounds/platsch_v1.ogg` – KI-Soundeffekt, Stable Audio 3 Small-SFX (Stability AI Community License), Prompt: "body splashing into water, single splash", Seed 355133036, 1 s, 2026-12-18
+- `assets/sounds/platsch_v2.ogg` – KI-Soundeffekt, Stable Audio 3 Small-SFX (Stability AI Community License), Prompt: "body splashing into water, single splash", Seed 377652291, 1 s, 2026-12-18
+- `assets/sounds/platsch_v3.ogg` – KI-Soundeffekt, Stable Audio 3 Small-SFX (Stability AI Community License), Prompt: "body splashing into water, single splash", Seed 1829824947, 1 s, 2026-12-18
+- `assets/sounds/platsch_v4.ogg` – KI-Soundeffekt, Stable Audio 3 Small-SFX (Stability AI Community License), Prompt: "body splashing into water, single splash", Seed 546729578, 1 s, 2026-12-18
+- `assets/sounds/affenschrei_v1.ogg` – KI-Soundeffekt, Stable Audio 3 Small-SFX (Stability AI Community License), Prompt: "monkey screaming short scared ooh ooh aah aah, cartoon", Seed 83918555, 1 s, 2026-12-18
+- `assets/sounds/affenschrei_v2.ogg` – KI-Soundeffekt, Stable Audio 3 Small-SFX (Stability AI Community License), Prompt: "monkey screaming short scared ooh ooh aah aah, cartoon", Seed 780217150, 1 s, 2026-12-18
+- `assets/sounds/affenschrei_v3.ogg` – KI-Soundeffekt, Stable Audio 3 Small-SFX (Stability AI Community License), Prompt: "monkey screaming short scared ooh ooh aah aah, cartoon", Seed 1871272474, 1 s, 2026-12-18
+- `assets/sounds/affenschrei_v4.ogg` – KI-Soundeffekt, Stable Audio 3 Small-SFX (Stability AI Community License), Prompt: "monkey screaming short scared ooh ooh aah aah, cartoon", Seed 1311913886, 1 s, 2026-12-18
+- `assets/sounds/plopp_v1.ogg` – KI-Soundeffekt, Stable Audio 3 Small-SFX (Stability AI Community License), Prompt: "soft pop of a cork, small cute plop", Seed 576289118, 1 s, 2026-12-18
+- `assets/sounds/plopp_v2.ogg` – KI-Soundeffekt, Stable Audio 3 Small-SFX (Stability AI Community License), Prompt: "soft pop of a cork, small cute plop", Seed 1492580306, 1 s, 2026-12-18
+- `assets/sounds/plopp_v3.ogg` – KI-Soundeffekt, Stable Audio 3 Small-SFX (Stability AI Community License), Prompt: "soft pop of a cork, small cute plop", Seed 477637579, 1 s, 2026-12-18
+- `assets/sounds/plopp_v4.ogg` – KI-Soundeffekt, Stable Audio 3 Small-SFX (Stability AI Community License), Prompt: "soft pop of a cork, small cute plop", Seed 1063271027, 1 s, 2026-12-18
+- `assets/sounds/greifen_holz_v1.ogg` – KI-Soundeffekt, Stable Audio 3 Small-SFX (Stability AI Community License), Prompt: "hand slapping on wooden tree bark, grabbing a branch, short", Seed 1611866889, 1 s, 2026-12-18
+- `assets/sounds/greifen_holz_v2.ogg` – KI-Soundeffekt, Stable Audio 3 Small-SFX (Stability AI Community License), Prompt: "hand slapping on wooden tree bark, grabbing a branch, short", Seed 501888654, 1 s, 2026-12-18
+- `assets/sounds/greifen_holz_v3.ogg` – KI-Soundeffekt, Stable Audio 3 Small-SFX (Stability AI Community License), Prompt: "hand slapping on wooden tree bark, grabbing a branch, short", Seed 1436610615, 1 s, 2026-12-18
+- `assets/sounds/greifen_holz_v4.ogg` – KI-Soundeffekt, Stable Audio 3 Small-SFX (Stability AI Community License), Prompt: "hand slapping on wooden tree bark, grabbing a branch, short", Seed 1951694965, 1 s, 2026-12-18
+- `assets/sounds/platsch.ogg` – KI-Soundeffekt, Stable Audio 3 Small-SFX (Stability AI Community License), Prompt: "monkey falling into a pond, water splash, short", Seed 818484012, 1 s, 2026-12-18
