@@ -404,6 +404,38 @@ function schieben(p, v, dx, dy, dz) {
 //  🔊 Geräusche (selbst gebaut mit Web Audio)
 // ---------------------------------------------------------------------
 let ac = null, hauptLaut = null;
+// 🎵 Musik (von der Musik-KI): Menü-Lied, ein Lied pro Karte, nachts bei der Parasit-Jagd das Monster-Lied
+const MUSIK = { an: localStorage.getItem('affenfangen-musik') !== 'aus', lied: null, el: null, alt: [], darf: false };
+function musikWunsch() {
+  if (!spiel.laeuft) return 'menu';
+  return spiel.modus === 'parasit' ? 'monsterjagd' : karte.id;
+}
+function musikUpdate(dt) {
+  const ziel = MUSIK.an && MUSIK.darf ? musikWunsch() : null;
+  if (ziel !== MUSIK.lied) {
+    if (MUSIK.el) MUSIK.alt.push(MUSIK.el);   // altes Lied leise ausblenden
+    MUSIK.el = null; MUSIK.lied = ziel;
+    if (ziel) {
+      const a = new Audio(`assets/musik/${ziel}.ogg`);
+      a.loop = true; a.volume = 0; a.play().catch(() => { /* Browser erlaubt es noch nicht */ });
+      MUSIK.el = a;
+    }
+  }
+  const laut = 0.35;
+  if (MUSIK.el && MUSIK.el.volume < laut) MUSIK.el.volume = Math.min(laut, MUSIK.el.volume + dt * 0.4);
+  for (let i = MUSIK.alt.length - 1; i >= 0; i--) {
+    const a = MUSIK.alt[i]; a.volume = Math.max(0, a.volume - dt * 0.6);
+    if (a.volume <= 0) { a.pause(); MUSIK.alt.splice(i, 1); }
+  }
+}
+function musikKnopf() { $('musikAn').textContent = MUSIK.an ? '🎵 Musik: an' : '🔇 Musik: aus'; }
+function musikUmschalten() {
+  MUSIK.an = !MUSIK.an;
+  try { localStorage.setItem('affenfangen-musik', MUSIK.an ? 'an' : 'aus'); } catch (e) { /* egal */ }
+  musikKnopf();
+}
+// Browser spielen erst Musik, wenn man einmal geklickt oder eine Taste gedrückt hat
+for (const ev of ['pointerdown', 'keydown', 'touchstart']) addEventListener(ev, () => { MUSIK.darf = true; }, { capture: true });
 function audio() {
   if (!ac) { try { ac = new AudioContext(); hauptLaut = ac.createGain(); hauptLaut.gain.value = 0.5; hauptLaut.connect(ac.destination); } catch (e) { return null; } }
   if (ac.state === 'suspended') ac.resume();
@@ -2072,6 +2104,7 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyE') hand[1].gedrueckt = true;
   if ((e.code === 'KeyQ' || e.code === 'KeyE') && !e.repeat && ich && ich.gepacktVon) packWunsch('zappeln');
   if (e.code === 'KeyR' && !e.repeat) waffeAusloesen();
+  if (e.code === 'KeyM' && !e.repeat) { musikUmschalten(); meldung(MUSIK.an ? '🎵 Musik an' : '🔇 Musik aus', '#fff', 1); }
   if (e.code === 'Space') e.preventDefault();
 });
 addEventListener('keyup', e => {
@@ -2142,6 +2175,7 @@ function ladenAuf() {
 }
 function ladenKnopf() { $('ladenAuf').textContent = `🛍️ Affen-Laden (${laden.bananen} 🍌)`; }
 $('ladenAuf').onclick = ladenAuf;
+$('musikAn').onclick = musikUmschalten; musikKnopf();
 // 🗺️ Karte im Menü aussuchen (man sieht sie gleich im Hintergrund)
 try { $('karte').value = karteOk(localStorage.getItem('affenfangen-karte')); } catch (e) { /* egal */ }
 $('karte').onchange = () => { karteLaden($('karte').value); try { localStorage.setItem('affenfangen-karte', karte.id); } catch (e) { /* egal */ } };
@@ -2548,6 +2582,7 @@ function schleife(jetzt) {
     if (vorschau) { vorschau.rotation.y = ladenOffen ? Math.sin(jetzt / 1400) * 1.1 : jetzt / 1500; vorschau.userData.wackel(jetzt / 1000); }
   }
   if (karte.update) karte.update(dt, jetzt / 1000, nachtAn);
+  musikUpdate(Math.min(dt, 0.1));
   renderer.render(szene, kamera);
   if (vorschau && vorschau.visible && !spiel.laeuft) {
     // Vorschau obendrauf zeichnen
@@ -2560,4 +2595,4 @@ anzeigenImSpiel(false);
 requestAnimationFrame(schleife);
 
 // Für Tests von außen
-window.AFFEN = { spiel, affen, hand, lavaSetzen, get ich() { return ich; }, offlineStarten, KOLL, setzeBlick(g, n) { gier = g; nick = n; }, THREE, baueMonster, baueAffe, zerrupfen, szene, kamera, get ichZupf() { return ichZupf; }, get ichPack() { return ichPack; }, teilImGriff };
+window.AFFEN = { MUSIK, spiel, affen, hand, lavaSetzen, get ich() { return ich; }, offlineStarten, KOLL, setzeBlick(g, n) { gier = g; nick = n; }, THREE, baueMonster, baueAffe, zerrupfen, szene, kamera, get ichZupf() { return ichZupf; }, get ichPack() { return ichPack; }, teilImGriff };
