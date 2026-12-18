@@ -442,22 +442,24 @@ function baueAffe(farbe) {
   const schwarz = new THREE.MeshStandardMaterial({ color: 0x111111, roughness: 0.3 });
   const weiss = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.3 });
   const teil = (geo, mat, x, y, z, sx = 1, sy = 1, sz = 1) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.scale.set(sx, sy, sz); m.castShadow = true; g.add(m); return m; };
-  teil(new THREE.SphereGeometry(0.42, 18, 14), fell, 0, -0.05, 0, 1, 1.05, 0.95);
-  teil(new THREE.SphereGeometry(0.3, 14, 10), hautM, 0, -0.08, 0.2, 1, 1.05, 0.6);
-  teil(new THREE.SphereGeometry(0.31, 18, 14), fell, 0, 0.52, 0);
-  teil(new THREE.SphereGeometry(0.23, 14, 10), hautM, 0, 0.47, 0.17, 1, 0.85, 0.7);
+  // t = welches Körperteil (fürs Auseinanderfallen wie ein Kuscheltier)
+  const t = (m, name) => { m.userData.t = name; return m; };
+  t(teil(new THREE.SphereGeometry(0.42, 18, 14), fell, 0, -0.05, 0, 1, 1.05, 0.95), 'rumpf');
+  t(teil(new THREE.SphereGeometry(0.3, 14, 10), hautM, 0, -0.08, 0.2, 1, 1.05, 0.6), 'rumpf');
+  t(teil(new THREE.SphereGeometry(0.31, 18, 14), fell, 0, 0.52, 0), 'kopf');
+  t(teil(new THREE.SphereGeometry(0.23, 14, 10), hautM, 0, 0.47, 0.17, 1, 0.85, 0.7), 'kopf');
   for (const s of [-1, 1]) {
-    teil(new THREE.SphereGeometry(0.075, 10, 8), weiss, s * 0.1, 0.6, 0.25);
-    teil(new THREE.SphereGeometry(0.042, 8, 6), schwarz, s * 0.1, 0.6, 0.31);
-    teil(new THREE.SphereGeometry(0.11, 10, 8), hautM, s * 0.31, 0.55, 0, 0.5, 1, 1);
-    teil(new THREE.SphereGeometry(0.14, 10, 8), fell, s * 0.17, -0.42, 0.08, 1, 0.8, 1.2);   // Füße
+    t(teil(new THREE.SphereGeometry(0.075, 10, 8), weiss, s * 0.1, 0.6, 0.25), 'kopf');
+    t(teil(new THREE.SphereGeometry(0.042, 8, 6), schwarz, s * 0.1, 0.6, 0.31), 'kopf');
+    t(teil(new THREE.SphereGeometry(0.11, 10, 8), hautM, s * 0.31, 0.55, 0, 0.5, 1, 1), 'kopf');
+    t(teil(new THREE.SphereGeometry(0.14, 10, 8), fell, s * 0.17, -0.42, 0.08, 1, 0.8, 1.2), s < 0 ? 'fussL' : 'fussR');   // Füße
   }
-  teil(new THREE.SphereGeometry(0.03, 6, 5), schwarz, -0.04, 0.48, 0.33);
-  teil(new THREE.SphereGeometry(0.03, 6, 5), schwarz, 0.04, 0.48, 0.33);
-  const mund = teil(new THREE.TorusGeometry(0.06, 0.015, 6, 12, Math.PI), schwarz, 0, 0.4, 0.3); mund.rotation.z = Math.PI;
+  t(teil(new THREE.SphereGeometry(0.03, 6, 5), schwarz, -0.04, 0.48, 0.33), 'kopf');
+  t(teil(new THREE.SphereGeometry(0.03, 6, 5), schwarz, 0.04, 0.48, 0.33), 'kopf');
+  const mund = t(teil(new THREE.TorusGeometry(0.06, 0.015, 6, 12, Math.PI), schwarz, 0, 0.4, 0.3), 'kopf'); mund.rotation.z = Math.PI;
   // Ringelschwanz
   const kurve = new THREE.CatmullRomCurve3([new THREE.Vector3(0, -0.25, -0.35), new THREE.Vector3(0, -0.2, -0.65), new THREE.Vector3(0, 0.15, -0.8), new THREE.Vector3(0, 0.3, -0.6), new THREE.Vector3(0, 0.15, -0.5)]);
-  teil(new THREE.TubeGeometry(kurve, 20, 0.05, 6), fell, 0, 0, 0);
+  t(teil(new THREE.TubeGeometry(kurve, 20, 0.05, 6), fell, 0, 0, 0), 'schwanz');
   // Arme + Hände
   const armGeo = new THREE.CylinderGeometry(0.075, 0.09, 1, 8); armGeo.translate(0, 0.5, 0);
   const arme = [], haende = [];
@@ -465,7 +467,7 @@ function baueAffe(farbe) {
     const a = new THREE.Mesh(armGeo, fell); a.castShadow = true; a.position.copy(SCHULTER[i]); g.add(a); arme.push(a);
     const h = new THREE.Mesh(new THREE.SphereGeometry(0.12, 10, 8), hautM); h.castShadow = true; g.add(h); haende.push(h);
   }
-  g.userData = { fell, grundFarbe: new THREE.Color(farbe), arme, haende };
+  g.userData = { fell, grundFarbe: new THREE.Color(farbe), arme, haende, hautM };
   return g;
 }
 // 🦠 Der Parasit-Affe: keine Beine, lange Krallenarme, Ranken auf dem Rücken
