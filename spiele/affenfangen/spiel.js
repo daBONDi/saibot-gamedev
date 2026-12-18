@@ -993,9 +993,25 @@ function handRichtung(seite, ziel) {
 }
 const tmpA = new THREE.Vector3(), tmpB = new THREE.Vector3(), tmpC = new THREE.Vector3();
 
+// 🏃 Wall-Run: schnell an einer Wand entlang springen → man läuft an der Wand!
+const WR = { MAX: 1.7, MIN_TEMPO: 3.4, an: null, cool: 0, roll: 0, tipp: false, klapsT: 0 };
+let wrRollZiel = 0;
+function wallRunStart(e, nx, nz) {
+  const tx = e.vel.x - nx * (e.vel.x * nx + e.vel.z * nz), tz = e.vel.z - nz * (e.vel.x * nx + e.vel.z * nz);
+  const tl = Math.hypot(tx, tz);
+  if (tl < WR.MIN_TEMPO) return false;
+  WR.an = { nx, nz, tx: tx / tl, tz: tz / tl, t: 0, weg: 0, tempo: Math.max(tl, 6) };
+  e.vel.y = Math.max(e.vel.y, 2.2);
+  SFX.tap('holz', 2);
+  if (!WR.tipp) { WR.tipp = true; meldung('🏃 WALL-RUN!<br><small>Leertaste = Wandsprung · W = schneller</small>', '#8fe0ff', 2); }
+  return true;
+}
+function wallRunEnde(cool = 0.35) { WR.an = null; WR.cool = cool; }
 function ichBewegen(dt) {
   const e = ich;
-  kamera.rotation.set(nick, gier, 0, 'YXZ');
+  // Kamera kippt beim Wall-Run leicht von der Wand weg
+  WR.roll += (wrRollZiel - WR.roll) * (1 - Math.exp(-dt * 8));
+  kamera.rotation.set(nick, gier, WR.roll, 'YXZ');
   kamera.position.set(e.pos.x, e.pos.y + AUGE, e.pos.z);
   kamera.updateMatrixWorld();
   e.ry = gier;
@@ -1060,7 +1076,29 @@ function ichBewegen(dt) {
       const max = turbo ? MAX_FLUG * 1.5 : monster ? MAX_FLUG * 1.2 : langsam ? 7.5 : MAX_FLUG;
       if (e.vel.length() > max) e.vel.setLength(max);
     }
-    e.vel.y -= SCHWERKRAFT * dt;
+    WR.cool -= dt;
+    const wr = WR.an;
+    if (wr && (e.boden || festgehalten(e))) wallRunEnde();
+    if (WR.an) {
+      // 🏃 An der Wand entlang: wenig Schwerkraft, Tempo halten, an die Wand drücken
+      wr.t += dt;
+      if (tasten.has('KeyW')) wr.tempo = Math.min(9, wr.tempo + dt * 4); else wr.tempo = Math.max(4.5, wr.tempo - dt * 1.2);
+      e.vel.x = wr.tx * wr.tempo - wr.nx * 1.5;
+      e.vel.z = wr.tz * wr.tempo - wr.nz * 1.5;
+      e.vel.y -= SCHWERKRAFT * (wr.t < 0.5 ? 0.12 : 0.12 + (wr.t - 0.5) * 0.6) * dt;   // am Anfang fast schwebend, dann langsam runter
+      wrRollZiel = 0.13 * Math.sign(wr.nx * Math.cos(gier) - wr.nz * Math.sin(gier) || 1);   // von der Wand weg kippen
+      WR.klapsT -= dt;
+      if (WR.klapsT <= 0) { WR.klapsT = 0.2; SFX.tap('holz', 1.2); laermMachen(e, 0.08); }
+      if (tasten.has('Space')) {
+        // 🦘 Wandsprung: weg von der Wand und hoch – zur nächsten Wand!
+        tasten.delete('Space');
+        e.vel.set(wr.nx * 6.5 + wr.tx * wr.tempo * 0.8, 6.8, wr.nz * 6.5 + wr.tz * wr.tempo * 0.8);
+        wallRunEnde(0.25); SFX.sprung();
+      } else if (wr.t > WR.MAX) wallRunEnde(0.6);
+    } else {
+      wrRollZiel = 0;
+      e.vel.y -= SCHWERKRAFT * dt;
+    }
     // Krabbeln mit WASD (nur langsam)
     const vor = (tasten.has('KeyW') ? 1 : 0) - (tasten.has('KeyS') ? 1 : 0);
     const seit = (tasten.has('KeyD') ? 1 : 0) - (tasten.has('KeyA') ? 1 : 0);
@@ -1076,9 +1114,17 @@ function ichBewegen(dt) {
       }
       if (tasten.has('Space')) { e.vel.y = 4.2; tasten.delete('Space'); }
     }
-    const vy = e.vel.y;
+    const vy = e.vel.y, vx0 = e.vel.x, vz0 = e.vel.z;
     k = schieben(e.pos, e.vel, e.vel.x * dt, e.vel.y * dt, e.vel.z * dt);
     if (k.boden && vy < -7) { SFX.tap('gras', -vy / 4); laermMachen(e, -vy / 18); }
+    // Wall-Run anfangen: in der Luft, schnell, schräg an eine Wand
+    if (WR.an) {
+      if (k.wand) { WR.an.weg = 0; WR.an.nx = k.wnx; WR.an.nz = k.wnz; }
+      else if ((WR.an.weg += dt) > 0.15) wallRunEnde();   // Wand zu Ende
+    } else if (k.wand && !k.boden && !e.boden && WR.cool <= 0 && !festgehalten(e) && vy > -7 && !k.decke) {
+      const rein = -(vx0 * k.wnx + vz0 * k.wnz), entlang = Math.hypot(vx0, vz0);
+      if (entlang > WR.MIN_TEMPO + 0.6 && rein < entlang * 0.85) { e.vel.x = vx0; e.vel.z = vz0; wallRunStart(e, k.wnx, k.wnz); }
+    }
     if (k.huepf) { e.vel.y = 13.5; SFX.boing(); }
   }
   if (k.wasser && !e.imWasser) SFX.platsch();
@@ -1086,6 +1132,8 @@ function ichBewegen(dt) {
   if (k.wasser) { const r = Math.exp(-dt * 2.5); e.vel.x *= r; e.vel.z *= r; }
   e.boden = k.boden;
   e.warFest = festAnzahl > 0;
+  if (festAnzahl > 0 && WR.an) wallRunEnde(0.2);   // an der Wand festgehalten → normal klettern
+  if (festAnzahl > 0) wrRollZiel = 0;
 
   // Rausgefallen? Zurück in die Mitte
   if (e.pos.y < -5 || Math.abs(e.pos.x) > karte.rand + 6 || Math.abs(e.pos.z) > karte.rand + 6) { zufallsSpawn(e.pos); e.vel.set(0, 0, 0); }
@@ -1121,6 +1169,10 @@ function ichBewegen(dt) {
       } else if (!ichZupf.gesendet && ichZupf.zug.length() > 0.62) { ichZupf.gesendet = true; packWunsch('reissen', { teil: ichZupf.teil }); }
     }
     else if (h.fest) wo = tmpA.copy(h.anker);
+    else if (WR.an && !h.gedrueckt) {
+      const wr = WR.an, ph = (WR.an.t * 5 + i * 0.5) % 1;
+      wo = tmpA.set(e.pos.x - wr.nx * 0.42 + wr.tx * (0.6 - ph * 1.1), e.pos.y + AUGE - 0.35 + Math.sin(ph * Math.PI) * 0.25, e.pos.z - wr.nz * 0.42 + wr.tz * (0.6 - ph * 1.1));
+    }
     else if (h.gedrueckt && !festgehalten(e)) wo = tmpA.copy(kamera.position).addScaledVector(handRichtung(h.seite, tmpB), reich * 0.85);
     else wo = kamera.localToWorld(tmpA.set(h.seite * 0.3, -0.33 + Math.sin(jetzt * 2 + i) * 0.01, -0.45));
     e.haende[i].copy(wo);
@@ -2722,4 +2774,4 @@ anzeigenImSpiel(false);
 requestAnimationFrame(schleife);
 
 // Für Tests von außen
-window.AFFEN = { MUSIK, spiel, affen, hand, lavaSetzen, get ich() { return ich; }, offlineStarten, KOLL, setzeBlick(g, n) { gier = g; nick = n; }, THREE, baueMonster, baueAffe, zerrupfen, szene, kamera, get ichZupf() { return ichZupf; }, get ichPack() { return ichPack; }, teilImGriff };
+window.AFFEN = { WR, tasten, MUSIK, spiel, affen, hand, lavaSetzen, get ich() { return ich; }, offlineStarten, KOLL, setzeBlick(g, n) { gier = g; nick = n; }, THREE, baueMonster, baueAffe, zerrupfen, szene, kamera, get ichZupf() { return ichZupf; }, get ichPack() { return ichPack; }, teilImGriff };
