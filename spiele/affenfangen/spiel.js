@@ -4,7 +4,7 @@
 //  dadurch schiebt man den Körper – loslassen = fliegen!
 // =====================================================================
 import * as THREE from 'three';
-import { weitereKarten } from './karten.js?v=6';
+import { weitereKarten } from './karten.js?v=7';
 import { kosmetikAnbauen, koOk, zufallsKo, laden, bananenDazu, ladenZeigen, KOSMETIK } from './kosmetik.js?v=4';
 
 const VERSION = 12;
@@ -29,6 +29,7 @@ const FARBEN = ['#8a5a32', '#d98a3d', '#f2d16b', '#8d8d8d', '#3b3b3b', '#e86f9a'
 const BOT_NAMEN = ['Kokos', 'Mango', 'Flitzi', 'Wuschel', 'Bambus', 'Kiwi', 'Zappel', 'Pfirsich', 'Brummi', 'Lulu'];
 const MODUS_NAME = { lava: '👹 Monster-Seuche', parasit: '🦠 Parasit-Jagd', fangen: '🖐️ Klassisch Fangen', frei: '🌴 Freies Klettern' };
 const RUNDEN_ZEIT = { lava: 150, parasit: 150, fangen: 120, frei: 0 };
+const ENDLOS = 99999;   // ♾️ Runde ohne Zeitlimit
 const SONAR_ZEIT = 45;
 // 👹 Die Monster – jedes hat seine eigene, feste Waffe (Taste R), keine Spezialkräfte
 const MONSTER = {
@@ -1522,10 +1523,12 @@ function rundeVorbereiten() {
   if (netz.aktiv) senden_alle({ t: 'spawn' });
 }
 function rundeStarten() {
-  spiel.phase = 'laeuft'; spiel.zeit = RUNDEN_ZEIT[spiel.modus]; spiel.sonarT = SONAR_ZEIT;
+  // ⏱️ Rundenzeit + 👹 Monster am Anfang (aus dem Menü / der Lobby)
+  const zw = $('zeit').value, hw = $('hunter').value;
+  spiel.phase = 'laeuft'; spiel.zeit = zw === 'auto' ? RUNDEN_ZEIT[spiel.modus] : +zw > 0 ? +zw : ENDLOS; spiel.sonarT = SONAR_ZEIT;
   const liste = [...affen.values()];
   if (spiel.modus !== 'frei') {
-    const anzahl = spiel.modus !== 'fangen' && liste.length > 7 ? 2 : 1;
+    const anzahl = hw === 'auto' ? (spiel.modus !== 'fangen' && liste.length > 7 ? 2 : 1) : Math.max(1, Math.min(+hw, liste.length - 1));
     const gemischt = liste.sort(() => Math.random() - 0.5);
     for (let i = 0; i < anzahl && i < gemischt.length; i++) lavaSetzen(gemischt[i], true);
   }
@@ -2266,6 +2269,7 @@ function hudUpdate(dt) {
   if (spiel.modus !== 'frei') {
     if (spiel.phase === 'warten') zeit = 'Gleich geht\'s los …';
     else if (spiel.phase === 'ende') zeit = 'Neue Runde gleich';
+    else if (spiel.zeit > 9000) zeit = '♾️';
     else { const s = Math.max(0, Math.ceil(spiel.zeit)); zeit = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; }
   }
   $('hudZeit').textContent = zeit;
@@ -2402,6 +2406,10 @@ $('ladenAuf').onclick = ladenAuf;
 $('musikAn').onclick = musikUmschalten; musikKnopf();
 // 🗺️ Karte im Menü aussuchen (man sieht sie gleich im Hintergrund)
 try { $('karte').value = karteOk(localStorage.getItem('affenfangen-karte')); } catch (e) { /* egal */ }
+for (const id of ['zeit', 'hunter']) {   // Einstellungen merken
+  try { const v = localStorage.getItem('affenfangen-' + id); if (v && [...$(id).options].some(o => o.value === v)) $(id).value = v; } catch (e) { /* egal */ }
+  $(id).addEventListener('change', () => { try { localStorage.setItem('affenfangen-' + id, $(id).value); } catch (e) { /* egal */ } });
+}
 $('karte').onchange = () => { karteLaden($('karte').value); try { localStorage.setItem('affenfangen-karte', karte.id); } catch (e) { /* egal */ } };
 karteLaden($('karte').value);
 ladenKnopf();
@@ -2451,7 +2459,7 @@ function offlineStarten(lobby = false) {
 const lobbyBetreten = () => { if (netz.aktiv && netz.host) hostStarten(true); else if (!netz.aktiv) offlineStarten(true); };
 function lobbyZeilen() {
   const opt = id => $(id).options[$(id).selectedIndex].textContent;
-  return ['Nächste Runde', `Karte: ${opt('karte').split(' (')[0]}`, `Spiel: ${opt('modus').split(' (')[0]}`, `Bots: ${$('bots').value} · ${opt('stufe')}`, '🔴 Roten Knopf drücken!'];
+  return ['Nächste Runde', `Karte: ${opt('karte').split(' (')[0]}`, `Spiel: ${opt('modus').split(' (')[0]}`, `Bots: ${$('bots').value} · ${opt('stufe')}`, `Zeit: ${opt('zeit')} · Monster: ${opt('hunter')}`, '🔴 Roten Knopf drücken!'];
 }
 function lobbyTafel() {
   if (!karte.lobby) return;
@@ -2473,10 +2481,11 @@ function lobbyKnopf(k) {
   else if (k.art === 'modus') { $('modus').value = k.wert; SFX.knopf(); }
   else if (k.art === 'bots') { selectWeiter('bots', k.wert, false); SFX.knopf(); }
   else if (k.art === 'stufe') { selectWeiter('stufe', 1, true); SFX.knopf(); }
+  else if (k.art === 'zeit' || k.art === 'hunter') { selectWeiter(k.art, 1, true); try { localStorage.setItem('affenfangen-' + k.art, $(k.art).value); } catch (e) { /* egal */ } SFX.knopf(); }
   else if (k.art === 'los') { SFX.los(); if (netz.aktiv) hostStarten(false); else offlineStarten(false); return; }
   lobbyTafel();
   const z = lobbyZeilen();
-  meldung(k.art === 'karte' ? `🌀 ${z[1]}` : k.art === 'modus' ? `🎮 ${z[2]}` : `🤖 ${z[3]}`, '#ffd23f', 1.3);
+  meldung(k.art === 'karte' ? `🌀 ${z[1]}` : k.art === 'modus' ? `🎮 ${z[2]}` : k.art === 'zeit' || k.art === 'hunter' ? `⏱️ ${z[4]}` : `🤖 ${z[3]}`, '#ffd23f', 1.3);
 }
 function lobbyUpdate(dt) {
   if (!karte.lobby || !ich || !karte.knoepfe) return;

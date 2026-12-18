@@ -1349,8 +1349,8 @@ export function weitereKarten(w) {
         K.push({ art: 'modus', wert: id, pos: new THREE.Vector3(-14.25, 0.85, z), r: 1.0, mesh: k });
       });
       // 🤖 Bot-Knöpfe an der Ostwand
-      kiste(13.6, 0, -6, 15, 0.55, 6, MAT.holzBrett, 'holz');
-      [['bots', -1, '➖ Bots', '#ff8a8a', -4], ['bots', 1, '➕ Bots', '#8aff9a', 0], ['stufe', 1, '🧠 Bots schlauer', '#d8a8ff', 4]].forEach(([art, wert, name, farbe, z]) => {
+      kiste(13.6, 0, -10, 15, 0.55, 9.6, MAT.holzBrett, 'holz');
+      [['bots', -1, '➖ Bots', '#ff8a8a', -4], ['bots', 1, '➕ Bots', '#8aff9a', 0], ['stufe', 1, '🧠 Bots schlauer', '#d8a8ff', 4], ['zeit', 1, '⏱️ Rundenzeit', '#6fd3ff', -8], ['hunter', 1, '👹 Monster am Anfang', '#ff6a4a', 8]].forEach(([art, wert, name, farbe, z]) => {
         const k = kiste(13.8, 0.55, z - 0.55, 14.7, 0.85, z + 0.55, M({ color: new THREE.Color(farbe), emissive: new THREE.Color(farbe), emissiveIntensity: 0.25, roughness: 0.4 }), 'stein');
         schild([name], 14.9, 2.0, z, -Math.PI / 2, 3.2, farbe, 1.0);
         K.push({ art, wert, pos: new THREE.Vector3(14.25, 0.85, z), r: 1.0, mesh: k });
