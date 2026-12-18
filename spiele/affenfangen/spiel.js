@@ -4,9 +4,10 @@
 //  dadurch schiebt man den Körper – loslassen = fliegen!
 // =====================================================================
 import * as THREE from 'three';
+import { weitereKarten } from './karten.js?v=1';
 import { kosmetikAnbauen, koOk, zufallsKo, laden, bananenDazu, ladenZeigen } from './kosmetik.js?v=1';
 
-const VERSION = 4;
+const VERSION = 5;
 const VORSILBE = 'affenfangen-raum-';
 const PEERJS_URL = 'https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js';
 const MAX_SPIELER = 10;
@@ -82,12 +83,17 @@ const kopflampe = new THREE.PointLight(0xfff0c8, 0, 16, 1.4);
 kamera.add(kopflampe); kopflampe.position.set(0, 0.1, 0);
 const kopfSpot = new THREE.SpotLight(0xfff0c8, 0, 30, 0.55, 0.5, 1.2);
 kamera.add(kopfSpot); kamera.add(kopfSpot.target); kopfSpot.target.position.set(0, 0, -1);
+let nachtAn = false;
 function stimmungSetzen(nacht) {
-  szene.background.set(nacht ? 0x070b14 : 0x9fdcff);
-  szene.fog.color.set(nacht ? 0x070b14 : 0xa8dcc0);
-  szene.fog.near = nacht ? 4 : 28; szene.fog.far = nacht ? 34 : 95;
-  himmel.intensity = nacht ? 0.22 : 1.0;
-  sonne.intensity = nacht ? 0.25 : 2.0; sonne.color.set(nacht ? 0x8fa8ff : 0xfff1d0);
+  nachtAn = nacht;
+  const s = karte ? karte.stimmung : { himmel: 0x9fdcff, nebel: 0xa8dcc0, near: 28, far: 95, hemi: 0xcff0ff, boden: 0x2d4a1e, hemiI: 1.0, sonne: 2.0, sonneFarbe: 0xfff1d0 };
+  szene.background.set(nacht ? 0x070b14 : s.himmel);
+  szene.fog.color.set(nacht ? 0x070b14 : s.nebel);
+  szene.fog.near = nacht ? 4 : s.near; szene.fog.far = nacht ? 34 : s.far;
+  himmel.color.set(s.hemi); himmel.groundColor.set(s.boden);
+  himmel.intensity = nacht ? 0.22 : s.hemiI;
+  sonne.intensity = nacht ? (s.sonne ? 0.25 : 0) : s.sonne; sonne.color.set(nacht ? 0x8fa8ff : s.sonneFarbe);
+  sonne.castShadow = s.sonne > 0;
   kopflampe.intensity = nacht ? 1.2 : 0; kopfSpot.intensity = nacht ? 14 : 0;
 }
 
@@ -150,6 +156,7 @@ const MAT = {
 // ---------------------------------------------------------------------
 const KOLL = [];     // Kollisions-Formen
 const FASSBAR = [];  // alles, woran man sich festhalten kann
+const kartenGruppe = new THREE.Group(); szene.add(kartenGruppe);   // alles von der aktuellen Karte
 
 function texturMass(geo, maße) {
   // Textur so strecken, dass 1 Bild = 2 Meter (sonst sieht alles verzerrt aus)
@@ -165,7 +172,7 @@ function kiste(x0, y0, z0, x1, y1, z1, mat, art = 'stein', extra = {}) {
   const m = new THREE.Mesh(geo, mat);
   m.position.set((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2);
   m.castShadow = m.receiveShadow = true; m.userData.art = art;
-  szene.add(m); FASSBAR.push(m);
+  kartenGruppe.add(m); FASSBAR.push(m);
   KOLL.push({ typ: 'box', x0, y0, z0, x1, y1, z1, ...extra });
   return m;
 }
@@ -176,23 +183,27 @@ function saeule(x, z, r, y0, y1, mat, art = 'holz', extra = {}) {
   for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * Math.PI * r, uv.getY(i) * h / 2);
   const m = new THREE.Mesh(geo, mat);
   m.position.set(x, (y0 + y1) / 2, z); m.castShadow = m.receiveShadow = true; m.userData.art = art;
-  szene.add(m); FASSBAR.push(m);
+  kartenGruppe.add(m); FASSBAR.push(m);
   KOLL.push({ typ: 'zyl', x, z, r, y0, y1, ...extra });
   return m;
 }
 function deko(geo, mat, x, y, z, schatten = true) {
   const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z);
-  m.castShadow = schatten; m.receiveShadow = true; szene.add(m); return m;
+  m.castShadow = schatten; m.receiveShadow = true; kartenGruppe.add(m); return m;
 }
 
-function karteBauen() {
+function boden(mat, art, gr = 200, wdh = 60) {
+  const geo = new THREE.PlaneGeometry(gr, gr);
+  geo.attributes.uv.array.forEach((v, i, a) => { a[i] = v * wdh; });
+  const m = new THREE.Mesh(geo, mat);
+  m.rotation.x = -Math.PI / 2; m.receiveShadow = true; m.userData.art = art;
+  kartenGruppe.add(m); FASSBAR.push(m);
+  return m;
+}
+const GRAS_MAT = new THREE.MeshStandardMaterial({ map: TEX.gras, roughness: 1 });
+function bauUrwald() {
   const z = zufall(4242);
-  // Boden
-  const bodenGeo = new THREE.PlaneGeometry(200, 200);
-  bodenGeo.attributes.uv.array.forEach((v, i, a) => { a[i] = v * 60; });
-  const boden = new THREE.Mesh(bodenGeo, new THREE.MeshStandardMaterial({ map: TEX.gras, roughness: 1 }));
-  boden.rotation.x = -Math.PI / 2; boden.receiveShadow = true; boden.userData.art = 'gras';
-  szene.add(boden); FASSBAR.push(boden);
+  boden(GRAS_MAT, 'gras');
 
   // Felswände rundherum (man kann daran hochklettern!)
   kiste(-RAND - 3, 0, -RAND - 3, -RAND, 9, RAND + 3, MAT.fels, 'stein');
@@ -293,7 +304,36 @@ function karteBauen() {
     deko(new THREE.SphereGeometry(5 + z() * 3, 10, 8), z() < 0.5 ? MAT.blatt : MAT.blatt2, x, h + 2, zz, false);
   }
 }
-karteBauen();
+
+// ---------------------------------------------------------------------
+//  🗺️ Alle Karten
+// ---------------------------------------------------------------------
+const KARTEN = {
+  urwald: {
+    id: 'urwald', name: '🌴 Urwald-Tempel', rand: RAND, bauen: bauUrwald,
+    stimmung: { himmel: 0x9fdcff, nebel: 0xa8dcc0, near: 28, far: 95, hemi: 0xcff0ff, boden: 0x2d4a1e, hemiI: 1.0, sonne: 2.0, sonneFarbe: 0xfff1d0 },
+    spawn(i, n) { const w = i / n * Math.PI * 2 + 0.3; return [Math.cos(w) * 10.5, 1, Math.sin(w) * 10.5]; },
+    wasser: p => p.z > 25 && p.z < 29 && p.y < 0.9,
+    wander: () => new THREE.Vector3(rnd(-26, 26), 0, rnd(-26, 26)),
+    menuKamera(t, k) { k.position.set(Math.cos(t) * 22, 9, Math.sin(t) * 22); k.lookAt(0, 6, 0); },
+    klang() { if (spiel.modus !== 'parasit') SFX.vogel(); },
+  },
+  ...weitereKarten({ THREE, kiste, saeule, deko, boden, malTextur, flecken, zufall, gruppe: kartenGruppe }),
+};
+const KARTEN_IDS = Object.keys(KARTEN);
+let karte = null;
+function karteOk(id) { return KARTEN[id] ? id : 'urwald'; }
+function karteLaden(id) {
+  id = karteOk(id);
+  if (karte && karte.id === id) return;
+  for (const o of [...kartenGruppe.children]) { kartenGruppe.remove(o); o.traverse(x => { if (x.geometry) x.geometry.dispose(); }); }
+  KOLL.length = 0; FASSBAR.length = 0;
+  karte = KARTEN[id];
+  karte.bauen();
+  stimmungSetzen(nachtAn);
+}
+function zufallsSpawn(v) { const [x, y, z] = karte.spawn(Math.floor(Math.random() * 24), 24); return v.set(x, y + 1, z); }
+karteLaden('urwald');
 
 // ---------------------------------------------------------------------
 //  Kollision: eine Kugel (der Affe) gegen Kisten und Säulen
@@ -340,7 +380,7 @@ function aufloesen(p, v) {
       const h = Math.hypot(nx, nz) || 1; KONTAKT.wnx = nx / h; KONTAKT.wnz = nz / h;   // Richtung weg von der Wand
     } else if (ny < -0.5) { KONTAKT.decke = true; KONTAKT.deckeY = c.y0; }
   }
-  KONTAKT.wasser = p.z > 25 && p.z < 29 && p.y < 0.9;
+  KONTAKT.wasser = karte.wasser ? karte.wasser(p) : false;
   return KONTAKT;
 }
 // In kleinen Schritten bewegen, damit man nicht durch Wände flutscht
@@ -973,7 +1013,7 @@ function ichBewegen(dt) {
   e.warFest = festAnzahl > 0;
 
   // Rausgefallen? Zurück in die Mitte
-  if (e.pos.y < -5 || Math.abs(e.pos.x) > RAND + 6 || Math.abs(e.pos.z) > RAND + 6) { e.pos.set(0, 2, 10); e.vel.set(0, 0, 0); }
+  if (e.pos.y < -5 || Math.abs(e.pos.x) > karte.rand + 6 || Math.abs(e.pos.z) > karte.rand + 6) { zufallsSpawn(e.pos); e.vel.set(0, 0, 0); }
 
   // Verlauf für den Schwung merken
   const jetzt = performance.now() / 1000;
@@ -1041,7 +1081,7 @@ function parasitKenntZiel(p, o) {
 
 function botDenken(e) {
   const jaeger = istJaeger(e);
-  let zx = 0, zz = 0, hoch = 0;
+  let zx = 0, zz = 0, hoch = 0, zielPunkt = null;
   if (spiel.phase === 'laeuft' && spiel.modus !== 'frei') {
     if (jaeger) {
       let best = null, bd = 1e9;
@@ -1053,6 +1093,7 @@ function botDenken(e) {
       }
       e.ziel2 = best;
       if (best) {
+        zielPunkt = best.pos;
         zx = best.pos.x + best.vel.x * 0.35 - e.pos.x; zz = best.pos.z + best.vel.z * 0.35 - e.pos.z;
         hoch = best.pos.y - e.pos.y;
       }
@@ -1068,21 +1109,24 @@ function botDenken(e) {
         // Eingeschleimte Freunde retten!
         let best = null, bd = 1e9;
         for (const o of affen.values()) if (o.schleim && o !== e) { const d = o.pos.distanceTo(e.pos); if (d < bd) { bd = d; best = o; } }
-        if (best) { zx = best.pos.x - e.pos.x; zz = best.pos.z - e.pos.z; hoch = best.pos.y - e.pos.y; e.leise = false; }
+        if (best) { zielPunkt = best.pos; zx = best.pos.x - e.pos.x; zz = best.pos.z - e.pos.z; hoch = best.pos.y - e.pos.y; e.leise = false; }
         else e.leise = true;
       }
     }
   }
   // 🧗 Klettern? Ziel oben = ja, Ziel unten = lieber nicht, sonst manchmal
-  e.kletterLust = hoch > 0.8 ? 1 : hoch < -1.5 ? 0 : 0.55;
+  e.kletterLust = karte.niedrig ? 0 : hoch > 0.8 ? 1 : hoch < -1.5 ? 0 : 0.55;
   if (!zx && !zz) {
     // Herumspazieren
-    if (!e.ziel || e.pos.distanceTo(e.ziel) < 2 || Math.random() < 0.05) e.ziel = new THREE.Vector3(rnd(-26, 26), 0, rnd(-26, 26));
+    if (!e.ziel || Math.hypot(e.pos.x - e.ziel.x, e.pos.z - e.ziel.z) < 2 || Math.random() < 0.03) e.ziel = karte.wander();
+    zielPunkt = e.ziel;
     zx = e.ziel.x - e.pos.x; zz = e.ziel.z - e.pos.z;
   }
+  // 🧭 In verwinkelten Karten (Backrooms) den Weg durch die Türen suchen
+  if (karte.navi && zielPunkt) { const wp = karte.navi(e.pos, zielPunkt); if (wp) { zx = wp.x - e.pos.x; zz = wp.z - e.pos.z; } }
   // Nicht in die Felswand rennen
-  if (Math.abs(e.pos.x) > RAND - 5) zx -= Math.sign(e.pos.x) * 1.2;
-  if (Math.abs(e.pos.z) > RAND - 5) zz -= Math.sign(e.pos.z) * 1.2;
+  if (Math.abs(e.pos.x) > karte.rand - 5) zx -= Math.sign(e.pos.x) * 1.2;
+  if (Math.abs(e.pos.z) > karte.rand - 5) zz -= Math.sign(e.pos.z) * 1.2;
   const l = Math.hypot(zx, zz) || 1;
   let w = Math.atan2(zx / l, zz / l) + rnd(-0.35, 0.35);
   if (e.steckT > 1.5) { w += rnd(-2, 2); e.steckT = 0; }
@@ -1197,7 +1241,7 @@ function botUpdate(e, dt) {
   // Steckt fest?
   if (e.pos.distanceTo(e.letztePos) < 1.2 * dt) e.steckT += dt; else e.steckT = Math.max(0, e.steckT - dt);
   e.letztePos.copy(e.pos);
-  if (e.pos.y < -5 || Math.abs(e.pos.x) > RAND + 6 || Math.abs(e.pos.z) > RAND + 6) { e.pos.set(rnd(-5, 5), 2, rnd(8, 12)); e.vel.set(0, 0, 0); }
+  if (e.pos.y < -5 || Math.abs(e.pos.x) > karte.rand + 6 || Math.abs(e.pos.z) > karte.rand + 6) { zufallsSpawn(e.pos); e.vel.set(0, 0, 0); }
   // Hände schwingen beim Hüpfen
   const p = e.boden ? 0 : Math.min(1, e.sprungT * 2.5);
   for (let i = 0; i < 2; i++) {
@@ -1216,8 +1260,8 @@ const spiel = { laeuft: false, modus: 'lava', phase: 'warten', zeit: 0, letzterF
 function spawnen() {
   const liste = [...affen.values()];
   liste.forEach((e, i) => {
-    const w = i / liste.length * Math.PI * 2 + 0.3;
-    e.pos.set(Math.cos(w) * 10.5, 1, Math.sin(w) * 10.5);
+    const [x, y, z] = karte.spawn(i, liste.length);
+    e.pos.set(x, y, z);
     e.vel.set(0, 0, 0); e.ry = Math.atan2(e.pos.x, e.pos.z);
     e.dranZeit = 0; e.schutzT = 0;
     e.letztePos.copy(e.pos);
@@ -1350,7 +1394,7 @@ function durchbohren(e, dir) {
   for (let d = t.distance + 0.45; d < t.distance + 6; d += 0.2) {
     const p = auge.clone().addScaledVector(dir, d); p.y -= AUGE;
     if (p.y < R) p.y = R;
-    if (Math.abs(p.x) > RAND - 0.6 || Math.abs(p.z) > RAND - 0.6) break;
+    if (Math.abs(p.x) > karte.rand - 0.6 || Math.abs(p.z) > karte.rand - 0.6) break;
     if (!kollidiert(p)) { e.pos.copy(p); e.vel.set(0, 0, 0); e.letztePos.copy(p); return true; }
   }
   return false;
@@ -1964,10 +2008,16 @@ try { meinMonster = monsterOk(localStorage.getItem('affenfangen-monster')); } ca
 for (const t of MONSTER_TYPEN) { const o = document.createElement('option'); o.value = t; o.textContent = `${MONSTER[t].name} – ${WAFFEN[MONSTER[t].waffe].name}`; $('monster').appendChild(o); }
 $('monster').value = meinMonster;
 let vorschau = null;
+// Die Vorschau im Menü bekommt eine eigene kleine Bühne (damit keine Wand davor steht)
+const vorschauSzene = new THREE.Scene();
+vorschauSzene.add(new THREE.HemisphereLight(0xffffff, 0x445533, 1.3));
+const vorschauSonne = new THREE.DirectionalLight(0xfff1d0, 1.8); vorschauSonne.position.set(2, 4, 3); vorschauSzene.add(vorschauSonne);
+const vorschauKamera = new THREE.PerspectiveCamera(80, innerWidth / innerHeight, 0.05, 50);
+addEventListener('resize', () => { vorschauKamera.aspect = innerWidth / innerHeight; vorschauKamera.updateProjectionMatrix(); });
 function waffeText() { const w = WAFFEN[waffeOk(ich && ich.waffe)]; return `${w.name} (${w.kraft})`; }
 let ladenOffen = false;
 function vorschauZeigen() {
-  if (vorschau) kamera.remove(vorschau);
+  if (vorschau) vorschauSzene.remove(vorschau);
   if (ladenOffen) {
     // 🛍️ Im Laden: deinen Affen mit allen Sachen zeigen
     vorschau = baueAffe(meineFarbe, laden.ko);
@@ -1977,14 +2027,14 @@ function vorschauZeigen() {
     const licht = new THREE.PointLight(0xfff2dd, 4, 8, 1); licht.position.set(0.4, 1, 1.6); vorschau.add(licht);   // Schaufenster-Licht
     vorschau.scale.setScalar(1.7);
     vorschau.position.set(innerWidth > 900 ? 2.6 : 0, innerWidth > 900 ? -0.4 : -1.6, -5);
-    kamera.add(vorschau);
+    vorschauSzene.add(vorschau);
     return;
   }
   vorschau = baueMonster(meinMonster);
   vorschau.userData.haende[1].add(baueWaffe(MONSTER[monsterOk(meinMonster)].waffe));
   vorschau.userData.haende[1].position.set(0.45, 0.1, 0.45); vorschau.userData.haende[0].position.set(-0.45, 0.1, 0.4);
   vorschau.position.set(innerWidth > 900 ? 4.6 : 0, -1.3, -5);
-  kamera.add(vorschau);
+  vorschauSzene.add(vorschau);
 }
 $('monster').onchange = () => { meinMonster = monsterOk($('monster').value); try { localStorage.setItem('affenfangen-monster', meinMonster); } catch (e) { /* egal */ } vorschauZeigen(); };
 let meineWaffe = 'hacke';
@@ -2004,6 +2054,10 @@ function ladenAuf() {
 }
 function ladenKnopf() { $('ladenAuf').textContent = `🛍️ Affen-Laden (${laden.bananen} 🍌)`; }
 $('ladenAuf').onclick = ladenAuf;
+// 🗺️ Karte im Menü aussuchen (man sieht sie gleich im Hintergrund)
+try { $('karte').value = karteOk(localStorage.getItem('affenfangen-karte')); } catch (e) { /* egal */ }
+$('karte').onchange = () => { karteLaden($('karte').value); try { localStorage.setItem('affenfangen-karte', karte.id); } catch (e) { /* egal */ } };
+karteLaden($('karte').value);
 ladenKnopf();
 function meinName() {
   const n = ($('name').value || '').trim().slice(0, 12) || 'Affe' + Math.floor(rnd(10, 99));
@@ -2030,6 +2084,7 @@ window.affenHandy = { imSpiel: false };
 function offlineStarten() {
   alleEntfernen();
   spiel.modus = $('modus').value; botStufe = +$('stufe').value;
+  karteLaden($('karte').value);
   stimmungSetzen(spiel.modus === 'parasit');
   ich = neuerAffe('ich', meinName(), meineFarbe, 'ich');
   ich.monsterTyp = meinMonster; ich.waffe = meineWaffe; ich.ko = koOk(laden.ko);
@@ -2161,8 +2216,8 @@ function hostEmpfangen(conn, d) {
     netz.gaeste.set(conn.peer, g);
     senden(conn, { t: 'willkommen', id: g.id, code: netz.code, v: VERSION });
     if (netz.gestartet) {
-      const ne = neuerAffe(g.id, g.name, g.farbe, 'fremd'); ne.pos.set(0, 2, 10); ne.monsterTyp = g.mt; kosmetikSetzen(ne, g.ko);
-      senden(conn, { t: 'start', m: spiel.modus, liste: spielerListe() });
+      const ne = neuerAffe(g.id, g.name, g.farbe, 'fremd'); zufallsSpawn(ne.pos); ne.monsterTyp = g.mt; kosmetikSetzen(ne, g.ko);
+      senden(conn, { t: 'start', m: spiel.modus, k: karte.id, liste: spielerListe() });
       senden_alle({ t: 'liste', liste: spielerListe() });
       meldung(`👋 ${escapen(g.name)} ist da!`, '#b7f5c5', 2);
     } else hostLobbyAktualisieren();
@@ -2211,11 +2266,12 @@ function gastWeg(pid) {
 }
 function hostStarten() {
   spiel.modus = $('modus').value; botStufe = +$('stufe').value;
+  karteLaden($('karte').value);
   stimmungSetzen(spiel.modus === 'parasit');
   for (const g of netz.gaeste.values()) { const ne = neuerAffe(g.id, g.name, g.farbe, 'fremd'); ne.monsterTyp = g.mt; kosmetikSetzen(ne, g.ko); }
   botsAnlegen(+$('bots').value);
   netz.gestartet = true;
-  senden_alle({ t: 'start', m: spiel.modus, liste: spielerListe() });
+  senden_alle({ t: 'start', m: spiel.modus, k: karte.id, liste: spielerListe() });
   spielAnzeigeOnline();
   rundeVorbereiten();
 }
@@ -2265,13 +2321,14 @@ function gastEmpfangen(d) {
   if (d.t === 'start') {
     alleEntfernen();
     spiel.modus = MODUS_NAME[d.m] ? d.m : 'lava';
+    karteLaden(String(d.k || 'urwald'));
     stimmungSetzen(spiel.modus === 'parasit');
     listeAnwenden(d.liste);
     spielAnzeigeOnline();
     return;
   }
   if (d.t === 'liste') { listeAnwenden(d.liste); return; }
-  if (d.t === 'spawn' && ich) { const w = Math.random() * Math.PI * 2; ich.pos.set(Math.cos(w) * 10.5, 1, Math.sin(w) * 10.5); ich.vel.set(0, 0, 0); verlauf.length = 0; for (const h of hand) h.fest = false; return; }
+  if (d.t === 'spawn' && ich) { zufallsSpawn(ich.pos); ich.vel.set(0, 0, 0); verlauf.length = 0; for (const h of hand) h.fest = false; return; }
   if (d.t === 'ev' && d.ev) { ereignisZeigen(d.ev); return; }
   if (d.t === 'z' && Array.isArray(d.a)) {
     spiel.modus = MODUS_NAME[d.m] ? d.m : spiel.modus; spiel.phase = String(d.ph); spiel.zeit = zahl(d.z); spiel.sonarT = zahl(d.s);
@@ -2294,7 +2351,7 @@ function listeAnwenden(liste) {
     if (affen.has(id)) continue;
     const e = neuerAffe(id, String(s.n).slice(0, 16), farbeOk(s.f), id === netz.meineId ? 'ich' : 'fremd');
     e.monsterTyp = monsterOk(s.mt); kosmetikSetzen(e, s.ko);
-    if (id === netz.meineId) { ich = e; e.pos.set(0, 2, 10); }
+    if (id === netz.meineId) { ich = e; zufallsSpawn(e.pos); }
   }
   for (const id of [...affen.keys()]) if (!ids.has(id)) affeEntfernen(id);
   ichArmeFarbe();
@@ -2402,18 +2459,21 @@ function schleife(jetzt) {
       }
     }
     hudUpdate(dt);
-    vogelT -= dt; if (vogelT <= 0) { vogelT = rnd(2, 7); if (ac && spiel.modus !== 'parasit') SFX.vogel(); }
+    vogelT -= dt; if (vogelT <= 0) { vogelT = rnd(2, 7); if (ac && karte.klang) karte.klang({ ton, rauschen }); }
   } else {
     // Menü: Kamera kreist langsam um den großen Baum
     const t = jetzt / 9000;
-    if (ladenOffen) { kamera.position.set(0, 1.8, 18); kamera.lookAt(0, 1.6, 30); }   // im Laden: freie Sicht auf deinen Affen
-    else {
-      kamera.position.set(Math.cos(t) * 22, 9, Math.sin(t) * 22);
-      kamera.lookAt(0, 6, 0);
-    }
+    karte.menuKamera(t, kamera);
     if (vorschau) { vorschau.rotation.y = ladenOffen ? Math.sin(jetzt / 1400) * 1.1 : jetzt / 1500; vorschau.userData.wackel(jetzt / 1000); }
   }
+  if (karte.update) karte.update(dt, jetzt / 1000, nachtAn);
   renderer.render(szene, kamera);
+  if (vorschau && vorschau.visible && !spiel.laeuft) {
+    // Vorschau obendrauf zeichnen
+    renderer.autoClear = false; renderer.clearDepth();
+    renderer.render(vorschauSzene, vorschauKamera);
+    renderer.autoClear = true;
+  }
 }
 anzeigenImSpiel(false);
 requestAnimationFrame(schleife);

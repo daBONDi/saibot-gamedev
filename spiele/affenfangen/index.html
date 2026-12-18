@@ -63,6 +63,14 @@
           <option value="frei">🌴 Freies Klettern (üben)</option>
         </select>
       </div>
+      <div class="zeile"><b>Karte:</b>
+        <select id="karte">
+          <option value="urwald">🌴 Urwald-Tempel</option>
+          <option value="backrooms">🟨 Backrooms (endlose gelbe Räume)</option>
+          <option value="baustelle">🏗️ Baustelle (Kran, Gerüste, Container)</option>
+          <option value="eisberg">❄️ Eisberg (Schnee, Eissäulen, Iglu)</option>
+        </select>
+      </div>
       <div class="zeile"><b>Bots:</b>
         <select id="bots"><option>0</option><option>3</option><option selected>6</option><option>9</option></select>
         <b style="min-width:auto">Bots sind:</b>
@@ -126,7 +134,7 @@
   <script type="importmap">
   { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js" } }
   </script>
-  <script type="module" src="spiel.js?v=12"></script>
+  <script type="module" src="spiel.js?v=13"></script>
   <script src="../../handy.js?v=2"></script>
   <script>
     Handy.start({
