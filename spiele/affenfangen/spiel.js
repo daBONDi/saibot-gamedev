@@ -566,9 +566,9 @@ function baueRobo() {
   const auge = teil(new THREE.CylinderGeometry(0.09, 0.09, 0.06, 16), LEUCHT(0xff2a2a), 0.04, 0.04, 0.2, 1, 1, 1, kopf); auge.rotation.x = Math.PI / 2;
   const kt = (geo, mat, x, y, z, sx, sy, sz) => teil(geo, mat, x, y, z, sx, sy, sz, kopf);
   // Affen-Schnauze aus Blech, Gitter-Mund, Stirnblech, runde Ohr-Scheiben
-  kt(new THREE.SphereGeometry(0.13, 12, 8), STD(0x6d7178, { metalness: 0.7, roughness: 0.4 }), 0, -0.09, 0.17, 1.35, 0.75, 0.8);
-  for (let k = 0; k < 4; k++) teil(new THREE.BoxGeometry(0.03, 0.06, 0.02), dunkel, -0.09 + k * 0.06, -0.12, 0.265, 1, 1, 1, kopf);
-  for (const sx of [-1, 1]) teil(new THREE.SphereGeometry(0.018, 6, 4), dunkel, sx * 0.04, -0.04, 0.27, 1, 1, 1, kopf);
+  kt(new THREE.SphereGeometry(0.12, 12, 8), STD(0x6d7178, { metalness: 0.7, roughness: 0.4 }), 0, -0.12, 0.17, 1.4, 0.6, 0.8);
+  for (let k = 0; k < 4; k++) teil(new THREE.BoxGeometry(0.03, 0.04, 0.02), dunkel, -0.09 + k * 0.06, -0.145, 0.26, 1, 1, 1, kopf);
+  for (const sx of [-1, 1]) teil(new THREE.SphereGeometry(0.016, 6, 4), dunkel, sx * 0.035, -0.09, 0.265, 1, 1, 1, kopf);
   kt(new THREE.BoxGeometry(0.42, 0.06, 0.08), rost, 0, 0.15, 0.17, 1, 1, 1);
   for (const sx of [-1, 1]) {
     const o = kt(new THREE.CylinderGeometry(0.1, 0.1, 0.05, 16), metall, sx * 0.245, 0.03, 0, 1, 1, 1); o.rotation.z = Math.PI / 2;
@@ -617,8 +617,9 @@ function baueBleichling() {
   const weiss = STD(0xe8e4da, { roughness: 0.5 }), riss = STD(0x3a3530);
   teil(new THREE.CapsuleGeometry(0.22, 0.7, 6, 12), weiss, 0, 0.15, 0, 1.1, 1, 0.8);
   const spitze = teil(new THREE.ConeGeometry(0.22, 0.5, 12), weiss, 0, -0.45, 0, 1.1, 1, 0.8); spitze.rotation.x = Math.PI;
-  teil(new THREE.CylinderGeometry(0.06, 0.07, 0.2), weiss, 0, 0.72, 0);
-  const kopf = new THREE.Group(); kopf.position.set(0, 0.95, 0.02); g.add(kopf);
+  teil(new THREE.CylinderGeometry(0.06, 0.07, 0.2), weiss, 0, 0.72, 0.04);
+  teil(new THREE.SphereGeometry(0.25, 14, 10), weiss, 0, 0.52, -0.04, 1.55, 0.65, 0.95);   // breite Affen-Schultern
+  const kopf = new THREE.Group(); kopf.position.set(0, 0.9, 0.1); g.add(kopf);
   teil(new THREE.SphereGeometry(0.2, 16, 12), weiss, 0, 0, 0, 0.9, 1.25, 0.95, kopf);
   for (let k = 0; k < 7; k++) { const r = teil(new THREE.BoxGeometry(0.015, 0.1 + Math.random() * 0.15, 0.015), riss, (Math.random() - 0.5) * 0.3, Math.random() * 0.8 - 0.2, 0.19 - Math.random() * 0.05); r.rotation.z = Math.random() - 0.5; }
   teil(new THREE.BoxGeometry(0.015, 0.14, 0.015), riss, 0.05, 0.08, 0.18, 1, 1, 1, kopf).rotation.z = 0.5;
@@ -2124,4 +2125,4 @@ anzeigenImSpiel(false);
 requestAnimationFrame(schleife);
 
 // Für Tests von außen
-window.AFFEN = { spiel, affen, hand, lavaSetzen, get ich() { return ich; }, offlineStarten, KOLL, setzeBlick(g, n) { gier = g; nick = n; } };
+window.AFFEN = { spiel, affen, hand, lavaSetzen, get ich() { return ich; }, offlineStarten, KOLL, setzeBlick(g, n) { gier = g; nick = n; }, THREE, baueMonster, baueAffe, zerrupfen, szene, kamera };
