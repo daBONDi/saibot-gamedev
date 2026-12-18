@@ -4,10 +4,10 @@
 //  dadurch schiebt man den Körper – loslassen = fliegen!
 // =====================================================================
 import * as THREE from 'three';
-import { weitereKarten } from './karten.js?v=1';
+import { weitereKarten } from './karten.js?v=2';
 import { kosmetikAnbauen, koOk, zufallsKo, laden, bananenDazu, ladenZeigen } from './kosmetik.js?v=1';
 
-const VERSION = 7;
+const VERSION = 8;
 const VORSILBE = 'affenfangen-raum-';
 const PEERJS_URL = 'https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js';
 const MAX_SPIELER = 10;
@@ -310,9 +310,10 @@ function bauUrwald() {
 // ---------------------------------------------------------------------
 //  🗺️ Alle Karten
 // ---------------------------------------------------------------------
+const WK = weitereKarten({ THREE, kiste, saeule, deko, boden, malTextur, flecken, zufall, gruppe: kartenGruppe });
 const KARTEN = {
   urwald: {
-    id: 'urwald', name: '🌴 Urwald-Tempel', rand: RAND, bauen: bauUrwald,
+    id: 'urwald', name: '🌴 Urwald-Tempel', rand: RAND, bauen() { bauUrwald(); WK.urwaldExtra(); },
     stimmung: { himmel: 0x9fdcff, nebel: 0xa8dcc0, near: 28, far: 95, hemi: 0xcff0ff, boden: 0x2d4a1e, hemiI: 1.0, sonne: 2.0, sonneFarbe: 0xfff1d0 },
     spawn(i, n) { const w = i / n * Math.PI * 2 + 0.3; return [Math.cos(w) * 10.5, 1, Math.sin(w) * 10.5]; },
     wasser: p => p.z > 25 && p.z < 29 && p.y < 0.9,
@@ -320,7 +321,7 @@ const KARTEN = {
     menuKamera(t, k) { k.position.set(Math.cos(t) * 22, 9, Math.sin(t) * 22); k.lookAt(0, 6, 0); },
     klang() { if (spiel.modus !== 'parasit') SFX.vogel(); },
   },
-  ...weitereKarten({ THREE, kiste, saeule, deko, boden, malTextur, flecken, zufall, gruppe: kartenGruppe }),
+  ...WK.karten,
 };
 const KARTEN_IDS = Object.keys(KARTEN);
 let karte = null;
