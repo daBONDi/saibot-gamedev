@@ -5,7 +5,7 @@
 // =====================================================================
 import * as THREE from 'three';
 import { weitereKarten } from './karten.js?v=2';
-import { kosmetikAnbauen, koOk, zufallsKo, laden, bananenDazu, ladenZeigen } from './kosmetik.js?v=1';
+import { kosmetikAnbauen, koOk, zufallsKo, laden, bananenDazu, ladenZeigen } from './kosmetik.js?v=2';
 
 const VERSION = 8;
 const VORSILBE = 'affenfangen-raum-';
@@ -479,7 +479,7 @@ function namensSchild(text, lava) {
   s.scale.set(1.6, 0.4, 1); s.position.y = 1.15;
   return s;
 }
-const SCHULTER = [new THREE.Vector3(-0.36, 0.12, 0.05), new THREE.Vector3(0.36, 0.12, 0.05)];
+const SCHULTER = [new THREE.Vector3(-0.3, 0.12, 0.03), new THREE.Vector3(0.3, 0.12, 0.03)];
 const OBEN = new THREE.Vector3(0, 1, 0);
 
 function baueAffe(farbe, ko, fehlt) {
@@ -491,8 +491,8 @@ function baueAffe(farbe, ko, fehlt) {
   const teil = (geo, mat, x, y, z, sx = 1, sy = 1, sz = 1) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.scale.set(sx, sy, sz); m.castShadow = true; g.add(m); return m; };
   // t = welches Körperteil (fürs Auseinanderfallen wie ein Kuscheltier)
   const t = (m, name) => { m.userData.t = name; return m; };
-  t(teil(new THREE.SphereGeometry(0.42, 18, 14), fell, 0, -0.05, 0, 1, 1.05, 0.95), 'rumpf');
-  t(teil(new THREE.SphereGeometry(0.3, 14, 10), hautM, 0, -0.08, 0.2, 1, 1.05, 0.6), 'rumpf');
+  t(teil(new THREE.SphereGeometry(0.42, 18, 14), fell, 0, -0.05, 0, 0.74, 1.05, 0.72), 'rumpf');   // schlanker Bauch
+  t(teil(new THREE.SphereGeometry(0.3, 14, 10), hautM, 0, -0.08, 0.165, 0.72, 1.0, 0.6), 'rumpf');
   t(teil(new THREE.SphereGeometry(0.31, 18, 14), fell, 0, 0.52, 0), 'kopf');
   t(teil(new THREE.SphereGeometry(0.23, 14, 10), hautM, 0, 0.47, 0.17, 1, 0.85, 0.7), 'kopf');
   for (const s of [-1, 1]) {
@@ -505,7 +505,7 @@ function baueAffe(farbe, ko, fehlt) {
   t(teil(new THREE.SphereGeometry(0.03, 6, 5), schwarz, 0.04, 0.48, 0.33), 'kopf');
   const mund = t(teil(new THREE.TorusGeometry(0.06, 0.015, 6, 12, Math.PI), schwarz, 0, 0.4, 0.3), 'kopf'); mund.rotation.z = Math.PI;
   // Ringelschwanz
-  const kurve = new THREE.CatmullRomCurve3([new THREE.Vector3(0, -0.25, -0.35), new THREE.Vector3(0, -0.2, -0.65), new THREE.Vector3(0, 0.15, -0.8), new THREE.Vector3(0, 0.3, -0.6), new THREE.Vector3(0, 0.15, -0.5)]);
+  const kurve = new THREE.CatmullRomCurve3([new THREE.Vector3(0, -0.25, -0.22), new THREE.Vector3(0, -0.2, -0.6), new THREE.Vector3(0, 0.15, -0.8), new THREE.Vector3(0, 0.3, -0.6), new THREE.Vector3(0, 0.15, -0.5)]);
   t(teil(new THREE.TubeGeometry(kurve, 20, 0.05, 6), fell, 0, 0, 0), 'schwanz');
   // Arme + Hände
   const armGeo = new THREE.CylinderGeometry(0.075, 0.09, 1, 8); armGeo.translate(0, 0.5, 0);
@@ -1601,9 +1601,9 @@ const WATTE_MAT = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1
 const STERN_MAT = new THREE.MeshBasicMaterial({ color: 0xffe14a });
 const WATTE_GEO = new THREE.SphereGeometry(1, 8, 6), STERN_GEO = new THREE.OctahedronGeometry(1);
 const flocken = [];
-const TEIL_MITTE = { rumpf: [0, -0.05, 0], kopf: [0, 0.5, 0.05], fussL: [-0.17, -0.42, 0.08], fussR: [0.17, -0.42, 0.08], schwanz: [0, 0.02, -0.62], armL: [-0.36, 0.12, 0.05], armR: [0.36, 0.12, 0.05] };
+const TEIL_MITTE = { rumpf: [0, -0.05, 0], kopf: [0, 0.5, 0.05], fussL: [-0.17, -0.42, 0.08], fussR: [0.17, -0.42, 0.08], schwanz: [0, 0.02, -0.62], armL: [-0.3, 0.12, 0.03], armR: [0.3, 0.12, 0.03] };
 // Hier quillt die Watte heraus (bezogen auf die Mitte des Teils)
-const WATTE_AN = { rumpf: [[0, 0.42, 0], [-0.36, 0.17, 0.05], [0.36, 0.17, 0.05]], kopf: [[0, -0.3, 0]], fussL: [[0, 0.1, 0]], fussR: [[0, 0.1, 0]], schwanz: [[0, -0.25, 0.27]], armL: [[0, 0.02, 0]], armR: [[0, 0.02, 0]] };
+const WATTE_AN = { rumpf: [[0, 0.42, 0], [-0.3, 0.17, 0.03], [0.3, 0.17, 0.03]], kopf: [[0, -0.3, 0]], fussL: [[0, 0.1, 0]], fussR: [[0, 0.1, 0]], schwanz: [[0, -0.25, 0.27]], armL: [[0, 0.02, 0]], armR: [[0, 0.02, 0]] };
 function watteBausch(eltern, x, y, z, gr) {
   for (let k = 0; k < 4; k++) {
     const w = new THREE.Mesh(WATTE_GEO, WATTE_MAT);

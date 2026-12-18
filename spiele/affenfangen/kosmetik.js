@@ -158,7 +158,7 @@ export function kosmetikAnbauen(gruppe, ko) {
     const t = slot === 'hut' || slot === 'gesicht' ? 'kopf' : 'rumpf';
     it.bau((geo, mat, x, y, z, s = [1, 1, 1], r = [0, 0, 0]) => {
       const m = new THREE.Mesh(geo, mat);
-      m.position.set(x, y, z); m.scale.set(...s); m.rotation.set(...r);
+      m.position.set(x, y, slot === 'ruecken' ? z + 0.12 : z); m.scale.set(...s); m.rotation.set(...r);   // Rücken: näher an den (dünneren) Bauch
       m.castShadow = true; m.userData.t = t;
       gruppe.add(m);
       return m;
