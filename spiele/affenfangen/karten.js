@@ -967,7 +967,7 @@ export function weitereKarten(w) {
   //  Autoscooter, Zirkuszelt, Irrgarten, Hüpfburgen, Buden
   //  Vieles BEWEGT sich – wer draufsteht, fährt mit!
   // =====================================================================
-  const FP = { fahne: null, platten: [], gondeln: [], pferde: [], turm: [], scooter: [], ballons: [], birnen: [], rad: null, karuDeko: null, karuDreh: { x: 0, z: 0, w: 0 }, karuAlt: null, wagen: null, wagenDeko: null, bahnTab: null, bahnDauer: 1 };
+  const FP = { fahne: null, schiff: null, boote: [], geister: [], platten: [], gondeln: [], pferde: [], turm: [], scooter: [], ballons: [], birnen: [], rad: null, karuDeko: null, karuDreh: { x: 0, z: 0, w: 0 }, karuAlt: null, wagen: null, wagenDeko: null, bahnTab: null, bahnDauer: 1 };
   // Bewegliche Plattform: Kollision + Mesh fahren zusammen, c.bew merkt sich, wie weit sie sich bewegt hat
   const plattform = (bx, by, bz, mat, art = 'holz', extra = {}) => {
     const m = deko(new THREE.BoxGeometry(1, 1, 1), mat, 0, -50, 0); m.userData.art = art; w.fassbar.push(m);
@@ -1016,16 +1016,17 @@ export function weitereKarten(w) {
   const SCOOT = { x: 33, z: -1, rx: 4, rz: 9.5 };
   const parkZeit = () => (Date.now() / 1000) % 100000;   // gleiche Zeit bei allen Spielern (online)
   const freizeitpark = {
-    id: 'freizeitpark', name: '🎡 Freizeitpark', rand: 48,
+    id: 'freizeitpark', name: '🎡 Freizeitpark', rand: 64,
     stimmung: { himmel: 0x8fd4ff, nebel: 0xcfeaff, near: 40, far: 140, hemi: 0xf4fbff, boden: 0x4a7a30, hemiI: 1.1, sonne: 2.1, sonneFarbe: 0xfff4dc },
     bauen() {
       const P = parkMat(), z = zufall(808);
-      for (const k of ['platten', 'gondeln', 'pferde', 'turm', 'scooter', 'ballons', 'birnen']) FP[k].length = 0;
+      for (const k of ['platten', 'gondeln', 'pferde', 'turm', 'scooter', 'ballons', 'birnen', 'boote', 'geister']) FP[k].length = 0;
+      FP.schiff = null;
       FP.karuAlt = null;
       boden(P.gras, 'gras', 200, 60);
       // 🌳 Hecke rundherum
-      kiste(-51, 0, -51, -48, 5, 51, P.hecke, 'gras'); kiste(48, 0, -51, 51, 5, 51, P.hecke, 'gras');
-      kiste(-48, 0, -51, 48, 5, -48, P.hecke, 'gras'); kiste(-48, 0, 48, 48, 5, 51, P.hecke, 'gras');
+      kiste(-67, 0, -67, -64, 6, 67, P.hecke, 'gras'); kiste(64, 0, -67, 67, 6, 67, P.hecke, 'gras');
+      kiste(-64, 0, -67, 64, 6, -64, P.hecke, 'gras'); kiste(-64, 0, 64, 64, 6, 67, P.hecke, 'gras');
       // 🟫 Wege
       const uvMal = (geo, fx, fz) => { const uv = geo.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * fx, uv.getY(i) * fz); return geo; };
       const weg = (x0, z0, x1, z1) => { const d = deko(uvMal(new THREE.PlaneGeometry(x1 - x0, z1 - z0), (x1 - x0) / 2, (z1 - z0) / 2), P.pflaster, (x0 + x1) / 2, 0.012, (z0 + z1) / 2, false); d.rotation.x = -Math.PI / 2; };
@@ -1219,22 +1220,25 @@ export function weitereKarten(w) {
       // 💡 Laternen am Weg + Bänke + Bäume
       for (const zz of [16, 24, 32, 40]) for (const s2 of [-3.2, 3.2]) { saeule(s2, zz, 0.08, 0, 4, P.dunkel, 'stein'); const b = deko(LAMPE_GEO, P.birne[(zz / 8) % 4], s2, 4.15, zz, false); b.scale.setScalar(1.4); }
       for (const [x, zz, quer] of [[4, 14, false], [-4, 14, false], [14, 4, true], [-14, -4, true], [4, -18, false]]) { const [bx, bz] = quer ? [0.9, 0.3] : [0.3, 0.9]; kiste(x - bx, 0.4, zz - bz, x + bx, 0.5, zz + bz, MAT.holzBrett, 'holz'); for (const q of [-1, 1]) kiste(x + (quer ? q * 0.7 : 0) - 0.06, 0, zz + (quer ? 0 : q * 0.7) - 0.06, x + (quer ? q * 0.7 : 0) + 0.06, 0.4, zz + (quer ? 0 : q * 0.7) + 0.06, P.dunkel, 'stein'); }
+      parkMehr(P);   // 🌍 neue Bereiche außen + Häuser + Trennwände
+      const W = PARK_WASSER, imWasser = (x, zz, r = 0) => x > W.x0 - r && x < W.x1 + r && zz > W.z0 - r && zz < W.z1 + r;
       const bz2 = zufall(33);
-      for (let k = 0; k < 40; k++) {
-        const x = (bz2() - 0.5) * 90, zz = (bz2() - 0.5) * 90;
-        if (belegt(x, zz, 2.5) || Math.hypot(x, zz) < 14 || (Math.abs(x) < 4 && zz > 10) || (x > 20 && x < 46 && zz > -26 && zz < 24) || (Math.abs(x) < 14 && zz < -24 && zz > -42)) continue;
+      for (let k = 0; k < 110; k++) {
+        const x = (bz2() - 0.5) * 122, zz = (bz2() - 0.5) * 122;
+        if (imWasser(x, zz, 2.5) || (x < -49 && Math.abs(zz) < 13) || (x > 54.5 && x < 58.5) || belegt(x, zz, 2.5) || Math.hypot(x, zz) < 14 || (Math.abs(x) < 4 && zz > 10) || (x > 20 && x < 46 && zz > -26 && zz < 24) || (Math.abs(x) < 14 && zz < -24 && zz > -42)) continue;
         const h = 4 + bz2() * 3;
         saeule(x, zz, 0.22, 0, h, MAT.rinde, 'holz');
         deko(new THREE.SphereGeometry(1.6 + bz2(), 10, 8), bz2() < 0.5 ? MAT.blatt : MAT.blatt2, x, h + 0.6, zz);
       }
       // 🌸 Blumen + Gras-Büschel
-      streuen(500, new THREE.ConeGeometry(0.07, 0.4, 3), MAT.gras2, z => { const x = (z() - 0.5) * 94, zz = (z() - 0.5) * 94; return belegt(x, zz, 0.3) || Math.hypot(x, zz) < 13 || (Math.abs(x) < 3 && zz > 11) ? null : [x, 0.15, zz, 0.8 + z() * 0.8]; });
-      for (const farbe of [0xff5a8a, 0xffd23f, 0xb07aff]) streuen(90, new THREE.SphereGeometry(0.09, 6, 4), M({ color: farbe, emissive: farbe, emissiveIntensity: 0.15 }), z => { const x = (z() - 0.5) * 94, zz = (z() - 0.5) * 94; return belegt(x, zz, 0.3) || Math.hypot(x, zz) < 13 ? null : [x, 0.22, zz, 1]; });
+      streuen(900, new THREE.ConeGeometry(0.07, 0.4, 3), MAT.gras2, z => { const x = (z() - 0.5) * 126, zz = (z() - 0.5) * 126; return imWasser(x, zz) || belegt(x, zz, 0.3) || Math.hypot(x, zz) < 13 || (Math.abs(x) < 3 && zz > 11) ? null : [x, 0.15, zz, 0.8 + z() * 0.8]; });
+      for (const farbe of [0xff5a8a, 0xffd23f, 0xb07aff]) streuen(160, new THREE.SphereGeometry(0.09, 6, 4), M({ color: farbe, emissive: farbe, emissiveIntensity: 0.15 }), z => { const x = (z() - 0.5) * 126, zz = (z() - 0.5) * 126; return imWasser(x, zz) || belegt(x, zz, 0.3) || Math.hypot(x, zz) < 13 ? null : [x, 0.22, zz, 1]; });
       this.update(0, 0, false);   // alles Bewegliche an den Start
     },
     spawn(i, n) { const wk = i / n * Math.PI * 2 + 0.3; return [Math.cos(wk) * 10.5, 1, Math.sin(wk) * 10.5]; },
-    wander() { return new THREE.Vector3((Math.random() - 0.5) * 88, 0, (Math.random() - 0.5) * 88); },
-    menuKamera(t, k) { k.position.set(Math.cos(t) * 34, 16, Math.sin(t) * 34); k.lookAt(0, 7, -6); },
+    wander() { return new THREE.Vector3((Math.random() - 0.5) * 120, 0, (Math.random() - 0.5) * 120); },
+    wasser: p => { const W = PARK_WASSER, [a, b, c, d] = W.insel; return p.y < 0.9 && p.x > W.x0 && p.x < W.x1 && p.z > W.z0 && p.z < W.z1 && !(p.x > a && p.x < c && p.z > b && p.z < d); },
+    menuKamera(t, k) { k.position.set(Math.cos(t) * 48, 22, Math.sin(t) * 48); k.lookAt(0, 6, -6); },
     update(dt, zeit, nacht) {
       const T = parkZeit();
       // 🎠 Karussell
@@ -1283,12 +1287,208 @@ export function weitereKarten(w) {
       for (const [k, m] of PMm.birne.entries()) m.emissiveIntensity = (nacht ? 1.8 : 0.8) * (0.6 + 0.4 * (Math.sin(T * 4 + k * 1.6) > 0 ? 1 : 0));
       for (const m of FP.birnen) m.emissiveIntensity = Math.sin(T * 3) > 0.5 ? 2.5 : 0.2;
       if (FP.fahne) FP.fahne.rotation.y = Math.sin(T * 3) * 0.3;
+      // 🛶 Boote um den Splash-Berg
+      for (const b of FP.boote) {
+        const a = T * 0.22 + b.k / 4 * Math.PI * 2, x = Math.cos(a) * 18, zz = PARK_WASSER.mz + Math.sin(a) * 4.6;
+        b.g.position.set(x, 0.42 + Math.sin(T * 2 + b.k) * 0.05, zz); b.g.rotation.y = Math.atan2(-Math.sin(a) * 18, Math.cos(a) * 4.6) + Math.PI;
+        b.p.setzen(x, 0.45, zz);
+      }
+      // 🏴‍☠️ Piratenschiff schaukelt
+      if (FP.schiff) {
+        const s = FP.schiff, th = 0.85 * Math.sin(T * Math.PI * 2 / 7);
+        s.g.rotation.x = -th;
+        s.p.setzen(s.SX, s.SY - s.SL * Math.cos(th) + 0.05, s.SL * Math.sin(th));
+      }
+      // 👻 Geister schweben
+      for (const g of FP.geister) { g.g.position.y = 1.8 + Math.sin(T * 1.7 + g.w) * 0.35; g.g.rotation.y = Math.sin(T * 0.6 + g.w) * 1.2; g.g.position.x = g.x + Math.sin(T * 0.9 + g.w) * 0.6; }
     },
     klang(s) {
       if (Math.random() < 0.5) { const f = [523, 659, 784, 1047][Math.floor(Math.random() * 4)]; s.ton(f, 0.18, 0.03, 'triangle'); s.ton(f * 1.25, 0.18, 0.025, 'triangle', null, 0.18); }   // 🎶 Drehorgel
       else s.rauschen(0.8, 1200, 0.6, 0.04);   // 🎢 Achterbahn rauscht vorbei
     },
   };
+
+  // =====================================================================
+  //  🎡 Freizeitpark-Erweiterung: Trennwände, Häuser in den Wiesen und
+  //  neue Bereiche außen herum (Wildwasser, Wilder Westen, Piratenschiff,
+  //  Spiegelkabinett, Bühne, Kletterwald, Goldmine)
+  // =====================================================================
+  const PARK_WASSER = { x0: -27, x1: 27, z0: -63, z1: -51.5, insel: [-7, -59.8, 7, -54.7], mz: -57.25 };
+  function parkMehr(P) {
+    const z = zufall(919);
+    // ===== 🌳 Hecken (alte Parkgrenze) mit Durchgängen =====
+    const heckeMitLuecken = (achse, fest, luecken) => {
+      let a = -50.7;
+      for (const [m, b] of [...luecken, [50.7, 0]].sort((p, q) => p[0] - q[0])) {
+        const e = m - b / 2;
+        if (e - a > 0.3) achse === 'x' ? kiste(a, 0, fest - 1.2, e, 4, fest + 1.2, P.hecke, 'gras') : kiste(fest - 1.2, 0, a, fest + 1.2, 4, e, P.hecke, 'gras');
+        a = m + b / 2;
+      }
+    };
+    heckeMitLuecken('x', -49.5, [[0, 7], [-30, 6], [30, 6]]);
+    heckeMitLuecken('x', 49.5, [[0, 10], [-30, 6], [30, 6]]);
+    heckeMitLuecken('z', -49.5, [[0, 6], [-30, 6], [30, 6]]);
+    heckeMitLuecken('z', 49.5, [[0, 6], [-30, 6], [30, 6]]);
+    // ===== 🪵 Bunte Holzzäune zwischen den Bereichen (mit Tor am Weg) =====
+    const zaunMat = M({ map: malTextur(64, (g, n) => { for (let x = 0; x < n; x += 16) { g.fillStyle = ['#e23b3b', '#ffd23f', '#3a7bd5', '#3fae5a'][x / 16]; g.fillRect(x, 0, 14, n); g.fillStyle = '#00000030'; g.fillRect(x + 14, 0, 2, n); } }), roughness: 0.8 });
+    const zaun = (achse, fest, a0, a1, tor) => {
+      for (const [p, q] of [[a0, tor[0]], [tor[1], a1]]) if (q - p > 0.2) achse === 'x' ? kiste(p, 0, fest - 0.12, q, 2.3, fest + 0.12, zaunMat, 'holz') : kiste(fest - 0.12, 0, p, fest + 0.12, 2.3, q, zaunMat, 'holz');
+      for (const t of tor) { const [x, zz] = achse === 'x' ? [t, fest] : [fest, t]; saeule(x, zz, 0.22, 0, 3.4, P.weiss, 'stein'); deko(new THREE.SphereGeometry(0.3, 10, 8), P.gold, x, 3.6, zz, false); }
+    };
+    zaun('z', 19.5, -26, 24, [-3.2, 3.2]);    // Achterbahn-Bereich
+    zaun('z', -20.5, -26, 24, [-3.2, 3.2]);   // Zirkus-Bereich
+    zaun('x', -24.5, -19, 19, [-3.2, 3.2]);   // Riesenrad-Bereich
+
+    // ===== 👻 GEISTERBAHN (dunkles Haus mit Gängen) =====
+    const dunkelWand = M({ map: malTextur(128, (g, n, zz) => { g.fillStyle = '#2a1a3a'; g.fillRect(0, 0, n, n); flecken(g, n, zz, ['#3a2450', '#1a1028', '#4a2a5a'], 80, 3, 14); }), roughness: 0.9 });
+    haus({ x0: -19, z0: -21, x1: -7, z1: -9, sh: 3.4, wm: dunkelWand, dm: P.dunkel, bm: P.boden, licht: 0x7a3aff, oeff: [{ s: 'o', m: 0.6, t: 'tuer' }, { s: 's', m: 0.75, t: 'tuer' }] });
+    wandL('z', -15, -20.85, -9.15, 0, 3.4, [{ m: -12, b: 1.6, u: 0, o: 2.3 }], dunkelWand, 'stein');
+    wandL('x', -15, -18.85, -15.15, 0, 3.4, [{ m: -17, b: 1.6, u: 0, o: 2.3 }], dunkelWand, 'stein');
+    wandL('x', -17, -14.85, -7.15, 0, 3.4, [{ m: -9.5, b: 1.6, u: 0, o: 2.3 }], dunkelWand, 'stein');
+    const gs = schildTex(['👻 GEISTERBAHN'], '#b07aff', '#120a1e', 512, 128);
+    deko(new THREE.PlaneGeometry(6, 1.5), M({ map: gs.t, emissive: 0xffffff, emissiveMap: gs.t, emissiveIntensity: 0.6 }), -13, 4.4, -8.6, false);
+    const geistMat = M({ color: 0xffffff, emissive: 0xbfe8ff, emissiveIntensity: 0.7, transparent: true, opacity: 0.85 });
+    for (const [x, zz] of [[-17.5, -19], [-11, -19], [-17, -11], [-9, -12], [-13, -15]]) {
+      const g = new THREE.Group();
+      const k = new THREE.Mesh(new THREE.SphereGeometry(0.4, 12, 10), geistMat); k.position.y = 0.4; g.add(k);
+      const r = new THREE.Mesh(new THREE.ConeGeometry(0.42, 0.9, 12, 1, true), geistMat); r.position.y = -0.1; r.rotation.x = Math.PI; g.add(r);
+      for (const s of [-1, 1]) { const a = new THREE.Mesh(new THREE.SphereGeometry(0.07, 8, 6), M({ color: 0x111111 })); a.position.set(s * 0.14, 0.48, 0.35); g.add(a); }
+      g.position.set(x, 1.8, zz); w.gruppe.add(g);
+      FP.geister.push({ g, x, zz, w: x * 3 + zz });
+    }
+    for (let k = 0; k < 8; k++) { const n = deko(new THREE.CircleGeometry(0.6, 6), M({ color: 0xdddddd, wireframe: true }), -19 + 0.17 + (k % 2) * 11.7, 2.8, -20 + k * 1.5, false); n.rotation.y = Math.PI / 2; }
+
+    // ===== 🕹️ SPIELHALLE (2 Stockwerke mit Automaten) =====
+    haus({ x0: 8, z0: -20, x1: 17, z1: -11, stock: 2, sh: 3.2, wm: M({ color: 0x3a2a6a, roughness: 0.7 }), dm: P.dunkel, bm: P.boden, licht: 0xff7ad8, oeff: [{ s: 'w', m: 0.5, t: 'tuer' }, { s: 's', m: 0.5, t: 'tuer' }, { s: 'n', m: 0.5, t: 'fenster', b: 2.5 }, { s: 'o', m: 0.5, t: 'fenster', st: 1, b: 2.5 }, { s: 's', m: 0.3, t: 'fenster', st: 1 }] });
+    const ss = schildTex(['🕹️ SPIELHALLE'], '#ff7ad8', '#120a1e', 512, 128);
+    deko(new THREE.PlaneGeometry(5, 1.2), M({ map: ss.t, emissive: 0xffffff, emissiveMap: ss.t, emissiveIntensity: 0.7 }), 7.82, 5.2, -15.5, false).rotation.y = -Math.PI / 2;
+    for (const [x, zz, st] of [[9, -19.3, 0], [10.6, -19.3, 0], [12.2, -19.3, 0], [16.3, -17, 0], [16.3, -14.5, 0], [9, -19.3, 1], [10.6, -19.3, 1], [12.2, -19.3, 1]]) {
+      const y = st * 3.2 + (st ? 0.27 : 0), f = [0xff3a6a, 0x3a9aff, 0xffd23f, 0x5ad86a][(x * 7 + zz) & 3];
+      const rot = zz > -18; const [bx, bz] = rot ? [0.35, 0.5] : [0.5, 0.35];
+      kiste(x - bx, y, zz - bz, x + bx, y + 1.8, zz + bz, M({ color: f, roughness: 0.4 }), 'stein');
+      const sc = deko(new THREE.PlaneGeometry(0.7, 0.55), M({ color: 0x111111, emissive: [0x6fd3ff, 0x9dff6a, 0xff8ad8][(x | 0) % 3], emissiveIntensity: 1.2 }), rot ? x - bx - 0.01 : x, y + 1.3, rot ? zz : zz + bz + 0.01, false);
+      sc.rotation.y = rot ? -Math.PI / 2 : 0;
+    }
+    kiste(9, 0, -13, 10.6, 0.9, -11.6, M({ color: 0xff3a6a }), 'stein');   // Greifautomat
+    deko(new THREE.BoxGeometry(1.5, 1.2, 1.3), M({ color: 0xbfe8ff, transparent: true, opacity: 0.35, roughness: 0.05 }), 9.8, 1.5, -12.3, false);
+
+    // ===== 🍔 IMBISS mit Tischen und Sonnenschirmen =====
+    haus({ x0: -18, z0: 12, x1: -9, z1: 19, wm: P.weiss, dm: P.markisen[2], bm: MAT.fliesen, oeff: [{ s: 'o', m: 0.5, t: 'tuer' }, { s: 'n', m: 0.5, t: 'fenster', b: 4 }, { s: 's', m: 0.4, t: 'tuer' }] });
+    kiste(-17.6, 0, 12.5, -13, 1.1, 13.3, MAT.holzwand, 'holz'); regal(-17.7, 14, -17.3, 18.5, 2.2);
+    const is = schildTex(['🍔 IMBISS'], '#ffb02a', '#2a1a10', 512, 128);
+    deko(new THREE.PlaneGeometry(4, 1), M({ map: is.t, emissive: 0xffffff, emissiveMap: is.t, emissiveIntensity: 0.5 }), -13.5, 4, 11.8, false).rotation.y = Math.PI;
+    for (const [x, zz, k] of [[-7, 9, 0], [-12, 7.5, 1], [-17, 8.5, 3]]) {
+      tisch(x, zz, 1.4, 1.4);
+      saeule(x, zz, 0.05, 0.76, 2.6, P.weiss, 'stein');
+      const schirm = deko(new THREE.ConeGeometry(1.5, 0.6, 12, 1, true), P.markisen[k], x, 2.7, zz); schirm.material.side = THREE.DoubleSide;
+    }
+    // ===== 🚻 Kiosk + Toiletten =====
+    haus({ x0: 9, z0: 12, x1: 15, z1: 17, wm: P.weiss, dm: P.markisen[3], bm: MAT.fliesen, oeff: [{ s: 'n', m: 0.5, t: 'tuer' }, { s: 'w', m: 0.5, t: 'fenster' }] });
+    haus({ x0: 15.6, z0: 12, x1: 18.6, z1: 17, wm: P.blau, dm: P.dunkel, bm: MAT.fliesen, oeff: [{ s: 'n', m: 0.5, t: 'tuer' }] });
+
+    // ===== 🌊 WILDWASSER-BAHN im Norden (Boote fahren um den Splash-Berg) =====
+    const W = PARK_WASSER, [ix0, iz0, ix1, iz1] = W.insel;
+    for (const [a, b, c, d] of [[W.x0 - 0.5, W.z0 - 0.5, W.x1 + 0.5, W.z0], [W.x0 - 0.5, W.z1, W.x1 + 0.5, W.z1 + 0.5], [W.x0 - 0.5, W.z0, W.x0, W.z1], [W.x1, W.z0, W.x1 + 0.5, W.z1]]) kiste(a, 0, b, c, 0.6, d, P.weiss, 'stein');
+    const wa = deko(new THREE.PlaneGeometry(W.x1 - W.x0, W.z1 - W.z0), MAT.wasser, (W.x0 + W.x1) / 2, 0.3, (W.z0 + W.z1) / 2, false); wa.rotation.x = -Math.PI / 2;
+    // Splash-Berg: Felsstufen, oben Wasserfall
+    for (const [h, y0, y1] of [[0, 0, 3], [1, 3, 6], [2, 6, 9], [3, 9, 12]]) kiste(ix0 + h * 1.4, y0, iz0 + h * 0.6, ix1 - h * 1.4, y1, iz1 - h * 0.6, MAT.fels, 'stein');
+    kiste(-1, 12, -57, 1, 12.3, -55, MAT.holzBrett, 'holz');
+    const fall = deko(new THREE.PlaneGeometry(2, 12), M({ color: 0x8fd8ff, transparent: true, opacity: 0.75, emissive: 0x3a8ab0, emissiveIntensity: 0.3 }), 0, 6, iz1 + 0.02, false); fall.receiveShadow = false;
+    for (let k = 0; k < 4; k++) {
+      const g = new THREE.Group();
+      const rumpf = new THREE.Mesh(new THREE.CapsuleGeometry(0.75, 1.4, 4, 12), MAT.rinde); rumpf.rotation.x = Math.PI / 2; rumpf.scale.set(1, 1, 0.6); g.add(rumpf);
+      const innen = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.2, 2.2), MAT.holzBrett); innen.position.y = 0.3; g.add(innen);
+      g.traverse(o => { o.castShadow = true; }); w.gruppe.add(g);
+      FP.boote.push({ g, p: plattform(1.0, 0.2, 1.0, M({ visible: false }), 'holz'), k });
+    }
+    const ws = schildTex(['🌊 SPLASH-BERG'], '#6fd3ff', '#0a2a4a', 512, 128);
+    deko(new THREE.PlaneGeometry(5, 1.25), M({ map: ws.t, emissive: 0xffffff, emissiveMap: ws.t, emissiveIntensity: 0.4 }), 0, 13.5, iz1 - 2.3, false);
+    // Seitenbecken-Bänke und Bäume
+    for (const x of [-38, 38]) { kiste(x - 4, 0, -60, x + 4, 2.5, -56, MAT.fels, 'stein'); kiste(x - 2, 2.5, -59, x + 2, 4.5, -57, MAT.fels, 'stein'); }
+
+    // ===== 🤠 WILDER WESTEN im Osten =====
+    const wild = (x0, z0, x1, z1, name, stock = 1, seite = 'w') => {
+      haus({ x0, z0, x1, z1, stock, sh: 3.2, wm: MAT.holzwand, dm: MAT.holzBrett, bm: MAT.holzBrett, art: 'holz', oeff: [{ s: seite, m: 0.5, t: 'tuer' }, { s: seite, m: 0.18, t: 'fenster' }, { s: seite, m: 0.82, t: 'fenster' }, { s: seite === 'w' ? 'o' : 'w', m: 0.5, t: 'fenster' }, ...(stock > 1 ? [{ s: seite, m: 0.5, t: 'fenster', st: 1, b: 2 }] : [])] });
+      const fx = seite === 'w' ? x0 : x1, top = stock * 3.2 + 0.3;
+      kiste(fx - 0.15, top, z0, fx + 0.15, top + 1.6, z1, MAT.holzwand, 'holz');   // hohe Fassade
+      const vx = seite === 'w' ? fx - 1.5 : fx;   // Veranda-Dach
+      kiste(vx, 2.9, z0 + 0.3, vx + 1.5, 3.1, z1 - 0.3, MAT.holzBrett, 'holz');
+      for (const zz of [z0 + 0.5, z1 - 0.5]) saeule(seite === 'w' ? fx - 1.35 : fx + 1.35, zz, 0.08, 0, 2.9, MAT.rinde, 'holz');
+      const { t } = schildTex([name], '#ffd23f', '#3a2210', 512, 128);
+      const s = deko(new THREE.PlaneGeometry(4, 1), M({ map: t, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: 0.3 }), fx + (seite === 'w' ? -0.17 : 0.17), top + 0.8, (z0 + z1) / 2, false);
+      s.rotation.y = seite === 'w' ? -Math.PI / 2 : Math.PI / 2;
+    };
+    wild(58, -40, 63, -32, '🍺 SALOON', 2); wild(58, -29, 63, -22, '⭐ SHERIFF'); wild(58, -19, 63, -12, '🏦 BANK'); wild(58, 8, 63, 15, '🏨 HOTEL', 2); wild(58, 18, 63, 25, '🐴 STALL');
+    wild(51, -36, 55, -29, '💈 FRISEUR', 1, 'o'); wild(51, -24, 55, -17, '🍞 BÄCKER', 1, 'o'); wild(51, 12, 55, 19, '🔨 SCHMIED', 1, 'o');
+    // Wasserturm (Stelzen zum Hochklettern)
+    for (const [a, b] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) kiste(56 + a * 1.3 - 0.12, 0, 0 + b * 1.3 - 0.12, 56 + a * 1.3 + 0.12, 6, 0 + b * 1.3 + 0.12, MAT.rinde, 'holz');
+    for (let y = 1; y < 6; y += 0.8) kiste(54.6, y, 1.15, 57.4, y + 0.08, 1.45, MAT.rinde, 'holz');
+    saeule(56, 0, 1.8, 6, 9, MAT.holzwand, 'holz');
+    deko(new THREE.ConeGeometry(2, 1.2, 14), MAT.rinde, 56, 9.6, 0);
+    for (const [x, zz] of [[56, -45], [56, 32], [52, 2], [60, -4]]) kiste(x - 0.5, 0, zz - 0.5, x + 0.5, 1, zz + 0.5, MAT.rinde, 'holz');   // Fässer
+    // ⛏️ Goldmine (Höhle) in der Ecke
+    hoehle(51.5, 51.5, ['######', '#K..O#', '#.##.#', '#.##..', '#.####', '..####'], MAT.fels);
+
+    // ===== 🏴‍☠️ PIRATENSCHIFF-SCHAUKEL im Westen =====
+    const SX = -56, SY = 12, SL = 9;
+    for (const zz of [-3, 3]) for (const s of [-1, 1]) { const l = Math.hypot(6, SY), b = deko(new THREE.CylinderGeometry(0.2, 0.25, l, 8), P.stahl, SX, SY / 2, s * 3); b.rotation.x = -s * Math.atan2(6, SY); b.position.x = SX + (zz > 0 ? 2.4 : -2.4); }
+    for (const x of [SX - 2.4, SX + 2.4]) { kiste(x - 0.3, 0, -0.3, x + 0.3, SY + 0.3, 0.3, P.stahl, 'stein'); for (let y = 1; y < SY; y += 0.7) kiste(x - 0.55, y, -0.1, x + 0.55, y + 0.08, 0.1, P.stahl, 'stein'); }
+    deko(new THREE.CylinderGeometry(0.35, 0.35, 5.4, 12), P.dunkel, SX, SY, 0).rotation.z = Math.PI / 2;
+    const schiff = new THREE.Group(); schiff.position.set(SX, SY, 0); w.gruppe.add(schiff);
+    const rumpfS = new THREE.Mesh(new THREE.CylinderGeometry(1.7, 1.7, 9, 18, 1, false, -Math.PI / 2, Math.PI), M({ map: TEX.holzwand, roughness: 0.9, side: THREE.DoubleSide }));
+    rumpfS.rotation.x = Math.PI / 2; rumpfS.rotation.z = 0; rumpfS.position.y = -SL - 0.05; rumpfS.scale.set(1, 1, 0.9); schiff.add(rumpfS);
+    const deck = new THREE.Mesh(new THREE.BoxGeometry(3.3, 0.15, 8.8), MAT.holzBrett); deck.position.y = -SL + 0.05; schiff.add(deck);
+    const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.15, 5, 8), MAT.rinde); mast.position.y = -SL + 2.5; schiff.add(mast);
+    const segel = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 2.4), M({ color: 0x1a1a1a, side: THREE.DoubleSide })); segel.position.set(0, -SL + 3, 0.1); segel.rotation.y = Math.PI / 2; schiff.add(segel);
+    const tk = new THREE.Mesh(new THREE.CircleGeometry(0.6, 16), M({ color: 0xffffff, side: THREE.DoubleSide })); tk.position.set(0.02, -SL + 3.2, 0.1); tk.rotation.y = Math.PI / 2; schiff.add(tk);
+    for (const s of [-1, 1]) { const st = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, SL, 6), P.stahl); st.position.set(s * 1.2, -SL / 2, 0); schiff.add(st); }
+    schiff.traverse(o => { o.castShadow = true; });
+    FP.schiff = { g: schiff, p: plattform(1.55, 0.15, 4.2, M({ visible: false }), 'holz'), SX, SY, SL };
+    kiste(SX - 4, 0, -6, SX + 4, 0.3, 6, P.pflaster, 'stein');
+
+    // ===== 🪞 SPIEGELKABINETT im Nordwesten (Labyrinth aus Spiegeln) =====
+    const spiegel = M({ color: 0xcfe8ff, metalness: 0.9, roughness: 0.08, emissive: 0x2a4a6a, emissiveIntensity: 0.35 });
+    haus({ x0: -63, z0: -42, x1: -51, z1: -26, sh: 3.2, wm: P.lila, dm: P.dunkel, bm: MAT.fliesen, licht: 0xbfe0ff, oeff: [{ s: 'o', m: 0.5, t: 'tuer' }, { s: 's', m: 0.5, t: 'tuer' }] });
+    const sz = zufall(5150);
+    for (let i = 0; i < 5; i++) for (let j = 0; j < 6; j++) {
+      const x = -62 + i * 2.2, zz = -41 + j * 2.2;
+      if (sz() < 0.45) kiste(x - 0.06, 0, zz, x + 0.06, 3.2, zz + 2.1, spiegel, 'stein');
+      else if (sz() < 0.5) kiste(x, 0, zz - 0.06, x + 2.1, 3.2, zz + 0.06, spiegel, 'stein');
+    }
+    const sp = schildTex(['🪞 SPIEGEL-KABINETT'], '#bfe0ff', '#2a1a40', 512, 128);
+    deko(new THREE.PlaneGeometry(5, 1.25), M({ map: sp.t, emissive: 0xffffff, emissiveMap: sp.t, emissiveIntensity: 0.5 }), -50.8, 4.2, -34, false).rotation.y = Math.PI / 2;
+
+    // ===== 🎤 BÜHNE im Süden =====
+    kiste(-10, 0, 55, 10, 1.4, 62, MAT.holzBrett, 'holz');
+    for (let k = 0; k < 3; k++) kiste(-3, 0, 55 - (k + 1) * 0.7, 3, 1.4 - (k + 1) * 0.35, 55 - k * 0.7, MAT.holzBrett, 'holz');
+    for (const x of [-9.7, 9.7]) { saeule(x, 61.7, 0.25, 1.4, 7.5, P.dunkel, 'stein'); kiste(x - 1, 1.4, 59.5, x + 1, 3.6, 61.4, P.dunkel, 'stein'); }
+    kiste(-10.5, 7.5, 54.5, 10.5, 8, 62.5, P.markisen[4], 'stein');
+    kiste(-10, 1.4, 62, 10, 7.5, 62.4, M({ color: 0x8a1a3a, roughness: 0.9 }), 'stein');
+    for (let k = 0; k < 6; k++) { const b = deko(new THREE.SphereGeometry(0.25, 10, 8), P.birne[k % 4], -8 + k * 3.2, 7.3, 55, false); FP.birnen.push(b.material); }
+    const bs = schildTex(['🎤 AFFEN-BÜHNE'], '#ff5ab4', '#2a1a40', 1024, 192);
+    deko(new THREE.PlaneGeometry(10, 1.9), M({ map: bs.t, emissive: 0xffffff, emissiveMap: bs.t, emissiveIntensity: 0.5 }), 0, 5.2, 61.95, false).rotation.y = Math.PI;
+    for (const zz of [51.5, 53]) for (const x of [-7.5, 7.5]) kiste(x - 2, 0.4, zz, x + 2, 0.5, zz + 0.6, MAT.holzBrett, 'holz');   // Zuschauerbänke
+
+    // ===== 🌲 KLETTERWALD im Südosten (Plattformen + Hängebrücken) =====
+    const kw = [[24, 54], [32, 52], [40, 56], [30, 60], [22, 61]];
+    for (const [x, zz] of kw) riesenBaum(x, zz, 0.7, 11, [[4, 1.4], [8, 1.1]], MAT.blatt2);
+    for (let k = 0; k < kw.length - 1; k++) {
+      const [a, b] = kw[k], [c, d] = kw[k + 1], y = k % 2 ? 8 : 4;
+      const dx = c - a, dz = d - b, l = Math.hypot(dx, dz);
+      for (let s = 1.4; s < l - 1.4; s += 0.6) { const x = a + dx * s / l, zz = b + dz * s / l; kiste(x - 0.4, y, zz - 0.4, x + 0.4, y + 0.12, zz + 0.4, MAT.holzBrett, 'holz'); }
+    }
+    // ===== 🌭 Food-Trucks + Picknick im Südwesten =====
+    for (const [x, zz, f] of [[-34, 54, 0], [-24, 54, 2], [-14, 57, 4]]) {
+      kiste(x - 2.5, 0.4, zz - 1.2, x + 2.5, 3, zz + 1.2, P.huepf[f], 'stein');
+      kiste(x + 1.2, 0.4, zz - 1.2, x + 2.5, 2.2, zz + 1.2, P.weiss, 'stein');
+      for (const q of [-1.8, 1.8]) for (const s of [-1, 1]) { const r = deko(new THREE.CylinderGeometry(0.4, 0.4, 0.3, 12), P.dunkel, x + q, 0.4, zz + s * 1.2, false); r.rotation.x = Math.PI / 2; }
+      kiste(x - 2.5, 3, zz - 1.2, x + 2.5, 3.15, zz + 1.2, P.markisen[f], 'pilz', { huepf: true });
+    }
+    for (const [x, zz] of [[-30, 60], [-22, 61], [-38, 60]]) { tisch(x, zz, 2, 0.9); kiste(x - 1, 0.42, zz - 1.1, x + 1, 0.5, zz - 0.8, MAT.holzBrett, 'holz'); kiste(x - 1, 0.42, zz + 0.8, x + 1, 0.5, zz + 1.1, MAT.holzBrett, 'holz'); }
+    // ===== Wege nach draußen =====
+    const pf = (x0, z0, x1, z1) => { const d = deko(new THREE.PlaneGeometry(x1 - x0, z1 - z0), P.pflaster, (x0 + x1) / 2, 0.013, (z0 + z1) / 2, false); d.rotation.x = -Math.PI / 2; };
+    pf(-2.5, 47, 2.5, 55); pf(50, -2.5, 64, 2.5); pf(55, -46, 57.5, 34); pf(-64, -2.5, -46, 2.5); pf(-2.5, -50, 2.5, -46);
+  }
 
   // =====================================================================
   //  🏠 LOBBY: Baumhaus-Lichtung. Hier wartet man, sucht Karte + Spiel aus
