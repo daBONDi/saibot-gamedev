@@ -129,8 +129,9 @@ export function weitereKarten(w) {
       const lx = (x0 + x1) / 2, lz = (z0 + z1) / 2, ly = (st + 1) * sh - 0.25;
       const l = new THREE.PointLight(o.licht || 0xffe2b0, 7, Math.max(x1 - x0, z1 - z0) * 1.6, 1.4); l.position.set(lx, ly - 0.3, lz); w.gruppe.add(l);
       deko(LAMPE_GEO, MAT.lampeHaus, lx, ly, lz, false);
-      const d = deko(new THREE.PlaneGeometry(x1 - x0 - 0.3, z1 - z0 - 0.3), MAT.deckeInnen, lx, (st + 1) * sh - 0.01, lz, false);   // helle Zimmerdecke
-      d.rotation.x = Math.PI / 2; d.receiveShadow = false;
+      // helle Zimmerdecke (mit Loch über der Leiter, wenn es weiter nach oben geht)
+      const yd = (st + 1) * sh - 0.01, teile = st < stock - 1 ? [[x0 + 0.15, z0 + 0.15, x1 - 1.8, z1 - 0.15], [x1 - 1.8, z0 + 0.15, x1 - 0.15, z1 - 1.8]] : [[x0 + 0.15, z0 + 0.15, x1 - 0.15, z1 - 0.15]];
+      for (const [a, b, c, e] of teile) { const d = deko(new THREE.PlaneGeometry(c - a, e - b), MAT.deckeInnen, (a + c) / 2, yd, (b + e) / 2, false); d.rotation.x = Math.PI / 2; d.receiveShadow = false; }
     }
     if (bm) for (let st = 0; st < stock; st++) { const f = deko(new THREE.PlaneGeometry(x1 - x0 - 0.3, z1 - z0 - 0.3), bm, (x0 + x1) / 2, st * sh + (st ? 0.27 : 0.02), (z0 + z1) / 2, false); f.rotation.x = -Math.PI / 2; f.receiveShadow = true; }
   };
