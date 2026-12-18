@@ -297,9 +297,9 @@ karteBauen();
 // ---------------------------------------------------------------------
 //  Kollision: eine Kugel (der Affe) gegen Kisten und Säulen
 // ---------------------------------------------------------------------
-const KONTAKT = { boden: false, wand: false, huepf: false, wasser: false };
+const KONTAKT = { boden: false, wand: false, huepf: false, wasser: false, decke: false, wnx: 0, wnz: 0, deckeY: 0 };
 function aufloesen(p, v) {
-  KONTAKT.boden = KONTAKT.wand = KONTAKT.huepf = false;
+  KONTAKT.boden = KONTAKT.wand = KONTAKT.huepf = KONTAKT.decke = false;
   if (p.y < R) { p.y = R; if (v.y < 0) v.y = 0; KONTAKT.boden = true; }
   for (const c of KOLL) {
     let qx, qy, qz, innen = false, nx = 0, ny = 0, nz = 0, tief = 0;
@@ -334,7 +334,10 @@ function aufloesen(p, v) {
     const vn = v.x * nx + v.y * ny + v.z * nz;
     if (vn < 0) { v.x -= nx * vn; v.y -= ny * vn; v.z -= nz * vn; }
     if (ny > 0.6) { KONTAKT.boden = true; if (c.huepf) KONTAKT.huepf = true; }
-    else if (Math.abs(ny) < 0.5) KONTAKT.wand = true;
+    else if (Math.abs(ny) < 0.5) {
+      KONTAKT.wand = true;
+      const h = Math.hypot(nx, nz) || 1; KONTAKT.wnx = nx / h; KONTAKT.wnz = nz / h;   // Richtung weg von der Wand
+    } else if (ny < -0.5) { KONTAKT.decke = true; KONTAKT.deckeY = c.y0; }
   }
   KONTAKT.wasser = p.z > 25 && p.z < 29 && p.y < 0.9;
   return KONTAKT;
@@ -342,11 +345,13 @@ function aufloesen(p, v) {
 // In kleinen Schritten bewegen, damit man nicht durch Wände flutscht
 function schieben(p, v, dx, dy, dz) {
   const l = Math.hypot(dx, dy, dz), n = Math.max(1, Math.ceil(l / 0.18));
-  const erg = { boden: false, wand: false, huepf: false, wasser: false };
+  const erg = { boden: false, wand: false, huepf: false, wasser: false, decke: false, wnx: 0, wnz: 0, deckeY: 0 };
   for (let i = 0; i < n; i++) {
     p.x += dx / n; p.y += dy / n; p.z += dz / n;
     const k = aufloesen(p, v);
-    erg.boden ||= k.boden; erg.wand ||= k.wand; erg.huepf ||= k.huepf; erg.wasser ||= k.wasser;
+    erg.boden ||= k.boden; erg.huepf ||= k.huepf; erg.wasser ||= k.wasser;
+    if (k.wand) { erg.wand = true; erg.wnx = k.wnx; erg.wnz = k.wnz; }
+    if (k.decke) { erg.decke = true; erg.deckeY = k.deckeY; }
   }
   return erg;
 }
@@ -992,6 +997,8 @@ function botDenken(e) {
       }
     }
   }
+  // 🧗 Klettern? Ziel oben = ja, Ziel unten = lieber nicht, sonst manchmal
+  e.kletterLust = hoch > 0.8 ? 1 : hoch < -1.5 ? 0 : 0.55;
   if (!zx && !zz) {
     // Herumspazieren
     if (!e.ziel || e.pos.distanceTo(e.ziel) < 2 || Math.random() < 0.05) e.ziel = new THREE.Vector3(rnd(-26, 26), 0, rnd(-26, 26));
@@ -1033,8 +1040,71 @@ function botDenken(e) {
   e.kiT = rnd(0.12, 0.45) / botStufe;
   if (spiel.modus === 'parasit' && !jaeger && e.leise) e.kiT += rnd(0.3, 1.2);   // leise schleichen
 }
+// 🧗 Bots klettern Hand über Hand: Hand oben festhalten, Körper hochziehen, andere Hand nachgreifen
+function griffSetzen(e, i, weit) {
+  const g = e.klettern, s = i ? 1 : -1, tx = -g.nz, tz = g.nx;
+  if (g.art === 'wand') e.haende[i].set(e.pos.x - g.nx * (R + 0.03) + tx * s * 0.32, e.pos.y + weit, e.pos.z - g.nz * (R + 0.03) + tz * s * 0.32);
+  else e.haende[i].set(e.pos.x + g.nx * weit + tx * s * 0.32, g.deckeY - 0.03, e.pos.z + g.nz * weit + tz * s * 0.32);
+}
+function kletterStart(e, nx, nz) {
+  e.klettern = { art: 'wand', nx, nz, t: 0, phase: 0, los: 0, hand: 0, deckeY: 0 };
+  griffSetzen(e, 0, 0.75); griffSetzen(e, 1, 0.3);
+  e.ry = Math.atan2(nx, nz);
+  laermMachen(e, 0.1);
+}
+function kletterEnde(e, vx, vy, vz, pause = 0.8) {
+  e.klettern = null; e.vel.set(vx, vy, vz); e.boden = false; e.kletterT = pause; e.sprungT = 0;
+}
+function kletterUpdate(e, dt) {
+  const g = e.klettern;
+  g.t += dt;
+  const takt = 0.22 / Math.sqrt(botStufe);
+  const vorher = Math.floor(g.phase);
+  g.phase += dt / takt;
+  const zug = Math.sin(Math.PI * (g.phase % 1));            // 0 → 1 → 0: ein kräftiger Zug pro Griff
+  let tempo = 2.6 * Math.sqrt(botStufe) * (istJaeger(e) ? 1.1 : 1) * (0.25 + 1.5 * zug);
+  if (e.langsamT > 0) tempo *= 0.55;
+  if (istJaeger(e) && e.turboT > 0) tempo *= 1.4;
+  if (g.art === 'wand') e.vel.set(-g.nx * 1.5, tempo, -g.nz * 1.5);     // an die Wand drücken und hochziehen
+  else e.vel.set(g.nx * tempo * 0.8, 1.5, g.nz * tempo * 0.8);          // unter der Decke nach außen hangeln
+  const k = schieben(e.pos, e.vel, e.vel.x * dt, e.vel.y * dt, e.vel.z * dt);
+  if (Math.floor(g.phase) !== vorher) { g.hand ^= 1; griffSetzen(e, g.hand, g.art === 'wand' ? 0.8 : 0.7); laermMachen(e, 0.06); }
+  if (g.art === 'wand') {
+    e.ry = Math.atan2(g.nx, g.nz);
+    if (k.decke && g.t > 0.15) {
+      // Kopf stößt an (z. B. Plattform am Stamm) → unter der Decke nach außen hangeln
+      g.art = 'decke'; g.deckeY = k.deckeY; g.los = 0; griffSetzen(e, 0, 0.3); griffSetzen(e, 1, 0.65);
+    } else if ((!k.wand || k.boden) && g.t > 0.25) {
+      g.los += dt;
+      if (g.los > 0.06 || k.boden) kletterEnde(e, -g.nx * 3.2, 4.8, -g.nz * 3.2);   // oben angekommen: drüberschwingen
+    } else g.los = 0;
+  } else {
+    e.ry = Math.atan2(-g.nx, -g.nz);
+    if (!k.decke) {
+      g.los += dt;
+      if (g.los > 0.06) {
+        // Kante erreicht → an der Kante hochziehen
+        e.pos.y = Math.max(e.pos.y, g.deckeY + 0.05);
+        e.pos.x -= g.nx * 0.15; e.pos.z -= g.nz * 0.15;
+        g.art = 'wand'; g.t = 0.1; g.los = 0; griffSetzen(e, 0, 0.5); griffSetzen(e, 1, 0.2);
+      }
+    } else g.los = 0;
+  }
+  if (!e.klettern) return;
+  // Loslassen: Ziel ist weit unten, zu lange geklettert oder kein Halt mehr
+  if ((e.kletterLust === 0 && g.t > 0.6 && Math.random() < dt * 2) || g.t > 14) kletterEnde(e, g.nx * 3, 2, g.nz * 3, 1.2);
+}
+
 function botUpdate(e, dt) {
   e.schutzT -= dt; e.sprungT += dt; e.kletterT -= dt; e.faehigT -= dt; e.radarT -= dt; e.waffeT -= dt;
+  if (e.klettern && festgehalten(e)) e.klettern = null;
+  if (e.klettern) {
+    e.kiT -= dt;
+    if (e.kiT <= 0) { const v = e.vel.clone(); botDenken(e); e.vel.copy(v); }   // weiter überlegen (Ziel, Waffe), aber nicht abspringen
+    kletterUpdate(e, dt);
+    e.steckT = 0; e.letztePos.copy(e.pos);
+    if (e.klettern) return;
+  }
   if (festgehalten(e)) { e.vel.x = e.vel.z = 0; e.kiT = 0.5; }
   else if (e.boden) {
     const r = Math.exp(-dt * 8); e.vel.x *= r; e.vel.z *= r;
@@ -1046,8 +1116,16 @@ function botUpdate(e, dt) {
   const k = schieben(e.pos, e.vel, e.vel.x * dt, e.vel.y * dt, e.vel.z * dt);
   if (k.boden && !e.boden && vy < -6) laermMachen(e, -vy / 18);
   if (k.huepf) e.vel.y = 13;
-  // An Wänden und Stämmen hochklettern
-  if (k.wand && !k.boden && e.kletterT <= 0 && Math.random() < 0.6) { e.vel.y = 6.5 * Math.sqrt(botStufe); e.vel.x = vx * 0.6; e.vel.z = vz * 0.6; e.kletterT = 0.3; }
+  // 🧗 An Wänden und Stämmen festhalten und hochklettern
+  if (k.wand && e.kletterT <= 0 && !festgehalten(e) && -(vx * k.wnx + vz * k.wnz) > 0.8) {
+    if (Math.random() < (e.kletterLust ?? 0.55)) kletterStart(e, k.wnx, k.wnz);
+    else {
+      // lieber außen herum: an der Wand entlang abdrehen
+      const s = Math.random() < 0.5 ? 1 : -1, t = rnd(3.5, 5);
+      e.vel.x = -k.wnz * s * t + k.wnx * 1.5; e.vel.z = k.wnx * s * t + k.wnz * 1.5;
+      e.ry = Math.atan2(-e.vel.x, -e.vel.z); e.kletterT = 0.8;
+    }
+  }
   if (k.wasser) { e.vel.x *= Math.exp(-dt * 2.5); e.vel.z *= Math.exp(-dt * 2.5); }
   e.boden = k.boden;
   // Steckt fest?
