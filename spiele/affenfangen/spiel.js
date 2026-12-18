@@ -704,51 +704,113 @@ function ringelSchwanz(add, mat, x, y, z, dick = 0.05, gr = 1) {
   const kurve = new THREE.CatmullRomCurve3([p(0, 0, 0), p(0, 0.05, -0.3), p(0, 0.4, -0.45), p(0, 0.55, -0.25), p(0, 0.4, -0.15)]);
   return add(new THREE.TubeGeometry(kurve, 24, dick, 6), mat, 0, 0, 0, 1, 1, 1);
 }
-// 🦠 Der Parasit-Affe: keine Beine, lange Krallenarme, Ranken auf dem Rücken
+// 🖌️ Monster-Texturen (einmal malen, dann teilen)
+const MON_TEX = {};
+const monTex = (name, f) => MON_TEX[name] || (MON_TEX[name] = f());
+// Wurm-Linie (für Adern, Risse, Ranken)
+function kringel(c, z, x, y, schritte, len, breite) {
+  let w = z() * 7; c.lineWidth = breite; c.beginPath(); c.moveTo(x, y);
+  for (let k = 0; k < schritte; k++) { w += (z() - 0.5) * 1.3; x += Math.cos(w) * len; y += Math.sin(w) * len; c.lineTo(x, y); }
+  c.stroke();
+}
+// 🦠 Der Parasit-Affe: keine Beine, lange Krallenarme, Ranken auf dem Rücken, Schleim und Adern
 function baueParasit() {
-  const g = new THREE.Group();
-  const haut = new THREE.MeshStandardMaterial({ color: 0x7f9a86, roughness: 0.35, metalness: 0.05 });
-  const dunkel = new THREE.MeshStandardMaterial({ color: 0x24302a, roughness: 0.6 });
-  const fleck = new THREE.MeshStandardMaterial({ color: 0x4f7a3a, roughness: 0.3 });
-  const zahn = new THREE.MeshStandardMaterial({ color: 0xf2f0d8, roughness: 0.4 });
-  const auge = new THREE.MeshStandardMaterial({ color: 0xb6ff5a, emissive: 0x7dff2a, emissiveIntensity: 2.2 });
-  const teil = (geo, mat, x, y, z, sx = 1, sy = 1, sz = 1) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.scale.set(sx, sy, sz); m.castShadow = true; g.add(m); return m; };
-  // Rumpf: vorgebeugt, unten zerfranst (keine Beine!)
-  const rumpf = teil(new THREE.CapsuleGeometry(0.34, 0.5, 6, 14), haut, 0, 0.05, 0.05, 1.15, 1, 0.85); rumpf.rotation.x = 0.55;
-  for (let k = 0; k < 7; k++) { const w = k / 7 * Math.PI * 2; const z = teil(new THREE.ConeGeometry(0.08, 0.32, 6), haut, Math.cos(w) * 0.25, -0.38, Math.sin(w) * 0.2 - 0.1); z.rotation.x = Math.PI; }
-  for (let k = 0; k < 6; k++) teil(new THREE.SphereGeometry(0.06 + Math.random() * 0.05, 8, 6), fleck, (Math.random() - 0.5) * 0.6, Math.random() * 0.5 - 0.1, -0.1 + Math.random() * 0.4);
-  // Kopf mit Riesen-Grinsen
-  const kopf = new THREE.Group(); kopf.position.set(0, 0.62, 0.3); g.add(kopf);
-  const kt = (geo, mat, x, y, z, sx = 1, sy = 1, sz = 1) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.scale.set(sx, sy, sz); kopf.add(m); return m; };
-  kt(new THREE.SphereGeometry(0.3, 18, 14), haut, 0, 0.05, 0, 0.95, 1.2, 0.95);
-  kt(new THREE.SphereGeometry(0.2, 14, 10), dunkel, 0, -0.05, 0.16, 1.15, 0.55, 0.6);
-  for (let k = 0; k < 9; k++) kt(new THREE.ConeGeometry(0.025, 0.07, 4), zahn, -0.17 + k * 0.042, 0.01, 0.27 - Math.abs(k - 4) * 0.012).rotation.x = Math.PI;
-  for (let k = 0; k < 8; k++) kt(new THREE.ConeGeometry(0.022, 0.06, 4), zahn, -0.15 + k * 0.043, -0.1, 0.26 - Math.abs(k - 3.5) * 0.012);
-  for (const sx of [-1, 1]) {
-    kt(new THREE.SphereGeometry(0.075, 10, 8), dunkel, sx * 0.11, 0.17, 0.21);
-    kt(new THREE.SphereGeometry(0.04, 8, 6), auge, sx * 0.11, 0.17, 0.27);
+  const { g, teil } = monsterGrund();
+  const hautT = monTex('parasit', () => { const t = malTextur(256, (c, n, z) => {
+    c.fillStyle = '#93b29c'; c.fillRect(0, 0, n, n);
+    for (let i = 0; i < 70; i++) { c.fillStyle = z() < 0.5 ? '#7c9c86' : '#abc8b0'; c.globalAlpha = 0.45; c.beginPath(); c.arc(z() * n, z() * n, 4 + z() * 16, 0, 7); c.fill(); }
+    c.strokeStyle = '#3d5a3e'; c.globalAlpha = 0.75;
+    for (let i = 0; i < 16; i++) kringel(c, z, z() * n, z() * n, 14, 7, 1 + z() * 2);
+    c.strokeStyle = '#a8ff6a'; c.globalAlpha = 0.35;
+    for (let i = 0; i < 6; i++) kringel(c, z, z() * n, z() * n, 10, 6, 1);
+    c.globalAlpha = 1;
+    for (let i = 0; i < 40; i++) { c.fillStyle = '#56704f'; c.beginPath(); c.arc(z() * n, z() * n, 1 + z() * 1.5, 0, 7); c.fill(); }
+  }); t.repeat.set(2, 2); return t; });
+  const haut = randLicht(STD(0xffffff, { map: hautT, roughness: 0.32, metalness: 0.05 }), 0xb6ff5a, 0.4);
+  const dunkel = STD(0x1c2620, { roughness: 0.6 }), mund = STD(0x5a1a24, { roughness: 0.5 });
+  const fleck = STD(0x4f7a3a, { roughness: 0.3 }), zahn = STD(0xe8e4c0, { roughness: 0.35 }), kralle = STD(0x2a2420, { roughness: 0.3, metalness: 0.2 });
+  const auge = LEUCHT(0xb6ff5a);
+  const beule = new THREE.MeshStandardMaterial({ color: 0xc4ff7a, emissive: 0x7dff2a, emissiveIntensity: 1, roughness: 0.15 });
+  const schleim = new THREE.MeshStandardMaterial({ color: 0x9dff5a, emissive: 0x3a8a10, emissiveIntensity: 0.6, transparent: true, opacity: 0.7, roughness: 0.05 });
+  // Rumpf: vorgebeugt, mit Rippen und Rückenstacheln
+  const rumpf = teil(new THREE.CapsuleGeometry(0.34, 0.5, 8, 16), haut, 0, 0.05, 0.05, 1.15, 1, 0.85); rumpf.rotation.x = 0.55;
+  for (let k = 0; k < 3; k++) { const r = teil(new THREE.TorusGeometry(0.3 - k * 0.02, 0.012, 6, 16, Math.PI * 0.7), fleck, 0, 0.32 - k * 0.12, 0.17 + k * 0.03, 1.1, 1, 0.9); r.rotation.set(-1.0, 0, Math.PI * 0.05 + Math.PI); }
+  for (let k = 0; k < 7; k++) { const s = teil(new THREE.ConeGeometry(0.045 - k * 0.003, 0.2 - k * 0.012, 6), kralle, 0, 0.6 - k * 0.13, -0.2 - k * 0.04); s.rotation.x = -0.9 - k * 0.08; }
+  // leuchtende Eiter-Beulen (pulsieren)
+  const beulen = [];
+  for (const [x, y, z, r] of [[0.28, 0.2, 0.15, 0.06], [-0.3, 0.05, 0.1, 0.075], [0.22, -0.2, 0.22, 0.05], [-0.18, 0.35, -0.12, 0.05], [0.32, 0.35, -0.05, 0.04], [-0.05, -0.25, 0.3, 0.045]]) beulen.push(teil(new THREE.SphereGeometry(r, 10, 8), beule, x, y, z));
+  // Zerfranste Unterseite: Tentakel aus 3 Gliedern (wackeln)
+  const tentakel = [];
+  for (let k = 0; k < 8; k++) {
+    const w = k / 8 * Math.PI * 2, tg = new THREE.Group(); tg.position.set(Math.cos(w) * 0.26, -0.32, Math.sin(w) * 0.2 - 0.05); g.add(tg);
+    let el = tg;
+    for (let j = 0; j < 3; j++) {
+      const s = teil(new THREE.CapsuleGeometry(0.06 - j * 0.015, 0.12, 4, 8), j === 2 ? fleck : haut, 0, -0.1, 0, 1, 1, 1, el);
+      const n = new THREE.Group(); n.position.y = -0.18; el.add(n); el = n;
+      if (j === 2) s.position.y = -0.08;
+    }
+    tentakel.push({ tg, w });
   }
+  // Kopf mit Riesen-Grinsen und Klapp-Kiefer
+  const kopf = new THREE.Group(); kopf.position.set(0, 0.62, 0.3); g.add(kopf);
+  const kt = (geo, mat, x, y, z, sx = 1, sy = 1, sz = 1) => teil(geo, mat, x, y, z, sx, sy, sz, kopf);
+  kt(new THREE.SphereGeometry(0.3, 20, 16), haut, 0, 0.05, 0, 0.95, 1.2, 0.95);
+  kt(new THREE.SphereGeometry(0.2, 14, 10), mund, 0, -0.05, 0.16, 1.15, 0.55, 0.6);
+  for (let k = 0; k < 9; k++) kt(new THREE.ConeGeometry(0.025, 0.08 + (k % 3 === 1 ? 0.03 : 0), 4), zahn, -0.17 + k * 0.042, 0.01, 0.27 - Math.abs(k - 4) * 0.012).rotation.x = Math.PI;
+  const kiefer = new THREE.Group(); kiefer.position.set(0, -0.06, 0.05); kopf.add(kiefer);
+  teil(new THREE.SphereGeometry(0.19, 14, 10), haut, 0, -0.07, 0.07, 1.1, 0.45, 0.85, kiefer);
+  for (let k = 0; k < 8; k++) teil(new THREE.ConeGeometry(0.022, 0.065, 4), zahn, -0.15 + k * 0.043, -0.03, 0.21 - Math.abs(k - 3.5) * 0.012, 1, 1, 1, kiefer);
+  const zunge = teil(new THREE.CapsuleGeometry(0.045, 0.12, 4, 8), STD(0xc84a6a, { roughness: 0.3 }), 0.03, -0.05, 0.16, 1.2, 1, 0.5, kiefer); zunge.rotation.x = Math.PI / 2 - 0.3;
+  // Sabberfäden
+  const sabber = [];
+  for (const sx of [-0.1, 0.07]) { const f = new THREE.Group(); f.position.set(sx, -0.12, 0.26); kopf.add(f); teil(new THREE.CylinderGeometry(0.008, 0.014, 0.22, 5), schleim, 0, -0.11, 0, 1, 1, 1, f); teil(new THREE.SphereGeometry(0.022, 8, 6), schleim, 0, -0.23, 0, 1, 1.3, 1, f); sabber.push(f); }
+  for (const sx of [-1, 1]) {
+    kt(new THREE.SphereGeometry(0.08, 12, 10), dunkel, sx * 0.11, 0.17, 0.21);
+    kt(new THREE.SphereGeometry(0.045, 10, 8), auge, sx * 0.11, 0.17, 0.27);
+    kt(new THREE.BoxGeometry(0.012, 0.06, 0.01), dunkel, sx * 0.11, 0.17, 0.315);   // Schlitz-Pupille
+  }
+  // 3 kleine Extra-Augen auf der Stirn
+  const miniAugen = [];
+  for (const [x, y] of [[-0.06, 0.33], [0.07, 0.35], [0.0, 0.42]]) { kt(new THREE.SphereGeometry(0.03, 8, 6), dunkel, x, y, 0.2); miniAugen.push(kt(new THREE.SphereGeometry(0.018, 8, 6), auge, x, y, 0.225)); }
   affenGesicht(kt, { r: 0.3, haut, fell: haut, dunkel, innen: fleck, nase: [0, 0.07, 0.27], braue: [0.27, 0.17], ohrX: 0.95, ohrY: 0.12 });
-  // Wackel-Ranken auf dem Rücken
+  // Wackel-Ranken auf dem Rücken mit leuchtender Spitze und Saugnäpfen
   const ranken = [];
   for (let k = 0; k < 3; k++) {
     const r = new THREE.Group(); r.position.set((k - 1) * 0.2, 0.35, -0.25); g.add(r);
     let y = 0;
-    for (let j = 0; j < 6; j++) { const s = new THREE.Mesh(new THREE.SphereGeometry(0.07 - j * 0.008, 8, 6), j === 5 ? fleck : haut); s.position.set(0, y, -j * 0.09); y += 0.08; r.add(s); }
+    for (let j = 0; j < 7; j++) {
+      const s = new THREE.Mesh(new THREE.SphereGeometry(0.07 - j * 0.007, 10, 8), j === 6 ? beule : haut); s.position.set(0, y, -j * 0.09); s.castShadow = true; r.add(s);
+      if (j > 0 && j < 6) { const n = new THREE.Mesh(new THREE.TorusGeometry(0.018, 0.007, 4, 8), dunkel); n.position.set(0, y + 0.06 - j * 0.006, -j * 0.09); n.rotation.x = Math.PI / 2; r.add(n); }
+      y += 0.08;
+    }
     ranken.push(r);
   }
-  // Lange Arme mit Krallen
-  const armGeo = new THREE.CylinderGeometry(0.06, 0.1, 1, 8); armGeo.translate(0, 0.5, 0);
+  // Lange Arme mit 4 gegliederten Krallenfingern
+  const armGeo = new THREE.CylinderGeometry(0.06, 0.1, 1, 10); armGeo.translate(0, 0.5, 0);
   const arme = [], haende = [];
   for (let i = 0; i < 2; i++) {
     const a = new THREE.Mesh(armGeo, haut); a.castShadow = true; g.add(a); arme.push(a);
     const h = new THREE.Group(); g.add(h); haende.push(h);
-    const ball = new THREE.Mesh(new THREE.SphereGeometry(0.13, 10, 8), haut); ball.scale.set(1.1, 0.7, 1.3); h.add(ball);
-    for (let k = 0; k < 3; k++) { const kr = new THREE.Mesh(new THREE.ConeGeometry(0.035, 0.22, 5), dunkel); kr.position.set((k - 1) * 0.07, -0.05, 0.16); kr.rotation.x = Math.PI / 2 + 0.4; h.add(kr); }
+    teil(new THREE.SphereGeometry(0.13, 12, 10), haut, 0, 0, 0, 1.1, 0.7, 1.3, h);
+    for (let k = 0; k < 4; k++) {
+      const x = (k - 1.5) * 0.055;
+      teil(new THREE.SphereGeometry(0.03, 8, 6), fleck, x, 0.03, 0.1, 1, 1, 1, h);   // Knöchel
+      const f = teil(new THREE.CapsuleGeometry(0.025, 0.1, 4, 6), haut, x, -0.02, 0.17, 1, 1, 1, h); f.rotation.x = Math.PI / 2 + 0.3;
+      const kr = teil(new THREE.ConeGeometry(0.025, 0.17, 5), kralle, x, -0.08, 0.26, 1, 1, 1, h); kr.rotation.x = Math.PI / 2 + 0.7;
+    }
+    const d = teil(new THREE.ConeGeometry(0.03, 0.16, 5), kralle, 0.12, -0.02, 0.08, 1, 1, 1, h); d.rotation.set(Math.PI / 2, 0, -0.6);
   }
   g.scale.setScalar(1.3);
   g.userData = { fell: haut, arme, haende, maxArm: 1.75, monster: true, schulter: SCHULTER_P,
-    wackel(t) { ranken.forEach((r, k) => { r.rotation.x = Math.sin(t * 3 + k) * 0.35; r.rotation.z = Math.sin(t * 2.3 + k * 2) * 0.3; }); kopf.rotation.z = Math.sin(t * 1.7) * 0.15; } };
+    wackel(t) {
+      ranken.forEach((r, k) => { r.rotation.x = Math.sin(t * 3 + k) * 0.35; r.rotation.z = Math.sin(t * 2.3 + k * 2) * 0.3; });
+      kopf.rotation.z = Math.sin(t * 1.7) * 0.15;
+      kiefer.rotation.x = 0.12 + Math.max(0, Math.sin(t * 2.2)) * 0.28;
+      sabber.forEach((f, k) => { f.rotation.z = Math.sin(t * 2.5 + k) * 0.3; f.scale.y = 1 + Math.sin(t * 1.3 + k * 2) * 0.3; });
+      tentakel.forEach(({ tg, w }, k) => { let el = tg; for (let j = 0; el; j++) { el.rotation.x = Math.sin(t * 3 + k + j) * 0.25 * Math.sin(w); el.rotation.z = Math.cos(t * 2.6 + k * 1.7 + j) * 0.3; el = el.children.find(c => c.isGroup); } });
+      beule.emissiveIntensity = 0.7 + Math.sin(t * 4) * 0.5;
+      miniAugen.forEach((m, k) => { m.scale.y = Math.sin(t * 0.7 + k * 2.1) > 0.95 ? 0.1 : 1; });
+    } };
   return g;
 }
 const SCHULTER_P = [new THREE.Vector3(-0.38, 0.4, 0.25), new THREE.Vector3(0.38, 0.4, 0.25)];
@@ -758,72 +820,216 @@ function monsterGrund() {
   const g = new THREE.Group();
   const teil = (geo, mat, x, y, z, sx = 1, sy = 1, sz = 1, eltern = g) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.scale.set(sx, sy, sz); m.castShadow = true; eltern.add(m); return m; };
   const armeBauen = (mat, dick, handBauen) => {
-    const armGeo = new THREE.CylinderGeometry(dick * 0.7, dick, 1, 8); armGeo.translate(0, 0.5, 0);
+    const armGeo = new THREE.CylinderGeometry(dick * 0.7, dick, 1, 10); armGeo.translate(0, 0.5, 0);
     const arme = [], haende = [];
     for (let i = 0; i < 2; i++) {
       const a = new THREE.Mesh(armGeo, mat); a.castShadow = true; g.add(a); arme.push(a);
-      const h = new THREE.Group(); g.add(h); haende.push(h); handBauen(h);
+      const h = new THREE.Group(); g.add(h); haende.push(h); handBauen(h, i);
     }
     return { arme, haende };
   };
   return { g, teil, armeBauen };
 }
+// Röhre entlang Punkten (Kabel, Ranken, Ketten)
+const roehre = (pkte, dick, mat, seg = 16) => { const m = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pkte.map(p => new THREE.Vector3(...p))), seg, dick, 6), mat); m.castShadow = true; return m; };
 // 🤖 Schrotti: Schrott-Roboter auf einem Rad, ein rotes Auge, Zangen
 function baueRobo() {
   const { g, teil, armeBauen } = monsterGrund();
-  const metall = STD(0x8a8f96, { metalness: 0.75, roughness: 0.45 }), rost = STD(0x8a4a22, { roughness: 1 }), dunkel = STD(0x2a2c30, { metalness: 0.5 });
+  const blechT = monTex('robo', () => { const t = malTextur(256, (c, n, z) => {
+    c.fillStyle = '#8d9299'; c.fillRect(0, 0, n, n);
+    for (let i = 0; i < 300; i++) { c.fillStyle = z() < 0.5 ? '#9aa0a8' : '#7f848b'; c.globalAlpha = 0.25; c.fillRect(z() * n, z() * n, 2 + z() * 30, 1 + z() * 2); }
+    c.globalAlpha = 1; c.strokeStyle = '#4a4e55'; c.lineWidth = 2;
+    for (let p = 0; p <= n; p += 64) { c.beginPath(); c.moveTo(p, 0); c.lineTo(p, n); c.moveTo(0, p); c.lineTo(n, p); c.stroke(); }
+    for (let x = 6; x < n; x += 64) for (let y = 6; y < n; y += 64) for (const [a, b] of [[0, 0], [52, 0], [0, 52], [52, 52]]) { c.fillStyle = '#5e636a'; c.beginPath(); c.arc(x + a, y + b, 3, 0, 7); c.fill(); c.fillStyle = '#c4c8ce'; c.beginPath(); c.arc(x + a - 1, y + b - 1, 1.2, 0, 7); c.fill(); }
+    // Rost-Streifen und Kratzer
+    for (let i = 0; i < 14; i++) { const x = z() * n, y = z() * n, gr = c.createLinearGradient(x, y, x, y + 60); gr.addColorStop(0, 'rgba(140,70,30,0.8)'); gr.addColorStop(1, 'rgba(140,70,30,0)'); c.fillStyle = gr; c.fillRect(x, y, 3 + z() * 8, 60); }
+    c.strokeStyle = '#d8dce2'; c.globalAlpha = 0.5; c.lineWidth = 1;
+    for (let i = 0; i < 30; i++) { const x = z() * n, y = z() * n; c.beginPath(); c.moveTo(x, y); c.lineTo(x + (z() - 0.5) * 30, y + (z() - 0.5) * 12); c.stroke(); }
+    c.globalAlpha = 1;
+  }); return t; });
+  const warnT = monTex('warn', () => { const t = malTextur(64, (c, n) => { c.fillStyle = '#f2c230'; c.fillRect(0, 0, n, n); c.fillStyle = '#1a1a1a'; for (let x = -n; x < n * 2; x += 16) { c.beginPath(); c.moveTo(x, 0); c.lineTo(x + 8, 0); c.lineTo(x + 8 + n, n); c.lineTo(x + n, n); c.fill(); } }); t.repeat.set(3, 1); return t; });
+  const metall = randLicht(STD(0xffffff, { map: blechT, metalness: 0.7, roughness: 0.45 }), 0xffd0a0, 0.3);
+  const rost = STD(0x8a4a22, { roughness: 1 }), dunkel = STD(0x2a2c30, { metalness: 0.5, roughness: 0.5 }), chrom = STD(0xd8dce2, { metalness: 1, roughness: 0.15 });
+  const warn = STD(0xffffff, { map: warnT, roughness: 0.6 }), gummi = STD(0x161616, { roughness: 0.95 });
+  // Körper
   teil(new THREE.BoxGeometry(0.72, 0.6, 0.55), metall, 0, 0.05, 0);
-  for (let k = 0; k < 6; k++) teil(new THREE.BoxGeometry(0.12 + Math.random() * 0.12, 0.1 + Math.random() * 0.12, 0.03), rost, (Math.random() - 0.5) * 0.55, Math.random() * 0.45 - 0.18, 0.28);
-  teil(new THREE.BoxGeometry(0.2, 0.2, 0.05), dunkel, 0, 0.05, 0.29);
-  const rad = teil(new THREE.TorusGeometry(0.2, 0.08, 8, 16), dunkel, 0, -0.38, 0); rad.rotation.y = Math.PI / 2;
+  teil(new THREE.BoxGeometry(0.74, 0.1, 0.57), warn, 0, -0.22, 0);   // Warnstreifen unten
+  for (let k = 0; k < 5; k++) teil(new THREE.BoxGeometry(0.1 + Math.random() * 0.12, 0.08 + Math.random() * 0.1, 0.03), rost, (Math.random() - 0.5) * 0.55, Math.random() * 0.3 - 0.1, 0.28);
+  for (const [x, y] of [[-0.33, 0.32], [0.33, 0.32], [-0.33, -0.15], [0.33, -0.15]]) { const b = teil(new THREE.CylinderGeometry(0.025, 0.025, 0.03, 6), chrom, x, y, 0.285); b.rotation.x = Math.PI / 2; }
+  // Anzeige-Uhr mit zitternder Nadel
+  const uhr = teil(new THREE.CylinderGeometry(0.09, 0.09, 0.03, 20), STD(0xf4f0e0), -0.16, 0.14, 0.285); uhr.rotation.x = Math.PI / 2;
+  teil(new THREE.TorusGeometry(0.09, 0.015, 6, 20), chrom, -0.16, 0.14, 0.3);
+  const nadel = new THREE.Group(); nadel.position.set(-0.16, 0.14, 0.305); g.add(nadel);
+  teil(new THREE.BoxGeometry(0.008, 0.075, 0.005), STD(0xd01010), 0, 0.035, 0, 1, 1, 1, nadel);
+  // Lüftungsgitter + Lämpchenreihe
+  for (let k = 0; k < 5; k++) teil(new THREE.BoxGeometry(0.2, 0.014, 0.02), dunkel, 0.14, 0.22 - k * 0.035, 0.285);
+  const lampen = [];
+  for (let k = 0; k < 4; k++) lampen.push(teil(new THREE.SphereGeometry(0.018, 8, 6), new THREE.MeshStandardMaterial({ color: [0x3aff5a, 0xffd23f, 0xff3a3a, 0x3a9aff][k], emissive: [0x3aff5a, 0xffd23f, 0xff3a3a, 0x3a9aff][k], emissiveIntensity: 1 }), 0.06 + k * 0.05, 0.0, 0.29));
+  // Rücken: Batterie mit Ladebalken + Auspuff mit Rauch
+  teil(new THREE.BoxGeometry(0.4, 0.36, 0.14), dunkel, 0, 0.1, -0.33);
+  const balken = [];
+  for (let k = 0; k < 4; k++) balken.push(teil(new THREE.BoxGeometry(0.3, 0.05, 0.02), LEUCHT(0x5aff3a), 0, -0.02 + k * 0.075, -0.405));
+  const rohr = teil(new THREE.CylinderGeometry(0.045, 0.05, 0.5, 10), chrom, 0.26, 0.42, -0.3);
+  teil(new THREE.TorusGeometry(0.05, 0.012, 6, 12), dunkel, 0.26, 0.67, -0.3).rotation.x = Math.PI / 2;
+  const rauch = [], rauchMat = new THREE.MeshStandardMaterial({ color: 0x555555, transparent: true, opacity: 0.5, roughness: 1, depthWrite: false });
+  for (let k = 0; k < 4; k++) { const r = new THREE.Mesh(new THREE.SphereGeometry(0.06, 8, 6), rauchMat.clone()); g.add(r); rauch.push(r); }
+  // Rad mit Speichen, Reifen und Gabel
+  const rad = new THREE.Group(); rad.position.set(0, -0.38, 0); g.add(rad);
+  const reifen = teil(new THREE.TorusGeometry(0.2, 0.08, 10, 20), gummi, 0, 0, 0, 1, 1, 1, rad); reifen.rotation.y = Math.PI / 2;
+  for (let k = 0; k < 10; k++) { const w = k / 10 * Math.PI * 2; teil(new THREE.BoxGeometry(0.17, 0.05, 0.03), gummi, 0, Math.cos(w) * 0.27, Math.sin(w) * 0.27, 1, 1, 1, rad).rotation.x = w; }
+  const nabe = teil(new THREE.CylinderGeometry(0.07, 0.07, 0.18, 12), chrom, 0, 0, 0, 1, 1, 1, rad); nabe.rotation.z = Math.PI / 2;
+  for (let k = 0; k < 5; k++) { const w = k / 5 * Math.PI * 2; const s = teil(new THREE.BoxGeometry(0.03, 0.22, 0.025), dunkel, 0, Math.cos(w) * 0.1, Math.sin(w) * 0.1, 1, 1, 1, rad); s.rotation.x = -w; }
+  for (const s of [-1, 1]) teil(new THREE.BoxGeometry(0.04, 0.3, 0.06), dunkel, s * 0.13, -0.25, 0);
+  // Kabel vom Körper zum Kopf
+  for (const s of [-1, 1]) g.add(roehre([[s * 0.2, 0.33, -0.15], [s * 0.3, 0.5, -0.2], [s * 0.18, 0.58, -0.12]], 0.018, s < 0 ? STD(0xd02a2a) : STD(0x2a5ad0)));
+  // Kopf
   const kopf = new THREE.Group(); kopf.position.set(0, 0.55, 0.05); g.add(kopf);
-  teil(new THREE.BoxGeometry(0.44, 0.34, 0.38), metall, 0, 0, 0, 1, 1, 1, kopf);
-  const auge = teil(new THREE.CylinderGeometry(0.09, 0.09, 0.06, 16), LEUCHT(0xff2a2a), 0.04, 0.04, 0.2, 1, 1, 1, kopf); auge.rotation.x = Math.PI / 2;
-  const kt = (geo, mat, x, y, z, sx, sy, sz) => teil(geo, mat, x, y, z, sx, sy, sz, kopf);
+  const kt = (geo, mat, x, y, z, sx = 1, sy = 1, sz = 1) => teil(geo, mat, x, y, z, sx, sy, sz, kopf);
+  kt(new THREE.BoxGeometry(0.44, 0.34, 0.38), metall, 0, 0, 0);
+  kt(new THREE.CylinderGeometry(0.08, 0.1, 0.06, 12), dunkel, 0, -0.2, 0);   // Hals-Gelenk
+  // großes Auge mit Linsenringen + Scan-Licht
+  const ar = kt(new THREE.CylinderGeometry(0.115, 0.115, 0.05, 20), dunkel, 0.04, 0.04, 0.19); ar.rotation.x = Math.PI / 2;
+  kt(new THREE.TorusGeometry(0.105, 0.015, 6, 24), chrom, 0.04, 0.04, 0.22);
+  const augeM = LEUCHT(0xff2a2a);
+  const auge = kt(new THREE.CylinderGeometry(0.08, 0.08, 0.04, 20), augeM, 0.04, 0.04, 0.215); auge.rotation.x = Math.PI / 2;
+  const pupille = kt(new THREE.TorusGeometry(0.035, 0.01, 6, 16), dunkel, 0.04, 0.04, 0.24);
+  kt(new THREE.SphereGeometry(0.03, 10, 8), STD(0xff9a9a, { emissive: 0xffffff, emissiveIntensity: 0.6 }), 0.01, 0.07, 0.24, 1, 1, 0.3);
+  const kleinAuge = kt(new THREE.CylinderGeometry(0.03, 0.03, 0.03, 12), LEUCHT(0xffaa00), -0.14, 0.09, 0.19); kleinAuge.rotation.x = Math.PI / 2;
   // Affen-Schnauze aus Blech, Gitter-Mund, Stirnblech, runde Ohr-Scheiben
-  kt(new THREE.SphereGeometry(0.12, 12, 8), STD(0x6d7178, { metalness: 0.7, roughness: 0.4 }), 0, -0.12, 0.17, 1.4, 0.6, 0.8);
-  for (let k = 0; k < 4; k++) teil(new THREE.BoxGeometry(0.03, 0.04, 0.02), dunkel, -0.09 + k * 0.06, -0.145, 0.26, 1, 1, 1, kopf);
-  for (const sx of [-1, 1]) teil(new THREE.SphereGeometry(0.016, 6, 4), dunkel, sx * 0.035, -0.09, 0.265, 1, 1, 1, kopf);
-  kt(new THREE.BoxGeometry(0.42, 0.06, 0.08), rost, 0, 0.15, 0.17, 1, 1, 1);
+  kt(new THREE.SphereGeometry(0.12, 14, 10), STD(0x6d7178, { metalness: 0.7, roughness: 0.4 }), 0, -0.12, 0.17, 1.4, 0.6, 0.8);
+  for (let k = 0; k < 6; k++) kt(new THREE.BoxGeometry(0.022, 0.05, 0.02), chrom, -0.1 + k * 0.04, -0.145, 0.265);
+  for (const sx of [-1, 1]) kt(new THREE.SphereGeometry(0.016, 6, 4), dunkel, sx * 0.035, -0.09, 0.265);
+  kt(new THREE.BoxGeometry(0.46, 0.07, 0.08), rost, 0, 0.15, 0.17);
+  for (const x of [-0.18, -0.06, 0.06, 0.18]) { const b = kt(new THREE.CylinderGeometry(0.014, 0.014, 0.02, 6), chrom, x, 0.15, 0.215); b.rotation.x = Math.PI / 2; }
+  kt(new THREE.BoxGeometry(0.12, 0.08, 0.01), STD(0x4a7a3a), 0.16, -0.08, 0.195).rotation.z = 0.2;   // aufgeschweißter Flicken
   for (const sx of [-1, 1]) {
-    const o = kt(new THREE.CylinderGeometry(0.1, 0.1, 0.05, 16), metall, sx * 0.245, 0.03, 0, 1, 1, 1); o.rotation.z = Math.PI / 2;
-    const i = kt(new THREE.CylinderGeometry(0.06, 0.06, 0.06, 12), rost, sx * 0.25, 0.03, 0, 1, 1, 1); i.rotation.z = Math.PI / 2;
+    const o = kt(new THREE.CylinderGeometry(0.1, 0.1, 0.05, 18), metall, sx * 0.245, 0.03, 0); o.rotation.z = Math.PI / 2;
+    const i = kt(new THREE.CylinderGeometry(0.06, 0.06, 0.06, 12), rost, sx * 0.25, 0.03, 0); i.rotation.z = Math.PI / 2;
+    const s = kt(new THREE.CylinderGeometry(0.02, 0.02, 0.08, 8), chrom, sx * 0.29, 0.03, 0); s.rotation.z = Math.PI / 2;
   }
   ringelSchwanz((geo, mat, x, y, z) => teil(geo, mat, x, y, z), dunkel, 0, -0.15, -0.27, 0.035, 1);
-  teil(new THREE.CylinderGeometry(0.015, 0.015, 0.3), dunkel, 0.12, 0.3, 0, 1, 1, 1, kopf);
-  const birne = teil(new THREE.SphereGeometry(0.05, 8, 6), LEUCHT(0xffaa00), 0.12, 0.47, 0, 1, 1, 1, kopf);
+  teil(new THREE.SphereGeometry(0.04, 8, 6), chrom, 0, 0.0, -0.43);   // Schwanz-Stecker
+  // Antenne mit Feder und Blinklicht
+  kt(new THREE.CylinderGeometry(0.015, 0.015, 0.3, 6), dunkel, 0.12, 0.3, 0);
+  for (let k = 0; k < 5; k++) kt(new THREE.TorusGeometry(0.03, 0.006, 4, 10), chrom, 0.12, 0.19 + k * 0.025, 0).rotation.x = Math.PI / 2;
+  const birne = kt(new THREE.SphereGeometry(0.05, 10, 8), LEUCHT(0xffaa00), 0.12, 0.47, 0);
+  kt(new THREE.CylinderGeometry(0.01, 0.01, 0.16, 5), chrom, -0.12, 0.24, -0.05).rotation.z = 0.4;
   const { arme, haende } = armeBauen(metall, 0.075, h => {
-    teil(new THREE.SphereGeometry(0.09, 8, 6), dunkel, 0, 0, 0, 1, 1, 1, h);
-    for (const s of [-1, 1]) { const z = teil(new THREE.BoxGeometry(0.04, 0.05, 0.2), metall, s * 0.05, 0, 0.12, 1, 1, 1, h); z.rotation.y = -s * 0.3; }
+    teil(new THREE.CylinderGeometry(0.09, 0.09, 0.08, 12), dunkel, 0, 0, -0.02, 1, 1, 1, h).rotation.x = Math.PI / 2;
+    teil(new THREE.TorusGeometry(0.09, 0.015, 6, 14), warn, 0, 0, -0.06, 1, 1, 1, h);
+    teil(new THREE.SphereGeometry(0.07, 10, 8), chrom, 0, 0, 0.03, 1, 1, 1, h);
+    for (const s of [-1, 1]) {
+      const z1 = teil(new THREE.BoxGeometry(0.035, 0.045, 0.14), metall, s * 0.05, 0, 0.11, 1, 1, 1, h); z1.rotation.y = -s * 0.35;
+      const z2 = teil(new THREE.BoxGeometry(0.03, 0.04, 0.12), metall, s * 0.065, 0, 0.21, 1, 1, 1, h); z2.rotation.y = s * 0.35;
+      for (let k = 0; k < 3; k++) teil(new THREE.ConeGeometry(0.01, 0.025, 4), chrom, s * 0.045, 0, 0.19 + k * 0.03, 1, 1, 1, h).rotation.z = s * Math.PI / 2;
+    }
   });
   g.scale.setScalar(1.25);
   g.userData = { fell: metall, arme, haende, maxArm: 1.4, monster: true, schulter: [new THREE.Vector3(-0.42, 0.2, 0.1), new THREE.Vector3(0.42, 0.2, 0.1)],
-    wackel(t) { kopf.rotation.y = Math.sin(t * 0.9) * 0.4; birne.visible = Math.sin(t * 8) > 0; rad.rotation.x = t * 6; } };
+    wackel(t) {
+      kopf.rotation.y = Math.sin(t * 0.9) * 0.4; birne.visible = Math.sin(t * 8) > 0; rad.rotation.x = t * 6;
+      nadel.rotation.z = -0.8 + Math.sin(t * 0.7) * 0.5 + Math.sin(t * 23) * 0.06;
+      lampen.forEach((l, k) => { l.material.emissiveIntensity = Math.sin(t * 5 + k * 1.7) > 0 ? 1.6 : 0.1; });
+      const lad = (t * 0.6) % 1 * 5; balken.forEach((b, k) => { b.visible = k < lad; });
+      augeM.emissiveIntensity = 1.8 + Math.sin(t * 3) * 0.6;
+      pupille.scale.setScalar(0.8 + Math.sin(t * 1.3) * 0.25);
+      kleinAuge.material.emissiveIntensity = Math.sin(t * 2.7) > 0.3 ? 2.2 : 0.2;
+      rauch.forEach((r, k) => { const p = (t * 0.7 + k / 4) % 1; r.position.set(0.26 + Math.sin(t + k) * 0.03 * p * 3, 0.7 + p * 0.6, -0.3 - p * 0.15); r.scale.setScalar(0.6 + p * 1.8); r.material.opacity = 0.55 * (1 - p); });
+      rohr.position.y = 0.42 + Math.sin(t * 30) * 0.004;
+    } };
   return g;
 }
-// 🍄 Moderbart: moosiger, alter Affe mit Pilzen und Fliegen
+// 🍄 Moderbart: moosiger, alter Affe mit Pilzen, Ranken, Sporen und Fliegen
 function baueModer() {
   const { g, teil, armeBauen } = monsterGrund();
-  const fell = STD(0x5d6b3a, { roughness: 1 }), moos = STD(0x3f7a2a, { roughness: 1 }), braun = STD(0x4a3520, { roughness: 1 });
-  const pilz = STD(0xd9822b), schwarz = STD(0x111111);
-  teil(new THREE.SphereGeometry(0.45, 16, 12), fell, 0, -0.05, -0.05, 1.05, 0.95, 1);
-  for (let k = 0; k < 10; k++) teil(new THREE.SphereGeometry(0.08 + Math.random() * 0.08, 8, 6), k % 2 ? moos : braun, (Math.random() - 0.5) * 0.7, Math.random() * 0.6 - 0.3, (Math.random() - 0.5) * 0.6);
+  const mT = monTex('moder', () => { const t = malTextur(256, (c, n, z) => {
+    c.fillStyle = '#5d6b3a'; c.fillRect(0, 0, n, n);
+    flecken(c, n, z, ['#4a5a2c', '#6e7c44', '#3f6a2a', '#5a4a2a'], 90, 6, 26);
+    for (let i = 0; i < 1400; i++) { const x = z() * n, y = z() * n; c.strokeStyle = ['#7a8a4a', '#3a4a22', '#8a9a5a', '#4a3a1e'][i & 3]; c.globalAlpha = 0.5; c.lineWidth = 1; c.beginPath(); c.moveTo(x, y); c.lineTo(x + (z() - 0.5) * 3, y + 3 + z() * 6); c.stroke(); }
+    c.globalAlpha = 1;
+    for (let i = 0; i < 60; i++) { c.fillStyle = z() < 0.7 ? '#8ad04a' : '#c8e07a'; c.beginPath(); c.arc(z() * n, z() * n, 0.8 + z() * 1.8, 0, 7); c.fill(); }
+  }); t.repeat.set(2, 2); return t; });
+  const fell = randLicht(STD(0xffffff, { map: mT, roughness: 1 }), 0xd8ff9a, 0.3);
+  const moos = STD(0x3f7a2a, { map: mT, roughness: 1 }), braun = STD(0x4a3520, { roughness: 1 }), rinde = STD(0x5a3d22, { roughness: 1 });
+  const pilz = STD(0xd9822b, { roughness: 0.6 }), rotPilz = STD(0xd0302a, { roughness: 0.5 }), punkt = STD(0xfff4e0), schwarz = STD(0x111111), stiel = STD(0xf3ead2);
+  const blauLeucht = new THREE.MeshStandardMaterial({ color: 0x6ad8ff, emissive: 0x2aa8ff, emissiveIntensity: 1.2, roughness: 0.4 });
+  const blatt = STD(0x4aa03a, { roughness: 0.7, side: THREE.DoubleSide });
+  teil(new THREE.SphereGeometry(0.45, 20, 16), fell, 0, -0.05, -0.05, 1.05, 0.95, 1);
+  for (let k = 0; k < 14; k++) teil(new THREE.SphereGeometry(0.07 + Math.random() * 0.08, 8, 6), k % 3 ? moos : braun, (Math.random() - 0.5) * 0.75, Math.random() * 0.6 - 0.3, (Math.random() - 0.5) * 0.6 - 0.1, 1, 0.6, 1);
+  // Ranken mit Blättern um den Bauch
+  const ranke = roehre(Array.from({ length: 12 }, (_, k) => { const w = k / 11 * Math.PI * 2.2 - 0.4; return [Math.cos(w) * 0.48, -0.25 + k * 0.035, Math.sin(w) * 0.47 - 0.05]; }), 0.022, rinde, 40); g.add(ranke);
+  for (let k = 0; k < 9; k++) { const w = k / 9 * Math.PI * 2.2 - 0.3; const b = teil(new THREE.CircleGeometry(0.06, 6), blatt, Math.cos(w) * 0.52, -0.22 + k * 0.042, Math.sin(w) * 0.51 - 0.05, 1, 1.6, 1); b.rotation.set(0.3, -w + Math.PI / 2, 0.5); }
+  // Baumschwamm-Regal an der Seite
+  for (let k = 0; k < 3; k++) teil(new THREE.CylinderGeometry(0.1 - k * 0.02, 0.12 - k * 0.02, 0.035, 14, 1, false, 0, Math.PI), STD([0xc8a26a, 0xb08a52, 0xd8b87a][k]), -0.43, -0.05 + k * 0.1, -0.05 - k * 0.03).rotation.y = Math.PI / 2;
+  // Äste auf dem Rücken
+  for (const [x, rz] of [[-0.15, 0.5], [0.12, -0.4], [0.02, 0.1]]) { const a = teil(new THREE.CylinderGeometry(0.012, 0.03, 0.4, 6), rinde, x, 0.3, -0.38); a.rotation.set(-0.7, 0, rz); }
+  // Wurzeln, die hinten schleifen
+  for (let k = 0; k < 5; k++) { const w = Math.PI + (k - 2) * 0.35; g.add(roehre([[Math.sin(w) * 0.3, -0.35, Math.cos(w) * 0.3], [Math.sin(w) * 0.45, -0.48, Math.cos(w) * 0.5], [Math.sin(w) * 0.55, -0.55, Math.cos(w) * 0.75]], 0.022 - k * 0.002, rinde, 8)); }
+  // Kopf
   const kopf = new THREE.Group(); kopf.position.set(0, 0.38, 0.28); g.add(kopf);
-  teil(new THREE.SphereGeometry(0.28, 14, 10), fell, 0, 0, 0, 1, 0.9, 1, kopf);
+  const kt = (geo, mat, x, y, z, sx = 1, sy = 1, sz = 1) => teil(geo, mat, x, y, z, sx, sy, sz, kopf);
+  kt(new THREE.SphereGeometry(0.28, 18, 14), fell, 0, 0, 0, 1, 0.9, 1);
   const haut = STD(0x8a8a5a, { roughness: 1 });
-  for (const s of [-1, 1]) { teil(new THREE.SphereGeometry(0.06, 8, 6), LEUCHT(0xffd21a), s * 0.1, 0.05, 0.23, 1, 0.6, 1, kopf); teil(new THREE.ConeGeometry(0.025, 0.07, 4), STD(0xe8e0b0), s * 0.05, -0.15, 0.31, 1, 1, 1, kopf).rotation.x = Math.PI; }
-  affenGesicht((geo, mat, x, y, z, sx, sy, sz) => teil(geo, mat, x, y, z, sx, sy, sz, kopf),
-    { r: 0.28, haut, fell, dunkel: schwarz, innen: braun, schnauze: [0, -0.09, 0.17, 0.15], nase: [0, -0.04, 0.3], braue: [0.13, 0.19], ohrX: 0.97 });
-  teil(new THREE.SphereGeometry(0.1, 10, 8), schwarz, 0, -0.13, 0.265, 1.2, 0.35, 0.5, kopf);
+  // ein großes trübes Auge, ein kleines gelbes
+  kt(new THREE.SphereGeometry(0.075, 12, 10), STD(0xd8dcc8, { roughness: 0.3 }), -0.1, 0.05, 0.22, 1, 0.8, 1);
+  kt(new THREE.SphereGeometry(0.035, 10, 8), STD(0x8a9a8a, { roughness: 0.2, transparent: true, opacity: 0.8 }), -0.1, 0.05, 0.285, 1, 1, 0.5);
+  const gelb = kt(new THREE.SphereGeometry(0.055, 10, 8), LEUCHT(0xffd21a), 0.1, 0.06, 0.23, 1, 0.6, 1);
+  kt(new THREE.SphereGeometry(0.02, 8, 6), schwarz, 0.1, 0.06, 0.28, 0.5, 1, 0.5);
+  affenGesicht(kt, { r: 0.28, haut, fell, dunkel: schwarz, innen: braun, schnauze: [0, -0.09, 0.17, 0.15], nase: [0, -0.04, 0.3], braue: [0.13, 0.19], ohrX: 0.97 });
+  kt(new THREE.SphereGeometry(0.1, 10, 8), schwarz, 0, -0.13, 0.265, 1.2, 0.35, 0.5);
+  // schiefe, gelbe Zähne
+  for (const [x, l, r] of [[-0.06, 0.07, 0.15], [-0.015, 0.05, -0.1], [0.04, 0.08, 0.2], [0.075, 0.04, -0.2]]) kt(new THREE.ConeGeometry(0.018, l, 4), STD(0xd8c878), x, -0.12, 0.31).rotation.set(Math.PI, 0, r);
+  // 🌿 Moos-Bart (hängende Strähnen, wackeln)
+  const bart = [], bartM = randLicht(STD(0x8aa85a, { roughness: 1 }), 0xd8ff9a, 0.5), bartM2 = randLicht(STD(0x6a8a3a, { roughness: 1 }), 0xd8ff9a, 0.5);
+  for (let k = 0; k < 9; k++) {
+    const b = new THREE.Group(); b.position.set((k - 4) * 0.035, -0.18, 0.24 - Math.abs(k - 4) * 0.02); kopf.add(b);
+    const l = 0.14 + ((k * 7) % 5) * 0.04;
+    teil(new THREE.ConeGeometry(0.025, l, 5), k % 2 ? bartM : bartM2, 0, -l / 2, 0, 1, 1, 1, b).rotation.x = Math.PI;
+    bart.push(b);
+  }
   ringelSchwanz((geo, mat, x, y, z) => teil(geo, mat, x, y, z), fell, 0, -0.2, -0.42, 0.06, 1.1);
-  const pilze = [[0.1, 0.26, 0, kopf], [-0.15, 0.22, -0.05, kopf], [0.2, 0.35, -0.3, g], [-0.25, 0.3, -0.25, g], [0, 0.42, -0.15, g]];
-  for (const [x, y, z, el] of pilze) { teil(new THREE.CylinderGeometry(0.025, 0.03, 0.12), STD(0xf3ead2), x, y, z, 1, 1, 1, el); teil(new THREE.SphereGeometry(0.08, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), pilz, x, y + 0.05, z, 1, 0.7, 1, el); }
+  // 🍄 viele verschiedene Pilze
+  const pilze = [[0.1, 0.26, 0, kopf, pilz], [-0.15, 0.22, -0.05, kopf, rotPilz], [0.2, 0.35, -0.3, g, rotPilz], [-0.25, 0.3, -0.25, g, pilz], [0, 0.42, -0.15, g, pilz], [0.35, 0.05, -0.2, g, rotPilz]];
+  for (const [x, y, z, el, m] of pilze) {
+    teil(new THREE.CylinderGeometry(0.022, 0.03, 0.12, 8), stiel, x, y, z, 1, 1, 1, el);
+    teil(new THREE.SphereGeometry(0.08, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2), m, x, y + 0.05, z, 1, 0.7, 1, el);
+    if (m === rotPilz) for (let k = 0; k < 4; k++) teil(new THREE.SphereGeometry(0.013, 6, 4), punkt, x + Math.cos(k * 1.7) * 0.045, y + 0.09, z + Math.sin(k * 1.7) * 0.045, 1, 0.5, 1, el);
+  }
+  // leuchtende Mini-Pilze
+  const leuchtPilze = [];
+  for (const [x, y, z] of [[-0.3, -0.1, 0.25], [-0.36, 0.0, 0.18], [0.3, -0.2, 0.25], [0.26, 0.25, 0.2], [-0.05, 0.35, -0.3]]) { teil(new THREE.CylinderGeometry(0.008, 0.01, 0.05, 5), stiel, x, y, z); leuchtPilze.push(teil(new THREE.SphereGeometry(0.025, 8, 6, 0, Math.PI * 2, 0, Math.PI / 2), blauLeucht, x, y + 0.022, z)); }
+  // 🐌 Schnecke auf der Schulter
+  const schnecke = new THREE.Group(); schnecke.position.set(0.32, 0.28, 0.05); g.add(schnecke);
+  teil(new THREE.CapsuleGeometry(0.025, 0.09, 4, 8), STD(0xc8b08a, { roughness: 0.3 }), 0, 0, 0, 1, 0.7, 1, schnecke).rotation.x = Math.PI / 2;
+  teil(new THREE.TorusGeometry(0.035, 0.022, 8, 14), STD(0xa8642a), 0, 0.04, -0.01, 1, 1, 1, schnecke).rotation.y = Math.PI / 2;
+  for (const s of [-1, 1]) teil(new THREE.CylinderGeometry(0.004, 0.004, 0.05, 4), STD(0xc8b08a), s * 0.012, 0.025, 0.06, 1, 1, 1, schnecke).rotation.x = 0.5;
+  // Fliegen mit Flügeln
   const fliegen = new THREE.Group(); fliegen.position.y = 0.6; g.add(fliegen);
-  for (let k = 0; k < 5; k++) teil(new THREE.SphereGeometry(0.025, 6, 4), schwarz, Math.cos(k * 1.3) * 0.45, Math.sin(k) * 0.15, Math.sin(k * 1.3) * 0.45, 1, 1, 1, fliegen);
-  const { arme, haende } = armeBauen(fell, 0.09, h => { teil(new THREE.SphereGeometry(0.12, 8, 6), braun, 0, 0, 0, 1.1, 0.75, 1.2, h); });
+  const fluegel = [], flMat = new THREE.MeshBasicMaterial({ color: 0xddeeff, transparent: true, opacity: 0.6, side: THREE.DoubleSide });
+  for (let k = 0; k < 6; k++) {
+    const f = new THREE.Group(); f.position.set(Math.cos(k * 1.1) * 0.45, Math.sin(k) * 0.15, Math.sin(k * 1.1) * 0.45); fliegen.add(f);
+    teil(new THREE.SphereGeometry(0.022, 6, 4), schwarz, 0, 0, 0, 1, 1, 1.4, f);
+    for (const s of [-1, 1]) { const w = new THREE.Mesh(new THREE.PlaneGeometry(0.04, 0.025), flMat); w.position.set(s * 0.025, 0.01, 0); f.add(w); fluegel.push([w, s]); }
+  }
+  // ✨ Sporen, die aufsteigen
+  const sporen = [], sporMat = new THREE.MeshBasicMaterial({ color: 0xd8ffa0, transparent: true, opacity: 0.8 });
+  for (let k = 0; k < 10; k++) { const s = new THREE.Mesh(new THREE.SphereGeometry(0.012, 5, 4), sporMat); g.add(s); sporen.push(s); }
+  const { arme, haende } = armeBauen(fell, 0.09, h => {
+    teil(new THREE.SphereGeometry(0.12, 10, 8), braun, 0, 0, 0, 1.1, 0.75, 1.2, h);
+    for (let k = 0; k < 3; k++) { const f = teil(new THREE.CapsuleGeometry(0.03, 0.08, 4, 6), braun, (k - 1) * 0.06, -0.02, 0.13, 1, 1, 1, h); f.rotation.x = Math.PI / 2 + 0.2; teil(new THREE.ConeGeometry(0.02, 0.06, 4), STD(0x2a2010), (k - 1) * 0.06, -0.04, 0.2, 1, 1, 1, h).rotation.x = Math.PI / 2 + 0.4; }
+    teil(new THREE.SphereGeometry(0.05, 8, 6), moos, 0, 0.07, -0.03, 1.4, 0.5, 1.2, h);
+  });
   g.scale.setScalar(1.25);
   g.userData = { fell, arme, haende, maxArm: 1.3, monster: true, schulter: SCHULTER,
-    wackel(t) { fliegen.rotation.y = t * 4; fliegen.position.y = 0.6 + Math.sin(t * 5) * 0.08; kopf.rotation.z = Math.sin(t) * 0.12; } };
+    wackel(t) {
+      fliegen.rotation.y = t * 4; fliegen.position.y = 0.6 + Math.sin(t * 5) * 0.08; kopf.rotation.z = Math.sin(t) * 0.12;
+      fluegel.forEach(([w, s]) => { w.rotation.z = s * Math.sin(t * 60) * 0.8; });
+      bart.forEach((b, k) => { b.rotation.x = Math.sin(t * 1.8 + k * 0.7) * 0.2; b.rotation.z = Math.sin(t * 1.3 + k) * 0.15; });
+      sporen.forEach((s, k) => { const p = (t * 0.25 + k / 10) % 1, w = k * 2.4 + t * 0.5; s.position.set(Math.cos(w) * (0.3 + p * 0.3), 0.1 + p * 1.1, Math.sin(w) * (0.3 + p * 0.3) - 0.1); s.scale.setScalar(1 - p * 0.6); });
+      blauLeucht.emissiveIntensity = 0.9 + Math.sin(t * 2) * 0.5;
+      gelb.scale.y = Math.sin(t * 0.8) > 0.96 ? 0.1 : 0.6;
+      schnecke.position.x = 0.32 + Math.sin(t * 0.2) * 0.03;
+    } };
   return g;
 }
 function baueWaffe(typ) {
@@ -867,28 +1073,103 @@ function waffeAnimieren(w, schwungT, turbo, t) {
 // 🦍 Hunter: riesiger, dunkler Gorilla mit Pranken – keine Waffe, nur packen und reißen
 function baueHunter() {
   const { g, teil, armeBauen } = monsterGrund();
-  const fell = STD(0x3a3a40, { roughness: 1 }), brust = STD(0x5a5560, { roughness: 0.9 }), haut = STD(0x6a6070, { roughness: 0.8 });
-  const dunkel = STD(0x111114), kralle = STD(0xe8e0cc, { roughness: 0.4 }), narbe = STD(0x8a3a4a);
-  teil(new THREE.SphereGeometry(0.5, 18, 14), fell, 0, 0, -0.05, 1.25, 1.05, 1);           // massiger Körper
-  teil(new THREE.SphereGeometry(0.36, 16, 12), brust, 0, 0.05, 0.22, 1.2, 1.05, 0.6);      // Brust
-  for (const s of [-1, 1]) teil(new THREE.SphereGeometry(0.3, 14, 10), fell, s * 0.5, 0.3, 0, 1, 0.9, 1);   // Riesen-Schultern
-  for (const s of [-1, 1]) teil(new THREE.SphereGeometry(0.16, 10, 8), fell, s * 0.25, -0.5, 0.1, 1, 0.7, 1.3);   // kurze Beine
+  const fellT = monTex('hunter', () => { const t = malTextur(256, (c, n, z) => {
+    c.fillStyle = '#3c3c44'; c.fillRect(0, 0, n, n);
+    for (let i = 0; i < 2600; i++) {
+      const x = z() * n, y = z() * n, l = 4 + z() * 9, w = (z() - 0.5) * 0.7;
+      c.strokeStyle = ['#55555f', '#26262c', '#4a4a52', '#1c1c20'][i & 3]; c.globalAlpha = 0.45 + z() * 0.4; c.lineWidth = 1 + z() * 1.2;
+      c.beginPath(); c.moveTo(x, y); c.lineTo(x + Math.sin(w) * l, y + Math.cos(w) * l); c.stroke();
+    }
+    c.globalAlpha = 1;
+  }); t.repeat.set(2, 2); return t; });
+  const silberT = monTex('silber', () => { const t = malTextur(128, (c, n, z) => {
+    c.fillStyle = '#9a9aa4'; c.fillRect(0, 0, n, n);
+    for (let i = 0; i < 900; i++) { const x = z() * n, y = z() * n; c.strokeStyle = z() < 0.5 ? '#c8c8d2' : '#6a6a74'; c.globalAlpha = 0.6; c.beginPath(); c.moveTo(x, y); c.lineTo(x + (z() - 0.5) * 3, y + 4 + z() * 6); c.stroke(); }
+    c.globalAlpha = 1;
+  }); t.repeat.set(2, 2); return t; });
+  const fell = randLicht(STD(0xffffff, { map: fellT, roughness: 1 }), 0xbfc8ff, 0.4);
+  const silber = randLicht(STD(0xffffff, { map: silberT, roughness: 0.9 }), 0xffffff, 0.3);
+  const brust = STD(0x55505c, { roughness: 0.85 }), haut = STD(0x6a6070, { roughness: 0.75 });
+  const dunkel = STD(0x111114), kralle = STD(0xe8e0cc, { roughness: 0.35 }), narbe = STD(0x9a4a5a, { roughness: 0.6 });
+  const eisen = STD(0x5a5a60, { metalness: 0.85, roughness: 0.4 }), rostE = STD(0x7a4a2a, { metalness: 0.4, roughness: 0.8 });
+  const mundM = STD(0x4a1a22, { roughness: 0.6 });
+  // massiger Körper mit Silberrücken, Brustmuskeln und Bauch
+  const koerper = new THREE.Group(); g.add(koerper);
+  const kp = (geo, mat, x, y, z, sx, sy, sz) => teil(geo, mat, x, y, z, sx, sy, sz, koerper);
+  kp(new THREE.SphereGeometry(0.5, 22, 18), fell, 0, 0, -0.05, 1.25, 1.05, 1);
+  kp(new THREE.SphereGeometry(0.44, 18, 14), silber, 0, 0.12, -0.2, 1.2, 0.85, 0.8);   // Silberrücken
+  for (const s of [-1, 1]) kp(new THREE.SphereGeometry(0.2, 14, 10), brust, s * 0.15, 0.14, 0.33, 1.15, 0.85, 0.7);   // Brustmuskeln
+  kp(new THREE.SphereGeometry(0.26, 14, 10), brust, 0, -0.17, 0.25, 1.1, 0.95, 0.75);   // Bauch
+  for (const s of [-1, 1]) kp(new THREE.SphereGeometry(0.3, 16, 12), fell, s * 0.5, 0.3, 0, 1, 0.9, 1);   // Riesen-Schultern
+  // gesträubte Fellspitzen auf Schultern und Rücken
+  for (let k = 0; k < 14; k++) { const s = k % 2 ? 1 : -1, a = k / 14; const c = kp(new THREE.ConeGeometry(0.05, 0.18, 5), k % 3 ? fell : silber, s * (0.35 + a * 0.3), 0.5 - a * 0.25, -0.1 - (k % 4) * 0.08, 1, 1, 1); c.rotation.set(-0.5, 0, -s * 0.6); }
+  // kurze, krumme Beine mit Fußknöcheln
+  for (const s of [-1, 1]) { kp(new THREE.SphereGeometry(0.17, 12, 10), fell, s * 0.25, -0.5, 0.1, 1, 0.75, 1.3); kp(new THREE.SphereGeometry(0.1, 10, 8), haut, s * 0.25, -0.6, 0.25, 1.4, 0.5, 1); for (let k = 0; k < 3; k++) kp(new THREE.SphereGeometry(0.035, 8, 6), haut, s * 0.25 + (k - 1) * 0.06, -0.61, 0.33, 1, 0.8, 1); }
+  // Narben mit Stichen auf der Brust
+  kp(new THREE.BoxGeometry(0.2, 0.02, 0.02), narbe, 0.15, 0.17, 0.47, 1, 1, 1).rotation.z = -0.6;
+  for (let k = 0; k < 4; k++) kp(new THREE.BoxGeometry(0.008, 0.05, 0.01), dunkel, 0.09 + k * 0.04, 0.22 - k * 0.032, 0.475, 1, 1, 1).rotation.z = -0.6;
+  // 🦷 Kette mit Zähnen und Klauen um den Hals
+  const kette = roehre(Array.from({ length: 11 }, (_, k) => { const w = Math.PI * (0.15 + k / 10 * 0.7); return [Math.cos(w) * 0.33, 0.36 - Math.sin(w) * 0.07, Math.sin(w) * 0.27 + 0.1]; }), 0.012, STD(0x6a4a2a), 30); koerper.add(kette);
+  for (let k = 0; k < 7; k++) { const w = Math.PI * (0.25 + k / 6 * 0.5); const z = kp(new THREE.ConeGeometry(0.022, 0.09, 5), kralle, Math.cos(w) * 0.33, 0.27 - Math.sin(w) * 0.07, Math.sin(w) * 0.27 + 0.13, 1, 1, 1); z.rotation.set(Math.PI + 0.3, 0, (k - 3) * 0.1); }
+  // Kopf
   const kopf = new THREE.Group(); kopf.position.set(0, 0.5, 0.32); g.add(kopf);
   const kt = (geo, mat, x, y, z, sx = 1, sy = 1, sz = 1) => teil(geo, mat, x, y, z, sx, sy, sz, kopf);
-  kt(new THREE.SphereGeometry(0.27, 16, 12), fell, 0, 0.02, 0, 1, 0.95, 1);
+  kt(new THREE.SphereGeometry(0.27, 18, 14), fell, 0, 0.02, 0, 1, 0.95, 1);
   kt(new THREE.SphereGeometry(0.2, 14, 10), fell, 0, 0.2, -0.05, 1, 0.6, 1);              // Scheitel-Kamm
-  for (const sx of [-1, 1]) { kt(new THREE.SphereGeometry(0.045, 8, 6), LEUCHT(0xff2a1a), sx * 0.09, 0.06, 0.24); }
+  for (let k = 0; k < 5; k++) kt(new THREE.ConeGeometry(0.035, 0.12, 5), fell, (k - 2) * 0.05, 0.32, -0.08 - Math.abs(k - 2) * 0.02).rotation.x = -0.4;
+  // tiefe Augenhöhlen mit glühenden Augen
+  const augen = [];
+  for (const sx of [-1, 1]) {
+    kt(new THREE.SphereGeometry(0.06, 10, 8), dunkel, sx * 0.09, 0.06, 0.215, 1.2, 0.8, 0.6);
+    augen.push(kt(new THREE.SphereGeometry(0.04, 10, 8), LEUCHT(0xff2a1a), sx * 0.09, 0.06, 0.245, 1, 0.75, 1));
+    kt(new THREE.SphereGeometry(0.012, 6, 4), dunkel, sx * 0.09, 0.06, 0.283, 1, 1.5, 0.5);
+  }
   affenGesicht(kt, { r: 0.27, haut, fell, dunkel, innen: haut, schnauze: [0, -0.08, 0.17, 0.15], nase: [0, -0.03, 0.29], braue: [0.12, 0.19], ohrX: 0.95, ohrY: 0.02 });
-  kt(new THREE.BoxGeometry(0.16, 0.025, 0.02), dunkel, 0, -0.15, 0.3);                     // böser Mund
-  for (const sx of [-1, 1]) kt(new THREE.ConeGeometry(0.02, 0.06, 4), kralle, sx * 0.05, -0.12, 0.3).rotation.x = Math.PI;
+  // böse zusammengezogene Brauen
+  for (const sx of [-1, 1]) kt(new THREE.BoxGeometry(0.12, 0.035, 0.05), STD(0x1a1a1e), sx * 0.08, 0.115, 0.25).rotation.z = sx * -0.35;
+  // offenes Maul mit Reißzähnen + Unterkiefer
+  kt(new THREE.SphereGeometry(0.09, 12, 8), mundM, 0, -0.15, 0.27, 1.2, 0.5, 0.4);
+  const kiefer = new THREE.Group(); kiefer.position.set(0, -0.15, 0.12); kopf.add(kiefer);
+  teil(new THREE.SphereGeometry(0.13, 12, 10), haut, 0, -0.05, 0.08, 1.15, 0.5, 0.9, kiefer);
+  for (const sx of [-1, 1]) {
+    kt(new THREE.ConeGeometry(0.022, 0.09, 5), kralle, sx * 0.06, -0.15, 0.3).rotation.x = Math.PI;
+    teil(new THREE.ConeGeometry(0.018, 0.07, 5), kralle, sx * 0.07, 0.0, 0.17, 1, 1, 1, kiefer);
+  }
+  for (let k = 0; k < 4; k++) kt(new THREE.BoxGeometry(0.018, 0.025, 0.015), kralle, -0.03 + k * 0.02, -0.12, 0.31);
   kt(new THREE.BoxGeometry(0.02, 0.14, 0.02), narbe, -0.13, 0.08, 0.23).rotation.z = 0.4;
-  const { arme, haende } = armeBauen(fell, 0.12, h => {
-    teil(new THREE.SphereGeometry(0.17, 10, 8), haut, 0, 0, 0, 1.2, 0.8, 1.2, h);           // Pranke
-    for (let k = 0; k < 4; k++) { const kr = teil(new THREE.ConeGeometry(0.03, 0.16, 5), kralle, (k - 1.5) * 0.07, -0.03, 0.18, 1, 1, 1, h); kr.rotation.x = Math.PI / 2 + 0.3; }
+  for (let k = 0; k < 3; k++) kt(new THREE.BoxGeometry(0.05, 0.008, 0.01), dunkel, -0.13 + (k - 1) * 0.022, 0.08 + (k - 1) * 0.045, 0.245).rotation.z = 0.4;
+  // eingerissenes Ohr
+  kt(new THREE.BoxGeometry(0.03, 0.05, 0.06), dunkel, 0.27, 0.07, 0.03);
+  // Atem-Dampf aus der Nase
+  const dampf = [], dMat = new THREE.MeshBasicMaterial({ color: 0xe8eef8, transparent: true, opacity: 0.4, depthWrite: false });
+  for (let k = 0; k < 4; k++) { const d = new THREE.Mesh(new THREE.SphereGeometry(0.035, 8, 6), dMat.clone()); kopf.add(d); dampf.push(d); }
+  // Pranken mit Fingerknöcheln, Krallen und Eisen-Fesseln mit abgerissener Kette
+  const ketten = [];
+  const { arme, haende } = armeBauen(fell, 0.12, (h, i) => {
+    teil(new THREE.SphereGeometry(0.17, 12, 10), haut, 0, 0, 0, 1.2, 0.8, 1.2, h);
+    for (let k = 0; k < 4; k++) {
+      const x = (k - 1.5) * 0.075;
+      teil(new THREE.SphereGeometry(0.045, 8, 6), STD(0x4a4450, { roughness: 0.9 }), x, 0.05, 0.13, 1, 0.8, 1, h);   // Knöchel
+      const f = teil(new THREE.CapsuleGeometry(0.035, 0.07, 4, 8), haut, x, -0.02, 0.19, 1, 1, 1, h); f.rotation.x = Math.PI / 2 + 0.4;
+      const kr = teil(new THREE.ConeGeometry(0.03, 0.16, 5), kralle, x, -0.07, 0.26, 1, 1, 1, h); kr.rotation.x = Math.PI / 2 + 0.6;
+    }
+    const d = teil(new THREE.CapsuleGeometry(0.04, 0.06, 4, 8), haut, 0.16, 0, 0.06, 1, 1, 1, h); d.rotation.z = 1;
+    const fessel = teil(new THREE.CylinderGeometry(0.16, 0.16, 0.1, 16, 1, true), eisen, 0, 0, -0.14, 1, 1, 1, h); fessel.rotation.x = Math.PI / 2; fessel.material.side = THREE.DoubleSide;
+    for (const zz of [-0.1, -0.18]) teil(new THREE.TorusGeometry(0.16, 0.012, 6, 18), rostE, 0, 0, zz, 1, 1, 1, h);
+    const kg = new THREE.Group(); kg.position.set(0, -0.16, -0.14); h.add(kg);
+    for (let k = 0; k < 4; k++) { const r = teil(new THREE.TorusGeometry(0.035, 0.01, 6, 10), k % 2 ? eisen : rostE, 0, -0.03 - k * 0.055, 0, 1.4, 1, 1, kg); r.rotation.y = k % 2 ? Math.PI / 2 : 0; r.rotation.z = Math.PI / 2; }
+    ketten.push(kg);
   });
   g.scale.setScalar(1.4);
   g.userData = { fell, arme, haende, maxArm: 1.9, monster: true, schulter: [new THREE.Vector3(-0.55, 0.35, 0.1), new THREE.Vector3(0.55, 0.35, 0.1)],
-    wackel(t) { kopf.rotation.y = Math.sin(t * 0.8) * 0.25; kopf.rotation.x = Math.sin(t * 1.6) * 0.06; } };
+    wackel(t) {
+      kopf.rotation.y = Math.sin(t * 0.8) * 0.25; kopf.rotation.x = Math.sin(t * 1.6) * 0.06;
+      const atem = Math.sin(t * 2.2); koerper.scale.set(1 + atem * 0.025, 1 + atem * 0.035, 1 + atem * 0.03);
+      kiefer.rotation.x = 0.15 + Math.max(0, Math.sin(t * 1.1)) * 0.25;
+      augen.forEach(a => { a.material.emissiveIntensity = 2 + Math.sin(t * 6) * 0.6; });
+      dampf.forEach((d, k) => { const p = (t * 0.9 + k / 4) % 1; d.position.set((k % 2 ? 1 : -1) * (0.035 + p * 0.06), -0.03 - p * 0.1, 0.32 + p * 0.3); d.scale.setScalar(0.5 + p * 1.6); d.material.opacity = 0.45 * (1 - p) * (atem > 0 ? 1 : 0.3); });
+      ketten.forEach((k, i) => { k.rotation.x = Math.sin(t * 2 + i) * 0.4; k.rotation.z = Math.cos(t * 1.7 + i) * 0.3; });
+    } };
   return g;
 }
 function baueMonster(typ) {
