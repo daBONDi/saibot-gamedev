@@ -5,7 +5,7 @@
 // =====================================================================
 import * as THREE from 'three';
 
-const VERSION = 3;
+const VERSION = 4;
 const VORSILBE = 'affenfangen-raum-';
 const PEERJS_URL = 'https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js';
 const MAX_SPIELER = 10;
@@ -28,13 +28,13 @@ const BOT_NAMEN = ['Kokos', 'Mango', 'Flitzi', 'Wuschel', 'Bambus', 'Kiwi', 'Zap
 const MODUS_NAME = { lava: '👹 Monster-Seuche', parasit: '🦠 Parasit-Jagd', fangen: '🖐️ Klassisch Fangen', frei: '🌴 Freies Klettern' };
 const RUNDEN_ZEIT = { lava: 150, parasit: 150, fangen: 120, frei: 0 };
 const SONAR_ZEIT = 45;
-// 👹 Die Monster – jedes hat eine Spezialkraft (Taste F)
+// 👹 Die Monster – jedes hat seine eigene, feste Waffe (Taste R), keine Spezialkräfte
 const MONSTER = {
-  parasit: { name: '🦠 Parasit', kraft: '🦘 Riesensprung', abk: 7, arm: 0x7f9a86, reich: 2.4 },
-  robo: { name: '🤖 Schrotti', kraft: '📡 Radar', abk: 18, arm: 0x8a8f96, reich: 2.0 },
-  moder: { name: '🍄 Moderbart', kraft: '💨 Stinkwolke', abk: 12, arm: 0x5d6b3a, reich: 2.0 },
-  puppe: { name: '🗿 Bleichling', kraft: '⚡ Blitz-Sprint', abk: 6, arm: 0xe8e4da, reich: 2.2 },
-  spinne: { name: '🕷️ Achtbein', kraft: '🕸️ Netz-Schuss', abk: 9, arm: 0x4a2a5e, reich: 2.0 },
+  parasit: { name: '🦠 Parasit', waffe: 'hacke', kraft: '🦘 Riesensprung', abk: 7, arm: 0x7f9a86, reich: 2.4 },
+  robo: { name: '🤖 Schrotti', waffe: 'bohrer', kraft: '📡 Radar', abk: 18, arm: 0x8a8f96, reich: 2.0 },
+  moder: { name: '🍄 Moderbart', waffe: 'saege', kraft: '💨 Stinkwolke', abk: 12, arm: 0x5d6b3a, reich: 2.0 },
+  puppe: { name: '🗿 Bleichling', waffe: 'spiess', kraft: '⚡ Blitz-Sprint', abk: 6, arm: 0xe8e4da, reich: 2.2 },
+  spinne: { name: '🕷️ Achtbein', waffe: 'hacke', kraft: '🕸️ Netz-Schuss', abk: 9, arm: 0x4a2a5e, reich: 2.0 },
 };
 const MONSTER_TYPEN = Object.keys(MONSTER);
 // 🪓 Waffen der Monster (Taste R) – wer getroffen wird, ist gefangen
@@ -747,10 +747,12 @@ function neuerAffe(id, name, farbe, art) {
     haende: [new THREE.Vector3(), new THREE.Vector3()],
     lava: false, schutzT: 0, dranZeit: 0, boden: false, schleim: false, laerm: 0, monster: null, kokon: null, marker: null,
     monsterTyp: 'parasit', faehigT: 3, netzT: 0, langsamT: 0, radarT: 0, netzMesh: null,
-    waffe: 'hacke', waffeT: 1, schwungT: 0, turboT: 0, angriff: null,
+    waffeT: 1, schwungT: 0, turboT: 0, angriff: null,
     ziel: null, kiT: rnd(0, 0.5), sprungT: 0, steckT: 0, letztePos: new THREE.Vector3(), kletterT: 0,
     netzPos: null, netzRy: 0, netzH: null, zerrupft: null, zerrupftT: 0, packT: 0, gepacktVon: null, packOpfer: null, packHand: 0, zupfTeil: null, packZeit: 0,
   };
+  // Die Waffe hängt fest am Monster (kann nicht mehr ausgesucht werden)
+  Object.defineProperty(e, 'waffe', { get() { return MONSTER[monsterOk(e.monsterTyp)].waffe; }, set() {}, enumerable: true });
   if (art !== 'ich') {
     e.modell = baueAffe(farbe); szene.add(e.modell);
     e.schild = namensSchild(name, false); e.modell.add(e.schild);
@@ -1041,7 +1043,6 @@ function botDenken(e) {
         const d = o.pos.distanceTo(e.pos) - (spiel.modus === 'parasit' ? o.laerm * 8 : 0); if (d < bd) { bd = d; best = o; }
       }
       e.ziel2 = best;
-      if (!best && spiel.modus === 'parasit' && e.monsterTyp === 'robo' && e.faehigT <= 0) { e.radarT = 4; e.faehigT = MONSTER.robo.abk; }
       if (best) {
         zx = best.pos.x + best.vel.x * 0.35 - e.pos.x; zz = best.pos.z + best.vel.z * 0.35 - e.pos.z;
         hoch = best.pos.y - e.pos.y;
@@ -1090,16 +1091,6 @@ function botDenken(e) {
     const dir = new THREE.Vector3().subVectors(opfer.pos, e.pos).normalize();
     if ((wf === 'hacke' && d < 2.4) || (wf === 'spiess' && d < 3.8) || (wf === 'saege' && d < 18)) waffeHost(e, dir);
     else if (wf === 'bohrer' && (e.steckT > 0.6 || (opfer.pos.y - e.pos.y > 2.5 && d < 9))) { durchbohren(e, dir); waffeHost(e, dir); }
-  }
-  if (opfer && e.faehigT <= 0 && Math.random() < 0.5) {
-    const d = opfer.pos.distanceTo(e.pos), typ = e.monsterTyp;
-    if (typ === 'parasit' && d < 11) { e.vel.x = Math.sin(w) * 11; e.vel.z = Math.cos(w) * 11; e.vel.y = 7; e.faehigT = MONSTER.parasit.abk; }
-    else if (typ === 'puppe' && d < 10) { e.vel.x = Math.sin(w) * 17; e.vel.z = Math.cos(w) * 17; e.vel.y = 3; e.faehigT = MONSTER.puppe.abk; ereignis({ k: 'blitz', wer: e.id }); }
-    else if (typ === 'moder' && d < 4) { faehigkeitHost(e, 'moder'); }
-    else if (typ === 'spinne' && d < 14 && d > 2) {
-      const dir = new THREE.Vector3(opfer.pos.x + opfer.vel.x * 0.4 - e.pos.x, opfer.pos.y - e.pos.y + d * 0.03, opfer.pos.z + opfer.vel.z * 0.4 - e.pos.z).normalize();
-      faehigkeitHost(e, 'spinne', dir);
-    }
   }
   e.ry = Math.atan2(-e.vel.x, -e.vel.z);
   e.sprungT = 0;
@@ -1793,14 +1784,14 @@ function ereignisZeigen(ev) {
       if (ich && ich.lava) { meldung('🦠 DU BIST DER PARASIT!<br><small>Hör genau hin und schleim alle ein!</small>', '#9dff6a', 3); SFX.knurren(); }
       else meldung('🦠 Der Parasit ist los …<br><small>Sei LEISE und versteck dich!</small>', '#9dff6a', 3);
     }
-    else if (spiel.modus === 'lava') meldung(ich && ich.lava ? `${escapen(MONSTER[monsterOk(ich.monsterTyp)].name)}<br>DU BIST EIN MONSTER!<br><small>Fang alle! F = ${MONSTER[monsterOk(ich.monsterTyp)].kraft}</small>` : 'LOS! Lauf vor den Monstern weg! 👹', '#ffd166', 2.6);
-    else meldung(ich && ich.lava ? `👹 DU BIST DRAN!<br><small>F = ${MONSTER[monsterOk(ich.monsterTyp)].kraft}</small>` : 'LOS! 🐒', '#ffd166', 2);
-    if (ich && ich.lava && spiel.modus === 'parasit') meldung(`${escapen(MONSTER[monsterOk(ich.monsterTyp)].name)}<br>DU BIST DAS MONSTER!<br><small>Hör genau hin! F = ${MONSTER[monsterOk(ich.monsterTyp)].kraft}</small>`, '#9dff6a', 3);
+    else if (spiel.modus === 'lava') meldung(ich && ich.lava ? `${escapen(MONSTER[monsterOk(ich.monsterTyp)].name)}<br>DU BIST EIN MONSTER!<br><small>Fang alle! R = ${waffeText()}</small>` : 'LOS! Lauf vor den Monstern weg! 👹', '#ffd166', 2.6);
+    else meldung(ich && ich.lava ? `👹 DU BIST DRAN!<br><small>R = ${waffeText()}</small>` : 'LOS! 🐒', '#ffd166', 2);
+    if (ich && ich.lava && spiel.modus === 'parasit') meldung(`${escapen(MONSTER[monsterOk(ich.monsterTyp)].name)}<br>DU BIST DAS MONSTER!<br><small>Hör genau hin! R = ${waffeText()}</small>`, '#9dff6a', 3);
     statistik(s => s.runden++);
   }
   else if (ev.k === 'lava') {
     erwischtBild(ev);
-    if (ev.wer === ichId) { meldung(`👹 Du bist jetzt ein Monster!<br><small>F = ${MONSTER[monsterOk(ich.monsterTyp)].kraft}</small>`, '#ff7a3d', 2); SFX.lava(); statistik(s => s.erwischt++); }
+    if (ev.wer === ichId) { meldung(`👹 Du bist jetzt ein Monster!<br><small>R = ${waffeText()}</small>`, '#ff7a3d', 2); SFX.lava(); statistik(s => s.erwischt++); }
     else if (ev.von === ichId) { meldung(`Erwischt: ${name(ev.wer)}! 👹`, '#ffb070', 1.4); SFX.gefangen(); statistik(s => s.gefangen++); }
     else SFX.gefangen();
   }
@@ -1854,7 +1845,7 @@ function ereignisZeigen(ev) {
   else if (ev.k === 'sonar') { spiel.sonarZeigen = 2.5; SFX.sonar(); }
   else if (ev.k === 'dran') {
     erwischtBild(ev);
-    if (ev.wer === ichId) { meldung(`👹 DU BIST DRAN!<br><small>F = ${MONSTER[monsterOk(ich.monsterTyp)].kraft}</small>`, '#ff7a3d', 1.8); SFX.lava(); }
+    if (ev.wer === ichId) { meldung(`👹 DU BIST DRAN!<br><small>R = ${waffeText()}</small>`, '#ff7a3d', 1.8); SFX.lava(); }
     else if (ev.von === ichId) { meldung(`Abgeschlagen: ${name(ev.wer)}! 😎`, '#b7f5c5', 1.4); SFX.gefangen(); statistik(s => s.gefangen++); }
     else SFX.gefangen();
   }
@@ -1891,7 +1882,6 @@ function hudUpdate(dt) {
   else if (ich) info += `${info ? ' · ' : ''}💨 ${Math.round(Math.hypot(ich.vel.x, ich.vel.z) * 3.6)} km/h`;
   const binMonster = !!(ich && istMonster(ich) && spiel.phase === 'laeuft');
   window.affenHandy.monster = binMonster;
-  if (binMonster) info += ` · F = ${MONSTER[monsterOk(ich.monsterTyp)].kraft} ${ich.faehigT > 0 ? Math.ceil(ich.faehigT) + ' s' : '✅'}`;
   if (binMonster) info += ` · R = ${WAFFEN[waffeOk(ich.waffe)].name.split(' ')[0]} ${WAFFEN[waffeOk(ich.waffe)].kraft} ${ich.waffeT > 0 ? Math.ceil(ich.waffeT) + ' s' : '✅'}`;
   $('hudInfo').textContent = info;
   $('liste').innerHTML = liste.map(e => `${e.lava && spiel.modus !== 'frei' ? monsterEmoji(e.monsterTyp) : e.schleim ? '🟢' : e.netzT > 0 ? '🕸️' : '🐒'} <span style="color:${e.farbe}">●</span> ${escapen(e.name)}${e === ich ? ' (du)' : ''}`).join('<br>');
@@ -1939,7 +1929,6 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyQ') hand[0].gedrueckt = true;
   if (e.code === 'KeyE') hand[1].gedrueckt = true;
   if ((e.code === 'KeyQ' || e.code === 'KeyE') && !e.repeat && ich && ich.gepacktVon) packWunsch('zappeln');
-  if (e.code === 'KeyF' && !e.repeat) faehigkeitAusloesen();
   if (e.code === 'KeyR' && !e.repeat) waffeAusloesen();
   if (e.code === 'Space') e.preventDefault();
 });
@@ -1962,13 +1951,14 @@ for (const f of FARBEN) {
 }
 let meinMonster = 'parasit';
 try { meinMonster = monsterOk(localStorage.getItem('affenfangen-monster')); } catch (e) { /* egal */ }
-for (const t of MONSTER_TYPEN) { const o = document.createElement('option'); o.value = t; o.textContent = `${MONSTER[t].name} – ${MONSTER[t].kraft}`; $('monster').appendChild(o); }
+for (const t of MONSTER_TYPEN) { const o = document.createElement('option'); o.value = t; o.textContent = `${MONSTER[t].name} – ${WAFFEN[MONSTER[t].waffe].name}`; $('monster').appendChild(o); }
 $('monster').value = meinMonster;
 let vorschau = null;
+function waffeText() { const w = WAFFEN[waffeOk(ich && ich.waffe)]; return `${w.name} (${w.kraft})`; }
 function vorschauZeigen() {
   if (vorschau) kamera.remove(vorschau);
   vorschau = baueMonster(meinMonster);
-  vorschau.userData.haende[1].add(baueWaffe(typeof meineWaffe === 'string' ? meineWaffe : 'hacke'));
+  vorschau.userData.haende[1].add(baueWaffe(MONSTER[monsterOk(meinMonster)].waffe));
   vorschau.userData.haende[1].position.set(0.45, 0.1, 0.45); vorschau.userData.haende[0].position.set(-0.45, 0.1, 0.4);
   vorschau.position.set(innerWidth > 900 ? 4.6 : 0, -1.3, -5);
   kamera.add(vorschau);
@@ -2158,7 +2148,8 @@ function hostEmpfangen(conn, d) {
     if (e && ['packen', 'zupf', 'reissen', 'los', 'zappeln'].includes(d.a)) packHost(e, d.a, { wer: String(d.wer || ''), h: d.h ? 1 : 0, teil: String(d.teil || '') || null });
     return;
   }
-  if (d.t === 'kraft' && Array.isArray(d.d)) {
+  if (d.t === 'kraft') return;   // Spezialkräfte gibt es nicht mehr
+  if (d.t === 'kraft-alt' && Array.isArray(d.d)) {
     const e = affen.get(g.id);
     if (!e || !istMonster(e) || spiel.phase !== 'laeuft' || e.faehigT > 0.5) return;
     const dir = new THREE.Vector3(zahl(d.d[0], -1, 1), zahl(d.d[1], -1, 1), zahl(d.d[2], -1, 1));
