@@ -439,7 +439,36 @@ for (const ev of ['pointerdown', 'keydown', 'touchstart']) addEventListener(ev, 
 function audio() {
   if (!ac) { try { ac = new AudioContext(); hauptLaut = ac.createGain(); hauptLaut.gain.value = 0.5; hauptLaut.connect(ac.destination); } catch (e) { return null; } }
   if (ac.state === 'suspended') ac.resume();
+  probenLaden(ac);
   return ac;
+}
+// 🎧 Echte Sounds von der Sound-KI (die Favoriten aus dem Sound-Editor). Jedes Mal eine zufällige Version.
+const PROBEN = {
+  affenschrei: [2, 3, 4], bohren: [1, 2, 3, 4], boing: [2, 3], greifen_holz: [1, 2, 3, 4], hieb: [1, 2, 3, 4],
+  knurren: [2, 3, 4], packen: [1, 3, 4], platsch: [4], plopp: [1, 4], reissen: [1, 4], saege: [1, 3, 4],
+};
+const probenPuffer = {}, probenZuletzt = {};
+let probenGeladen = false;
+function probenLaden(a) {
+  if (probenGeladen) return; probenGeladen = true;
+  for (const [name, nr] of Object.entries(PROBEN)) {
+    probenPuffer[name] = [];
+    for (const n of nr) fetch(`assets/sounds/${name}_v${n}.ogg`).then(r => r.arrayBuffer()).then(b => a.decodeAudioData(b)).then(p => probenPuffer[name].push(p)).catch(() => { /* dann eben der alte Ton */ });
+  }
+}
+// Spielt einen KI-Sound. Gibt false zurück, wenn er (noch) nicht geladen ist → dann kommt der alte Ton
+function probe(name, laut = 1, pause = 0.08) {
+  const a = audio(); if (!a) return false;
+  probenLaden(a);
+  const liste = probenPuffer[name];
+  if (!liste || !liste.length) return false;
+  if (a.currentTime - (probenZuletzt[name] || -9) < pause) return true;   // nicht zu oft gleichzeitig
+  probenZuletzt[name] = a.currentTime;
+  const s = a.createBufferSource(); s.buffer = liste[Math.floor(Math.random() * liste.length)];
+  s.playbackRate.value = 0.94 + Math.random() * 0.12;   // jedes Mal ein kleines bisschen anders
+  const g = a.createGain(); g.gain.value = Math.min(1.2, laut);
+  s.connect(g); g.connect(hauptLaut); s.start();
+  return true;
 }
 let rauschPuffer = null;
 function rauschen(dauer, frq, q, laut, typ = 'bandpass') {
@@ -494,6 +523,21 @@ const SFX = {
   plopp(i = 0) { ton(380 + i * 70, 0.09, 0.22, 'sine', 950 + i * 90); },
   vogel() { const f = rnd(1800, 3200); ton(f, 0.12, 0.04, 'sine', f * 1.4); ton(f * 1.1, 0.1, 0.035, 'sine', f * 0.8, 0.16); },
 };
+// 🎧 KI-Sounds statt der alten Piep-Töne (wenn geladen)
+{
+  const alt = { ...SFX };
+  SFX.tap = (art, st = 1) => { if (art === 'holz' && probe('greifen_holz', clamp(0.25 + st * 0.12, 0.2, 0.9), 0.06)) return; alt.tap(art, st); };
+  SFX.boing = () => probe('boing', 0.8) || alt.boing();
+  SFX.platsch = () => probe('platsch', 0.9) || alt.platsch();
+  SFX.gefangen = () => probe('affenschrei', 0.8, 0.3) || alt.gefangen();
+  SFX.knurren = () => probe('knurren', 0.9, 0.5) || alt.knurren();
+  SFX.hieb = () => probe('hieb', 0.9) || alt.hieb();
+  SFX.bohren = (l = 0.3) => probe('bohren', clamp(l * 2.5, 0.2, 1), 0.7) || alt.bohren(l);
+  SFX.saege = (l = 0.3) => probe('saege', clamp(l * 2.5, 0.25, 1), 1.5) || alt.saege(l);
+  SFX.reissen = (l = 1) => probe('reissen', clamp(l, 0.3, 1), 0.12) || alt.reissen(l);
+  SFX.packen = () => probe('packen', 0.9, 0.3) || alt.packen();
+  SFX.plopp = (i = 0) => probe('plopp', 0.6, 0.05) || alt.plopp(i);
+}
 
 // ---------------------------------------------------------------------
 //  🐒 Affen-Figuren
