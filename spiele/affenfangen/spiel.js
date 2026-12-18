@@ -861,6 +861,7 @@ const tasten = new Set();
 const hand = [0, 1].map(i => ({ seite: i ? 1 : -1, gedrueckt: false, fest: false, anker: new THREE.Vector3(), d: 1, pauseT: 0, art: 'gras' }));
 const verlauf = [];   // letzte Positionen → Schwung-Geschwindigkeit
 const strahl = new THREE.Raycaster();
+strahl.camera = kamera;   // nötig, falls der Strahl ein Namensschild (Sprite) trifft
 
 // Hände in der Ich-Sicht
 const ichFell = new THREE.MeshStandardMaterial({ color: '#8a5a32', roughness: 1 });
@@ -1389,9 +1390,28 @@ function hackenTreffer(a, b) {
   if (a.art === 'bot') teil = Math.random() < 0.35 ? 'kopf' : teile[Math.floor(Math.random() * teile.length)];
   else {
     const q = zQ.setFromAxisAngle(OBEN, b.ry + Math.PI);
+    // Zuerst echt nachschauen, welches Teil unter dem Fadenkreuz ist
+    let ziel = null;
+    if (b.modell && b.modell.visible) {
+      b.modell.updateMatrixWorld(true);
+      strahl.set(ang.auge, ang.dir); strahl.far = 4;
+      const hit = strahl.intersectObject(b.modell, true).find(h => !h.object.isSprite);
+      if (hit) {
+        const u = b.modell.userData;
+        for (let o = hit.object; o && !ziel; o = o.parent) {
+          if (o.userData.t) ziel = o.userData.t;
+          else if (u.arme && (u.arme[0] === o || u.haende[0] === o)) ziel = 'armL';
+          else if (u.arme && (u.arme[1] === o || u.haende[1] === o)) ziel = 'armR';
+        }
+        if (ziel && teile.includes(ziel)) { teil = ziel; }
+        else ziel = hit.point.clone();   // Rumpf getroffen: das nächste Teil am Trefferpunkt
+      }
+    }
     let bd = Infinity;
-    for (const t of teile) {
-      const p = new THREE.Vector3(...TEIL_MITTE[t]).applyQuaternion(q).add(b.pos).sub(ang.auge);
+    if (!teil) for (const t of teile) {
+      const p = new THREE.Vector3(...TEIL_MITTE[t]).applyQuaternion(q).add(b.pos);
+      if (ziel && ziel.isVector3) { const d = p.distanceTo(ziel); if (d < bd) { bd = d; teil = t; } continue; }
+      p.sub(ang.auge);
       const al = Math.max(0, p.dot(ang.dir)), d = p.addScaledVector(ang.dir, -al).length();
       if (d < bd) { bd = d; teil = t; }
     }
