@@ -315,7 +315,7 @@ function bauUrwald() {
 // ---------------------------------------------------------------------
 //  🗺️ Alle Karten
 // ---------------------------------------------------------------------
-const WK = weitereKarten({ THREE, kiste, saeule, deko, boden, malTextur, flecken, zufall, gruppe: kartenGruppe });
+const WK = weitereKarten({ THREE, kiste, saeule, deko, boden, malTextur, flecken, zufall, gruppe: kartenGruppe, koll: KOLL, fassbar: FASSBAR });
 const KARTEN = {
   urwald: {
     id: 'urwald', name: '🌴 Urwald-Tempel', rand: RAND, bauen() { bauUrwald(); WK.urwaldExtra(); },

@@ -71,6 +71,10 @@ export function weitereKarten(w) {
     fels: M({ map: TEX.fels2, roughness: 1 }),
     putz: M({ map: TEX.putz, roughness: 0.95 }),
     fliesen: M({ map: TEX.fliesen, roughness: 0.7 }),
+    poolWasser: M({ color: 0x6fd8e8, roughness: 0.05, metalness: 0.1, transparent: true, opacity: 0.7, emissive: 0x1a6a7a, emissiveIntensity: 0.3 }),
+    poolRand: M({ color: 0xf0f0ea, roughness: 0.4 }),
+    karton: M({ color: 0xb08850, roughness: 0.95 }), fleck: M({ color: 0x5a4a1a, transparent: true, opacity: 0.35, depthWrite: false }),
+    lueftung: M({ color: 0x9a9a90, roughness: 0.5, metalness: 0.5 }), notaus: M({ color: 0x2aff6a, emissive: 0x18c04a, emissiveIntensity: 1.2 }),
     moebel: M({ color: 0x9a6a3e, roughness: 0.8 }),
     tischGrau: M({ color: 0x8a8f96, roughness: 0.6, metalness: 0.3 }),
     stoff: M({ color: 0x3f6fa8, roughness: 1 }),
@@ -237,26 +241,27 @@ export function weitereKarten(w) {
   // =====================================================================
   //  🟨 BACKROOMS: endlose gelbe Räume, summende Neonlampen, feuchter Teppich
   // =====================================================================
-  const BR = { N: 10, Z: 6, H: 3.2, kanten: new Map(), saeulen: new Set(), eng: new Set() };
+  const BR = { N: 14, Z: 6, H: 3.2, R: 42, pools: [], kanten: new Map(), saeulen: new Set(), eng: new Set() };
   // Zonen: 🏛️ große offene Halle, 🚪 enge Gänge, 🌑 dunkle Ecke
-  const brHalle = (i, j) => i >= 6 && i <= 8 && j >= 6 && j <= 8;
+  const brHalle = (i, j) => i >= 7 && i <= 10 && j >= 7 && j <= 10;
   const brEng = (i, j) => i <= 2 && j <= 2;
-  const brDunkel = (i, j) => i <= 2 && j >= 7;
-  const brZelle = (i, j) => [-30 + BR.Z * (i + 0.5), -30 + BR.Z * (j + 0.5)];
-  const brIndex = (x, z) => [Math.max(0, Math.min(BR.N - 1, Math.floor((x + 30) / BR.Z))), Math.max(0, Math.min(BR.N - 1, Math.floor((z + 30) / BR.Z)))];
+  const brDunkel = (i, j) => i <= 2 && j >= 10;
+  const brPool = (i, j) => i >= 10 && j <= 3;   // 🏊 Poolrooms: weiße Fliesen, flaches Wasser
+  const brZelle = (i, j) => [-BR.R + BR.Z * (i + 0.5), -BR.R + BR.Z * (j + 0.5)];
+  const brIndex = (x, z) => [Math.max(0, Math.min(BR.N - 1, Math.floor((x + BR.R) / BR.Z))), Math.max(0, Math.min(BR.N - 1, Math.floor((z + BR.R) / BR.Z)))];
   const kKey = (a, b, c, d) => (a < c || (a === c && b < d)) ? `${a},${b}|${c},${d}` : `${c},${d}|${a},${b}`;
   const flackerLampen = [];
   const backrooms = {
-    id: 'backrooms', name: '🟨 Backrooms', rand: 30, niedrig: true,
+    id: 'backrooms', name: '🟨 Backrooms', rand: 42, niedrig: true,
     stimmung: { himmel: 0x2a2410, nebel: 0xbfae6a, near: 5, far: 40, hemi: 0xfff3c0, boden: 0x8a7a40, hemiI: 1.7, sonne: 0, sonneFarbe: 0xffffff },
     bauen() {
-      const z = zufall(777), { N, Z, H } = BR;
-      BR.kanten.clear(); BR.saeulen.clear(); BR.eng.clear(); flackerLampen.length = 0;
-      boden(MAT.teppich, 'gras', 60, 30);
-      kiste(-30, H, -30, 30, H + 0.3, 30, MAT.decke, 'stein');      // Decke
+      const z = zufall(777), { N, Z, H, R } = BR;
+      BR.kanten.clear(); BR.saeulen.clear(); BR.eng.clear(); BR.pools.length = 0; flackerLampen.length = 0;
+      boden(MAT.teppich, 'gras', R * 2, R);
+      kiste(-R, H, -R, R, H + 0.3, R, MAT.decke, 'stein');      // Decke
       // Außenwände
-      kiste(-31, 0, -31, -30, H, 31, MAT.tapete, 'stein'); kiste(30, 0, -31, 31, H, 31, MAT.tapete, 'stein');
-      kiste(-30, 0, -31, 30, H, -30, MAT.tapete, 'stein'); kiste(-30, 0, 30, 30, H, 31, MAT.tapete, 'stein');
+      kiste(-R - 1, 0, -R - 1, -R, H, R + 1, MAT.tapete, 'stein'); kiste(R, 0, -R - 1, R + 1, H, R + 1, MAT.tapete, 'stein');
+      kiste(-R, 0, -R - 1, R, H, -R, MAT.tapete, 'stein'); kiste(-R, 0, R, R, H, R + 1, MAT.tapete, 'stein');
       // Labyrinth: erst ein Weg durch alle Räume (damit man überall hinkommt), dann zufällige Extra-Wände
       const besucht = new Set(['0,0']), stapel = [[0, 0]], baum = new Set();
       while (stapel.length) {
@@ -276,23 +281,31 @@ export function weitereKarten(w) {
         BR.kanten.set(k, art);
         if (art === 'offen') continue;
         if (a > i) {   // Wand quer zu x
-          const x = -30 + Z * a, z0 = -30 + Z * j, z1 = z0 + Z, m = (z0 + z1) / 2;
+          const x = -R + Z * a, z0 = -R + Z * j, z1 = z0 + Z, m = (z0 + z1) / 2;
           if (art === 'wand') wand(x - 0.15, z0, x + 0.15, z1);
           else { wand(x - 0.15, z0, x + 0.15, m - 0.9); wand(x - 0.15, m + 0.9, x + 0.15, z1); kiste(x - 0.15, 2.3, m - 0.9, x + 0.15, H, m + 0.9, MAT.tapete, 'stein'); }
         } else {
-          const zz = -30 + Z * b, x0 = -30 + Z * i, x1 = x0 + Z, m = (x0 + x1) / 2;
+          const zz = -R + Z * b, x0 = -R + Z * i, x1 = x0 + Z, m = (x0 + x1) / 2;
           if (art === 'wand') wand(x0, zz - 0.15, x1, zz + 0.15);
           else { wand(x0, zz - 0.15, m - 0.9, zz + 0.15); wand(m + 0.9, zz - 0.15, x1, zz + 0.15); kiste(m - 0.9, 2.3, zz - 0.15, m + 0.9, H, zz + 0.15, MAT.tapete, 'stein'); }
         }
       }
       // 🏛️ Halle: Säulen nur an den Ecken der Räume
-      for (let i = 7; i <= 8; i++) for (let j = 7; j <= 8; j++) { const x = -30 + Z * i, zz = -30 + Z * j; kiste(x - 0.3, 0, zz - 0.3, x + 0.3, H, zz + 0.3, MAT.tapete, 'stein'); }
+      for (let i = 8; i <= 10; i++) for (let j = 8; j <= 10; j++) { const x = -R + Z * i, zz = -R + Z * j; kiste(x - 0.3, 0, zz - 0.3, x + 0.3, H, zz + 0.3, MAT.tapete, 'stein'); }
       // Säulen in manchen Räumen + Neonlampen an der Decke
       const lampeGeo = new THREE.BoxGeometry(1.3, 0.05, 0.6);
       for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) {
         const [cx, cz] = brZelle(i, j);
-        const halle = brHalle(i, j), eng = brEng(i, j), dunkel = brDunkel(i, j);
-        if (z() < 0.22 && (i + j) % 3 !== 0 && !halle && !eng) { BR.saeulen.add(`${i},${j}`); kiste(cx - 0.45, 0, cz - 0.45, cx + 0.45, H, cz + 0.45, MAT.tapete, 'stein'); }
+        const halle = brHalle(i, j), eng = brEng(i, j), dunkel = brDunkel(i, j), pool = brPool(i, j);
+        if (pool) {
+          // 🏊 Fliesenboden + flaches Becken in jedem zweiten Raum
+          const f = deko(new THREE.PlaneGeometry(Z, Z), MAT.fliesen, cx, 0.012, cz, false); f.rotation.x = -Math.PI / 2;
+          if ((i + j) % 2 === 0) {
+            for (const [dx, dz, bx, bz] of [[0, -2.07, 4.4, 0.25], [0, 2.07, 4.4, 0.25], [-2.07, 0, 0.25, 3.9], [2.07, 0, 0.25, 3.9]]) deko(new THREE.BoxGeometry(bx, 0.12, bz), MAT.poolRand, cx + dx, 0.06, cz + dz, false);
+            const wa = deko(new THREE.PlaneGeometry(3.9, 3.9), MAT.poolWasser, cx, 0.2, cz, false); wa.rotation.x = -Math.PI / 2;
+            BR.pools.push([cx, cz]);
+          }
+        } else if (z() < 0.22 && (i + j) % 3 !== 0 && !halle && !eng) { BR.saeulen.add(`${i},${j}`); kiste(cx - 0.45, 0, cz - 0.45, cx + 0.45, H, cz + 0.45, MAT.tapete, 'stein'); }
         else if (eng) {
           // 🚪 Enge Gänge: dicke Blöcke in den Ecken, nur ein schmales Kreuz bleibt frei
           BR.eng.add(`${i},${j}`);
@@ -302,6 +315,14 @@ export function weitereKarten(w) {
           tisch(cx - 2.1, cz - 2.2, 1.2, 0.8, MAT.tischGrau); tisch(cx + 2.1, cz - 2.2, 1.2, 0.8, MAT.tischGrau);
           regal(cx - 2.9, cz + 0.6, cx - 2.5, cz + 2.4, 1.8, MAT.tischGrau);
         }
+        // 📦 Kleinkram: Kartons, Stühle, Lüftungsgitter, Notausgang-Schilder
+        if (!pool && !eng && !BR.saeulen.has(`${i},${j}`)) {
+          const r = z();
+          if (r < 0.22) { const kx = cx + (z() < 0.5 ? -1 : 1) * 2.3, kz = cz + (z() - 0.5) * 3; kiste(kx - 0.4, 0, kz - 0.4, kx + 0.4, 0.7, kz + 0.4, MAT.karton, 'holz'); if (z() < 0.6) kiste(kx - 0.3, 0.7, kz - 0.3, kx + 0.3, 1.2, kz + 0.3, MAT.karton, 'holz'); }
+          else if (r < 0.34) { const kx = cx + (z() - 0.5) * 3, kz = cz + (z() - 0.5) * 3; kiste(kx - 0.25, 0.42, kz - 0.25, kx + 0.25, 0.48, kz + 0.25, MAT.tischGrau, 'holz'); deko(new THREE.BoxGeometry(0.5, 0.5, 0.05), MAT.tischGrau, kx, 0.72, kz - 0.23, false); for (const [a, b] of [[-0.2, -0.2], [0.2, -0.2], [-0.2, 0.2], [0.2, 0.2]]) deko(new THREE.CylinderGeometry(0.02, 0.02, 0.42, 4), MAT.lueftung, kx + a, 0.21, kz + b, false); }
+        }
+        if (z() < 0.3) { const lf = deko(new THREE.BoxGeometry(0.7, 0.04, 0.5), MAT.lueftung, cx + (z() - 0.5) * 3, H - 0.02, cz + (z() - 0.5) * 3, false); lf.castShadow = false; }
+        if (z() < 0.12) deko(new THREE.BoxGeometry(0.6, 0.25, 0.04), MAT.notaus, cx, 2.6, cz - Z / 2 + 0.2, false);
         if (dunkel) continue;   // 🌑 hier ist das Licht kaputt
         const flackert = z() < 0.15;
         for (const dx of [-1.4, 1.4]) {
@@ -309,7 +330,10 @@ export function weitereKarten(w) {
           l.castShadow = false;
         }
       }
+      // 💧 Feuchte Flecken auf dem Teppich
+      streuen(110, new THREE.CylinderGeometry(1, 1, 0.005, 14), MAT.fleck, z => { const x = (z() - 0.5) * R * 2, zz = (z() - 0.5) * R * 2; const [i, j] = brIndex(x, zz); if (brPool(i, j)) return null; return [x, 0.012, zz, 0.4 + z() * 1.1, 0, 1]; });
     },
+    wasser: p => p.y < 0.6 && BR.pools.some(([x, z]) => Math.abs(p.x - x) < 1.95 && Math.abs(p.z - z) < 1.95),
     spawn(i, n) {
       const frei = [];
       for (let a = 0; a < BR.N; a++) for (let b = 0; b < BR.N; b++) if (!BR.saeulen.has(`${a},${b}`)) frei.push([a, b]);
@@ -355,13 +379,15 @@ export function weitereKarten(w) {
   //  🏗️ BAUSTELLE: Rohbauten, Gerüst, Kran, Container, Luftkissen
   // =====================================================================
   const baustelle = {
-    id: 'baustelle', name: '🏗️ Baustelle', rand: 32,
+    id: 'baustelle', name: '🏗️ Baustelle', rand: 48,
     stimmung: { himmel: 0xa8d0f0, nebel: 0xe8d8b0, near: 30, far: 100, hemi: 0xfff2d8, boden: 0x6a5530, hemiI: 1.0, sonne: 2.1, sonneFarbe: 0xfff0d0 },
     bauen() {
       boden(MAT.sand, 'gras', 200, 60);
       // Bauzaun / Betonmauer rundherum
-      kiste(-35, 0, -35, -32, 9, 35, MAT.beton, 'stein'); kiste(32, 0, -35, 35, 9, 35, MAT.beton, 'stein');
-      kiste(-32, 0, -35, 32, 9, -32, MAT.beton, 'stein'); kiste(-32, 0, 32, 32, 9, 35, MAT.beton, 'stein');
+      kiste(-51, 0, -51, -48, 9, 51, MAT.beton, 'stein'); kiste(48, 0, -51, 51, 9, 51, MAT.beton, 'stein');
+      kiste(-48, 0, -51, 48, 9, -48, MAT.beton, 'stein'); kiste(-48, 0, 48, 48, 9, 51, MAT.beton, 'stein');
+      // alte Mauer (Rest) als Trennung zwischen altem und neuem Teil, mit großen Lücken
+      for (const [a, b] of [[-32, -20], [-8, 4], [20, 32]]) { kiste(a, 0, 32, b, 2.4, 32.6, MAT.beton, 'stein'); kiste(-32.6, 0, a, -32, 2.4, b, MAT.beton, 'stein'); kiste(32, 0, a, 32.6, 2.4, b, MAT.beton, 'stein'); kiste(a, 0, -32.6, b, 2.4, -32, MAT.beton, 'stein'); }
       // Rohbau: Stahlstützen + Betondecken mit Löchern zum Durchklettern
       const rohbau = (x0, z0, x1, z1, stock) => {
         const xs = [x0, (x0 + x1) / 2, x1], zs = [z0, (z0 + z1) / 2, z1], oben = stock * 4 + 0.4;
@@ -425,10 +451,60 @@ export function weitereKarten(w) {
       // 🚧 Container-Gasse (ganz eng!)
       cont(16, 0, 7, 22, 9.4); cont(22, 0, 7, 28, 9.4); cont(16, 2.6, 7, 22, 9.4);
       cont(16, 0, 11, 22, 13.4); cont(22, 0, 11, 28, 13.4); cont(22, 2.6, 11, 28, 13.4);
+
+      // ===== 🌍 Neue Gebiete außen herum =====
+      // 🏢 Hochhaus-Rohbau (6 Stockwerke!) im Nordwesten
+      rohbau(-46, -46, -36, -36, 6);
+      for (let y = 4; y <= 24; y += 4) kiste(-35.8, y, -42, -34.6, y + 0.12, -40, MAT.holzBrett, 'holz');   // Balkonbretter
+      // 🏗️ Zweiter Kran im Südosten
+      const k2x = 40, k2z = 40, k2h = 18;
+      for (const [x, z] of [[k2x - 1, k2z - 1], [k2x + 1, k2z - 1], [k2x - 1, k2z + 1], [k2x + 1, k2z + 1]]) kiste(x - 0.12, 0, z - 0.12, x + 0.12, k2h, z + 0.12, MAT.kranGelb, 'stein');
+      for (let y = 1.5; y < k2h; y += 1.6) { kiste(k2x - 1, y, k2z - 1.12, k2x + 1, y + 0.1, k2z - 0.88, MAT.kranGelb, 'stein'); kiste(k2x - 1, y, k2z + 0.88, k2x + 1, y + 0.1, k2z + 1.12, MAT.kranGelb, 'stein'); }
+      kiste(k2x - 1.4, k2h, k2z - 1.4, k2x + 1.4, k2h + 0.4, k2z + 1.4, MAT.kranGelb, 'stein');
+      kiste(k2x - 0.4, k2h + 0.4, 20, k2x + 0.4, k2h + 1.1, k2z - 1.4, MAT.kranGelb, 'stein');   // Ausleger nach Norden
+      deko(new THREE.CylinderGeometry(0.03, 0.03, 9), MAT.seil, k2x, k2h - 4, 24, false);
+      kiste(k2x - 1.2, 0, 23, k2x + 1.2, 1.2, 25, MAT.stahl, 'stein');   // Stahlträger-Paket am Boden
+      // 🕳️ Baugrube mit Rampe und Bagger im Nordosten
+      kiste(34, 0, -46, 46, 0.2, -45, MAT.beton, 'stein');
+      const grube = deko(new THREE.PlaneGeometry(10, 10), MAT.erde, 40, 0.02, -40, false); grube.rotation.x = -Math.PI / 2;
+      kiste(34, 0, -36, 46, 2, -34.5, MAT.erde, 'stein'); kiste(45.2, 0, -46, 46.5, 2, -36, MAT.erde, 'stein');   // Erdwälle
+      kiste(34, 0, -34.5, 37, 1, -33, MAT.erde, 'stein'); kiste(37, 0, -34.5, 40, 0.5, -33, MAT.erde, 'stein');   // Rampe
+      // Bagger: Kette, Kabine, Arm
+      kiste(37, 0, -43, 41, 0.8, -41.4, MAT.stahl, 'stein'); kiste(37, 0, -39.6, 41, 0.8, -38, MAT.stahl, 'stein');
+      kiste(37.5, 0.8, -42.8, 40.5, 1.6, -38.2, MAT.kranGelb, 'stein');
+      kiste(37.6, 1.6, -42.4, 39.4, 3.4, -40.2, MAT.kranGelb, 'stein');
+      deko(new THREE.BoxGeometry(1.7, 1.1, 0.05), M({ color: 0x9fd0f0, roughness: 0.1, transparent: true, opacity: 0.6 }), 38.5, 2.7, -40.15, false);
+      kiste(39.4, 2.4, -41, 43.5, 2.9, -40.4, MAT.kranGelb, 'stein'); kiste(43, 0.6, -41.1, 43.6, 2.9, -40.3, MAT.kranGelb, 'stein');
+      kiste(42.6, 0, -41.6, 44.2, 0.7, -39.8, MAT.stahl, 'stein');   // Schaufel
+      // 🧱 Rohrlager im Südwesten (große Betonrohre zum Durchkriechen)
+      for (const [x, z, y] of [[-42, 36, 0], [-42, 40, 0], [-42, 44, 0], [-42, 38, 2.1], [-42, 42, 2.1]]) {
+        const r = deko(new THREE.CylinderGeometry(1.1, 1.1, 6, 18, 1, true), M({ map: TEX.beton, side: THREE.DoubleSide, roughness: 0.9 }), x, y + 1.1, z); r.rotation.z = Math.PI / 2; r.userData.art = 'stein'; w.fassbar.push(r);
+        kiste(x - 3, y, z - 1.1, x + 3, y + 0.15, z + 1.1, M({ visible: false }), 'stein');
+        kiste(x - 3, y + 0.15, z - 1.15, x + 3, y + 2.2, z - 0.95, M({ visible: false }), 'stein'); kiste(x - 3, y + 0.15, z + 0.95, x + 3, y + 2.2, z + 1.15, M({ visible: false }), 'stein');
+        if (y) kiste(x - 3, y + 2.05, z - 1.1, x + 3, y + 2.2, z + 1.1, M({ visible: false }), 'stein');
+      }
+      // 🪵 Paletten- und Ziegelstapel überall
+      const pz = zufall(321);
+      for (let k = 0; k < 26; k++) {
+        const x = (pz() - 0.5) * 92, zz = (pz() - 0.5) * 92;
+        if (Math.max(Math.abs(x), Math.abs(zz)) < 33 || belegt(x, zz, 1.5)) continue;
+        const h = 0.3 + Math.floor(pz() * 4) * 0.3, ziegel = pz() < 0.4;
+        kiste(x - 0.6, 0, zz - 0.5, x + 0.6, h, zz + 0.5, ziegel ? MAT.ziegel : MAT.holzBrett, ziegel ? 'stein' : 'holz');
+      }
+      // 🚧 Absperrbaken, Pylonen, Schubkarren (Deko)
+      streuen(90, new THREE.ConeGeometry(0.18, 0.55, 10), M({ color: 0xff6a1a, roughness: 0.6 }), z => { const x = (z() - 0.5) * 92, zz = (z() - 0.5) * 92; return belegt(x, zz, 0.4) ? null : [x, 0.27, zz, 1]; });
+      streuen(40, new THREE.BoxGeometry(1.4, 0.8, 0.08), M({ map: TEX.bake, roughness: 0.6 }), z => { const x = (z() - 0.5) * 92, zz = (z() - 0.5) * 92; return belegt(x, zz, 0.6) ? null : [x, 0.4, zz, 1]; });
+      streuen(220, new THREE.DodecahedronGeometry(0.25, 0), MAT.stein, z => { const x = (z() - 0.5) * 94, zz = (z() - 0.5) * 94; return belegt(x, zz, 0.2) ? null : [x, 0.05, zz, 0.5 + z() * 1.2, z() * 6, 0.4]; });
+      // 💡 Flutlichtmasten
+      for (const [x, z] of [[-30, 30], [30, -30], [0, 44], [-44, 0], [44, 10]]) {
+        saeule(x, z, 0.15, 0, 10, MAT.stahl, 'stein');
+        kiste(x - 0.9, 10, z - 0.3, x + 0.9, 10.8, z + 0.3, MAT.stahl, 'stein');
+        deko(new THREE.BoxGeometry(1.6, 0.6, 0.05), M({ color: 0xffffee, emissive: 0xfff8d0, emissiveIntensity: 1.5 }), x, 10.4, z + 0.32, false);
+      }
     },
     spawn: ringSpawn(10.5),
-    wander() { return new THREE.Vector3((Math.random() - 0.5) * 52, 0, (Math.random() - 0.5) * 52); },
-    menuKamera: kreisen(24, 10, 6),
+    wander() { return new THREE.Vector3((Math.random() - 0.5) * 88, 0, (Math.random() - 0.5) * 88); },
+    menuKamera: kreisen(32, 12, 6),
     klang(s) { if (Math.random() < 0.6) { s.rauschen(0.05, 3000, 4, 0.08); s.ton(900, 0.06, 0.04, 'square', 600, 0.25); } else s.ton(80, 1.2, 0.03, 'sawtooth', 60); },   // 🔨 Hämmern, Motor
   };
 
@@ -625,7 +701,82 @@ export function weitereKarten(w) {
     // Zwei Stockwerke, an der Felswand – dahinter eine enge Gasse
     haus({ x0: 25, z0: -15, x1: 30.4, z1: -8.5, stock: 2, wm: MAT.holzwand, dm: MAT.holzBrett, bm: MAT.holzBrett, art: 'holz', oeff: [{ s: 'w', m: 0.5, t: 'tuer' }, { s: 'n', m: 0.5, t: 'fenster' }, { s: 's', m: 0.4, t: 'tuer' }, { s: 'w', m: 0.4, t: 'fenster', st: 1 }, { s: 'o', m: 0.5, t: 'fenster', st: 1 }] });
     regal(25.3, -14.7, 27.5, -14.3, 2.2); tisch(28.5, -12, 1.2, 0.8);
+
+    // ===== 🌍 Die neuen Gebiete außen herum (Karte geht jetzt bis ±48) =====
+    // 💦 Norden: Felsklippe mit Wasserfall und Teich
+    kiste(-14, 0, -48, 14, 15, -43, MAT.fels, 'stein');
+    kiste(-14, 0, -43, -7, 5, -40, MAT.fels, 'stein'); kiste(-14, 5, -43, -9, 9, -41.5, MAT.fels, 'stein');
+    kiste(7, 0, -43, 14, 7, -40, MAT.fels, 'stein'); kiste(9, 7, -43, 14, 11, -41.5, MAT.fels, 'stein');
+    kiste(-3, 14.6, -44, 3, 15.4, -42.6, MAT.fels, 'stein');   // Kante oben
+    const fallTex = malTextur(64, (g, n, z) => { g.fillStyle = '#7fd0f5'; g.fillRect(0, 0, n, n); for (let i = 0; i < 40; i++) { g.fillStyle = z() < 0.5 ? '#ffffff' : '#bfe8ff'; g.fillRect(z() * n, z() * n, 2 + z() * 3, 8 + z() * 20); } });
+    fallTex.repeat.set(2, 4);
+    urwaldDaten.fall = fallTex;
+    const fall = deko(new THREE.PlaneGeometry(4.6, 15), M({ map: fallTex, transparent: true, opacity: 0.85, emissive: 0x4aa0d0, emissiveIntensity: 0.3 }), 0, 7.5, -42.55, false);
+    fall.receiveShadow = false;
+    const teich = deko(new THREE.CircleGeometry(4.8, 28), MAT.wasser, 0, 0.05, -37, false); teich.rotation.x = -Math.PI / 2;
+    for (let k = 0; k < 14; k++) { const a = k / 14 * Math.PI * 2; if (Math.sin(a) < -0.6) continue; const st = deko(new THREE.DodecahedronGeometry(0.5 + (k % 3) * 0.2, 0), MAT.stein, Math.cos(a) * 5.2, 0.2, -37 + Math.sin(a) * 5.2); st.rotation.set(k, k * 2, 0); }
+    kiste(-1.2, 0, -38.2, 1.2, 0.5, -35.8, MAT.fels, 'stein');   // Stein im Teich zum Draufspringen
+    // 🏛️ Westen: alte Tempelruine mit Torbogen
+    kiste(-46, 0, -14, -36, 1.2, 14, MAT.fels, 'stein');
+    kiste(-46, 1.2, -14, -45, 5, 6, MAT.fels, 'stein'); kiste(-46, 1.2, 9, -45, 3.5, 14, MAT.fels, 'stein');
+    kiste(-45, 1.2, -14, -38, 4.2, -13, MAT.fels, 'stein'); kiste(-45, 1.2, 13, -40, 2.6, 14, MAT.fels, 'stein');
+    for (const z of [-10, -5, 0, 5, 10]) saeule(-37.2, z, 0.5, 1.2, z === 0 ? 2.5 : 5.5 - Math.abs(z) * 0.15, MAT.fels, 'stein');
+    kiste(-37.8, 5.5, -10.6, -36.6, 6.1, -4.4, MAT.fels, 'stein');                  // Balken über zwei Säulen
+    kiste(-42, 1.2, -3, -41, 6, -2, MAT.fels, 'stein'); kiste(-42, 1.2, 2, -41, 6, 3, MAT.fels, 'stein'); kiste(-42, 6, -3, -41, 7, 3, MAT.fels, 'stein');   // Torbogen
+    kiste(-36, 0, -2, -34.8, 0.6, 2, MAT.fels, 'stein');   // Stufe
+    kiste(-44, 1.2, 8, -42, 2, 10, MAT.fels, 'stein'); kiste(-40, 1.2, -9, -39, 1.7, -7, MAT.fels, 'stein');
+    // 🎋 Osten: Bambuswald (enge Stangen zum Durchschwingen)
+    const bz = zufall(99), bambus = [];
+    for (let x = 35; x <= 45.5; x += 2.1) for (let z = -32; z <= 16; z += 2.1) {
+      const px = x + (bz() - 0.5) * 1.2, pz = z + (bz() - 0.5) * 1.2;
+      if (bz() < 0.18) continue;
+      bambus.push([px, pz, 7 + bz() * 5]);
+    }
+    stangen(bambus, 0.13, MAT.bambus, 'holz');
+    streuen(bambus.length * 2, new THREE.ConeGeometry(0.5, 1.6, 4), MAT.blatt2, z => { const b = bambus[Math.floor(z() * bambus.length)]; return [b[0] + (z() - 0.5) * 0.6, b[2] - z() * 2, b[1] + (z() - 0.5) * 0.6, 0.8 + z() * 0.6]; });
+    // 🌳 Südwesten: Urwaldriesen mit Hängebrücken
+    const rb = [[-42, 34], [-34, 34], [-34, 42.5], [-43, 42.5]];
+    for (const [x, z] of rb) riesenBaum(x, z, 1.2, 15, [[6, 2.2], [11, 1.6]]);
+    kiste(-39.8, 6, 33.5, -36.2, 6.25, 34.5, MAT.holzBrett, 'holz');
+    kiste(-34.5, 6, 36.2, -33.5, 6.25, 40.3, MAT.holzBrett, 'holz');
+    kiste(-40.8, 6, 42, -36.2, 6.25, 43, MAT.holzBrett, 'holz');
+    kiste(-37.2, 11, 34, -36, 11.2, 42.5, MAT.holzBrett, 'holz');   // hoher Steg quer drüber
+    // 🍄 Südosten: Pilz-Lichtung und Felsbogen
+    for (const [x, z, g] of [[34, 34, 1], [40, 40, 1.3], [44, 33, 0.9], [36, 44, 1.1]]) pilz(x, z, g);
+    kiste(40, 0, 30, 42, 6, 32, MAT.fels, 'stein'); kiste(44, 0, 30, 46, 7, 32, MAT.fels, 'stein'); kiste(40, 6, 30, 46, 7.5, 32, MAT.fels, 'stein');
+    // 🌳 Nordost + Nordwest: noch mehr Kletterbäume
+    for (const [x, z] of [[24, -38], [34, -42], [42, -36], [-24, -40], [-34, -36], [-42, -42], [42, 24], [-42, 24]]) riesenBaum(x, z, 0.8, 10, [[4, 1.8]]);
+    // 🪢 Lianen an den Felswänden
+    const lz = zufall(5);
+    for (let k = 0; k < 60; k++) {
+      const seite = k % 4, t = (lz() - 0.5) * 92, l = 3 + lz() * 5;
+      const [x, z] = seite === 0 ? [-47.9, t] : seite === 1 ? [47.9, t] : seite === 2 ? [t, -47.9] : [t, 47.9];
+      deko(new THREE.CylinderGeometry(0.05, 0.05, l, 5), MAT.blatt, x, 9 - l / 2, z, false);
+    }
+    // 🌿 Gras, Farne, Blumen, Steine überall
+    const frei = (z) => { const x = (z() - 0.5) * 94, zz = (z() - 0.5) * 94; if (belegt(x, zz) || (zz > 24.6 && zz < 29.4) || Math.hypot(x, zz + 37) < 5) return null; return [x, zz]; };
+    streuen(2600, new THREE.ConeGeometry(0.07, 0.5, 3), MAT.gras, z => { const p = frei(z); return p && [p[0], 0.2, p[1], 0.8 + z() * 0.8]; });
+    streuen(1400, new THREE.ConeGeometry(0.08, 0.4, 3), MAT.gras2, z => { const p = frei(z); return p && [p[0], 0.15, p[1], 0.8 + z() * 0.8]; });
+    streuen(260, new THREE.ConeGeometry(0.6, 0.9, 5, 1, true), MAT.blatt2, z => { const p = frei(z); return p && [p[0], 0.4, p[1], 0.7 + z() * 0.8]; }, true);
+    const blumeGeo = new THREE.SphereGeometry(0.09, 6, 4);
+    for (const farbe of [0xff5a8a, 0xffd23f, 0xb07aff, 0xffffff]) streuen(140, blumeGeo, M({ color: farbe, emissive: farbe, emissiveIntensity: 0.15 }), z => { const p = frei(z); return p && [p[0], 0.25 + z() * 0.15, p[1], 1]; });
+    streuen(160, new THREE.DodecahedronGeometry(0.35, 0), MAT.stein, z => { const p = frei(z); return p && [p[0], 0.08, p[1], 0.4 + z() * 1.2, z() * 6, 0.3 + z() * 0.5]; }, true);
+    // ✨ Glühwürmchen (nur nachts zu sehen)
+    const gp = new Float32Array(300 * 3), gz = zufall(77);
+    for (let i = 0; i < 300; i++) { gp[i * 3] = (gz() - 0.5) * 92; gp[i * 3 + 1] = 0.5 + gz() * 4; gp[i * 3 + 2] = (gz() - 0.5) * 92; }
+    const gg = new THREE.BufferGeometry(); gg.setAttribute('position', new THREE.BufferAttribute(gp, 3));
+    urwaldDaten.gluehen = new THREE.Points(gg, new THREE.PointsMaterial({ color: 0xfff27a, size: 0.18, transparent: true, opacity: 0.9 }));
+    w.gruppe.add(urwaldDaten.gluehen);
+  };
+  const urwaldDaten = { fall: null, gluehen: null };
+  const urwaldUpdate = (dt, zeit, nacht) => {
+    if (urwaldDaten.fall) urwaldDaten.fall.offset.y += dt * 1.6;   // 💦 Wasser fällt
+    const g = urwaldDaten.gluehen;
+    if (g) {
+      g.visible = !!nacht;
+      if (nacht) { const p = g.geometry.attributes.position; for (let i = 0; i < p.count; i++) { p.setY(i, p.getY(i) + Math.sin(zeit * 2 + i) * dt * 0.3); p.setX(i, p.getX(i) + Math.cos(zeit * 1.3 + i * 2) * dt * 0.3); } p.needsUpdate = true; }
+    }
   };
 
-  return { karten: { backrooms, baustelle, eisberg, lobby }, urwaldExtra };
+  return { karten: { backrooms, baustelle, eisberg, lobby }, urwaldExtra, urwaldUpdate };
 }
