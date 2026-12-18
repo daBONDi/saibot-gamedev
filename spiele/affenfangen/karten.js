@@ -506,37 +506,37 @@ export function weitereKarten(w) {
         K.push({ art: 'karte', wert: id, pos: new THREE.Vector3(x, 0.9, z + 0.6), r: 1.4, koerper: true, mesh: glas });
       });
       // 🎮 Spiel-Knöpfe an der Westwand (mit der Hand draufhauen)
-      kiste(-15, 0, -8, -13.6, 1.0, 8, MAT.holzBrett, 'holz');
+      kiste(-15, 0, -8, -13.6, 0.55, 8, MAT.holzBrett, 'holz');
       LOBBY_MODI.forEach(([id, name, farbe], i) => {
         const z = -6 + i * 4;
-        const k = kiste(-14.65, 1.0, z - 0.45, -13.85, 1.25, z + 0.45, M({ color: new THREE.Color(farbe), emissive: new THREE.Color(farbe), emissiveIntensity: 0.25, roughness: 0.4 }), 'stein');
-        schild([name], -14.9, 2.6, z, Math.PI / 2, 3.2, farbe, 1.0);
-        K.push({ art: 'modus', wert: id, pos: new THREE.Vector3(-14.25, 1.25, z), r: 0.75, mesh: k });
+        const k = kiste(-14.7, 0.55, z - 0.55, -13.8, 0.85, z + 0.55, M({ color: new THREE.Color(farbe), emissive: new THREE.Color(farbe), emissiveIntensity: 0.25, roughness: 0.4 }), 'stein');
+        schild([name], -14.9, 2.0, z, Math.PI / 2, 3.2, farbe, 1.0);
+        K.push({ art: 'modus', wert: id, pos: new THREE.Vector3(-14.25, 0.85, z), r: 1.0, mesh: k });
       });
       // 🤖 Bot-Knöpfe an der Ostwand
-      kiste(13.6, 0, -6, 15, 1.0, 6, MAT.holzBrett, 'holz');
+      kiste(13.6, 0, -6, 15, 0.55, 6, MAT.holzBrett, 'holz');
       [['bots', -1, '➖ Bots', '#ff8a8a', -4], ['bots', 1, '➕ Bots', '#8aff9a', 0], ['stufe', 1, '🧠 Bots schlauer', '#d8a8ff', 4]].forEach(([art, wert, name, farbe, z]) => {
-        const k = kiste(13.85, 1.0, z - 0.45, 14.65, 1.25, z + 0.45, M({ color: new THREE.Color(farbe), emissive: new THREE.Color(farbe), emissiveIntensity: 0.25, roughness: 0.4 }), 'stein');
-        schild([name], 14.9, 2.6, z, -Math.PI / 2, 3.2, farbe, 1.0);
-        K.push({ art, wert, pos: new THREE.Vector3(14.25, 1.25, z), r: 0.75, mesh: k });
+        const k = kiste(13.8, 0.55, z - 0.55, 14.7, 0.85, z + 0.55, M({ color: new THREE.Color(farbe), emissive: new THREE.Color(farbe), emissiveIntensity: 0.25, roughness: 0.4 }), 'stein');
+        schild([name], 14.9, 2.0, z, -Math.PI / 2, 3.2, farbe, 1.0);
+        K.push({ art, wert, pos: new THREE.Vector3(14.25, 0.85, z), r: 1.0, mesh: k });
       });
       // 🔴 Der große rote LOS-Knopf auf dem Podest
-      kiste(-1.6, 0, 9.4, 1.6, 0.9, 12.6, MAT.holzBrett, 'holz');
-      saeule(0, 11, 0.9, 0.9, 1.2, M({ color: 0x444444, roughness: 0.6 }), 'stein');
-      const los = saeule(0, 11, 0.7, 1.2, 1.45, M({ color: 0xe02020, emissive: 0xff2020, emissiveIntensity: 0.45, roughness: 0.3 }), 'stein');
-      K.push({ art: 'los', pos: new THREE.Vector3(0, 1.45, 11), r: 0.95, mesh: los });
+      kiste(-1.6, 0, 9.4, 1.6, 0.3, 12.6, MAT.holzBrett, 'holz');
+      saeule(0, 11, 0.9, 0.3, 0.55, M({ color: 0x444444, roughness: 0.6 }), 'stein');
+      const los = saeule(0, 11, 0.7, 0.55, 0.8, M({ color: 0xe02020, emissive: 0xff2020, emissiveIntensity: 0.45, roughness: 0.3 }), 'stein');
+      K.push({ art: 'los', pos: new THREE.Vector3(0, 0.8, 11), r: 1.0, mesh: los });
       // 📋 Tafel: was ist ausgesucht?
       tafel = schildTex(['…'], '#ffd23f', '#1f3a1a', 1024, 512);
       const tm = deko(new THREE.PlaneGeometry(8, 4), M({ map: tafel.t, roughness: 0.9, emissive: 0xffffff, emissiveMap: tafel.t, emissiveIntensity: 0.45 }), 0, 3.6, 14.9, false);
       tm.rotation.y = Math.PI;
       kiste(-4.3, 1.4, 14.95, 4.3, 5.8, 15, MAT.holzBrett, 'holz');
       // 🛍️ Laden-Stand in der Ecke
-      kiste(9, 0, 10, 13, 1.1, 11, MAT.holzBrett, 'holz');
+      kiste(9, 0, 10, 13, 0.6, 11, MAT.holzBrett, 'holz');
       for (const [x, z] of [[9.1, 10.1], [12.9, 10.1], [9.1, 13.9], [12.9, 13.9]]) saeule(x, z, 0.12, 0, 3.2, MAT.rinde, 'holz');
       kiste(8.6, 3.2, 9.6, 13.4, 3.45, 14.4, M({ color: 0xe0503a, roughness: 0.8 }), 'holz');
-      const ladenK = kiste(10.6, 1.1, 10.1, 11.4, 1.35, 10.9, M({ color: 0x5ac8f0, emissive: 0x5ac8f0, emissiveIntensity: 0.3 }), 'stein');
+      const ladenK = kiste(10.5, 0.6, 10.1, 11.5, 0.9, 10.9, M({ color: 0x5ac8f0, emissive: 0x5ac8f0, emissiveIntensity: 0.3 }), 'stein');
       schild(['🛍️ Affen-Laden', 'Knopf drücken!'], 11, 2.4, 9.85, Math.PI, 3.6, '#5ac8f0', 1.4);
-      K.push({ art: 'laden', pos: new THREE.Vector3(11, 1.35, 10.5), r: 0.75, mesh: ladenK });
+      K.push({ art: 'laden', pos: new THREE.Vector3(11, 0.9, 10.5), r: 1.0, mesh: ladenK });
       // Ein paar Kisten und Pilze zum Rumklettern
       kiste(-11, 0, 9, -8.5, 1.5, 11.5, MAT.holzBrett, 'holz'); kiste(-10.5, 1.5, 9.5, -9, 2.6, 11, MAT.holzBrett, 'holz');
       kiste(-12, 0, -12, -10, 2.2, -10, MAT.fels, 'stein'); kiste(10, 0, -12, 12, 1.4, -10, MAT.fels, 'stein');

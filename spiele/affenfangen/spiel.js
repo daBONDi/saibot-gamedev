@@ -2307,7 +2307,7 @@ function lobbyUpdate(dt) {
     let dran = false;
     if (k.koerper) dran = Math.hypot(ich.pos.x - k.pos.x, ich.pos.z - k.pos.z) < k.r && ich.pos.y < 3;
     else for (const h of ich.haende) if (h.distanceTo(k.pos) < k.r) dran = true;
-    if (dran && !k.war && k.cool <= 0) { k.cool = 0.6; lobbyKnopf(k); if (k.mesh && !k.koerper) k.drueckT = 0.25; }
+    if (dran && !k.war && k.cool <= 0) { k.cool = 0.6; lobbyKnopf(k); if (!karte.lobby) return; if (k.mesh && !k.koerper) k.drueckT = 0.25; }   // nach LOS ist die Lobby weg
     k.war = dran;
     if (k.mesh && !k.koerper) { k.drueckT = (k.drueckT || 0) - dt; if (k.y0 === undefined) k.y0 = k.mesh.position.y; k.mesh.position.y = k.y0 - (k.drueckT > 0 ? 0.1 : 0); }
   }
