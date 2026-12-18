@@ -348,6 +348,15 @@ karteLaden('urwald');
 //  Kollision: eine Kugel (der Affe) gegen Kisten und Säulen
 // ---------------------------------------------------------------------
 const KONTAKT = { boden: false, wand: false, huepf: false, wasser: false, decke: false, wnx: 0, wnz: 0, deckeY: 0 };
+// 🎠 Mitfahren: Wer auf einer beweglichen Plattform steht (c.bew = Verschiebung, c.dreh = Drehung), fährt mit – einmal pro Bild
+const TRAEGER = new WeakMap();
+let bildNr = 0;
+function mitfahren(p, c) {
+  if (TRAEGER.get(p) === bildNr) return;
+  TRAEGER.set(p, bildNr);
+  if (c.bew) { p.x += c.bew.x; p.z += c.bew.z; if (c.bew.y < 0) p.y += c.bew.y; }
+  if (c.dreh && c.dreh.w) { const dx = p.x - c.dreh.x, dz = p.z - c.dreh.z, co = Math.cos(c.dreh.w), si = Math.sin(c.dreh.w); p.x = c.dreh.x + dx * co - dz * si; p.z = c.dreh.z + dx * si + dz * co; }
+}
 function aufloesen(p, v) {
   KONTAKT.boden = KONTAKT.wand = KONTAKT.huepf = KONTAKT.decke = false;
   if (p.y < R) { p.y = R; if (v.y < 0) v.y = 0; KONTAKT.boden = true; }
@@ -383,7 +392,7 @@ function aufloesen(p, v) {
     p.x += nx * tief; p.y += ny * tief; p.z += nz * tief;
     const vn = v.x * nx + v.y * ny + v.z * nz;
     if (vn < 0) { v.x -= nx * vn; v.y -= ny * vn; v.z -= nz * vn; }
-    if (ny > 0.6) { KONTAKT.boden = true; if (c.huepf) KONTAKT.huepf = true; }
+    if (ny > 0.6) { KONTAKT.boden = true; if (c.huepf) KONTAKT.huepf = true; if (c.bew || c.dreh) mitfahren(p, c); }
     else if (Math.abs(ny) < 0.5) {
       KONTAKT.wand = true;
       const h = Math.hypot(nx, nz) || 1; KONTAKT.wnx = nx / h; KONTAKT.wnz = nz / h;   // Richtung weg von der Wand
@@ -2837,6 +2846,7 @@ function schleife(jetzt) {
     karte.menuKamera(t, kamera);
     if (vorschau) { vorschau.rotation.y = ladenOffen ? Math.sin(jetzt / 1400) * 1.1 : jetzt / 1500; vorschau.userData.wackel(jetzt / 1000); }
   }
+  bildNr++;
   if (karte.update) karte.update(dt, jetzt / 1000, nachtAn);
   musikUpdate(Math.min(dt, 0.1));
   if (spiel.laeuft) lobbyUpdate(Math.min(dt, 0.1));
