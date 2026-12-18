@@ -18,7 +18,7 @@ const AUGE = 0.3;         // Augen über Körpermitte
 const REICH = 1.6;        // so weit reicht eine Hand
 const SCHWERKRAFT = 14;
 const MAX_FLUG = 12.5;    // schnellster Schwung
-const RAND = 32;          // Spielfeld geht von -32 bis 32
+const RAND = 48;          // Urwald geht von -48 bis 48
 
 const $ = id => document.getElementById(id);
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
@@ -75,9 +75,14 @@ const sonne = new THREE.DirectionalLight(0xfff1d0, 2.0);
 sonne.position.set(25, 45, 15);
 sonne.castShadow = true;
 sonne.shadow.mapSize.set(2048, 2048);
-Object.assign(sonne.shadow.camera, { left: -45, right: 45, top: 45, bottom: -45, near: 1, far: 120 });
+Object.assign(sonne.shadow.camera, { left: -40, right: 40, top: 40, bottom: -40, near: 1, far: 140 });   // wandert mit der Kamera mit
 sonne.shadow.bias = -0.0005;
-szene.add(sonne);
+szene.add(sonne); szene.add(sonne.target);
+// ☀️ Schatten folgen dir (sonst wären sie auf großen Karten zu unscharf)
+function sonneFolgen() {
+  const x = Math.round(kamera.position.x / 2) * 2, z = Math.round(kamera.position.z / 2) * 2;
+  sonne.position.set(x + 25, 55, z + 15); sonne.target.position.set(x, 0, z); sonne.target.updateMatrixWorld();
+}
 
 // 🌙 Nacht für die Parasit-Jagd
 const himmel = szene.children.find(o => o.isHemisphereLight);
@@ -292,7 +297,7 @@ function bauUrwald() {
 
   // Büsche (nur zum Anschauen)
   for (let k = 0; k < 40; k++) {
-    const x = rnd(-30, 30), zz = rnd(-30, 30);
+    const x = rnd(-30, 30), zz = rnd(-30, 30);   // (draußen macht karten.js noch viel mehr Grünzeug)
     if (KOLL.some(c => c.typ === 'box' ? (x > c.x0 - 1 && x < c.x1 + 1 && zz > c.z0 - 1 && zz < c.z1 + 1) : Math.hypot(x - c.x, zz - c.z) < c.r + 1)) continue;
     if (Math.hypot(x, zz) < 12 || (zz > 24 && zz < 30)) continue;
     const b = deko(new THREE.SphereGeometry(0.6 + z() * 0.6, 10, 8), z() < 0.5 ? MAT.blatt : MAT.blatt2, x, 0.3, zz);
@@ -300,7 +305,7 @@ function bauUrwald() {
   }
   // Dschungel hinter den Felsen
   for (let k = 0; k < 46; k++) {
-    const w = k / 46 * Math.PI * 2, rr = 40 + z() * 10;
+    const w = k / 46 * Math.PI * 2, rr = RAND + 9 + z() * 10;
     const x = Math.cos(w) * rr * 1.05, zz = Math.sin(w) * rr * 1.05, h = 12 + z() * 10;
     deko(new THREE.CylinderGeometry(0.8, 1.1, h, 8), MAT.rinde, x, h / 2, zz, false);
     deko(new THREE.SphereGeometry(5 + z() * 3, 10, 8), z() < 0.5 ? MAT.blatt : MAT.blatt2, x, h + 2, zz, false);
@@ -314,11 +319,12 @@ const WK = weitereKarten({ THREE, kiste, saeule, deko, boden, malTextur, flecken
 const KARTEN = {
   urwald: {
     id: 'urwald', name: '🌴 Urwald-Tempel', rand: RAND, bauen() { bauUrwald(); WK.urwaldExtra(); },
-    stimmung: { himmel: 0x9fdcff, nebel: 0xa8dcc0, near: 28, far: 95, hemi: 0xcff0ff, boden: 0x2d4a1e, hemiI: 1.0, sonne: 2.0, sonneFarbe: 0xfff1d0 },
+    stimmung: { himmel: 0x9fdcff, nebel: 0xa8dcc0, near: 35, far: 125, hemi: 0xcff0ff, boden: 0x2d4a1e, hemiI: 1.0, sonne: 2.0, sonneFarbe: 0xfff1d0 },
     spawn(i, n) { const w = i / n * Math.PI * 2 + 0.3; return [Math.cos(w) * 10.5, 1, Math.sin(w) * 10.5]; },
-    wasser: p => p.z > 25 && p.z < 29 && p.y < 0.9,
-    wander: () => new THREE.Vector3(rnd(-26, 26), 0, rnd(-26, 26)),
-    menuKamera(t, k) { k.position.set(Math.cos(t) * 22, 9, Math.sin(t) * 22); k.lookAt(0, 6, 0); },
+    wasser: p => ((p.z > 25 && p.z < 29) || Math.hypot(p.x, p.z + 37) < 4.6) && p.y < 0.9,   // Bach + Teich unterm Wasserfall
+    wander: () => new THREE.Vector3(rnd(-42, 42), 0, rnd(-42, 42)),
+    update(dt, zeit, nacht) { WK.urwaldUpdate(dt, zeit, nacht); },
+    menuKamera(t, k) { k.position.set(Math.cos(t) * 30, 12, Math.sin(t) * 30); k.lookAt(0, 6, 0); },
     klang() { if (spiel.modus !== 'parasit') SFX.vogel(); },
   },
   ...WK.karten,
@@ -2762,6 +2768,7 @@ function schleife(jetzt) {
   if (karte.update) karte.update(dt, jetzt / 1000, nachtAn);
   musikUpdate(Math.min(dt, 0.1));
   if (spiel.laeuft) lobbyUpdate(Math.min(dt, 0.1));
+  sonneFolgen();
   renderer.render(szene, kamera);
   if (vorschau && vorschau.visible && (!spiel.laeuft || ladenOffen)) {
     // Vorschau obendrauf zeichnen

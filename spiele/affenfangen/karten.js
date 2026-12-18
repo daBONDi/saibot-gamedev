@@ -78,6 +78,14 @@ export function weitereKarten(w) {
     kristall: M({ color: 0x7fe8ff, emissive: 0x2aa8d8, emissiveIntensity: 1.4, roughness: 0.2 }),
     kristallLila: M({ color: 0xd08aff, emissive: 0x8a3ad8, emissiveIntensity: 1.4, roughness: 0.2 }),
     schneeDach: M({ map: TEX.schnee, roughness: 1 }),
+    pilzStiel: M({ color: 0xf3ead2, roughness: 0.8 }), pilzHut: M({ color: 0xe23b3b, roughness: 0.5 }), punkt: M({ color: 0xffffff, roughness: 0.6 }),
+    rinde: M({ map: malTextur(128, (g, n, z) => { g.fillStyle = '#5a3a22'; g.fillRect(0, 0, n, n); for (let x = 0; x < n; x += 8) { g.fillStyle = z() < 0.5 ? '#4a2e1a' : '#6a4630'; g.fillRect(x + z() * 3, 0, 3, n); } }), roughness: 1 }),
+    blatt: M({ color: 0x3f8a2e, roughness: 0.9 }), blatt2: M({ color: 0x5aa83f, roughness: 0.9 }),
+    gras: M({ color: 0x4f9a35, roughness: 1, side: THREE.DoubleSide }), gras2: M({ color: 0x6ab845, roughness: 1, side: THREE.DoubleSide }),
+    bambus: M({ map: malTextur(64, (g, n) => { g.fillStyle = '#8fbf4a'; g.fillRect(0, 0, n, n); g.fillStyle = '#6a9a30'; g.fillRect(0, n - 6, n, 6); g.fillStyle = '#a8d060'; g.fillRect(n / 2 - 3, 0, 4, n); }), roughness: 0.6 }),
+    stein: M({ color: 0x8a8a80, roughness: 1 }), moos: M({ color: 0x4a7a2a, roughness: 1 }),
+    wasser: M({ color: 0x3aa6d8, roughness: 0.15, metalness: 0.1, transparent: true, opacity: 0.78 }),
+    glueh: M({ color: 0xffffaa, emissive: 0xfff27a, emissiveIntensity: 2 }),
     deckeInnen: M({ map: TEX.putz, color: 0xd8d2c4, emissive: 0x6a6458, emissiveIntensity: 1, roughness: 1 }),
     lampeHaus: M({ color: 0xfff4d8, emissive: 0xffe2a8, emissiveIntensity: 2 }),
   };
@@ -134,6 +142,47 @@ export function weitereKarten(w) {
       for (const [a, b, c, e] of teile) { const d = deko(new THREE.PlaneGeometry(c - a, e - b), MAT.deckeInnen, (a + c) / 2, yd, (b + e) / 2, false); d.rotation.x = Math.PI / 2; d.receiveShadow = false; }
     }
     if (bm) for (let st = 0; st < stock; st++) { const f = deko(new THREE.PlaneGeometry(x1 - x0 - 0.3, z1 - z0 - 0.3), bm, (x0 + x1) / 2, st * sh + (st ? 0.27 : 0.02), (z0 + z1) / 2, false); f.rotation.x = -Math.PI / 2; f.receiveShadow = true; }
+  };
+  // 🌿 Viele kleine Sachen auf einmal (nur zum Anschauen, InstancedMesh = schnell)
+  // pos(z) gibt [x, y, z, größe, drehung] zurück oder null (dann überspringen)
+  const streuen = (anzahl, geo, mat, pos, schatten = false) => {
+    const im = new THREE.InstancedMesh(geo, mat, anzahl), m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), sk = new THREE.Vector3(), p = new THREE.Vector3(), e = new THREE.Euler();
+    const z = zufall(anzahl * 13 + geo.uuid.length);
+    let n = 0;
+    for (let i = 0; i < anzahl * 4 && n < anzahl; i++) {
+      const r = pos(z); if (!r) continue;
+      const [x, y, zz, g = 1, ry = z() * 6.28, sy = g] = r;
+      p.set(x, y, zz); e.set(0, ry, 0); q.setFromEuler(e); sk.set(g, sy, g);
+      im.setMatrixAt(n++, m4.compose(p, q, sk));
+    }
+    im.count = n; im.castShadow = schatten; im.receiveShadow = true;
+    w.gruppe.add(im); return im;
+  };
+  // Liegt hier schon etwas Festes? (damit Deko nicht in Wänden steckt)
+  const belegt = (x, z, rand = 0.3) => w.koll.some(c => c.y0 < 1 && (c.typ === 'box' ? (x > c.x0 - rand && x < c.x1 + rand && z > c.z0 - rand && z < c.z1 + rand) : Math.hypot(x - c.x, z - c.z) < c.r + rand));
+  // Viele Stangen zum Klettern (Bambus, Pfähle): sichtbar als ein InstancedMesh, aber jede kann man packen
+  const stangen = (liste, r, mat, art = 'holz') => {
+    const geo = new THREE.CylinderGeometry(r, r * 1.1, 1, 8, 1);
+    const im = new THREE.InstancedMesh(geo, mat, liste.length), m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), sk = new THREE.Vector3(), p = new THREE.Vector3();
+    liste.forEach(([x, z, h], i) => { p.set(x, h / 2, z); sk.set(1, h, 1); im.setMatrixAt(i, m4.compose(p, q, sk)); w.koll.push({ typ: 'zyl', x, z, r, y0: 0, y1: h }); });
+    im.castShadow = im.receiveShadow = true; im.userData.art = art;
+    w.gruppe.add(im); w.fassbar.push(im);
+    return im;
+  };
+  // 🍄 Hüpfpilz
+  const pilz = (x, z, gr = 1) => {
+    saeule(x, z, 0.35 * gr, 0, 1.2 * gr, MAT.pilzStiel, 'pilz');
+    w.koll.push({ typ: 'zyl', x, z, r: 1.6 * gr, y0: 1.2 * gr, y1: 1.2 * gr + 0.75, huepf: true });
+    const hut = deko(new THREE.SphereGeometry(1.65 * gr, 18, 10, 0, Math.PI * 2, 0, Math.PI / 2), MAT.pilzHut, x, 1.15 * gr, z);
+    hut.scale.y = 0.55; hut.userData.art = 'pilz'; w.fassbar.push(hut);
+    for (let k = 0; k < 6; k++) { const a = k / 6 * Math.PI * 2; deko(new THREE.SphereGeometry(0.17 * gr, 8, 6), MAT.punkt, x + Math.cos(a) * 0.95 * gr, 1.15 * gr + 0.72 * gr, z + Math.sin(a) * 0.95 * gr, false); }
+  };
+  // 🌳 Großer Baum mit Plattformen (Stamm zum Hochklettern)
+  const riesenBaum = (x, z, r, h, ebenen, blattMat = MAT.blatt) => {
+    saeule(x, z, r, 0, h, MAT.rinde, 'holz');
+    for (const [y, b] of ebenen) kiste(x - b, y, z - b, x + b, y + 0.3, z + b, MAT.holzBrett, 'holz');
+    const zz = zufall(Math.round(x * 31 + z * 17));
+    for (let k = 0; k < 5; k++) deko(new THREE.SphereGeometry(r * 2.4 + zz() * 1.5, 10, 8), k % 2 ? blattMat : MAT.blatt2, x + (zz() - 0.5) * r * 4, h + zz() * 2, z + (zz() - 0.5) * r * 4);
   };
   // 🪑 Möbel (alles zum Draufklettern)
   const tisch = (x, z, b = 1.4, t = 0.8, mat = MAT.moebel) => {
