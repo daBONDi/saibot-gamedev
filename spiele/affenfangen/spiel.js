@@ -1972,7 +1972,7 @@ function ereignisZeigen(ev) {
     if (!o || !ZUPF_TEILE.includes(ev.teil) || ev.teil === 'kopf') return;
     o.fehlt.add(ev.teil);
     if (j) j.zupfTeil = null;
-    if (j === ich && ichZupf) { ichZupf = null; }
+    if (j === ich && ichZupf) { hand[ichZupf.h].packVersuch = true; ichZupf = null; }   // erst loslassen, dann neu greifen
     teilAbreissen(o, ev.teil);
     const namen = { armL: 'linken Arm', armR: 'rechten Arm', fussL: 'linken Fuß', fussR: 'rechten Fuß', schwanz: 'Schwanz' };
     if (o === ich) meldung(`😱 Dein ${namen[ev.teil]} ist ab!<br><small>${ev.teil.startsWith('arm') ? 'Mit dieser Hand kannst du nicht mehr greifen!' : 'Zappeln! Q + E!'}</small>`, '#ff7a3d', 2.2);
