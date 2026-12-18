@@ -2578,4 +2578,4 @@ anzeigenImSpiel(false);
 requestAnimationFrame(schleife);
 
 // Für Tests von außen
-window.AFFEN = { spiel, affen, hand, lavaSetzen, get ich() { return ich; }, offlineStarten, KOLL, setzeBlick(g, n) { gier = g; nick = n; }, THREE, baueMonster, baueAffe, zerrupfen, szene, kamera, get ichZupf() { return ichZupf; }, get ichPack() { return ichPack; } };
+window.AFFEN = { spiel, affen, hand, lavaSetzen, get ich() { return ich; }, offlineStarten, KOLL, setzeBlick(g, n) { gier = g; nick = n; }, THREE, baueMonster, baueAffe, zerrupfen, szene, kamera, get ichZupf() { return ichZupf; }, get ichPack() { return ichPack; }, teilImGriff };
