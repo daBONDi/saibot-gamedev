@@ -1,0 +1,282 @@
+// =====================================================================
+//  🗺️ Weitere Karten für Affen-Fangen: Backrooms, Baustelle, Eisberg
+//  w = Werkzeugkasten aus spiel.js (kiste, saeule, deko, boden, Texturen …)
+// =====================================================================
+export function weitereKarten(w) {
+  const { THREE, kiste, saeule, deko, boden, malTextur, flecken, zufall } = w;
+
+  // ---------- eigene Texturen ----------
+  const TEX = {
+    tapete: malTextur(256, (g, n, z) => {
+      g.fillStyle = '#c9b45a'; g.fillRect(0, 0, n, n);
+      for (let x = 0; x < n; x += 32) { g.fillStyle = '#bba64c'; g.fillRect(x, 0, 12, n); g.fillStyle = '#d6c26a'; g.fillRect(x + 14, 0, 3, n); }
+      for (let y = 8; y < n; y += 32) for (let x = 22; x < n; x += 32) { g.fillStyle = '#b29d45'; g.beginPath(); g.arc(x, y, 3, 0, 7); g.fill(); }
+      flecken(g, n, z, ['#a8913c', '#9c8a40', '#d8c878'], 40, 4, 22);
+    }),
+    teppich: malTextur(256, (g, n, z) => {
+      g.fillStyle = '#a89a62'; g.fillRect(0, 0, n, n);
+      for (let i = 0; i < 4000; i++) { g.fillStyle = z() < 0.5 ? '#9a8c56' : '#b6a86e'; g.fillRect(z() * n, z() * n, 2, 2); }
+      flecken(g, n, z, ['#8a7c48', '#7e7244'], 18, 10, 40);   // feuchte Flecken
+    }),
+    decke: malTextur(128, (g, n) => {
+      g.fillStyle = '#dcd6bc'; g.fillRect(0, 0, n, n);
+      g.fillStyle = '#b3ac90'; g.fillRect(0, 0, n, 3); g.fillRect(0, 0, 3, n);
+      for (let i = 0; i < 300; i++) { g.fillStyle = '#c9c2a6'; g.fillRect(Math.random() * n, Math.random() * n, 1, 1); }
+    }),
+    sand: malTextur(256, (g, n, z) => { g.fillStyle = '#c9a66b'; g.fillRect(0, 0, n, n); flecken(g, n, z, ['#b8925a', '#d8b87e', '#a8844e', '#8a6e42'], 500, 1, 7); }),
+    beton: malTextur(256, (g, n, z) => {
+      g.fillStyle = '#9a9a96'; g.fillRect(0, 0, n, n); flecken(g, n, z, ['#8a8a86', '#a8a8a2', '#7c7c78'], 260, 2, 12);
+      for (let i = 0; i < 6; i++) { g.fillStyle = '#6e6e6a'; g.beginPath(); g.arc(z() * n, z() * n, 2, 0, 7); g.fill(); }
+    }),
+    stahl: malTextur(64, (g, n) => { g.fillStyle = '#e8891f'; g.fillRect(0, 0, n, n); g.fillStyle = '#c96f12'; g.fillRect(0, 0, n, 6); g.fillRect(0, n - 6, n, 6); }),
+    container: malTextur(128, (g, n) => { g.fillStyle = '#fff'; g.fillRect(0, 0, n, n); for (let x = 0; x < n; x += 16) { g.fillStyle = '#c8c8c8'; g.fillRect(x, 0, 5, n); } g.fillStyle = '#aaa'; g.fillRect(0, 0, n, 4); }),
+    schnee: malTextur(256, (g, n, z) => { g.fillStyle = '#eef4fa'; g.fillRect(0, 0, n, n); flecken(g, n, z, ['#dde8f3', '#ffffff', '#cfdcea'], 400, 2, 12); }),
+    eis: malTextur(128, (g, n, z) => {
+      g.fillStyle = '#9fd4ee'; g.fillRect(0, 0, n, n); flecken(g, n, z, ['#c4e8fa', '#7fbfe0', '#e6f6ff'], 60, 3, 18);
+      g.strokeStyle = '#ffffffaa'; for (let i = 0; i < 8; i++) { g.beginPath(); g.moveTo(z() * n, z() * n); g.lineTo(z() * n, z() * n); g.stroke(); }
+    }),
+  };
+  const M = (o) => new THREE.MeshStandardMaterial(o);
+  const MAT = {
+    tapete: M({ map: TEX.tapete, roughness: 0.95 }),
+    teppich: M({ map: TEX.teppich, roughness: 1 }),
+    decke: M({ map: TEX.decke, roughness: 0.9 }),
+    lampe: M({ color: 0xfffbe8, emissive: 0xfff4c8, emissiveIntensity: 1.6 }),
+    lampeFlacker: M({ color: 0xfffbe8, emissive: 0xfff4c8, emissiveIntensity: 1.6 }),
+    sand: M({ map: TEX.sand, roughness: 1 }),
+    beton: M({ map: TEX.beton, roughness: 0.95 }),
+    stahl: M({ map: TEX.stahl, roughness: 0.6, metalness: 0.4 }),
+    kranGelb: M({ color: 0xf2c230, roughness: 0.6, metalness: 0.3 }),
+    seil: M({ color: 0x222222 }),
+    airbag: M({ color: 0x3a7bd5, roughness: 0.5 }),
+    holzBrett: M({ color: 0xb98552, roughness: 0.9 }),
+    schnee: M({ map: TEX.schnee, roughness: 1 }),
+    eis: M({ map: TEX.eis, roughness: 0.15, metalness: 0.05, transparent: true, opacity: 0.88 }),
+    eisSee: M({ color: 0xa8dcf5, roughness: 0.05, metalness: 0.2, transparent: true, opacity: 0.8 }),
+    tanne: M({ color: 0x2f5a3a, roughness: 0.9 }),
+    rinde: M({ color: 0x5a3a22, roughness: 1 }),
+    fahne: M({ color: 0xe23b3b, side: THREE.DoubleSide }),
+    kohle: M({ color: 0x222222 }), karotte: M({ color: 0xff8a1a }),
+  };
+  const containerMat = c => M({ map: TEX.container, color: c, roughness: 0.6, metalness: 0.3 });
+  const ringSpawn = (r) => (i, n) => { const a = i / n * Math.PI * 2 + 0.3; return [Math.cos(a) * r, 1, Math.sin(a) * r]; };
+  const kreisen = (r, y, ly) => (t, k) => { k.position.set(Math.cos(t) * r, y, Math.sin(t) * r); k.lookAt(0, ly, 0); };
+
+  // =====================================================================
+  //  🟨 BACKROOMS: endlose gelbe Räume, summende Neonlampen, feuchter Teppich
+  // =====================================================================
+  const BR = { N: 10, Z: 6, H: 3.2, kanten: new Map(), saeulen: new Set() };
+  const brZelle = (i, j) => [-30 + BR.Z * (i + 0.5), -30 + BR.Z * (j + 0.5)];
+  const brIndex = (x, z) => [Math.max(0, Math.min(BR.N - 1, Math.floor((x + 30) / BR.Z))), Math.max(0, Math.min(BR.N - 1, Math.floor((z + 30) / BR.Z)))];
+  const kKey = (a, b, c, d) => (a < c || (a === c && b < d)) ? `${a},${b}|${c},${d}` : `${c},${d}|${a},${b}`;
+  const flackerLampen = [];
+  const backrooms = {
+    id: 'backrooms', name: '🟨 Backrooms', rand: 30, niedrig: true,
+    stimmung: { himmel: 0x2a2410, nebel: 0xbfae6a, near: 5, far: 40, hemi: 0xfff3c0, boden: 0x8a7a40, hemiI: 1.7, sonne: 0, sonneFarbe: 0xffffff },
+    bauen() {
+      const z = zufall(777), { N, Z, H } = BR;
+      BR.kanten.clear(); BR.saeulen.clear(); flackerLampen.length = 0;
+      boden(MAT.teppich, 'gras', 60, 30);
+      kiste(-30, H, -30, 30, H + 0.3, 30, MAT.decke, 'stein');      // Decke
+      // Außenwände
+      kiste(-31, 0, -31, -30, H, 31, MAT.tapete, 'stein'); kiste(30, 0, -31, 31, H, 31, MAT.tapete, 'stein');
+      kiste(-30, 0, -31, 30, H, -30, MAT.tapete, 'stein'); kiste(-30, 0, 30, 30, H, 31, MAT.tapete, 'stein');
+      // Labyrinth: erst ein Weg durch alle Räume (damit man überall hinkommt), dann zufällige Extra-Wände
+      const besucht = new Set(['0,0']), stapel = [[0, 0]], baum = new Set();
+      while (stapel.length) {
+        const [i, j] = stapel[stapel.length - 1];
+        const nb = [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([a, b]) => [i + a, j + b]).filter(([a, b]) => a >= 0 && b >= 0 && a < N && b < N && !besucht.has(`${a},${b}`));
+        if (!nb.length) { stapel.pop(); continue; }
+        const [a, b] = nb[Math.floor(z() * nb.length)];
+        besucht.add(`${a},${b}`); baum.add(kKey(i, j, a, b)); stapel.push([a, b]);
+      }
+      const wand = (x0, z0, x1, z1) => kiste(x0, 0, z0, x1, H, z1, MAT.tapete, 'stein');
+      for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) for (const [a, b] of [[i + 1, j], [i, j + 1]]) {
+        if (a >= N || b >= N) continue;
+        const k = kKey(i, j, a, b), r = z();
+        const art = baum.has(k) ? (r < 0.55 ? 'offen' : 'tuer') : (r < 0.35 ? 'offen' : r < 0.65 ? 'tuer' : 'wand');
+        BR.kanten.set(k, art);
+        if (art === 'offen') continue;
+        if (a > i) {   // Wand quer zu x
+          const x = -30 + Z * a, z0 = -30 + Z * j, z1 = z0 + Z, m = (z0 + z1) / 2;
+          if (art === 'wand') wand(x - 0.15, z0, x + 0.15, z1);
+          else { wand(x - 0.15, z0, x + 0.15, m - 0.9); wand(x - 0.15, m + 0.9, x + 0.15, z1); kiste(x - 0.15, 2.3, m - 0.9, x + 0.15, H, m + 0.9, MAT.tapete, 'stein'); }
+        } else {
+          const zz = -30 + Z * b, x0 = -30 + Z * i, x1 = x0 + Z, m = (x0 + x1) / 2;
+          if (art === 'wand') wand(x0, zz - 0.15, x1, zz + 0.15);
+          else { wand(x0, zz - 0.15, m - 0.9, zz + 0.15); wand(m + 0.9, zz - 0.15, x1, zz + 0.15); kiste(m - 0.9, 2.3, zz - 0.15, m + 0.9, H, zz + 0.15, MAT.tapete, 'stein'); }
+        }
+      }
+      // Säulen in manchen Räumen + Neonlampen an der Decke
+      const lampeGeo = new THREE.BoxGeometry(1.3, 0.05, 0.6);
+      for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) {
+        const [cx, cz] = brZelle(i, j);
+        if (z() < 0.22 && (i + j) % 3 !== 0) { BR.saeulen.add(`${i},${j}`); kiste(cx - 0.45, 0, cz - 0.45, cx + 0.45, H, cz + 0.45, MAT.tapete, 'stein'); }
+        const flackert = z() < 0.15;
+        for (const dx of [-1.4, 1.4]) {
+          const l = deko(lampeGeo, flackert ? MAT.lampeFlacker : MAT.lampe, cx + dx, H - 0.03, cz, false);
+          l.castShadow = false;
+        }
+      }
+    },
+    spawn(i, n) {
+      const frei = [];
+      for (let a = 0; a < BR.N; a++) for (let b = 0; b < BR.N; b++) if (!BR.saeulen.has(`${a},${b}`)) frei.push([a, b]);
+      const [a, b] = frei[Math.floor((i * 37 + 11) % frei.length)];
+      const [x, z] = brZelle(a, b);
+      return [x + 1.2, 1, z + 1.2];
+    },
+    wander() { const [x, z] = brZelle(Math.floor(Math.random() * BR.N), Math.floor(Math.random() * BR.N)); return new THREE.Vector3(x + 1.2, 0, z + 1.2); },
+    // 🧭 Bots finden den Weg durch die Räume (Breitensuche)
+    navi(von, nach) {
+      const [si, sj] = brIndex(von.x, von.z), [ti, tj] = brIndex(nach.x, nach.z);
+      if (si === ti && sj === tj) return null;
+      const vor = new Map([[`${si},${sj}`, null]]), q = [[si, sj]];
+      while (q.length) {
+        const [i, j] = q.shift();
+        if (i === ti && j === tj) break;
+        for (const [a, b] of [[i + 1, j], [i - 1, j], [i, j + 1], [i, j - 1]]) {
+          if (a < 0 || b < 0 || a >= BR.N || b >= BR.N || vor.has(`${a},${b}`)) continue;
+          if (BR.kanten.get(kKey(i, j, a, b)) === 'wand') continue;
+          vor.set(`${a},${b}`, [i, j]); q.push([a, b]);
+        }
+      }
+      if (!vor.has(`${ti},${tj}`)) return null;
+      let c = [ti, tj];
+      while (vor.get(`${c[0]},${c[1]}`) && (vor.get(`${c[0]},${c[1]}`)[0] !== si || vor.get(`${c[0]},${c[1]}`)[1] !== sj)) c = vor.get(`${c[0]},${c[1]}`);
+      // Mitte der Tür/Öffnung zum nächsten Raum, danach die Raummitte
+      const [ax, az] = brZelle(si, sj), [bx, bz] = brZelle(c[0], c[1]);
+      const tx = (ax + bx) / 2, tz = (az + bz) / 2;
+      if (Math.hypot(von.x - tx, von.z - tz) > 0.8) return new THREE.Vector3(tx + (bx - ax) * 0.08, 0, tz + (bz - az) * 0.08);
+      return new THREE.Vector3(bx, 0, bz);
+    },
+    menuKamera(t, k) { const [x, z] = brZelle(4, 4); k.position.set(x + 1.2, 1.6, z + 1.2); k.lookAt(x + 1.2 + Math.cos(t * 2) * 5, 1.5, z + 1.2 + Math.sin(t * 2) * 5); },
+    update(dt, zeit, nacht) {
+      // Manche Lampen flackern
+      const an = Math.sin(zeit * 23) > -0.6 && Math.sin(zeit * 3.7) > -0.9;
+      MAT.lampeFlacker.emissiveIntensity = (an ? 1.6 : 0.1) * (nacht ? 0.12 : 1);
+      MAT.lampe.emissiveIntensity = nacht ? 0.15 : 1.6;
+    },
+    klang(s) { s.ton(120, 3, 0.025, 'sawtooth'); s.ton(240, 3, 0.012, 'square'); },   // 🔊 Summen der Neonlampen
+  };
+
+  // =====================================================================
+  //  🏗️ BAUSTELLE: Rohbauten, Gerüst, Kran, Container, Luftkissen
+  // =====================================================================
+  const baustelle = {
+    id: 'baustelle', name: '🏗️ Baustelle', rand: 32,
+    stimmung: { himmel: 0xa8d0f0, nebel: 0xe8d8b0, near: 30, far: 100, hemi: 0xfff2d8, boden: 0x6a5530, hemiI: 1.0, sonne: 2.1, sonneFarbe: 0xfff0d0 },
+    bauen() {
+      boden(MAT.sand, 'gras', 200, 60);
+      // Bauzaun / Betonmauer rundherum
+      kiste(-35, 0, -35, -32, 9, 35, MAT.beton, 'stein'); kiste(32, 0, -35, 35, 9, 35, MAT.beton, 'stein');
+      kiste(-32, 0, -35, 32, 9, -32, MAT.beton, 'stein'); kiste(-32, 0, 32, 32, 9, 35, MAT.beton, 'stein');
+      // Rohbau: Stahlstützen + Betondecken mit Löchern zum Durchklettern
+      const rohbau = (x0, z0, x1, z1, stock) => {
+        const xs = [x0, (x0 + x1) / 2, x1], zs = [z0, (z0 + z1) / 2, z1], oben = stock * 4 + 0.4;
+        for (const x of xs) for (const z of zs) kiste(x - 0.25, 0, z - 0.25, x + 0.25, oben, z + 0.25, MAT.stahl, 'stein');
+        for (let s = 1; s <= stock; s++) {
+          const y = s * 4, l = 3.2;
+          if (s % 2) { kiste(x0 + l, y, z0, x1, y + 0.4, z1, MAT.beton, 'stein'); kiste(x0, y, z0 + l, x0 + l, y + 0.4, z1, MAT.beton, 'stein'); }
+          else { kiste(x0, y, z0, x1 - l, y + 0.4, z1, MAT.beton, 'stein'); kiste(x1 - l, y, z0, x1, y + 0.4, z1 - l, MAT.beton, 'stein'); }
+        }
+      };
+      rohbau(-27, -27, -15, -15, 4);
+      rohbau(15, 16, 25, 26, 3);
+      // Gerüst am großen Rohbau
+      for (let z = -27; z <= -15; z += 3) for (const x of [-14.2, -12.8]) saeule(x, z, 0.06, 0, 13, MAT.stahl, 'stein');
+      for (const y of [2, 6, 10]) kiste(-14.4, y, -27, -12.6, y + 0.12, -15, MAT.holzBrett, 'holz');
+      // 🏗️ Kran: Gitterturm (Querstreben = Leitersprossen!) + langer Ausleger zum Balancieren
+      const kx = 20, kz = -20, kh = 22;
+      for (const [x, z] of [[kx - 1, kz - 1], [kx + 1, kz - 1], [kx - 1, kz + 1], [kx + 1, kz + 1]]) kiste(x - 0.12, 0, z - 0.12, x + 0.12, kh, z + 0.12, MAT.kranGelb, 'stein');
+      for (let y = 1.5; y < kh; y += 1.6) {
+        kiste(kx - 1, y, kz - 1.12, kx + 1, y + 0.1, kz - 0.88, MAT.kranGelb, 'stein'); kiste(kx - 1, y, kz + 0.88, kx + 1, y + 0.1, kz + 1.12, MAT.kranGelb, 'stein');
+        kiste(kx - 1.12, y, kz - 1, kx - 0.88, y + 0.1, kz + 1, MAT.kranGelb, 'stein'); kiste(kx + 0.88, y, kz - 1, kx + 1.12, y + 0.1, kz + 1, MAT.kranGelb, 'stein');
+      }
+      kiste(kx - 1.4, kh, kz - 1.4, kx + 1.4, kh + 0.4, kz + 1.4, MAT.kranGelb, 'stein');
+      kiste(kx - 1.2, kh + 0.4, kz - 1.2, kx + 0.4, kh + 2, kz + 1.2, M({ color: 0x3a6fb0, roughness: 0.5 }), 'stein');   // Kabine
+      kiste(-2, kh + 0.4, kz - 0.4, kx - 1.2, kh + 1.1, kz + 0.4, MAT.kranGelb, 'stein');   // Ausleger
+      kiste(kx + 1.4, kh + 0.4, kz - 0.4, kx + 6, kh + 1.1, kz + 0.4, MAT.kranGelb, 'stein');
+      kiste(kx + 4, kh - 1.2, kz - 1, kx + 6, kh + 0.4, kz + 1, MAT.beton, 'stein');   // Gegengewicht
+      deko(new THREE.CylinderGeometry(0.03, 0.03, 12), MAT.seil, 4, kh - 5.6, kz, false);
+      kiste(3.4, kh - 12.8, kz - 0.6, 4.6, kh - 11.6, kz + 0.6, MAT.kranGelb, 'stein');   // Kranhaken-Kiste
+      // Container-Stapel (mit Farbe)
+      const farben = [0xc0392b, 0x2f6fb0, 0x3f9a38, 0xe8891f, 0x8a3ab0];
+      let f = 0;
+      const cont = (x0, y0, z0, x1, z1) => kiste(x0, y0, z0, x1, y0 + 2.6, z1, containerMat(farben[f++ % farben.length]), 'stein');
+      cont(-29, 0, 2, -23, 4.4); cont(-29, 2.6, 2, -23, 4.4); cont(-28, 0, 4.6, -22, 7); cont(-28.5, 5.2, 2.5, -22.5, 4.9);
+      cont(2, 0, 21, 4.4, 27); cont(4.6, 0, 21, 7, 27); cont(2, 2.6, 21, 4.4, 27);
+      cont(24, 0, -6, 30, -3.6); cont(24, 2.6, -6, 30, -3.6); cont(24, 5.2, -6, 30, -3.6); cont(24, 0, -3.4, 30, -1);
+      cont(-8, 0, 24, -2, 26.4);   // Bauwagen
+      // Luftkissen zum Hochspringen
+      for (const [x, z] of [[-11, -9], [9, -27], [-20, 14], [12, 8]]) kiste(x - 1.5, 0, z - 1.5, x + 1.5, 0.8, z + 1.5, MAT.airbag, 'pilz', { huepf: true });
+      // Rohre und Sandhaufen als Deko
+      for (const [x, z] of [[-4, -28], [0, -28]]) { const r = deko(new THREE.CylinderGeometry(0.7, 0.7, 3.5, 16, 1, true), MAT.beton, x, 0.7, z); r.rotation.z = Math.PI / 2; }
+      kiste(-6, 0, -29.5, 2, 1.4, -26.5, M({ visible: false }), 'stein');
+    },
+    spawn: ringSpawn(10.5),
+    wander() { return new THREE.Vector3((Math.random() - 0.5) * 52, 0, (Math.random() - 0.5) * 52); },
+    menuKamera: kreisen(24, 10, 6),
+    klang(s) { if (Math.random() < 0.6) { s.rauschen(0.05, 3000, 4, 0.08); s.ton(900, 0.06, 0.04, 'square', 600, 0.25); } else s.ton(80, 1.2, 0.03, 'sawtooth', 60); },   // 🔨 Hämmern, Motor
+  };
+
+  // =====================================================================
+  //  ❄️ EISBERG: Schnee, Stufen-Berg, Eissäulen mit Brücke, Tannen, Iglu
+  // =====================================================================
+  let flocken = null;
+  const eisberg = {
+    id: 'eisberg', name: '❄️ Eisberg', rand: 32,
+    stimmung: { himmel: 0xcfe4f5, nebel: 0xe2ecf5, near: 22, far: 85, hemi: 0xffffff, boden: 0x9ab0c8, hemiI: 1.15, sonne: 2.2, sonneFarbe: 0xffffff },
+    bauen() {
+      boden(MAT.schnee, 'gras', 200, 60);
+      kiste(-35, 0, -35, -32, 9, 35, MAT.eis, 'stein'); kiste(32, 0, -35, 35, 9, 35, MAT.eis, 'stein');
+      kiste(-32, 0, -35, 32, 9, -32, MAT.eis, 'stein'); kiste(-32, 0, 32, 32, 9, 35, MAT.eis, 'stein');
+      // Stufen-Berg in der Mitte mit Gipfel-Fahne
+      for (const [h, y0, y1] of [[7, 0, 2.5], [5, 2.5, 5], [3.25, 5, 7.5], [1.5, 7.5, 10]]) kiste(-h, y0, -h, h, y1, h, MAT.schnee, 'stein');
+      saeule(0, 0, 0.07, 10, 13.5, MAT.rinde, 'holz');
+      const fahne = deko(new THREE.PlaneGeometry(1.2, 0.7), MAT.fahne, 0.62, 13.1, 0, false); fahne.userData.flattern = true;
+      // Eissäulen, zwei davon mit Eisbrücke
+      for (const [x, z, r, h] of [[-20, -8, 0.9, 8], [-12, 18, 0.7, 6], [18, -10, 1, 7], [18, 4, 0.8, 7], [24, 16, 0.6, 5], [-24, 22, 0.8, 7], [8, -24, 0.7, 6], [-8, -22, 1.1, 9]]) saeule(x, z, r, 0, h, MAT.eis, 'stein');
+      kiste(17.4, 7, -10, 18.6, 7.3, 4, MAT.eis, 'stein');
+      // Tannen (Stamm kann man hochklettern)
+      for (const [x, z] of [[-27, -27], [-27, -14], [27, -27], [27, 27], [-15, 27], [0, 27], [27, 0], [-27, 8], [10, -16], [-18, -18]]) {
+        saeule(x, z, 0.3, 0, 8, MAT.rinde, 'holz');
+        for (let k = 0; k < 4; k++) deko(new THREE.ConeGeometry(2.4 - k * 0.5, 2.2, 10), MAT.tanne, x, 2.6 + k * 1.5, z);
+        deko(new THREE.ConeGeometry(1.3, 0.5, 10), MAT.schnee, x, 7.4, z);
+      }
+      // Iglu
+      saeule(-18, 6, 2.6, 0, 2.1, MAT.schnee, 'stein');
+      const dach = deko(new THREE.SphereGeometry(2.65, 18, 10, 0, Math.PI * 2, 0, Math.PI / 2), MAT.schnee, -18, 0, 6); dach.scale.y = 0.85;
+      deko(new THREE.CylinderGeometry(0.9, 0.9, 1.6, 12, 1, false, 0, Math.PI), MAT.schnee, -18, 0.8, 8.6).rotation.x = Math.PI / 2;
+      // Zugefrorener See + Schneemann
+      const see = deko(new THREE.CircleGeometry(6, 28), MAT.eisSee, 12, 0.03, 18, false); see.rotation.x = -Math.PI / 2;
+      saeule(4, 22, 0.7, 0, 2.2, MAT.schnee, 'stein');
+      deko(new THREE.SphereGeometry(0.85, 14, 10), MAT.schnee, 4, 0.8, 22); deko(new THREE.SphereGeometry(0.6, 14, 10), MAT.schnee, 4, 1.9, 22); deko(new THREE.SphereGeometry(0.42, 14, 10), MAT.schnee, 4, 2.75, 22);
+      for (const s of [-1, 1]) deko(new THREE.SphereGeometry(0.06, 6, 4), MAT.kohle, 4 + s * 0.15, 2.85, 22.38, false);
+      deko(new THREE.ConeGeometry(0.07, 0.4, 8), MAT.karotte, 4, 2.72, 22.6, false).rotation.x = Math.PI / 2;
+      // ❄️ Schneeflocken
+      const n = 700, pos = new Float32Array(n * 3);
+      for (let i = 0; i < n; i++) { pos[i * 3] = (Math.random() - 0.5) * 70; pos[i * 3 + 1] = Math.random() * 25; pos[i * 3 + 2] = (Math.random() - 0.5) * 70; }
+      const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+      flocken = new THREE.Points(geo, new THREE.PointsMaterial({ color: 0xffffff, size: 0.12, transparent: true, opacity: 0.9 }));
+      w.gruppe.add(flocken);
+    },
+    spawn: ringSpawn(11.5),
+    wander() { return new THREE.Vector3((Math.random() - 0.5) * 52, 0, (Math.random() - 0.5) * 52); },
+    menuKamera: kreisen(24, 9, 6),
+    update(dt, zeit) {
+      if (flocken) {
+        const p = flocken.geometry.attributes.position;
+        for (let i = 0; i < p.count; i++) {
+          let y = p.getY(i) - dt * 1.6; if (y < 0) y += 25;
+          p.setY(i, y); p.setX(i, p.getX(i) + Math.sin(zeit + i) * dt * 0.3);
+        }
+        p.needsUpdate = true;
+      }
+      for (const o of w.gruppe.children) if (o.userData.flattern) o.rotation.y = Math.sin(zeit * 3) * 0.3;
+    },
+    klang(s) { s.rauschen(2.5, 400, 0.5, 0.05, 'lowpass'); },   // 🌬️ Wind
+  };
+
+  return { backrooms, baustelle, eisberg };
+}
