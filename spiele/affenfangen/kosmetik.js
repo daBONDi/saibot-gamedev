@@ -278,7 +278,7 @@ export const KOSMETIK = {
   turnschuhe: { slot: 'fuesse', name: '👟 Turnschuhe', preis: 0, bau(add) {
     for (const [x, t] of [[-0.17, 'fussL'], [0.17, 'fussR']]) {
       add(new THREE.SphereGeometry(1, 14, 10), M(0xf4f4f4, { roughness: 0.5 }), x, -0.42, 0.09, [0.16, 0.12, 0.21], [0, 0, 0], t);
-      add(new THREE.BoxGeometry(0.3, 0.06, 0.44), M(0xe23b3b), x, -0.5, 0.09, [1, 1, 1], [0, 0, 0], t);
+      add(new THREE.BoxGeometry(0.25, 0.045, 0.38), M(0xe23b3b), x, -0.52, 0.1, [1, 1, 1], [0, 0, 0], t);
       add(new THREE.BoxGeometry(0.17, 0.02, 0.05), M(0x3a7bd5), x, -0.33, 0.17, [1, 1, 1], [0.5, 0, 0], t);
     }
   } },
@@ -287,7 +287,7 @@ export const KOSMETIK = {
     for (const [x, t] of [[-0.17, 'fussL'], [0.17, 'fussR']]) {
       add(new THREE.SphereGeometry(1, 14, 10), m, x, -0.42, 0.09, [0.165, 0.125, 0.215], [0, 0, 0], t);
       add(new THREE.CylinderGeometry(0.13, 0.14, 0.22, 14), m, x, -0.32, 0.0, [1, 1, 1], [0, 0, 0], t);
-      add(new THREE.BoxGeometry(0.31, 0.05, 0.45), M(0x2a1a0a), x, -0.5, 0.09, [1, 1, 1], [0, 0, 0], t);
+      add(new THREE.BoxGeometry(0.26, 0.05, 0.39), M(0x2a1a0a), x, -0.52, 0.1, [1, 1, 1], [0, 0, 0], t);
     }
   } },
   flossen: { slot: 'fuesse', name: '🤿 Schwimmflossen', preis: 50, bau(add) {
@@ -300,7 +300,7 @@ export const KOSMETIK = {
   rollschuhe: { slot: 'fuesse', name: '🛼 Rollschuhe', preis: 85, bau(add) {
     for (const [x, t] of [[-0.17, 'fussL'], [0.17, 'fussR']]) {
       add(new THREE.SphereGeometry(1, 14, 10), M(0xff5ab4, { roughness: 0.4 }), x, -0.42, 0.09, [0.16, 0.12, 0.21], [0, 0, 0], t);
-      add(new THREE.BoxGeometry(0.26, 0.04, 0.4), M(0xffffff), x, -0.51, 0.09, [1, 1, 1], [0, 0, 0], t);
+      add(new THREE.BoxGeometry(0.22, 0.04, 0.36), M(0xffffff), x, -0.52, 0.1, [1, 1, 1], [0, 0, 0], t);
       for (const zz of [-0.06, 0.24]) for (const dx of [-0.08, 0.08]) add(new THREE.CylinderGeometry(0.05, 0.05, 0.04, 12), LEUCHT(0x6fd3ff), x + dx, -0.57, zz, [1, 1, 1], [0, 0, Math.PI / 2], t);
     }
   } },
