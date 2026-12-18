@@ -5,9 +5,9 @@
 // =====================================================================
 import * as THREE from 'three';
 import { weitereKarten } from './karten.js?v=6';
-import { kosmetikAnbauen, koOk, zufallsKo, laden, bananenDazu, ladenZeigen } from './kosmetik.js?v=2';
+import { kosmetikAnbauen, koOk, zufallsKo, laden, bananenDazu, ladenZeigen, KOSMETIK } from './kosmetik.js?v=3';
 
-const VERSION = 11;
+const VERSION = 12;
 const VORSILBE = 'affenfangen-raum-';
 const PEERJS_URL = 'https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js';
 const MAX_SPIELER = 10;
@@ -461,6 +461,7 @@ function audio() {
 const PROBEN = {
   affenschrei: [2, 3, 4], bohren: [1, 2, 3, 4], boing: [2, 3], greifen_holz: [1, 2, 3, 4], hieb: [1, 2, 3, 4],
   knurren: [2, 3, 4], packen: [1, 3, 4], platsch: [4], plopp: [1, 4], reissen: [1, 4], saege: [1, 3, 4],
+  sieg_jubel: [1, 2, 3, 4], knopf: [1, 2, 3, 4], landen: [1, 2, 3, 4], hoehle_wind: [1, 2, 3, 4], portal_weich: [1, 2, 3, 4],
 };
 const probenPuffer = {}, probenZuletzt = {};
 let probenGeladen = false;
@@ -476,7 +477,7 @@ function probe(name, laut = 1, pause = 0.08) {
   const a = audio(); if (!a) return false;
   probenLaden(a);
   const liste = probenPuffer[name];
-  if (!liste || !liste.length) return false;
+  if (!liste || !liste.length || !hauptLaut) return false;
   if (a.currentTime - (probenZuletzt[name] || -9) < pause) return true;   // nicht zu oft gleichzeitig
   probenZuletzt[name] = a.currentTime;
   const s = a.createBufferSource(); s.buffer = liste[Math.floor(Math.random() * liste.length)];
@@ -552,6 +553,10 @@ const SFX = {
   SFX.reissen = (l = 1) => probe('reissen', clamp(l, 0.3, 1), 0.12) || alt.reissen(l);
   SFX.packen = () => probe('packen', 0.9, 0.3) || alt.packen();
   SFX.plopp = (i = 0) => probe('plopp', 0.6, 0.05) || alt.plopp(i);
+  SFX.sieg = () => probe('sieg_jubel', 0.85, 1) || alt.sieg();
+  SFX.knopf = () => probe('knopf', 0.9, 0.1) || alt.piep();
+  SFX.landen = (l = 0.6) => probe('landen', clamp(l, 0.15, 1), 0.15);
+  SFX.hoehle = () => probe('hoehle_wind', 0.32, 3.6);
 }
 
 // ---------------------------------------------------------------------
@@ -608,11 +613,14 @@ function baueHand(hautM) {
   h.userData.affenHand = true;
   return h;
 }
+function fellMuster(ko) { const it = ko && ko.fell && KOSMETIK[ko.fell]; return it && it.fell ? it.fell() : {}; }
 function baueAffe(farbe, ko, fehlt) {
   const g = new THREE.Group();
-  const fell = randLicht(new THREE.MeshStandardMaterial({ color: farbe, map: FELL_TEX, roughness: 0.95 }));
+  const fm = fellMuster(ko);   // 🐯 Fell-Muster aus dem Laden?
+  const eigenFarbe = fm.farbe ?? farbe, leucht = fm.leucht === 'eigen' ? eigenFarbe : (fm.leucht ?? 0);
+  const fell = randLicht(new THREE.MeshStandardMaterial({ color: eigenFarbe, map: fm.map || FELL_TEX, roughness: fm.rauh ?? 0.95, metalness: fm.metall ?? 0, emissive: leucht, emissiveIntensity: leucht ? (fm.leuchtStaerke ?? 0.5) : 0, emissiveMap: fm.leuchtMap || null }));
   const hautM = randLicht(new THREE.MeshStandardMaterial({ color: HAUT, roughness: 0.7 }), 0xffe8d8, 0.25);
-  const dunkelFell = new THREE.MeshStandardMaterial({ color: new THREE.Color(farbe).multiplyScalar(0.45), roughness: 0.9 });
+  const dunkelFell = new THREE.MeshStandardMaterial({ color: new THREE.Color(eigenFarbe).multiplyScalar(0.45), roughness: 0.9 });
   const schwarz = new THREE.MeshStandardMaterial({ color: 0x111111, roughness: 0.2 });
   const iris = new THREE.MeshStandardMaterial({ color: 0x5a3418, roughness: 0.25 });
   const weiss = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.25 });
@@ -675,7 +683,7 @@ function baueAffe(farbe, ko, fehlt) {
     if (fehlt.has('armL')) { arme[0].visible = false; haende[0].visible = false; }
     if (fehlt.has('armR')) { arme[1].visible = false; haende[1].visible = false; }
   }
-  g.userData = { fell, grundFarbe: new THREE.Color(farbe), arme, haende, hautM, lider, schwanz, blinzel: 1 + Math.random() * 3 };
+  g.userData = { fell, grundFarbe: new THREE.Color(eigenFarbe), grundLeucht: new THREE.Color(leucht), grundLeuchtI: fell.emissiveIntensity, arme, haende, hautM, lider, schwanz, blinzel: 1 + Math.random() * 3 };
   return g;
 }
 // 🐵 Affen-Züge für die Monster: Schnauze, Nasenlöcher, Stirnwulst, runde Ohren, Ringelschwanz
@@ -906,8 +914,8 @@ const HAND_DREH = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0
 function lavaAussehen(modell, lava) {
   const u = modell.userData;
   u.fell.color.copy(lava ? LAVA_FARBE : u.grundFarbe);
-  u.fell.emissive.set(lava ? 0xff3300 : 0x000000);
-  u.fell.emissiveIntensity = lava ? 0.55 : 0;
+  if (lava) u.fell.emissive.set(0xff3300); else u.fell.emissive.copy(u.grundLeucht || new THREE.Color(0));
+  u.fell.emissiveIntensity = lava ? 0.55 : (u.grundLeuchtI || 0);
 }
 
 // ---------------------------------------------------------------------
@@ -943,6 +951,7 @@ function kosmetikSetzen(e, ko) {
   if (!e.modell) return;
   szene.remove(e.modell);
   e.modell = baueAffe(e.farbe, e.ko, e.fehlt); szene.add(e.modell);
+  if (e === ich) ichArmeFarbe();
 }
 function affeEntfernen(id) {
   const e = affen.get(id); if (!e) return;
@@ -1004,6 +1013,10 @@ function modellUpdate(e, dt) {
   e.letztY = e.pos.y;
   e.sq = e.sq || 0; e.sqV = e.sqV || 0;
   if ((e.vyAlt || 0) < -2.5 && vyVis > -0.8) e.sqV -= Math.min(5, -(e.vyAlt) * 0.9);   // gerade gelandet → zusammendrücken
+  if ((e.vyAlt || 0) < -6 && vyVis > -0.8 && !e.zerrupft) {   // 🔊 dumpfer Aufprall bei harter Landung
+    const d = e === ich ? 0 : e.pos.distanceTo(kamera.position);
+    if (d < 18) SFX.landen(clamp((-e.vyAlt - 5) / 10, 0.2, 0.9) * (1 - d / 20));
+  }
   if (Math.abs(e.vyAlt || 0) < 0.8 && vyVis > 2.5 && !e.klettern) e.sqV += Math.min(3, vyVis * 0.45);   // Absprung → strecken
   e.vyAlt = vyVis;
   const sqZiel = Math.abs(vyVis) > 0.8 && !e.klettern ? clamp(Math.abs(vyVis) * 0.012, 0, 0.1) : 0;
@@ -1064,7 +1077,9 @@ function ichArmeFarbe() {
   if (!ich) return;
   const monster = istMonster(ich);
   const farbe = monster ? MONSTER[monsterOk(ich.monsterTyp)].arm : null;
-  ichFell.color.set(monster ? farbe : ich.farbe);
+  const fm = fellMuster(ich.ko);
+  ichFell.color.set(monster ? farbe : (fm.farbe ?? ich.farbe));
+  if (ichFell.map !== (monster ? FELL_TEX : fm.map || FELL_TEX)) { ichFell.map = monster ? FELL_TEX : fm.map || FELL_TEX; ichFell.needsUpdate = true; }
   ichHaut.color.set(monster ? new THREE.Color(farbe).multiplyScalar(0.8) : HAUT);
   for (const h of ichHaende) h.userData.krallen.visible = monster;
   if (!ichWaffe || ichWaffe.userData.typ !== waffeOk(ich.waffe)) {
@@ -2452,12 +2467,12 @@ function selectWeiter(id, schritt, rundum) {
 }
 function lobbyKnopf(k) {
   const gast = netz.aktiv && !netz.host;
-  if (k.art === 'laden') { if (document.pointerLockElement) document.exitPointerLock(); ladenAuf(); SFX.piep(); return; }
+  if (k.art === 'laden') { if (document.pointerLockElement) document.exitPointerLock(); ladenAuf(); SFX.knopf(); return; }
   if (gast) { meldung('🙋 Nur der Gastgeber kann das aussuchen.', '#ccc', 1.5); return; }
   if (k.art === 'karte') { $('karte').value = k.wert; try { localStorage.setItem('affenfangen-karte', k.wert); } catch (e) { /* egal */ } probe('portal_weich', 0.8, 0.5) || SFX.sonar(); }
-  else if (k.art === 'modus') { $('modus').value = k.wert; SFX.piep(); }
-  else if (k.art === 'bots') { selectWeiter('bots', k.wert, false); SFX.piep(); }
-  else if (k.art === 'stufe') { selectWeiter('stufe', 1, true); SFX.piep(); }
+  else if (k.art === 'modus') { $('modus').value = k.wert; SFX.knopf(); }
+  else if (k.art === 'bots') { selectWeiter('bots', k.wert, false); SFX.knopf(); }
+  else if (k.art === 'stufe') { selectWeiter('stufe', 1, true); SFX.knopf(); }
   else if (k.art === 'los') { SFX.los(); if (netz.aktiv) hostStarten(false); else offlineStarten(false); return; }
   lobbyTafel();
   const z = lobbyZeilen();
@@ -2808,6 +2823,8 @@ function gruselUpdate(dt) {
 //  🔁 Hauptschleife
 // ---------------------------------------------------------------------
 let alt = performance.now(), vogelT = 3, letzterRand = '';
+let drinnenT = 2;
+const obenStrahl = new THREE.Raycaster();
 function schleife(jetzt) {
   requestAnimationFrame(schleife);
   const dt = Math.min(0.05, (jetzt - alt) / 1000); alt = jetzt;
@@ -2847,6 +2864,18 @@ function schleife(jetzt) {
     if (vorschau) { vorschau.rotation.y = ladenOffen ? Math.sin(jetzt / 1400) * 1.1 : jetzt / 1500; vorschau.userData.wackel(jetzt / 1000); }
   }
   bildNr++;
+  if (spiel.laeuft && ich && !karte.lobby && karte.id !== 'backrooms') {   // 🌬️ drinnen (Höhle, Haus, Parkhaus): leiser Wind
+    drinnenT -= Math.min(dt, 0.1);
+    if (drinnenT <= 0) {
+      drinnenT = 1.2;
+      obenStrahl.set(kamera.position, OBEN); obenStrahl.far = 7;
+      if (obenStrahl.intersectObjects(FASSBAR, false).length) {
+        let seiten = 0;   // auch an den Seiten Wände? (sonst steht man nur unter einem Baum)
+        for (const [x, z] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { obenStrahl.set(kamera.position, hilfV.set(x, 0, z)); obenStrahl.far = 6; if (obenStrahl.intersectObjects(FASSBAR, false).length) seiten++; }
+        if (seiten >= 3) SFX.hoehle();
+      }
+    }
+  }
   if (karte.update) karte.update(dt, jetzt / 1000, nachtAn);
   musikUpdate(Math.min(dt, 0.1));
   if (spiel.laeuft) lobbyUpdate(Math.min(dt, 0.1));

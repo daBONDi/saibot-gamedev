@@ -1041,6 +1041,7 @@ export function weitereKarten(w) {
       const dach = new THREE.Mesh(new THREE.ConeGeometry(7.7, 2.6, 24, 1, true), P.karuDach); dach.position.y = 6.1; dach.castShadow = true; kd.add(dach);
       const dachRand = new THREE.Mesh(new THREE.CylinderGeometry(7.7, 7.7, 0.5, 24, 1, true), P.karuDach); dachRand.position.y = 4.6; kd.add(dachRand);
       dach.userData.art = 'holz'; w.fassbar.push(dach);
+      const unten = new THREE.Mesh(new THREE.CircleGeometry(7.7, 32), M({ map: P.karuDach.map, emissive: 0xfff2d0, emissiveIntensity: 0.25, roughness: 0.8 })); unten.rotation.x = Math.PI / 2; unten.position.y = 4.86; kd.add(unten);
       const spitze = new THREE.Mesh(new THREE.SphereGeometry(0.4, 12, 8), P.gold); spitze.position.y = 7.6; kd.add(spitze);
       for (let k = 0; k < 24; k++) { const a = k / 24 * Math.PI * 2, b = new THREE.Mesh(LAMPE_GEO, P.birne[k % 4]); b.position.set(Math.cos(a) * 7.75, 4.4, Math.sin(a) * 7.75); b.scale.setScalar(0.7); kd.add(b); }
       const tel = new THREE.Mesh(new THREE.CylinderGeometry(6.95, 6.95, 0.08, 32), P.rot); tel.position.y = 0.52; kd.add(tel);
@@ -1097,7 +1098,8 @@ export function weitereKarten(w) {
       // ===== 🎢 ACHTERBAHN im Osten (der Wagen fährt – spring auf!) =====
       for (let s = 0.5; s < 120; s += 1) {
         const [x, zz, d] = bahnP(s), h = bahnH(s);
-        if (d === 0) kiste(x - 0.7, h - 0.25, zz - 0.52, x + 0.7, h, zz + 0.52, P.bahn, 'stein'); else kiste(x - 0.52, h - 0.25, zz - 0.7, x + 0.52, h, zz + 0.7, P.bahn, 'stein');
+        const dk = Math.max(0.35, Math.abs(bahnH(s + 0.5) - bahnH(s - 0.5)) * 1.15 + 0.2);   // dicker, wo es steil ist (keine Lücken)
+        if (d === 0) kiste(x - 0.7, h - dk, zz - 0.52, x + 0.7, h, zz + 0.52, P.bahn, 'stein'); else kiste(x - 0.52, h - dk, zz - 0.7, x + 0.52, h, zz + 0.7, P.bahn, 'stein');
         if (Math.round(s - 0.5) % 3 === 0 && h > 1.2) for (const q of [-0.6, 0.6]) saeule(d === 0 ? x + q : x, d === 0 ? zz : zz + q, 0.07, 0, h - 0.25, P.stuetze, 'stein');
       }
       // Bahnhof am Südende
@@ -1143,6 +1145,8 @@ export function weitereKarten(w) {
       const zd = deko(new THREE.ConeGeometry(ZR + 0.6, 6, 48, 1, true), P.zeltDach, ZX, 9, ZZ); zd.material.side = THREE.DoubleSide;
       for (const dz of [-2.5, 2.5]) saeule(ZX, ZZ + dz, 0.2, 0, 13, P.stahl, 'stein');
       const fahne = deko(new THREE.PlaneGeometry(1.4, 0.8), MAT.fahne, ZX + 0.7, 12.4, ZZ - 2.5, false); FP.fahne = fahne;
+      const zl = new THREE.PointLight(0xffe2b0, 30, 22, 1.2); zl.position.set(ZX, 7, ZZ); w.gruppe.add(zl);
+      for (let k = 0; k < 16; k++) { const a = k / 16 * Math.PI * 2; const b = deko(LAMPE_GEO, P.birne[k % 4], ZX + Math.sin(a) * 9.6, 5.6, ZZ + Math.cos(a) * 9.6, false); b.scale.setScalar(0.8); }
       const manege = deko(new THREE.RingGeometry(3.6, 4.2, 40), P.rot, ZX, 0.02, ZZ, false); manege.rotation.x = -Math.PI / 2;
       kiste(ZX - 3, 0, ZZ - 1.6, ZX + 3, 0.6, ZZ + 1.6, P.blau, 'pilz', { huepf: true });   // Sprungnetz
       for (const dx of [-4.6, 4.6]) { saeule(ZX + dx, ZZ, 0.12, 0, 6.5, P.stahl, 'stein'); kiste(ZX + dx - 0.7, 6.5, ZZ - 0.7, ZX + dx + 0.7, 6.7, ZZ + 0.7, MAT.holzBrett, 'holz'); }
