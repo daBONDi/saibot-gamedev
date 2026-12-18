@@ -923,10 +923,11 @@ function modellUpdate(e, dt) {
   const vyVis = dt > 0 && e.letztY !== undefined ? (e.pos.y - e.letztY) / dt : 0;
   e.letztY = e.pos.y;
   e.sq = e.sq || 0; e.sqV = e.sqV || 0;
-  if ((e.vyAlt || 0) < -3.5 && vyVis > -0.8) e.sqV -= Math.min(4.5, -(e.vyAlt) * 0.38);   // gerade gelandet → zusammendrücken
+  if ((e.vyAlt || 0) < -2.5 && vyVis > -0.8) e.sqV -= Math.min(5, -(e.vyAlt) * 0.9);   // gerade gelandet → zusammendrücken
+  if (Math.abs(e.vyAlt || 0) < 0.8 && vyVis > 2.5 && !e.klettern) e.sqV += Math.min(3, vyVis * 0.45);   // Absprung → strecken
   e.vyAlt = vyVis;
   const sqZiel = Math.abs(vyVis) > 0.8 && !e.klettern ? clamp(Math.abs(vyVis) * 0.012, 0, 0.1) : 0;
-  e.sqV += ((sqZiel - e.sq) * 160 - e.sqV * 14) * dt;
+  e.sqV += ((sqZiel - e.sq) * 120 - e.sqV * 10) * dt;
   e.sq = clamp(e.sq + e.sqV * dt, -0.28, 0.15);
   m.position.copy(e.pos);
   m.position.y += Math.min(0, e.sq) * 0.35;   // beim Zusammendrücken etwas tiefer
