@@ -78,7 +78,10 @@ export function weitereKarten(w) {
     kristall: M({ color: 0x7fe8ff, emissive: 0x2aa8d8, emissiveIntensity: 1.4, roughness: 0.2 }),
     kristallLila: M({ color: 0xd08aff, emissive: 0x8a3ad8, emissiveIntensity: 1.4, roughness: 0.2 }),
     schneeDach: M({ map: TEX.schnee, roughness: 1 }),
+    deckeInnen: M({ map: TEX.putz, color: 0xd8d2c4, emissive: 0x6a6458, emissiveIntensity: 1, roughness: 1 }),
+    lampeHaus: M({ color: 0xfff4d8, emissive: 0xffe2a8, emissiveIntensity: 2 }),
   };
+  const LAMPE_GEO = new THREE.SphereGeometry(0.18, 10, 8);
 
   // =====================================================================
   //  🧱 Bausteine: Häuser mit Innenräumen, Höhlen, Möbel
@@ -120,6 +123,14 @@ export function weitereKarten(w) {
         kiste(x1 - 1.8, y1, z0 - 0.15, x1 + 0.15, y1 + 0.25, z1 - 1.8, dm, art);
         for (let y = y0 + 0.45; y < y1 - 0.1; y += 0.5) kiste(x1 - 1.5, y, z1 - 0.4, x1 - 0.5, y + 0.07, z1 - 0.15, MAT.leiter, 'holz');
       }
+    }
+    // 💡 Eine Lampe pro Stockwerk, sonst ist es drinnen stockdunkel
+    for (let st = 0; st < stock; st++) {
+      const lx = (x0 + x1) / 2, lz = (z0 + z1) / 2, ly = (st + 1) * sh - 0.25;
+      const l = new THREE.PointLight(o.licht || 0xffe2b0, 7, Math.max(x1 - x0, z1 - z0) * 1.6, 1.4); l.position.set(lx, ly - 0.3, lz); w.gruppe.add(l);
+      deko(LAMPE_GEO, MAT.lampeHaus, lx, ly, lz, false);
+      const d = deko(new THREE.PlaneGeometry(x1 - x0 - 0.3, z1 - z0 - 0.3), MAT.deckeInnen, lx, (st + 1) * sh - 0.01, lz, false);   // helle Zimmerdecke
+      d.rotation.x = Math.PI / 2; d.receiveShadow = false;
     }
     if (bm) for (let st = 0; st < stock; st++) { const f = deko(new THREE.PlaneGeometry(x1 - x0 - 0.3, z1 - z0 - 0.3), bm, (x0 + x1) / 2, st * sh + (st ? 0.27 : 0.02), (z0 + z1) / 2, false); f.rotation.x = -Math.PI / 2; f.receiveShadow = true; }
   };
@@ -166,7 +177,8 @@ export function weitereKarten(w) {
           }
         }
     }
-    if (opt.licht) { const l = new THREE.PointLight(opt.licht, 6, 12, 1.6); l.position.set(...opt.lichtPos); w.gruppe.add(l); }
+    // 💎 Die Kristalle leuchten die Höhle etwas aus
+    for (let r = 0; r < R; r++) for (let c = 0; c < S; c++) if (zelle(r, c) === 'K') { const l = new THREE.PointLight(0x7fd8ff, 6, 9, 1.5); l.position.set(x0 + (c + 0.5) * C, DU - 0.6, z0 + (r + 0.5) * C); w.gruppe.add(l); }
   };
   const containerMat = c => M({ map: TEX.container, color: c, roughness: 0.6, metalness: 0.3 });
   const ringSpawn = (r) => (i, n) => { const a = i / n * Math.PI * 2 + 0.3; return [Math.cos(a) * r, 1, Math.sin(a) * r]; };
