@@ -749,7 +749,7 @@ function neuerAffe(id, name, farbe, art) {
     monsterTyp: 'parasit', faehigT: 3, netzT: 0, langsamT: 0, radarT: 0, netzMesh: null,
     waffe: 'hacke', waffeT: 1, schwungT: 0, turboT: 0, angriff: null,
     ziel: null, kiT: rnd(0, 0.5), sprungT: 0, steckT: 0, letztePos: new THREE.Vector3(), kletterT: 0,
-    netzPos: null, netzRy: 0, netzH: null, zerrupft: null, zerrupftT: 0, packT: 0,
+    netzPos: null, netzRy: 0, netzH: null, zerrupft: null, zerrupftT: 0, packT: 0, gepacktVon: null, packOpfer: null, packHand: 0, zupfTeil: null, packZeit: 0,
   };
   if (art !== 'ich') {
     e.modell = baueAffe(farbe); szene.add(e.modell);
@@ -791,7 +791,7 @@ function schleimSetzen(e, an) {
   if (e === ich) { lavaRand(); if (an) for (const h of hand) h.fest = false; }
 }
 function istMonster(e) { return spiel.modus !== 'frei' && e.lava; }
-function festgehalten(e) { return e.schleim || e.netzT > 0 || e.zerrupftT > 0 || e.packT > 0; }
+function festgehalten(e) { return e.schleim || e.netzT > 0 || e.zerrupftT > 0 || e.packT > 0 || !!e.gepacktVon; }
 function rotY(v, w) { const c = Math.cos(w), s = Math.sin(w); return hilfV.set(v.x * c + v.z * s, v.y, -v.x * s + v.z * c); }
 
 function modellUpdate(e, dt) {
@@ -884,8 +884,22 @@ function ichBewegen(dt) {
   const langsam = e.langsamT > 0;
   for (const h of hand) {
     h.pauseT -= dt;
+    const hi = h.seite > 0 ? 1 : 0;
+    // ✊ Packen und Reißen (nur als Monster)
+    if (ichPack && hi === ichPack.h) { if (!h.gedrueckt) { packWunsch('los'); ichPack = null; ichZupf = null; } h.fest = false; continue; }
+    if (ichZupf && hi === ichZupf.h) { if (!h.gedrueckt) { packWunsch('zupf', { teil: null }); ichZupf = null; } h.fest = false; continue; }
+    if (h.packVersuch) { if (!h.gedrueckt) h.packVersuch = false; else { h.fest = false; continue; } }
     if (!h.gedrueckt || festgehalten(e)) { h.fest = false; continue; }
     const dir = handRichtung(h.seite, tmpA);
+    if (monster && !h.fest && spiel.phase === 'laeuft') {
+      if (!ichPack) {
+        const opfer = affeImGriff(dir, reich);
+        if (opfer) { h.packVersuch = true; packWunsch('packen', { wer: opfer.id, h: hi }); continue; }
+      } else if (!ichZupf) {
+        const teil = teilImGriff(dir);
+        if (teil) { ichZupf = { h: hi, teil, zug: new THREE.Vector2(), gesendet: false }; packWunsch('zupf', { teil }); SFX.tap('holz', 1); continue; }
+      }
+    }
     if (!h.fest && h.pauseT <= 0) {
       strahl.set(kamera.position, dir); strahl.far = reich + (monster && h.seite > 0 && e.waffe === 'hacke' ? 0.6 : 0);
       const t = strahl.intersectObjects(FASSBAR, false)[0];
@@ -964,6 +978,12 @@ function ichBewegen(dt) {
     const h = hand[i];
     let wo;
     if (ichHandZiel[i]) wo = tmpA.copy(ichHandZiel[i]);
+    else if (ichPack && i === ichPack.h) wo = kamera.localToWorld(tmpA.set(h.seite * 0.22, -0.3, -1.05));
+    else if (ichPack && ichZupf && i === ichZupf.h) {
+      wo = teilAnker(ich, ichZupf.teil, tmpA);
+      wo.addScaledVector(tmpB.set(1, 0, 0).applyQuaternion(kamera.quaternion), ichZupf.zug.x).addScaledVector(tmpB.set(0, 1, 0).applyQuaternion(kamera.quaternion), ichZupf.zug.y);
+      if (!ichZupf.gesendet && ichZupf.zug.length() > 0.7) { ichZupf.gesendet = true; packWunsch('reissen', { teil: ichZupf.teil }); }
+    }
     else if (h.fest) wo = tmpA.copy(h.anker);
     else if (h.gedrueckt && !festgehalten(e)) wo = tmpA.copy(kamera.position).addScaledVector(handRichtung(h.seite, tmpB), reich * 0.85);
     else wo = kamera.localToWorld(tmpA.set(h.seite * 0.3, -0.33 + Math.sin(jetzt * 2 + i) * 0.01, -0.45));
@@ -1354,12 +1374,105 @@ function waffeAusloesen() {
 }
 
 function beruehrt(a, b) {
-  if (a.pos.distanceTo(b.pos) < 0.9) return true;
   if (a.angriff && a.angriff.t > 0 && abstandStrecke(b.pos, a.angriff.p1, a.angriff.p2) < a.angriff.r) return true;
+  if (b.gepacktVon) return false;
+  if (a.art !== 'bot' && istMonster(a)) return false;   // Spieler-Monster müssen selbst packen und reißen
+  if (a.pos.distanceTo(b.pos) < 0.9) return true;
   for (const h of a.haende) if (h.distanceTo(b.pos) < 0.55) return true;
   for (const h of b.haende) if (h.distanceTo(a.pos) < 0.55) return true;
   return false;
 }
+// 👹 Erwischt! (je nach Spielmodus) – teil = welches Körperteil abgerissen wurde
+function erwischen(a, b, teil) {
+  if (spiel.modus === 'lava') { lavaSetzen(b, true); ereignis({ k: 'lava', wer: b.id, von: a.id, teil }); }
+  else if (spiel.modus === 'parasit') { b.netzT = 0; schleimSetzen(b, true); b.laerm = 0; ereignis({ k: 'schleim', wer: b.id, von: a.id, teil }); }
+  else if (spiel.modus === 'fangen') {
+    lavaSetzen(a, false); lavaSetzen(b, true);
+    spiel.letzterFaenger = a.id; a.schutzT = 2.5; b.kiT = 0.8;
+    ereignis({ k: 'dran', wer: b.id, von: a.id, teil });
+  }
+}
+// ✊ Packen & Reißen – das rechnet der Gastgeber
+const ZUPF_TEILE = ['kopf', 'armL', 'armR', 'fussL', 'fussR', 'schwanz'];
+const PACK_MAX = 5;   // so lange kann ein Monster einen Affen festhalten, dann strampelt er sich los
+function packHost(j, art, d = {}) {
+  if (!j) return;
+  if (art === 'zappeln') { if (j.gepacktVon) j.packZeit -= 0.3; return; }
+  if (art === 'los') { if (j.packOpfer) loslassen(j); return; }
+  if (spiel.phase !== 'laeuft' || !istMonster(j)) return;
+  if (art === 'packen') {
+    const o = affen.get(d.wer);
+    if (j.packOpfer || !o || o === j || istMonster(o) || o.schleim || o.gepacktVon || o.zerrupft || o.schutzT > 0) return;
+    if (spiel.modus === 'fangen' && o.id === spiel.letzterFaenger && o.schutzT > 0) return;
+    if (j.pos.distanceTo(o.pos) > 3.6) return;
+    j.packOpfer = o.id; o.gepacktVon = j.id; o.packZeit = PACK_MAX;
+    ereignis({ k: 'gepackt', wer: o.id, von: j.id, h: d.h ? 1 : 0 });
+  } else if (art === 'zupf') {
+    if (!j.packOpfer) return;
+    ereignis({ k: 'zupf', von: j.id, teil: ZUPF_TEILE.includes(d.teil) ? d.teil : null });
+  } else if (art === 'reissen') {
+    const o = affen.get(j.packOpfer);
+    if (!o) return;
+    j.packOpfer = null; o.gepacktVon = null;
+    erwischen(j, o, ZUPF_TEILE.includes(d.teil) ? d.teil : 'kopf');
+  }
+}
+function loslassen(j) {
+  const o = affen.get(j.packOpfer);
+  j.packOpfer = null;
+  if (o) { o.gepacktVon = null; o.schutzT = 1.5; o.vel.set(rnd(-2, 2), 4, rnd(-2, 2)); }
+  ereignis({ k: 'losgelassen', wer: o ? o.id : null, von: j.id });
+}
+function packUpdate(dt) {
+  for (const j of affen.values()) {
+    if (!j.packOpfer) continue;
+    const o = affen.get(j.packOpfer);
+    if (!o || !istMonster(j) || istMonster(o) || o.schleim || spiel.phase !== 'laeuft') { loslassen(j); continue; }
+    o.packZeit -= dt * (o.art === 'bot' ? rnd(1, 1.6) : 1);   // Bots zappeln von selbst
+    if (o.packZeit <= 0) loslassen(j);
+  }
+}
+// Ich möchte packen / zupfen / reißen / loslassen / zappeln
+function packWunsch(art, d = {}) {
+  if (!netz.aktiv || netz.host) packHost(ich, art, d);
+  else if (netz.conn) senden(netz.conn, { t: 'pk', a: art, wer: d.wer, h: d.h, teil: d.teil });
+}
+// Welcher Affe ist vor meiner Hand?
+function affeImGriff(dir, reich) {
+  let best = null, bt = 1e9;
+  for (const o of affen.values()) {
+    if (o === ich || istMonster(o) || o.schleim || o.gepacktVon || o.zerrupft) continue;
+    zV.set(o.pos.x - kamera.position.x, o.pos.y + 0.1 - kamera.position.y, o.pos.z - kamera.position.z);
+    const t = zV.dot(dir);
+    if (t < 0 || t > reich + 0.5) continue;
+    if (zV.addScaledVector(dir, -t).length() < 0.75 && t < bt) { bt = t; best = o; }
+  }
+  return best;
+}
+// Wo sitzt ein Körperteil des Affen, den ich gerade halte?
+function teilAnker(j, teil, ziel) {
+  const q = zQ.setFromAxisAngle(OBEN, j.ry);
+  return ziel.set(...TEIL_MITTE[teil]).applyQuaternion(q).add(j.haende[j.packHand]).add(zW.set(0, 0.05, 0));
+}
+function teilImGriff(dir) {
+  let best = null, bd = 0.6;
+  for (const t of ZUPF_TEILE) {
+    const p = teilAnker(ich, t, new THREE.Vector3()).sub(kamera.position);
+    const along = p.dot(dir); if (along < 0) continue;
+    const d = p.addScaledVector(dir, -along).length();
+    if (d < bd) { bd = d; best = t; }
+  }
+  return best;
+}
+function packAllesWeg() {
+  for (const e of affen.values()) {
+    e.gepacktVon = null; e.packOpfer = null; e.zupfTeil = null;
+    if (e.zerrupft && e.zerrupft.manuell) zerrupftWeg(e);
+  }
+  ichPack = null; ichZupf = null;
+}
+let ichPack = null, ichZupf = null;
+
 function regelnUpdate(dt) {
   if (spiel.modus === 'frei') { spiel.phase = 'laeuft'; return; }
   spiel.zeit -= dt;
@@ -1372,13 +1485,13 @@ function regelnUpdate(dt) {
   if (spiel.phase === 'ende') { if (spiel.zeit <= 0) rundeVorbereiten(); return; }
   const liste = [...affen.values()];
   for (const e of liste) e.schutzT -= e.art === 'bot' ? 0 : dt;   // Bots zählen selbst runter
+  packUpdate(dt);
   if (spiel.modus === 'lava') {
     for (const a of liste) {
       if (!a.lava) continue;
       for (const b of liste) {
         if (b.lava || !beruehrt(a, b)) continue;
-        lavaSetzen(b, true);
-        ereignis({ k: 'lava', wer: b.id, von: a.id });
+        erwischen(a, b);
       }
     }
     const frei = liste.filter(e => !e.lava);
@@ -1389,9 +1502,7 @@ function regelnUpdate(dt) {
       if (!a.lava) continue;
       for (const b of liste) {
         if (b.lava || b.schleim || b.schutzT > 0 || !beruehrt(a, b)) continue;
-        b.netzT = 0;
-        schleimSetzen(b, true); b.laerm = 0;
-        ereignis({ k: 'schleim', wer: b.id, von: a.id });
+        erwischen(a, b);
       }
     }
     // Freunde befreien: einen eingeschleimten Affen berühren
@@ -1415,10 +1526,7 @@ function regelnUpdate(dt) {
       for (const b of liste) {
         if (b === faenger || (b.id === spiel.letzterFaenger && b.schutzT > 0)) continue;
         if (!beruehrt(faenger, b)) continue;
-        lavaSetzen(faenger, false); lavaSetzen(b, true);
-        spiel.letzterFaenger = faenger.id; faenger.schutzT = 2.5;
-        b.kiT = 0.8;   // kurz verdutzt
-        ereignis({ k: 'dran', wer: b.id, von: faenger.id });
+        erwischen(faenger, b);
         break;
       }
     }
@@ -1464,7 +1572,7 @@ function packPunkt(j) {
   return j.pos.clone().addScaledVector(v, 1.05).add(new THREE.Vector3(0, 0.35, 0));
 }
 let ichHandZiel = [null, null];   // wenn gesetzt: dorthin greifen meine Ich-Hände
-function zerrupfen(e, jaeger) {
+function zerrupfen(e, jaeger, manuell = false) {
   if (!e || e.zerrupft) return;
   if (jaeger && (jaeger === e || jaeger.packT > 0)) jaeger = null;
   const modell = baueAffe(e.farbe), u = modell.userData;
@@ -1488,30 +1596,40 @@ function zerrupfen(e, jaeger) {
     szene.add(g);
     teile.push({ g, name, lokal, v: new THREE.Vector3(), dreh: new THREE.Vector3(rnd(-9, 9), rnd(-9, 9), rnd(-9, 9)), start: new THREE.Vector3(), startQ: new THREE.Quaternion(), da: false });
   }
-  const z = e.zerrupft = { teile, t: 0, pack: jaeger ? PACK_ZEIT : 0, jaeger, basisQ, mitte, strang: null, gerissen: false };
+  const z = e.zerrupft = { teile, t: 0, pack: manuell ? Infinity : jaeger ? PACK_ZEIT : 0, jaeger, basisQ, mitte, strang: null, gerissen: false, manuell };
   e.zerrupftT = ZERRUPF_ZEIT + z.pack;
   if (e === ich) { for (const h of hand) h.fest = false; teile.find(p => p.name === 'kopf').g.visible = false; }
-  if (jaeger) {
+  if (manuell) {
+    z.strang = new THREE.Mesh(STRANG_GEO, WATTE_MAT); z.strang.visible = false; szene.add(z.strang);
+    SFX.packen();
+  } else if (jaeger) {
     jaeger.packT = PACK_ZEIT; jaeger.vel.set(0, 0, 0);
     z.strang = new THREE.Mesh(STRANG_GEO, WATTE_MAT); z.strang.visible = false; szene.add(z.strang);
     SFX.packen();
   } else reissen(e);
 }
 // RATSCH! Teile fliegen los
-function reissen(e) {
-  const z = e.zerrupft; z.gerissen = true;
-  const zug = z.jaeger ? new THREE.Vector3(1, 0.5, 0).applyQuaternion(z.basisQ).normalize() : null;   // Richtung, in die der Kopf gezogen wird
+function reissen(e, teil = 'kopf') {
+  const z = e.zerrupft; z.gerissen = true; z.pack = Math.min(z.pack, z.t);
+  let zug = z.jaeger ? new THREE.Vector3(1, 0.5, 0).applyQuaternion(z.basisQ).normalize() : null;   // Richtung, in die gezogen wird
+  const gezogen = z.teile.find(p => p.name === teil) || z.teile.find(p => p.name === 'kopf');
+  if (z.manuell) {
+    const anker = new THREE.Vector3(...TEIL_MITTE[gezogen.name]).applyQuaternion(z.basisQ).add(z.mitte);
+    zug = gezogen.g.position.clone().sub(anker); zug.y += 0.3;
+    if (zug.lengthSq() < 0.01) zug.set(0, 1, 0);
+    zug.normalize();
+  }
   const rumpf = z.teile.find(p => p.name === 'rumpf').g.position;
   for (const p of z.teile) {
     const v = p.v.subVectors(p.g.position, rumpf); v.y = 0;
     if (v.lengthSq() < 0.01) v.set(rnd(-1, 1), 0, rnd(-1, 1));
     v.normalize().multiplyScalar(p.name === 'rumpf' ? rnd(0.4, 1) : rnd(2.5, 4.5));
     v.y = p.name === 'kopf' ? rnd(5, 6.5) : p.name === 'rumpf' ? rnd(1.5, 2.5) : rnd(3, 5.5);
-    if (zug && p.name === 'kopf') v.addScaledVector(zug, 4);
+    if (zug && p === gezogen) v.addScaledVector(zug, 4);
     if (zug && p.name === 'rumpf') v.addScaledVector(zug, -2.5);
   }
   if (z.strang) { szene.remove(z.strang); z.strang = null; }
-  const wo = z.teile.find(p => p.name === 'kopf').g.position;
+  const wo = gezogen.g.position;
   for (let k = 0; k < 22; k++) flocke(wo, false);
   for (let k = 0; k < 12; k++) flocke(wo, true);
   const d = ich ? ich.pos.distanceTo(wo) : 0;
@@ -1526,9 +1644,38 @@ function zerrupftWeg(e) {
     p.g.traverse(o => { if (o.geometry && o.geometry !== WATTE_GEO) o.geometry.dispose(); });
   }
   if (z.strang) szene.remove(z.strang);
-  if (z.jaeger && !z.gerissen) { z.jaeger.packT = 0; if (z.jaeger === ich) ichHandZiel = [null, null]; }
+  if (z.jaeger && !z.gerissen && !z.manuell) { z.jaeger.packT = 0; if (z.jaeger === ich) ichHandZiel = [null, null]; }
   e.zerrupft = null; e.zerrupftT = 0;
   if (e === ich) { for (const m of [...ichArme, ...ichHaende]) m.visible = true; ichArmeFarbe(); }
+}
+// ✊ Ein Spieler-Monster hält den Affen in der Hand und zieht mit der anderen an einem Teil
+function manuellUpdate(e, z, j, dt) {
+  z.basisQ.setFromAxisAngle(OBEN, j.ry);
+  z.mitte.copy(j.haende[j.packHand]).add(zW.set(0, 0.05, 0));
+  const zappel = Math.sin(z.t * 34) * 0.12;
+  let gezogen = null;
+  for (const p of z.teile) {
+    p.g.position.copy(p.lokal).applyQuaternion(z.basisQ).add(z.mitte);
+    p.g.quaternion.copy(z.basisQ);
+    if (p.name === j.zupfTeil) { gezogen = p; p.g.position.copy(j.haende[1 - j.packHand]); }
+    else if (p.name.startsWith('arm') || p.name.startsWith('fuss')) p.g.rotateX(zappel * (p.name.endsWith('L') ? 3 : -3));
+    else if (p.name === 'schwanz') p.g.rotateY(zappel * 4);
+  }
+  if (gezogen) {
+    const anker = zV.copy(gezogen.lokal).applyQuaternion(z.basisQ).add(z.mitte);
+    const lang = anker.distanceTo(gezogen.g.position);
+    z.strang.visible = lang > 0.12;
+    z.strang.position.lerpVectors(anker, gezogen.g.position, 0.5);
+    const dick = clamp(1 - lang * 0.6, 0.35, 1);
+    z.strang.scale.set(dick, lang, dick);
+    if (lang > 1e-3) z.strang.quaternion.setFromUnitVectors(OBEN, zW.subVectors(gezogen.g.position, anker).normalize());
+    if (Math.random() < dt * lang * 25) flocke(anker, false);
+  } else z.strang.visible = false;
+  if (e === ich) {
+    const kopf = z.teile.find(p => p.name === 'kopf').g.position;
+    kamera.position.copy(kopf); kamera.lookAt(j.pos.x, j.pos.y + 0.7, j.pos.z); kamera.updateMatrixWorld();
+    for (const m of [...ichArme, ...ichHaende]) m.visible = false;
+  }
 }
 const zQ = new THREE.Quaternion(), zV = new THREE.Vector3(), zW = new THREE.Vector3();
 function zerrupfUpdate(dt) {
@@ -1536,6 +1683,11 @@ function zerrupfUpdate(dt) {
     const z = e.zerrupft; if (!z) continue;
     z.t += dt; e.zerrupftT = ZERRUPF_ZEIT + z.pack - z.t;
     const j = z.jaeger && affen.has(z.jaeger.id) ? z.jaeger : null;
+    if (z.manuell && !z.gerissen) {
+      if (!j) { zerrupftWeg(e); continue; }
+      manuellUpdate(e, z, j, dt);
+      continue;
+    }
     if (z.t < z.pack && j) {
       // 1) GEPACKT: Monster hält den Affen am Bauch, die andere Hand zieht am Kopf
       const f = z.t / z.pack, zieh = f * f;
@@ -1613,6 +1765,17 @@ function zerrupfUpdate(dt) {
   }
 }
 
+// Bild beim Erwischen: von Hand gerissen oder automatisch packen & reißen
+function erwischtBild(ev) {
+  const o = affen.get(ev.wer), j = affen.get(ev.von);
+  if (j) { j.packOpfer = null; j.zupfTeil = null; }
+  if (j === ich) { ichPack = null; ichZupf = null; }
+  if (!o) return;
+  o.gepacktVon = null;
+  if (o.zerrupft && o.zerrupft.manuell && !o.zerrupft.gerissen) reissen(o, ZUPF_TEILE.includes(ev.teil) ? ev.teil : 'kopf');
+  else zerrupfen(o, j);
+}
+
 // Ereignisse: Text + Ton, und online an alle schicken
 function ereignis(ev) {
   ereignisZeigen(ev);
@@ -1623,6 +1786,7 @@ function ereignisZeigen(ev) {
   const ichId = ich && ich.id;
   if (ev.k === 'zahl') { meldung(String(ev.n), '#fff', 0.9); SFX.piep(); }
   else if (ev.k === 'los') {
+    packAllesWeg();
     if (Array.isArray(ev.lava)) for (const e of affen.values()) lavaSetzen(e, ev.lava.includes(e.id));
     SFX.los();
     if (spiel.modus === 'parasit') {
@@ -1635,13 +1799,13 @@ function ereignisZeigen(ev) {
     statistik(s => s.runden++);
   }
   else if (ev.k === 'lava') {
-    zerrupfen(affen.get(ev.wer), affen.get(ev.von));
+    erwischtBild(ev);
     if (ev.wer === ichId) { meldung(`👹 Du bist jetzt ein Monster!<br><small>F = ${MONSTER[monsterOk(ich.monsterTyp)].kraft}</small>`, '#ff7a3d', 2); SFX.lava(); statistik(s => s.erwischt++); }
     else if (ev.von === ichId) { meldung(`Erwischt: ${name(ev.wer)}! 👹`, '#ffb070', 1.4); SFX.gefangen(); statistik(s => s.gefangen++); }
     else SFX.gefangen();
   }
   else if (ev.k === 'schleim') {
-    zerrupfen(affen.get(ev.wer), affen.get(ev.von));
+    erwischtBild(ev);
     if (ev.wer === ichId) { meldung('🟢 EINGESCHLEIMT!<br><small>Warte, bis dich ein Freund befreit</small>', '#6cff4a', 2.5); SFX.schleim(); statistik(s => s.erwischt++); }
     else if (ev.von === ichId) { meldung(`🦠 ${name(ev.wer)} eingeschleimt!`, '#9dff6a', 1.4); SFX.schleim(); statistik(s => s.gefangen++); }
     else SFX.schleim();
@@ -1667,14 +1831,35 @@ function ereignisZeigen(ev) {
     const laut = clamp(1 - d / 45, 0.05, 1) * 0.35;
     if (ev.w === 'hacke') SFX.hieb(); else if (ev.w === 'spiess') SFX.stoss(); else if (ev.w === 'bohrer') SFX.bohren(laut); else SFX.saege(laut);
   }
+  else if (ev.k === 'gepackt') {
+    const o = affen.get(ev.wer), j = affen.get(ev.von); if (!o || !j) return;
+    o.gepacktVon = j.id; j.packOpfer = o.id; j.packHand = ev.h ? 1 : 0; j.zupfTeil = null;
+    zerrupfen(o, j, true);
+    if (j === ich) { ichPack = { opfer: o.id, h: j.packHand }; ichZupf = null; meldung('✊ GEPACKT!<br><small>Greif mit der anderen Hand Kopf, Arm, Fuß oder Schwanz – und zieh mit der Maus!</small>', '#ffb070', 3); }
+    else if (o === ich) meldung('😱 GEPACKT!<br><small>Drück ganz schnell Q und E zum Zappeln!</small>', '#ff7a3d', 3);
+  }
+  else if (ev.k === 'zupf') { const j = affen.get(ev.von); if (j) j.zupfTeil = ZUPF_TEILE.includes(ev.teil) ? ev.teil : null; }
+  else if (ev.k === 'losgelassen') {
+    const o = affen.get(ev.wer), j = affen.get(ev.von);
+    if (j) { j.packOpfer = null; j.zupfTeil = null; }
+    if (j === ich) { ichPack = null; ichZupf = null; }
+    if (o) {
+      o.gepacktVon = null;
+      if (o.zerrupft && o.zerrupft.manuell) { const wo = o.zerrupft.mitte.clone(); zerrupftWeg(o); for (let k = 0; k < 6; k++) flocke(wo, true); }
+      if (o === ich) meldung('💨 Losgestrampelt! LAUF!', '#b7f5c5', 1.6);
+      else if (j === ich) meldung('💨 Entwischt!', '#ccc', 1.2);
+    }
+    SFX.plopp(2);
+  }
   else if (ev.k === 'sonar') { spiel.sonarZeigen = 2.5; SFX.sonar(); }
   else if (ev.k === 'dran') {
-    zerrupfen(affen.get(ev.wer), affen.get(ev.von));
+    erwischtBild(ev);
     if (ev.wer === ichId) { meldung(`👹 DU BIST DRAN!<br><small>F = ${MONSTER[monsterOk(ich.monsterTyp)].kraft}</small>`, '#ff7a3d', 1.8); SFX.lava(); }
     else if (ev.von === ichId) { meldung(`Abgeschlagen: ${name(ev.wer)}! 😎`, '#b7f5c5', 1.4); SFX.gefangen(); statistik(s => s.gefangen++); }
     else SFX.gefangen();
   }
   else if (ev.k === 'ende') {
+    packAllesWeg();
     meldung(escapen(ev.text), '#ffd166', 5); SFX.sieg();
     if ((spiel.modus === 'lava' || spiel.modus === 'parasit') && ich && !ich.lava && !ich.schleim) statistik(s => s.ueberlebt++);
   }
@@ -1732,6 +1917,7 @@ document.addEventListener('pointerlockchange', () => {
 });
 addEventListener('mousemove', e => {
   if (!gesperrt) return;
+  if (ichZupf) { ichZupf.zug.x = clamp(ichZupf.zug.x + e.movementX * 0.004, -1.2, 1.2); ichZupf.zug.y = clamp(ichZupf.zug.y - e.movementY * 0.004, -1.2, 1.2); return; }
   gier -= e.movementX * 0.0024;
   nick = clamp(nick - e.movementY * 0.0024, -1.55, 1.55);
 });
@@ -1740,6 +1926,7 @@ leinwand.addEventListener('mousedown', e => {
   if (!gesperrt) { if (spiel.laeuft) sperren(); return; }
   if (e.button === 0) hand[0].gedrueckt = true;
   if (e.button === 2) hand[1].gedrueckt = true;
+  if (ich && ich.gepacktVon) packWunsch('zappeln');
 });
 addEventListener('mouseup', e => {
   if (e.button === 0) hand[0].gedrueckt = false;
@@ -1751,6 +1938,7 @@ addEventListener('keydown', e => {
   tasten.add(e.code);
   if (e.code === 'KeyQ') hand[0].gedrueckt = true;
   if (e.code === 'KeyE') hand[1].gedrueckt = true;
+  if ((e.code === 'KeyQ' || e.code === 'KeyE') && !e.repeat && ich && ich.gepacktVon) packWunsch('zappeln');
   if (e.code === 'KeyF' && !e.repeat) faehigkeitAusloesen();
   if (e.code === 'KeyR' && !e.repeat) waffeAusloesen();
   if (e.code === 'Space') e.preventDefault();
@@ -1963,6 +2151,11 @@ function hostEmpfangen(conn, d) {
     const dir = new THREE.Vector3(zahl(d.d[0], -1, 1), zahl(d.d[1], -1, 1), zahl(d.d[2], -1, 1));
     if (dir.lengthSq() < 0.01) return;
     waffeHost(e, dir.normalize());
+    return;
+  }
+  if (d.t === 'pk') {
+    const e = affen.get(g.id);
+    if (e && ['packen', 'zupf', 'reissen', 'los', 'zappeln'].includes(d.a)) packHost(e, d.a, { wer: String(d.wer || ''), h: d.h ? 1 : 0, teil: String(d.teil || '') || null });
     return;
   }
   if (d.t === 'kraft' && Array.isArray(d.d)) {
@@ -2196,4 +2389,4 @@ anzeigenImSpiel(false);
 requestAnimationFrame(schleife);
 
 // Für Tests von außen
-window.AFFEN = { spiel, affen, hand, lavaSetzen, get ich() { return ich; }, offlineStarten, KOLL, setzeBlick(g, n) { gier = g; nick = n; }, THREE, baueMonster, baueAffe, zerrupfen, szene, kamera };
+window.AFFEN = { spiel, affen, hand, lavaSetzen, get ich() { return ich; }, offlineStarten, KOLL, setzeBlick(g, n) { gier = g; nick = n; }, THREE, baueMonster, baueAffe, zerrupfen, szene, kamera, get ichZupf() { return ichZupf; }, get ichPack() { return ichPack; } };
