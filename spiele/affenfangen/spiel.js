@@ -4,10 +4,10 @@
 //  dadurch schiebt man den Körper – loslassen = fliegen!
 // =====================================================================
 import * as THREE from 'three';
-import { weitereKarten } from './karten.js?v=5';
+import { weitereKarten } from './karten.js?v=6';
 import { kosmetikAnbauen, koOk, zufallsKo, laden, bananenDazu, ladenZeigen } from './kosmetik.js?v=2';
 
-const VERSION = 10;
+const VERSION = 11;
 const VORSILBE = 'affenfangen-raum-';
 const PEERJS_URL = 'https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js';
 const MAX_SPIELER = 10;
