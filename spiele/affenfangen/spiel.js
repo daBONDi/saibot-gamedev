@@ -2459,7 +2459,7 @@ function offlineStarten(lobby = false) {
 const lobbyBetreten = () => { if (netz.aktiv && netz.host) hostStarten(true); else if (!netz.aktiv) offlineStarten(true); };
 function lobbyZeilen() {
   const opt = id => $(id).options[$(id).selectedIndex].textContent;
-  return ['Nächste Runde', `Karte: ${opt('karte').split(' (')[0]}`, `Spiel: ${opt('modus').split(' (')[0]}`, `Bots: ${$('bots').value} · ${opt('stufe')}`, `Zeit: ${opt('zeit')} · Monster: ${opt('hunter')}`, '🔴 Roten Knopf drücken!'];
+  return ['Nächste Runde', `Karte: ${opt('karte').split(' (')[0]}`, `Spiel: ${opt('modus').split(' (')[0]}`, `Bots: ${$('bots').value} · ${opt('stufe')}`, `Zeit: ${opt('zeit')} · Start-Monster: ${opt('hunter')}`, '🔴 Roten Knopf drücken!'];
 }
 function lobbyTafel() {
   if (!karte.lobby) return;
