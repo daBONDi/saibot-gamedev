@@ -467,7 +467,7 @@ export function weitereKarten(w) {
     g.strokeStyle = farbe; g.lineWidth = 10; g.strokeRect(8, 8, b - 16, h - 16);
     g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle';
     const n = zeilen.length;
-    zeilen.forEach((z, i) => { g.font = `bold ${i === 0 ? Math.round(h / (n + 1.2)) : Math.round(h / (n + 2.2))}px sans-serif`; g.fillStyle = i === 0 ? farbe : '#fff'; g.fillText(z, b / 2, h * (i + 0.5) / n + (n > 1 ? (i === 0 ? 6 : -4) : 0)); });
+    zeilen.forEach((z, i) => { let gr = i === 0 ? Math.round(h / (n + 1.2)) : Math.round(h / (n + 2.2)); g.font = `bold ${gr}px sans-serif`; while (gr > 12 && g.measureText(z).width > b - 50) { gr -= 4; g.font = `bold ${gr}px sans-serif`; } g.fillStyle = i === 0 ? farbe : '#fff'; g.fillText(z, b / 2, h * (i + 0.5) / n + (n > 1 ? (i === 0 ? 6 : -4) : 0)); });
     const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
     return { t, c, g };
   };
@@ -494,7 +494,7 @@ export function weitereKarten(w) {
       kiste(-3.4, 4.5, -3.4, 3.4, 4.8, 3.4, MAT.holzBrett, 'holz');
       saeule(0, 0, 0.5, 4.8, 9, MAT.rinde, 'holz');
       kiste(-2, 9, -2, 2, 9.3, 2, MAT.holzBrett, 'holz');
-      for (let k = 0; k < 6; k++) { const wk = k / 6 * Math.PI * 2; deko(new THREE.SphereGeometry(2.6, 12, 9), M({ color: k % 2 ? 0x4f9a3a : 0x3f8a2e, roughness: 0.9 }), Math.cos(wk) * 2.8, 11.5, Math.sin(wk) * 2.8); }
+      for (let k = 0; k < 6; k++) { const wk = k / 6 * Math.PI * 2; deko(new THREE.SphereGeometry(2.6, 12, 9), M({ color: k % 2 ? 0x4f9a3a : 0x3f8a2e, roughness: 0.9 }), Math.cos(wk) * 2.8, 12.9, Math.sin(wk) * 2.8); }
       // 🌀 Karten-Tore an der Nordwand: reinlaufen = Karte aussuchen
       LOBBY_KARTEN.forEach(([id, name, farbe, hex], i) => {
         const x = -9 + i * 6, z = -14.6;
@@ -521,10 +521,10 @@ export function weitereKarten(w) {
         K.push({ art, wert, pos: new THREE.Vector3(14.25, 0.85, z), r: 1.0, mesh: k });
       });
       // 🔴 Der große rote LOS-Knopf auf dem Podest
-      kiste(-1.6, 0, 9.4, 1.6, 0.3, 12.6, MAT.holzBrett, 'holz');
-      saeule(0, 11, 0.9, 0.3, 0.55, M({ color: 0x444444, roughness: 0.6 }), 'stein');
-      const los = saeule(0, 11, 0.7, 0.55, 0.8, M({ color: 0xe02020, emissive: 0xff2020, emissiveIntensity: 0.45, roughness: 0.3 }), 'stein');
-      K.push({ art: 'los', pos: new THREE.Vector3(0, 0.8, 11), r: 1.0, mesh: los });
+      kiste(-1.6, 0, 9.4, 1.6, 0.3, 12.2, MAT.holzBrett, 'holz');
+      saeule(0, 10.5, 0.9, 0.3, 0.55, M({ color: 0x444444, roughness: 0.6 }), 'stein');
+      const los = saeule(0, 10.5, 0.7, 0.55, 0.8, M({ color: 0xe02020, emissive: 0xff2020, emissiveIntensity: 0.45, roughness: 0.3 }), 'stein');
+      K.push({ art: 'los', pos: new THREE.Vector3(0, 0.8, 10.5), r: 1.1, mesh: los });
       // 📋 Tafel: was ist ausgesucht?
       tafel = schildTex(['…'], '#ffd23f', '#1f3a1a', 1024, 512);
       const tm = deko(new THREE.PlaneGeometry(8, 4), M({ map: tafel.t, roughness: 0.9, emissive: 0xffffff, emissiveMap: tafel.t, emissiveIntensity: 0.45 }), 0, 3.6, 14.9, false);
@@ -549,7 +549,7 @@ export function weitereKarten(w) {
       g.fillStyle = '#1f3a1a'; g.fillRect(0, 0, b, h);
       g.strokeStyle = '#8a5a32'; g.lineWidth = 24; g.strokeRect(12, 12, b - 24, h - 24);
       g.textAlign = 'center'; g.textBaseline = 'middle';
-      zeilen.forEach((z, i) => { g.font = `bold ${i === 0 ? 74 : 58}px sans-serif`; g.fillStyle = i === 0 ? '#ffd23f' : i === zeilen.length - 1 ? '#ff7a6a' : '#ffffff'; g.fillText(z, b / 2, 80 + i * ((h - 140) / Math.max(1, zeilen.length - 1))); });
+      zeilen.forEach((z, i) => { let gr = i === 0 ? 74 : 58; g.font = `bold ${gr}px sans-serif`; while (gr > 12 && g.measureText(z).width > b - 80) { gr -= 4; g.font = `bold ${gr}px sans-serif`; } g.fillStyle = i === 0 ? '#ffd23f' : i === zeilen.length - 1 ? '#ff7a6a' : '#ffffff'; g.fillText(z, b / 2, 80 + i * ((h - 140) / Math.max(1, zeilen.length - 1))); });
       t.needsUpdate = true;
     },
     spawn(i, n) { const wk = i / n * Math.PI * 2 + 0.3; return [Math.cos(wk) * 6, 1, Math.sin(wk) * 6]; },
