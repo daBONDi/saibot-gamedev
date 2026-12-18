@@ -915,8 +915,25 @@ function modellUpdate(e, dt) {
   if (e.netzT > 0 && !e.netzMesh) { e.netzMesh = new THREE.Mesh(KOKON_GEO, NETZ_MAT); szene.add(e.netzMesh); }
   if (e.netzMesh) { e.netzMesh.visible = e.netzT > 0 && e !== ich; e.netzMesh.position.copy(e.pos); }
   if (e.kokon) { e.kokon.visible = e.schleim && e !== ich && !e.zerrupft; e.kokon.position.copy(e.pos); e.kokon.scale.setScalar(1 + Math.sin(performance.now() / 300 + e.pos.x) * 0.04); }
+  // 🌀 Weich drehen statt schlagartig
+  if (e.ryVis === undefined) e.ryVis = e.ry;
+  let dw = e.ry - e.ryVis; dw = Math.atan2(Math.sin(dw), Math.cos(dw));
+  e.ryVis += dw * (1 - Math.exp(-dt * 12));
+  // 🏀 Federn: in der Luft etwas gestreckt, beim Landen kurz zusammengedrückt (wie ein Gummiball)
+  const vyVis = dt > 0 && e.letztY !== undefined ? (e.pos.y - e.letztY) / dt : 0;
+  e.letztY = e.pos.y;
+  e.sq = e.sq || 0; e.sqV = e.sqV || 0;
+  if ((e.vyAlt || 0) < -3.5 && vyVis > -0.8) e.sqV -= Math.min(4.5, -(e.vyAlt) * 0.38);   // gerade gelandet → zusammendrücken
+  e.vyAlt = vyVis;
+  const sqZiel = Math.abs(vyVis) > 0.8 && !e.klettern ? clamp(Math.abs(vyVis) * 0.012, 0, 0.1) : 0;
+  e.sqV += ((sqZiel - e.sq) * 160 - e.sqV * 14) * dt;
+  e.sq = clamp(e.sq + e.sqV * dt, -0.28, 0.15);
   m.position.copy(e.pos);
-  m.rotation.y = e.ry + Math.PI;
+  m.position.y += Math.min(0, e.sq) * 0.35;   // beim Zusammendrücken etwas tiefer
+  m.rotation.y = e.ryVis + Math.PI;
+  if (m.userData.basisScale === undefined) m.userData.basisScale = m.scale.x;
+  const b = m.userData.basisScale;
+  m.scale.set(b * (1 - e.sq * 0.5), b * (1 + e.sq), b * (1 - e.sq * 0.5));
   m.updateMatrixWorld();
   const u = m.userData;
   for (let i = 0; i < 2; i++) {
@@ -1273,6 +1290,7 @@ function kletterUpdate(e, dt) {
   if ((e.kletterLust === 0 && g.t > 0.6 && Math.random() < dt * 2) || g.t > 14) kletterEnde(e, g.nx * 3, 2, g.nz * 3, 1.2);
 }
 
+const tmpHand = new THREE.Vector3();
 function botUpdate(e, dt) {
   e.schutzT -= dt; e.sprungT += dt; e.kletterT -= dt; e.faehigT -= dt; e.radarT -= dt; e.waffeT -= dt;
   if (e.klettern && festgehalten(e)) e.klettern = null;
@@ -1311,12 +1329,17 @@ function botUpdate(e, dt) {
   e.letztePos.copy(e.pos);
   if (e.pos.y < -5 || Math.abs(e.pos.x) > karte.rand + 6 || Math.abs(e.pos.z) > karte.rand + 6) { zufallsSpawn(e.pos); e.vel.set(0, 0, 0); }
   // Hände schwingen beim Hüpfen
-  const p = e.boden ? 0 : Math.min(1, e.sprungT * 2.5);
+  // weich zwischen "am Boden" und "in der Luft" überblenden (nicht hart umschalten)
+  const pZiel = e.boden ? 0 : Math.min(1, e.sprungT * 2.5);
+  e.hpose = (e.hpose ?? 0) + (pZiel - (e.hpose ?? 0)) * (1 - Math.exp(-dt * (pZiel > (e.hpose ?? 0) ? 10 : 7)));
+  const p = e.hpose, schwung = Math.sin(e.sprungT * 9) * 0.5 + 0.5;
+  const hf = 1 - Math.exp(-dt * 22);
   for (let i = 0; i < 2; i++) {
     const s = i ? 1 : -1;
-    const lokal = new THREE.Vector3(s * 0.45, -0.35 + p * 0.5 + Math.sin(e.sprungT * 9 + i * 3) * 0.08 * p, 0.55 - p * 0.75);
-    if (istMonster(e)) lokal.set(s * 0.6, -0.4 + p * 0.9, 1.3 - p * 1.6 + Math.sin(e.sprungT * 7 + i * 3) * 0.3);
-    e.haende[i].copy(e.pos).add(rotY(lokal, e.ry + Math.PI));
+    const lokal = new THREE.Vector3(s * 0.45, -0.35 + p * 0.5 + Math.sin(e.sprungT * 9 + i * 3) * 0.08 * p, 0.55 - p * 0.75 + (e.boden ? Math.sin(e.laufPhase = (e.laufPhase || 0) + dt * Math.hypot(e.vel.x, e.vel.z) * 2.2) * (i ? 0.12 : -0.12) * Math.min(1, Math.hypot(e.vel.x, e.vel.z) / 3) : 0));
+    if (istMonster(e)) lokal.set(s * 0.6, -0.4 + p * 0.9, 1.3 - p * 1.6 + Math.sin(e.sprungT * 7 + i * 3) * 0.3 * schwung);
+    tmpHand.copy(e.pos).add(rotY(lokal, e.ry + Math.PI));
+    if (e.haende[i].distanceToSquared(tmpHand) > 9) e.haende[i].copy(tmpHand); else e.haende[i].lerp(tmpHand, hf);
   }
 }
 
