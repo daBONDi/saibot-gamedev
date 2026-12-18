@@ -414,6 +414,7 @@ const SFX = {
   bohren(l = 0.3) { const a = audio(); if (!a) return; for (let k = 0; k < 8; k++) ton(170 + k * 6, 0.12, l, 'sawtooth', 150, k * 0.09); rauschen(0.8, 900, 1, l); },
   saege(l = 0.3) { for (let k = 0; k < 18; k++) ton(105 + (k % 2) * 14, 0.13, l, 'sawtooth', 95, k * 0.11); },
   reissen(l = 1) { rauschen(0.3, 2600, 0.8, 0.4 * l); rauschen(0.2, 900, 1.5, 0.3 * l); ton(700, 0.25, 0.12 * l, 'triangle', 180); },
+  packen() { ton(120, 0.25, 0.3, 'sawtooth', 70); rauschen(0.2, 500, 1, 0.3); ton(90, 0.9, 0.12, 'sawtooth', 140, 0.15); },
   plopp(i = 0) { ton(380 + i * 70, 0.09, 0.22, 'sine', 950 + i * 90); },
   vogel() { const f = rnd(1800, 3200); ton(f, 0.12, 0.04, 'sine', f * 1.4); ton(f * 1.1, 0.1, 0.035, 'sine', f * 0.8, 0.16); },
 };
@@ -748,7 +749,7 @@ function neuerAffe(id, name, farbe, art) {
     monsterTyp: 'parasit', faehigT: 3, netzT: 0, langsamT: 0, radarT: 0, netzMesh: null,
     waffe: 'hacke', waffeT: 1, schwungT: 0, turboT: 0, angriff: null,
     ziel: null, kiT: rnd(0, 0.5), sprungT: 0, steckT: 0, letztePos: new THREE.Vector3(), kletterT: 0,
-    netzPos: null, netzRy: 0, netzH: null, zerrupft: null, zerrupftT: 0,
+    netzPos: null, netzRy: 0, netzH: null, zerrupft: null, zerrupftT: 0, packT: 0,
   };
   if (art !== 'ich') {
     e.modell = baueAffe(farbe); szene.add(e.modell);
@@ -790,7 +791,7 @@ function schleimSetzen(e, an) {
   if (e === ich) { lavaRand(); if (an) for (const h of hand) h.fest = false; }
 }
 function istMonster(e) { return spiel.modus !== 'frei' && e.lava; }
-function festgehalten(e) { return e.schleim || e.netzT > 0 || e.zerrupftT > 0; }
+function festgehalten(e) { return e.schleim || e.netzT > 0 || e.zerrupftT > 0 || e.packT > 0; }
 function rotY(v, w) { const c = Math.cos(w), s = Math.sin(w); return hilfV.set(v.x * c + v.z * s, v.y, -v.x * s + v.z * c); }
 
 function modellUpdate(e, dt) {
@@ -962,7 +963,8 @@ function ichBewegen(dt) {
   for (let i = 0; i < 2; i++) {
     const h = hand[i];
     let wo;
-    if (h.fest) wo = tmpA.copy(h.anker);
+    if (ichHandZiel[i]) wo = tmpA.copy(ichHandZiel[i]);
+    else if (h.fest) wo = tmpA.copy(h.anker);
     else if (h.gedrueckt && !festgehalten(e)) wo = tmpA.copy(kamera.position).addScaledVector(handRichtung(h.seite, tmpB), reich * 0.85);
     else wo = kamera.localToWorld(tmpA.set(h.seite * 0.3, -0.33 + Math.sin(jetzt * 2 + i) * 0.01, -0.45));
     e.haende[i].copy(wo);
@@ -1452,10 +1454,23 @@ function flocke(p, stern) {
   m.position.copy(p); m.scale.setScalar(gr); szene.add(m);
   flocken.push({ m, v: new THREE.Vector3(rnd(-3, 3), rnd(1.5, 5), rnd(-3, 3)), t: stern ? rnd(0.6, 1) : rnd(1.2, 2), gr, stern });
 }
-function zerrupfen(e) {
+const PACK_ZEIT = 0.95;   // so lange hält das Monster den Affen fest und zieht
+const STRANG_GEO = new THREE.CylinderGeometry(0.055, 0.075, 1, 8);
+function vorwaerts(e) { return new THREE.Vector3(-Math.sin(e.ry), 0, -Math.cos(e.ry)); }
+// Wo hält das Monster den Affen? (vor dem Bauch, bei mir vor der Kamera)
+function packPunkt(j) {
+  const v = vorwaerts(j);
+  if (j === ich) return kamera.position.clone().addScaledVector(v, 1.15).add(new THREE.Vector3(0, -0.2, 0));
+  return j.pos.clone().addScaledVector(v, 1.05).add(new THREE.Vector3(0, 0.35, 0));
+}
+let ichHandZiel = [null, null];   // wenn gesetzt: dorthin greifen meine Ich-Hände
+function zerrupfen(e, jaeger) {
   if (!e || e.zerrupft) return;
+  if (jaeger && (jaeger === e || jaeger.packT > 0)) jaeger = null;
   const modell = baueAffe(e.farbe), u = modell.userData;
-  const basisQ = new THREE.Quaternion().setFromAxisAngle(OBEN, e.ry + Math.PI);
+  // Gepackt: der Affe schaut das Monster an. Sonst: so wie er gerade dasteht
+  const basisQ = new THREE.Quaternion().setFromAxisAngle(OBEN, jaeger ? jaeger.ry : e.ry + Math.PI);
+  const mitte = jaeger ? packPunkt(jaeger) : e.pos.clone();
   const gruppen = {};
   for (const c of [...modell.children]) { const t = c.userData.t; if (t) (gruppen[t] ||= new THREE.Group()).add(c); }
   for (const name of ['armL', 'armR']) {            // Arme (mit Hand) als eigene Teile
@@ -1469,41 +1484,97 @@ function zerrupfen(e) {
     for (const c of g.children) c.position.sub(lokal);
     for (const [x, y, z] of WATTE_AN[name]) watteBausch(g, x, y, z, name === 'rumpf' ? 0.1 : 0.08);
     g.traverse(o => { o.castShadow = true; });
-    const welt = lokal.clone().applyQuaternion(basisQ);
-    g.position.copy(e.pos).add(welt); g.quaternion.copy(basisQ);
+    g.position.copy(mitte).add(lokal.clone().applyQuaternion(basisQ)); g.quaternion.copy(basisQ);
     szene.add(g);
-    const v = new THREE.Vector3(welt.x, 0, welt.z);
-    if (v.lengthSq() < 0.01) v.set(rnd(-1, 1), 0, rnd(-1, 1));
-    v.normalize().multiplyScalar(name === 'rumpf' ? rnd(0.4, 1) : rnd(2.5, 4.5));
-    v.y = name === 'kopf' ? rnd(5, 6.5) : name === 'rumpf' ? rnd(1.5, 2.5) : rnd(3, 5.5);
-    teile.push({ g, name, lokal, v, dreh: new THREE.Vector3(rnd(-9, 9), rnd(-9, 9), rnd(-9, 9)), start: new THREE.Vector3(), startQ: new THREE.Quaternion(), da: false });
+    teile.push({ g, name, lokal, v: new THREE.Vector3(), dreh: new THREE.Vector3(rnd(-9, 9), rnd(-9, 9), rnd(-9, 9)), start: new THREE.Vector3(), startQ: new THREE.Quaternion(), da: false });
   }
-  for (let k = 0; k < 18; k++) flocke(e.pos, false);
-  for (let k = 0; k < 10; k++) flocke(e.pos, true);
-  e.zerrupft = { teile, t: 0 }; e.zerrupftT = ZERRUPF_ZEIT;
+  const z = e.zerrupft = { teile, t: 0, pack: jaeger ? PACK_ZEIT : 0, jaeger, basisQ, mitte, strang: null, gerissen: false };
+  e.zerrupftT = ZERRUPF_ZEIT + z.pack;
   if (e === ich) { for (const h of hand) h.fest = false; teile.find(p => p.name === 'kopf').g.visible = false; }
-  const d = ich ? ich.pos.distanceTo(e.pos) : 0;
+  if (jaeger) {
+    jaeger.packT = PACK_ZEIT; jaeger.vel.set(0, 0, 0);
+    z.strang = new THREE.Mesh(STRANG_GEO, WATTE_MAT); z.strang.visible = false; szene.add(z.strang);
+    SFX.packen();
+  } else reissen(e);
+}
+// RATSCH! Teile fliegen los
+function reissen(e) {
+  const z = e.zerrupft; z.gerissen = true;
+  const zug = z.jaeger ? new THREE.Vector3(1, 0.5, 0).applyQuaternion(z.basisQ).normalize() : null;   // Richtung, in die der Kopf gezogen wird
+  const rumpf = z.teile.find(p => p.name === 'rumpf').g.position;
+  for (const p of z.teile) {
+    const v = p.v.subVectors(p.g.position, rumpf); v.y = 0;
+    if (v.lengthSq() < 0.01) v.set(rnd(-1, 1), 0, rnd(-1, 1));
+    v.normalize().multiplyScalar(p.name === 'rumpf' ? rnd(0.4, 1) : rnd(2.5, 4.5));
+    v.y = p.name === 'kopf' ? rnd(5, 6.5) : p.name === 'rumpf' ? rnd(1.5, 2.5) : rnd(3, 5.5);
+    if (zug && p.name === 'kopf') v.addScaledVector(zug, 4);
+    if (zug && p.name === 'rumpf') v.addScaledVector(zug, -2.5);
+  }
+  if (z.strang) { szene.remove(z.strang); z.strang = null; }
+  const wo = z.teile.find(p => p.name === 'kopf').g.position;
+  for (let k = 0; k < 22; k++) flocke(wo, false);
+  for (let k = 0; k < 12; k++) flocke(wo, true);
+  const d = ich ? ich.pos.distanceTo(wo) : 0;
   SFX.reissen(clamp(1 - d / 40, 0.1, 1));
+  if (z.jaeger) { z.jaeger.packT = 0; if (z.jaeger === ich) ichHandZiel = [null, null]; }
 }
 function zerrupftWeg(e) {
   if (!e.zerrupft) return;
-  for (const p of e.zerrupft.teile) {
+  const z = e.zerrupft;
+  for (const p of z.teile) {
     szene.remove(p.g);
     p.g.traverse(o => { if (o.geometry && o.geometry !== WATTE_GEO) o.geometry.dispose(); });
   }
+  if (z.strang) szene.remove(z.strang);
+  if (z.jaeger && !z.gerissen) { z.jaeger.packT = 0; if (z.jaeger === ich) ichHandZiel = [null, null]; }
   e.zerrupft = null; e.zerrupftT = 0;
   if (e === ich) { for (const m of [...ichArme, ...ichHaende]) m.visible = true; ichArmeFarbe(); }
 }
-const zQ = new THREE.Quaternion(), zV = new THREE.Vector3();
+const zQ = new THREE.Quaternion(), zV = new THREE.Vector3(), zW = new THREE.Vector3();
 function zerrupfUpdate(dt) {
   for (const e of affen.values()) {
     const z = e.zerrupft; if (!z) continue;
-    z.t += dt; e.zerrupftT = ZERRUPF_ZEIT - z.t;
+    z.t += dt; e.zerrupftT = ZERRUPF_ZEIT + z.pack - z.t;
+    const j = z.jaeger && affen.has(z.jaeger.id) ? z.jaeger : null;
+    if (z.t < z.pack && j) {
+      // 1) GEPACKT: Monster hält den Affen am Bauch, die andere Hand zieht am Kopf
+      const f = z.t / z.pack, zieh = f * f;
+      z.mitte.copy(packPunkt(j));
+      const zappel = Math.sin(z.t * 34) * 0.12;
+      const rechts = zW.set(1, 0, 0).applyQuaternion(z.basisQ);
+      for (const p of z.teile) {
+        p.g.position.copy(p.lokal).applyQuaternion(z.basisQ).add(z.mitte);
+        p.g.quaternion.copy(z.basisQ);
+        if (p.name === 'kopf') { p.g.position.addScaledVector(rechts, zieh * 0.55); p.g.position.y += zieh * 0.35 + Math.sin(z.t * 50) * 0.02 * f; p.g.rotateZ(-zieh * 0.6); }
+        else if (p.name.startsWith('arm') || p.name.startsWith('fuss')) p.g.rotateX(zappel * (p.name.endsWith('L') ? 3 : -3));
+        else if (p.name === 'schwanz') p.g.rotateY(zappel * 4);
+      }
+      const kopf = z.teile.find(p => p.name === 'kopf').g.position, rumpf = z.teile.find(p => p.name === 'rumpf').g.position;
+      // Watte-Strang zwischen Hals und Kopf
+      const hals = zV.copy(rumpf).add(zW.set(0, 0.38, 0));
+      const unten = new THREE.Vector3(0, -0.22, 0).applyQuaternion(z.teile.find(p => p.name === 'kopf').g.quaternion).add(kopf);
+      const lang = hals.distanceTo(unten);
+      z.strang.visible = lang > 0.08;
+      z.strang.position.lerpVectors(hals, unten, 0.5);
+      z.strang.scale.set(1 - f * 0.5, lang, 1 - f * 0.5);
+      z.strang.quaternion.setFromUnitVectors(OBEN, unten.clone().sub(hals).normalize());
+      // Monster-Hände: links am Bauch, rechts am Kopf
+      if (j === ich) ichHandZiel = [rumpf.clone().add(new THREE.Vector3(0, -0.1, 0)), kopf.clone()];
+      else { j.haende[0].copy(rumpf); j.haende[1].copy(kopf); }
+      if (Math.random() < dt * 12) flocke(unten, false);
+      if (e === ich) {
+        kamera.position.copy(kopf); kamera.lookAt(j.pos.x, j.pos.y + 0.7, j.pos.z); kamera.updateMatrixWorld();
+        for (const m of [...ichArme, ...ichHaende]) m.visible = false;
+      }
+      continue;
+    }
+    if (!z.gerissen) reissen(e);
+    const t = z.t - z.pack;
     zQ.setFromAxisAngle(OBEN, e.ry + Math.PI);
     z.teile.forEach((p, i) => {
       const g = p.g;
-      if (z.t < ZERRUPF_FLIEG) {
-        // 1) Teile fliegen herum und hüpfen auf dem Boden
+      if (t < ZERRUPF_FLIEG) {
+        // 2) Teile fliegen herum und hüpfen auf dem Boden
         p.v.y -= SCHWERKRAFT * dt;
         g.position.y += p.v.y * dt;
         if (g.position.y < 0.12 || inWand(g.position)) { g.position.y -= p.v.y * dt; p.v.y = p.v.y < 0 ? -p.v.y * 0.4 : 0; p.v.x *= 0.75; p.v.z *= 0.75; p.dreh.multiplyScalar(0.6); }
@@ -1512,8 +1583,8 @@ function zerrupfUpdate(dt) {
         g.rotateX(p.dreh.x * dt); g.rotateY(p.dreh.y * dt); g.rotateZ(p.dreh.z * dt);
         p.start.copy(g.position); p.startQ.copy(g.quaternion);
       } else {
-        // 2) … und fliegen zurück: Plopp, Plopp, Plopp!
-        const f = clamp((z.t - ZERRUPF_FLIEG - i * 0.06) / 0.5, 0, 1), w = f * f * (3 - 2 * f);
+        // 3) … und zurück: Plopp, Plopp, Plopp!
+        const f = clamp((t - ZERRUPF_FLIEG - i * 0.06) / 0.5, 0, 1), w = f * f * (3 - 2 * f);
         zV.copy(p.lokal).applyQuaternion(zQ).add(e.pos);
         g.position.lerpVectors(p.start, zV, w); g.position.y += Math.sin(Math.PI * w) * 0.9;
         g.quaternion.slerpQuaternions(p.startQ, zQ, w);
@@ -1528,7 +1599,7 @@ function zerrupfUpdate(dt) {
       kamera.updateMatrixWorld();
       for (const m of [...ichArme, ...ichHaende]) m.visible = false;
     }
-    if (z.t >= ZERRUPF_ZEIT) {
+    if (t >= ZERRUPF_ZEIT) {
       zerrupftWeg(e);
       for (let k = 0; k < 8; k++) flocke(e.pos, true);
     }
@@ -1564,13 +1635,13 @@ function ereignisZeigen(ev) {
     statistik(s => s.runden++);
   }
   else if (ev.k === 'lava') {
-    zerrupfen(affen.get(ev.wer));
+    zerrupfen(affen.get(ev.wer), affen.get(ev.von));
     if (ev.wer === ichId) { meldung(`👹 Du bist jetzt ein Monster!<br><small>F = ${MONSTER[monsterOk(ich.monsterTyp)].kraft}</small>`, '#ff7a3d', 2); SFX.lava(); statistik(s => s.erwischt++); }
     else if (ev.von === ichId) { meldung(`Erwischt: ${name(ev.wer)}! 👹`, '#ffb070', 1.4); SFX.gefangen(); statistik(s => s.gefangen++); }
     else SFX.gefangen();
   }
   else if (ev.k === 'schleim') {
-    zerrupfen(affen.get(ev.wer));
+    zerrupfen(affen.get(ev.wer), affen.get(ev.von));
     if (ev.wer === ichId) { meldung('🟢 EINGESCHLEIMT!<br><small>Warte, bis dich ein Freund befreit</small>', '#6cff4a', 2.5); SFX.schleim(); statistik(s => s.erwischt++); }
     else if (ev.von === ichId) { meldung(`🦠 ${name(ev.wer)} eingeschleimt!`, '#9dff6a', 1.4); SFX.schleim(); statistik(s => s.gefangen++); }
     else SFX.schleim();
@@ -1598,7 +1669,7 @@ function ereignisZeigen(ev) {
   }
   else if (ev.k === 'sonar') { spiel.sonarZeigen = 2.5; SFX.sonar(); }
   else if (ev.k === 'dran') {
-    zerrupfen(affen.get(ev.wer));
+    zerrupfen(affen.get(ev.wer), affen.get(ev.von));
     if (ev.wer === ichId) { meldung(`👹 DU BIST DRAN!<br><small>F = ${MONSTER[monsterOk(ich.monsterTyp)].kraft}</small>`, '#ff7a3d', 1.8); SFX.lava(); }
     else if (ev.von === ichId) { meldung(`Abgeschlagen: ${name(ev.wer)}! 😎`, '#b7f5c5', 1.4); SFX.gefangen(); statistik(s => s.gefangen++); }
     else SFX.gefangen();
@@ -2099,8 +2170,8 @@ function schleife(jetzt) {
     if (spiel.modus !== 'frei') gruselUpdate(dt);
     const randZustand = `${ich.lava}${ich.schleim}${ich.netzT > 0}${ich.langsamT > 0}`;
     if (randZustand !== letzterRand) { letzterRand = randZustand; lavaRand(); }
-    for (const e of affen.values()) modellUpdate(e, dt);
     zerrupfUpdate(dt);
+    for (const e of affen.values()) modellUpdate(e, dt);
     // Online senden (15× pro Sekunde)
     if (netz.aktiv) {
       netz.sendeT -= dt;
