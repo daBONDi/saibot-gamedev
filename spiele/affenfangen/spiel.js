@@ -4,10 +4,10 @@
 //  dadurch schiebt man den Körper – loslassen = fliegen!
 // =====================================================================
 import * as THREE from 'three';
-import { weitereKarten } from './karten.js?v=2';
+import { weitereKarten } from './karten.js?v=3';
 import { kosmetikAnbauen, koOk, zufallsKo, laden, bananenDazu, ladenZeigen } from './kosmetik.js?v=2';
 
-const VERSION = 8;
+const VERSION = 9;
 const VORSILBE = 'affenfangen-raum-';
 const PEERJS_URL = 'https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js';
 const MAX_SPIELER = 10;
@@ -407,7 +407,7 @@ let ac = null, hauptLaut = null;
 // 🎵 Musik (von der Musik-KI): Menü-Lied, ein Lied pro Karte, nachts bei der Parasit-Jagd das Monster-Lied
 const MUSIK = { an: localStorage.getItem('affenfangen-musik') !== 'aus', lied: null, el: null, alt: [], darf: false };
 function musikWunsch() {
-  if (!spiel.laeuft) return 'menu';
+  if (!spiel.laeuft || karte.lobby) return 'menu';
   return spiel.modus === 'parasit' ? 'monsterjagd' : karte.id;
 }
 function musikUpdate(dt) {
@@ -2026,6 +2026,7 @@ function ereignisZeigen(ev) {
     if (j === ich) { ichPack = { opfer: o.id, h: j.packHand }; ichZupf = null; haltGier = gier; meldung('✊ GEPACKT!<br><small>Ziel mit dem Fadenkreuz (für einen Arm zur Seite drehen), andere Hand halten – und RUCK mit der Maus!</small>', '#ffb070', 3); }
     else if (o === ich) meldung('😱 GEPACKT!<br><small>Drück ganz schnell Q und E zum Zappeln!</small>', '#ff7a3d', 3);
   }
+  else if (ev.k === 'tafel' && Array.isArray(ev.z)) { if (karte.lobby) karte.tafelMalen(ev.z.slice(0, 6).map(x => String(x).slice(0, 40))); }
   else if (ev.k === 'abgerissen') {
     const o = affen.get(ev.wer), j = affen.get(ev.von);
     if (!o || !ZUPF_TEILE.includes(ev.teil) || ev.teil === 'kopf') return;
@@ -2074,6 +2075,7 @@ function meldung(html, farbe, dauer) {
   const m = $('meldung'); m.innerHTML = html; m.style.color = farbe; m.style.opacity = 1; meldungT = dauer;
 }
 function hudUpdate(dt) {
+  const zl = (netz.aktiv && !netz.host) || !!karte.lobby; if ($('zurLobby').hidden !== zl) $('zurLobby').hidden = zl;
   // ✊ Beim Festhalten zeigt das Fadenkreuz, was du gerade reißen würdest
   let zielTeil = '';
   if (ichPack && !ichZupf) zielTeil = TEIL_NAME[teilImGriff(kamera.getWorldDirection(tmpB))] || '';
@@ -2081,7 +2083,7 @@ function hudUpdate(dt) {
   else if (ichZupf) zielTeil = '↔️ ' + (TEIL_NAME[ichZupf.teil] || '') + ' – RUCK!';
   const zt = $('zielTeil'); if (zt.textContent !== zielTeil) zt.textContent = zielTeil;
   meldungT -= dt; if (meldungT <= 0) $('meldung').style.opacity = 0;
-  $('hudModus').textContent = MODUS_NAME[spiel.modus];
+  $('hudModus').textContent = karte.lobby ? '🏠 Lobby – such aus und drück den roten Knopf!' : MODUS_NAME[spiel.modus];
   let zeit = '';
   if (spiel.modus !== 'frei') {
     if (spiel.phase === 'warten') zeit = 'Gleich geht\'s los …';
@@ -2212,7 +2214,7 @@ vorschauZeigen();
 function ladenAuf() {
   ladenOffen = true; $('titel').hidden = true; $('laden').hidden = false;
   ladenZeigen($('ladenKarte'), zu => {
-    if (zu) { ladenOffen = false; $('laden').hidden = true; $('titel').hidden = false; ladenKnopf(); }
+    if (zu) { ladenOffen = false; $('laden').hidden = true; if (spiel.laeuft) $('pause').hidden = false; else $('titel').hidden = false; ladenKnopf(); }
     vorschauZeigen();
   });
   vorschauZeigen();
@@ -2247,21 +2249,70 @@ function anzeigenImSpiel(an) {
 }
 window.affenHandy = { imSpiel: false };
 
-function offlineStarten() {
+function offlineStarten(lobby = false) {
   alleEntfernen();
-  spiel.modus = $('modus').value; botStufe = +$('stufe').value;
-  karteLaden($('karte').value);
+  spiel.modus = lobby ? 'frei' : $('modus').value; botStufe = +$('stufe').value;
+  karteLaden(lobby ? 'lobby' : $('karte').value);
   stimmungSetzen(spiel.modus === 'parasit');
   ich = neuerAffe('ich', meinName(), meineFarbe, 'ich');
   ich.monsterTyp = meinMonster; ich.waffe = meineWaffe; ich.ko = koOk(laden.ko);
   ichArmeFarbe();
-  botsAnlegen(+$('bots').value);
+  botsAnlegen(lobby ? Math.min(3, +$('bots').value) : +$('bots').value);
   spiel.laeuft = true;
   anzeigenImSpiel(true);
   $('raumcode').hidden = true;
   rundeVorbereiten();
-  if (spiel.modus === 'frei') meldung('🌴 Freies Klettern – probier alles aus!', '#b7f5c5', 3);
-  sperren(); audio();
+  if (lobby) { lobbyTafel(); meldung('🏠 Willkommen in der Lobby!<br><small>Lauf durch ein Tor = Karte · Hau auf die Knöpfe = Spiel · Roter Knopf = LOS!</small>', '#ffd23f', 4); }
+  else if (spiel.modus === 'frei') meldung('🌴 Freies Klettern – probier alles aus!', '#b7f5c5', 3);
+  if (!ladenOffen) sperren();
+  audio();
+}
+// ---------------------------------------------------------------------
+//  🏠 3D-Lobby: Tore und Knöpfe mit dem Körper/den Händen berühren
+// ---------------------------------------------------------------------
+const lobbyBetreten = () => { if (netz.aktiv && netz.host) hostStarten(true); else if (!netz.aktiv) offlineStarten(true); };
+function lobbyZeilen() {
+  const opt = id => $(id).options[$(id).selectedIndex].textContent;
+  return ['Nächste Runde', `Karte: ${opt('karte').split(' (')[0]}`, `Spiel: ${opt('modus').split(' (')[0]}`, `Bots: ${$('bots').value} · ${opt('stufe')}`, '🔴 Roten Knopf drücken!'];
+}
+function lobbyTafel() {
+  if (!karte.lobby) return;
+  const z = lobbyZeilen();
+  karte.tafelMalen(z);
+  if (netz.aktiv && netz.host) ereignis({ k: 'tafel', z });
+}
+function selectWeiter(id, schritt, rundum) {
+  const el = $(id), n = el.options.length;
+  let i = el.selectedIndex + schritt;
+  i = rundum ? (i + n) % n : clamp(i, 0, n - 1);
+  el.selectedIndex = i;
+}
+function lobbyKnopf(k) {
+  const gast = netz.aktiv && !netz.host;
+  if (k.art === 'laden') { if (document.pointerLockElement) document.exitPointerLock(); ladenAuf(); SFX.piep(); return; }
+  if (gast) { meldung('🙋 Nur der Gastgeber kann das aussuchen.', '#ccc', 1.5); return; }
+  if (k.art === 'karte') { $('karte').value = k.wert; try { localStorage.setItem('affenfangen-karte', k.wert); } catch (e) { /* egal */ } probe('portal_weich', 0.8, 0.5) || SFX.sonar(); }
+  else if (k.art === 'modus') { $('modus').value = k.wert; SFX.piep(); }
+  else if (k.art === 'bots') { selectWeiter('bots', k.wert, false); SFX.piep(); }
+  else if (k.art === 'stufe') { selectWeiter('stufe', 1, true); SFX.piep(); }
+  else if (k.art === 'los') { SFX.los(); if (netz.aktiv) hostStarten(false); else offlineStarten(false); return; }
+  lobbyTafel();
+  const z = lobbyZeilen();
+  meldung(k.art === 'karte' ? `🌀 ${z[1]}` : k.art === 'modus' ? `🎮 ${z[2]}` : `🤖 ${z[3]}`, '#ffd23f', 1.3);
+}
+function lobbyUpdate(dt) {
+  if (!karte.lobby || !ich || !karte.knoepfe) return;
+  for (const k of karte.knoepfe) {
+    k.cool = (k.cool || 0) - dt;
+    let dran = false;
+    if (k.koerper) dran = Math.hypot(ich.pos.x - k.pos.x, ich.pos.z - k.pos.z) < k.r && ich.pos.y < 3;
+    else for (const h of ich.haende) if (h.distanceTo(k.pos) < k.r) dran = true;
+    if (dran && !k.war && k.cool <= 0) { k.cool = 0.6; lobbyKnopf(k); if (k.mesh && !k.koerper) k.drueckT = 0.25; }
+    k.war = dran;
+    if (k.mesh && !k.koerper) { k.drueckT = (k.drueckT || 0) - dt; if (k.y0 === undefined) k.y0 = k.mesh.position.y; k.mesh.position.y = k.y0 - (k.drueckT > 0 ? 0.1 : 0); }
+  }
+  // Durch ein Tor gelaufen? Ein Stück zurückschubsen, damit man nicht drin stecken bleibt
+  for (const k of karte.knoepfe) if (k.koerper && k.war && k.cool > 0.5) { ich.vel.z = Math.max(ich.vel.z, 5); ich.vel.y = Math.max(ich.vel.y, 3); }
 }
 function zumMenue() {
   netzBeenden();
@@ -2278,10 +2329,13 @@ function zumMenue() {
 function statusText() {
   statistik(s => { $('status').textContent = s.runden ? `📊 ${s.runden} Runden · ${s.ueberlebt}× überlebt · ${s.gefangen} Affen erwischt` : ''; });
 }
-$('los').onclick = offlineStarten;
+$('los').onclick = () => offlineStarten(true);   // erst in die Lobby
+$('zurLobby').onclick = () => { $('pause').hidden = true; lobbyBetreten(); };
 $('weiter').onclick = () => { sperren(); $('pause').hidden = true; };
 $('menue').onclick = zumMenue;
 addEventListener('keydown', e => { if (e.code === 'Escape' && spiel.laeuft && !gesperrt) $('pause').hidden = false; });
+// 🏠 Zur Lobby gibt es nur offline oder für den Gastgeber
+
 statusText();
 
 // ---------------------------------------------------------------------
@@ -2422,16 +2476,20 @@ function gastWeg(pid) {
   if (netz.gestartet) { senden_alle({ t: 'liste', liste: spielerListe() }); meldung(`👋 ${escapen(g.name)} ist gegangen`, '#ccc', 2); }
   else hostLobbyAktualisieren();
 }
-function hostStarten() {
-  spiel.modus = $('modus').value; botStufe = +$('stufe').value;
-  karteLaden($('karte').value);
+function hostStarten(lobby = false) {
+  spiel.modus = lobby ? 'frei' : $('modus').value; botStufe = +$('stufe').value;
+  karteLaden(lobby ? 'lobby' : $('karte').value);
   stimmungSetzen(spiel.modus === 'parasit');
-  for (const g of netz.gaeste.values()) { const ne = neuerAffe(g.id, g.name, g.farbe, 'fremd'); ne.monsterTyp = g.mt; kosmetikSetzen(ne, g.ko); }
-  botsAnlegen(+$('bots').value);
+  packAllesWeg();
+  for (const id of [...affen.keys()]) if (!ich || id !== ich.id) affeEntfernen(id);   // neue Runde: alle neu
+  if (ich) { zufallsSpawn(ich.pos); ich.vel.set(0, 0, 0); lavaSetzen(ich, false); schleimSetzen(ich, false); }
+  for (const g of netz.gaeste.values()) { const ne = neuerAffe(g.id, g.name, g.farbe, 'fremd'); zufallsSpawn(ne.pos); ne.monsterTyp = g.mt; kosmetikSetzen(ne, g.ko); }
+  botsAnlegen(lobby ? Math.min(3, +$('bots').value) : +$('bots').value);
   netz.gestartet = true;
   senden_alle({ t: 'start', m: spiel.modus, k: karte.id, liste: spielerListe() });
   spielAnzeigeOnline();
   rundeVorbereiten();
+  if (lobby) { lobbyTafel(); meldung('🏠 Lobby! Such aus und drück den roten Knopf.', '#ffd23f', 3); }
 }
 function spielAnzeigeOnline() {
   spiel.laeuft = true; ichArmeFarbe();
@@ -2534,7 +2592,7 @@ function fremdeGlaetten(dt) {
 }
 $('erstellen').onclick = () => raumErstellen();
 $('beitreten').onclick = () => raumBeitreten();
-$('lobStart').onclick = () => hostStarten();
+$('lobStart').onclick = () => hostStarten(true);
 $('lobRaus').onclick = () => { zumMenue(); $('titel').hidden = false; };
 addEventListener('beforeunload', () => netzBeenden());
 
@@ -2627,8 +2685,9 @@ function schleife(jetzt) {
   }
   if (karte.update) karte.update(dt, jetzt / 1000, nachtAn);
   musikUpdate(Math.min(dt, 0.1));
+  if (spiel.laeuft) lobbyUpdate(Math.min(dt, 0.1));
   renderer.render(szene, kamera);
-  if (vorschau && vorschau.visible && !spiel.laeuft) {
+  if (vorschau && vorschau.visible && (!spiel.laeuft || ladenOffen)) {
     // Vorschau obendrauf zeichnen
     renderer.autoClear = false; renderer.clearDepth();
     renderer.render(vorschauSzene, vorschauKamera);

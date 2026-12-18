@@ -456,6 +456,112 @@ export function weitereKarten(w) {
   };
 
   // =====================================================================
+  //  🏠 LOBBY: Baumhaus-Lichtung. Hier wartet man, sucht Karte + Spiel aus
+  //  und drückt den großen roten Knopf. (spiel.js prüft die knoepfe)
+  // =====================================================================
+  // Schild mit Text (Canvas-Textur)
+  const schildTex = (zeilen, farbe = '#ffd23f', grund = '#2b1a0e', b = 512, h = 256) => {
+    const c = document.createElement('canvas'); c.width = b; c.height = h;
+    const g = c.getContext('2d');
+    g.fillStyle = grund; g.fillRect(0, 0, b, h);
+    g.strokeStyle = farbe; g.lineWidth = 10; g.strokeRect(8, 8, b - 16, h - 16);
+    g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    const n = zeilen.length;
+    zeilen.forEach((z, i) => { g.font = `bold ${i === 0 ? Math.round(h / (n + 1.2)) : Math.round(h / (n + 2.2))}px sans-serif`; g.fillStyle = i === 0 ? farbe : '#fff'; g.fillText(z, b / 2, h * (i + 0.5) / n + (n > 1 ? (i === 0 ? 6 : -4) : 0)); });
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+    return { t, c, g };
+  };
+  const schild = (zeilen, x, y, z, ry, breite, farbe, hoehe = breite / 2) => {
+    const { t } = schildTex(zeilen, farbe);
+    const m = deko(new THREE.PlaneGeometry(breite, hoehe), M({ map: t, roughness: 0.8, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: 0.35 }), x, y, z, false);
+    m.rotation.y = ry; return m;
+  };
+  const LOBBY_KARTEN = [['urwald', '🌴 Urwald', '#5fd35f', 0x3fa83f], ['backrooms', '🟨 Backrooms', '#ffe14a', 0xd8c040], ['baustelle', '🏗️ Baustelle', '#ff9a3a', 0xe07a20], ['eisberg', '❄️ Eisberg', '#8fe0ff', 0x5ac8f0]];
+  const LOBBY_MODI = [['lava', '👹 Monster-Seuche', '#ff6a4a'], ['parasit', '🦠 Parasit-Jagd', '#9dff6a'], ['fangen', '🖐️ Fangen', '#7ab8ff'], ['frei', '🌴 Freies Klettern', '#ffd23f']];
+  let tafel = null;
+  const lobby = {
+    id: 'lobby', name: '🏠 Lobby', rand: 14.5, lobby: true,
+    stimmung: { himmel: 0x9fdcff, nebel: 0xbfe6cf, near: 30, far: 90, hemi: 0xdff4ff, boden: 0x3a5a26, hemiI: 1.1, sonne: 2.0, sonneFarbe: 0xfff1d0 },
+    knoepfe: [],
+    bauen() {
+      const K = this.knoepfe; K.length = 0;
+      boden(M({ map: TEX.erde, color: 0x9ac070, roughness: 1 }), 'gras', 200, 60);
+      // Palisade rundherum (zum Hochklettern)
+      kiste(-16, 0, -16, -15, 6, 16, MAT.holzwand, 'holz'); kiste(15, 0, -16, 16, 6, 16, MAT.holzwand, 'holz');
+      kiste(-15, 0, -16, 15, 6, -15, MAT.holzwand, 'holz'); kiste(-15, 0, 15, 15, 6, 16, MAT.holzwand, 'holz');
+      // 🌳 Riesen-Baumstumpf in der Mitte mit Aussichts-Plattform
+      saeule(0, 0, 2.2, 0, 4.5, MAT.rinde, 'holz');
+      kiste(-3.4, 4.5, -3.4, 3.4, 4.8, 3.4, MAT.holzBrett, 'holz');
+      saeule(0, 0, 0.5, 4.8, 9, MAT.rinde, 'holz');
+      kiste(-2, 9, -2, 2, 9.3, 2, MAT.holzBrett, 'holz');
+      for (let k = 0; k < 6; k++) { const wk = k / 6 * Math.PI * 2; deko(new THREE.SphereGeometry(2.6, 12, 9), M({ color: k % 2 ? 0x4f9a3a : 0x3f8a2e, roughness: 0.9 }), Math.cos(wk) * 2.8, 11.5, Math.sin(wk) * 2.8); }
+      // 🌀 Karten-Tore an der Nordwand: reinlaufen = Karte aussuchen
+      LOBBY_KARTEN.forEach(([id, name, farbe, hex], i) => {
+        const x = -9 + i * 6, z = -14.6;
+        kiste(x - 1.7, 0, z - 0.3, x - 1.3, 3.4, z + 0.3, MAT.holzBrett, 'holz'); kiste(x + 1.3, 0, z - 0.3, x + 1.7, 3.4, z + 0.3, MAT.holzBrett, 'holz');
+        kiste(x - 1.7, 3.4, z - 0.3, x + 1.7, 3.8, z + 0.3, MAT.holzBrett, 'holz');
+        const glas = deko(new THREE.PlaneGeometry(2.6, 3.4), M({ color: hex, emissive: hex, emissiveIntensity: 0.9, transparent: true, opacity: 0.75, side: THREE.DoubleSide }), x, 1.7, z + 0.05, false);
+        glas.userData.portal = true;
+        schild([name], x, 4.5, z + 0.35, 0, 3.2, farbe, 1.0);
+        K.push({ art: 'karte', wert: id, pos: new THREE.Vector3(x, 0.9, z + 0.6), r: 1.4, koerper: true, mesh: glas });
+      });
+      // 🎮 Spiel-Knöpfe an der Westwand (mit der Hand draufhauen)
+      kiste(-15, 0, -8, -13.6, 1.0, 8, MAT.holzBrett, 'holz');
+      LOBBY_MODI.forEach(([id, name, farbe], i) => {
+        const z = -6 + i * 4;
+        const k = kiste(-14.65, 1.0, z - 0.45, -13.85, 1.25, z + 0.45, M({ color: new THREE.Color(farbe), emissive: new THREE.Color(farbe), emissiveIntensity: 0.25, roughness: 0.4 }), 'stein');
+        schild([name], -14.9, 2.6, z, Math.PI / 2, 3.2, farbe, 1.0);
+        K.push({ art: 'modus', wert: id, pos: new THREE.Vector3(-14.25, 1.25, z), r: 0.75, mesh: k });
+      });
+      // 🤖 Bot-Knöpfe an der Ostwand
+      kiste(13.6, 0, -6, 15, 1.0, 6, MAT.holzBrett, 'holz');
+      [['bots', -1, '➖ Bots', '#ff8a8a', -4], ['bots', 1, '➕ Bots', '#8aff9a', 0], ['stufe', 1, '🧠 Bots schlauer', '#d8a8ff', 4]].forEach(([art, wert, name, farbe, z]) => {
+        const k = kiste(13.85, 1.0, z - 0.45, 14.65, 1.25, z + 0.45, M({ color: new THREE.Color(farbe), emissive: new THREE.Color(farbe), emissiveIntensity: 0.25, roughness: 0.4 }), 'stein');
+        schild([name], 14.9, 2.6, z, -Math.PI / 2, 3.2, farbe, 1.0);
+        K.push({ art, wert, pos: new THREE.Vector3(14.25, 1.25, z), r: 0.75, mesh: k });
+      });
+      // 🔴 Der große rote LOS-Knopf auf dem Podest
+      kiste(-1.6, 0, 9.4, 1.6, 0.9, 12.6, MAT.holzBrett, 'holz');
+      saeule(0, 11, 0.9, 0.9, 1.2, M({ color: 0x444444, roughness: 0.6 }), 'stein');
+      const los = saeule(0, 11, 0.7, 1.2, 1.45, M({ color: 0xe02020, emissive: 0xff2020, emissiveIntensity: 0.45, roughness: 0.3 }), 'stein');
+      K.push({ art: 'los', pos: new THREE.Vector3(0, 1.45, 11), r: 0.95, mesh: los });
+      // 📋 Tafel: was ist ausgesucht?
+      tafel = schildTex(['…'], '#ffd23f', '#1f3a1a', 1024, 512);
+      const tm = deko(new THREE.PlaneGeometry(8, 4), M({ map: tafel.t, roughness: 0.9, emissive: 0xffffff, emissiveMap: tafel.t, emissiveIntensity: 0.45 }), 0, 3.6, 14.9, false);
+      tm.rotation.y = Math.PI;
+      kiste(-4.3, 1.4, 14.95, 4.3, 5.8, 15, MAT.holzBrett, 'holz');
+      // 🛍️ Laden-Stand in der Ecke
+      kiste(9, 0, 10, 13, 1.1, 11, MAT.holzBrett, 'holz');
+      for (const [x, z] of [[9.1, 10.1], [12.9, 10.1], [9.1, 13.9], [12.9, 13.9]]) saeule(x, z, 0.12, 0, 3.2, MAT.rinde, 'holz');
+      kiste(8.6, 3.2, 9.6, 13.4, 3.45, 14.4, M({ color: 0xe0503a, roughness: 0.8 }), 'holz');
+      const ladenK = kiste(10.6, 1.1, 10.1, 11.4, 1.35, 10.9, M({ color: 0x5ac8f0, emissive: 0x5ac8f0, emissiveIntensity: 0.3 }), 'stein');
+      schild(['🛍️ Affen-Laden', 'Knopf drücken!'], 11, 2.4, 9.85, Math.PI, 3.6, '#5ac8f0', 1.4);
+      K.push({ art: 'laden', pos: new THREE.Vector3(11, 1.35, 10.5), r: 0.75, mesh: ladenK });
+      // Ein paar Kisten und Pilze zum Rumklettern
+      kiste(-11, 0, 9, -8.5, 1.5, 11.5, MAT.holzBrett, 'holz'); kiste(-10.5, 1.5, 9.5, -9, 2.6, 11, MAT.holzBrett, 'holz');
+      kiste(-12, 0, -12, -10, 2.2, -10, MAT.fels, 'stein'); kiste(10, 0, -12, 12, 1.4, -10, MAT.fels, 'stein');
+      kiste(-1, 0, 4.5, 1, 0.6, 6.5, M({ color: 0x3a7bd5, roughness: 0.5 }), 'pilz', { huepf: true });
+    },
+    // Tafel neu malen (spiel.js ruft das auf)
+    tafelMalen(zeilen) {
+      if (!tafel) return;
+      const { g, c, t } = tafel, b = c.width, h = c.height;
+      g.fillStyle = '#1f3a1a'; g.fillRect(0, 0, b, h);
+      g.strokeStyle = '#8a5a32'; g.lineWidth = 24; g.strokeRect(12, 12, b - 24, h - 24);
+      g.textAlign = 'center'; g.textBaseline = 'middle';
+      zeilen.forEach((z, i) => { g.font = `bold ${i === 0 ? 74 : 58}px sans-serif`; g.fillStyle = i === 0 ? '#ffd23f' : i === zeilen.length - 1 ? '#ff7a6a' : '#ffffff'; g.fillText(z, b / 2, 80 + i * ((h - 140) / Math.max(1, zeilen.length - 1))); });
+      t.needsUpdate = true;
+    },
+    spawn(i, n) { const wk = i / n * Math.PI * 2 + 0.3; return [Math.cos(wk) * 6, 1, Math.sin(wk) * 6]; },
+    wander() { return new THREE.Vector3((Math.random() - 0.5) * 24, 0, (Math.random() - 0.5) * 24); },
+    menuKamera: kreisen(13, 7, 3),
+    update(dt, zeit) {
+      for (const k of this.knoepfe) if (k.mesh && k.mesh.userData.portal) k.mesh.material.emissiveIntensity = 0.7 + Math.sin(zeit * 3 + k.pos.x) * 0.25;
+    },
+    klang(s) { const f = 1800 + Math.random() * 1400; s.ton(f, 0.12, 0.04, 'sine', f * 1.4); s.ton(f * 1.1, 0.1, 0.035, 'sine', f * 0.8, 0.16); },   // 🐦 Vögel
+  };
+
+  // =====================================================================
   //  🌴 Extras für den Urwald: Felshöhle mit Kristallen, Dschungel-Hütten
   // =====================================================================
   const urwaldExtra = () => {
@@ -472,5 +578,5 @@ export function weitereKarten(w) {
     regal(25.3, -14.7, 27.5, -14.3, 2.2); tisch(28.5, -12, 1.2, 0.8);
   };
 
-  return { karten: { backrooms, baustelle, eisberg }, urwaldExtra };
+  return { karten: { backrooms, baustelle, eisberg, lobby }, urwaldExtra };
 }
