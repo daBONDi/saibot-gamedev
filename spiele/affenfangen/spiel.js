@@ -1069,7 +1069,7 @@ function ichBewegen(dt) {
     ichArme[i].visible = ichHaende[i].visible = !armWeg && !e.zerrupft;
     let wo;
     if (ichHandZiel[i]) wo = tmpA.copy(ichHandZiel[i]);
-    else if (ichPack && i === ichPack.h) wo = tmpA.set(e.pos.x - Math.sin(gier) * 1.25, e.pos.y + AUGE - 0.75, e.pos.z - Math.cos(gier) * 1.25);   // vor mir, egal wohin ich nach oben/unten schaue
+    else if (ichPack && i === ichPack.h) wo = haltePunkt(e, tmpA);   // vor mir, egal wohin ich nach oben/unten schaue
     else if (ichPack && ichZupf && i === ichZupf.h) {
       wo = teilAnker(ich, ichZupf.teil, tmpA);
       wo.addScaledVector(tmpB.set(1, 0, 0).applyQuaternion(kamera.quaternion), ichZupf.zug.x).addScaledVector(tmpB.set(0, 1, 0).applyQuaternion(kamera.quaternion), ichZupf.zug.y);
@@ -1548,12 +1548,15 @@ function teilAnker(j, teil, ziel) {
   const q = zQ.setFromAxisAngle(OBEN, j.ry);
   return ziel.set(...TEIL_MITTE[teil]).applyQuaternion(q).add(j.haende[j.packHand]).add(zW.set(0, 0.05, 0));
 }
+// Hier hält der Hunter den Affen: vor sich, egal wohin er nach oben/unten schaut
+const haltePunkt = (e, ziel) => ziel.set(e.pos.x - Math.sin(gier) * 1.25, e.pos.y + AUGE - 0.75, e.pos.z - Math.cos(gier) * 1.25);
 function teilImGriff(dir) {
+  const halt = haltePunkt(ich, new THREE.Vector3());
   let best = null, bd = 0.45;
   const opfer = ichPack && affen.get(ichPack.opfer);
   for (const t of ZUPF_TEILE) {
     if (opfer && opfer.fehlt.has(t)) continue;
-    const p = teilAnker(ich, t, new THREE.Vector3()).sub(kamera.position);
+    const p = new THREE.Vector3(...TEIL_MITTE[t]).applyQuaternion(zQ.setFromAxisAngle(OBEN, ich.ry)).add(halt).sub(kamera.position);   // fester Haltepunkt, nicht die wackelnde Hand
     const along = p.dot(dir); if (along < 0) continue;
     const d = p.addScaledVector(dir, -along).length();
     if (d < bd) { bd = d; best = t; }
