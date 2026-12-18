@@ -564,37 +564,100 @@ function namensSchild(text, lava) {
 const SCHULTER = [new THREE.Vector3(-0.3, 0.12, 0.03), new THREE.Vector3(0.3, 0.12, 0.03)];
 const OBEN = new THREE.Vector3(0, 1, 0);
 
+// 🧶 Fell-Muster (hell, wird mit der Affenfarbe eingefärbt) + leichter Glanz am Rand
+const FELL_TEX = malTextur(128, (g, n, z) => {
+  g.fillStyle = '#e6e6e6'; g.fillRect(0, 0, n, n);
+  for (let i = 0; i < 900; i++) {
+    const x = z() * n, y = z() * n, l = 3 + z() * 6, w = (z() - 0.5) * 0.8;
+    g.strokeStyle = z() < 0.5 ? '#ffffff' : '#bdbdbd'; g.globalAlpha = 0.35 + z() * 0.4; g.lineWidth = 1 + z();
+    g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.sin(w) * l, y + Math.cos(w) * l); g.stroke();
+  }
+  g.globalAlpha = 1;
+});
+FELL_TEX.repeat.set(3, 3);
+function randLicht(mat, farbe = 0xfff0dc, staerke = 0.45) {
+  mat.onBeforeCompile = (sh) => {
+    sh.uniforms.randFarbe = { value: new THREE.Color(farbe).multiplyScalar(staerke) };
+    sh.fragmentShader = 'uniform vec3 randFarbe;\n' + sh.fragmentShader.replace('#include <opaque_fragment>',
+      'float randF = pow(1.0 - clamp(dot(normalize(vViewPosition), normal), 0.0, 1.0), 2.6);\n outgoingLight += randFarbe * randF;\n#include <opaque_fragment>');
+  };
+  mat.customProgramCacheKey = () => 'rand' + farbe + staerke;
+  return mat;
+}
+const AFFE_GEO = {
+  kugel: new THREE.SphereGeometry(1, 18, 14), kugelK: new THREE.SphereGeometry(1, 10, 8),
+  finger: new THREE.CapsuleGeometry(0.024, 0.06, 4, 8), zeh: new THREE.SphereGeometry(0.045, 8, 6),
+  buschel: new THREE.ConeGeometry(0.045, 0.16, 6), braue: new THREE.CapsuleGeometry(0.014, 0.06, 3, 6),
+};
+// ✋ Hand mit Handfläche, 4 Fingern und Daumen (zeigt nach −y, also den Arm entlang)
+function baueHand(hautM) {
+  const h = new THREE.Group();
+  const ball = new THREE.Mesh(AFFE_GEO.kugel, hautM); ball.scale.set(0.11, 0.1, 0.075); h.add(ball);
+  for (let f = 0; f < 4; f++) { const fi = new THREE.Mesh(AFFE_GEO.finger, hautM); fi.position.set((f - 1.5) * 0.042, -0.1, 0.01); fi.rotation.x = 0.25; h.add(fi); }
+  const d = new THREE.Mesh(AFFE_GEO.finger, hautM); d.position.set(0.1, -0.03, 0.04); d.rotation.z = 0.9; h.add(d);
+  h.traverse(o => { o.castShadow = true; });
+  h.userData.affenHand = true;
+  return h;
+}
 function baueAffe(farbe, ko, fehlt) {
   const g = new THREE.Group();
-  const fell = new THREE.MeshStandardMaterial({ color: farbe, roughness: 1 });
-  const hautM = new THREE.MeshStandardMaterial({ color: HAUT, roughness: 0.8 });
-  const schwarz = new THREE.MeshStandardMaterial({ color: 0x111111, roughness: 0.3 });
-  const weiss = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.3 });
+  const fell = randLicht(new THREE.MeshStandardMaterial({ color: farbe, map: FELL_TEX, roughness: 0.95 }));
+  const hautM = randLicht(new THREE.MeshStandardMaterial({ color: HAUT, roughness: 0.7 }), 0xffe8d8, 0.25);
+  const dunkelFell = new THREE.MeshStandardMaterial({ color: new THREE.Color(farbe).multiplyScalar(0.45), roughness: 0.9 });
+  const schwarz = new THREE.MeshStandardMaterial({ color: 0x111111, roughness: 0.2 });
+  const iris = new THREE.MeshStandardMaterial({ color: 0x5a3418, roughness: 0.25 });
+  const weiss = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.25 });
+  const glanz = new THREE.MeshBasicMaterial({ color: 0xffffff });
+  const backe = new THREE.MeshStandardMaterial({ color: 0xff8a9a, roughness: 0.8, transparent: true, opacity: 0.55 });
   const teil = (geo, mat, x, y, z, sx = 1, sy = 1, sz = 1) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.scale.set(sx, sy, sz); m.castShadow = true; g.add(m); return m; };
+  const K = AFFE_GEO.kugel, KK = AFFE_GEO.kugelK;
   // t = welches Körperteil (fürs Auseinanderfallen wie ein Kuscheltier)
   const t = (m, name) => { m.userData.t = name; return m; };
-  t(teil(new THREE.SphereGeometry(0.42, 18, 14), fell, 0, -0.05, 0, 0.74, 1.05, 0.72), 'rumpf');   // schlanker Bauch
-  t(teil(new THREE.SphereGeometry(0.3, 14, 10), hautM, 0, -0.08, 0.165, 0.72, 1.0, 0.6), 'rumpf');
-  t(teil(new THREE.SphereGeometry(0.31, 18, 14), fell, 0, 0.52, 0), 'kopf');
-  t(teil(new THREE.SphereGeometry(0.23, 14, 10), hautM, 0, 0.47, 0.17, 1, 0.85, 0.7), 'kopf');
-  for (const s of [-1, 1]) {
-    t(teil(new THREE.SphereGeometry(0.075, 10, 8), weiss, s * 0.1, 0.6, 0.25), 'kopf');
-    t(teil(new THREE.SphereGeometry(0.042, 8, 6), schwarz, s * 0.1, 0.6, 0.31), 'kopf');
-    t(teil(new THREE.SphereGeometry(0.11, 10, 8), hautM, s * 0.31, 0.55, 0, 0.5, 1, 1), 'kopf');
-    t(teil(new THREE.SphereGeometry(0.14, 10, 8), fell, s * 0.17, -0.42, 0.08, 1, 0.8, 1.2), s < 0 ? 'fussL' : 'fussR');   // Füße
+  // Körper: schlanker Bauch mit heller Bauchfläche + Brustfell
+  t(teil(K, fell, 0, -0.05, 0, 0.42 * 0.74, 0.42 * 1.05, 0.42 * 0.72), 'rumpf');
+  t(teil(K, hautM, 0, -0.1, 0.16, 0.21, 0.29, 0.17), 'rumpf');
+  t(teil(K, fell, 0, 0.2, 0.06, 0.2, 0.12, 0.17), 'rumpf');   // Schultern/Brust (rund statt Kegel)
+  // Kopf
+  t(teil(K, fell, 0, 0.52, 0, 0.31, 0.31, 0.31), 'kopf');
+  // 💗 Herzförmiges Gesicht: zwei Kreise um die Augen + Schnauze
+  for (const sx of [-1, 1]) t(teil(K, hautM, sx * 0.095, 0.585, 0.17, 0.13, 0.135, 0.11), 'kopf');
+  t(teil(K, hautM, 0, 0.455, 0.19, 0.19, 0.145, 0.15), 'kopf');
+  const lider = [];
+  for (const sx of [-1, 1]) {
+    // 👀 große Augen mit brauner Iris, Pupille und Glanzpunkt
+    t(teil(K, weiss, sx * 0.1, 0.6, 0.255, 0.07, 0.078, 0.05), 'kopf');
+    t(teil(KK, iris, sx * 0.098, 0.597, 0.293, 0.046, 0.05, 0.022), 'kopf');
+    t(teil(KK, schwarz, sx * 0.097, 0.597, 0.308, 0.026, 0.028, 0.012), 'kopf');
+    t(teil(KK, glanz, sx * 0.1 + 0.016, 0.615, 0.317, 0.011, 0.011, 0.006), 'kopf');
+    const lid = t(teil(K, hautM, sx * 0.1, 0.602, 0.262, 0.075, 0.082, 0.052), 'kopf'); lid.visible = false; lider.push(lid);   // zum Blinzeln
+    const br = t(teil(AFFE_GEO.braue, dunkelFell, sx * 0.1, 0.695, 0.255, 1, 1, 1), 'kopf'); br.rotation.z = Math.PI / 2 + sx * 0.2;
+    t(teil(KK, backe, sx * 0.165, 0.475, 0.235, 0.05, 0.035, 0.02), 'kopf');   // rosa Bäckchen
+    // Ohren: außen Fell, innen Haut
+    t(teil(K, fell, sx * 0.3, 0.56, 0, 0.055, 0.115, 0.11), 'kopf');
+    t(teil(KK, hautM, sx * 0.325, 0.56, 0.015, 0.03, 0.08, 0.075), 'kopf');
+    // 🦶 Füße mit 3 Zehen
+    const fuss = s => s < 0 ? 'fussL' : 'fussR';
+    t(teil(K, fell, sx * 0.17, -0.42, 0.06, 0.14, 0.11, 0.17), fuss(sx));
+    t(teil(K, hautM, sx * 0.17, -0.48, 0.1, 0.11, 0.04, 0.14), fuss(sx));
+    for (let z = 0; z < 3; z++) t(teil(AFFE_GEO.zeh, hautM, sx * 0.17 + (z - 1) * 0.055, -0.46, 0.22, 1, 0.8, 1), fuss(sx));
   }
-  t(teil(new THREE.SphereGeometry(0.03, 6, 5), schwarz, -0.04, 0.48, 0.33), 'kopf');
-  t(teil(new THREE.SphereGeometry(0.03, 6, 5), schwarz, 0.04, 0.48, 0.33), 'kopf');
-  const mund = t(teil(new THREE.TorusGeometry(0.06, 0.015, 6, 12, Math.PI), schwarz, 0, 0.4, 0.3), 'kopf'); mund.rotation.z = Math.PI;
-  // Ringelschwanz
+  // Nase + Lächeln
+  t(teil(KK, schwarz, -0.035, 0.49, 0.335, 0.022, 0.016, 0.014), 'kopf');
+  t(teil(KK, schwarz, 0.035, 0.49, 0.335, 0.022, 0.016, 0.014), 'kopf');
+  const mund = t(teil(new THREE.TorusGeometry(0.065, 0.013, 6, 14, Math.PI), schwarz, 0, 0.43, 0.322), 'kopf'); mund.rotation.z = Math.PI;
+  // 🌿 Haarbüschel oben (nur ohne Hut)
+  if (!ko || !ko.hut) for (let k = -1; k <= 1; k++) { const b = t(teil(AFFE_GEO.buschel, fell, k * 0.05, 0.85, 0.02, 1, 1 + (k === 0 ? 0.3 : 0), 1), 'kopf'); b.rotation.z = -k * 0.45; b.rotation.x = 0.15; }
+  // Ringelschwanz mit Puschel (wedelt)
   const kurve = new THREE.CatmullRomCurve3([new THREE.Vector3(0, -0.25, -0.22), new THREE.Vector3(0, -0.2, -0.6), new THREE.Vector3(0, 0.15, -0.8), new THREE.Vector3(0, 0.3, -0.6), new THREE.Vector3(0, 0.15, -0.5)]);
-  t(teil(new THREE.TubeGeometry(kurve, 20, 0.05, 6), fell, 0, 0, 0), 'schwanz');
+  const schwanz = new THREE.Group(); schwanz.userData.t = 'schwanz'; g.add(schwanz);
+  const sm = new THREE.Mesh(new THREE.TubeGeometry(kurve, 24, 0.055, 8), fell); sm.castShadow = true; schwanz.add(sm);
+  const pu = new THREE.Mesh(K, dunkelFell); pu.position.set(0, 0.15, -0.5); pu.scale.setScalar(0.08); pu.castShadow = true; schwanz.add(pu);
   // Arme + Hände
-  const armGeo = new THREE.CylinderGeometry(0.075, 0.09, 1, 8); armGeo.translate(0, 0.5, 0);
+  const armGeo = new THREE.CylinderGeometry(0.075, 0.095, 1, 10); armGeo.translate(0, 0.5, 0);
   const arme = [], haende = [];
   for (let i = 0; i < 2; i++) {
     const a = new THREE.Mesh(armGeo, fell); a.castShadow = true; a.position.copy(SCHULTER[i]); g.add(a); arme.push(a);
-    const h = new THREE.Mesh(new THREE.SphereGeometry(0.12, 10, 8), hautM); h.castShadow = true; g.add(h); haende.push(h);
+    const h = baueHand(hautM); g.add(h); haende.push(h);
   }
   kosmetikAnbauen(g, ko);   // 🎩 Hut, Brille, Schal, Rucksack …
   if (fehlt && fehlt.size) {
@@ -603,7 +666,7 @@ function baueAffe(farbe, ko, fehlt) {
     if (fehlt.has('armL')) { arme[0].visible = false; haende[0].visible = false; }
     if (fehlt.has('armR')) { arme[1].visible = false; haende[1].visible = false; }
   }
-  g.userData = { fell, grundFarbe: new THREE.Color(farbe), arme, haende, hautM };
+  g.userData = { fell, grundFarbe: new THREE.Color(farbe), arme, haende, hautM, lider, schwanz, blinzel: 1 + Math.random() * 3 };
   return g;
 }
 // 🐵 Affen-Züge für die Monster: Schnauze, Nasenlöcher, Stirnwulst, runde Ohren, Ringelschwanz
@@ -828,7 +891,9 @@ function armSetzen(arm, hand, schulter, ziel, maxL = 1.1) {
   arm.position.copy(schulter);
   arm.scale.set(1, Math.max(0.05, l), 1);
   if (l > 1e-4) arm.quaternion.setFromUnitVectors(OBEN, d.normalize());
+  if (hand.userData.affenHand) hand.quaternion.copy(arm.quaternion).multiply(HAND_DREH);   // Finger zeigen vom Arm weg
 }
+const HAND_DREH = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), Math.PI);
 function lavaAussehen(modell, lava) {
   const u = modell.userData;
   u.fell.color.copy(lava ? LAVA_FARBE : u.grundFarbe);
@@ -947,6 +1012,13 @@ function modellUpdate(e, dt) {
     const lokal = m.worldToLocal(e.haende[i].clone());
     armSetzen(u.arme[i], u.haende[i], u.monster ? u.schulter[i] : SCHULTER[i], lokal, u.maxArm || 1.1);
   }
+  if (u.lider) {   // 😉 blinzeln + 🐒 Schwanz wedeln
+    u.blinzel -= dt;
+    for (const l of u.lider) l.visible = u.blinzel < 0;
+    if (u.blinzel < -0.13) u.blinzel = 1.8 + Math.random() * 3.5;
+    const sp = Math.min(1, Math.hypot(e.vel.x, e.vel.z) / 6);
+    u.schwanz.rotation.y = Math.sin(performance.now() / 1000 * (3 + sp * 6) + e.pos.x) * (0.18 + sp * 0.15);
+  }
   if (u.monster) {
     u.wackel(performance.now() / 1000 + e.pos.x);
     if (!u.waffe || u.waffe.userData.typ !== waffeOk(e.waffe)) { if (u.waffe) u.haende[1].remove(u.waffe); u.waffe = baueWaffe(waffeOk(e.waffe)); u.haende[1].add(u.waffe); }
@@ -965,7 +1037,7 @@ const strahl = new THREE.Raycaster();
 strahl.camera = kamera;   // nötig, falls der Strahl ein Namensschild (Sprite) trifft
 
 // Hände in der Ich-Sicht
-const ichFell = new THREE.MeshStandardMaterial({ color: '#8a5a32', roughness: 1 });
+const ichFell = new THREE.MeshStandardMaterial({ color: '#8a5a32', map: FELL_TEX, roughness: 1 });
 const ichHaut = new THREE.MeshStandardMaterial({ color: HAUT, roughness: 0.8 });
 const ichArmGeo = new THREE.CylinderGeometry(0.06, 0.08, 1, 10); ichArmGeo.translate(0, 0.5, 0);
 const ichArme = [0, 1].map(() => { const m = new THREE.Mesh(ichArmGeo, ichFell); m.frustumCulled = false; szene.add(m); return m; });
@@ -1798,7 +1870,7 @@ function zerrupfen(e, jaeger, manuell = false) {
     if (e.fehlt.has(name)) continue;
     const g = gruppen[name] = new THREE.Group(), [x, y, z] = TEIL_MITTE[name];
     const a = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.09, 0.5, 8), u.fell); a.position.set(x, y - 0.25, z); g.add(a);
-    const h = new THREE.Mesh(new THREE.SphereGeometry(0.12, 10, 8), u.hautM); h.position.set(x, y - 0.55, z); g.add(h);
+    const h = baueHand(u.hautM); h.position.set(x, y - 0.55, z); g.add(h);
   }
   const teile = [];
   for (const [name, g] of Object.entries(gruppen)) {
