@@ -413,6 +413,8 @@ const SFX = {
   stoss() { rauschen(0.15, 2600, 2, 0.3); ton(500, 0.1, 0.12, 'sawtooth', 900); },
   bohren(l = 0.3) { const a = audio(); if (!a) return; for (let k = 0; k < 8; k++) ton(170 + k * 6, 0.12, l, 'sawtooth', 150, k * 0.09); rauschen(0.8, 900, 1, l); },
   saege(l = 0.3) { for (let k = 0; k < 18; k++) ton(105 + (k % 2) * 14, 0.13, l, 'sawtooth', 95, k * 0.11); },
+  reissen(l = 1) { rauschen(0.3, 2600, 0.8, 0.4 * l); rauschen(0.2, 900, 1.5, 0.3 * l); ton(700, 0.25, 0.12 * l, 'triangle', 180); },
+  plopp(i = 0) { ton(380 + i * 70, 0.09, 0.22, 'sine', 950 + i * 90); },
   vogel() { const f = rnd(1800, 3200); ton(f, 0.12, 0.04, 'sine', f * 1.4); ton(f * 1.1, 0.1, 0.035, 'sine', f * 0.8, 0.16); },
 };
 
@@ -470,6 +472,23 @@ function baueAffe(farbe) {
   g.userData = { fell, grundFarbe: new THREE.Color(farbe), arme, haende, hautM };
   return g;
 }
+// 🐵 Affen-Züge für die Monster: Schnauze, Nasenlöcher, Stirnwulst, runde Ohren, Ringelschwanz
+// add(geo, mat, x, y, z, sx, sy, sz) hängt ein Teil an den Kopf
+function affenGesicht(add, o) {
+  const r = o.r;
+  if (o.schnauze) { const [x, y, z, gr] = o.schnauze; add(new THREE.SphereGeometry(gr, 14, 10), o.haut, x, y, z, 1.3, 0.85, 0.85); }
+  if (o.nase) for (const sx of [-1, 1]) add(new THREE.SphereGeometry(r * 0.065, 8, 6), o.dunkel, o.nase[0] + sx * r * 0.13, o.nase[1], o.nase[2], 1.2, 0.7, 0.6);
+  if (o.braue) add(new THREE.SphereGeometry(r * 0.5, 12, 8), o.fell, 0, o.braue[0], o.braue[1], 1.75, 0.42, 0.7);
+  for (const sx of [-1, 1]) {
+    add(new THREE.SphereGeometry(r * 0.32, 10, 8), o.fell, sx * r * (o.ohrX || 1), o.ohrY ?? r * 0.1, o.ohrZ ?? 0, 0.42, 1, 1);
+    add(new THREE.SphereGeometry(r * 0.2, 10, 8), o.innen || o.haut, sx * (r * (o.ohrX || 1) + r * 0.06), o.ohrY ?? r * 0.1, (o.ohrZ ?? 0) + r * 0.02, 0.3, 0.85, 0.85);
+  }
+}
+function ringelSchwanz(add, mat, x, y, z, dick = 0.05, gr = 1) {
+  const p = (a, b, c) => new THREE.Vector3(x + a * gr, y + b * gr, z + c * gr);
+  const kurve = new THREE.CatmullRomCurve3([p(0, 0, 0), p(0, 0.05, -0.3), p(0, 0.4, -0.45), p(0, 0.55, -0.25), p(0, 0.4, -0.15)]);
+  return add(new THREE.TubeGeometry(kurve, 24, dick, 6), mat, 0, 0, 0, 1, 1, 1);
+}
 // 🦠 Der Parasit-Affe: keine Beine, lange Krallenarme, Ranken auf dem Rücken
 function baueParasit() {
   const g = new THREE.Group();
@@ -493,8 +512,8 @@ function baueParasit() {
   for (const sx of [-1, 1]) {
     kt(new THREE.SphereGeometry(0.075, 10, 8), dunkel, sx * 0.11, 0.17, 0.21);
     kt(new THREE.SphereGeometry(0.04, 8, 6), auge, sx * 0.11, 0.17, 0.27);
-    const ohr = kt(new THREE.ConeGeometry(0.09, 0.28, 6), haut, sx * 0.27, 0.28, -0.02); ohr.rotation.z = -sx * 0.6;
   }
+  affenGesicht(kt, { r: 0.3, haut, fell: haut, dunkel, innen: fleck, nase: [0, 0.07, 0.27], braue: [0.27, 0.17], ohrX: 0.95, ohrY: 0.12 });
   // Wackel-Ranken auf dem Rücken
   const ranken = [];
   for (let k = 0; k < 3; k++) {
@@ -545,7 +564,17 @@ function baueRobo() {
   const kopf = new THREE.Group(); kopf.position.set(0, 0.55, 0.05); g.add(kopf);
   teil(new THREE.BoxGeometry(0.44, 0.34, 0.38), metall, 0, 0, 0, 1, 1, 1, kopf);
   const auge = teil(new THREE.CylinderGeometry(0.09, 0.09, 0.06, 16), LEUCHT(0xff2a2a), 0.04, 0.04, 0.2, 1, 1, 1, kopf); auge.rotation.x = Math.PI / 2;
-  for (let k = 0; k < 4; k++) teil(new THREE.BoxGeometry(0.03, 0.08, 0.02), dunkel, -0.09 + k * 0.06, -0.1, 0.2, 1, 1, 1, kopf);
+  const kt = (geo, mat, x, y, z, sx, sy, sz) => teil(geo, mat, x, y, z, sx, sy, sz, kopf);
+  // Affen-Schnauze aus Blech, Gitter-Mund, Stirnblech, runde Ohr-Scheiben
+  kt(new THREE.SphereGeometry(0.13, 12, 8), STD(0x6d7178, { metalness: 0.7, roughness: 0.4 }), 0, -0.09, 0.17, 1.35, 0.75, 0.8);
+  for (let k = 0; k < 4; k++) teil(new THREE.BoxGeometry(0.03, 0.06, 0.02), dunkel, -0.09 + k * 0.06, -0.12, 0.265, 1, 1, 1, kopf);
+  for (const sx of [-1, 1]) teil(new THREE.SphereGeometry(0.018, 6, 4), dunkel, sx * 0.04, -0.04, 0.27, 1, 1, 1, kopf);
+  kt(new THREE.BoxGeometry(0.42, 0.06, 0.08), rost, 0, 0.15, 0.17, 1, 1, 1);
+  for (const sx of [-1, 1]) {
+    const o = kt(new THREE.CylinderGeometry(0.1, 0.1, 0.05, 16), metall, sx * 0.245, 0.03, 0, 1, 1, 1); o.rotation.z = Math.PI / 2;
+    const i = kt(new THREE.CylinderGeometry(0.06, 0.06, 0.06, 12), rost, sx * 0.25, 0.03, 0, 1, 1, 1); i.rotation.z = Math.PI / 2;
+  }
+  ringelSchwanz((geo, mat, x, y, z) => teil(geo, mat, x, y, z), dunkel, 0, -0.15, -0.27, 0.035, 1);
   teil(new THREE.CylinderGeometry(0.015, 0.015, 0.3), dunkel, 0.12, 0.3, 0, 1, 1, 1, kopf);
   const birne = teil(new THREE.SphereGeometry(0.05, 8, 6), LEUCHT(0xffaa00), 0.12, 0.47, 0, 1, 1, 1, kopf);
   const { arme, haende } = armeBauen(metall, 0.075, h => {
@@ -566,8 +595,12 @@ function baueModer() {
   for (let k = 0; k < 10; k++) teil(new THREE.SphereGeometry(0.08 + Math.random() * 0.08, 8, 6), k % 2 ? moos : braun, (Math.random() - 0.5) * 0.7, Math.random() * 0.6 - 0.3, (Math.random() - 0.5) * 0.6);
   const kopf = new THREE.Group(); kopf.position.set(0, 0.38, 0.28); g.add(kopf);
   teil(new THREE.SphereGeometry(0.28, 14, 10), fell, 0, 0, 0, 1, 0.9, 1, kopf);
-  for (const s of [-1, 1]) { teil(new THREE.SphereGeometry(0.06, 8, 6), LEUCHT(0xffd21a), s * 0.1, 0.04, 0.23, 1, 0.6, 1, kopf); teil(new THREE.ConeGeometry(0.025, 0.07, 4), STD(0xe8e0b0), s * 0.05, -0.12, 0.25, 1, 1, 1, kopf).rotation.x = Math.PI; }
-  teil(new THREE.SphereGeometry(0.11, 10, 8), schwarz, 0, -0.1, 0.2, 1.2, 0.4, 0.6, kopf);
+  const haut = STD(0x8a8a5a, { roughness: 1 });
+  for (const s of [-1, 1]) { teil(new THREE.SphereGeometry(0.06, 8, 6), LEUCHT(0xffd21a), s * 0.1, 0.05, 0.23, 1, 0.6, 1, kopf); teil(new THREE.ConeGeometry(0.025, 0.07, 4), STD(0xe8e0b0), s * 0.05, -0.15, 0.31, 1, 1, 1, kopf).rotation.x = Math.PI; }
+  affenGesicht((geo, mat, x, y, z, sx, sy, sz) => teil(geo, mat, x, y, z, sx, sy, sz, kopf),
+    { r: 0.28, haut, fell, dunkel: schwarz, innen: braun, schnauze: [0, -0.09, 0.17, 0.15], nase: [0, -0.04, 0.3], braue: [0.13, 0.19], ohrX: 0.97 });
+  teil(new THREE.SphereGeometry(0.1, 10, 8), schwarz, 0, -0.13, 0.265, 1.2, 0.35, 0.5, kopf);
+  ringelSchwanz((geo, mat, x, y, z) => teil(geo, mat, x, y, z), fell, 0, -0.2, -0.42, 0.06, 1.1);
   const pilze = [[0.1, 0.26, 0, kopf], [-0.15, 0.22, -0.05, kopf], [0.2, 0.35, -0.3, g], [-0.25, 0.3, -0.25, g], [0, 0.42, -0.15, g]];
   for (const [x, y, z, el] of pilze) { teil(new THREE.CylinderGeometry(0.025, 0.03, 0.12), STD(0xf3ead2), x, y, z, 1, 1, 1, el); teil(new THREE.SphereGeometry(0.08, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), pilz, x, y + 0.05, z, 1, 0.7, 1, el); }
   const fliegen = new THREE.Group(); fliegen.position.y = 0.6; g.add(fliegen);
@@ -588,7 +621,12 @@ function baueBleichling() {
   const kopf = new THREE.Group(); kopf.position.set(0, 0.95, 0.02); g.add(kopf);
   teil(new THREE.SphereGeometry(0.2, 16, 12), weiss, 0, 0, 0, 0.9, 1.25, 0.95, kopf);
   for (let k = 0; k < 7; k++) { const r = teil(new THREE.BoxGeometry(0.015, 0.1 + Math.random() * 0.15, 0.015), riss, (Math.random() - 0.5) * 0.3, Math.random() * 0.8 - 0.2, 0.19 - Math.random() * 0.05); r.rotation.z = Math.random() - 0.5; }
-  teil(new THREE.BoxGeometry(0.015, 0.14, 0.015), riss, 0.05, 0.05, 0.18, 1, 1, 1, kopf).rotation.z = 0.5;
+  teil(new THREE.BoxGeometry(0.015, 0.14, 0.015), riss, 0.05, 0.08, 0.18, 1, 1, 1, kopf).rotation.z = 0.5;
+  // Affenkopf-Form, aber OHNE Gesicht: nur glatte Schnauze, Stirnwulst und Ohren
+  affenGesicht((geo, mat, x, y, z, sx, sy, sz) => teil(geo, mat, x, y, z, sx, sy, sz, kopf),
+    { r: 0.2, haut: weiss, fell: weiss, innen: STD(0xcfc8b8, { roughness: 0.5 }), schnauze: [0, -0.09, 0.12, 0.1], braue: [0.07, 0.14], ohrX: 0.88, ohrY: 0.03 });
+  teil(new THREE.BoxGeometry(0.012, 0.08, 0.012), riss, -0.04, -0.07, 0.21, 1, 1, 1, kopf).rotation.z = -0.4;
+  ringelSchwanz((geo, mat, x, y, z) => teil(geo, mat, x, y, z), weiss, 0, -0.25, -0.18, 0.03, 0.9);
   const { arme, haende } = armeBauen(weiss, 0.05, h => {
     for (let k = 0; k < 3; k++) { const f = teil(new THREE.ConeGeometry(0.018, 0.26, 5), weiss, (k - 1) * 0.04, 0, 0.12, 1, 1, 1, h); f.rotation.x = Math.PI / 2; }
   });
@@ -607,7 +645,9 @@ function baueSpinne() {
   const kopf = new THREE.Group(); kopf.position.set(0, 0.35, 0.38); g.add(kopf);
   teil(new THREE.SphereGeometry(0.24, 14, 10), fell, 0, 0, 0, 1, 0.9, 1, kopf);
   for (const [x, y, r] of [[-0.08, 0.08, 0.045], [0.08, 0.08, 0.045], [-0.15, 0.13, 0.03], [0.15, 0.13, 0.03], [-0.04, 0.17, 0.025], [0.04, 0.17, 0.025]]) teil(new THREE.SphereGeometry(r, 8, 6), zeichen, x, y, 0.2, 1, 1, 1, kopf);
-  for (const s of [-1, 1]) { const z = teil(new THREE.ConeGeometry(0.03, 0.14, 5), dunkel, s * 0.06, -0.14, 0.17, 1, 1, 1, kopf); z.rotation.x = Math.PI - 0.3; }
+  for (const s of [-1, 1]) { const z = teil(new THREE.ConeGeometry(0.03, 0.14, 5), dunkel, s * 0.06, -0.17, 0.25, 1, 1, 1, kopf); z.rotation.x = Math.PI - 0.3; }
+  affenGesicht((geo, mat, x, y, z, sx, sy, sz) => teil(geo, mat, x, y, z, sx, sy, sz, kopf),
+    { r: 0.24, haut: STD(0x8a6a9a, { roughness: 0.9 }), fell, dunkel, innen: STD(0x8a6a9a), schnauze: [0, -0.07, 0.15, 0.12], nase: [0, -0.03, 0.255], ohrX: 0.97, ohrY: 0.05 });
   const beine = [];
   for (let k = 0; k < 6; k++) {
     const s = k % 2 ? 1 : -1, reihe = Math.floor(k / 2);
@@ -707,7 +747,7 @@ function neuerAffe(id, name, farbe, art) {
     monsterTyp: 'parasit', faehigT: 3, netzT: 0, langsamT: 0, radarT: 0, netzMesh: null,
     waffe: 'hacke', waffeT: 1, schwungT: 0, turboT: 0, angriff: null,
     ziel: null, kiT: rnd(0, 0.5), sprungT: 0, steckT: 0, letztePos: new THREE.Vector3(), kletterT: 0,
-    netzPos: null, netzRy: 0, netzH: null,
+    netzPos: null, netzRy: 0, netzH: null, zerrupft: null, zerrupftT: 0,
   };
   if (art !== 'ich') {
     e.modell = baueAffe(farbe); szene.add(e.modell);
@@ -723,6 +763,7 @@ function affeEntfernen(id) {
   if (e.kokon) szene.remove(e.kokon);
   if (e.netzMesh) szene.remove(e.netzMesh);
   if (e.marker) szene.remove(e.marker);
+  zerrupftWeg(e);
   affen.delete(id);
 }
 function alleEntfernen() { for (const id of [...affen.keys()]) affeEntfernen(id); ich = null; }
@@ -748,7 +789,7 @@ function schleimSetzen(e, an) {
   if (e === ich) { lavaRand(); if (an) for (const h of hand) h.fest = false; }
 }
 function istMonster(e) { return spiel.modus !== 'frei' && e.lava; }
-function festgehalten(e) { return e.schleim || e.netzT > 0; }
+function festgehalten(e) { return e.schleim || e.netzT > 0 || e.zerrupftT > 0; }
 function rotY(v, w) { const c = Math.cos(w), s = Math.sin(w); return hilfV.set(v.x * c + v.z * s, v.y, -v.x * s + v.z * c); }
 
 function modellUpdate(e, dt) {
@@ -757,15 +798,15 @@ function modellUpdate(e, dt) {
   const monster = istMonster(e);
   if (monster && e.monster && e.monster.userData.typ !== monsterOk(e.monsterTyp)) { szene.remove(e.monster); e.monster = null; }
   if (monster && !e.monster) { e.monster = baueMonster(e.monsterTyp); szene.add(e.monster); }
-  if (e.monster) e.monster.visible = monster;
-  e.modell.visible = !monster;
+  if (e.monster) e.monster.visible = monster && !e.zerrupft;
+  e.modell.visible = !monster && !e.zerrupft;
   const m = monster ? e.monster : e.modell;
   if (e.schild.parent !== m) { if (e.schild.parent) e.schild.parent.remove(e.schild); m.add(e.schild); e.schild.position.y = monster ? 1.2 : 1.15; }
   // Eingeschleimt: grüner Kokon
   if (e.schleim && !e.kokon) { e.kokon = new THREE.Mesh(KOKON_GEO, KOKON_MAT); szene.add(e.kokon); }
   if (e.netzT > 0 && !e.netzMesh) { e.netzMesh = new THREE.Mesh(KOKON_GEO, NETZ_MAT); szene.add(e.netzMesh); }
   if (e.netzMesh) { e.netzMesh.visible = e.netzT > 0 && e !== ich; e.netzMesh.position.copy(e.pos); }
-  if (e.kokon) { e.kokon.visible = e.schleim && e !== ich; e.kokon.position.copy(e.pos); e.kokon.scale.setScalar(1 + Math.sin(performance.now() / 300 + e.pos.x) * 0.04); }
+  if (e.kokon) { e.kokon.visible = e.schleim && e !== ich && !e.zerrupft; e.kokon.position.copy(e.pos); e.kokon.scale.setScalar(1 + Math.sin(performance.now() / 300 + e.pos.x) * 0.04); }
   m.position.copy(e.pos);
   m.rotation.y = e.ry + Math.PI;
   m.updateMatrixWorld();
@@ -1385,6 +1426,121 @@ function regelnUpdate(dt) {
   }
 }
 
+// ---------------------------------------------------------------------
+//  🧸 Erwischt! Der Affe fällt auseinander wie ein Kuscheltier
+//     (Watte und Sternchen statt Blut) und setzt sich mit Plopp wieder zusammen
+// ---------------------------------------------------------------------
+const ZERRUPF_ZEIT = 2.4, ZERRUPF_FLIEG = 1.4;
+const WATTE_MAT = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1 });
+const STERN_MAT = new THREE.MeshBasicMaterial({ color: 0xffe14a });
+const WATTE_GEO = new THREE.SphereGeometry(1, 8, 6), STERN_GEO = new THREE.OctahedronGeometry(1);
+const flocken = [];
+const TEIL_MITTE = { rumpf: [0, -0.05, 0], kopf: [0, 0.5, 0.05], fussL: [-0.17, -0.42, 0.08], fussR: [0.17, -0.42, 0.08], schwanz: [0, 0.02, -0.62], armL: [-0.36, 0.12, 0.05], armR: [0.36, 0.12, 0.05] };
+// Hier quillt die Watte heraus (bezogen auf die Mitte des Teils)
+const WATTE_AN = { rumpf: [[0, 0.42, 0], [-0.36, 0.17, 0.05], [0.36, 0.17, 0.05]], kopf: [[0, -0.3, 0]], fussL: [[0, 0.1, 0]], fussR: [[0, 0.1, 0]], schwanz: [[0, -0.25, 0.27]], armL: [[0, 0.02, 0]], armR: [[0, 0.02, 0]] };
+function watteBausch(eltern, x, y, z, gr) {
+  for (let k = 0; k < 4; k++) {
+    const w = new THREE.Mesh(WATTE_GEO, WATTE_MAT);
+    w.position.set(x + rnd(-0.6, 0.6) * gr, y + rnd(-0.2, 0.6) * gr, z + rnd(-0.6, 0.6) * gr);
+    w.scale.setScalar(gr * rnd(0.6, 1.1)); eltern.add(w);
+  }
+}
+function flocke(p, stern) {
+  const m = new THREE.Mesh(stern ? STERN_GEO : WATTE_GEO, stern ? STERN_MAT : WATTE_MAT);
+  const gr = stern ? rnd(0.06, 0.1) : rnd(0.04, 0.09);
+  m.position.copy(p); m.scale.setScalar(gr); szene.add(m);
+  flocken.push({ m, v: new THREE.Vector3(rnd(-3, 3), rnd(1.5, 5), rnd(-3, 3)), t: stern ? rnd(0.6, 1) : rnd(1.2, 2), gr, stern });
+}
+function zerrupfen(e) {
+  if (!e || e.zerrupft) return;
+  const modell = baueAffe(e.farbe), u = modell.userData;
+  const basisQ = new THREE.Quaternion().setFromAxisAngle(OBEN, e.ry + Math.PI);
+  const gruppen = {};
+  for (const c of [...modell.children]) { const t = c.userData.t; if (t) (gruppen[t] ||= new THREE.Group()).add(c); }
+  for (const name of ['armL', 'armR']) {            // Arme (mit Hand) als eigene Teile
+    const g = gruppen[name] = new THREE.Group(), [x, y, z] = TEIL_MITTE[name];
+    const a = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.09, 0.5, 8), u.fell); a.position.set(x, y - 0.25, z); g.add(a);
+    const h = new THREE.Mesh(new THREE.SphereGeometry(0.12, 10, 8), u.hautM); h.position.set(x, y - 0.55, z); g.add(h);
+  }
+  const teile = [];
+  for (const [name, g] of Object.entries(gruppen)) {
+    const lokal = new THREE.Vector3(...TEIL_MITTE[name]);
+    for (const c of g.children) c.position.sub(lokal);
+    for (const [x, y, z] of WATTE_AN[name]) watteBausch(g, x, y, z, name === 'rumpf' ? 0.1 : 0.08);
+    g.traverse(o => { o.castShadow = true; });
+    const welt = lokal.clone().applyQuaternion(basisQ);
+    g.position.copy(e.pos).add(welt); g.quaternion.copy(basisQ);
+    szene.add(g);
+    const v = new THREE.Vector3(welt.x, 0, welt.z);
+    if (v.lengthSq() < 0.01) v.set(rnd(-1, 1), 0, rnd(-1, 1));
+    v.normalize().multiplyScalar(name === 'rumpf' ? rnd(0.4, 1) : rnd(2.5, 4.5));
+    v.y = name === 'kopf' ? rnd(5, 6.5) : name === 'rumpf' ? rnd(1.5, 2.5) : rnd(3, 5.5);
+    teile.push({ g, name, lokal, v, dreh: new THREE.Vector3(rnd(-9, 9), rnd(-9, 9), rnd(-9, 9)), start: new THREE.Vector3(), startQ: new THREE.Quaternion(), da: false });
+  }
+  for (let k = 0; k < 18; k++) flocke(e.pos, false);
+  for (let k = 0; k < 10; k++) flocke(e.pos, true);
+  e.zerrupft = { teile, t: 0 }; e.zerrupftT = ZERRUPF_ZEIT;
+  if (e === ich) { for (const h of hand) h.fest = false; teile.find(p => p.name === 'kopf').g.visible = false; }
+  const d = ich ? ich.pos.distanceTo(e.pos) : 0;
+  SFX.reissen(clamp(1 - d / 40, 0.1, 1));
+}
+function zerrupftWeg(e) {
+  if (!e.zerrupft) return;
+  for (const p of e.zerrupft.teile) {
+    szene.remove(p.g);
+    p.g.traverse(o => { if (o.geometry && o.geometry !== WATTE_GEO) o.geometry.dispose(); });
+  }
+  e.zerrupft = null; e.zerrupftT = 0;
+  if (e === ich) { for (const m of [...ichArme, ...ichHaende]) m.visible = true; ichArmeFarbe(); }
+}
+const zQ = new THREE.Quaternion(), zV = new THREE.Vector3();
+function zerrupfUpdate(dt) {
+  for (const e of affen.values()) {
+    const z = e.zerrupft; if (!z) continue;
+    z.t += dt; e.zerrupftT = ZERRUPF_ZEIT - z.t;
+    zQ.setFromAxisAngle(OBEN, e.ry + Math.PI);
+    z.teile.forEach((p, i) => {
+      const g = p.g;
+      if (z.t < ZERRUPF_FLIEG) {
+        // 1) Teile fliegen herum und hüpfen auf dem Boden
+        p.v.y -= SCHWERKRAFT * dt;
+        g.position.y += p.v.y * dt;
+        if (g.position.y < 0.12 || inWand(g.position)) { g.position.y -= p.v.y * dt; p.v.y = p.v.y < 0 ? -p.v.y * 0.4 : 0; p.v.x *= 0.75; p.v.z *= 0.75; p.dreh.multiplyScalar(0.6); }
+        g.position.x += p.v.x * dt; g.position.z += p.v.z * dt;
+        if (inWand(g.position)) { g.position.x -= p.v.x * dt; g.position.z -= p.v.z * dt; p.v.x *= -0.4; p.v.z *= -0.4; }
+        g.rotateX(p.dreh.x * dt); g.rotateY(p.dreh.y * dt); g.rotateZ(p.dreh.z * dt);
+        p.start.copy(g.position); p.startQ.copy(g.quaternion);
+      } else {
+        // 2) … und fliegen zurück: Plopp, Plopp, Plopp!
+        const f = clamp((z.t - ZERRUPF_FLIEG - i * 0.06) / 0.5, 0, 1), w = f * f * (3 - 2 * f);
+        zV.copy(p.lokal).applyQuaternion(zQ).add(e.pos);
+        g.position.lerpVectors(p.start, zV, w); g.position.y += Math.sin(Math.PI * w) * 0.9;
+        g.quaternion.slerpQuaternions(p.startQ, zQ, w);
+        if (f >= 1 && !p.da) { p.da = true; SFX.plopp(i); for (let k = 0; k < 3; k++) flocke(g.position, true); }
+      }
+    });
+    if (e === ich) {
+      // Ich sehe alles aus meinem fliegenden Kopf
+      const kopf = z.teile.find(p => p.name === 'kopf').g, rumpf = z.teile.find(p => p.name === 'rumpf').g;
+      kamera.position.copy(kopf.position); kamera.position.y += 0.15;
+      if (kamera.position.distanceTo(rumpf.position) > 0.3) kamera.lookAt(rumpf.position);
+      kamera.updateMatrixWorld();
+      for (const m of [...ichArme, ...ichHaende]) m.visible = false;
+    }
+    if (z.t >= ZERRUPF_ZEIT) {
+      zerrupftWeg(e);
+      for (let k = 0; k < 8; k++) flocke(e.pos, true);
+    }
+  }
+  for (let i = flocken.length - 1; i >= 0; i--) {
+    const f = flocken[i];
+    f.t -= dt; f.v.y -= dt * (f.stern ? 7 : 2.5); f.v.multiplyScalar(Math.exp(-dt * (f.stern ? 0.5 : 1.8)));
+    f.m.position.addScaledVector(f.v, dt); f.m.rotation.x += dt * 5; f.m.rotation.y += dt * 4;
+    f.m.scale.setScalar(f.gr * clamp(f.t * 2, 0, 1));
+    if (f.t <= 0) { szene.remove(f.m); flocken.splice(i, 1); }
+  }
+}
+
 // Ereignisse: Text + Ton, und online an alle schicken
 function ereignis(ev) {
   ereignisZeigen(ev);
@@ -1407,11 +1563,13 @@ function ereignisZeigen(ev) {
     statistik(s => s.runden++);
   }
   else if (ev.k === 'lava') {
+    zerrupfen(affen.get(ev.wer));
     if (ev.wer === ichId) { meldung(`👹 Du bist jetzt ein Monster!<br><small>F = ${MONSTER[monsterOk(ich.monsterTyp)].kraft}</small>`, '#ff7a3d', 2); SFX.lava(); statistik(s => s.erwischt++); }
     else if (ev.von === ichId) { meldung(`Erwischt: ${name(ev.wer)}! 👹`, '#ffb070', 1.4); SFX.gefangen(); statistik(s => s.gefangen++); }
     else SFX.gefangen();
   }
   else if (ev.k === 'schleim') {
+    zerrupfen(affen.get(ev.wer));
     if (ev.wer === ichId) { meldung('🟢 EINGESCHLEIMT!<br><small>Warte, bis dich ein Freund befreit</small>', '#6cff4a', 2.5); SFX.schleim(); statistik(s => s.erwischt++); }
     else if (ev.von === ichId) { meldung(`🦠 ${name(ev.wer)} eingeschleimt!`, '#9dff6a', 1.4); SFX.schleim(); statistik(s => s.gefangen++); }
     else SFX.schleim();
@@ -1439,6 +1597,7 @@ function ereignisZeigen(ev) {
   }
   else if (ev.k === 'sonar') { spiel.sonarZeigen = 2.5; SFX.sonar(); }
   else if (ev.k === 'dran') {
+    zerrupfen(affen.get(ev.wer));
     if (ev.wer === ichId) { meldung(`👹 DU BIST DRAN!<br><small>F = ${MONSTER[monsterOk(ich.monsterTyp)].kraft}</small>`, '#ff7a3d', 1.8); SFX.lava(); }
     else if (ev.von === ichId) { meldung(`Abgeschlagen: ${name(ev.wer)}! 😎`, '#b7f5c5', 1.4); SFX.gefangen(); statistik(s => s.gefangen++); }
     else SFX.gefangen();
@@ -1940,6 +2099,7 @@ function schleife(jetzt) {
     const randZustand = `${ich.lava}${ich.schleim}${ich.netzT > 0}${ich.langsamT > 0}`;
     if (randZustand !== letzterRand) { letzterRand = randZustand; lavaRand(); }
     for (const e of affen.values()) modellUpdate(e, dt);
+    zerrupfUpdate(dt);
     // Online senden (15× pro Sekunde)
     if (netz.aktiv) {
       netz.sendeT -= dt;
