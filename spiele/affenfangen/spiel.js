@@ -1974,6 +1974,7 @@ function vorschauZeigen() {
     const u = vorschau.userData;
     for (let i = 0; i < 2; i++) armSetzen(u.arme[i], u.haende[i], SCHULTER[i], new THREE.Vector3(i ? 0.55 : -0.55, -0.35, 0.15));
     u.wackel = () => {};
+    const licht = new THREE.PointLight(0xfff2dd, 4, 8, 1); licht.position.set(0.4, 1, 1.6); vorschau.add(licht);   // Schaufenster-Licht
     vorschau.scale.setScalar(1.7);
     vorschau.position.set(innerWidth > 900 ? 2.6 : 0, innerWidth > 900 ? -0.4 : -1.6, -5);
     kamera.add(vorschau);
@@ -2405,9 +2406,12 @@ function schleife(jetzt) {
   } else {
     // Menü: Kamera kreist langsam um den großen Baum
     const t = jetzt / 9000;
-    kamera.position.set(Math.cos(t) * 22, 9, Math.sin(t) * 22);
-    kamera.lookAt(0, 6, 0);
-    if (vorschau) { vorschau.rotation.y = jetzt / 1500; vorschau.userData.wackel(jetzt / 1000); }
+    if (ladenOffen) { kamera.position.set(0, 1.8, 18); kamera.lookAt(0, 1.6, 30); }   // im Laden: freie Sicht auf deinen Affen
+    else {
+      kamera.position.set(Math.cos(t) * 22, 9, Math.sin(t) * 22);
+      kamera.lookAt(0, 6, 0);
+    }
+    if (vorschau) { vorschau.rotation.y = ladenOffen ? Math.sin(jetzt / 1400) * 1.1 : jetzt / 1500; vorschau.userData.wackel(jetzt / 1000); }
   }
   renderer.render(szene, kamera);
 }
