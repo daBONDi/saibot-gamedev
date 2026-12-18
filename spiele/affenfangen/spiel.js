@@ -978,7 +978,7 @@ function ichBewegen(dt) {
     const h = hand[i];
     let wo;
     if (ichHandZiel[i]) wo = tmpA.copy(ichHandZiel[i]);
-    else if (ichPack && i === ichPack.h) wo = kamera.localToWorld(tmpA.set(h.seite * 0.22, -0.3, -1.05));
+    else if (ichPack && i === ichPack.h) wo = kamera.localToWorld(tmpA.set(h.seite * 0.15, -0.42, -1.4));
     else if (ichPack && ichZupf && i === ichZupf.h) {
       wo = teilAnker(ich, ichZupf.teil, tmpA);
       wo.addScaledVector(tmpB.set(1, 0, 0).applyQuaternion(kamera.quaternion), ichZupf.zug.x).addScaledVector(tmpB.set(0, 1, 0).applyQuaternion(kamera.quaternion), ichZupf.zug.y);
