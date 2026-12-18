@@ -1455,7 +1455,7 @@ function flocke(p, stern) {
   flocken.push({ m, v: new THREE.Vector3(rnd(-3, 3), rnd(1.5, 5), rnd(-3, 3)), t: stern ? rnd(0.6, 1) : rnd(1.2, 2), gr, stern });
 }
 const PACK_ZEIT = 0.95;   // so lange hält das Monster den Affen fest und zieht
-const STRANG_GEO = new THREE.CylinderGeometry(0.055, 0.075, 1, 8);
+const STRANG_GEO = new THREE.CylinderGeometry(0.07, 0.09, 1, 8);
 function vorwaerts(e) { return new THREE.Vector3(-Math.sin(e.ry), 0, -Math.cos(e.ry)); }
 // Wo hält das Monster den Affen? (vor dem Bauch, bei mir vor der Kamera)
 function packPunkt(j) {
@@ -1545,7 +1545,7 @@ function zerrupfUpdate(dt) {
       for (const p of z.teile) {
         p.g.position.copy(p.lokal).applyQuaternion(z.basisQ).add(z.mitte);
         p.g.quaternion.copy(z.basisQ);
-        if (p.name === 'kopf') { p.g.position.addScaledVector(rechts, zieh * 0.55); p.g.position.y += zieh * 0.35 + Math.sin(z.t * 50) * 0.02 * f; p.g.rotateZ(-zieh * 0.6); }
+        if (p.name === 'kopf') { p.g.position.addScaledVector(rechts, zieh * 0.8); p.g.position.y += zieh * 0.45 + Math.sin(z.t * 50) * 0.02 * f; p.g.rotateZ(-zieh * 0.6); }
         else if (p.name.startsWith('arm') || p.name.startsWith('fuss')) p.g.rotateX(zappel * (p.name.endsWith('L') ? 3 : -3));
         else if (p.name === 'schwanz') p.g.rotateY(zappel * 4);
       }
