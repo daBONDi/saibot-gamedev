@@ -1069,7 +1069,7 @@ function ichBewegen(dt) {
     ichArme[i].visible = ichHaende[i].visible = !armWeg && !e.zerrupft;
     let wo;
     if (ichHandZiel[i]) wo = tmpA.copy(ichHandZiel[i]);
-    else if (ichPack && i === ichPack.h) wo = haltePunkt(e, tmpA);   // vor mir, egal wohin ich nach oben/unten schaue
+    else if (ichPack && i === ichPack.h) { haltGierUpdate(); wo = haltePunkt(e, tmpA); }   // vor mir, egal wohin ich nach oben/unten schaue
     else if (ichPack && ichZupf && i === ichZupf.h) {
       wo = teilAnker(ich, ichZupf.teil, tmpA);
       wo.addScaledVector(tmpB.set(1, 0, 0).applyQuaternion(kamera.quaternion), ichZupf.zug.x).addScaledVector(tmpB.set(0, 1, 0).applyQuaternion(kamera.quaternion), ichZupf.zug.y);
@@ -1549,7 +1549,15 @@ function teilAnker(j, teil, ziel) {
   return ziel.set(...TEIL_MITTE[teil]).applyQuaternion(q).add(j.haende[j.packHand]).add(zW.set(0, 0.05, 0));
 }
 // Hier hält der Hunter den Affen: vor sich, egal wohin er nach oben/unten schaut
-const haltePunkt = (e, ziel) => ziel.set(e.pos.x - Math.sin(gier) * 1.25, e.pos.y + AUGE - 0.75, e.pos.z - Math.cos(gier) * 1.25);
+// Der Affe dreht nur träge mit: so kannst du mit dem Fadenkreuz auch auf seine Arme zielen
+let haltGier = 0;
+function haltGierUpdate() {
+  let d = gier - haltGier; d = Math.atan2(Math.sin(d), Math.cos(d));
+  const MAX = 0.6;
+  if (d > MAX) haltGier = gier - MAX; else if (d < -MAX) haltGier = gier + MAX;
+}
+const haltePunkt = (e, ziel) => ziel.set(e.pos.x - Math.sin(haltGier) * 1.25, e.pos.y + AUGE - 0.75, e.pos.z - Math.cos(haltGier) * 1.25);
+const TEIL_NAME = { kopf: '💀 KOPF', armL: '💪 Arm', armR: '💪 Arm', fussL: '🦶 Fuß', fussR: '🦶 Fuß', schwanz: '🐒 Schwanz' };
 function teilImGriff(dir) {
   const halt = haltePunkt(ich, new THREE.Vector3());
   let best = null, bd = 0.45;
@@ -1967,7 +1975,7 @@ function ereignisZeigen(ev) {
     const o = affen.get(ev.wer), j = affen.get(ev.von); if (!o || !j) return;
     o.gepacktVon = j.id; j.packOpfer = o.id; j.packHand = ev.h ? 1 : 0; j.zupfTeil = null;
     zerrupfen(o, j, true);
-    if (j === ich) { ichPack = { opfer: o.id, h: j.packHand }; ichZupf = null; meldung('✊ GEPACKT!<br><small>Greif mit der anderen Hand Kopf, Arm, Fuß oder Schwanz – und zieh mit der Maus!</small>', '#ffb070', 3); }
+    if (j === ich) { ichPack = { opfer: o.id, h: j.packHand }; ichZupf = null; haltGier = gier; meldung('✊ GEPACKT!<br><small>Ziel mit dem Fadenkreuz (für einen Arm zur Seite drehen), andere Hand halten – und RUCK mit der Maus!</small>', '#ffb070', 3); }
     else if (o === ich) meldung('😱 GEPACKT!<br><small>Drück ganz schnell Q und E zum Zappeln!</small>', '#ff7a3d', 3);
   }
   else if (ev.k === 'abgerissen') {
@@ -2018,6 +2026,11 @@ function meldung(html, farbe, dauer) {
   const m = $('meldung'); m.innerHTML = html; m.style.color = farbe; m.style.opacity = 1; meldungT = dauer;
 }
 function hudUpdate(dt) {
+  // ✊ Beim Festhalten zeigt das Fadenkreuz, was du gerade reißen würdest
+  let zielTeil = '';
+  if (ichPack && !ichZupf) zielTeil = TEIL_NAME[teilImGriff(kamera.getWorldDirection(tmpB))] || '';
+  else if (ichZupf) zielTeil = '↔️ ' + (TEIL_NAME[ichZupf.teil] || '') + ' – RUCK!';
+  const zt = $('zielTeil'); if (zt.textContent !== zielTeil) zt.textContent = zielTeil;
   meldungT -= dt; if (meldungT <= 0) $('meldung').style.opacity = 0;
   $('hudModus').textContent = MODUS_NAME[spiel.modus];
   let zeit = '';

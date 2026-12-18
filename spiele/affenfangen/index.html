@@ -43,6 +43,7 @@
   <div id="liste" hidden></div>
   <div id="raumcode" hidden></div>
   <div id="ziel" hidden></div>
+  <div id="zielTeil" style="position:fixed;left:50%;top:50%;margin:14px 0 0 14px;color:#fff;font-weight:bold;text-shadow:0 0 4px #000,0 0 4px #000;pointer-events:none;z-index:5;font-size:18px"></div>
   <div id="lava"></div>
   <div id="meldung"></div>
 
@@ -95,7 +96,7 @@
         Abwechselnd links + rechts = richtig schnell rennen.
         Wände: festhalten und nach unten schauen = hochklettern.<br>
         <b>👹 Monster:</b> Wer fängt, ist ein Monster! Such dir oben dein Monster aus. Jedes Monster hat seine eigene Waffe, <b>R</b> = Waffe benutzen: 🦠 Parasit ⛏️ Spitzhacke, 🤖 Schrotti 🌀 Bohrer (durch Wände), 🍄 Moderbart 🪚 Motorsäge (lauter Turbo), 🗿 Bleichling 🔱 Spieß (weiter Stoß), 🕷️ Achtbein ⛏️ Spitzhacke. Monster mit Waffe fangen <b>nur mit der Waffe</b>!<br>
-        <b>🦍 Hunter:</b> hat keine Waffe – er <b>packt und reißt</b>! Hand-Taste halten, wenn ein Affe nah ist = packen. Mit dem Fadenkreuz auf Kopf, Arm, Fuß oder Schwanz zielen, andere Hand-Taste halten und die Maus <b>kräftig rucken</b> – RATSCH! Arm/Fuß/Schwanz ab = der Affe lebt weiter (ohne Arm kann er mit der Hand nicht greifen). <b>Nur Kopf ab = gefangen!</b> Gepackt? Schnell <b>Q</b> und <b>E</b> drücken zum Losstrampeln.<br>
+        <b>🦍 Hunter:</b> hat keine Waffe – er <b>packt und reißt</b>! Hand-Taste halten, wenn ein Affe nah ist = packen. Mit dem Fadenkreuz auf Kopf, Arm, Fuß oder Schwanz zielen (neben dem Fadenkreuz steht, was du triffst – für einen Arm die Maus etwas zur Seite drehen), andere Hand-Taste halten und die Maus <b>kräftig rucken</b> – RATSCH! Arm/Fuß/Schwanz ab = der Affe lebt weiter (ohne Arm kann er mit der Hand nicht greifen). <b>Nur Kopf ab = gefangen!</b> Gepackt? Schnell <b>Q</b> und <b>E</b> drücken zum Losstrampeln.<br>
         <b>🦠 Parasit-Jagd:</b> Der Parasit hört harte Landungen und schnelles Schwingen 👂. Wen er erwischt, der wird eingeschleimt 🟢 – berühr eingeschleimte Freunde, um sie zu befreien! Alle 45 s zeigt ein 📡 Sonar alle durch die Wände.<br>
         WASD = langsam krabbeln · Leertaste = kleiner Hüpfer · Esc = Pause
       </div>
@@ -134,7 +135,7 @@
   <script type="importmap">
   { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js" } }
   </script>
-  <script type="module" src="spiel.js?v=14"></script>
+  <script type="module" src="spiel.js?v=15"></script>
   <script src="../../handy.js?v=2"></script>
   <script>
     Handy.start({
