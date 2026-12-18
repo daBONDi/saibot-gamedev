@@ -694,7 +694,7 @@ export function weitereKarten(w) {
       autoGlas: M({ color: 0x24323f, roughness: 0.1, metalness: 0.4 }), reifen: M({ color: 0x1a1a1a, roughness: 0.9 }),
       laterne: M({ color: 0xfff1c8, emissive: 0xffd890, emissiveIntensity: 1.4 }),
       erde: M({ color: 0x5a3e26, roughness: 1 }),
-      ferne: [M({ color: 0x7a6478, roughness: 1, emissive: 0x2a1a2a, emissiveIntensity: 0.4 }), M({ color: 0x8a7088, roughness: 1, emissive: 0x2a1a2a, emissiveIntensity: 0.4 }), M({ color: 0x6a5a72, roughness: 1, emissive: 0x2a1a2a, emissiveIntensity: 0.4 })],
+      ferne: [0xd8a49a, 0xcc9a98, 0xe2b2a2].map(c => M({ color: c, roughness: 1, emissive: c, emissiveIntensity: 0.25 })),
     };
     return SM;
   };
@@ -741,10 +741,13 @@ export function weitereKarten(w) {
       boden(S.asphalt, 'stein', 200, 50);
       const F = (k) => [S.fass[k], S.fass[k], S.dach, S.dach, S.fass[k], S.fass[k]];   // Wände mit Fenstern, Dach grau
       // ===== 🏢 Rand: hohe Häuserwände rundherum (zum Hochklettern) + ferne Skyline =====
-      kiste(-51, 0, -51, -48, 32, 51, F(1), 'stein'); kiste(48, 0, -51, 51, 32, 51, F(0), 'stein');
-      kiste(-48, 0, -51, 48, 32, -48, F(4), 'stein'); kiste(-48, 0, 48, 48, 32, 51, F(3), 'stein');
+      for (let t = -51; t < 51; t += 12.75) {   // einzelne Häuser mit verschiedenen Höhen
+        const t1 = t + 12.75, hh = () => 18 + Math.floor(z() * 6) * 3, fk = () => F(Math.floor(z() * 6));
+        kiste(-51, 0, t, -48, hh(), t1, fk(), 'stein'); kiste(48, 0, t, 51, hh(), t1, fk(), 'stein');
+        kiste(Math.max(t, -48), 0, -51, Math.min(t1, 48), hh(), -48, fk(), 'stein'); kiste(Math.max(t, -48), 0, 48, Math.min(t1, 48), hh(), 51, fk(), 'stein');
+      }
       for (let k = 0; k < 46; k++) {
-        const wk = k / 46 * Math.PI * 2, r = 62 + z() * 22, h = 18 + z() * 45, b = 6 + z() * 8;
+        const wk = k / 46 * Math.PI * 2, r = 72 + z() * 26, h = 18 + z() * 45, b = 6 + z() * 8;
         deko(new THREE.BoxGeometry(b, h, b), S.ferne[k % 3], Math.cos(wk) * r, h / 2, Math.sin(wk) * r, false);
       }
       // ===== 🧱 Häuserblöcke =====
