@@ -69,6 +69,7 @@
         <select id="stufe"><option value="0.75">🐌 langsam</option><option value="1" selected>🐒 normal</option><option value="1.3">⚡ flink</option></select>
       </div>
       <button class="gross" id="los">▶ Spielen</button>
+      <button class="gross blau" id="ladenAuf">🛍️ Affen-Laden</button>
       <div class="zeile" style="margin-top:.8rem">
         <button class="blau" id="erstellen">🌐 Raum erstellen</button>
         <input id="codeEin" maxlength="4" placeholder="CODE" style="width:5rem;text-transform:uppercase">
@@ -91,6 +92,11 @@
         WASD = langsam krabbeln · Leertaste = kleiner Hüpfer · Esc = Pause
       </div>
     </div>
+  </div>
+
+  <!-- 🛍️ Affen-Laden -->
+  <div class="ueber" id="laden" hidden style="background:rgba(8,30,16,.25);justify-content:flex-start;padding-left:2vw">
+    <div class="karte" id="ladenKarte" style="max-width:30rem"></div>
   </div>
 
   <!-- Online-Lobby -->
@@ -120,7 +126,7 @@
   <script type="importmap">
   { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js" } }
   </script>
-  <script type="module" src="spiel.js?v=11"></script>
+  <script type="module" src="spiel.js?v=12"></script>
   <script src="../../handy.js?v=2"></script>
   <script>
     Handy.start({

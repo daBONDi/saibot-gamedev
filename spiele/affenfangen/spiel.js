@@ -4,6 +4,7 @@
 //  dadurch schiebt man den Körper – loslassen = fliegen!
 // =====================================================================
 import * as THREE from 'three';
+import { kosmetikAnbauen, koOk, zufallsKo, laden, bananenDazu, ladenZeigen } from './kosmetik.js?v=1';
 
 const VERSION = 4;
 const VORSILBE = 'affenfangen-raum-';
@@ -438,7 +439,7 @@ function namensSchild(text, lava) {
 const SCHULTER = [new THREE.Vector3(-0.36, 0.12, 0.05), new THREE.Vector3(0.36, 0.12, 0.05)];
 const OBEN = new THREE.Vector3(0, 1, 0);
 
-function baueAffe(farbe) {
+function baueAffe(farbe, ko) {
   const g = new THREE.Group();
   const fell = new THREE.MeshStandardMaterial({ color: farbe, roughness: 1 });
   const hautM = new THREE.MeshStandardMaterial({ color: HAUT, roughness: 0.8 });
@@ -470,6 +471,7 @@ function baueAffe(farbe) {
     const a = new THREE.Mesh(armGeo, fell); a.castShadow = true; a.position.copy(SCHULTER[i]); g.add(a); arme.push(a);
     const h = new THREE.Mesh(new THREE.SphereGeometry(0.12, 10, 8), hautM); h.castShadow = true; g.add(h); haende.push(h);
   }
+  kosmetikAnbauen(g, ko);   // 🎩 Hut, Brille, Schal, Rucksack …
   g.userData = { fell, grundFarbe: new THREE.Color(farbe), arme, haende, hautM };
   return g;
 }
@@ -742,7 +744,7 @@ const hilfV = new THREE.Vector3();
 
 function neuerAffe(id, name, farbe, art) {
   const e = {
-    id, name, farbe, art,                 // art: 'ich' | 'bot' | 'fremd'
+    id, name, farbe, art, ko: {},         // art: 'ich' | 'bot' | 'fremd', ko = Kosmetik
     pos: new THREE.Vector3(0, R, 0), vel: new THREE.Vector3(), ry: 0,
     haende: [new THREE.Vector3(), new THREE.Vector3()],
     lava: false, schutzT: 0, dranZeit: 0, boden: false, schleim: false, laerm: 0, monster: null, kokon: null, marker: null,
@@ -754,11 +756,18 @@ function neuerAffe(id, name, farbe, art) {
   // Die Waffe hängt fest am Monster (kann nicht mehr ausgesucht werden)
   Object.defineProperty(e, 'waffe', { get() { return MONSTER[monsterOk(e.monsterTyp)].waffe; }, set() {}, enumerable: true });
   if (art !== 'ich') {
-    e.modell = baueAffe(farbe); szene.add(e.modell);
+    e.modell = baueAffe(farbe, e.ko); szene.add(e.modell);
     e.schild = namensSchild(name, false); e.modell.add(e.schild);
   }
   affen.set(id, e);
   return e;
+}
+// 🎩 Kosmetik setzen (Modell neu bauen)
+function kosmetikSetzen(e, ko) {
+  e.ko = koOk(ko);
+  if (!e.modell) return;
+  szene.remove(e.modell);
+  e.modell = baueAffe(e.farbe, e.ko); szene.add(e.modell);
 }
 function affeEntfernen(id) {
   const e = affen.get(id); if (!e) return;
@@ -1566,7 +1575,7 @@ let ichHandZiel = [null, null];   // wenn gesetzt: dorthin greifen meine Ich-Hä
 function zerrupfen(e, jaeger, manuell = false) {
   if (!e || e.zerrupft) return;
   if (jaeger && (jaeger === e || jaeger.packT > 0)) jaeger = null;
-  const modell = baueAffe(e.farbe), u = modell.userData;
+  const modell = baueAffe(e.farbe, e.ko), u = modell.userData;
   // Gepackt: der Affe schaut das Monster an. Sonst: so wie er gerade dasteht
   const basisQ = new THREE.Quaternion().setFromAxisAngle(OBEN, jaeger ? jaeger.ry : e.ry + Math.PI);
   const mitte = jaeger ? packPunkt(jaeger) : e.pos.clone();
@@ -1792,18 +1801,18 @@ function ereignisZeigen(ev) {
   else if (ev.k === 'lava') {
     erwischtBild(ev);
     if (ev.wer === ichId) { meldung(`👹 Du bist jetzt ein Monster!<br><small>R = ${waffeText()}</small>`, '#ff7a3d', 2); SFX.lava(); statistik(s => s.erwischt++); }
-    else if (ev.von === ichId) { meldung(`Erwischt: ${name(ev.wer)}! 👹`, '#ffb070', 1.4); SFX.gefangen(); statistik(s => s.gefangen++); }
+    else if (ev.von === ichId) { meldung(`Erwischt: ${name(ev.wer)}! 👹`, '#ffb070', 1.4); SFX.gefangen(); statistik(s => s.gefangen++); bananenDazu(5, 'Gefangen!'); }
     else SFX.gefangen();
   }
   else if (ev.k === 'schleim') {
     erwischtBild(ev);
     if (ev.wer === ichId) { meldung('🟢 EINGESCHLEIMT!<br><small>Warte, bis dich ein Freund befreit</small>', '#6cff4a', 2.5); SFX.schleim(); statistik(s => s.erwischt++); }
-    else if (ev.von === ichId) { meldung(`🦠 ${name(ev.wer)} eingeschleimt!`, '#9dff6a', 1.4); SFX.schleim(); statistik(s => s.gefangen++); }
+    else if (ev.von === ichId) { meldung(`🦠 ${name(ev.wer)} eingeschleimt!`, '#9dff6a', 1.4); SFX.schleim(); statistik(s => s.gefangen++); bananenDazu(5, 'Gefangen!'); }
     else SFX.schleim();
   }
   else if (ev.k === 'befreit') {
     if (ev.wer === ichId) meldung('🎉 Du bist frei!', '#b7f5c5', 1.6);
-    else if (ev.von === ichId) meldung(`🦸 Du hast ${name(ev.wer)} befreit!`, '#b7f5c5', 1.6);
+    else if (ev.von === ichId) { meldung(`🦸 Du hast ${name(ev.wer)} befreit!`, '#b7f5c5', 1.6); bananenDazu(5, 'Befreit!'); }
     SFX.befreit();
   }
   else if (ev.k === 'netz') {
@@ -1846,13 +1855,14 @@ function ereignisZeigen(ev) {
   else if (ev.k === 'dran') {
     erwischtBild(ev);
     if (ev.wer === ichId) { meldung(`👹 DU BIST DRAN!<br><small>R = ${waffeText()}</small>`, '#ff7a3d', 1.8); SFX.lava(); }
-    else if (ev.von === ichId) { meldung(`Abgeschlagen: ${name(ev.wer)}! 😎`, '#b7f5c5', 1.4); SFX.gefangen(); statistik(s => s.gefangen++); }
+    else if (ev.von === ichId) { meldung(`Abgeschlagen: ${name(ev.wer)}! 😎`, '#b7f5c5', 1.4); SFX.gefangen(); statistik(s => s.gefangen++); bananenDazu(3, 'Abgeschlagen!'); }
     else SFX.gefangen();
   }
   else if (ev.k === 'ende') {
     packAllesWeg();
     meldung(escapen(ev.text), '#ffd166', 5); SFX.sieg();
-    if ((spiel.modus === 'lava' || spiel.modus === 'parasit') && ich && !ich.lava && !ich.schleim) statistik(s => s.ueberlebt++);
+    if ((spiel.modus === 'lava' || spiel.modus === 'parasit') && ich && !ich.lava && !ich.schleim) { statistik(s => s.ueberlebt++); bananenDazu(20, 'Überlebt!'); }
+    else if (ich) bananenDazu(5, 'Runde geschafft');
   }
 }
 
@@ -1955,8 +1965,20 @@ for (const t of MONSTER_TYPEN) { const o = document.createElement('option'); o.v
 $('monster').value = meinMonster;
 let vorschau = null;
 function waffeText() { const w = WAFFEN[waffeOk(ich && ich.waffe)]; return `${w.name} (${w.kraft})`; }
+let ladenOffen = false;
 function vorschauZeigen() {
   if (vorschau) kamera.remove(vorschau);
+  if (ladenOffen) {
+    // 🛍️ Im Laden: deinen Affen mit allen Sachen zeigen
+    vorschau = baueAffe(meineFarbe, laden.ko);
+    const u = vorschau.userData;
+    for (let i = 0; i < 2; i++) armSetzen(u.arme[i], u.haende[i], SCHULTER[i], new THREE.Vector3(i ? 0.55 : -0.55, -0.35, 0.15));
+    u.wackel = () => {};
+    vorschau.scale.setScalar(1.7);
+    vorschau.position.set(innerWidth > 900 ? 2.6 : 0, innerWidth > 900 ? -0.4 : -1.6, -5);
+    kamera.add(vorschau);
+    return;
+  }
   vorschau = baueMonster(meinMonster);
   vorschau.userData.haende[1].add(baueWaffe(MONSTER[monsterOk(meinMonster)].waffe));
   vorschau.userData.haende[1].position.set(0.45, 0.1, 0.45); vorschau.userData.haende[0].position.set(-0.45, 0.1, 0.4);
@@ -1970,6 +1992,18 @@ for (const t of WAFFEN_TYPEN) { const o = document.createElement('option'); o.va
 $('waffe').value = meineWaffe;
 $('waffe').onchange = () => { meineWaffe = waffeOk($('waffe').value); try { localStorage.setItem('affenfangen-waffe', meineWaffe); } catch (e) { /* egal */ } vorschauZeigen(); };
 vorschauZeigen();
+// 🛍️ Affen-Laden
+function ladenAuf() {
+  ladenOffen = true; $('titel').hidden = true; $('laden').hidden = false;
+  ladenZeigen($('ladenKarte'), zu => {
+    if (zu) { ladenOffen = false; $('laden').hidden = true; $('titel').hidden = false; ladenKnopf(); }
+    vorschauZeigen();
+  });
+  vorschauZeigen();
+}
+function ladenKnopf() { $('ladenAuf').textContent = `🛍️ Affen-Laden (${laden.bananen} 🍌)`; }
+$('ladenAuf').onclick = ladenAuf;
+ladenKnopf();
 function meinName() {
   const n = ($('name').value || '').trim().slice(0, 12) || 'Affe' + Math.floor(rnd(10, 99));
   try { localStorage.setItem('affenfangen-name', n); } catch (e) { /* egal */ }
@@ -1980,7 +2014,7 @@ function botsAnlegen(anzahl) {
   for (let i = 0; i < anzahl; i++) {
     const b = neuerAffe('b' + i, namen[i % namen.length] + ' 🤖', FARBEN[(i * 5 + 3) % FARBEN.length], 'bot');
     b.monsterTyp = MONSTER_TYPEN[Math.floor(Math.random() * MONSTER_TYPEN.length)];
-    b.waffe = WAFFEN_TYPEN[Math.floor(Math.random() * WAFFEN_TYPEN.length)];
+    kosmetikSetzen(b, zufallsKo());
   }
 }
 function anzeigenImSpiel(an) {
@@ -1997,7 +2031,7 @@ function offlineStarten() {
   spiel.modus = $('modus').value; botStufe = +$('stufe').value;
   stimmungSetzen(spiel.modus === 'parasit');
   ich = neuerAffe('ich', meinName(), meineFarbe, 'ich');
-  ich.monsterTyp = meinMonster; ich.waffe = meineWaffe;
+  ich.monsterTyp = meinMonster; ich.waffe = meineWaffe; ich.ko = koOk(laden.ko);
   ichArmeFarbe();
   botsAnlegen(+$('bots').value);
   spiel.laeuft = true;
@@ -2009,6 +2043,7 @@ function offlineStarten() {
 }
 function zumMenue() {
   netzBeenden();
+  ladenKnopf();
   spiel.laeuft = false;
   alleEntfernen();
   bilderLeeren();
@@ -2081,7 +2116,7 @@ function lobbyListe(spieler) {
 }
 function spielerListe() {
   // Liste aller Affen für die Gäste
-  return [...affen.values()].map(e => ({ id: e.id, n: e.name, f: e.farbe, b: e.art === 'bot' ? 1 : 0, mt: e.monsterTyp, wf: e.waffe }));
+  return [...affen.values()].map(e => ({ id: e.id, n: e.name, f: e.farbe, b: e.art === 'bot' ? 1 : 0, mt: e.monsterTyp, wf: e.waffe, ko: e.ko }));
 }
 
 // ---------- Gastgeber ----------
@@ -2096,7 +2131,7 @@ async function raumErstellen(versuch = 0) {
     Object.assign(netz, { aktiv: true, host: true, code, gestartet: false });
     alleEntfernen();
     ich = neuerAffe('h', meinName(), meineFarbe, 'ich');
-    ich.monsterTyp = meinMonster; ich.waffe = meineWaffe;
+    ich.monsterTyp = meinMonster; ich.waffe = meineWaffe; ich.ko = koOk(laden.ko);
     lobbyZeigen(); hostLobbyAktualisieren();
   });
   peer.on('connection', conn => {
@@ -2121,11 +2156,11 @@ function hostEmpfangen(conn, d) {
   if (d.t === 'hallo') {
     if (g) return;
     if (netz.gaeste.size + 1 >= MAX_SPIELER) { senden(conn, { t: 'voll' }); setTimeout(() => conn.close(), 500); return; }
-    g = { conn, id: 'g' + (++netz.nr), name: String(d.n || 'Gast').slice(0, 12), farbe: farbeOk(d.f), mt: monsterOk(d.mt), wf: waffeOk(d.wf) };
+    g = { conn, id: 'g' + (++netz.nr), name: String(d.n || 'Gast').slice(0, 12), farbe: farbeOk(d.f), mt: monsterOk(d.mt), wf: waffeOk(d.wf), ko: koOk(d.ko) };
     netz.gaeste.set(conn.peer, g);
     senden(conn, { t: 'willkommen', id: g.id, code: netz.code, v: VERSION });
     if (netz.gestartet) {
-      const ne = neuerAffe(g.id, g.name, g.farbe, 'fremd'); ne.pos.set(0, 2, 10); ne.monsterTyp = g.mt; ne.waffe = g.wf;
+      const ne = neuerAffe(g.id, g.name, g.farbe, 'fremd'); ne.pos.set(0, 2, 10); ne.monsterTyp = g.mt; kosmetikSetzen(ne, g.ko);
       senden(conn, { t: 'start', m: spiel.modus, liste: spielerListe() });
       senden_alle({ t: 'liste', liste: spielerListe() });
       meldung(`👋 ${escapen(g.name)} ist da!`, '#b7f5c5', 2);
@@ -2176,7 +2211,7 @@ function gastWeg(pid) {
 function hostStarten() {
   spiel.modus = $('modus').value; botStufe = +$('stufe').value;
   stimmungSetzen(spiel.modus === 'parasit');
-  for (const g of netz.gaeste.values()) { const ne = neuerAffe(g.id, g.name, g.farbe, 'fremd'); ne.monsterTyp = g.mt; ne.waffe = g.wf; }
+  for (const g of netz.gaeste.values()) { const ne = neuerAffe(g.id, g.name, g.farbe, 'fremd'); ne.monsterTyp = g.mt; kosmetikSetzen(ne, g.ko); }
   botsAnlegen(+$('bots').value);
   netz.gestartet = true;
   senden_alle({ t: 'start', m: spiel.modus, liste: spielerListe() });
@@ -2208,7 +2243,7 @@ async function raumBeitreten() {
   peer.on('open', () => {
     const conn = peer.connect(VORSILBE + code, { reliable: true });
     netz.conn = conn;
-    conn.on('open', () => senden(conn, { t: 'hallo', n: meinName(), f: meineFarbe, mt: meinMonster, wf: meineWaffe, v: VERSION }));
+    conn.on('open', () => senden(conn, { t: 'hallo', n: meinName(), f: meineFarbe, mt: meinMonster, wf: meineWaffe, ko: laden.ko, v: VERSION }));
     conn.on('data', d => { if (d && d.t === 'teil') teilEmpfangen(d, 'host', gastEmpfangen); else gastEmpfangen(d); });
     conn.on('close', () => { if (netz.aktiv) { zumMenue(); $('status').textContent = '😢 Verbindung zum Raum verloren.'; } });
   });
@@ -2257,7 +2292,7 @@ function listeAnwenden(liste) {
     const id = String(s.id); ids.add(id);
     if (affen.has(id)) continue;
     const e = neuerAffe(id, String(s.n).slice(0, 16), farbeOk(s.f), id === netz.meineId ? 'ich' : 'fremd');
-    e.monsterTyp = monsterOk(s.mt); e.waffe = waffeOk(s.wf);
+    e.monsterTyp = monsterOk(s.mt); kosmetikSetzen(e, s.ko);
     if (id === netz.meineId) { ich = e; e.pos.set(0, 2, 10); }
   }
   for (const id of [...affen.keys()]) if (!ids.has(id)) affeEntfernen(id);
