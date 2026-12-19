@@ -42,7 +42,7 @@ const MONSTER_TYPEN = Object.keys(MONSTER);
 // 🪓 Waffen der Monster (Taste R) – wer getroffen wird, ist gefangen
 const WAFFEN = {
   hacke: { name: '⛏️ Spitzhacke', kraft: 'Schlägt Teile ab', abk: 0.9 },
-  bohrer: { name: '🌀 Bohrer', kraft: 'Links packen, rechts reinbohren · R = durch Wände', abk: 7 },
+  bohrer: { name: '🌀 Bohr-Arm', kraft: 'Links packen, rechts reinbohren (auch in den Bauch!) · R = durch Wände', abk: 7 },
   saege: { name: '🪚 Motorsäge', kraft: 'Sägen + Turbo (laut!)', abk: 7 },
   keine: { name: '✊ Hände', kraft: 'Packen & Reißen', abk: 1 },
 };
@@ -914,7 +914,13 @@ function baueRobo() {
   for (let k = 0; k < 5; k++) kt(new THREE.TorusGeometry(0.03, 0.006, 4, 10), chrom, 0.12, 0.19 + k * 0.025, 0).rotation.x = Math.PI / 2;
   const birne = kt(new THREE.SphereGeometry(0.05, 10, 8), LEUCHT(0xffaa00), 0.12, 0.47, 0);
   kt(new THREE.CylinderGeometry(0.01, 0.01, 0.16, 5), chrom, -0.12, 0.24, -0.05).rotation.z = 0.4;
-  const { arme, haende } = armeBauen(metall, 0.075, h => {
+  const { arme, haende } = armeBauen(metall, 0.075, (h, i) => {
+    if (i === 1) {   // 🌀 rechts: kein Greifer – der Bohrer sitzt direkt auf dem Arm
+      h.userData.bohrHand = true;
+      teil(new THREE.CylinderGeometry(0.095, 0.08, 0.1, 12), dunkel, 0, 0, -0.03, 1, 1, 1, h).rotation.x = Math.PI / 2;
+      teil(new THREE.TorusGeometry(0.095, 0.015, 6, 14), warn, 0, 0, -0.07, 1, 1, 1, h);
+      return;
+    }
     teil(new THREE.CylinderGeometry(0.09, 0.09, 0.08, 12), dunkel, 0, 0, -0.02, 1, 1, 1, h).rotation.x = Math.PI / 2;
     teil(new THREE.TorusGeometry(0.09, 0.015, 6, 14), warn, 0, 0, -0.06, 1, 1, 1, h);
     teil(new THREE.SphereGeometry(0.07, 10, 8), chrom, 0, 0, 0.03, 1, 1, 1, h);
@@ -1045,11 +1051,16 @@ function baueWaffe(typ) {
     for (const s of [-1, 1]) { const k = new THREE.Mesh(new THREE.ConeGeometry(0.045, 0.38, 6), metall); k.position.set(0, s * 0.18, 0); k.rotation.x = s > 0 ? 0.25 : Math.PI - 0.25; kopf.add(k); }
     kopf.add(new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.1, 0.08), dunkel));
   } else if (typ === 'bohrer') {
-    teil(new THREE.CylinderGeometry(0.04, 0.04, 0.2), dunkel, 0, -0.08, 0);
-    teil(new THREE.BoxGeometry(0.16, 0.16, 0.34), STD(0xf2c230, { roughness: 0.5 }), 0, 0.05, 0.12);
-    dreh = new THREE.Group(); dreh.position.set(0, 0.05, 0.3); g.add(dreh);
-    const spitze = new THREE.Mesh(new THREE.ConeGeometry(0.07, 0.45, 8), metall); spitze.rotation.x = Math.PI / 2; spitze.position.z = 0.22; dreh.add(spitze);
-    for (let k = 0; k < 4; k++) { const r = new THREE.Mesh(new THREE.TorusGeometry(0.06 - k * 0.012, 0.012, 4, 10), dunkel); r.position.z = 0.08 + k * 0.09; dreh.add(r); }
+    // 🌀 Bohr-Arm: Motor sitzt direkt auf dem Handgelenk, Spitze zeigt nach vorne (kein Griff!)
+    const gelb = STD(0xf2c230, { roughness: 0.5 });
+    teil(new THREE.CylinderGeometry(0.1, 0.11, 0.2, 14), gelb, 0, 0, 0.06, Math.PI / 2);
+    for (let k = 0; k < 3; k++) teil(new THREE.TorusGeometry(0.108, 0.012, 4, 14), dunkel, 0, 0, 0.0 + k * 0.06);
+    teil(new THREE.CylinderGeometry(0.06, 0.08, 0.06, 12), metall, 0, 0, 0.19, Math.PI / 2);
+    const lampe = teil(new THREE.SphereGeometry(0.02, 8, 6), LEUCHT(0xff3a3a), 0, 0.105, 0.06);
+    dreh = new THREE.Group(); dreh.position.set(0, 0, 0.22); g.add(dreh);
+    const spitze = new THREE.Mesh(new THREE.ConeGeometry(0.075, 0.5, 10), metall); spitze.rotation.x = Math.PI / 2; spitze.position.z = 0.25; dreh.add(spitze);
+    for (let k = 0; k < 5; k++) { const r = new THREE.Mesh(new THREE.TorusGeometry(0.065 - k * 0.012, 0.012, 4, 10), dunkel); r.position.z = 0.06 + k * 0.085; r.rotation.y = 0.35; dreh.add(r); }
+    g.userData.lampe = lampe;
   } else {
     teil(new THREE.BoxGeometry(0.2, 0.22, 0.34), STD(0xe8711f, { roughness: 0.5 }), 0, 0.04, 0.05);
     teil(new THREE.TorusGeometry(0.08, 0.02, 4, 10, Math.PI), dunkel, 0, 0.17, 0.02);
@@ -1191,7 +1202,9 @@ function armSetzen(arm, hand, schulter, ziel, maxL = 1.1) {
   arm.scale.set(1, Math.max(0.05, l), 1);
   if (l > 1e-4) arm.quaternion.setFromUnitVectors(OBEN, d.normalize());
   if (hand.userData.affenHand) hand.quaternion.copy(arm.quaternion).multiply(HAND_DREH);   // Finger zeigen vom Arm weg
+  if (hand.userData.bohrHand && l > 1e-4) hand.quaternion.setFromUnitVectors(VORNE_Z, d);   // 🌀 Bohrer = Verlängerung vom Arm
 }
+const VORNE_Z = new THREE.Vector3(0, 0, 1), HINTEN_Z = new THREE.Vector3(0, 0, -1);
 const HAND_DREH = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), Math.PI);
 function lavaAussehen(modell, lava) {
   const u = modell.userData;
@@ -1349,6 +1362,7 @@ const ichHaende = [0, 1].map(() => {
   const g = new THREE.Group();
   const ball = new THREE.Mesh(new THREE.SphereGeometry(0.1, 14, 10), ichHaut); ball.scale.set(1, 0.8, 1.1); g.add(ball);
   for (let f = 0; f < 3; f++) { const fi = new THREE.Mesh(new THREE.CapsuleGeometry(0.025, 0.07, 4, 6), ichHaut); fi.position.set((f - 1) * 0.045, -0.02, -0.1); fi.rotation.x = Math.PI / 2; g.add(fi); }
+  g.userData.faust = [...g.children];
   const krallen = new THREE.Group(); krallen.visible = false; g.add(krallen);
   for (let f = 0; f < 3; f++) { const k = new THREE.Mesh(new THREE.ConeGeometry(0.02, 0.12, 5), new THREE.MeshStandardMaterial({ color: 0x1c241f })); k.position.set((f - 1) * 0.045, -0.02, -0.19); k.rotation.x = -Math.PI / 2; krallen.add(k); }
   g.userData.krallen = krallen;
@@ -1363,7 +1377,8 @@ function ichArmeFarbe() {
   ichFell.color.set(monster ? farbe : (fm.farbe ?? ich.farbe));
   if (ichFell.map !== (monster ? FELL_TEX : fm.map || FELL_TEX)) { ichFell.map = monster ? FELL_TEX : fm.map || FELL_TEX; ichFell.needsUpdate = true; }
   ichHaut.color.set(monster ? new THREE.Color(farbe).multiplyScalar(0.8) : HAUT);
-  for (const h of ichHaende) h.userData.krallen.visible = monster;
+  const bohrArm = monster && istBohrer(ich);   // 🌀 Schrotti: rechts keine Hand, nur der Bohrer
+  ichHaende.forEach((h, i) => { h.userData.krallen.visible = monster && !(bohrArm && i === 1); for (const f of h.userData.faust) f.visible = !(bohrArm && i === 1); });
   if (!ichWaffe || ichWaffe.userData.typ !== waffeOk(ich.waffe)) {
     if (ichWaffe) ichHaende[1].remove(ichWaffe);
     ichWaffe = baueWaffe(waffeOk(ich.waffe)); ichWaffe.scale.setScalar(0.8);
@@ -1549,7 +1564,11 @@ function ichBewegen(dt) {
         wo.addScaledVector(tmpB.set(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5), 0.03);
         if (Math.random() < dt * 14) flocke(wo, Math.random() < 0.5);
         if (Math.random() < dt * 4) SFX.bohren(0.12);
-        if (!ichZupf.gesendet && ichZupf.bohr >= BOHR_ZEIT) { ichZupf.gesendet = true; packWunsch('reissen', { teil: ichZupf.teil }); }
+        if (ichZupf.teil === 'rumpf') {   // Bohrer steckt im Bauch: Spitze zeigt in den Affen
+          wo.addScaledVector(zW.set(Math.sin(ich.ry), 0, Math.cos(ich.ry)), 0.4);
+          if (Math.random() < dt * 20) flocke(teilAnker(ich, 'rumpf', zV).addScaledVector(zW.set(Math.sin(ich.ry), 0.3, Math.cos(ich.ry)), 0.3), false);
+        }
+        if (!ichZupf.gesendet && ichZupf.bohr >= bohrZeit(ichZupf.teil)) { ichZupf.gesendet = true; packWunsch('reissen', { teil: ichZupf.teil }); }
       } else if (!ichZupf.gesendet && ichZupf.zug.length() > 0.62) { ichZupf.gesendet = true; packWunsch('reissen', { teil: ichZupf.teil }); }
     }
     else if (h.fest) wo = tmpA.copy(h.anker);
@@ -1568,6 +1587,7 @@ function ichBewegen(dt) {
     ichArme[i].position.copy(schulter);
     ichArme[i].scale.set(1, Math.max(0.05, l - 0.06), 1);
     ichArme[i].quaternion.setFromUnitVectors(OBEN, d.normalize());
+    if (i === 1 && monster && istBohrer(e)) ichHaende[1].quaternion.setFromUnitVectors(HINTEN_Z, d);   // 🌀 Bohrer zeigt vom Arm weg
   }
 }
 function ichWaffeUpdate() {
@@ -1972,6 +1992,9 @@ function erwischen(a, b, teil) {
 }
 // ✊ Packen & Reißen – das rechnet der Gastgeber
 const ZUPF_TEILE = ['kopf', 'armL', 'armR', 'fussL', 'fussR', 'schwanz'];
+const BOHR_TEILE = [...ZUPF_TEILE, 'rumpf'];   // 🌀 Schrotti kann auch in den BAUCH bohren
+const FANG_TEILE = ['kopf', 'rumpf'];          // Kopf ab oder Bauch durchbohrt = gefangen
+const teilListe = j => j && istBohrer(j) ? BOHR_TEILE : ZUPF_TEILE;
 const PACK_MAX = 5;   // so lange kann ein Monster einen Affen festhalten, dann strampelt er sich los
 function packHost(j, art, d = {}) {
   if (!j) return;
@@ -1987,12 +2010,12 @@ function packHost(j, art, d = {}) {
     ereignis({ k: 'gepackt', wer: o.id, von: j.id, h: d.h ? 1 : 0 });
   } else if (art === 'zupf') {
     if (!j.packOpfer) return;
-    ereignis({ k: 'zupf', von: j.id, teil: ZUPF_TEILE.includes(d.teil) ? d.teil : null });
+    ereignis({ k: 'zupf', von: j.id, teil: teilListe(j).includes(d.teil) ? d.teil : null });
   } else if (art === 'reissen') {
     const o = affen.get(j.packOpfer);
     if (!o) return;
-    const teil = ZUPF_TEILE.includes(d.teil) ? d.teil : 'kopf';
-    if (teil === 'kopf') { j.packOpfer = null; o.gepacktVon = null; erwischen(j, o, 'kopf'); }   // 💀 Kopf ab = gefangen
+    const teil = teilListe(j).includes(d.teil) ? d.teil : 'kopf';
+    if (FANG_TEILE.includes(teil)) { j.packOpfer = null; o.gepacktVon = null; erwischen(j, o, teil); }   // 💀 Kopf ab / Bauch durchbohrt = gefangen
     else if (!o.fehlt.has(teil)) { o.packZeit = Math.max(o.packZeit, 2.5); ereignis({ k: 'abgerissen', wer: o.id, von: j.id, teil }); }   // nur ein Teil ab
   }
 }
@@ -2037,18 +2060,19 @@ function teilAnker(j, teil, ziel) {
 // Der Affe dreht nur träge mit: so kannst du mit dem Fadenkreuz auch auf seine Arme zielen
 let haltGier = 0;
 const BOHR_ZEIT = 1.1;   // so lange muss Schrotti bohren, bis das Teil ab ist
+const bohrZeit = teil => teil === 'rumpf' ? 1.6 : BOHR_ZEIT;   // durch den dicken Bauch dauert es länger
 function haltGierUpdate() {
   let d = gier - haltGier; d = Math.atan2(Math.sin(d), Math.cos(d));
   const MAX = 0.6;
   if (d > MAX) haltGier = gier - MAX; else if (d < -MAX) haltGier = gier + MAX;
 }
 const haltePunkt = (e, ziel) => ziel.set(e.pos.x - Math.sin(haltGier) * 1.25, e.pos.y + AUGE - 0.75, e.pos.z - Math.cos(haltGier) * 1.25);
-const TEIL_NAME = { kopf: '💀 KOPF', armL: '💪 Arm', armR: '💪 Arm', fussL: '🦶 Fuß', fussR: '🦶 Fuß', schwanz: '🐒 Schwanz' };
+const TEIL_NAME = { rumpf: '🎯 BAUCH', kopf: '💀 KOPF', armL: '💪 Arm', armR: '💪 Arm', fussL: '🦶 Fuß', fussR: '🦶 Fuß', schwanz: '🐒 Schwanz' };
 function teilImGriff(dir) {
   const halt = haltePunkt(ich, new THREE.Vector3());
   let best = null, bd = 0.45;
   const opfer = ichPack && affen.get(ichPack.opfer);
-  for (const t of ZUPF_TEILE) {
+  for (const t of teilListe(ich)) {
     if (opfer && opfer.fehlt.has(t)) continue;
     const p = new THREE.Vector3(...TEIL_MITTE[t]).applyQuaternion(zQ.setFromAxisAngle(OBEN, ich.ry)).add(halt).sub(kamera.position);   // fester Haltepunkt, nicht die wackelnde Hand
     const along = p.dot(dir); if (along < 0) continue;
@@ -2223,12 +2247,25 @@ function reissen(e, teil = 'kopf') {
     if (zug && p.name === 'rumpf') v.addScaledVector(zug, -2.5);
   }
   if (z.strang) { szene.remove(z.strang); z.strang = null; }
+  if (teil === 'rumpf') bauchLoch(e, gezogen);
   const wo = gezogen.g.position;
   for (let k = 0; k < 22; k++) flocke(wo, false);
   for (let k = 0; k < 12; k++) flocke(wo, true);
   const d = ich ? ich.pos.distanceTo(wo) : 0;
   SFX.reissen(clamp(1 - d / 40, 0.1, 1));
   if (z.jaeger) { z.jaeger.packT = 0; if (z.jaeger === ich) ichHandZiel = [null, null]; }
+}
+// 🌀 Durchgebohrt: ein Loch im Bauch, aus dem Watte quillt (Kuscheltier – kein Blut!)
+const LOCH_MAT = new THREE.MeshStandardMaterial({ color: 0x2a1a10, roughness: 1, side: THREE.DoubleSide });
+function bauchLoch(e, rumpf) {
+  const g = rumpf.g;
+  const loch = new THREE.Mesh(new THREE.CircleGeometry(0.075, 14), LOCH_MAT); loch.position.set(0, -0.05, 0.335); g.add(loch);
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.08, 0.025, 6, 14), WATTE_MAT); ring.position.copy(loch.position); g.add(ring);
+  watteBausch(g, 0, -0.05, 0.38, 0.06);
+  for (const p of e.zerrupft.teile) if (p !== rumpf) p.v.multiplyScalar(1.3);   // alles fliegt noch weiter weg
+  const wo = new THREE.Vector3(0, -0.05, 0.35).applyQuaternion(g.quaternion).add(g.position);
+  for (let k = 0; k < 30; k++) flocke(wo, false);
+  SFX.bohren(0.4);
 }
 function zerrupftWeg(e) {
   if (!e.zerrupft) return;
@@ -2306,7 +2343,8 @@ function manuellUpdate(e, z, j, dt) {
   for (const p of z.teile) {
     p.g.position.copy(p.lokal).applyQuaternion(z.basisQ).add(z.mitte);
     p.g.quaternion.copy(z.basisQ);
-    if (p.name === j.zupfTeil) { gezogen = p; p.g.position.copy(j.haende[1 - j.packHand]); }
+    if (p.name === j.zupfTeil && p.name === 'rumpf') p.g.position.add(zW.set(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).multiplyScalar(0.03));   // 🌀 Bauch zittert beim Bohren
+    else if (p.name === j.zupfTeil) { gezogen = p; p.g.position.copy(j.haende[1 - j.packHand]); }
     else if (p.name.startsWith('arm') || p.name.startsWith('fuss')) p.g.rotateX(zappel * (p.name.endsWith('L') ? 3 : -3));
     else if (p.name === 'schwanz') p.g.rotateY(zappel * 4);
   }
@@ -2343,14 +2381,26 @@ function zerrupfUpdate(dt) {
       z.mitte.copy(packPunkt(j));
       const zappel = Math.sin(z.t * 34) * 0.12;
       const rechts = zW.set(1, 0, 0).applyQuaternion(z.basisQ);
+      const bohrt = istBohrer(j);   // 🌀 Schrotti-Bot bohrt in den Bauch statt am Kopf zu ziehen
       for (const p of z.teile) {
         p.g.position.copy(p.lokal).applyQuaternion(z.basisQ).add(z.mitte);
         p.g.quaternion.copy(z.basisQ);
-        if (p.name === 'kopf') { p.g.position.addScaledVector(rechts, zieh * 0.8); p.g.position.y += zieh * 0.45 + Math.sin(z.t * 50) * 0.02 * f; p.g.rotateZ(-zieh * 0.6); }
+        if (bohrt) { if (p.name === 'rumpf') p.g.position.add(zV.set(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).multiplyScalar(0.04 * f)); else if (p.name !== 'kopf') p.g.rotateX(zappel * 3); }
+        else if (p.name === 'kopf') { p.g.position.addScaledVector(rechts, zieh * 0.8); p.g.position.y += zieh * 0.45 + Math.sin(z.t * 50) * 0.02 * f; p.g.rotateZ(-zieh * 0.6); }
         else if (p.name.startsWith('arm') || p.name.startsWith('fuss')) p.g.rotateX(zappel * (p.name.endsWith('L') ? 3 : -3));
         else if (p.name === 'schwanz') p.g.rotateY(zappel * 4);
       }
       const kopf = z.teile.find(p => p.name === 'kopf').g.position, rumpf = z.teile.find(p => p.name === 'rumpf').g.position;
+      if (bohrt) {
+        const vorn = zV.set(0, -0.05, 0.62 - f * 0.2).applyQuaternion(z.basisQ).add(rumpf);   // Bohrer-Hand vor dem Bauch, drückt langsam rein
+        j.haende[1].copy(vorn); j.haende[0].copy(kopf).y -= 0.1;
+        z.strang.visible = false;
+        j.turboT = 0.15;
+        if (Math.random() < dt * 18) flocke(zW.set(0, -0.05, 0.36).applyQuaternion(z.basisQ).add(rumpf), false);
+        if (Math.random() < dt * 4) SFX.bohren(clamp(0.2 - (ich ? ich.pos.distanceTo(rumpf) : 0) / 200, 0.03, 0.2));
+        if (e === ich) { kamera.position.copy(kopf); kamera.lookAt(j.pos.x, j.pos.y + 0.7, j.pos.z); kamera.updateMatrixWorld(); for (const m of [...ichArme, ...ichHaende]) m.visible = false; }
+        continue;
+      }
       // Watte-Strang zwischen Hals und Kopf
       const hals = zV.copy(rumpf).add(zW.set(0, 0.38, 0));
       const unten = new THREE.Vector3(0, -0.22, 0).applyQuaternion(z.teile.find(p => p.name === 'kopf').g.quaternion).add(kopf);
@@ -2369,7 +2419,7 @@ function zerrupfUpdate(dt) {
       }
       continue;
     }
-    if (!z.gerissen) reissen(e);
+    if (!z.gerissen) reissen(e, z.jaeger && istBohrer(z.jaeger) ? 'rumpf' : 'kopf');
     const t = z.t - z.pack;
     zQ.setFromAxisAngle(OBEN, e.ry + Math.PI);
     z.teile.forEach((p, i) => {
@@ -2421,7 +2471,7 @@ function erwischtBild(ev) {
   if (j === ich) { ichPack = null; ichZupf = null; }
   if (!o) return;
   o.gepacktVon = null;
-  if (o.zerrupft && o.zerrupft.manuell && !o.zerrupft.gerissen) reissen(o, ZUPF_TEILE.includes(ev.teil) ? ev.teil : 'kopf');
+  if (o.zerrupft && o.zerrupft.manuell && !o.zerrupft.gerissen) reissen(o, BOHR_TEILE.includes(ev.teil) ? ev.teil : 'kopf');
   else zerrupfen(o, j && kannPacken(j) ? j : null);   // Waffen-Treffer: sofort auseinander, Hunter: packen + reißen
 }
 
@@ -2500,7 +2550,7 @@ function ereignisZeigen(ev) {
     if (o === ich) meldung(`😱 Dein ${namen[ev.teil]} ist ab!<br><small>${ev.teil.startsWith('arm') ? 'Mit dieser Hand kannst du nicht mehr greifen!' : 'Zappeln! Q + E!'}</small>`, '#ff7a3d', 2.2);
     else if (j === ich) meldung(`🧸 ${ev.teil.startsWith('arm') ? 'Arm' : ev.teil === 'schwanz' ? 'Schwanz' : 'Fuß'} ab! Jetzt den KOPF!`, '#ffb070', 1.6);
   }
-  else if (ev.k === 'zupf') { const j = affen.get(ev.von); if (j) j.zupfTeil = ZUPF_TEILE.includes(ev.teil) ? ev.teil : null; }
+  else if (ev.k === 'zupf') { const j = affen.get(ev.von); if (j) j.zupfTeil = teilListe(j).includes(ev.teil) ? ev.teil : null; }
   else if (ev.k === 'losgelassen') {
     const o = affen.get(ev.wer), j = affen.get(ev.von);
     if (j) { j.packOpfer = null; j.zupfTeil = null; }
@@ -2541,7 +2591,7 @@ function hudUpdate(dt) {
   // ✊ Beim Festhalten zeigt das Fadenkreuz, was du gerade reißen würdest
   let zielTeil = '';
   if (ichPack && !ichZupf) zielTeil = TEIL_NAME[teilImGriff(kamera.getWorldDirection(tmpB))] || '';
-  else if (ichZupf && istBohrer(ich)) { const n = Math.min(10, Math.round(ichZupf.bohr / BOHR_ZEIT * 10)); zielTeil = '🌀 ' + (TEIL_NAME[ichZupf.teil] || '') + ' ' + '▮'.repeat(n) + '▯'.repeat(10 - n); }
+  else if (ichZupf && istBohrer(ich)) { const n = Math.min(10, Math.round(ichZupf.bohr / bohrZeit(ichZupf.teil) * 10)); zielTeil = '🌀 ' + (TEIL_NAME[ichZupf.teil] || '') + ' ' + '▮'.repeat(n) + '▯'.repeat(10 - n); }
   else if (ichZupf) zielTeil = '↔️ ' + (TEIL_NAME[ichZupf.teil] || '') + ' – RUCK!';
   const zt = $('zielTeil'); if (zt.textContent !== zielTeil) zt.textContent = zielTeil;
   meldungT -= dt; if (meldungT <= 0) $('meldung').style.opacity = 0;
@@ -2644,7 +2694,7 @@ vorschauSzene.add(new THREE.HemisphereLight(0xffffff, 0x445533, 1.3));
 const vorschauSonne = new THREE.DirectionalLight(0xfff1d0, 1.8); vorschauSonne.position.set(2, 4, 3); vorschauSzene.add(vorschauSonne);
 const vorschauKamera = new THREE.PerspectiveCamera(80, innerWidth / innerHeight, 0.05, 50);
 addEventListener('resize', () => { vorschauKamera.aspect = innerWidth / innerHeight; vorschauKamera.updateProjectionMatrix(); });
-function waffeText() { if (ich && istHunter(ich)) return '✊ Packen & Reißen – nur KOPF AB fängt!'; if (ich && istBohrer(ich)) return '🌀 Links (Q) packen, rechts (E) reinbohren – nur KOPF AB fängt!'; if (ich && waffeOk(ich.waffe) === 'hacke') return '⛏️ Spitzhacke (R): schlägt Teile ab – Kopf ab = gefangen!'; const w = WAFFEN[waffeOk(ich && ich.waffe)]; return `${w.name} (${w.kraft})`; }
+function waffeText() { if (ich && istHunter(ich)) return '✊ Packen & Reißen – nur KOPF AB fängt!'; if (ich && istBohrer(ich)) return '🌀 Links (Q) packen, rechts (E) reinbohren – KOPF AB oder BAUCH durchbohren fängt!'; if (ich && waffeOk(ich.waffe) === 'hacke') return '⛏️ Spitzhacke (R): schlägt Teile ab – Kopf ab = gefangen!'; const w = WAFFEN[waffeOk(ich && ich.waffe)]; return `${w.name} (${w.kraft})`; }
 let ladenOffen = false;
 function vorschauZeigen() {
   if (vorschau) vorschauSzene.remove(vorschau);
