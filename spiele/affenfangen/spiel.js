@@ -4,10 +4,10 @@
 //  dadurch schiebt man den Körper – loslassen = fliegen!
 // =====================================================================
 import * as THREE from 'three';
-import { weitereKarten } from './karten.js?v=15';
+import { weitereKarten } from './karten.js?v=16';
 import { kosmetikAnbauen, koOk, zufallsKo, laden, bananenDazu, ladenZeigen, KOSMETIK } from './kosmetik.js?v=7';
 
-const VERSION = 19;
+const VERSION = 20;
 const VORSILBE = 'affenfangen-raum-';
 const PEERJS_URL = 'https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js';
 const MAX_SPIELER = 10;
@@ -15,6 +15,9 @@ const MAX_SPIELER = 10;
 // Körper-Maße (1 Einheit = 1 Meter)
 const R = 0.4;            // Körper-Radius
 const AUGE = 0.3;         // Augen über Körpermitte
+const AUGE_MONSTER = 0.7;  // 👹 Hunter sind größer → sie schauen von weiter oben
+let augeH = AUGE;         // meine Augenhöhe gerade (gleitet weich um)
+const augeVon = e => e === ich ? augeH : e.art !== 'bot' && e.lava && spiel.modus !== 'frei' ? AUGE_MONSTER : AUGE;
 const REICH = 1.6;        // so weit reicht eine Hand
 const SCHWERKRAFT = 14;
 const MAX_FLUG = 12.5;    // schnellster Schwung
@@ -39,6 +42,7 @@ const MONSTER = {
   moder: { name: '🍄 Moderbart', waffe: 'saege', kraft: '💨 Stinkwolke', abk: 12, arm: 0x5d6b3a, reich: 2.0 },
   cyborg: { name: '🦾 Cyborg', waffe: 'robohand', kraft: '🦾 Robo-Faust', abk: 1, arm: 0x8a8a8e, reich: 2.2 },   // halb Affe, halb Roboter
   verschollen: { name: '🤍 Verschollener', waffe: 'dolch', kraft: '🗡️ Dolch in der Hand', abk: 1, arm: 0xe8e4dc, reich: 2.0 },   // weißer Kuschelaffe, Mund weggerissen
+  hammertimer: { name: '🔨 Hammertimer', waffe: 'hammer', kraft: '🔨 Hammer in der Hand', abk: 1, arm: 0xc81e1e, reich: 2.0 },   // knallroter Affe, hohle Augenhöhlen
   hunter: { name: '🦍 Hunter', waffe: 'keine', kraft: '✊ Packen & Reißen', abk: 1, arm: 0x3a3a40, reich: 2.6 },   // keine Waffe: kann nur packen und reißen
 };
 const MONSTER_TYPEN = Object.keys(MONSTER);
@@ -48,6 +52,7 @@ const WAFFEN = {
   bohrer: { name: '🌀 Bohr-Arm', kraft: 'Links packen, rechts Löcher bohren (3 = gefangen) · R = durch Wände', abk: 7 },
   saege: { name: '🪚 Motorsäge', kraft: 'Sägen + Turbo (laut!)', abk: 7 },
   robohand: { name: '🦾 Robo-Faust', kraft: 'Schlägt Kopf, Arme, Beine & Schwanz ab', abk: 0.75 },
+  hammer: { name: '🔨 Hammer', kraft: 'Haut kräftig zu – schlägt ab, worauf du zielst', abk: 0.9 },
   dolch: { name: '🗡️ Dolch', kraft: 'Sticht schnell zu – schlägt ab, worauf du zielst', abk: 0.5 },
   keine: { name: '✊ Hände', kraft: 'Packen & Reißen', abk: 1 },
 };
@@ -55,7 +60,7 @@ const WAFFEN_TYPEN = Object.keys(WAFFEN).filter(w => w !== 'keine');
 const istHunter = e => monsterOk(e.monsterTyp) === 'hunter';
 const istBohrer = e => monsterOk(e.monsterTyp) === 'robo';
 const istCyborg = e => monsterOk(e.monsterTyp) === 'cyborg';
-const istSchlag = w => w === 'hacke' || w === 'robohand' || w === 'dolch';   // 🗡️ Dolch auch   // ⛏️ Spitzhacke + 🦾 Robo-Faust: schlagen Teile ab
+const istSchlag = w => w === 'hacke' || w === 'robohand' || w === 'dolch' || w === 'hammer';   // 🗡️ Dolch auch   // ⛏️ Spitzhacke + 🦾 Robo-Faust: schlagen Teile ab
 const armWaffe = e => istBohrer(e) || istCyborg(e);           // Waffe sitzt direkt am rechten Arm (keine Hand)
 const kannPacken = e => istHunter(e) || istBohrer(e) || istCyborg(e);   // 🦍 Hunter reißt, 🤖 Schrotti packt links und bohrt rechts
 const waffeOk = t => WAFFEN[t] ? t : 'hacke';
@@ -1073,7 +1078,17 @@ function baueWaffe(typ) {
   const teil = (geo, mat, x, y, z, rx = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.rotation.x = rx; m.castShadow = true; g.add(m); return m; };
   const holz = STD(0x8a5a2b), metall = STD(0xb8bcc4, { metalness: 0.8, roughness: 0.3 }), dunkel = STD(0x2a2c30, { metalness: 0.4 });
   let dreh = null;
-  if (typ === 'dolch') {
+  if (typ === 'hammer') {
+    // 🔨 Hammer, steckt DURCH die Hand: der Stiel geht durch die Faust, vorne sitzt der schwere Kopf
+    const eisen = STD(0x3a3d44, { metalness: 0.45, roughness: 0.35 }), blank = STD(0xb8bcc4, { metalness: 0.5, roughness: 0.25 }), leder = STD(0x2a1a12, { roughness: 0.9 });
+    teil(new THREE.CylinderGeometry(0.026, 0.032, 0.78, 10), holz, 0, 0, 0.2, Math.PI / 2);                 // Stiel
+    for (let k = 0; k < 4; k++) teil(new THREE.TorusGeometry(0.034, 0.008, 4, 10), leder, 0, 0, -0.14 + k * 0.04);   // Griff-Wicklung
+    teil(new THREE.SphereGeometry(0.04, 8, 6), eisen, 0, 0, -0.2);
+    teil(new THREE.CylinderGeometry(0.105, 0.105, 0.3, 14), eisen, 0, 0, 0.6);                               // Hammerkopf (quer zum Stiel)
+    for (const sy of [-1, 1]) { teil(new THREE.CylinderGeometry(0.12, 0.12, 0.05, 14), blank, 0, sy * 0.16, 0.6); teil(new THREE.TorusGeometry(0.108, 0.012, 5, 14), blank, 0, sy * 0.09, 0.6, Math.PI / 2); }
+    teil(new THREE.BoxGeometry(0.07, 0.09, 0.05), blank, 0, 0, 0.71);                                         // Stiel-Kappe vorne
+    teil(new THREE.BoxGeometry(0.05, 0.03, 0.012), STD(0x7a3a1a, { roughness: 1 }), 0.09, 0.05, 0.62);        // Rost
+  } else if (typ === 'dolch') {
     // 🗡️ kleiner Dolch, steckt DURCH die Hand: Klinge kommt vorne aus der Faust, Griff hinten raus
     const klinge = STD(0xd8dce4, { metalness: 0.4, roughness: 0.2 }), griff = STD(0x3a2418, { roughness: 0.8 }), rost = STD(0x7a3a1a, { roughness: 1 });
     const kl = teil(new THREE.BoxGeometry(0.07, 0.014, 0.4), klinge, 0, 0, 0.22); 
@@ -1160,6 +1175,7 @@ function waffeAnimieren(w, schwungT, turbo, t) {
   const p = schwungT > 0 ? Math.sin((1 - schwungT / 0.35) * Math.PI) : 0;
   w.rotation.set(0, 0, 0); w.position.set(0, 0, 0);
   if (u.typ === 'hacke') w.rotation.x = -1.2 + p * 2.2;         // ausholen und zuschlagen
+  else if (u.typ === 'hammer') w.rotation.x = -0.75 + p * 1.9;   // 🔨 ausholen und draufhauen
   else if (u.typ === 'dolch') { w.position.z = p * 0.3; w.rotation.x = -p * 0.25; }   // 🗡️ schnell zustechen
   else if (u.typ === 'robohand') { w.position.z = p * 0.4; if (u.finger) for (const f of u.finger) f.rotation.x = 0.35 + p * 0.9; }   // 🦾 Faust vorstoßen
   else if (u.typ === 'saege' && turbo) w.position.y = Math.sin(t * 60) * 0.015;
@@ -1382,6 +1398,76 @@ function baueCyborg() {
     } };
   return g;
 }
+// 🔨 Hammertimer: knallroter Affe mit hohlen, leeren Augenhöhlen. In der rechten Hand steckt ein Hammer,
+// um den Hals tickt eine Stoppuhr (deshalb „Timer“).
+function baueHammertimer() {
+  const { g, teil, armeBauen } = monsterGrund();
+  const fellT = monTex('hammertimer', () => { const t = malTextur(256, (c, n, z) => {
+    c.fillStyle = '#c21a1a'; c.fillRect(0, 0, n, n);
+    for (let i = 0; i < 2600; i++) {
+      const x = z() * n, y = z() * n, l = 3 + z() * 8, w = (z() - 0.5) * 0.9;
+      c.strokeStyle = ['#e2382a', '#9a1212', '#ff5a40', '#7e0c0c'][i & 3]; c.globalAlpha = 0.4 + z() * 0.4; c.lineWidth = 1 + z();
+      c.beginPath(); c.moveTo(x, y); c.lineTo(x + Math.sin(w) * l, y + Math.cos(w) * l); c.stroke();
+    }
+    c.globalAlpha = 1;
+  }); t.repeat.set(2, 2); return t; });
+  const fell = randLicht(STD(0xffffff, { map: fellT, roughness: 0.95 }), 0xffb8a0, 0.45);
+  const haut = STD(0x6e1612, { roughness: 0.8 }), dunkel = STD(0x140607, { roughness: 0.9 }), zahn = STD(0xf2ead2, { roughness: 0.5 });
+  const loch = new THREE.MeshBasicMaterial({ color: 0x000000 });
+  const gold = STD(0xd8b040, { metalness: 0.4, roughness: 0.35 }), eisen = STD(0x3a3d44, { metalness: 0.4, roughness: 0.4 });
+  // Körper: breite Brust, kräftig
+  const koerper = new THREE.Group(); koerper.rotation.x = 0.08; g.add(koerper);
+  const kp = (geo, mat, x, y, z, sx = 1, sy = 1, sz = 1) => teil(geo, mat, x, y, z, sx, sy, sz, koerper);
+  kp(new THREE.SphereGeometry(0.4, 20, 16), fell, 0, 0, 0, 0.9, 1.08, 0.76);
+  kp(new THREE.SphereGeometry(0.22, 14, 10), haut, 0, -0.06, 0.19, 1.0, 1.2, 0.65);   // Bauch
+  for (const s of [-1, 1]) kp(new THREE.SphereGeometry(0.15, 12, 10), fell, s * 0.25, 0.26, 0.02, 1, 0.8, 0.9);   // Schultern
+  for (const s of [-1, 1]) {   // kurze, kräftige Beine
+    kp(new THREE.CapsuleGeometry(0.09, 0.16, 4, 10), fell, s * 0.17, -0.44, 0.03);
+    kp(new THREE.SphereGeometry(0.1, 10, 8), haut, s * 0.17, -0.6, 0.1, 1.15, 0.5, 1.5);
+  }
+  ringelSchwanz((geo, mat, x, y, z) => kp(geo, mat, x, y, z), fell, 0, -0.2, -0.27, 0.045, 1.1);
+  // ⏱️ Stoppuhr an einer Kette um den Hals
+  for (let k = 0; k < 9; k++) { const w = -1.1 + k / 8 * 2.2; kp(new THREE.TorusGeometry(0.018, 0.005, 4, 8), eisen, Math.sin(w) * 0.2, 0.3 - Math.cos(w) * 0.14, 0.24 + Math.cos(w) * 0.06).rotation.y = k % 2 ? 1.2 : 0; }
+  const uhr = new THREE.Group(); uhr.position.set(0, 0.1, 0.33); uhr.rotation.x = -0.15; koerper.add(uhr);
+  const ut = (geo, mat, x, y, z, rx = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.rotation.x = rx; uhr.add(m); return m; };
+  ut(new THREE.CylinderGeometry(0.085, 0.085, 0.03, 20), gold, 0, 0, 0, Math.PI / 2);
+  ut(new THREE.CylinderGeometry(0.07, 0.07, 0.032, 20), STD(0xf4efe0, { roughness: 0.4 }), 0, 0, 0.002, Math.PI / 2);
+  ut(new THREE.CylinderGeometry(0.018, 0.018, 0.04, 8), gold, 0, 0.1, 0);
+  for (let k = 0; k < 12; k++) { const w = k / 12 * Math.PI * 2; ut(new THREE.BoxGeometry(0.006, k % 3 ? 0.01 : 0.02, 0.004), dunkel, Math.sin(w) * 0.058, Math.cos(w) * 0.058, 0.02).rotation.z = -w; }
+  const zeiger = new THREE.Group(); zeiger.position.z = 0.022; uhr.add(zeiger);
+  const zs = new THREE.Mesh(new THREE.BoxGeometry(0.008, 0.06, 0.004), new THREE.MeshBasicMaterial({ color: 0xd01010 })); zs.position.y = 0.025; zeiger.add(zs);
+  // Kopf
+  const kopf = new THREE.Group(); kopf.position.set(0, 0.58, 0.06); g.add(kopf);
+  const kt = (geo, mat, x, y, z, sx = 1, sy = 1, sz = 1) => teil(geo, mat, x, y, z, sx, sy, sz, kopf);
+  kt(new THREE.SphereGeometry(0.28, 20, 16), fell, 0, 0, 0);
+  for (const sx of [-1, 1]) kt(new THREE.SphereGeometry(0.115, 14, 10), haut, sx * 0.095, 0.05, 0.175, 1.05, 1.1, 0.75);   // Gesichts-Herz
+  affenGesicht(kt, { r: 0.28, haut, fell, dunkel, innen: haut, braue: [0.15, 0.17], schnauze: [0, -0.1, 0.2, 0.125], nase: [0, -0.045, 0.3], ohrX: 0.98, ohrY: 0.05 });
+  for (let k = 0; k < 5; k++) { const s = kt(new THREE.ConeGeometry(0.03, 0.13 - Math.abs(k - 2) * 0.02, 5), fell, (k - 2) * 0.045, 0.3 - Math.abs(k - 2) * 0.012, -0.02); s.rotation.z = -(k - 2) * 0.22; }   // Stachel-Frisur
+  // 🕳️ hohle Augenhöhlen: groß, tief und ganz leer
+  for (const sx of [-1, 1]) {
+    kt(new THREE.SphereGeometry(0.082, 16, 12), dunkel, sx * 0.1, 0.055, 0.2, 1, 1.12, 0.6);
+    kt(new THREE.SphereGeometry(0.07, 16, 12), loch, sx * 0.1, 0.055, 0.226, 1, 1.12, 0.5);
+    const rand = kt(new THREE.TorusGeometry(0.078, 0.014, 6, 18), haut, sx * 0.1, 0.055, 0.226, 1, 1.12, 1); rand.rotation.y = sx * 0.25;
+    const br = kt(new THREE.BoxGeometry(0.15, 0.035, 0.05), fell, sx * 0.1, 0.15, 0.225); br.rotation.z = -sx * 0.38; br.rotation.y = sx * 0.25;   // böse Braue
+  }
+  // grimmiger Mund mit Zähnen
+  kt(new THREE.BoxGeometry(0.17, 0.045, 0.02), dunkel, 0, -0.14, 0.292);
+  for (let k = 0; k < 6; k++) kt(new THREE.BoxGeometry(0.022, 0.028 + (k % 2) * 0.008, 0.012), zahn, -0.065 + k * 0.026, -0.135, 0.3);
+  // Hände: dunkelrot – rechts steckt der Hammer DURCH die Hand
+  const { arme, haende } = armeBauen(fell, 0.085, (h, i) => {
+    teil(new THREE.SphereGeometry(0.11, 12, 10), haut, 0, 0, 0, 1.1, 0.78, 1.2, h);
+    for (let k = 0; k < 3; k++) { const f = teil(new THREE.CapsuleGeometry(0.03, 0.06, 4, 8), haut, (k - 1) * 0.055, -0.01, 0.12, 1, 1, 1, h); f.rotation.x = Math.PI / 2 + 0.35; }
+  });
+  g.scale.setScalar(1.3);
+  g.userData = { fell, arme, haende, maxArm: 1.4, monster: true, schulter: [new THREE.Vector3(-0.3, 0.27, 0.03), new THREE.Vector3(0.3, 0.27, 0.03)],
+    wackel(t) {
+      kopf.rotation.y = Math.sin(t * 0.7) * 0.22; kopf.rotation.z = Math.sin(t * 0.5) * 0.06;
+      zeiger.rotation.z = -Math.floor(t * 2) / 60 * Math.PI * 2 * 2;   // ⏱️ tick … tick …
+      uhr.rotation.z = Math.sin(t * 2.2) * 0.12;
+      const atem = Math.sin(t * 1.6); koerper.scale.set(1 + atem * 0.025, 1 + atem * 0.03, 1);
+    } };
+  return g;
+}
 // 🤍 Der Verschollene: ein alter, weißer Kuschel-Affe. Ausgehöhlte Augen mit winzigem rotem Punkt,
 // der Mund wurde weggerissen – da quillt nur noch Watte raus. In der rechten Hand steckt ein kleiner Dolch.
 function baueVerschollener() {
@@ -1469,7 +1555,7 @@ function baueVerschollener() {
   return g;
 }
 function baueMonster(typ) {
-  const g = { robo: baueRobo, moder: baueModer, hunter: baueHunter, cyborg: baueCyborg, verschollen: baueVerschollener }[typ];
+  const g = { robo: baueRobo, moder: baueModer, hunter: baueHunter, cyborg: baueCyborg, verschollen: baueVerschollener, hammertimer: baueHammertimer }[typ];
   const m = g ? g() : baueParasit();
   m.userData.typ = monsterOk(typ);
   return m;
@@ -1579,7 +1665,7 @@ function knastSetzen(e, an) {
   if (e === ich) { lavaRand(); if (an) for (const h of hand) h.fest = false; }
 }
 // Wo sitzt die Mütze bei welchem Monster? [x, y, z] vom Körper-Mittelpunkt aus
-const MUETZE_ORT = { parasit: [0, 0.98, 0.2], robo: [0, 0.69, 0.04], moder: [0, 0.6, 0.18], cyborg: [0, 0.88, 0], verschollen: [0, 0.84, 0], hunter: [0, 0.81, 0.24] };
+const MUETZE_ORT = { parasit: [0, 0.98, 0.2], robo: [0, 0.69, 0.04], moder: [0, 0.6, 0.18], cyborg: [0, 0.88, 0], verschollen: [0, 0.84, 0], hammertimer: [0, 0.87, 0.03], hunter: [0, 0.81, 0.24] };
 function baueMuetze() {
   const g = new THREE.Group();
   const blau = new THREE.MeshStandardMaterial({ color: 0x1d3a8a, roughness: 0.6 }), schwarz = new THREE.MeshStandardMaterial({ color: 0x111418, roughness: 0.35 });
@@ -1831,7 +1917,7 @@ function ichArmeFarbe() {
   ichHaende.forEach((h, i) => { h.userData.krallen.visible = monster && !(bohrArm && i === 1); for (const f of h.userData.faust) f.visible = !(bohrArm && i === 1); });
   if (!ichWaffe || ichWaffe.userData.typ !== waffeOk(ich.waffe)) {
     if (ichWaffe) ichHaende[1].remove(ichWaffe);
-    ichWaffe = baueWaffe(waffeOk(ich.waffe)); ichWaffe.scale.setScalar(ich.waffe === 'robohand' ? 1.9 : ich.waffe === 'dolch' ? 1.1 : 0.8);
+    ichWaffe = baueWaffe(waffeOk(ich.waffe)); ichWaffe.scale.setScalar(ich.waffe === 'robohand' ? 1.9 : ich.waffe === 'dolch' ? 1.1 : ich.waffe === 'hammer' ? 0.9 : 0.8);
     ichWaffe.traverse(o => { o.frustumCulled = false; });
     ichHaende[1].add(ichWaffe);
   }
@@ -1860,8 +1946,12 @@ function ichBewegen(dt) {
   const e = ich;
   // Kamera kippt beim Wall-Run leicht von der Wand weg
   WR.roll += (wrRollZiel - WR.roll) * (1 - Math.exp(-dt * 8));
+  // 👹 Als Hunter sitzt die Kamera höher (im Kopf vom großen Monster) – außer die Decke ist zu niedrig
+  let augeZiel = istMonster(e) ? AUGE_MONSTER : AUGE;
+  while (augeZiel > AUGE && inWand(tmpC.set(e.pos.x, e.pos.y + augeZiel + 0.12, e.pos.z))) augeZiel -= 0.1;
+  augeH += (Math.max(AUGE, augeZiel) - augeH) * (1 - Math.exp(-dt * 10));
   kamera.rotation.set(nick, gier, WR.roll, 'YXZ');
-  kamera.position.set(e.pos.x, e.pos.y + AUGE, e.pos.z);
+  kamera.position.set(e.pos.x, e.pos.y + augeH, e.pos.z);
   kamera.updateMatrixWorld();
   e.ry = gier;
 
@@ -1918,7 +2008,7 @@ function ichBewegen(dt) {
   let k;
   if (festAnzahl > 0) {
     ziel.multiplyScalar(1 / festAnzahl);
-    ziel.y -= AUGE;
+    ziel.y -= augeH;
     const d = ziel.sub(e.pos);
     if (d.length() > 0.9) d.setLength(0.9);
     k = schieben(e.pos, e.vel, d.x, d.y, d.z);
@@ -1999,7 +2089,7 @@ function ichBewegen(dt) {
   while (verlauf.length > 2 && jetzt - verlauf[0].t > 0.08) verlauf.shift();
 
   // Kamera folgt
-  kamera.position.set(e.pos.x, e.pos.y + AUGE, e.pos.z);
+  kamera.position.set(e.pos.x, e.pos.y + augeH, e.pos.z);
   kamera.updateMatrixWorld();
 
   // Hände + Arme zeichnen
@@ -2375,7 +2465,7 @@ function waffeHost(e, dir) {
   const wf = waffeOk(e.waffe);
   e.waffeT = WAFFEN[wf].abk;
   const p1 = e.pos.clone();
-  if (istSchlag(wf)) e.angriff = { t: 0.3, p1, p2: p1.clone().addScaledVector(dir, 2.0), r: 0.8, hacke: true, getroffen: new Set(), auge: p1.clone().setY(p1.y + AUGE), dir: dir.clone().normalize() };
+  if (istSchlag(wf)) e.angriff = { t: 0.3, p1, p2: p1.clone().addScaledVector(dir, 2.0), r: 0.8, hacke: true, getroffen: new Set(), auge: p1.clone().setY(p1.y + augeVon(e)), dir: dir.clone().normalize() };
   else if (wf === 'saege') e.turboT = 4;
   else if (wf === 'keine') return;
   laermMachen(e, wf === 'saege' || wf === 'bohrer' ? 1 : 0.4);
@@ -3169,7 +3259,7 @@ function ereignisZeigen(ev) {
     if (ev.w === 'saege' && e !== ich) e.turboT = 4;
     const d = Array.isArray(ev.p) && ich ? ich.pos.distanceTo(new THREE.Vector3(zahl(ev.p[0]), zahl(ev.p[1]), zahl(ev.p[2]))) : 0;
     const laut = clamp(1 - d / 45, 0.05, 1) * 0.35;
-    if (istSchlag(ev.w)) { const nah = clamp(1 - d / 45, 0.08, 1); if (ev.w === 'robohand') { if (!probe('robofaust', nah * 0.9)) { SFX.hieb(); SFX.tap('metall', 1.2); } } else if (ev.w === 'dolch') { if (!probe('dolch_stich', nah)) SFX.hieb(); } else SFX.hieb(); } else if (ev.w === 'bohrer') SFX.bohren(laut); else SFX.saege(laut);
+    if (istSchlag(ev.w)) { const nah = clamp(1 - d / 45, 0.08, 1); if (ev.w === 'robohand') { if (!probe('robofaust', nah * 0.9)) { SFX.hieb(); SFX.tap('metall', 1.2); } } else if (ev.w === 'dolch') { if (!probe('dolch_stich', nah)) SFX.hieb(); } else if (ev.w === 'hammer') { SFX.hieb(); SFX.tap('metall', 1.4); } else SFX.hieb(); } else if (ev.w === 'bohrer') SFX.bohren(laut); else SFX.saege(laut);
   }
   else if (ev.k === 'gepackt') {
     const o = affen.get(ev.wer), j = affen.get(ev.von); if (!o || !j) return;
@@ -3372,7 +3462,7 @@ vorschauSzene.add(new THREE.HemisphereLight(0xffffff, 0x445533, 1.3));
 const vorschauSonne = new THREE.DirectionalLight(0xfff1d0, 1.8); vorschauSonne.position.set(2, 4, 3); vorschauSzene.add(vorschauSonne);
 const vorschauKamera = new THREE.PerspectiveCamera(80, innerWidth / innerHeight, 0.05, 50);
 addEventListener('resize', () => { vorschauKamera.aspect = innerWidth / innerHeight; vorschauKamera.updateProjectionMatrix(); });
-function waffeText() { if (ich && istHunter(ich)) return '✊ Packen & Reißen – nur KOPF AB fängt!'; if (ich && istCyborg(ich)) return '🦾 Robo-Faust (R): schlägt ab, worauf du zielst · Q = packen, dann E/R hauen – Kopf ab = gefangen!'; if (ich && istBohrer(ich)) return '🌀 Links (Q) packen, rechts (E) Löcher bohren – wo du hinzielst! 3 Löcher = gefangen!'; if (ich && waffeOk(ich.waffe) === 'dolch') return '🗡️ Dolch (R): sticht ganz schnell zu – schlägt ab, worauf du zielst. Kopf ab = gefangen!'; if (ich && waffeOk(ich.waffe) === 'hacke') return '⛏️ Spitzhacke (R): schlägt Teile ab – Kopf ab = gefangen!'; const w = WAFFEN[waffeOk(ich && ich.waffe)]; return `${w.name} (${w.kraft})`; }
+function waffeText() { if (ich && istHunter(ich)) return '✊ Packen & Reißen – nur KOPF AB fängt!'; if (ich && istCyborg(ich)) return '🦾 Robo-Faust (R): schlägt ab, worauf du zielst · Q = packen, dann E/R hauen – Kopf ab = gefangen!'; if (ich && istBohrer(ich)) return '🌀 Links (Q) packen, rechts (E) Löcher bohren – wo du hinzielst! 3 Löcher = gefangen!'; if (ich && waffeOk(ich.waffe) === 'hammer') return '🔨 Hammer (R): haut kräftig zu – schlägt ab, worauf du zielst. Kopf ab = gefangen!'; if (ich && waffeOk(ich.waffe) === 'dolch') return '🗡️ Dolch (R): sticht ganz schnell zu – schlägt ab, worauf du zielst. Kopf ab = gefangen!'; if (ich && waffeOk(ich.waffe) === 'hacke') return '⛏️ Spitzhacke (R): schlägt Teile ab – Kopf ab = gefangen!'; const w = WAFFEN[waffeOk(ich && ich.waffe)]; return `${w.name} (${w.kraft})`; }
 let ladenOffen = false;
 function vorschauZeigen() {
   if (vorschau) vorschauSzene.remove(vorschau);

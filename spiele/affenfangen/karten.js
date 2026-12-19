@@ -1562,7 +1562,7 @@ export function weitereKarten(w) {
       const liste = w.monsterListe ? w.monsterListe() : [];
       const MFARBEN = ['#9dff6a', '#c8ccd2', '#b8d070', '#ff5a5a', '#8a8aff', '#ffb070'];
       liste.forEach(([typ, name, waffe], i) => {
-        const x = (i - (liste.length - 1) / 2) * 4.4, z = -9.2, farbe = MFARBEN[i % MFARBEN.length];
+        const x = (i - (liste.length - 1) / 2) * Math.min(4.4, 24 / Math.max(1, liste.length - 1)), z = -9.2, farbe = MFARBEN[i % MFARBEN.length];
         saeule(x, z, 1.0, 0, 0.6, MAT.fels, 'stein');
         deko(new THREE.TorusGeometry(1.0, 0.06, 6, 28), M({ color: new THREE.Color(farbe), emissive: new THREE.Color(farbe), emissiveIntensity: 0.6 }), x, 0.62, z, false).rotation.x = Math.PI / 2;
         if (w.monsterBauen) { const m = w.monsterBauen(typ); m.position.set(x, 1.15, z); m.scale.multiplyScalar(0.85); m.traverse(o => { o.castShadow = true; }); w.gruppe.add(m); galerie.push({ typ, m, x, z }); }
