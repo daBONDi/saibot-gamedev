@@ -483,8 +483,7 @@ const PROBEN = {   // ⭐ Favoriten vom Sound-Editor (0 = Datei ohne _vN)
   sieg_jubel: [1, 2, 3, 4], knopf: [1, 2, 3, 4], landen: [1, 2, 3, 4], hoehle_wind: [1, 2, 4], portal_weich: [1, 2, 3, 4],
   robofaust: [1, 2, 3, 4], dolch_stich: [1, 2, 3, 4], verschollen_stoehnen: [1, 2, 3, 4], bauch_auf: [1, 2, 3, 4],
   geist_buh: [1, 2, 3], hexe_lachen: [2, 3, 4], kessel_blubbern: [2, 3, 4], moebel_knarren: [1, 2, 3, 4],
-  // 🦉 eule: alle 4 waren schlecht → neue Versionen eule2_v1..4 (warten auf Favoriten)
-  eule2: [1, 2, 3, 4],
+  eule2: [1, 2, 4],   // 🦉 Favoriten
 };
 const probenPuffer = {}, probenZuletzt = {};
 let probenGeladen = false;
