@@ -4,10 +4,10 @@
 //  dadurch schiebt man den Körper – loslassen = fliegen!
 // =====================================================================
 import * as THREE from 'three';
-import { weitereKarten } from './karten.js?v=9';
+import { weitereKarten } from './karten.js?v=10';
 import { kosmetikAnbauen, koOk, zufallsKo, laden, bananenDazu, ladenZeigen, KOSMETIK } from './kosmetik.js?v=6';
 
-const VERSION = 14;
+const VERSION = 15;
 const VORSILBE = 'affenfangen-raum-';
 const PEERJS_URL = 'https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js';
 const MAX_SPIELER = 10;
@@ -322,6 +322,7 @@ function bauUrwald() {
 //  🗺️ Alle Karten
 // ---------------------------------------------------------------------
 const WK = weitereKarten({ THREE, kiste, saeule, deko, boden, malTextur, flecken, zufall, gruppe: kartenGruppe, koll: KOLL, fassbar: FASSBAR,
+  ich: () => ich, klang: () => (ac ? { ton, rauschen } : null), meldung: (h, f, d) => meldung(h, f, d),
   monsterListe: () => MONSTER_TYPEN.map(t => [t, MONSTER[t].name, WAFFEN[MONSTER[t].waffe].name]), monsterBauen: t => lobbyMonster(t) });
 // 👹 Monster für die Lobby-Galerie: mit Waffe und Armen in Pose
 function lobbyMonster(typ) {

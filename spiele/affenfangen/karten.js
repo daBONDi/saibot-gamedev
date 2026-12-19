@@ -1511,7 +1511,7 @@ export function weitereKarten(w) {
     const m = deko(new THREE.PlaneGeometry(breite, hoehe), M({ map: t, roughness: 0.8, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: 0.35 }), x, y, z, false);
     m.rotation.y = ry; return m;
   };
-  const LOBBY_KARTEN = [['urwald', '🌴 Urwald', '#5fd35f', 0x3fa83f], ['backrooms', '🟨 Backrooms', '#ffe14a', 0xd8c040], ['baustelle', '🏗️ Baustelle', '#ff9a3a', 0xe07a20], ['eisberg', '❄️ Eisberg', '#8fe0ff', 0x5ac8f0], ['daecher', '🏙️ Dächer', '#ff8ad8', 0xd85aa8], ['freizeitpark', '🎡 Freizeitpark', '#ff6a4a', 0xff5a3a]];
+  const LOBBY_KARTEN = [['urwald', '🌴 Urwald', '#5fd35f', 0x3fa83f], ['backrooms', '🟨 Backrooms', '#ffe14a', 0xd8c040], ['baustelle', '🏗️ Baustelle', '#ff9a3a', 0xe07a20], ['eisberg', '❄️ Eisberg', '#8fe0ff', 0x5ac8f0], ['daecher', '🏙️ Dächer', '#ff8ad8', 0xd85aa8], ['freizeitpark', '🎡 Freizeitpark', '#ff6a4a', 0xff5a3a], ['spukschloss', '👻 Spukschloss', '#b89aff', 0x8a5ad8]];
   const LOBBY_MODI = [['lava', '👹 Monster-Seuche', '#ff6a4a'], ['parasit', '🦠 Parasit-Jagd', '#9dff6a'], ['fangen', '🖐️ Fangen', '#7ab8ff'], ['frei', '🌴 Freies Klettern', '#ffd23f']];
   let tafel = null;
   const galerie = [];   // 👹 Monster auf Sockeln
@@ -1534,7 +1534,7 @@ export function weitereKarten(w) {
       for (let k = 0; k < 6; k++) { const wk = k / 6 * Math.PI * 2; deko(new THREE.SphereGeometry(2.6, 12, 9), M({ color: k % 2 ? 0x4f9a3a : 0x3f8a2e, roughness: 0.9 }), Math.cos(wk) * 2.8, 12.9, Math.sin(wk) * 2.8); }
       // 🌀 Karten-Tore an der Nordwand: reinlaufen = Karte aussuchen
       LOBBY_KARTEN.forEach(([id, name, farbe, hex], i) => {
-        const x = (i - (LOBBY_KARTEN.length - 1) / 2) * 5, z = -14.6;
+        const x = (i - (LOBBY_KARTEN.length - 1) / 2) * Math.min(5, 25 / (LOBBY_KARTEN.length - 1)), z = -14.6;
         kiste(x - 1.7, 0, z - 0.3, x - 1.3, 3.4, z + 0.3, MAT.holzBrett, 'holz'); kiste(x + 1.3, 0, z - 0.3, x + 1.7, 3.4, z + 0.3, MAT.holzBrett, 'holz');
         kiste(x - 1.7, 3.4, z - 0.3, x + 1.7, 3.8, z + 0.3, MAT.holzBrett, 'holz');
         const glas = deko(new THREE.PlaneGeometry(2.6, 3.4), M({ color: hex, emissive: hex, emissiveIntensity: 0.9, transparent: true, opacity: 0.75, side: THREE.DoubleSide }), x, 1.7, z + 0.05, false);
@@ -1720,5 +1720,398 @@ export function weitereKarten(w) {
     }
   };
 
-  return { karten: { backrooms, baustelle, eisberg, daecher, freizeitpark, lobby }, urwaldExtra, urwaldUpdate };
+  // =====================================================================
+  //  👻 SPUKSCHLOSS: Nacht, Geister, fliegende Möbel im Rittersaal,
+  //  vier Türme, Friedhof, Geistersee und die Hexenstube 🧙
+  // =====================================================================
+  const spukZeit = () => (Date.now() / 1000) % 100000;   // gleiche Zeit bei allen (online)
+  const SP = { moebel: [], geister: [], fledermaeuse: [], augen: [], feuer: [], kerzen: [], blasen: [], hexe: null, kessel: null, kesselLicht: null, kronleuchter: null, besen: null, lacheT: 0, buhT: 0, feuerLicht: null };
+  const SPM = {
+    stein: M({ map: malTextur(256, (g, n, z) => {
+      g.fillStyle = '#5a5862'; g.fillRect(0, 0, n, n);
+      for (let y = 0; y < n; y += 32) for (let x = (y / 32) % 2 * 24; x < n + 48; x += 48) { g.fillStyle = ['#625f6a', '#55525c', '#6a6772', '#4e4c56'][Math.floor(z() * 4)]; g.fillRect(x + 1, y + 1, 45, 29); }
+      g.fillStyle = '#34323a'; for (let y = 0; y < n; y += 32) g.fillRect(0, y, n, 2);
+      flecken(g, n, z, ['#3e5a3a', '#4a6a40'], 30, 2, 10);   // Moos
+    }), roughness: 0.95 }),
+    boden: M({ map: malTextur(128, (g, n) => { for (let x = 0; x < 4; x++) for (let y = 0; y < 4; y++) { g.fillStyle = (x + y) % 2 ? '#3a3640' : '#76707e'; g.fillRect(x * 32, y * 32, 32, 32); } }), roughness: 0.5 }),
+    gras: M({ map: malTextur(256, (g, n, z) => { g.fillStyle = '#22301e'; g.fillRect(0, 0, n, n); flecken(g, n, z, ['#2a3a24', '#1a2616', '#34402a', '#2a2a22'], 400, 2, 10); }), roughness: 1 }),
+    holz: M({ color: 0x4a2e1e, roughness: 0.8 }), holzHell: M({ color: 0x7a4e2e, roughness: 0.8 }),
+    samt: M({ color: 0x8a1a2a, roughness: 1 }), gold: M({ color: 0xd8a83a, metalness: 0.5, roughness: 0.35 }),
+    eisen: M({ color: 0x2a2a30, metalness: 0.5, roughness: 0.5 }), schwarz: M({ color: 0x111114, roughness: 0.6 }),
+    flamme: M({ color: 0xffb040, emissive: 0xff7a1a, emissiveIntensity: 2.2 }), kerze: M({ color: 0xf4ecd8, roughness: 0.7 }),
+    geist: new THREE.MeshStandardMaterial({ color: 0xf4f8ff, emissive: 0xb8d0ff, emissiveIntensity: 0.7, transparent: true, opacity: 0.72, depthWrite: false, roughness: 0.4 }),
+    trank: M({ color: 0x6aff4a, emissive: 0x3ad81a, emissiveIntensity: 1.6, roughness: 0.2 }),
+    hexeHaut: M({ color: 0x8ac86a, roughness: 0.8 }), hexeKleid: M({ color: 0x5a2a8a, roughness: 0.9 }),
+    kuerbis: M({ color: 0xff8a1a, emissive: 0xc85a00, emissiveIntensity: 0.5, roughness: 0.7 }),
+    netz: M({ map: malTextur(128, (g, n) => { g.clearRect(0, 0, n, n); g.strokeStyle = 'rgba(255,255,255,0.7)'; g.lineWidth = 1.2; for (let k = 0; k < 8; k++) { const w = k / 8 * Math.PI / 2; g.beginPath(); g.moveTo(0, 0); g.lineTo(Math.cos(w) * n * 1.4, Math.sin(w) * n * 1.4); g.stroke(); } for (let r = 16; r < n * 1.4; r += 16) { g.beginPath(); g.arc(0, 0, r, 0, Math.PI / 2); g.stroke(); } }), transparent: true, side: THREE.DoubleSide, depthWrite: false }),
+    see: M({ color: 0x2a6a4a, emissive: 0x1a8a5a, emissiveIntensity: 0.5, roughness: 0.1, transparent: true, opacity: 0.8 }),
+  };
+  // 🪑 Fliegende Möbel: Aussehen + eine Kollisions-Kiste, die mitfliegt (wer draufsteht, fliegt mit!)
+  const moebelTeile = {
+    stuhl(g, mat) { const t = (geo, x, y, z) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); g.add(m); }; t(new THREE.BoxGeometry(0.6, 0.08, 0.6), 0, 0, 0); t(new THREE.BoxGeometry(0.6, 0.7, 0.07), 0, 0.38, -0.27); for (const [a, b] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) t(new THREE.BoxGeometry(0.06, 0.5, 0.06), a * 0.26, -0.27, b * 0.26); return [0.32, 0.3, 0.32]; },
+    tisch(g, mat) { const t = (geo, x, y, z) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); g.add(m); }; t(new THREE.BoxGeometry(1.6, 0.1, 1.0), 0, 0, 0); for (const [a, b] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) t(new THREE.BoxGeometry(0.08, 0.7, 0.08), a * 0.72, -0.4, b * 0.42); const k = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.25, 8), SPM.kerze); k.position.set(0, 0.17, 0); g.add(k); return [0.8, 0.4, 0.8]; },
+    sofa(g) { const t = (geo, m, x, y, z) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); g.add(o); }; t(new THREE.BoxGeometry(1.9, 0.35, 0.85), SPM.samt, 0, 0, 0); t(new THREE.BoxGeometry(1.9, 0.6, 0.2), SPM.samt, 0, 0.45, -0.35); for (const s of [-1, 1]) t(new THREE.BoxGeometry(0.2, 0.4, 0.85), SPM.samt, s * 0.95, 0.25, 0); for (const s of [-1, 1]) t(new THREE.BoxGeometry(0.08, 0.2, 0.08), SPM.gold, s * 0.85, -0.25, 0.35); return [1.0, 0.35, 1.0]; },
+    regal(g) { const t = (geo, m, x, y, z) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); g.add(o); }; t(new THREE.BoxGeometry(1.3, 2.0, 0.08), SPM.holz, 0, 0, -0.2); for (const s of [-1, 1]) t(new THREE.BoxGeometry(0.08, 2.0, 0.45), SPM.holz, s * 0.62, 0, 0); for (let k = 0; k < 4; k++) { t(new THREE.BoxGeometry(1.2, 0.05, 0.45), SPM.holz, 0, -0.95 + k * 0.6, 0); for (let b = 0; b < 7; b++) t(new THREE.BoxGeometry(0.11, 0.38, 0.3), M({ color: [0x8a2a2a, 0x2a4a8a, 0x2a6a3a, 0x8a6a2a, 0x5a2a6a][(b + k) % 5] }), -0.48 + b * 0.16, -0.72 + k * 0.6, 0.02); } return [0.65, 1.0, 0.65]; },
+    klavier(g) { const t = (geo, m, x, y, z) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); g.add(o); }; t(new THREE.BoxGeometry(1.6, 1.1, 0.6), SPM.schwarz, 0, 0, -0.1); t(new THREE.BoxGeometry(1.5, 0.06, 0.3), M({ color: 0xf4f4f0 }), 0, -0.05, 0.32); for (let k = 0; k < 10; k++) t(new THREE.BoxGeometry(0.05, 0.05, 0.18), SPM.schwarz, -0.66 + k * 0.15, -0.0, 0.28); for (const s of [-1, 1]) t(new THREE.BoxGeometry(0.1, 0.6, 0.1), SPM.schwarz, s * 0.7, -0.8, 0.3); return [0.85, 0.55, 0.85]; },
+    sessel(g) { const t = (geo, m, x, y, z) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); g.add(o); }; t(new THREE.BoxGeometry(0.9, 0.35, 0.85), SPM.samt, 0, 0, 0); t(new THREE.BoxGeometry(0.9, 0.9, 0.2), SPM.samt, 0, 0.55, -0.35); for (const s of [-1, 1]) t(new THREE.BoxGeometry(0.15, 0.45, 0.85), SPM.samt, s * 0.45, 0.3, 0); return [0.5, 0.35, 0.5]; },
+  };
+  const fliegMoebel = (typ, bahn) => {
+    const g = new THREE.Group(); const ext = moebelTeile[typ](g, SPM.holzHell);
+    g.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; o.userData.art = 'holz'; w.fassbar.push(o); } });
+    w.gruppe.add(g);
+    const c = { typ: 'box', x0: 0, y0: -60, z0: 0, x1: 0, y1: -59, z1: 0, bew: { x: 0, y: 0, z: 0 } };
+    w.koll.push(c);
+    SP.moebel.push({ g, c, ext, bahn, da: false });
+  };
+  // 👻 Geist: runder Kopf, wehendes Tuch, schwarze Augen, "O"-Mund
+  const geistBau = () => {
+    const g = new THREE.Group();
+    const kopf = new THREE.Mesh(new THREE.SphereGeometry(0.55, 18, 14), SPM.geist); kopf.position.y = 0.35; g.add(kopf);
+    const tuch = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.8, 1.1, 18, 1, true), SPM.geist); tuch.position.y = -0.3; g.add(tuch);
+    for (let k = 0; k < 7; k++) { const a = k / 7 * Math.PI * 2, z = new THREE.Mesh(new THREE.SphereGeometry(0.2, 8, 6), SPM.geist); z.position.set(Math.cos(a) * 0.68, -0.85, Math.sin(a) * 0.68); z.scale.y = 1.5; g.add(z); }
+    for (const s of [-1, 1]) { const a = new THREE.Mesh(new THREE.SphereGeometry(0.11, 10, 8), SPM.schwarz); a.position.set(s * 0.19, 0.45, 0.48); a.scale.set(1, 1.5, 0.5); g.add(a); }
+    const mund = new THREE.Mesh(new THREE.SphereGeometry(0.1, 10, 8), SPM.schwarz); mund.position.set(0, 0.16, 0.5); mund.scale.set(1, 1.3, 0.5); g.add(mund);
+    const arme = [];
+    for (const s of [-1, 1]) { const a = new THREE.Mesh(new THREE.CapsuleGeometry(0.1, 0.4, 4, 8), SPM.geist); a.position.set(s * 0.6, 0.0, 0.15); a.rotation.z = s * 1.0; g.add(a); arme.push(a); }
+    g.userData = { mund, arme };
+    w.gruppe.add(g); return g;
+  };
+  // 🎃 Kürbis mit Gesicht
+  const kuerbis = (x, z, gr = 1) => {
+    const k = deko(new THREE.SphereGeometry(0.4 * gr, 12, 10), SPM.kuerbis, x, 0.32 * gr, z); k.scale.y = 0.8;
+    deko(new THREE.CylinderGeometry(0.05 * gr, 0.06 * gr, 0.15 * gr, 6), M({ color: 0x3a5a1a }), x, 0.68 * gr, z, false);
+    const gm = M({ color: 0xffe14a, emissive: 0xffb01a, emissiveIntensity: 2 });
+    for (const s of [-1, 1]) { const a = deko(new THREE.ConeGeometry(0.07 * gr, 0.1 * gr, 3), gm, x + s * 0.13 * gr, 0.4 * gr, z + 0.36 * gr, false); a.rotation.x = Math.PI / 2; }
+    const m = deko(new THREE.BoxGeometry(0.28 * gr, 0.06 * gr, 0.05), gm, x, 0.22 * gr, z + 0.37 * gr, false);
+  };
+  // 🖼️ Gemälde, dessen Augen dir folgen 👀
+  const gemaelde = (x, y, z, ry, farbe) => {
+    const tex = malTextur(128, (g, n) => {
+      g.fillStyle = '#2a1a2a'; g.fillRect(0, 0, n, n);
+      g.fillStyle = farbe; g.beginPath(); g.ellipse(n / 2, n * 0.95, n * 0.42, n * 0.38, 0, 0, 7); g.fill();       // Schultern
+      g.fillStyle = '#8a5a32'; g.beginPath(); g.arc(n / 2, n * 0.45, n * 0.26, 0, 7); g.fill();                   // Affenkopf
+      g.fillStyle = '#d8b48a'; g.beginPath(); g.ellipse(n / 2, n * 0.52, n * 0.15, n * 0.12, 0, 0, 7); g.fill();
+      for (const s of [-1, 1]) { g.fillStyle = '#f4f0e0'; g.beginPath(); g.arc(n / 2 + s * n * 0.09, n * 0.4, n * 0.055, 0, 7); g.fill(); }
+      g.fillStyle = '#1a1010'; g.fillRect(n * 0.42, n * 0.58, n * 0.16, 3);
+      g.fillStyle = '#d8a83a'; g.fillRect(n * 0.3, n * 0.12, n * 0.4, n * 0.08);   // Krone
+    });
+    const grp = new THREE.Group(); grp.position.set(x, y, z); grp.rotation.y = ry; w.gruppe.add(grp);
+    const rahmen = new THREE.Mesh(new THREE.BoxGeometry(1.6, 2.0, 0.1), SPM.gold); grp.add(rahmen);
+    const bild = new THREE.Mesh(new THREE.PlaneGeometry(1.35, 1.75), M({ map: tex, roughness: 0.8 })); bild.position.z = 0.06; grp.add(bild);
+    for (const s of [-1, 1]) {
+      const p = new THREE.Mesh(new THREE.SphereGeometry(0.035, 8, 6), SPM.schwarz); p.position.set(s * 0.105, 0.09, 0.075); grp.add(p);
+      SP.augen.push({ p, grp, x0: s * 0.105, y0: 0.09 });
+    }
+  };
+  // 🕯️ Kerze mit flackernder Flamme
+  const kerze = (x, y, z, h = 0.3) => {
+    deko(new THREE.CylinderGeometry(0.045, 0.05, h, 8), SPM.kerze, x, y + h / 2, z, false);
+    const f = deko(new THREE.ConeGeometry(0.035, 0.1, 6), SPM.flamme, x, y + h + 0.05, z, false);
+    SP.kerzen.push(f);
+  };
+  const spukschloss = {
+    id: 'spukschloss', name: '👻 Spukschloss', rand: 48,
+    stimmung: { himmel: 0x1a1430, nebel: 0x2a2442, near: 14, far: 80, hemi: 0x9a90d0, boden: 0x1a1a24, hemiI: 0.85, sonne: 0.7, sonneFarbe: 0xa8b8ff },
+    bauen() {
+      SP.moebel.length = SP.geister.length = SP.fledermaeuse.length = SP.augen.length = SP.feuer.length = SP.kerzen.length = SP.blasen.length = 0;
+      boden(SPM.gras, 'gras', 200, 60);
+      const ST = SPM.stein;
+      // 🧱 Burgmauer rundherum
+      kiste(-49, 0, -49, 49, 6, -48, ST, 'stein'); kiste(-49, 0, 48, 49, 6, 49, ST, 'stein');
+      kiste(-49, 0, -48, -48, 6, 48, ST, 'stein'); kiste(48, 0, -48, 49, 6, 48, ST, 'stein');
+      // 🌕 Mond
+      const mond = deko(new THREE.SphereGeometry(9, 20, 16), new THREE.MeshBasicMaterial({ color: 0xfff6d8, fog: false }), -70, 75, -150, false);
+      // 🏰 Rittersaal (Hauptschloss) x -14..14, z -18..4, 9 m hoch
+      const H = 9, X0 = -14, X1 = 14, Z0 = -18, Z1 = 4;
+      const fenster = (m) => ({ m, b: 1.4, u: 3.0, o: 6.5 });
+      wandL('x', Z0, X0 - 0.15, X1 + 0.15, 0, H, [fenster(-10), fenster(-5), fenster(5), fenster(10)], ST, 'stein');
+      wandL('x', Z1, X0 - 0.15, X1 + 0.15, 0, H, [{ m: 0, b: 3.2, u: 0, o: 4.6 }, fenster(-9), fenster(9)], ST, 'stein');
+      wandL('z', X0, Z0 + 0.15, Z1 - 0.15, 0, H, [{ m: -10, b: 1.8, u: 0, o: 2.6 }, fenster(-1)], ST, 'stein');
+      wandL('z', X1, Z0 + 0.15, Z1 - 0.15, 0, H, [{ m: -2, b: 1.8, u: 0, o: 2.6 }, fenster(-12)], ST, 'stein');
+      kiste(X0 - 0.4, H, Z0 - 0.4, X1 + 0.4, H + 0.4, Z1 + 0.4, ST, 'stein');   // Dach
+      for (let x = X0; x <= X1; x += 2) { kiste(x - 0.4, H + 0.4, Z0 - 0.4, x + 0.4, H + 1.2, Z0, ST, 'stein'); kiste(x - 0.4, H + 0.4, Z1, x + 0.4, H + 1.2, Z1 + 0.4, ST, 'stein'); }
+      for (let z = Z0 + 2; z <= Z1 - 2; z += 2) { kiste(X0 - 0.4, H + 0.4, z - 0.4, X0, H + 1.2, z + 0.4, ST, 'stein'); kiste(X1, H + 0.4, z - 0.4, X1 + 0.4, H + 1.2, z + 0.4, ST, 'stein'); }
+      const fb = deko(new THREE.PlaneGeometry(X1 - X0 - 0.3, Z1 - Z0 - 0.3), SPM.boden, 0, 0.02, (Z0 + Z1) / 2, false); fb.rotation.x = -Math.PI / 2;
+      const decke = deko(new THREE.PlaneGeometry(X1 - X0, Z1 - Z0), M({ color: 0x2a2630, roughness: 1 }), 0, H - 0.01, (Z0 + Z1) / 2, false); decke.rotation.x = Math.PI / 2;
+      // roter Teppich zur Tür
+      const tep = deko(new THREE.PlaneGeometry(2.4, 18), SPM.samt, 0, 0.03, -5, false); tep.rotation.x = -Math.PI / 2;
+      // Galerie oben (Norden + Osten) mit Geländer, Treppe an der Westwand
+      kiste(X0 + 0.15, 4.5, Z0 + 0.15, X1 - 0.15, 4.8, -15, SPM.holz, 'holz');
+      kiste(12.2, 4.5, -15, X1 - 0.15, 4.8, 2, SPM.holz, 'holz');
+      kiste(-12.2, 4.8, -15.08, 12.2, 5.7, -14.92, SPM.holz, 'holz');
+      kiste(12.12, 4.8, -15, 12.28, 5.7, 2, SPM.holz, 'holz');
+      for (let k = 0; k < 9; k++) kiste(X0 + 0.15, 0, -4.2 - (k + 1) * 1.2, -12.2, 0.5 * (k + 1), -4.2 - k * 1.2, ST, 'stein');
+      // 🔥 Kamin
+      kiste(-2.4, 0, Z0 + 0.15, -1.6, 3.4, Z0 + 1.2, ST, 'stein'); kiste(1.6, 0, Z0 + 0.15, 2.4, 3.4, Z0 + 1.2, ST, 'stein'); kiste(-2.6, 3.0, Z0 + 0.15, 2.6, 3.6, Z0 + 1.4, ST, 'stein');
+      for (let k = 0; k < 5; k++) SP.feuer.push(deko(new THREE.ConeGeometry(0.25, 0.9, 7), SPM.flamme, -0.8 + k * 0.4, 0.45, Z0 + 0.7, false));
+      SP.feuerLicht = new THREE.PointLight(0xff8a3a, 14, 16, 1.6); SP.feuerLicht.position.set(0, 1.5, Z0 + 2); w.gruppe.add(SP.feuerLicht);
+      // 🖼️ Gemälde mit Augen
+      gemaelde(X0 + 0.22, 2.6, 1.5, Math.PI / 2, '#3a4a8a');
+      gemaelde(X1 - 0.22, 2.6, -6, -Math.PI / 2, '#8a2a3a');
+      gemaelde(-8, 2.6, Z0 + 0.22, 0, '#2a6a4a');
+      gemaelde(8, 2.6, Z0 + 0.22, 0, '#6a3a8a');
+      // ⚔️ Ritterrüstungen
+      for (const x of [-10, -6, 6, 10]) {
+        kiste(x - 0.3, 0, Z1 - 0.9, x + 0.3, 1.9, Z1 - 0.4, M({ color: 0x9aa2aa, metalness: 0.35, roughness: 0.4 }), 'stein');
+        deko(new THREE.SphereGeometry(0.25, 12, 10), M({ color: 0x9aa2aa, metalness: 0.35, roughness: 0.4 }), x, 2.15, Z1 - 0.65);
+        deko(new THREE.BoxGeometry(0.3, 0.04, 0.05), SPM.schwarz, x, 2.18, Z1 - 0.92, false);
+        deko(new THREE.CylinderGeometry(0.03, 0.03, 2.8, 6), SPM.holz, x + 0.42, 1.4, Z1 - 0.65);
+        deko(new THREE.ConeGeometry(0.07, 0.3, 6), M({ color: 0xc8ccd2, metalness: 0.4 }), x + 0.42, 2.9, Z1 - 0.65, false);
+      }
+      // 🕯️ Kerzen auf der Galerie + Spinnweben in den Ecken
+      for (let x = -11; x <= 11; x += 4.4) kerze(x, 4.8, -16.8);
+      for (const [x, y, z, ry] of [[X0 + 0.2, H - 0.2, Z0 + 0.2, 0], [X1 - 0.2, H - 0.2, Z0 + 0.2, -Math.PI / 2], [X0 + 0.2, H - 0.2, Z1 - 0.2, Math.PI / 2], [X1 - 0.2, H - 0.2, Z1 - 0.2, Math.PI]]) { const n = deko(new THREE.PlaneGeometry(2.4, 2.4), SPM.netz, x, y, z, false); n.rotation.set(Math.PI, ry + Math.PI / 4, 0); n.position.y -= 1.0; }
+      // 💡 Kronleuchter (schwingt! man kann sich draufstellen)
+      SP.kronleuchter = (() => {
+        const g = new THREE.Group(); w.gruppe.add(g);
+        const ring = new THREE.Mesh(new THREE.TorusGeometry(1.2, 0.08, 8, 24), SPM.gold); ring.rotation.x = Math.PI / 2; g.add(ring);
+        const platte = new THREE.Mesh(new THREE.CylinderGeometry(1.25, 1.25, 0.12, 18), SPM.eisen); g.add(platte);
+        for (let k = 0; k < 8; k++) { const a = k / 8 * Math.PI * 2; const kz = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.05, 0.25, 8), SPM.kerze); kz.position.set(Math.cos(a) * 1.15, 0.18, Math.sin(a) * 1.15); g.add(kz); const fl = new THREE.Mesh(new THREE.ConeGeometry(0.035, 0.1, 6), SPM.flamme); fl.position.set(Math.cos(a) * 1.15, 0.36, Math.sin(a) * 1.15); g.add(fl); SP.kerzen.push(fl); }
+        const kette = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 1, 6), SPM.eisen); w.gruppe.add(kette);
+        const licht = new THREE.PointLight(0xffc070, 10, 18, 1.6); g.add(licht); licht.position.y = 0.4;
+        g.traverse(o => { if (o.isMesh) { o.userData.art = 'holz'; w.fassbar.push(o); } });
+        const c = { typ: 'box', x0: 0, y0: -60, z0: 0, x1: 0, y1: -59, z1: 0, bew: { x: 0, y: 0, z: 0 } }; w.koll.push(c);
+        return { g, kette, c, da: false };
+      })();
+      // 🪑 Fliegende Möbel im Saal
+      [['stuhl', 0, -7, 5.5, 1.6, 0.22, 0], ['stuhl', 0, -7, 5.5, 2.4, 0.22, 2.1], ['stuhl', 0, -7, 7, 3.4, -0.17, 1], ['stuhl', 0, -7, 3, 5.6, 0.3, 4.2],
+        ['tisch', 0, -7, 3.5, 2.2, -0.12, 3.1], ['sofa', 0, -7, 7.5, 4.2, 0.1, 0.5], ['regal', 0, -7, 6.5, 6.8, -0.08, 2.6], ['klavier', 0, -7, 4, 7.2, 0.14, 5], ['sessel', 0, -7, 2, 3.2, -0.25, 1.7], ['tisch', 0, -7, 6.2, 5.8, 0.09, 4.5]]
+        .forEach(([typ, cx, cz, r, h, om, ph]) => fliegMoebel(typ, { cx, cz, r, h, om, ph }));
+      // 🗼 Vier Türme mit Plattformen und Spitzdach
+      for (const [tx, tz] of [[-16.5, -19.5], [16.5, -19.5], [-16.5, 5.5], [16.5, 5.5]]) {
+        saeule(tx, tz, 3, 0, 16, ST, 'stein');
+        for (const y of [5.5, 10.5]) saeule(tx, tz, 3.45, y, y + 0.3, SPM.holz, 'holz');
+        saeule(tx, tz, 3.6, 16, 16.35, ST, 'stein');
+        for (let k = 0; k < 8; k++) { const a = k / 8 * Math.PI * 2; kiste(tx + Math.cos(a) * 3.3 - 0.35, 16.35, tz + Math.sin(a) * 3.3 - 0.35, tx + Math.cos(a) * 3.3 + 0.35, 17.2, tz + Math.sin(a) * 3.3 + 0.35, ST, 'stein'); }
+        for (const [a, b] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) saeule(tx + a * 2.3, tz + b * 2.3, 0.18, 16.35, 19.5, SPM.holz, 'holz');
+        const dach = deko(new THREE.ConeGeometry(4.3, 5.5, 8), M({ color: 0x3a2a5a, roughness: 0.8 }), tx, 22.2, tz); dach.castShadow = true;
+        for (let k = 0; k < 3; k++) { const f = deko(new THREE.BoxGeometry(0.5, 0.9, 0.1), M({ color: 0xffd23f, emissive: 0xffb01a, emissiveIntensity: 0.9 }), tx + Math.cos(k * 2.1) * 3.02, 3 + k * 4, tz + Math.sin(k * 2.1) * 3.02, false); f.rotation.y = -k * 2.1 + Math.PI / 2; }
+        deko(new THREE.CylinderGeometry(0.03, 0.03, 1.6, 5), SPM.eisen, tx, 25.6, tz, false);
+        deko(new THREE.BoxGeometry(0.8, 0.5, 0.02), M({ color: 0x8a1a8a, side: THREE.DoubleSide }), tx + 0.4, 26, tz, false);
+      }
+      // 🧙 Hexenstube (Osten) – grünes Licht, Kessel zum Draufspringen
+      haus({ x0: 21, z0: -14, x1: 31, z1: -2, sh: 4.5, wm: ST, dm: M({ color: 0x3a2a4a, roughness: 0.9 }), bm: M({ map: TEX.holzwand, color: 0x6a5a5a, roughness: 0.9 }), art: 'stein', licht: 0x7aff6a,
+        oeff: [{ s: 'w', m: 0.5, t: 'tuer' }, { s: 'n', m: 0.5, t: 'fenster' }, { s: 'o', m: 0.3, t: 'fenster' }, { s: 's', m: 0.7, t: 'fenster' }] });
+      const hdach = deko(new THREE.ConeGeometry(8.2, 5, 4), M({ color: 0x4a2a6a, roughness: 0.9 }), 26, 7.7, -8); hdach.rotation.y = Math.PI / 4; hdach.rotation.z = 0.08;
+      deko(new THREE.CylinderGeometry(0.4, 0.5, 3, 8), ST, 29, 7, -11);   // schiefer Schornstein
+      schild(['🧙 Hexenstube', 'Hihihi!'], 20.6, 3.3, -8, -Math.PI / 2, 2.6, '#9dff6a', 1.1);
+      // Kessel
+      const KX = 25.6, KZ = -8;
+      saeule(KX, KZ, 1.0, 0.3, 1.15, SPM.eisen, 'stein');
+      w.koll.push({ typ: 'zyl', x: KX, z: KZ, r: 0.95, y0: 1.15, y1: 1.4, huepf: true });   // 🧪 Zaubertrank = Trampolin!
+      deko(new THREE.TorusGeometry(1.0, 0.09, 8, 24), SPM.eisen, KX, 1.17, KZ).rotation.x = Math.PI / 2;
+      const trank = deko(new THREE.CircleGeometry(0.95, 24), SPM.trank, KX, 1.12, KZ, false); trank.rotation.x = -Math.PI / 2;
+      for (let k = 0; k < 3; k++) { const a = k / 3 * Math.PI * 2; deko(new THREE.BoxGeometry(0.12, 0.35, 0.12), SPM.eisen, KX + Math.cos(a) * 0.8, 0.15, KZ + Math.sin(a) * 0.8, false); }
+      for (let k = 0; k < 4; k++) { const s = deko(new THREE.BoxGeometry(1.4, 0.14, 0.14), SPM.holz, KX, 0.08, KZ, false); s.rotation.y = k * 0.8; }
+      for (let k = 0; k < 4; k++) SP.feuer.push(deko(new THREE.ConeGeometry(0.18, 0.45, 6), SPM.flamme, KX + (k - 1.5) * 0.3, 0.25, KZ + ((k % 2) - 0.5) * 0.3, false));
+      for (let k = 0; k < 10; k++) SP.blasen.push({ m: deko(new THREE.SphereGeometry(0.08, 8, 6), SPM.trank, KX, 1.15, KZ, false), x: (Math.random() - 0.5) * 1.4, z: (Math.random() - 0.5) * 1.4, t: Math.random() });
+      SP.kesselLicht = new THREE.PointLight(0x6aff4a, 8, 9, 1.5); SP.kesselLicht.position.set(KX, 2.2, KZ); w.gruppe.add(SP.kesselLicht);
+      SP.kessel = { x: KX, z: KZ };
+      // die Hexe 🧙‍♀️ (rührt im Kessel, lacht, wenn du kommst)
+      SP.hexe = (() => {
+        const g = new THREE.Group(); g.position.set(KX + 1.9, 0, KZ); g.rotation.y = -Math.PI / 2; w.gruppe.add(g);
+        const t = (geo, m, x, y, z, e = g) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.castShadow = true; e.add(o); return o; };
+        t(new THREE.ConeGeometry(0.62, 1.6, 16), SPM.hexeKleid, 0, 0.8, 0);
+        t(new THREE.TorusGeometry(0.34, 0.04, 6, 16), M({ color: 0x1a1a1a }), 0, 1.15, 0).rotation.x = Math.PI / 2;
+        t(new THREE.BoxGeometry(0.1, 0.08, 0.04), SPM.gold, 0, 1.15, 0.33);
+        t(new THREE.SphereGeometry(0.3, 14, 10), SPM.hexeKleid, 0, 1.55, 0, g).scale.set(1.2, 0.8, 0.9);
+        const kopf = new THREE.Group(); kopf.position.set(0, 1.92, 0.02); g.add(kopf);
+        t(new THREE.SphereGeometry(0.27, 16, 12), SPM.hexeHaut, 0, 0, 0, kopf);
+        t(new THREE.ConeGeometry(0.1, 0.2, 8), SPM.hexeHaut, 0, -0.27, 0.1, kopf).rotation.x = Math.PI + 0.4;   // spitzes Kinn
+        const nase = t(new THREE.ConeGeometry(0.06, 0.32, 8), SPM.hexeHaut, 0, -0.02, 0.36, kopf); nase.rotation.x = Math.PI / 2 + 0.35;
+        t(new THREE.SphereGeometry(0.03, 6, 4), M({ color: 0x5a8a3a }), 0.03, -0.08, 0.45, kopf);   // Warze
+        for (const s of [-1, 1]) {
+          t(new THREE.SphereGeometry(0.065, 10, 8), M({ color: 0xffffff }), s * 0.1, 0.06, 0.22, kopf);
+          t(new THREE.SphereGeometry(0.035, 8, 6), M({ color: 0xc81a1a, emissive: 0x8a0000, emissiveIntensity: 0.6 }), s * 0.1, 0.06, 0.28, kopf);
+          t(new THREE.BoxGeometry(0.12, 0.025, 0.03), M({ color: 0x2a2a2a }), s * 0.1, 0.15, 0.24, kopf).rotation.z = s * 0.4;
+        }
+        const mund = t(new THREE.TorusGeometry(0.08, 0.018, 6, 12, Math.PI), M({ color: 0x3a0a1a }), 0, -0.13, 0.24, kopf); mund.rotation.z = Math.PI;
+        for (let k = 0; k < 9; k++) { const a = Math.PI * 0.15 + k / 8 * Math.PI * 1.7; t(new THREE.CylinderGeometry(0.02, 0.012, 0.5, 4), M({ color: 0x4a4a52 }), Math.cos(a) * 0.25, -0.15, -Math.abs(Math.sin(a)) * 0.2 - 0.02, kopf).rotation.z = Math.cos(a) * 0.3; }
+        const hut = new THREE.Group(); hut.position.set(0, 0.2, 0); hut.rotation.z = 0.12; kopf.add(hut);
+        t(new THREE.CylinderGeometry(0.6, 0.6, 0.03, 20), SPM.schwarz, 0, 0, 0, hut);
+        t(new THREE.ConeGeometry(0.28, 0.55, 16), SPM.schwarz, 0, 0.29, 0, hut);
+        const spitze = t(new THREE.ConeGeometry(0.13, 0.35, 12), SPM.schwarz, -0.05, 0.66, 0, hut); spitze.rotation.z = 0.6;
+        t(new THREE.CylinderGeometry(0.29, 0.29, 0.06, 16), M({ color: 0x8a3ad8 }), 0, 0.05, 0, hut);
+        t(new THREE.BoxGeometry(0.1, 0.08, 0.02), SPM.gold, 0, 0.05, 0.29, hut);
+        // Arme mit Rührlöffel
+        const arm = new THREE.Group(); arm.position.set(0, 1.55, 0.15); g.add(arm);
+        for (const s of [-1, 1]) { const a = t(new THREE.CapsuleGeometry(0.08, 0.5, 4, 8), SPM.hexeKleid, s * 0.25, -0.05, 0.3, arm); a.rotation.x = Math.PI / 2 - 0.5; t(new THREE.SphereGeometry(0.07, 8, 6), SPM.hexeHaut, s * 0.12, -0.25, 0.6, arm); }
+        const loeffel = t(new THREE.CylinderGeometry(0.03, 0.03, 1.6, 6), SPM.holzHell, 0, -0.55, 0.75, arm); loeffel.rotation.x = 0.35;
+        g.traverse(o => { if (o.isMesh) o.castShadow = true; });
+        w.koll.push({ typ: 'zyl', x: KX + 1.9, z: KZ, r: 0.5, y0: 0, y1: 2.3 });
+        return { g, kopf, arm, mund };
+      })();
+      // Regale mit Zaubertränken, Zauberbuch, Besen, schwarze Katze
+      regal(21.3, -13.7, 25, -13.2, 2.4, SPM.holz); regal(26.5, -2.8, 30.6, -2.3, 2.4, SPM.holz);
+      const trankFarben = [0xff3a8a, 0x3ad8ff, 0xffe14a, 0x9a5aff, 0x6aff4a, 0xff8a1a];
+      for (const [x0, z0] of [[21.6, -13.45], [26.8, -2.55]]) for (let k = 1; k < 5; k++) for (let b = 0; b < 6; b++) {
+        const c = trankFarben[(b + k) % 6], x = x0 + b * 0.6 + 0.2, y = k * 0.55 + 0.06;
+        deko(new THREE.CylinderGeometry(0.08, 0.1, 0.24, 8), M({ color: c, emissive: c, emissiveIntensity: 0.7, transparent: true, opacity: 0.85 }), x, y + 0.12, z0, false);
+        deko(new THREE.CylinderGeometry(0.03, 0.03, 0.08, 6), SPM.holzHell, x, y + 0.28, z0, false);
+      }
+      kiste(29.2, 0, -12.6, 30.2, 1.1, -11.8, SPM.holz, 'holz');   // Pult
+      const buch = deko(new THREE.BoxGeometry(0.8, 0.06, 0.55), M({ color: 0xf0e4c8 }), 29.7, 1.15, -12.2, false); buch.rotation.y = 0.2;
+      deko(new THREE.BoxGeometry(0.84, 0.04, 0.6), M({ color: 0x6a1a2a }), 29.7, 1.12, -12.2, false).rotation.y = 0.2;
+      kerze(29.15, 1.1, -11.8, 0.25); kerze(30.15, 1.1, -12.5, 0.3); kerze(22, 2.46, -13.45, 0.2);
+      const besen = new THREE.Group(); besen.position.set(30.6, 1.0, -6); besen.rotation.z = 0.35; w.gruppe.add(besen);
+      besen.add(new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 2, 6), SPM.holzHell)); const bs = new THREE.Mesh(new THREE.ConeGeometry(0.18, 0.6, 10), M({ color: 0xc8a050 })); bs.position.y = -1.1; besen.add(bs);
+      SP.besen = (() => { const g = new THREE.Group(); w.gruppe.add(g); g.add(new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 1.8, 6), SPM.holzHell)); const b = new THREE.Mesh(new THREE.ConeGeometry(0.18, 0.55, 10), M({ color: 0xc8a050 })); b.position.y = -1.05; g.add(b); return g; })();
+      const katze = new THREE.Group(); katze.position.set(23.2, 2.5, -13.45); w.gruppe.add(katze);
+      const kt = (geo, m, x, y, z) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); katze.add(o); return o; };
+      kt(new THREE.SphereGeometry(0.18, 10, 8), SPM.schwarz, 0, 0.17, 0).scale.y = 1.2; kt(new THREE.SphereGeometry(0.13, 10, 8), SPM.schwarz, 0, 0.42, 0.05);
+      for (const s of [-1, 1]) { kt(new THREE.ConeGeometry(0.05, 0.1, 4), SPM.schwarz, s * 0.08, 0.55, 0.04); kt(new THREE.SphereGeometry(0.025, 6, 4), M({ color: 0xffe14a, emissive: 0xffd21a, emissiveIntensity: 1.5 }), s * 0.05, 0.44, 0.16); }
+      kt(new THREE.TorusGeometry(0.15, 0.03, 6, 12, Math.PI), SPM.schwarz, 0, 0.1, -0.18).rotation.y = Math.PI / 2;
+      for (let k = 0; k < 4; k++) { const kr = deko(new THREE.ConeGeometry(0.12, 0.4, 6), M({ color: 0x5a7a3a }), 22.5 + k * 1.8, 4.1, -5, false); kr.rotation.x = Math.PI; }   // Kräuterbündel
+      // ⚰️ Friedhof (Südwesten) mit Zaun, Grabsteinen, toten Bäumen und Gruft
+      const zp = zufall(31), grab = M({ color: 0x7a7a82, roughness: 1 });
+      for (let i = 0; i < 5; i++) for (let j = 0; j < 5; j++) {
+        const x = -41 + i * 4 + (zp() - 0.5), z = 15 + j * 4.5 + (zp() - 0.5), h = 0.9 + zp() * 0.6;
+        if (zp() < 0.25) { kiste(x - 0.08, 0, z - 0.08, x + 0.08, h + 0.4, z + 0.08, grab, 'stein'); kiste(x - 0.4, h - 0.1, z - 0.08, x + 0.4, h + 0.06, z + 0.08, grab, 'stein'); continue; }
+        kiste(x - 0.45, 0, z - 0.13, x + 0.45, h, z + 0.13, grab, 'stein');
+        const r = deko(new THREE.CylinderGeometry(0.45, 0.45, 0.26, 14, 1, false, 0, Math.PI), grab, x, h, z); r.rotation.set(Math.PI / 2, 0, Math.PI / 2);
+        const e = deko(new THREE.BoxGeometry(1.0, 0.08, 1.7), M({ color: 0x3a2a1a }), x, 0.04, z + 1.0, false);
+      }
+      const zaun = [];
+      for (let x = -44; x <= -21; x += 1) if (x < -31 || x > -29) zaun.push([x, 11, 1.6]);
+      for (let z = 11; z <= 42; z += 1) if (z < 24 || z > 26) zaun.push([-21, z, 1.6]);
+      stangen(zaun, 0.05, SPM.eisen, 'stein');
+      kiste(-44, 1.3, 10.95, -21, 1.4, 11.05, SPM.eisen, 'stein'); kiste(-21.05, 1.3, 11, -20.95, 1.4, 42, SPM.eisen, 'stein');
+      for (const [x, z] of [[-26, 20], [-36, 38], [-44, 30], [32, 18], [40, 40], [-40, -30], [-30, -40]]) {
+        saeule(x, z, 0.4, 0, 7, M({ color: 0x2a2018, roughness: 1 }), 'holz');
+        for (let k = 0; k < 4; k++) { const a = k * 1.7 + x, b = deko(new THREE.CylinderGeometry(0.06, 0.14, 2.6, 6), M({ color: 0x2a2018 }), x + Math.cos(a) * 1.0, 4.5 + k * 0.7, z + Math.sin(a) * 1.0); b.rotation.set(Math.sin(a) * 0.9, 0, -Math.cos(a) * 0.9); }
+        kiste(x - 1.3, 4, z - 1.3, x + 1.3, 4.25, z + 1.3, SPM.holz, 'holz');
+      }
+      haus({ x0: -36, z0: 33, x1: -29, z1: 40, sh: 3.2, wm: ST, dm: ST, art: 'stein', licht: 0x8a7aff, oeff: [{ s: 'o', m: 0.5, t: 'tuer' }] });
+      schild(['⚰️ Gruft'], -28.6, 3.8, 36.5, Math.PI / 2, 1.8, '#c8b8ff', 0.7);
+      for (const [x, z, g] of [[-30, 13, 1.3], [-24, 30, 1], [-38, 22, 0.9], [4, 12, 1.2], [-4, 16, 1], [5, 24, 1.1], [-6, 28, 0.9], [12, 34, 1], [24, 6, 1.2], [-20, -30, 1.1], [36, -28, 1], [20, 40, 1.3]]) kuerbis(x, z, g);
+      // 🏮 Laternen am Weg zum Schloss
+      for (const z of [8, 14, 20, 26, 32]) for (const s of [-1, 1]) {
+        saeule(s * 3, z, 0.1, 0, 3, SPM.eisen, 'stein');
+        deko(new THREE.BoxGeometry(0.4, 0.5, 0.4), M({ color: 0xffd080, emissive: 0xffa030, emissiveIntensity: 1.6 }), s * 3, 3.25, z, false);
+        if (s > 0 && z % 12 === 8) { const l = new THREE.PointLight(0xffb060, 6, 12, 1.6); l.position.set(0, 3, z); w.gruppe.add(l); }
+      }
+      // 🌊 Geistersee (Nordosten) mit Trittsteinen
+      const see = deko(new THREE.CircleGeometry(8, 32), SPM.see, 34, 0.05, -34, false); see.rotation.x = -Math.PI / 2;
+      for (let k = 0; k < 5; k++) kiste(27.5 + k * 3.2, 0, -34.6, 28.7 + k * 3.2, 0.5 + (k % 2) * 0.3, -33.4, grab, 'stein');
+      const seeLicht = new THREE.PointLight(0x3aff9a, 5, 16, 1.5); seeLicht.position.set(34, 1.5, -34); w.gruppe.add(seeLicht);
+      // 🧗 Mauer-Treppen + Felsen zum Klettern draußen
+      for (const [x, z, b, h] of [[-30, -10, 3, 2.5], [-36, -14, 2.5, 4], [-42, -18, 2.5, 5.5], [38, 10, 3, 2], [42, 4, 2.5, 3.5], [10, -36, 4, 2.2], [-8, -40, 3, 3.4]]) kiste(x - b, 0, z - b, x + b, h, z + b, ST, 'stein');
+      // 🌿 dunkles Gras + Steine
+      const frei = (z) => { const x = (z() - 0.5) * 94, zz = (z() - 0.5) * 94; if (belegt(x, zz) || (x > -15 && x < 15 && zz > -19 && zz < 5) || Math.hypot(x - 34, zz + 34) < 8.5) return null; return [x, zz]; };
+      streuen(1600, new THREE.ConeGeometry(0.07, 0.5, 3), M({ color: 0x2a4a22, roughness: 1, side: THREE.DoubleSide }), z => { const p = frei(z); return p && [p[0], 0.2, p[1], 0.8 + z() * 0.8]; });
+      streuen(120, new THREE.DodecahedronGeometry(0.35, 0), grab, z => { const p = frei(z); return p && [p[0], 0.08, p[1], 0.4 + z() * 1.2, z() * 6, 0.3 + z() * 0.5]; }, true);
+      // 👻 Geister: im Saal, um die Türme, auf dem Friedhof, über dem See
+      for (const [cx, cy, cz, r, om, ph] of [[0, 3.5, -7, 6, 0.35, 0], [0, 6, -8, 4, -0.28, 2], [0, 2.5, -4, 8, 0.2, 4], [-16.5, 12, -19.5, 5.5, 0.4, 1], [16.5, 14, 5.5, 5.5, -0.35, 3], [-32, 2.5, 26, 7, 0.3, 5], [-32, 3, 26, 4, -0.45, 1.5], [34, 2.2, -34, 5, 0.32, 2.5], [0, 3, 22, 10, 0.15, 0.7]])
+        SP.geister.push({ g: geistBau(), cx, cy, cz, r, om, ph });
+      // 🦇 Fledermäuse um die Türme
+      const flMat = M({ color: 0x18141c, side: THREE.DoubleSide });
+      for (let k = 0; k < 14; k++) {
+        const g = new THREE.Group(); w.gruppe.add(g);
+        const k2 = new THREE.Mesh(new THREE.SphereGeometry(0.12, 8, 6), flMat); g.add(k2);
+        const fl = []; for (const s of [-1, 1]) { const f = new THREE.Mesh(new THREE.CircleGeometry(0.3, 3), flMat); f.position.x = s * 0.25; f.scale.set(1.3, 0.6, 1); g.add(f); fl.push(f); }
+        const t = [[-16.5, -19.5], [16.5, -19.5], [-16.5, 5.5], [16.5, 5.5]][k % 4];
+        SP.fledermaeuse.push({ g, fl, cx: t[0], cz: t[1], r: 5 + (k % 3) * 1.5, y: 17 + (k % 5) * 1.2, om: (k % 2 ? 1 : -1) * (0.8 + (k % 4) * 0.2), ph: k * 1.3 });
+      }
+    },
+    wasser: p => Math.hypot(p.x - 34, p.z + 34) < 7.8 && p.y < 0.9,
+    spawn(i, n) { const a = i / n * Math.PI * 2 + 0.3; return [Math.cos(a) * 6, 1, 22 + Math.sin(a) * 6]; },
+    wander() { return new THREE.Vector3((Math.random() - 0.5) * 88, 0, (Math.random() - 0.5) * 88); },
+    menuKamera(t, k) { k.position.set(Math.cos(t) * 38, 18, Math.sin(t) * 38 - 6); k.lookAt(0, 6, -7); },
+    update(dt, zeit, nacht) {
+      const T = spukZeit();
+      // 🪑 fliegende Möbel
+      for (const mo of SP.moebel) {
+        const b = mo.bahn, a = T * b.om + b.ph;
+        const x = b.cx + Math.cos(a) * b.r, z = b.cz + Math.sin(a) * b.r, y = b.h + Math.sin(T * 1.1 + b.ph * 2) * 0.35;
+        mo.g.position.set(x, y, z); mo.g.rotation.set(Math.sin(T * 0.9 + b.ph) * 0.12, -a + b.ph, Math.sin(T * 0.7 + b.ph * 3) * 0.15);
+        const [ex, ey, ez] = mo.ext, e = Math.max(ex, ez), c = mo.c, bew = c.bew;
+        const ny0 = y - ey * 0.4, ny1 = y + ey;
+        if (mo.da) { bew.x = x - (c.x0 + e); bew.y = ny0 - c.y0; bew.z = z - (c.z0 + e); if (Math.abs(bew.x) + Math.abs(bew.y) + Math.abs(bew.z) > 2) bew.x = bew.y = bew.z = 0; }
+        mo.da = true;
+        c.x0 = x - e; c.x1 = x + e; c.z0 = z - e; c.z1 = z + e; c.y0 = ny0; c.y1 = ny1;
+      }
+      // 💡 Kronleuchter schwingt
+      const kl = SP.kronleuchter;
+      if (kl) {
+        const s = Math.sin(T * 0.7) * 0.22, L = 2.6, x = Math.sin(s) * L, y = 8.9 - Math.cos(s) * L, z = -7;
+        kl.g.position.set(x, y, z); kl.g.rotation.z = -s;
+        kl.kette.position.set(x / 2, (8.9 + y) / 2, z); kl.kette.scale.y = L; kl.kette.rotation.z = -s;
+        const c = kl.c, bew = c.bew;
+        if (kl.da) { bew.x = x - (c.x0 + 1.25); bew.y = y - 0.06 - c.y0; bew.z = 0; }
+        kl.da = true; c.x0 = x - 1.25; c.x1 = x + 1.25; c.z0 = z - 1.25; c.z1 = z + 1.25; c.y0 = y - 0.06; c.y1 = y + 0.06;
+      }
+      // 🔥 Feuer + Kerzen flackern
+      SP.feuer.forEach((f, i) => { f.scale.set(1, 0.8 + Math.sin(T * 13 + i * 2) * 0.25 + Math.random() * 0.1, 1); });
+      SP.kerzen.forEach((f, i) => { f.scale.y = 0.8 + Math.sin(T * 17 + i) * 0.2; });
+      if (SP.feuerLicht) SP.feuerLicht.intensity = 12 + Math.sin(T * 11) * 2 + Math.random() * 2;
+      // 👻 Geister schweben und verschwinden manchmal
+      const ich = w.ich && w.ich();
+      for (const gs of SP.geister) {
+        const a = T * gs.om + gs.ph, g = gs.g;
+        g.position.set(gs.cx + Math.cos(a) * gs.r, gs.cy + Math.sin(T * 1.4 + gs.ph) * 0.4, gs.cz + Math.sin(a) * gs.r);
+        g.rotation.y = -a + (gs.om > 0 ? Math.PI : 0);
+        g.rotation.z = Math.sin(T * 2 + gs.ph) * 0.08;
+        gs.g.userData.arme.forEach((ar, i) => { ar.rotation.z = (i ? 1 : -1) * (1.0 + Math.sin(T * 3 + gs.ph) * 0.3); });
+        const buh = gs.buhT > 0; if (buh) gs.buhT -= dt;
+        g.scale.setScalar(buh ? 1.35 : 1);
+        g.userData.mund.scale.set(1, buh ? 2.4 : 1.3, 0.5);
+        if (ich && !buh && g.position.distanceTo(ich.pos) < 3.2 && T - SP.buhT > 4) {
+          SP.buhT = T; gs.buhT = 1.2;
+          const s = w.klang && w.klang(); if (s) { s.ton(300, 1.3, 0.09, 'sine', 170); s.ton(305, 1.3, 0.05, 'triangle', 175); }   // 👻 Buuuuh!
+          if (w.meldung) w.meldung('👻 BUUUUH!', '#d8e4ff', 1.2);
+        }
+      }
+      const sicht = 0.55 + Math.sin(T * 0.5) * 0.2;
+      SPM.geist.opacity = sicht;
+      // 🦇 Fledermäuse
+      for (const f of SP.fledermaeuse) {
+        const a = T * f.om + f.ph;
+        f.g.position.set(f.cx + Math.cos(a) * f.r, f.y + Math.sin(T * 2 + f.ph) * 0.6, f.cz + Math.sin(a) * f.r);
+        f.g.rotation.y = -a + (f.om > 0 ? 0 : Math.PI);
+        const fl = Math.sin(T * 18 + f.ph) * 0.8; f.fl[0].rotation.y = fl; f.fl[1].rotation.y = -fl;
+      }
+      // 🧪 Kessel blubbert
+      for (const b of SP.blasen) {
+        b.t += dt * 0.8; if (b.t > 1) { b.t = 0; b.x = (Math.random() - 0.5) * 1.4; b.z = (Math.random() - 0.5) * 1.4; }
+        b.m.position.set(SP.kessel.x + b.x, 1.13 + b.t * 0.35, SP.kessel.z + b.z); b.m.scale.setScalar(0.4 + b.t * 1.2);
+      }
+      if (SP.kesselLicht) SP.kesselLicht.intensity = 7 + Math.sin(T * 3) * 2 + (SP.lacheT > T - 1.5 ? 10 : 0);
+      // 🧙 Hexe rührt – und lacht, wenn du kommst
+      const hx = SP.hexe;
+      if (hx) {
+        hx.arm.rotation.y = Math.sin(T * 2.2) * 0.35; hx.arm.rotation.x = Math.cos(T * 2.2) * 0.12;
+        let blick = Math.sin(T * 0.5) * 0.3;
+        if (ich) {
+          const dx = ich.pos.x - hx.g.position.x, dz = ich.pos.z - hx.g.position.z, d = Math.hypot(dx, dz);
+          if (d < 8) blick = Math.max(-1.2, Math.min(1.2, Math.atan2(dx, dz) - hx.g.rotation.y - (Math.atan2(dx, dz) - hx.g.rotation.y > Math.PI ? Math.PI * 2 : 0)));
+          if (d < 4 && T - SP.lacheT > 8) {
+            SP.lacheT = T;
+            const s = w.klang && w.klang();
+            if (s) for (let k = 0; k < 7; k++) { s.ton(950 - k * 45 + (k % 2) * 160, 0.09, 0.06, 'square', 760 - k * 35, k * 0.12); s.ton(1900 - k * 90, 0.06, 0.015, 'sine', 1500, k * 0.12); }   // Hihihihi!
+            if (w.meldung) w.meldung('🧙 Hihihihi!<br><small>Spring in meinen Zaubertrank, Äffchen!</small>', '#9dff6a', 2.2);
+          }
+        }
+        hx.kopf.rotation.y += (blick - hx.kopf.rotation.y) * Math.min(1, dt * 4);
+        const lacht = T - SP.lacheT < 1.2;
+        hx.kopf.position.y = 1.92 + (lacht ? Math.abs(Math.sin(T * 20)) * 0.04 : 0);
+        hx.mund.scale.y = lacht ? 1.8 : 1;
+      }
+      // 🧹 Besen fliegt unter der Decke der Hexenstube
+      if (SP.besen) { const a = T * 0.9; SP.besen.position.set(26 + Math.cos(a) * 3, 3.4 + Math.sin(T * 2) * 0.2, -8 + Math.sin(a) * 3.5); SP.besen.rotation.set(Math.PI / 2, 0, -a); }
+      // 👀 Gemälde schauen dich an
+      if (ich) for (const au of SP.augen) {
+        const lokal = au.grp.worldToLocal(ich.pos.clone().setY(ich.pos.y + 0.5));
+        const r = Math.hypot(lokal.x, lokal.y) || 1;
+        au.p.position.x = au.x0 + lokal.x / Math.max(r, 3) * 0.025; au.p.position.y = au.y0 + lokal.y / Math.max(r, 3) * 0.025;
+      }
+    },
+    klang(s) {
+      const r = Math.random();
+      if (r < 0.35) { s.ton(420, 0.35, 0.04, 'sine', 390); s.ton(380, 0.5, 0.04, 'sine', 360, 0.45); }   // 🦉 Huhu
+      else if (r < 0.7) s.rauschen(3, 500, 0.6, 0.05, 'lowpass');   // 🌬️ Heulender Wind
+      else { s.ton(160, 1.6, 0.03, 'sine', 120); s.ton(240, 1.4, 0.02, 'triangle', 180, 0.2); }   // 👻 fernes Stöhnen
+    },
+  };
+
+  return { karten: { backrooms, baustelle, eisberg, daecher, freizeitpark, spukschloss, lobby }, urwaldExtra, urwaldUpdate };
 }
