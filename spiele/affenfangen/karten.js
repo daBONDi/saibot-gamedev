@@ -1568,7 +1568,7 @@ export function weitereKarten(w) {
         if (w.monsterBauen) { const m = w.monsterBauen(typ); m.position.set(x, 1.15, z); m.scale.multiplyScalar(0.85); m.traverse(o => { o.castShadow = true; }); w.gruppe.add(m); galerie.push({ typ, m, x, z }); }
         schild([name, waffe], x, 3.6, z, 0, 3.4, farbe, 1.3);
         const k = kiste(x - 0.5, 0, z + 1.2, x + 0.5, 0.8, z + 1.9, M({ color: new THREE.Color(farbe), emissive: new THREE.Color(farbe), emissiveIntensity: 0.3, roughness: 0.4 }), 'stein');
-        K.push({ art: 'monster', wert: typ, pos: new THREE.Vector3(x, 0.8, z + 1.55), r: 0.9, mesh: k });
+        K.push({ art: 'monster', wert: typ, pos: new THREE.Vector3(x, 0.5, z + 1.55), r: 1.0, mesh: k });
       });
       wahlRing = deko(new THREE.TorusGeometry(1.25, 0.1, 8, 32), M({ color: 0xffd23f, emissive: 0xffd23f, emissiveIntensity: 1.2 }), 0, 0.7, -9.2, false);
       wahlRing.rotation.x = Math.PI / 2; wahlRing.visible = false;
