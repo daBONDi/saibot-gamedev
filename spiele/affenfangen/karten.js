@@ -1724,8 +1724,9 @@ export function weitereKarten(w) {
   //  👻 SPUKSCHLOSS: Nacht, Geister, fliegende Möbel im Rittersaal,
   //  vier Türme, Friedhof, Geistersee und die Hexenstube 🧙
   // =====================================================================
+  const TUERME = [[-23, -33], [23, -33], [-23, 9], [23, 9]];
   const spukZeit = () => (Date.now() / 1000) % 100000;   // gleiche Zeit bei allen (online)
-  const SP = { moebel: [], geister: [], fledermaeuse: [], augen: [], feuer: [], kerzen: [], blasen: [], hexe: null, kessel: null, kesselLicht: null, kronleuchter: null, besen: null, lacheT: 0, buhT: 0, feuerLicht: null };
+  const SP = { buecher: [], moebel: [], geister: [], fledermaeuse: [], augen: [], feuer: [], kerzen: [], blasen: [], hexe: null, kessel: null, kesselLicht: null, kronleuchter: null, besen: null, lacheT: 0, buhT: 0, feuerLicht: null };
   const SPM = {
     stein: M({ map: malTextur(256, (g, n, z) => {
       g.fillStyle = '#5a5862'; g.fillRect(0, 0, n, n);
@@ -1810,37 +1811,53 @@ export function weitereKarten(w) {
     SP.kerzen.push(f);
   };
   const spukschloss = {
-    id: 'spukschloss', name: '👻 Spukschloss', rand: 48,
+    id: 'spukschloss', name: '👻 Spukschloss', rand: 64,
     stimmung: { himmel: 0x1a1430, nebel: 0x2a2442, near: 14, far: 80, hemi: 0x9a90d0, boden: 0x1a1a24, hemiI: 0.85, sonne: 0.7, sonneFarbe: 0xa8b8ff },
     bauen() {
-      SP.moebel.length = SP.geister.length = SP.fledermaeuse.length = SP.augen.length = SP.feuer.length = SP.kerzen.length = SP.blasen.length = 0;
+      SP.buecher.length = SP.moebel.length = SP.geister.length = SP.fledermaeuse.length = SP.augen.length = SP.feuer.length = SP.kerzen.length = SP.blasen.length = 0;
       boden(SPM.gras, 'gras', 200, 60);
       const ST = SPM.stein;
       // 🧱 Burgmauer rundherum
-      kiste(-49, 0, -49, 49, 6, -48, ST, 'stein'); kiste(-49, 0, 48, 49, 6, 49, ST, 'stein');
-      kiste(-49, 0, -48, -48, 6, 48, ST, 'stein'); kiste(48, 0, -48, 49, 6, 48, ST, 'stein');
+      kiste(-65, 0, -65, 65, 7, -64, ST, 'stein'); kiste(-65, 0, 64, 65, 7, 65, ST, 'stein');
+      kiste(-65, 0, -64, -64, 7, 64, ST, 'stein'); kiste(64, 0, -64, 65, 7, 64, ST, 'stein');
+      for (let k = -60; k <= 60; k += 4) for (const [x0, z0, x1, z1] of [[k - 0.6, -65, k + 0.6, -64], [k - 0.6, 64, k + 0.6, 65], [-65, k - 0.6, -64, k + 0.6], [64, k - 0.6, 65, k + 0.6]]) kiste(x0, 7, z0, x1, 7.8, z1, ST, 'stein');   // Zinnen
+      // Etwas später gebaute Teile um (dx, dz) verschieben (Mesh + Kollision)
+      const verschieben = (dx, dz, bau) => {
+        const g0 = w.gruppe.children.length, k0 = w.koll.length; bau();
+        for (let i = g0; i < w.gruppe.children.length; i++) { const o = w.gruppe.children[i]; o.position.x += dx; o.position.z += dz; }
+        for (let i = k0; i < w.koll.length; i++) { const c = w.koll[i]; if (c.typ === 'box') { c.x0 += dx; c.x1 += dx; c.z0 += dz; c.z1 += dz; } else { c.x += dx; c.z += dz; } }
+      };
       // 🌕 Mond
       const mond = deko(new THREE.SphereGeometry(9, 20, 16), new THREE.MeshBasicMaterial({ color: 0xfff6d8, fog: false }), -70, 75, -150, false);
-      // 🏰 Rittersaal (Hauptschloss) x -14..14, z -18..4, 9 m hoch
-      const H = 9, X0 = -14, X1 = 14, Z0 = -18, Z1 = 4;
-      const fenster = (m) => ({ m, b: 1.4, u: 3.0, o: 6.5 });
-      wandL('x', Z0, X0 - 0.15, X1 + 0.15, 0, H, [fenster(-10), fenster(-5), fenster(5), fenster(10)], ST, 'stein');
-      wandL('x', Z1, X0 - 0.15, X1 + 0.15, 0, H, [{ m: 0, b: 3.2, u: 0, o: 4.6 }, fenster(-9), fenster(9)], ST, 'stein');
-      wandL('z', X0, Z0 + 0.15, Z1 - 0.15, 0, H, [{ m: -10, b: 1.8, u: 0, o: 2.6 }, fenster(-1)], ST, 'stein');
-      wandL('z', X1, Z0 + 0.15, Z1 - 0.15, 0, H, [{ m: -2, b: 1.8, u: 0, o: 2.6 }, fenster(-12)], ST, 'stein');
+      // 🏰 Rittersaal (Hauptschloss) x -20..20, z -30..6, 12 m hoch
+      const H = 12, X0 = -20, X1 = 20, Z0 = -30, Z1 = 6;
+      const fenster = (m) => ({ m, b: 1.6, u: 3.6, o: 8.4 });
+      wandL('x', Z0, X0 - 0.15, X1 + 0.15, 0, H, [fenster(-15), fenster(-8), fenster(8), fenster(15)], ST, 'stein');
+      wandL('x', Z1, X0 - 0.15, X1 + 0.15, 0, H, [{ m: 0, b: 3.8, u: 0, o: 5.4 }, fenster(-13), fenster(13)], ST, 'stein');
+      wandL('z', X0, Z0 + 0.15, Z1 - 0.15, 0, H, [{ m: -18, b: 2, u: 0, o: 3 }, fenster(-2)], ST, 'stein');
+      wandL('z', X1, Z0 + 0.15, Z1 - 0.15, 0, H, [{ m: -12, b: 2, u: 0, o: 3 }, fenster(-24), fenster(0)], ST, 'stein');
       kiste(X0 - 0.4, H, Z0 - 0.4, X1 + 0.4, H + 0.4, Z1 + 0.4, ST, 'stein');   // Dach
       for (let x = X0; x <= X1; x += 2) { kiste(x - 0.4, H + 0.4, Z0 - 0.4, x + 0.4, H + 1.2, Z0, ST, 'stein'); kiste(x - 0.4, H + 0.4, Z1, x + 0.4, H + 1.2, Z1 + 0.4, ST, 'stein'); }
       for (let z = Z0 + 2; z <= Z1 - 2; z += 2) { kiste(X0 - 0.4, H + 0.4, z - 0.4, X0, H + 1.2, z + 0.4, ST, 'stein'); kiste(X1, H + 0.4, z - 0.4, X1 + 0.4, H + 1.2, z + 0.4, ST, 'stein'); }
       const fb = deko(new THREE.PlaneGeometry(X1 - X0 - 0.3, Z1 - Z0 - 0.3), SPM.boden, 0, 0.02, (Z0 + Z1) / 2, false); fb.rotation.x = -Math.PI / 2;
       const decke = deko(new THREE.PlaneGeometry(X1 - X0, Z1 - Z0), M({ color: 0x2a2630, roughness: 1 }), 0, H - 0.01, (Z0 + Z1) / 2, false); decke.rotation.x = Math.PI / 2;
       // roter Teppich zur Tür
-      const tep = deko(new THREE.PlaneGeometry(2.4, 18), SPM.samt, 0, 0.03, -5, false); tep.rotation.x = -Math.PI / 2;
+      const tep = deko(new THREE.PlaneGeometry(3, 34), SPM.samt, 0, 0.03, -11, false); tep.rotation.x = -Math.PI / 2;
       // Galerie oben (Norden + Osten) mit Geländer, Treppe an der Westwand
-      kiste(X0 + 0.15, 4.5, Z0 + 0.15, X1 - 0.15, 4.8, -15, SPM.holz, 'holz');
-      kiste(12.2, 4.5, -15, X1 - 0.15, 4.8, 2, SPM.holz, 'holz');
-      kiste(-12.2, 4.8, -15.08, 12.2, 5.7, -14.92, SPM.holz, 'holz');
-      kiste(12.12, 4.8, -15, 12.28, 5.7, 2, SPM.holz, 'holz');
-      for (let k = 0; k < 9; k++) kiste(X0 + 0.15, 0, -4.2 - (k + 1) * 1.2, -12.2, 0.5 * (k + 1), -4.2 - k * 1.2, ST, 'stein');
+      // Galerie 1 (4,5 m): Norden, Osten und Westen
+      kiste(X0 + 0.15, 4.5, Z0 + 0.15, X1 - 0.15, 4.8, -27, SPM.holz, 'holz');
+      kiste(17.8, 4.5, -27, X1 - 0.15, 4.8, 3, SPM.holz, 'holz');
+      kiste(X0 + 0.15, 4.5, -27, -17.8, 4.8, -14, SPM.holz, 'holz');
+      kiste(-17.8, 4.8, -27.08, 17.8, 5.7, -26.92, SPM.holz, 'holz');
+      kiste(17.72, 4.8, -27, 17.88, 5.7, 3, SPM.holz, 'holz');
+      kiste(-17.88, 4.8, -27, -17.72, 5.7, -14, SPM.holz, 'holz');
+      for (let k = 0; k < 9; k++) kiste(X0 + 0.15, 0, -3.2 - (k + 1) * 1.2, -17.8, 0.5 * (k + 1), -3.2 - k * 1.2, ST, 'stein');   // Treppe hoch
+      // Galerie 2 (8,5 m) im Norden – mit Leiter in der Ostecke
+      kiste(X0 + 0.15, 8.5, Z0 + 0.15, X1 - 0.15, 8.8, -28, SPM.holz, 'holz');
+      kiste(-18, 8.8, -28.08, 18, 9.6, -27.92, SPM.holz, 'holz');
+      for (let y = 5.2; y < 8.5; y += 0.5) kiste(18.4, y, -27.9, 19.6, y + 0.07, -27.65, SPM.holzHell, 'holz');
+      // schwebende Steinplatten zwischen den Galerien
+      for (const [x, y, z] of [[-10, 6.8, -22], [0, 7.4, -20], [10, 6.8, -22], [-14, 3, -6], [14, 3, -6]]) kiste(x - 1, y, z - 1, x + 1, y + 0.3, z + 1, ST, 'stein');
       // 🔥 Kamin
       kiste(-2.4, 0, Z0 + 0.15, -1.6, 3.4, Z0 + 1.2, ST, 'stein'); kiste(1.6, 0, Z0 + 0.15, 2.4, 3.4, Z0 + 1.2, ST, 'stein'); kiste(-2.6, 3.0, Z0 + 0.15, 2.6, 3.6, Z0 + 1.4, ST, 'stein');
       for (let k = 0; k < 5; k++) SP.feuer.push(deko(new THREE.ConeGeometry(0.25, 0.9, 7), SPM.flamme, -0.8 + k * 0.4, 0.45, Z0 + 0.7, false));
@@ -1848,10 +1865,13 @@ export function weitereKarten(w) {
       // 🖼️ Gemälde mit Augen
       gemaelde(X0 + 0.22, 2.6, 1.5, Math.PI / 2, '#3a4a8a');
       gemaelde(X1 - 0.22, 2.6, -6, -Math.PI / 2, '#8a2a3a');
-      gemaelde(-8, 2.6, Z0 + 0.22, 0, '#2a6a4a');
-      gemaelde(8, 2.6, Z0 + 0.22, 0, '#6a3a8a');
+      gemaelde(-11, 2.6, Z0 + 0.22, 0, '#2a6a4a');
+      gemaelde(11, 2.6, Z0 + 0.22, 0, '#6a3a8a');
+      gemaelde(X0 + 0.22, 2.6, -8, Math.PI / 2, '#8a6a2a');
+      gemaelde(-6, 6.6, Z0 + 0.22, 0, '#5a2a2a');
+      gemaelde(6, 6.6, Z0 + 0.22, 0, '#2a4a6a');
       // ⚔️ Ritterrüstungen
-      for (const x of [-10, -6, 6, 10]) {
+      for (const x of [-16, -11, -6, 6, 11, 16]) {
         kiste(x - 0.3, 0, Z1 - 0.9, x + 0.3, 1.9, Z1 - 0.4, M({ color: 0x9aa2aa, metalness: 0.35, roughness: 0.4 }), 'stein');
         deko(new THREE.SphereGeometry(0.25, 12, 10), M({ color: 0x9aa2aa, metalness: 0.35, roughness: 0.4 }), x, 2.15, Z1 - 0.65);
         deko(new THREE.BoxGeometry(0.3, 0.04, 0.05), SPM.schwarz, x, 2.18, Z1 - 0.92, false);
@@ -1859,7 +1879,8 @@ export function weitereKarten(w) {
         deko(new THREE.ConeGeometry(0.07, 0.3, 6), M({ color: 0xc8ccd2, metalness: 0.4 }), x + 0.42, 2.9, Z1 - 0.65, false);
       }
       // 🕯️ Kerzen auf der Galerie + Spinnweben in den Ecken
-      for (let x = -11; x <= 11; x += 4.4) kerze(x, 4.8, -16.8);
+      for (let x = -17; x <= 17; x += 4.25) kerze(x, 4.8, -28.8);
+      for (let x = -15; x <= 15; x += 6) kerze(x, 8.8, -29.3);
       for (const [x, y, z, ry] of [[X0 + 0.2, H - 0.2, Z0 + 0.2, 0], [X1 - 0.2, H - 0.2, Z0 + 0.2, -Math.PI / 2], [X0 + 0.2, H - 0.2, Z1 - 0.2, Math.PI / 2], [X1 - 0.2, H - 0.2, Z1 - 0.2, Math.PI]]) { const n = deko(new THREE.PlaneGeometry(2.4, 2.4), SPM.netz, x, y, z, false); n.rotation.set(Math.PI, ry + Math.PI / 4, 0); n.position.y -= 1.0; }
       // 💡 Kronleuchter (schwingt! man kann sich draufstellen)
       SP.kronleuchter = (() => {
@@ -1874,27 +1895,30 @@ export function weitereKarten(w) {
         return { g, kette, c, da: false };
       })();
       // 🪑 Fliegende Möbel im Saal
-      [['stuhl', 0, -7, 5.5, 1.6, 0.22, 0], ['stuhl', 0, -7, 5.5, 2.4, 0.22, 2.1], ['stuhl', 0, -7, 7, 3.4, -0.17, 1], ['stuhl', 0, -7, 3, 5.6, 0.3, 4.2],
-        ['tisch', 0, -7, 3.5, 2.2, -0.12, 3.1], ['sofa', 0, -7, 7.5, 4.2, 0.1, 0.5], ['regal', 0, -7, 6.5, 6.8, -0.08, 2.6], ['klavier', 0, -7, 4, 7.2, 0.14, 5], ['sessel', 0, -7, 2, 3.2, -0.25, 1.7], ['tisch', 0, -7, 6.2, 5.8, 0.09, 4.5]]
+      [['stuhl', 0, -12, 7.5, 1.8, 0.22, 0], ['stuhl', 0, -12, 7.5, 2.8, 0.22, 2.1], ['stuhl', 0, -12, 9.5, 4.2, -0.17, 1], ['stuhl', 0, -12, 4, 7.2, 0.3, 4.2],
+        ['tisch', 0, -12, 5, 2.6, -0.12, 3.1], ['sofa', 0, -12, 10.5, 5.4, 0.1, 0.5], ['regal', 0, -12, 9, 8.6, -0.08, 2.6], ['klavier', 0, -12, 5.5, 9.4, 0.14, 5],
+        ['sessel', 0, -12, 3, 4, -0.25, 1.7], ['tisch', 0, -12, 8.5, 7.4, 0.09, 4.5], ['stuhl', 0, -12, 12, 3.2, 0.12, 3.6], ['sessel', 0, -12, 12, 6.2, -0.11, 0.9],
+        ['sofa', 0, -12, 6.5, 10.2, -0.09, 1.3], ['stuhl', 0, -12, 2, 9.8, 0.35, 2.9], ['tisch', 0, -12, 11, 9.6, 0.07, 5.6], ['klavier', 0, -12, 13, 1.6, -0.06, 3.3]]
         .forEach(([typ, cx, cz, r, h, om, ph]) => fliegMoebel(typ, { cx, cz, r, h, om, ph }));
       // 🗼 Vier Türme mit Plattformen und Spitzdach
-      for (const [tx, tz] of [[-16.5, -19.5], [16.5, -19.5], [-16.5, 5.5], [16.5, 5.5]]) {
-        saeule(tx, tz, 3, 0, 16, ST, 'stein');
-        for (const y of [5.5, 10.5]) saeule(tx, tz, 3.45, y, y + 0.3, SPM.holz, 'holz');
-        saeule(tx, tz, 3.6, 16, 16.35, ST, 'stein');
-        for (let k = 0; k < 8; k++) { const a = k / 8 * Math.PI * 2; kiste(tx + Math.cos(a) * 3.3 - 0.35, 16.35, tz + Math.sin(a) * 3.3 - 0.35, tx + Math.cos(a) * 3.3 + 0.35, 17.2, tz + Math.sin(a) * 3.3 + 0.35, ST, 'stein'); }
-        for (const [a, b] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) saeule(tx + a * 2.3, tz + b * 2.3, 0.18, 16.35, 19.5, SPM.holz, 'holz');
-        const dach = deko(new THREE.ConeGeometry(4.3, 5.5, 8), M({ color: 0x3a2a5a, roughness: 0.8 }), tx, 22.2, tz); dach.castShadow = true;
-        for (let k = 0; k < 3; k++) { const f = deko(new THREE.BoxGeometry(0.5, 0.9, 0.1), M({ color: 0xffd23f, emissive: 0xffb01a, emissiveIntensity: 0.9 }), tx + Math.cos(k * 2.1) * 3.02, 3 + k * 4, tz + Math.sin(k * 2.1) * 3.02, false); f.rotation.y = -k * 2.1 + Math.PI / 2; }
-        deko(new THREE.CylinderGeometry(0.03, 0.03, 1.6, 5), SPM.eisen, tx, 25.6, tz, false);
-        deko(new THREE.BoxGeometry(0.8, 0.5, 0.02), M({ color: 0x8a1a8a, side: THREE.DoubleSide }), tx + 0.4, 26, tz, false);
+      for (const [tx, tz] of TUERME) {
+        saeule(tx, tz, 3, 0, 20, ST, 'stein');
+        for (const y of [5.5, 10.5, 15.5]) saeule(tx, tz, 3.45, y, y + 0.3, SPM.holz, 'holz');
+        saeule(tx, tz, 3.6, 20, 20.35, ST, 'stein');
+        for (let k = 0; k < 8; k++) { const a = k / 8 * Math.PI * 2; kiste(tx + Math.cos(a) * 3.3 - 0.35, 20.35, tz + Math.sin(a) * 3.3 - 0.35, tx + Math.cos(a) * 3.3 + 0.35, 21.2, tz + Math.sin(a) * 3.3 + 0.35, ST, 'stein'); }
+        for (const [a, b] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) saeule(tx + a * 2.3, tz + b * 2.3, 0.18, 20.35, 23.5, SPM.holz, 'holz');
+        const dach = deko(new THREE.ConeGeometry(4.3, 5.5, 8), M({ color: 0x3a2a5a, roughness: 0.8 }), tx, 26.2, tz); dach.castShadow = true;
+        for (let k = 0; k < 3; k++) { const f = deko(new THREE.BoxGeometry(0.5, 0.9, 0.1), M({ color: 0xffd23f, emissive: 0xffb01a, emissiveIntensity: 0.9 }), tx + Math.cos(k * 2.1) * 3.02, 3 + k * 5, tz + Math.sin(k * 2.1) * 3.02, false); f.rotation.y = -k * 2.1 + Math.PI / 2; }
+        deko(new THREE.CylinderGeometry(0.03, 0.03, 1.6, 5), SPM.eisen, tx, 29.6, tz, false);
+        deko(new THREE.BoxGeometry(0.8, 0.5, 0.02), M({ color: 0x8a1a8a, side: THREE.DoubleSide }), tx + 0.4, 30, tz, false);
       }
-      // 🧙 Hexenstube (Osten) – grünes Licht, Kessel zum Draufspringen
-      haus({ x0: 21, z0: -14, x1: 31, z1: -2, sh: 4.5, wm: ST, dm: M({ color: 0x3a2a4a, roughness: 0.9 }), bm: M({ map: TEX.holzwand, color: 0x6a5a5a, roughness: 0.9 }), art: 'stein', licht: 0x7aff6a,
+      // 🧙 Hexenstube (Osten) – grünes Licht, Kessel zum Draufspringen (wird am Ende um 9/−5 verschoben)
+      verschieben(9, -5, () => {
+      haus({ x0: 20, z0: -15, x1: 32, z1: -1, sh: 5, wm: ST, dm: M({ color: 0x3a2a4a, roughness: 0.9 }), bm: M({ map: TEX.holzwand, color: 0x6a5a5a, roughness: 0.9 }), art: 'stein', licht: 0x7aff6a,
         oeff: [{ s: 'w', m: 0.5, t: 'tuer' }, { s: 'n', m: 0.5, t: 'fenster' }, { s: 'o', m: 0.3, t: 'fenster' }, { s: 's', m: 0.7, t: 'fenster' }] });
-      const hdach = deko(new THREE.ConeGeometry(8.2, 5, 4), M({ color: 0x4a2a6a, roughness: 0.9 }), 26, 7.7, -8); hdach.rotation.y = Math.PI / 4; hdach.rotation.z = 0.08;
+      const hdach = deko(new THREE.ConeGeometry(9.6, 5, 4), M({ color: 0x4a2a6a, roughness: 0.9 }), 26, 8.2, -8); hdach.rotation.y = Math.PI / 4; hdach.rotation.z = 0.08;
       deko(new THREE.CylinderGeometry(0.4, 0.5, 3, 8), ST, 29, 7, -11);   // schiefer Schornstein
-      schild(['🧙 Hexenstube', 'Hihihi!'], 20.6, 3.3, -8, -Math.PI / 2, 2.6, '#9dff6a', 1.1);
+      schild(['🧙 Hexenstube', 'Hihihi!'], 19.6, 3.3, -8, -Math.PI / 2, 2.6, '#9dff6a', 1.1);
       // Kessel
       const KX = 25.6, KZ = -8;
       saeule(KX, KZ, 1.0, 0.3, 1.15, SPM.eisen, 'stein');
@@ -1961,9 +1985,42 @@ export function weitereKarten(w) {
       kt(new THREE.SphereGeometry(0.18, 10, 8), SPM.schwarz, 0, 0.17, 0).scale.y = 1.2; kt(new THREE.SphereGeometry(0.13, 10, 8), SPM.schwarz, 0, 0.42, 0.05);
       for (const s of [-1, 1]) { kt(new THREE.ConeGeometry(0.05, 0.1, 4), SPM.schwarz, s * 0.08, 0.55, 0.04); kt(new THREE.SphereGeometry(0.025, 6, 4), M({ color: 0xffe14a, emissive: 0xffd21a, emissiveIntensity: 1.5 }), s * 0.05, 0.44, 0.16); }
       kt(new THREE.TorusGeometry(0.15, 0.03, 6, 12, Math.PI), SPM.schwarz, 0, 0.1, -0.18).rotation.y = Math.PI / 2;
-      for (let k = 0; k < 4; k++) { const kr = deko(new THREE.ConeGeometry(0.12, 0.4, 6), M({ color: 0x5a7a3a }), 22.5 + k * 1.8, 4.1, -5, false); kr.rotation.x = Math.PI; }   // Kräuterbündel
+      for (let k = 0; k < 4; k++) { const kr = deko(new THREE.ConeGeometry(0.12, 0.4, 6), M({ color: 0x5a7a3a }), 22.5 + k * 1.8, 4.6, -5, false); kr.rotation.x = Math.PI; }   // Kräuterbündel
+      });
+      SP.kessel = { x: SP.kessel.x + 9, z: SP.kessel.z - 5 };
+      // 📚 Westflügel: Spuk-Bibliothek mit 2 Stockwerken und fliegenden Büchern
+      haus({ x0: -38, z0: -28, x1: -24, z1: -8, stock: 2, sh: 5, wm: ST, dm: ST, bm: SPM.boden, art: 'stein', licht: 0xffc890,
+        oeff: [{ s: 'o', m: 0.5, t: 'tuer' }, { s: 'w', m: 0.3, t: 'fenster' }, { s: 'w', m: 0.7, t: 'fenster' }, { s: 'n', m: 0.5, t: 'fenster', st: 1 }, { s: 's', m: 0.5, t: 'fenster', st: 1 }, { s: 'w', m: 0.5, t: 'fenster', st: 1 }] });
+      schild(['📚 Bibliothek', 'Psst … die Bücher fliegen!'], -23.6, 3.6, -15, Math.PI / 2, 2.8, '#ffd88a', 1.1);
+      const buchFarben = [0x8a2a2a, 0x2a4a8a, 0x2a6a3a, 0x8a6a2a, 0x5a2a6a, 0x3a3a3a];
+      for (let st = 0; st < 2; st++) {
+        const y0 = st * 5 + (st ? 0.27 : 0);
+        for (const [x0, z0, x1, z1] of [[-37.6, -27.6, -31.5, -27], [-30.5, -27.6, -26.5, -27], [-37.6, -9, -30.5, -8.4], [-37.6, -26, -37, -20], [-37.6, -16, -37, -10]]) {
+          const lang = x1 - x0 > z1 - z0;
+          for (let y = 0.55; y < 4.2; y += 0.55) for (let b = 0; b < (lang ? x1 - x0 : z1 - z0) / 0.14 - 1; b++) {
+            if (Math.random() < 0.12) continue;
+            const c = buchFarben[(b * 7 + Math.round(y * 3)) % 6], hb = 0.32 + Math.random() * 0.14;
+            deko(new THREE.BoxGeometry(lang ? 0.11 : 0.3, hb, lang ? 0.3 : 0.11), M({ color: c, roughness: 0.8 }), lang ? x0 + 0.1 + b * 0.14 : (x0 + x1) / 2, y0 + y + 0.07 + hb / 2, lang ? (z0 + z1) / 2 : z0 + 0.1 + b * 0.14, false);
+          }
+          // Regal (auch im 2. Stock): Bretter + Seitenwände, alles zum Klettern
+          for (let y = 0; y <= 4.2; y += 0.55) kiste(x0, y0 + y, z0, x1, y0 + y + 0.06, z1, SPM.holz, 'holz');
+          for (const e of [0, 1]) lang ? kiste(e ? x1 - 0.06 : x0, y0, z0, e ? x1 : x0 + 0.06, y0 + 4.26, z1, SPM.holz, 'holz') : kiste(x0, y0, e ? z1 - 0.06 : z0, x1, y0 + 4.26, e ? z1 : z0 + 0.06, SPM.holz, 'holz');
+        }
+      }
+      kiste(-32, 0, -19, -29, 0.8, -17, SPM.holz, 'holz');   // Lesetisch
+      kerze(-31.5, 0.8, -18.5, 0.3); kerze(-29.5, 0.8, -17.5, 0.25);
+      const lb = deko(new THREE.BoxGeometry(0.9, 0.05, 0.6), M({ color: 0xf0e4c8 }), -30.5, 0.85, -18, false); lb.rotation.y = 0.3;
+      // fliegende Bücher (schlagen mit den Seiten wie Flügel)
+      for (let k = 0; k < 14; k++) {
+        const g = new THREE.Group(); w.gruppe.add(g);
+        const c = M({ color: buchFarben[k % 6], roughness: 0.8 }), papier = M({ color: 0xf4ecd8, roughness: 0.9 });
+        const seiten = [];
+        for (const sx of [-1, 1]) { const s2 = new THREE.Group(); g.add(s2); const d = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.02, 0.32), c); d.position.x = sx * 0.12; s2.add(d); const pp = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.03, 0.3), papier); pp.position.set(sx * 0.11, 0.02, 0); s2.add(pp); seiten.push(s2); }
+        SP.buecher.push({ g, seiten, cx: -31, cz: -18, r: 1.5 + (k % 5) * 1.0, y: 1.5 + (k % 7) * 1.1, om: (k % 2 ? 1 : -1) * (0.5 + (k % 3) * 0.2), ph: k * 0.9 });
+      }
       // ⚰️ Friedhof (Südwesten) mit Zaun, Grabsteinen, toten Bäumen und Gruft
       const zp = zufall(31), grab = M({ color: 0x7a7a82, roughness: 1 });
+      verschieben(-14, 10, () => {
       for (let i = 0; i < 5; i++) for (let j = 0; j < 5; j++) {
         const x = -41 + i * 4 + (zp() - 0.5), z = 15 + j * 4.5 + (zp() - 0.5), h = 0.9 + zp() * 0.6;
         if (zp() < 0.25) { kiste(x - 0.08, 0, z - 0.08, x + 0.08, h + 0.4, z + 0.08, grab, 'stein'); kiste(x - 0.4, h - 0.1, z - 0.08, x + 0.4, h + 0.06, z + 0.08, grab, 'stein'); continue; }
@@ -1976,32 +2033,37 @@ export function weitereKarten(w) {
       for (let z = 11; z <= 42; z += 1) if (z < 24 || z > 26) zaun.push([-21, z, 1.6]);
       stangen(zaun, 0.05, SPM.eisen, 'stein');
       kiste(-44, 1.3, 10.95, -21, 1.4, 11.05, SPM.eisen, 'stein'); kiste(-21.05, 1.3, 11, -20.95, 1.4, 42, SPM.eisen, 'stein');
-      for (const [x, z] of [[-26, 20], [-36, 38], [-44, 30], [32, 18], [40, 40], [-40, -30], [-30, -40]]) {
+      });
+      for (const [x, z] of [[-26, 24], [-50, 52], [-58, 40], [42, 24], [52, 52], [-52, -40], [-38, -54], [54, 10], [-6, 56], [30, 44]]) {
         saeule(x, z, 0.4, 0, 7, M({ color: 0x2a2018, roughness: 1 }), 'holz');
         for (let k = 0; k < 4; k++) { const a = k * 1.7 + x, b = deko(new THREE.CylinderGeometry(0.06, 0.14, 2.6, 6), M({ color: 0x2a2018 }), x + Math.cos(a) * 1.0, 4.5 + k * 0.7, z + Math.sin(a) * 1.0); b.rotation.set(Math.sin(a) * 0.9, 0, -Math.cos(a) * 0.9); }
         kiste(x - 1.3, 4, z - 1.3, x + 1.3, 4.25, z + 1.3, SPM.holz, 'holz');
       }
+      verschieben(-14, 10, () => {
       haus({ x0: -36, z0: 33, x1: -29, z1: 40, sh: 3.2, wm: ST, dm: ST, art: 'stein', licht: 0x8a7aff, oeff: [{ s: 'o', m: 0.5, t: 'tuer' }] });
       schild(['⚰️ Gruft'], -28.6, 3.8, 36.5, Math.PI / 2, 1.8, '#c8b8ff', 0.7);
-      for (const [x, z, g] of [[-30, 13, 1.3], [-24, 30, 1], [-38, 22, 0.9], [4, 12, 1.2], [-4, 16, 1], [5, 24, 1.1], [-6, 28, 0.9], [12, 34, 1], [24, 6, 1.2], [-20, -30, 1.1], [36, -28, 1], [20, 40, 1.3]]) kuerbis(x, z, g);
+      });
+      for (const [x, z, g] of [[-38, 18, 1.3], [-28, 40, 1], [-48, 30, 0.9], [5, 12, 1.2], [-5, 18, 1], [6, 28, 1.1], [-7, 34, 0.9], [14, 44, 1], [30, 8, 1.2], [-26, -38, 1.1], [46, -30, 1], [24, 52, 1.3], [-4, 50, 1.4], [40, 30, 1]]) kuerbis(x, z, g);
       // 🏮 Laternen am Weg zum Schloss
-      for (const z of [8, 14, 20, 26, 32]) for (const s of [-1, 1]) {
+      for (const z of [10, 17, 24, 31, 38, 45]) for (const s of [-1, 1]) {
         saeule(s * 3, z, 0.1, 0, 3, SPM.eisen, 'stein');
         deko(new THREE.BoxGeometry(0.4, 0.5, 0.4), M({ color: 0xffd080, emissive: 0xffa030, emissiveIntensity: 1.6 }), s * 3, 3.25, z, false);
-        if (s > 0 && z % 12 === 8) { const l = new THREE.PointLight(0xffb060, 6, 12, 1.6); l.position.set(0, 3, z); w.gruppe.add(l); }
+        if (s > 0 && (z - 10) % 14 === 0) { const l = new THREE.PointLight(0xffb060, 6, 12, 1.6); l.position.set(0, 3, z); w.gruppe.add(l); }
       }
+      verschieben(12, -12, () => {
       // 🌊 Geistersee (Nordosten) mit Trittsteinen
       const see = deko(new THREE.CircleGeometry(8, 32), SPM.see, 34, 0.05, -34, false); see.rotation.x = -Math.PI / 2;
       for (let k = 0; k < 5; k++) kiste(27.5 + k * 3.2, 0, -34.6, 28.7 + k * 3.2, 0.5 + (k % 2) * 0.3, -33.4, grab, 'stein');
       const seeLicht = new THREE.PointLight(0x3aff9a, 5, 16, 1.5); seeLicht.position.set(34, 1.5, -34); w.gruppe.add(seeLicht);
+      });
       // 🧗 Mauer-Treppen + Felsen zum Klettern draußen
-      for (const [x, z, b, h] of [[-30, -10, 3, 2.5], [-36, -14, 2.5, 4], [-42, -18, 2.5, 5.5], [38, 10, 3, 2], [42, 4, 2.5, 3.5], [10, -36, 4, 2.2], [-8, -40, 3, 3.4]]) kiste(x - b, 0, z - b, x + b, h, z + b, ST, 'stein');
+      for (const [x, z, b, h] of [[-44, -10, 3, 2.5], [-50, -16, 2.5, 4], [-56, -22, 2.5, 5.5], [50, 12, 3, 2], [55, 5, 2.5, 3.5], [12, -48, 4, 2.2], [-10, -52, 3, 3.4], [-2, -56, 2.5, 5], [56, -10, 3, 4.2]]) kiste(x - b, 0, z - b, x + b, h, z + b, ST, 'stein');
       // 🌿 dunkles Gras + Steine
-      const frei = (z) => { const x = (z() - 0.5) * 94, zz = (z() - 0.5) * 94; if (belegt(x, zz) || (x > -15 && x < 15 && zz > -19 && zz < 5) || Math.hypot(x - 34, zz + 34) < 8.5) return null; return [x, zz]; };
-      streuen(1600, new THREE.ConeGeometry(0.07, 0.5, 3), M({ color: 0x2a4a22, roughness: 1, side: THREE.DoubleSide }), z => { const p = frei(z); return p && [p[0], 0.2, p[1], 0.8 + z() * 0.8]; });
-      streuen(120, new THREE.DodecahedronGeometry(0.35, 0), grab, z => { const p = frei(z); return p && [p[0], 0.08, p[1], 0.4 + z() * 1.2, z() * 6, 0.3 + z() * 0.5]; }, true);
+      const frei = (z) => { const x = (z() - 0.5) * 126, zz = (z() - 0.5) * 126; if (belegt(x, zz) || (x > -21 && x < 21 && zz > -31 && zz < 7) || (x > -39 && x < -23 && zz > -29 && zz < -7) || Math.hypot(x - 46, zz + 46) < 8.5) return null; return [x, zz]; };
+      streuen(2800, new THREE.ConeGeometry(0.07, 0.5, 3), M({ color: 0x2a4a22, roughness: 1, side: THREE.DoubleSide }), z => { const p = frei(z); return p && [p[0], 0.2, p[1], 0.8 + z() * 0.8]; });
+      streuen(200, new THREE.DodecahedronGeometry(0.35, 0), grab, z => { const p = frei(z); return p && [p[0], 0.08, p[1], 0.4 + z() * 1.2, z() * 6, 0.3 + z() * 0.5]; }, true);
       // 👻 Geister: im Saal, um die Türme, auf dem Friedhof, über dem See
-      for (const [cx, cy, cz, r, om, ph] of [[0, 3.5, -7, 6, 0.35, 0], [0, 6, -8, 4, -0.28, 2], [0, 2.5, -4, 8, 0.2, 4], [-16.5, 12, -19.5, 5.5, 0.4, 1], [16.5, 14, 5.5, 5.5, -0.35, 3], [-32, 2.5, 26, 7, 0.3, 5], [-32, 3, 26, 4, -0.45, 1.5], [34, 2.2, -34, 5, 0.32, 2.5], [0, 3, 22, 10, 0.15, 0.7]])
+      for (const [cx, cy, cz, r, om, ph] of [[0, 3.5, -12, 8, 0.3, 0], [0, 7, -14, 5, -0.25, 2], [0, 2.5, -8, 11, 0.18, 4], [0, 10, -18, 9, 0.22, 3.3], [-23, 15, -33, 5.5, 0.4, 1], [23, 17, 9, 5.5, -0.35, 3], [-46, 2.5, 36, 8, 0.3, 5], [-46, 3, 36, 4, -0.45, 1.5], [46, 2.2, -46, 6, 0.32, 2.5], [0, 3, 28, 12, 0.15, 0.7], [-31, 6, -18, 4, 0.35, 2.2], [-31, 2.5, -18, 5.5, -0.25, 4.4]])
         SP.geister.push({ g: geistBau(), cx, cy, cz, r, om, ph });
       // 🦇 Fledermäuse um die Türme
       const flMat = M({ color: 0x18141c, side: THREE.DoubleSide });
@@ -2009,14 +2071,14 @@ export function weitereKarten(w) {
         const g = new THREE.Group(); w.gruppe.add(g);
         const k2 = new THREE.Mesh(new THREE.SphereGeometry(0.12, 8, 6), flMat); g.add(k2);
         const fl = []; for (const s of [-1, 1]) { const f = new THREE.Mesh(new THREE.CircleGeometry(0.3, 3), flMat); f.position.x = s * 0.25; f.scale.set(1.3, 0.6, 1); g.add(f); fl.push(f); }
-        const t = [[-16.5, -19.5], [16.5, -19.5], [-16.5, 5.5], [16.5, 5.5]][k % 4];
-        SP.fledermaeuse.push({ g, fl, cx: t[0], cz: t[1], r: 5 + (k % 3) * 1.5, y: 17 + (k % 5) * 1.2, om: (k % 2 ? 1 : -1) * (0.8 + (k % 4) * 0.2), ph: k * 1.3 });
+        const t = TUERME[k % 4];
+        SP.fledermaeuse.push({ g, fl, cx: t[0], cz: t[1], r: 5 + (k % 3) * 1.5, y: 21 + (k % 5) * 1.2, om: (k % 2 ? 1 : -1) * (0.8 + (k % 4) * 0.2), ph: k * 1.3 });
       }
     },
-    wasser: p => Math.hypot(p.x - 34, p.z + 34) < 7.8 && p.y < 0.9,
-    spawn(i, n) { const a = i / n * Math.PI * 2 + 0.3; return [Math.cos(a) * 6, 1, 22 + Math.sin(a) * 6]; },
-    wander() { return new THREE.Vector3((Math.random() - 0.5) * 88, 0, (Math.random() - 0.5) * 88); },
-    menuKamera(t, k) { k.position.set(Math.cos(t) * 38, 18, Math.sin(t) * 38 - 6); k.lookAt(0, 6, -7); },
+    wasser: p => Math.hypot(p.x - 46, p.z + 46) < 7.8 && p.y < 0.9,
+    spawn(i, n) { const a = i / n * Math.PI * 2 + 0.3; return [Math.cos(a) * 6, 1, 26 + Math.sin(a) * 6]; },
+    wander() { return new THREE.Vector3((Math.random() - 0.5) * 118, 0, (Math.random() - 0.5) * 118); },
+    menuKamera(t, k) { k.position.set(Math.cos(t) * 52, 24, Math.sin(t) * 52 - 10); k.lookAt(0, 8, -12); },
     update(dt, zeit, nacht) {
       const T = spukZeit();
       // 🪑 fliegende Möbel
@@ -2033,9 +2095,9 @@ export function weitereKarten(w) {
       // 💡 Kronleuchter schwingt
       const kl = SP.kronleuchter;
       if (kl) {
-        const s = Math.sin(T * 0.7) * 0.22, L = 2.6, x = Math.sin(s) * L, y = 8.9 - Math.cos(s) * L, z = -7;
+        const s = Math.sin(T * 0.7) * 0.25, L = 3.6, x = Math.sin(s) * L, y = 11.9 - Math.cos(s) * L, z = -12;
         kl.g.position.set(x, y, z); kl.g.rotation.z = -s;
-        kl.kette.position.set(x / 2, (8.9 + y) / 2, z); kl.kette.scale.y = L; kl.kette.rotation.z = -s;
+        kl.kette.position.set(x / 2, (11.9 + y) / 2, z); kl.kette.scale.y = L; kl.kette.rotation.z = -s;
         const c = kl.c, bew = c.bew;
         if (kl.da) { bew.x = x - (c.x0 + 1.25); bew.y = y - 0.06 - c.y0; bew.z = 0; }
         kl.da = true; c.x0 = x - 1.25; c.x1 = x + 1.25; c.z0 = z - 1.25; c.z1 = z + 1.25; c.y0 = y - 0.06; c.y1 = y + 0.06;
@@ -2063,6 +2125,12 @@ export function weitereKarten(w) {
       }
       const sicht = 0.55 + Math.sin(T * 0.5) * 0.2;
       SPM.geist.opacity = sicht;
+      for (const b of SP.buecher) {   // 📚
+        const a = T * b.om + b.ph;
+        b.g.position.set(b.cx + Math.cos(a) * b.r, b.y + Math.sin(T * 1.3 + b.ph) * 0.3, b.cz + Math.sin(a) * b.r);
+        b.g.rotation.y = -a; b.g.rotation.z = Math.sin(T * 2 + b.ph) * 0.2;
+        const f = 0.3 + Math.sin(T * 7 + b.ph) * 0.45; b.seiten[0].rotation.z = f; b.seiten[1].rotation.z = -f;
+      }
       // 🦇 Fledermäuse
       for (const f of SP.fledermaeuse) {
         const a = T * f.om + f.ph;
@@ -2102,7 +2170,7 @@ export function weitereKarten(w) {
         hx.mund.scale.y = lacht ? 1.8 : 1;
       }
       // 🧹 Besen fliegt unter der Decke der Hexenstube
-      if (SP.besen) { const a = T * 0.9; SP.besen.position.set(26 + Math.cos(a) * 3, 3.4 + Math.sin(T * 2) * 0.2, -8 + Math.sin(a) * 3.5); SP.besen.rotation.set(Math.PI / 2, 0, -a); }
+      if (SP.besen) { const a = T * 0.9; SP.besen.position.set(35 + Math.cos(a) * 4, 3.9 + Math.sin(T * 2) * 0.2, -13 + Math.sin(a) * 4.5); SP.besen.rotation.set(Math.PI / 2, 0, -a); }
       // 👀 Gemälde schauen dich an
       if (ich) for (const au of SP.augen) {
         const lokal = au.grp.worldToLocal(ich.pos.clone().setY(ich.pos.y + 0.5));
@@ -2112,7 +2180,7 @@ export function weitereKarten(w) {
     },
     klang(s) {
       const r = Math.random(), ich = w.ich && w.ich();
-      const imSaal = ich && Math.abs(ich.pos.x) < 14 && ich.pos.z > -18 && ich.pos.z < 4;
+      const imSaal = ich && ((Math.abs(ich.pos.x) < 20 && ich.pos.z > -30 && ich.pos.z < 6) || (ich.pos.x > -38 && ich.pos.x < -24 && ich.pos.z > -28 && ich.pos.z < -8));
       if (imSaal && w.probe && Math.random() < 0.7) { w.probe('moebel_knarren', 0.6); return; }   // 🪑 fliegende Möbel knarren
       if (r < 0.35) { if (!(w.probe && w.probe('eule2', 0.45))) { s.ton(420, 0.35, 0.04, 'sine', 390); s.ton(380, 0.5, 0.04, 'sine', 360, 0.45); } }   // 🦉 Huhu
       else if (r < 0.7) s.rauschen(3, 500, 0.6, 0.05, 'lowpass');   // 🌬️ Heulender Wind
