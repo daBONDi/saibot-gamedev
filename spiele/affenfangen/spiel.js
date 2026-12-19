@@ -2108,7 +2108,7 @@ function lochZiel() {
   return { teil: p.name, g: p.g, lokal, p: [lokal.x + m[0], lokal.y + m[1], lokal.z + m[2]].map(v => +v.toFixed(3)), n: [n.x, n.y, n.z].map(v => +v.toFixed(3)) };
 }
 // 🕳️ Ein Loch mit Watte-Rand (in Modell-Koordinaten, wandert mit dem Körperteil)
-const LOCH_GEO = new THREE.CircleGeometry(0.055, 14), LOCHRING_GEO = new THREE.TorusGeometry(0.06, 0.02, 6, 14);
+const LOCH_GEO = new THREE.CircleGeometry(0.07, 16), LOCHRING_GEO = new THREE.TorusGeometry(0.075, 0.026, 6, 16);
 function lochMesh(l) {
   const g = new THREE.Group(); g.userData.t = l.teil;
   const n = new THREE.Vector3(...l.n).normalize();
