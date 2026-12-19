@@ -694,6 +694,9 @@ function baueAffe(farbe, ko, fehlt) {
   t(teil(KK, schwarz, -0.035, 0.49, 0.335, 0.022, 0.016, 0.014), 'kopf');
   t(teil(KK, schwarz, 0.035, 0.49, 0.335, 0.022, 0.016, 0.014), 'kopf');
   const mund = t(teil(new THREE.TorusGeometry(0.065, 0.013, 6, 14, Math.PI), schwarz, 0, 0.43, 0.322), 'kopf'); mund.rotation.z = Math.PI;
+  // 🗣️ offener Mund zum Sprechen (Sprachchat): geht auf und zu, je lauter man redet
+  const mundAuf = t(teil(KK, new THREE.MeshBasicMaterial({ color: 0x2a0a0c }), 0, 0.405, 0.325, 0.07, 0.05, 0.02), 'kopf'); mundAuf.visible = false;
+  const zunge = t(teil(KK, new THREE.MeshStandardMaterial({ color: 0xff6a7a, roughness: 0.6 }), 0, 0.385, 0.333, 0.04, 0.02, 0.014), 'kopf'); zunge.visible = false;
   // 🌿 Haarbüschel oben (nur ohne Hut)
   if (!ko || !ko.hut) for (let k = -1; k <= 1; k++) { const b = t(teil(AFFE_GEO.buschel, fell, k * 0.05, 0.85, 0.02, 1, 1 + (k === 0 ? 0.3 : 0), 1), 'kopf'); b.rotation.z = -k * 0.45; b.rotation.x = 0.15; }
   // Ringelschwanz mit Puschel (wedelt)
@@ -716,7 +719,7 @@ function baueAffe(farbe, ko, fehlt) {
     if (fehlt.has('armL')) { arme[0].visible = false; haende[0].visible = false; }
     if (fehlt.has('armR')) { arme[1].visible = false; haende[1].visible = false; }
   }
-  g.userData = { fell, grundFarbe: new THREE.Color(eigenFarbe), grundLeucht: new THREE.Color(leucht), grundLeuchtI: fell.emissiveIntensity, arme, haende, hautM, lider, schwanz, blinzel: 1 + Math.random() * 3 };
+  g.userData = { fell, grundFarbe: new THREE.Color(eigenFarbe), grundLeucht: new THREE.Color(leucht), grundLeuchtI: fell.emissiveIntensity, arme, haende, hautM, lider, schwanz, mund, mundAuf, zunge, blinzel: 1 + Math.random() * 3 };
   return g;
 }
 // 🐵 Affen-Züge für die Monster: Schnauze, Nasenlöcher, Stirnwulst, runde Ohren, Ringelschwanz
@@ -1857,6 +1860,15 @@ function modellUpdate(e, dt) {
   const ziele = [m.worldToLocal(e.haende[0].clone()), m.worldToLocal(e.haende[1].clone())];
   if (ziele[0].x > ziele[1].x) ziele.reverse();
   for (let i = 0; i < 2; i++) armSetzen(u.arme[i], u.haende[i], u.monster ? u.schulter[i] : SCHULTER[i], ziele[i], u.maxArm || 1.1);
+  // 🗣️ Mund bewegt sich beim Sprechen (e.redeP kommt aus dem Sprachchat, 0 = still … 1 = laut)
+  e.redeP = (e.redeP || 0) * Math.exp(-dt * 9);
+  if (u.mundAuf) {
+    const ziel = e.redeP > 0.06 ? clamp(0.25 + e.redeP * (0.75 + Math.sin(performance.now() / 55 + e.pos.x) * 0.35), 0.15, 1) : 0;
+    u.mundP = (u.mundP || 0) + (ziel - (u.mundP || 0)) * (1 - Math.exp(-dt * 26));
+    const auf = u.mundP > 0.05;
+    u.mundAuf.visible = auf; u.zunge.visible = auf && u.mundP > 0.45; u.mund.visible = !auf;
+    if (auf) { u.mundAuf.scale.set(0.055 + u.mundP * 0.02, 0.015 + u.mundP * 0.055, 0.02); u.mundAuf.position.y = 0.42 - u.mundP * 0.025; }
+  }
   if (u.lider) {   // 😉 blinzeln + 🐒 Schwanz wedeln
     u.blinzel -= dt;
     for (const l of u.lider) l.visible = u.blinzel < 0;
@@ -4013,6 +4025,7 @@ function voiceRaus() {   // Das, was wir schicken: ein Strom aus dem Web-Audio (
   voice.raus = a.createMediaStreamDestination();
   voice.mikroLaut = a.createGain(); voice.mikroLaut.gain.value = 0;
   voice.mikroLaut.connect(voice.raus);
+  voice.messer = a.createAnalyser(); voice.messer.fftSize = 256; voice.daten = new Uint8Array(256); voice.mikroLaut.connect(voice.messer);   // 🗣️ mein eigener Pegel (für meinen Mund)
   return voice.raus;
 }
 async function voiceMikroHolen() {
@@ -4075,6 +4088,11 @@ function voiceUpdate() {
   const jetzt = performance.now() / 1000;
   voice.spricht = !!(voice.mikro && !voice.aus && tasten.has('KeyV') && spiel.laeuft && !ladenOffen);
   if (voice.mikroLaut) voice.mikroLaut.gain.setTargetAtTime(voice.spricht ? 1 : 0, ac.currentTime, 0.03);
+  if (voice.spricht && voice.messer && ich) {
+    voice.messer.getByteTimeDomainData(voice.daten);
+    let summe = 0; for (const x of voice.daten) summe += (x - 128) * (x - 128);
+    ich.redeP = Math.max(ich.redeP || 0, clamp((Math.sqrt(summe / voice.daten.length) - 3) / 18, 0, 1));
+  }
   // Anrufen, wen wir noch nicht hören (nur wer die "kleinere" ID hat, ruft an – sonst rufen beide gleichzeitig)
   const raus = voiceRaus(), meins = netz.peer.id, andere = new Map();
   for (const e of affen.values()) if (e.pid && e.pid !== meins && e.art !== 'bot') andere.set(e.pid, e);
@@ -4101,6 +4119,7 @@ function voiceUpdate() {
     let summe = 0; for (const x of A.daten) summe += (x - 128) * (x - 128);
     A.pegel = Math.max(Math.sqrt(summe / A.daten.length), A.pegel * 0.9);
     if (A.pegel > 4 && !voice.aus) sprecher.push(e.name);
+    if (!voice.aus) e.redeP = Math.max(e.redeP || 0, clamp((A.pegel - 3) / 18, 0, 1));   // 🗣️ Mund bewegen
   }
   if (hud) {
     hud.hidden = false;
