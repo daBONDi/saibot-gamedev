@@ -4,7 +4,7 @@
 //  dadurch schiebt man den Körper – loslassen = fliegen!
 // =====================================================================
 import * as THREE from 'three';
-import { weitereKarten } from './karten.js?v=8';
+import { weitereKarten } from './karten.js?v=9';
 import { kosmetikAnbauen, koOk, zufallsKo, laden, bananenDazu, ladenZeigen, KOSMETIK } from './kosmetik.js?v=4';
 
 const VERSION = 14;
@@ -321,7 +321,16 @@ function bauUrwald() {
 // ---------------------------------------------------------------------
 //  🗺️ Alle Karten
 // ---------------------------------------------------------------------
-const WK = weitereKarten({ THREE, kiste, saeule, deko, boden, malTextur, flecken, zufall, gruppe: kartenGruppe, koll: KOLL, fassbar: FASSBAR });
+const WK = weitereKarten({ THREE, kiste, saeule, deko, boden, malTextur, flecken, zufall, gruppe: kartenGruppe, koll: KOLL, fassbar: FASSBAR,
+  monsterListe: () => MONSTER_TYPEN.map(t => [t, MONSTER[t].name, WAFFEN[MONSTER[t].waffe].name]), monsterBauen: t => lobbyMonster(t) });
+// 👹 Monster für die Lobby-Galerie: mit Waffe und Armen in Pose
+function lobbyMonster(typ) {
+  const m = baueMonster(typ), u = m.userData;
+  const w = baueWaffe(MONSTER[typ].waffe); u.haende[1].add(w);
+  const ziel = [new THREE.Vector3(-0.55, -0.05, 0.5), new THREE.Vector3(0.5, 0.2, 0.7)];
+  for (let i = 0; i < 2; i++) armSetzen(u.arme[i], u.haende[i], u.schulter[i], ziel[i], u.maxArm || 1.1);
+  return m;
+}
 const KARTEN = {
   urwald: {
     id: 'urwald', name: '🌴 Urwald-Tempel', rand: RAND, bauen() { bauUrwald(); WK.urwaldExtra(); },
@@ -345,6 +354,7 @@ function karteLaden(id) {
   KOLL.length = 0; FASSBAR.length = 0;
   karte = KARTEN[id];
   karte.bauen();
+  if (karte.monsterMarkieren) karte.monsterMarkieren(meinMonster);
   stimmungSetzen(nachtAn);
 }
 function zufallsSpawn(v) { const [x, y, z] = karte.spawn(Math.floor(Math.random() * 24), 24); return v.set(x, y + 1, z); }
@@ -3041,7 +3051,7 @@ function offlineStarten(lobby = false) {
   anzeigenImSpiel(true);
   $('raumcode').hidden = true;
   rundeVorbereiten();
-  if (lobby) { lobbyTafel(); meldung('🏠 Willkommen in der Lobby!<br><small>Lauf durch ein Tor = Karte · Hau auf die Knöpfe = Spiel · Roter Knopf = LOS!</small>', '#ffd23f', 4); }
+  if (lobby) { lobbyTafel(); meldung('🏠 Willkommen in der Lobby!<br><small>👹 Hau auf einen Monster-Knopf = dein Monster · Lauf durch ein Tor = Karte · Hau auf die Knöpfe = Spiel · Roter Knopf = LOS!</small>', '#ffd23f', 4); }
   else if (spiel.modus === 'frei') meldung('🌴 Freies Klettern – probier alles aus!', '#b7f5c5', 3);
   if (!ladenOffen) sperren();
   audio();
@@ -3066,9 +3076,20 @@ function selectWeiter(id, schritt, rundum) {
   i = rundum ? (i + n) % n : clamp(i, 0, n - 1);
   el.selectedIndex = i;
 }
+function monsterWaehlen(typ) {
+  meinMonster = monsterOk(typ);
+  $('monster').value = meinMonster;
+  try { localStorage.setItem('affenfangen-monster', meinMonster); } catch (e) { /* egal */ }
+  if (ich) { ich.monsterTyp = meinMonster; ichArmeFarbe(); }
+  if (netz.aktiv && !netz.host && netz.conn) senden(netz.conn, { t: 'mt', mt: meinMonster });
+  if (karte.monsterMarkieren) karte.monsterMarkieren(meinMonster);
+  SFX.knopf(); SFX.knurren();
+  meldung(`${MONSTER[meinMonster].name}<br><small>Dein Monster! Waffe: ${WAFFEN[MONSTER[meinMonster].waffe].name}</small>`, '#ff9a6a', 1.8);
+}
 function lobbyKnopf(k) {
   const gast = netz.aktiv && !netz.host;
   if (k.art === 'laden') { if (document.pointerLockElement) document.exitPointerLock(); ladenAuf(); SFX.knopf(); return; }
+  if (k.art === 'monster') { monsterWaehlen(k.wert); return; }   // 👹 jeder sucht sein eigenes Monster aus – auch Gäste
   if (gast) { meldung('🙋 Nur der Gastgeber kann das aussuchen.', '#ccc', 1.5); return; }
   if (k.art === 'karte') { $('karte').value = k.wert; try { localStorage.setItem('affenfangen-karte', k.wert); } catch (e) { /* egal */ } probe('portal_weich', 0.8, 0.5) || SFX.sonar(); }
   else if (k.art === 'modus') { $('modus').value = k.wert; SFX.knopf(); }
@@ -3240,6 +3261,7 @@ function hostEmpfangen(conn, d) {
     return;
   }
   if (d.t === 'kraft') return;   // Spezialkräfte gibt es nicht mehr
+  if (d.t === 'mt') { g.mt = monsterOk(d.mt); const e = affen.get(g.id); if (e) e.monsterTyp = g.mt; return; }   // 👹 Gast hat in der Lobby ein Monster gewählt
   if (d.t === 'i' && Array.isArray(d.a)) {
     const e = affen.get(g.id); if (!e) return;
     const a = d.a;

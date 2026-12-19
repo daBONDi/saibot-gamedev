@@ -1514,6 +1514,8 @@ export function weitereKarten(w) {
   const LOBBY_KARTEN = [['urwald', '🌴 Urwald', '#5fd35f', 0x3fa83f], ['backrooms', '🟨 Backrooms', '#ffe14a', 0xd8c040], ['baustelle', '🏗️ Baustelle', '#ff9a3a', 0xe07a20], ['eisberg', '❄️ Eisberg', '#8fe0ff', 0x5ac8f0], ['daecher', '🏙️ Dächer', '#ff8ad8', 0xd85aa8], ['freizeitpark', '🎡 Freizeitpark', '#ff6a4a', 0xff5a3a]];
   const LOBBY_MODI = [['lava', '👹 Monster-Seuche', '#ff6a4a'], ['parasit', '🦠 Parasit-Jagd', '#9dff6a'], ['fangen', '🖐️ Fangen', '#7ab8ff'], ['frei', '🌴 Freies Klettern', '#ffd23f']];
   let tafel = null;
+  const galerie = [];   // 👹 Monster auf Sockeln
+  let wahlRing = null;
   const lobby = {
     id: 'lobby', name: '🏠 Lobby', rand: 14.5, lobby: true,
     stimmung: { himmel: 0x9fdcff, nebel: 0xbfe6cf, near: 30, far: 90, hemi: 0xdff4ff, boden: 0x3a5a26, hemiI: 1.1, sonne: 2.0, sonneFarbe: 0xfff1d0 },
@@ -1555,6 +1557,21 @@ export function weitereKarten(w) {
         schild([name], 14.9, 2.0, z, -Math.PI / 2, 3.2, farbe, 1.0);
         K.push({ art, wert, pos: new THREE.Vector3(14.25, 0.85, z), r: 1.0, mesh: k });
       });
+      // 👹 Monster-Galerie: jedes Monster dreht sich auf seinem Sockel, davor ein Knopf zum Aussuchen
+      galerie.length = 0;
+      const liste = w.monsterListe ? w.monsterListe() : [];
+      const MFARBEN = ['#9dff6a', '#c8ccd2', '#b8d070', '#ff5a5a', '#8a8aff', '#ffb070'];
+      liste.forEach(([typ, name, waffe], i) => {
+        const x = (i - (liste.length - 1) / 2) * 4.4, z = -9.2, farbe = MFARBEN[i % MFARBEN.length];
+        saeule(x, z, 1.0, 0, 0.6, MAT.fels, 'stein');
+        deko(new THREE.TorusGeometry(1.0, 0.06, 6, 28), M({ color: new THREE.Color(farbe), emissive: new THREE.Color(farbe), emissiveIntensity: 0.6 }), x, 0.62, z, false).rotation.x = Math.PI / 2;
+        if (w.monsterBauen) { const m = w.monsterBauen(typ); m.position.set(x, 1.15, z); m.scale.multiplyScalar(0.85); m.traverse(o => { o.castShadow = true; }); w.gruppe.add(m); galerie.push({ typ, m, x, z }); }
+        schild([name, waffe], x, 3.6, z, 0, 3.4, farbe, 1.3);
+        const k = kiste(x - 0.5, 0, z + 1.2, x + 0.5, 0.8, z + 1.9, M({ color: new THREE.Color(farbe), emissive: new THREE.Color(farbe), emissiveIntensity: 0.3, roughness: 0.4 }), 'stein');
+        K.push({ art: 'monster', wert: typ, pos: new THREE.Vector3(x, 0.8, z + 1.55), r: 0.9, mesh: k });
+      });
+      wahlRing = deko(new THREE.TorusGeometry(1.25, 0.1, 8, 32), M({ color: 0xffd23f, emissive: 0xffd23f, emissiveIntensity: 1.2 }), 0, 0.7, -9.2, false);
+      wahlRing.rotation.x = Math.PI / 2; wahlRing.visible = false;
       // 🔴 Der große rote LOS-Knopf auf dem Podest
       kiste(-1.6, 0, 9.4, 1.6, 0.3, 12.2, MAT.holzBrett, 'holz');
       saeule(0, 10.5, 0.9, 0.3, 0.55, M({ color: 0x444444, roughness: 0.6 }), 'stein');
@@ -1577,6 +1594,14 @@ export function weitereKarten(w) {
       kiste(-12, 0, -12, -10, 2.2, -10, MAT.fels, 'stein'); kiste(10, 0, -12, 12, 1.4, -10, MAT.fels, 'stein');
       kiste(-1, 0, 4.5, 1, 0.6, 6.5, M({ color: 0x3a7bd5, roughness: 0.5 }), 'pilz', { huepf: true });
     },
+    // 👹 Welches Monster habe ich? Goldener Ring drum
+    monsterMarkieren(typ) {
+      const g = galerie.find(x => x.typ === typ);
+      if (!wahlRing) return;
+      wahlRing.visible = !!g;
+      if (g) wahlRing.position.set(g.x, 0.7, g.z);
+      this.gewaehlt = typ;
+    },
     // Tafel neu malen (spiel.js ruft das auf)
     tafelMalen(zeilen) {
       if (!tafel) return;
@@ -1592,6 +1617,13 @@ export function weitereKarten(w) {
     menuKamera: kreisen(13, 7, 3),
     update(dt, zeit) {
       for (const k of this.knoepfe) if (k.mesh && k.mesh.userData.portal) k.mesh.material.emissiveIntensity = 0.7 + Math.sin(zeit * 3 + k.pos.x) * 0.25;
+      for (const g of galerie) {
+        const meins = g.typ === this.gewaehlt;
+        g.m.rotation.y = meins ? Math.sin(zeit * 1.5) * 0.4 : zeit * 0.6 + g.x;   // meins schaut nach vorne und wackelt
+        g.m.position.y = 1.15 + (meins ? Math.abs(Math.sin(zeit * 4)) * 0.15 : 0);
+        if (g.m.userData.wackel) g.m.userData.wackel(zeit + g.x);
+      }
+      if (wahlRing) wahlRing.rotation.z = zeit;
     },
     klang(s) { const f = 1800 + Math.random() * 1400; s.ton(f, 0.12, 0.04, 'sine', f * 1.4); s.ton(f * 1.1, 0.1, 0.035, 'sine', f * 0.8, 0.16); },   // 🐦 Vögel
   };
