@@ -3101,7 +3101,7 @@ function ereignisZeigen(ev) {
       if (ich && ich.lava) { meldung('🦠 DU BIST DER PARASIT!<br><small>Hör genau hin und schleim alle ein!</small>', '#9dff6a', 3); SFX.knurren(); }
       else meldung('🦠 Der Parasit ist los …<br><small>Sei LEISE und versteck dich!</small>', '#9dff6a', 3);
     }
-    else if (spiel.modus === 'raeuber') meldung(ich && ich.lava ? `👮 DU BIST GENDARM!<br><small>Fang die Räuber und bewach das 🔒 Gefängnis! R = ${waffeText()}</small>` : '🦹 DU BIST RÄUBER!<br><small>Lauf weg! Käfig berühren = Freunde frei 🔓</small>', '#ffd166', 3.5);
+    else if (spiel.modus === 'raeuber') meldung(ich && ich.lava ? `👮 DU BIST GENDARM!<br><small>Fang die Räuber und bewach das 🔒 Gefängnis!</small>` : '🦹 DU BIST RÄUBER!<br><small>Lauf weg! Käfig berühren = Freunde frei 🔓</small>', '#ffd166', 3.5);
     else if (spiel.modus === 'lava') meldung(ich && ich.lava ? `${escapen(MONSTER[monsterOk(ich.monsterTyp)].name)}<br>DU BIST EIN MONSTER!<br><small>Fang alle! R = ${waffeText()}</small>` : 'LOS! Lauf vor den Monstern weg! 👹', '#ffd166', 2.6);
     else meldung(ich && ich.lava ? `👹 DU BIST DRAN!<br><small>R = ${waffeText()}</small>` : 'LOS! 🐒', '#ffd166', 2);
     if (ich && ich.lava && spiel.modus === 'parasit') meldung(`${escapen(MONSTER[monsterOk(ich.monsterTyp)].name)}<br>DU BIST DAS MONSTER!<br><small>Hör genau hin! R = ${waffeText()}</small>`, '#9dff6a', 3);
