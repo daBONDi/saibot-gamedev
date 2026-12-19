@@ -1566,7 +1566,7 @@ function ichBewegen(dt) {
         if (Math.random() < dt * 4) SFX.bohren(0.12);
         if (ichZupf.teil === 'rumpf') {   // Bohrer steckt im Bauch: Spitze zeigt in den Affen
           wo.addScaledVector(zW.set(Math.sin(ich.ry), 0, Math.cos(ich.ry)), 0.4);
-          if (Math.random() < dt * 20) flocke(teilAnker(ich, 'rumpf', zV).addScaledVector(zW.set(Math.sin(ich.ry), 0.3, Math.cos(ich.ry)), 0.3), false);
+          if (Math.random() < dt * 9) flocke(teilAnker(ich, 'rumpf', zV).addScaledVector(zW.set(Math.sin(ich.ry), 0.2, Math.cos(ich.ry)), 0.25), false);
         }
         if (!ichZupf.gesendet && ichZupf.bohr >= bohrZeit(ichZupf.teil)) { ichZupf.gesendet = true; packWunsch('reissen', { teil: ichZupf.teil }); }
       } else if (!ichZupf.gesendet && ichZupf.zug.length() > 0.62) { ichZupf.gesendet = true; packWunsch('reissen', { teil: ichZupf.teil }); }
@@ -2535,7 +2535,7 @@ function ereignisZeigen(ev) {
     const o = affen.get(ev.wer), j = affen.get(ev.von); if (!o || !j) return;
     o.gepacktVon = j.id; j.packOpfer = o.id; j.packHand = ev.h ? 1 : 0; j.zupfTeil = null;
     zerrupfen(o, j, true);
-    if (j === ich) { ichPack = { opfer: o.id, h: j.packHand }; ichZupf = null; haltGier = gier; meldung('✊ GEPACKT!<br><small>Ziel mit dem Fadenkreuz (für einen Arm zur Seite drehen), andere Hand halten – und RUCK mit der Maus!</small>', '#ffb070', 3); }
+    if (j === ich) { ichPack = { opfer: o.id, h: j.packHand }; ichZupf = null; haltGier = gier; meldung(istBohrer(j) ? '✊ GEPACKT!<br><small>Ziel mit dem Fadenkreuz – auf den BAUCH oder den Kopf – und halte E zum Bohren!</small>' : '✊ GEPACKT!<br><small>Ziel mit dem Fadenkreuz (für einen Arm zur Seite drehen), andere Hand halten – und RUCK mit der Maus!</small>', '#ffb070', 3); }
     else if (o === ich) meldung('😱 GEPACKT!<br><small>Drück ganz schnell Q und E zum Zappeln!</small>', '#ff7a3d', 3);
   }
   else if (ev.k === 'tafel' && Array.isArray(ev.z)) { if (karte.lobby) karte.tafelMalen(ev.z.slice(0, 6).map(x => String(x).slice(0, 40))); }
