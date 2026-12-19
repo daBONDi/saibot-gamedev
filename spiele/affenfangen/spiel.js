@@ -1878,7 +1878,7 @@ function ichBewegen(dt) {
     if (ichPack && hi === ichPack.h) { if (!h.gedrueckt) { packWunsch('los'); ichPack = null; ichZupf = null; } h.fest = false; continue; }
     if (ichZupf && hi === ichZupf.h) { if (!h.gedrueckt) { packWunsch('zupf', { teil: null }); ichZupf = null; } h.fest = false; continue; }
     if (h.packVersuch) { if (!h.gedrueckt) h.packVersuch = false; else { h.fest = false; continue; } }
-    if (!h.gedrueckt || festgehalten(e) || e.knast) { h.fest = false; continue; }
+    if (!h.gedrueckt || festgehalten(e)) { h.fest = false; continue; }
     const dir = handRichtung(h.seite, tmpA);
     if (monster && kannPacken(e) && !h.fest && spiel.phase === 'laeuft') {
       if (!ichPack && (!armWaffe(e) || hi === 0)) {   // Schrotti + Cyborg packen nur mit LINKS
@@ -1951,9 +1951,10 @@ function ichBewegen(dt) {
       wrRollZiel = 0;
       e.vel.y -= SCHWERKRAFT * dt;
     }
-    // Krabbeln mit WASD (nur langsam)
-    const vor = (tasten.has('KeyW') ? 1 : 0) - (tasten.has('KeyS') ? 1 : 0);
-    const seit = (tasten.has('KeyD') ? 1 : 0) - (tasten.has('KeyA') ? 1 : 0);
+    // 🦵 Affen haben keine Beine → sie können NICHT gehen, nur mit den Händen ziehen und schwingen.
+    // Nur Monster (die haben Beine) krabbeln langsam mit WASD.
+    const vor = monster ? (tasten.has('KeyW') ? 1 : 0) - (tasten.has('KeyS') ? 1 : 0) : 0;
+    const seit = monster ? (tasten.has('KeyD') ? 1 : 0) - (tasten.has('KeyA') ? 1 : 0) : 0;
     if (festgehalten(e)) { e.vel.x = e.vel.z = 0; }
     else if (e.boden) {
       if (vor || seit) {
