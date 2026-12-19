@@ -675,15 +675,16 @@ function baueAffe(farbe, ko, fehlt) {
   // 💗 Herzförmiges Gesicht: zwei Kreise um die Augen + Schnauze
   for (const sx of [-1, 1]) t(teil(K, hautM, sx * 0.095, 0.585, 0.17, 0.13, 0.135, 0.11), 'kopf');
   t(teil(K, hautM, 0, 0.455, 0.19, 0.19, 0.145, 0.15), 'kopf');
-  const lider = [];
+  const lider = [], augen = [], brauen = [];
+  const au = (m, art) => { augen.push({ m, art, p: m.position.clone(), s: m.scale.clone() }); return m; };
   for (const sx of [-1, 1]) {
     // 👀 große Augen mit brauner Iris, Pupille und Glanzpunkt
-    t(teil(K, weiss, sx * 0.1, 0.6, 0.255, 0.07, 0.078, 0.05), 'kopf');
-    t(teil(KK, iris, sx * 0.098, 0.597, 0.293, 0.046, 0.05, 0.022), 'kopf');
-    t(teil(KK, schwarz, sx * 0.097, 0.597, 0.308, 0.026, 0.028, 0.012), 'kopf');
-    t(teil(KK, glanz, sx * 0.1 + 0.016, 0.615, 0.317, 0.011, 0.011, 0.006), 'kopf');
+    au(t(teil(K, weiss, sx * 0.1, 0.6, 0.255, 0.07, 0.078, 0.05), 'kopf'), 'weiss');
+    au(t(teil(KK, iris, sx * 0.098, 0.597, 0.293, 0.046, 0.05, 0.022), 'kopf'), 'iris');
+    au(t(teil(KK, schwarz, sx * 0.097, 0.597, 0.308, 0.026, 0.028, 0.012), 'kopf'), 'pupille');
+    au(t(teil(KK, glanz, sx * 0.1 + 0.016, 0.615, 0.317, 0.011, 0.011, 0.006), 'kopf'), 'glanz');
     const lid = t(teil(K, hautM, sx * 0.1, 0.602, 0.262, 0.075, 0.082, 0.052), 'kopf'); lid.visible = false; lider.push(lid);   // zum Blinzeln
-    const br = t(teil(AFFE_GEO.braue, dunkelFell, sx * 0.1, 0.695, 0.255, 1, 1, 1), 'kopf'); br.rotation.z = Math.PI / 2 + sx * 0.2;
+    const br = t(teil(AFFE_GEO.braue, dunkelFell, sx * 0.1, 0.695, 0.255, 1, 1, 1), 'kopf'); br.rotation.z = Math.PI / 2 + sx * 0.2; brauen.push({ m: br, sx, y: br.position.y, r: br.rotation.z });
     t(teil(KK, backe, sx * 0.165, 0.475, 0.235, 0.05, 0.035, 0.02), 'kopf');   // rosa Bäckchen
     // Ohren: außen Fell, innen Haut
     t(teil(K, fell, sx * 0.3, 0.56, 0, 0.055, 0.115, 0.11), 'kopf');
@@ -723,7 +724,7 @@ function baueAffe(farbe, ko, fehlt) {
     if (fehlt.has('armL')) { arme[0].visible = false; haende[0].visible = false; }
     if (fehlt.has('armR')) { arme[1].visible = false; haende[1].visible = false; }
   }
-  g.userData = { fell, grundFarbe: new THREE.Color(eigenFarbe), grundLeucht: new THREE.Color(leucht), grundLeuchtI: fell.emissiveIntensity, arme, haende, hautM, lider, schwanz, mund, mundAuf, zunge, blinzel: 1 + Math.random() * 3 };
+  g.userData = { fell, grundFarbe: new THREE.Color(eigenFarbe), grundLeucht: new THREE.Color(leucht), grundLeuchtI: fell.emissiveIntensity, arme, haende, hautM, lider, augen, brauen, schwanz, mund, mundAuf, zunge, blinzel: 1 + Math.random() * 3 };
   return g;
 }
 // 🐵 Affen-Züge für die Monster: Schnauze, Nasenlöcher, Stirnwulst, runde Ohren, Ringelschwanz
@@ -1883,10 +1884,28 @@ function modellUpdate(e, dt) {
     const ziel = e.redeP > 0.06 ? clamp(0.25 + e.redeP * (0.75 + Math.sin(performance.now() / 55 + e.pos.x) * 0.35), 0.15, 1) : 0;
     u.mundP = (u.mundP || 0) + (ziel - (u.mundP || 0)) * (1 - Math.exp(-dt * 26));
   }
+  if (u.augen) {
+    // 😱 Angst: Der Affe redet und ein Hunter steht daneben → die Augen quellen raus, Brauen hoch, er zittert
+    let nah = false;
+    if (e.redeP > 0.06 && !e.lava && !(e.plattT > 0)) for (const o of affen.values()) if (o.lava && o !== e && o.pos.distanceToSquared(e.pos) < ANGST_R * ANGST_R) { nah = true; break; }
+    u.angstT = nah ? 0.6 : (u.angstT || 0) - dt;   // bleibt kurz, auch in Sprechpausen
+    const az = u.angstT > 0 ? 1 : 0;
+    u.angstV = (u.angstV || 0) + ((az - (u.angstP || 0)) * 260 - (u.angstV || 0) * 14) * dt;   // federt raus (kleines "Boing")
+    u.angstP = clamp((u.angstP || 0) + u.angstV * dt, 0, 1.35);
+    const a = u.angstP, zit = a > 0.05 ? Math.sin(performance.now() / 22 + e.pos.z) * 0.006 * a : 0;
+    for (const g of u.augen) {
+      const raus = a * ({ weiss: 0.1, iris: 0.2, pupille: 0.21, glanz: 0.215 })[g.art], gr = g.art === 'weiss' ? 1 + a * 0.45 : g.art === 'pupille' ? 1 - a * 0.45 : g.art === 'iris' ? 1 + a * 0.15 : 1 + a * 0.4;
+      g.m.position.set(g.p.x * (1 + a * 0.25) + zit, g.p.y + a * 0.03, g.p.z + raus);
+      g.m.scale.set(g.s.x * gr, g.s.y * gr, g.s.z * (g.art === 'weiss' ? 1 + a * 1.6 : 1));
+    }
+    for (const b of u.brauen) { b.m.position.y = b.y + a * 0.085; b.m.rotation.z = b.r - b.sx * a * 0.55; }
+    if (a > 0.05) { m.position.x += zit * 2.5; m.rotation.z = zit * 4; u.blinzel = Math.max(u.blinzel, 0.5); } else m.rotation.z = 0;
+  }
   if (u.mundAuf) {
     const auf = u.mundP > 0.05;
     u.mundAuf.visible = auf; u.zunge.visible = auf && u.mundP > 0.45; u.mund.visible = !auf;
     if (auf) { u.mundAuf.scale.set(0.055 + u.mundP * 0.02, 0.015 + u.mundP * 0.055, 0.02); u.mundAuf.position.y = 0.42 - u.mundP * 0.025; }
+    if (u.angstP > 0.3) { u.mundAuf.visible = true; u.mund.visible = false; u.zunge.visible = false; u.mundAuf.scale.set(0.085, 0.03 + Math.abs(Math.sin(performance.now() / 45)) * 0.025, 0.02); u.mundAuf.position.y = 0.4; }   // 😬 zitternder Angst-Mund
   }
   if (u.lider) {   // 😉 blinzeln + 🐒 Schwanz wedeln
     u.blinzel -= dt;
@@ -2503,6 +2522,7 @@ function bilderLeeren() { for (const b of bilder) szene.remove(b.g); bilder.leng
 // 🔨 Hammer: haut auf den Boden → DRUCKWELLE. Alle Affen im Umkreis fliegen weg und sind 💫 benommen.
 // PLATT hauen geht nur mit dem echten Hammer in der Hand (siehe hammerUpdate).
 const HAMMER_R = 5, BENOMMEN_ZEIT = 3.2;
+const ANGST_R = 5;     // 😱 so nah (m) muss ein Hunter sein, damit ein redender Affe Angst-Augen bekommt
 const PLATT_ZEIT = 1.8;   // 🥞 so lange liegt ein platt gehauener Affe flach wie ein Pfannkuchen da
 // 🔨 Der Hammer ist ein ECHTES Ding in der rechten Hand: Arm ausstrecken (rechte Hand-Taste) = Hammer raushalten.
 // Jeder Affe, der reinrennt (oder den der Hammer im Schwung trifft), bekommt eins ab. Wie schlimm, hängt ab von
