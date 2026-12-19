@@ -7,7 +7,7 @@ import * as THREE from 'three';
 import { weitereKarten } from './karten.js?v=15';
 import { kosmetikAnbauen, koOk, zufallsKo, laden, bananenDazu, ladenZeigen, KOSMETIK } from './kosmetik.js?v=7';
 
-const VERSION = 18;
+const VERSION = 19;
 const VORSILBE = 'affenfangen-raum-';
 const PEERJS_URL = 'https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js';
 const MAX_SPIELER = 10;
@@ -31,6 +31,7 @@ const MODUS_NAME = { lava: '👹 Monster-Seuche', fangen: '🖐️ Klassisch Fan
 const RUNDEN_ZEIT = { raeuber: 180, lava: 150, parasit: 150, fangen: 120, frei: 0 };
 const ENDLOS = 99999;   // ♾️ Runde ohne Zeitlimit
 const SONAR_ZEIT = 45;
+const AUFDECK_ZEIT = 30, AUFDECK_DAUER = 5;   // 📡 alle 30 s sieht jeder jeden für 5 s als Drahtgitter
 // 👹 Die Monster – jedes hat seine eigene, feste Waffe (Taste R), keine Spezialkräfte
 const MONSTER = {
   parasit: { name: '🦠 Parasit', waffe: 'hacke', kraft: '🦘 Riesensprung', abk: 7, arm: 0x7f9a86, reich: 2.4 },
@@ -1541,6 +1542,7 @@ function affeEntfernen(id) {
   if (e.kokon) szene.remove(e.kokon);
   if (e.netzMesh) szene.remove(e.netzMesh);
   if (e.marker) szene.remove(e.marker);
+  if (e.draht) { szene.remove(e.draht); e.draht.traverse(o => { if (o.isLine) o.geometry.dispose(); }); e.draht = null; }
   zerrupftWeg(e);
   affen.delete(id);
 }
@@ -2288,7 +2290,7 @@ function botUpdate(e, dt) {
 // ---------------------------------------------------------------------
 //  🎮 Spielregeln (rechnet nur der Gastgeber / offline)
 // ---------------------------------------------------------------------
-const spiel = { laeuft: false, modus: 'lava', phase: 'warten', zeit: 0, letzterFaenger: null, siegText: '', sonarT: SONAR_ZEIT, sonarZeigen: 0 };
+const spiel = { laeuft: false, modus: 'lava', phase: 'warten', zeit: 0, letzterFaenger: null, siegText: '', sonarT: SONAR_ZEIT, sonarZeigen: 0, aufT: AUFDECK_ZEIT, aufZeigen: 0 };
 
 function spawnen() {
   const liste = [...affen.values()];
@@ -2311,7 +2313,7 @@ function rundeVorbereiten() {
 function rundeStarten() {
   // ⏱️ Rundenzeit + 👹 Monster am Anfang (aus dem Menü / der Lobby)
   const zw = $('zeit').value, hw = $('hunter').value;
-  spiel.phase = 'laeuft'; spiel.zeit = zw === 'auto' ? RUNDEN_ZEIT[spiel.modus] : +zw > 0 ? +zw : ENDLOS; spiel.sonarT = SONAR_ZEIT;
+  spiel.phase = 'laeuft'; spiel.zeit = zw === 'auto' ? RUNDEN_ZEIT[spiel.modus] : +zw > 0 ? +zw : ENDLOS; spiel.sonarT = SONAR_ZEIT; spiel.aufT = AUFDECK_ZEIT; spiel.aufZeigen = 0;
   const liste = [...affen.values()];
   if (spiel.modus !== 'frei') {
     const anzahl = hw === 'auto' ? (spiel.modus === 'raeuber' ? Math.max(1, Math.min(liste.length - 1, Math.round(liste.length / 4))) : spiel.modus !== 'fangen' && liste.length > 7 ? 2 : 1) : Math.max(1, Math.min(+hw, liste.length - 1));
@@ -2681,6 +2683,9 @@ function regelnUpdate(dt) {
   const liste = [...affen.values()];
   for (const e of liste) e.schutzT -= e.art === 'bot' ? 0 : dt;   // Bots zählen selbst runter
   packUpdate(dt);
+  // 📡 Aufdeckung: alle 30 Sekunden sieht jeder jeden
+  spiel.aufT -= dt;
+  if (spiel.aufT <= 0) { spiel.aufT = AUFDECK_ZEIT; ereignis({ k: 'aufdeckung' }); }
   if (spiel.modus === 'lava') {
     for (const a of liste) {
       if (!a.lava) continue;
@@ -3217,6 +3222,7 @@ function ereignisZeigen(ev) {
     SFX.plopp(2);
   }
   else if (ev.k === 'sonar') { spiel.sonarZeigen = 2.5; SFX.sonar(); }
+  else if (ev.k === 'aufdeckung') { spiel.aufZeigen = AUFDECK_DAUER; SFX.sonar(); meldung('📡 AUFDECKUNG!<br><small>🔴 Jäger · 🔵 Läufer</small>', '#8fd0ff', 1.6); }
   else if (ev.k === 'dran') {
     erwischtBild(ev);
     if (ev.wer === ichId) { meldung(`👹 DU BIST DRAN!<br><small>R = ${waffeText()}</small>`, '#ff7a3d', 1.8); SFX.lava(); }
@@ -3278,6 +3284,7 @@ function hudUpdate(dt) {
     }
   }
   if (spiel.modus === 'fangen' && ich) info = `Du warst ${Math.round(ich.dranZeit)} s dran`;
+  if (spiel.modus !== 'frei' && spiel.phase === 'laeuft') info += `${info ? ' · ' : ''}📡 ${spiel.aufZeigen > 0 ? 'AUFDECKUNG!' : 'Aufdeckung in ' + Math.max(0, Math.ceil(spiel.aufT)) + ' s'}`;
   if (ich && spiel.modus === 'parasit' && !ich.lava) info += ` · 👂 ${'▮'.repeat(Math.round(ich.laerm * 5)) || 'leise'}`;
   else if (ich) info += `${info ? ' · ' : ''}💨 ${Math.round(Math.hypot(ich.vel.x, ich.vel.z) * 3.6)} km/h`;
   const binMonster = !!(ich && istMonster(ich) && spiel.phase === 'laeuft');
@@ -3703,7 +3710,7 @@ function zustandPaket() {
   for (const e of affen.values()) a.push([e.id, r2(e.pos.x), r2(e.pos.y), r2(e.pos.z), r2(e.ry),
     r2(e.haende[0].x), r2(e.haende[0].y), r2(e.haende[0].z), r2(e.haende[1].x), r2(e.haende[1].y), r2(e.haende[1].z), e.lava ? 1 : 0, Math.round(e.dranZeit), e.schleim ? 1 : 0, r2(e.laerm), e.netzT > 0 ? 1 : 0, e.langsamT > 0 ? 1 : 0, e.knast ? 1 : 0]);
   const kp = spiel.knastPos;
-  return { t: 'z', a, m: spiel.modus, ph: spiel.phase, z: r2(spiel.zeit), s: r2(spiel.sonarT), kp: kp ? [r2(kp.x), r2(kp.y), r2(kp.z)] : null };
+  return { t: 'z', a, m: spiel.modus, ph: spiel.phase, z: r2(spiel.zeit), s: r2(spiel.sonarT), au: r2(spiel.aufT), kp: kp ? [r2(kp.x), r2(kp.y), r2(kp.z)] : null };
 }
 
 // ---------- Gast ----------
@@ -3749,7 +3756,7 @@ function gastEmpfangen(d) {
   if (d.t === 'spawn' && ich) { zufallsSpawn(ich.pos); ich.vel.set(0, 0, 0); verlauf.length = 0; for (const h of hand) h.fest = false; return; }
   if (d.t === 'ev' && d.ev) { ereignisZeigen(d.ev); return; }
   if (d.t === 'z' && Array.isArray(d.a)) {
-    spiel.modus = MODUS_NAME[d.m] ? d.m : spiel.modus; spiel.phase = String(d.ph); spiel.zeit = zahl(d.z); spiel.sonarT = zahl(d.s);
+    spiel.modus = MODUS_NAME[d.m] ? d.m : spiel.modus; spiel.phase = String(d.ph); spiel.zeit = zahl(d.z); spiel.sonarT = zahl(d.s); spiel.aufT = zahl(d.au);
     if (!Array.isArray(d.kp)) spiel.knastPos = null;
     else if (!spiel.knastPos || Math.abs(spiel.knastPos.x - zahl(d.kp[0])) + Math.abs(spiel.knastPos.z - zahl(d.kp[2])) > 0.05) spiel.knastPos = new THREE.Vector3(zahl(d.kp[0]), zahl(d.kp[1]), zahl(d.kp[2]));
     for (const a of d.a) {
@@ -3923,6 +3930,46 @@ function markerBild(farbe) {
 }
 const MARKER_MAT = { sonar: markerBild('#ff4a4a'), laerm: markerBild('#ffd23f') };
 let herzT = 0, knurrT = 5, grilleT = 2;
+// ---------------------------------------------------------------------
+//  📡 Aufdeckung: jeder als leuchtendes Drahtgitter, auch durch Wände (Jäger rot, Läufer blau)
+// ---------------------------------------------------------------------
+const drahtMat = farbe => new THREE.MeshBasicMaterial({ color: farbe, wireframe: true, transparent: true, opacity: 0.9, depthTest: false, depthWrite: false, fog: false });
+const DRAHT = {
+  rot: drahtMat(0xff2a2a), blau: drahtMat(0x3aa0ff),
+  rotL: new THREE.LineBasicMaterial({ color: 0xff2a2a, transparent: true, depthTest: false, fog: false }), blauL: new THREE.LineBasicMaterial({ color: 0x3aa0ff, transparent: true, depthTest: false, fog: false }),
+  koerper: new THREE.SphereGeometry(0.42, 10, 8), kopf: new THREE.SphereGeometry(0.27, 9, 7), hand: new THREE.SphereGeometry(0.1, 6, 4),
+};
+function baueDraht() {
+  const g = new THREE.Group(), u = g.userData;
+  const dazu = (geo, y, sx = 1, sy = 1) => { const m = new THREE.Mesh(geo, DRAHT.blau); m.position.y = y; m.scale.set(sx, sy, sx); m.renderOrder = 998; g.add(m); return m; };
+  u.netze = [dazu(DRAHT.koerper, -0.05, 0.78, 1.05), dazu(DRAHT.kopf, 0.5)];
+  u.haende = [dazu(DRAHT.hand, 0), dazu(DRAHT.hand, 0)]; u.netze.push(...u.haende);
+  u.arme = [0, 1].map(() => { const l = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]), DRAHT.blauL); l.renderOrder = 998; l.frustumCulled = false; g.add(l); return l; });
+  return g;
+}
+function aufdeckUpdate(dt) {
+  spiel.aufZeigen -= dt;
+  const an = spiel.aufZeigen > 0 && spiel.modus !== 'frei' && !karte.lobby;
+  const blink = spiel.aufZeigen < 1 ? spiel.aufZeigen : 1;   // letzte Sekunde: ausblenden
+  for (const k of ['rot', 'blau']) { DRAHT[k].opacity = 0.9 * Math.max(0, blink); DRAHT[k + 'L'].opacity = Math.max(0, blink); }
+  for (const e of affen.values()) {
+    if (!an || e === ich) { if (e.draht) e.draht.visible = false; continue; }
+    if (!e.draht) { e.draht = baueDraht(); szene.add(e.draht); }
+    const g = e.draht, u = g.userData, jaeger = istMonster(e), gr = jaeger ? 1.3 : 1;
+    g.visible = true; g.position.copy(e.pos);
+    g.scale.setScalar(ich ? Math.max(1, ich.pos.distanceTo(e.pos) / 11) : 1);   // weit weg = größer zeichnen, damit man es noch sieht
+    u.netze[0].scale.set(0.78 * gr, 1.05 * gr, 0.78 * gr); u.netze[1].scale.setScalar(gr); u.netze[1].position.y = 0.5 * gr;
+    for (const m of u.netze) m.material = jaeger ? DRAHT.rot : DRAHT.blau;
+    for (let i = 0; i < 2; i++) {
+      const weg = !jaeger && e.fehlt.has(i ? 'armR' : 'armL');
+      u.haende[i].visible = u.arme[i].visible = !weg;
+      u.haende[i].position.subVectors(e.haende[i], e.pos);
+      const p = u.arme[i].geometry.attributes.position;
+      p.setXYZ(0, 0, 0.15 * gr, 0); p.setXYZ(1, u.haende[i].position.x, u.haende[i].position.y, u.haende[i].position.z); p.needsUpdate = true;
+      u.arme[i].material = jaeger ? DRAHT.rotL : DRAHT.blauL;
+    }
+  }
+}
 function gruselUpdate(dt) {
   spiel.sonarZeigen -= dt;
   const ichMonster = ich && istMonster(ich);
@@ -3977,6 +4024,7 @@ function schleife(jetzt) {
     ichWaffeUpdate();
     bilderUpdate(dt);
     if (spiel.modus !== 'frei') gruselUpdate(dt);
+    aufdeckUpdate(dt);
     const randZustand = `${ich.lava}${ich.knast}${ich.schleim}${ich.netzT > 0}${ich.langsamT > 0}`;
     if (randZustand !== letzterRand) { letzterRand = randZustand; lavaRand(); }
     zerrupfUpdate(dt);
