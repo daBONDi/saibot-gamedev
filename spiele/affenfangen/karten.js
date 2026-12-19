@@ -1862,6 +1862,13 @@ export function weitereKarten(w) {
       kiste(-2.4, 0, Z0 + 0.15, -1.6, 3.4, Z0 + 1.2, ST, 'stein'); kiste(1.6, 0, Z0 + 0.15, 2.4, 3.4, Z0 + 1.2, ST, 'stein'); kiste(-2.6, 3.0, Z0 + 0.15, 2.6, 3.6, Z0 + 1.4, ST, 'stein');
       for (let k = 0; k < 5; k++) SP.feuer.push(deko(new THREE.ConeGeometry(0.25, 0.9, 7), SPM.flamme, -0.8 + k * 0.4, 0.45, Z0 + 0.7, false));
       SP.feuerLicht = new THREE.PointLight(0xff8a3a, 14, 16, 1.6); SP.feuerLicht.position.set(0, 1.5, Z0 + 2); w.gruppe.add(SP.feuerLicht);
+      // 🔥 Wandfackeln im großen Saal
+      for (const [x, z] of [[-19.6, -22], [-19.6, 0], [19.6, -20], [19.6, -4], [-12, 5.6], [12, 5.6]]) {
+        const nx = Math.abs(x) > 19 ? -Math.sign(x) * 0.25 : 0, nz = Math.abs(x) > 19 ? 0 : -0.25;
+        deko(new THREE.CylinderGeometry(0.05, 0.08, 0.6, 6), SPM.holz, x + nx, 3.2, z + nz, false).rotation.set(nz ? 0.5 : 0, 0, nx ? -Math.sign(nx) * 0.5 : 0);
+        SP.feuer.push(deko(new THREE.ConeGeometry(0.1, 0.35, 6), SPM.flamme, x + nx * 1.6, 3.65, z + nz * 1.6, false));
+        const l = new THREE.PointLight(0xffa050, 9, 15, 1.6); l.position.set(x + nx * 3, 3.8, z + nz * 3); w.gruppe.add(l);
+      }
       // 🖼️ Gemälde mit Augen
       gemaelde(X0 + 0.22, 2.6, 1.5, Math.PI / 2, '#3a4a8a');
       gemaelde(X1 - 0.22, 2.6, -6, -Math.PI / 2, '#8a2a3a');
