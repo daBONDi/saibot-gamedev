@@ -1068,8 +1068,8 @@ function baueWaffe(typ) {
   if (typ === 'dolch') {
     // 🗡️ kleiner Dolch, steckt DURCH die Hand: Klinge kommt vorne aus der Faust, Griff hinten raus
     const klinge = STD(0xd8dce4, { metalness: 0.4, roughness: 0.2 }), griff = STD(0x3a2418, { roughness: 0.8 }), rost = STD(0x7a3a1a, { roughness: 1 });
-    const kl = teil(new THREE.BoxGeometry(0.05, 0.012, 0.36), klinge, 0, 0, 0.2); 
-    const sp = teil(new THREE.ConeGeometry(0.025, 0.1, 4), klinge, 0, 0, 0.43, Math.PI / 2); sp.scale.set(1, 1, 0.25);
+    const kl = teil(new THREE.BoxGeometry(0.07, 0.014, 0.4), klinge, 0, 0, 0.22); 
+    const sp = teil(new THREE.ConeGeometry(0.035, 0.12, 4), klinge, 0, 0, 0.48, Math.PI / 2); sp.scale.set(1, 1, 0.25);
     teil(new THREE.BoxGeometry(0.012, 0.016, 0.3), STD(0x9aa0a8, { metalness: 0.4 }), 0, 0.006, 0.19);   // Rille
     teil(new THREE.BoxGeometry(0.03, 0.014, 0.08), rost, 0.008, 0.001, 0.12);   // Rostfleck
     teil(new THREE.BoxGeometry(0.16, 0.03, 0.03), STD(0x8a7a50, { metalness: 0.4, roughness: 0.4 }), 0, 0, 0.02);   // Parierstange
@@ -1426,20 +1426,20 @@ function baueVerschollener() {
     kt(new THREE.SphereGeometry(0.058, 14, 10), loch, sx * 0.09, 0.06, 0.232, 1, 1.05, 0.45);
     kt(new THREE.TorusGeometry(0.066, 0.012, 6, 16), STD(0xb8ae9e, { roughness: 1 }), sx * 0.09, 0.06, 0.232, 1, 1.05, 1);   // ausgefranster Rand
     for (let k = 0; k < 5; k++) { const w = k / 5 * Math.PI * 2 + sx; kt(new THREE.BoxGeometry(0.004, 0.022, 0.004), faden, sx * 0.09 + Math.cos(w) * 0.07, 0.06 + Math.sin(w) * 0.072, 0.235).rotation.z = w; }   // lose Fäden
-    punkte.push(kt(new THREE.SphereGeometry(0.008, 6, 4), rotM, sx * 0.09, 0.055, 0.245));
+    punkte.push(kt(new THREE.SphereGeometry(0.011, 8, 6), rotM, sx * 0.09, 0.055, 0.262));   // 🔴 ganz kleiner roter Punkt
   }
   // 🤍 Mund weggerissen: zerfetztes Loch, aus dem Watte quillt
   kt(new THREE.SphereGeometry(0.1, 14, 10), loch, 0, -0.12, 0.21, 1.15, 0.8, 0.5);
   for (let k = 0; k < 9; k++) {   // zerrissene Ränder
     const w = k / 9 * Math.PI * 2, r = 0.105 + (k % 3) * 0.01;
-    const f = kt(new THREE.ConeGeometry(0.018, 0.05, 4), haut, Math.cos(w) * r * 1.15, -0.12 + Math.sin(w) * r * 0.8, 0.225); f.rotation.z = w - Math.PI / 2;
+    const f = kt(new THREE.BoxGeometry(0.035, 0.02 + (k % 2) * 0.015, 0.008), haut, Math.cos(w) * r * 1.12, -0.12 + Math.sin(w) * r * 0.78, 0.232); f.rotation.z = w + (k % 2 ? 0.5 : -0.4);   // zerfetzte Stoffränder
   }
   const watteBausch = [];
   for (let k = 0; k < 9; k++) {
     const x = (Math.random() - 0.5) * 0.15, y = -0.12 + (Math.random() - 0.5) * 0.1;
     watteBausch.push(kt(new THREE.SphereGeometry(0.03 + Math.random() * 0.02, 8, 6), k % 3 ? watte : wattAlt, x, y, 0.23 + Math.random() * 0.04));
   }
-  for (let k = 0; k < 3; k++) kt(new THREE.SphereGeometry(0.03, 8, 6), watte, (k - 1) * 0.06, -0.24 - k * 0.03, 0.22 - k * 0.02);   // Watte hängt raus
+  for (let k = 0; k < 3; k++) kt(new THREE.SphereGeometry(0.028 - k * 0.005, 8, 6), k % 2 ? wattAlt : watte, 0.02 + k * 0.012, -0.2 - k * 0.035, 0.235 - k * 0.012);   // Watte hängt raus
   kt(new THREE.SphereGeometry(0.12, 12, 8), haut, 0, -0.05, 0.2, 1.1, 0.45, 0.6).position.y = -0.0;   // Rest Oberlippe/Nase
   for (const sx of [-1, 1]) kt(new THREE.SphereGeometry(0.016, 8, 6), dunkel, sx * 0.03, -0.02, 0.275, 1.2, 0.7, 0.6);
   // Hände: weiße Kuschelhände – rechts steckt der Dolch DURCH die Hand
@@ -2436,9 +2436,9 @@ function lochMesh(l) {
     w.position.set(Math.cos(a) * LOCH_R * 0.35, Math.sin(a) * LOCH_R * 0.35, -LOCH_TIEFE * (0.55 + (k % 2) * 0.25)); w.scale.setScalar(0.02 + (k % 3) * 0.006);
   }
   // ausgefranster Watte-Rand + zerrissene Stofffetzen, die nach außen stehen
-  for (let k = 0; k < 10; k++) {
-    const a = k / 10 * Math.PI * 2 + (k % 3) * 0.2, r = LOCH_R * (1.02 + (k % 2) * 0.12);
-    const w = new THREE.Mesh(WATTE_GEO, WATTE_MAT); w.position.set(Math.cos(a) * r, Math.sin(a) * r, 0.006); w.scale.set(0.02 + (k % 3) * 0.006, 0.02 + (k % 2) * 0.008, 0.016); g.add(w);
+  for (let k = 0; k < 6; k++) {
+    const a = k / 6 * Math.PI * 2 + (k % 3) * 0.3, r = LOCH_R * (1.05 + (k % 2) * 0.1);
+    const w = new THREE.Mesh(WATTE_GEO, WATTE_MAT); w.position.set(Math.cos(a) * r, Math.sin(a) * r, 0.004); w.scale.set(0.013 + (k % 3) * 0.004, 0.012 + (k % 2) * 0.005, 0.01); g.add(w);
   }
   for (let k = 0; k < 7; k++) {
     const a = k / 7 * Math.PI * 2 + 0.4, f = new THREE.Mesh(FRANSE_GEO, l.stoff || LOCH_STOFF);
@@ -3769,4 +3769,4 @@ anzeigenImSpiel(false);
 requestAnimationFrame(schleife);
 
 // Für Tests von außen
-window.AFFEN = { WR, tasten, MUSIK, spiel, affen, hand, lavaSetzen, get ich() { return ich; }, offlineStarten, KOLL, setzeBlick(g, n) { gier = g; nick = n; }, THREE, baueMonster, baueAffe, zerrupfen, szene, kamera, get ichZupf() { return ichZupf; }, get ichPack() { return ichPack; }, teilImGriff, lochZiel, kosmetikSetzen, baueWaffe, armSetzen, waffeAnimieren };
+window.AFFEN = { lochMesh, bauchLoch, WR, tasten, MUSIK, spiel, affen, hand, lavaSetzen, get ich() { return ich; }, offlineStarten, KOLL, setzeBlick(g, n) { gier = g; nick = n; }, THREE, baueMonster, baueAffe, zerrupfen, szene, kamera, get ichZupf() { return ichZupf; }, get ichPack() { return ichPack; }, teilImGriff, lochZiel, kosmetikSetzen, baueWaffe, armSetzen, waffeAnimieren };
