@@ -2028,7 +2028,7 @@ function rundeStarten() {
   ereignis({ k: 'los', lava: liste.filter(e => e.lava).map(e => e.id) });
 }
 function rundeEnde(text) {
-  spiel.phase = 'ende'; spiel.zeit = 6; spiel.siegText = text;
+  spiel.phase = 'ende'; spiel.zeit = 7; spiel.siegText = text;
   ereignis({ k: 'ende', text });
 }
 function inWand(p) {
@@ -2344,7 +2344,7 @@ function regelnUpdate(dt) {
     if (spiel.zeit <= 0) rundeStarten();
     return;
   }
-  if (spiel.phase === 'ende') { if (spiel.zeit <= 0) rundeVorbereiten(); return; }
+  if (spiel.phase === 'ende') { if (spiel.zeit <= 0) lobbyBetreten(); return; }   // 🏠 nach dem Match zurück in die Lobby
   const liste = [...affen.values()];
   for (const e of liste) e.schutzT -= e.art === 'bot' ? 0 : dt;   // Bots zählen selbst runter
   packUpdate(dt);
@@ -2833,7 +2833,7 @@ function ereignisZeigen(ev) {
   }
   else if (ev.k === 'ende') {
     packAllesWeg();
-    meldung(escapen(ev.text), '#ffd166', 5); SFX.sieg();
+    meldung(escapen(ev.text) + '<br><small>🏠 Gleich geht\'s zurück in die Lobby …</small>', '#ffd166', 5); SFX.sieg();
     if ((spiel.modus === 'lava' || spiel.modus === 'parasit') && ich && !ich.lava && !ich.schleim) { statistik(s => s.ueberlebt++); bananenDazu(20, 'Überlebt!'); }
     else if (ich) bananenDazu(5, 'Runde geschafft');
   }
@@ -2861,7 +2861,7 @@ function hudUpdate(dt) {
   let zeit = '';
   if (spiel.modus !== 'frei') {
     if (spiel.phase === 'warten') zeit = 'Gleich geht\'s los …';
-    else if (spiel.phase === 'ende') zeit = 'Neue Runde gleich';
+    else if (spiel.phase === 'ende') zeit = `🏠 Lobby in ${Math.max(0, Math.ceil(spiel.zeit))}`;
     else if (spiel.zeit > 9000) zeit = '♾️';
     else { const s = Math.max(0, Math.ceil(spiel.zeit)); zeit = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; }
   }
