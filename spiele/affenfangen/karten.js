@@ -2064,7 +2064,7 @@ export function weitereKarten(w) {
         const tep = deko(new THREE.PlaneGeometry(68, 1.6), SPM.samt, -1, 0.04, -48, false); tep.rotation.x = -Math.PI / 2;   // langer roter Teppich im Gang
         // 💡 Licht: eins pro Zimmer (warm), Kerker grünlich
         for (const [x, z, c, st] of [[-25, -41.5, 0xffc080, 9], [0, -41.5, 0xd0a0ff, 8], [24, -41.5, 0xffb070, 8], [-26, -56, 0xffb0c0, 8], [-6, -56, 0xffd070, 10], [12, -56, 0xff9a50, 9], [27, -56, 0x7aff9a, 7], [-18, -48, 0xffa050, 7], [16, -48, 0xffa050, 7]]) {
-          const l = new THREE.PointLight(c, st, 15, 1.5); l.position.set(x, FH - 1, z); w.gruppe.add(l);
+          const l = new THREE.PointLight(c, st * 1.8, 19, 1.3); l.position.set(x, FH - 1, z); w.gruppe.add(l);
           deko(LAMPE_GEO, M({ color: c, emissive: c, emissiveIntensity: 1.5 }), x, FH - 0.35, z, false);
         }
         // Schilder an den Türen (vom Gang aus lesbar)
