@@ -1259,7 +1259,6 @@ function baueCyborg() {
   kp(new THREE.SphereGeometry(0.2, 14, 10, Math.PI * 1.5, Math.PI), haut, -0.005, -0.06, 0.2, 1, 1.3, 0.75);   // heller Bauch (nur links)
   kp(new THREE.SphereGeometry(0.41, 22, 18, ...HALB), stahl, 0.005, 0, 0, 1, 1.1, 0.86);
   for (let k = 0; k < 9; k++) { const w = -1.2 + k * 0.3; kp(new THREE.SphereGeometry(0.016, 6, 4), chrom, 0.012, Math.sin(w) * 0.44, Math.cos(w) * 0.35); }   // Nieten-Naht vorne
-  kp(new THREE.BoxGeometry(0.02, 0.85, 0.02), naht, 0.008, 0, 0.345, 1, 1, 1).rotation.x = 0.05;
   // Brust-Kern (glüht rot) + Lüftungsschlitze
   const kern = kp(new THREE.CylinderGeometry(0.06, 0.06, 0.03, 16), LEUCHT(0xff2a2a), 0.17, 0.12, 0.33); kern.rotation.x = Math.PI / 2 - 0.35; kern.rotation.z = -0.4;
   kp(new THREE.TorusGeometry(0.065, 0.014, 6, 16), chrom, 0.17, 0.12, 0.335).rotation.set(-0.35, 0.4, 0);
