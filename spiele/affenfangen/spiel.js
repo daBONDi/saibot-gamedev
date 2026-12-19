@@ -1436,7 +1436,7 @@ function ichBewegen(dt) {
       if (!ichPack && (!istBohrer(e) || hi === 0)) {   // Schrotti packt nur mit LINKS
         const opfer = affeImGriff(dir, reich);
         if (opfer) { h.packVersuch = true; packWunsch('packen', { wer: opfer.id, h: hi }); continue; }
-      } else if (!ichZupf) {
+      } else if (ichPack && !ichZupf) {
         const teil = teilImGriff(kamera.getWorldDirection(tmpB));   // was ist im Fadenkreuz?
         if (teil) { ichZupf = { h: hi, teil, zug: new THREE.Vector2(), gesendet: false, bohr: 0 }; packWunsch('zupf', { teil }); SFX.tap('holz', 1); continue; }
       }
