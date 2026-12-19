@@ -2114,7 +2114,7 @@ export function weitereKarten(w) {
       const r = Math.random(), ich = w.ich && w.ich();
       const imSaal = ich && Math.abs(ich.pos.x) < 14 && ich.pos.z > -18 && ich.pos.z < 4;
       if (imSaal && w.probe && Math.random() < 0.7) { w.probe('moebel_knarren', 0.6); return; }   // 🪑 fliegende Möbel knarren
-      if (r < 0.35) { if (!(w.probe && w.probe('eule', 0.45))) { s.ton(420, 0.35, 0.04, 'sine', 390); s.ton(380, 0.5, 0.04, 'sine', 360, 0.45); } }   // 🦉 Huhu
+      if (r < 0.35) { if (!(w.probe && w.probe('eule2', 0.45))) { s.ton(420, 0.35, 0.04, 'sine', 390); s.ton(380, 0.5, 0.04, 'sine', 360, 0.45); } }   // 🦉 Huhu
       else if (r < 0.7) s.rauschen(3, 500, 0.6, 0.05, 'lowpass');   // 🌬️ Heulender Wind
       else { s.ton(160, 1.6, 0.03, 'sine', 120); s.ton(240, 1.4, 0.02, 'triangle', 180, 0.2); }   // 👻 fernes Stöhnen
     },

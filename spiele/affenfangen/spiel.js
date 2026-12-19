@@ -477,13 +477,14 @@ function audio() {
   return ac;
 }
 // 🎧 Echte Sounds von der Sound-KI (die Favoriten aus dem Sound-Editor). Jedes Mal eine zufällige Version.
-const PROBEN = {
+const PROBEN = {   // ⭐ Favoriten vom Sound-Editor (0 = Datei ohne _vN)
   affenschrei: [2, 3, 4], bohren: [1, 2, 3, 4], boing: [2, 3], greifen_holz: [1, 2, 3, 4], hieb: [1, 2, 3, 4],
-  knurren: [2, 3, 4], packen: [1, 3, 4], platsch: [4], plopp: [1, 4], reissen: [1, 4], saege: [1, 3, 4],
-  sieg_jubel: [1, 2, 3, 4], knopf: [1, 2, 3, 4], landen: [1, 2, 3, 4], hoehle_wind: [1, 2, 3, 4], portal_weich: [1, 2, 3, 4],
-  // 🆕 v47 (noch alle 4 Versionen, bis Favoriten ausgesucht sind)
+  knurren: [2, 3, 4], packen: [1, 2, 3, 4], platsch: [0, 2, 3, 4], plopp: [1, 4], reissen: [1, 4], saege: [1, 3, 4],
+  sieg_jubel: [1, 2, 3, 4], knopf: [1, 2, 3, 4], landen: [1, 2, 3, 4], hoehle_wind: [1, 2, 4], portal_weich: [1, 2, 3, 4],
   robofaust: [1, 2, 3, 4], dolch_stich: [1, 2, 3, 4], verschollen_stoehnen: [1, 2, 3, 4], bauch_auf: [1, 2, 3, 4],
-  geist_buh: [1, 2, 3, 4], hexe_lachen: [1, 2, 3, 4], kessel_blubbern: [1, 2, 3, 4], moebel_knarren: [1, 2, 3, 4], eule: [1, 2, 3, 4],
+  geist_buh: [1, 2, 3], hexe_lachen: [2, 3, 4], kessel_blubbern: [2, 3, 4], moebel_knarren: [1, 2, 3, 4],
+  // 🦉 eule: alle 4 waren schlecht → neue Versionen eule2_v1..4 (warten auf Favoriten)
+  eule2: [1, 2, 3, 4],
 };
 const probenPuffer = {}, probenZuletzt = {};
 let probenGeladen = false;
@@ -491,7 +492,7 @@ function probenLaden(a) {
   if (probenGeladen) return; probenGeladen = true;
   for (const [name, nr] of Object.entries(PROBEN)) {
     probenPuffer[name] = [];
-    for (const n of nr) fetch(`assets/sounds/${name}_v${n}.ogg`).then(r => r.arrayBuffer()).then(b => a.decodeAudioData(b)).then(p => probenPuffer[name].push(p)).catch(() => { /* dann eben der alte Ton */ });
+    for (const n of nr) fetch(`assets/sounds/${name}${n ? '_v' + n : ''}.ogg`).then(r => r.arrayBuffer()).then(b => a.decodeAudioData(b)).then(p => probenPuffer[name].push(p)).catch(() => { /* dann eben der alte Ton */ });
   }
 }
 // Spielt einen KI-Sound. Gibt false zurück, wenn er (noch) nicht geladen ist → dann kommt der alte Ton
