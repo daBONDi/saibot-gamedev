@@ -5,7 +5,7 @@
 // =====================================================================
 import * as THREE from 'three';
 import { weitereKarten } from './karten.js?v=9';
-import { kosmetikAnbauen, koOk, zufallsKo, laden, bananenDazu, ladenZeigen, KOSMETIK } from './kosmetik.js?v=4';
+import { kosmetikAnbauen, koOk, zufallsKo, laden, bananenDazu, ladenZeigen, KOSMETIK } from './kosmetik.js?v=6';
 
 const VERSION = 14;
 const VORSILBE = 'affenfangen-raum-';

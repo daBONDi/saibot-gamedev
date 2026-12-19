@@ -323,6 +323,162 @@ export const KOSMETIK = {
       leuchtMap: leuchtTex((g) => { for (const [x, y, r] of sterne) { g.fillStyle = r > 2 ? '#ffe9a8' : '#ffffff'; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); } }) };
   }) },
   leuchtfell: { slot: 'fell', name: '🌙 Leuchtfell', preis: 140, fell: einmal(() => ({ leucht: 'eigen', leuchtStaerke: 0.55, map: fellTex() })) },
+
+  // ===== 🆕 Hüte, Teil 3 =====
+  ritter: { slot: 'hut', name: '⚔️ Ritterhelm', preis: 150, bau(add) {
+    const st = M(0xc4ccd4, { metalness: 0.35, roughness: 0.4 });
+    add(new THREE.SphereGeometry(0.34, 18, 12), st, 0, 0.56, 0, [1, 1.05, 1.02]);
+    add(new THREE.BoxGeometry(0.3, 0.03, 0.03), M(0x111111), 0, 0.6, 0.335);   // Sehschlitz
+    for (let k = 0; k < 5; k++) add(new THREE.BoxGeometry(0.015, 0.1, 0.02), M(0x222222), -0.08 + k * 0.04, 0.46, 0.33);
+    add(new THREE.ConeGeometry(0.05, 0.3, 8), M(0xd8262a, { roughness: 1 }), 0, 1.0, -0.05, [1, 1, 2.5], [-0.3, 0, 0]);   // Helmbusch
+  } },
+  koch: { slot: 'hut', name: '👨‍🍳 Kochmütze', preis: 45, bau(add) {
+    const w = M(0xffffff, { roughness: 1 });
+    add(new THREE.CylinderGeometry(0.27, 0.25, 0.16, 18), w, 0, 0.8, 0);
+    for (const [x, zz] of [[0, 0], [-0.13, 0.08], [0.13, 0.08], [0.1, -0.12], [-0.1, -0.12]]) add(new THREE.SphereGeometry(0.16, 12, 10), w, x, 0.98, zz);
+  } },
+  astronaut: { slot: 'hut', name: '👨‍🚀 Astronautenhelm', preis: 220, bau(add) {
+    add(new THREE.SphereGeometry(0.42, 22, 16), M(0x9ad8ff, { transparent: true, opacity: 0.3, roughness: 0.05, metalness: 0.2 }), 0, 0.55, 0.02);
+    add(new THREE.TorusGeometry(0.3, 0.06, 8, 24), M(0xf4f4f4), 0, 0.2, 0, [1, 1, 1], [Math.PI / 2, 0, 0]);
+    add(new THREE.BoxGeometry(0.08, 0.05, 0.04), LEUCHT(0x3aff5a), 0.18, 0.22, 0.27);
+    add(new THREE.CylinderGeometry(0.01, 0.01, 0.2, 5), M(0xdddddd), -0.2, 1.0, -0.1); add(new THREE.SphereGeometry(0.03, 8, 6), LEUCHT(0xff3a3a), -0.2, 1.11, -0.1);
+  } },
+  frosch: { slot: 'hut', name: '🐸 Froschmütze', preis: 50, bau(add) {
+    const g = M(0x4fc84a, { roughness: 1 });
+    add(new THREE.SphereGeometry(0.335, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2), g, 0, 0.6, 0, [1, 0.8, 1]);
+    for (const x of [-1, 1]) { add(new THREE.SphereGeometry(0.09, 12, 10), g, x * 0.14, 0.86, 0.12); add(new THREE.SphereGeometry(0.06, 10, 8), M(0xffffff), x * 0.14, 0.88, 0.18); add(new THREE.SphereGeometry(0.03, 8, 6), M(0x111111), x * 0.14, 0.88, 0.23); }
+  } },
+  flammen: { slot: 'hut', name: '🔥 Flammenhaare', preis: 190, bau(add) {
+    const f = [0xff3a1a, 0xff8a1a, 0xffd23f];
+    for (let k = 0; k < 9; k++) { const w = k / 9 * Math.PI * 2, r = k % 3; add(new THREE.ConeGeometry(0.09 - r * 0.02, 0.4 - r * 0.08, 8), M(f[r], { emissive: f[r], emissiveIntensity: 1.1, transparent: true, opacity: 0.9 }), Math.sin(w) * 0.15, 0.92 - r * 0.03, Math.cos(w) * 0.15 - 0.03, [1, 1, 1], [Math.cos(w) * -0.35, 0, Math.sin(w) * 0.35]); }
+    add(new THREE.ConeGeometry(0.12, 0.5, 10), M(0xffe14a, { emissive: 0xffc21a, emissiveIntensity: 1.4 }), 0, 1.0, -0.03);
+  } },
+  katze: { slot: 'hut', name: '🐱 Katzenohren', preis: 35, bau(add) {
+    for (const x of [-1, 1]) { add(new THREE.ConeGeometry(0.1, 0.2, 4), M(0x2a2a2a), x * 0.17, 0.86, 0.02, [1, 1, 0.5], [0, 0, -x * 0.35]); add(new THREE.ConeGeometry(0.06, 0.13, 4), M(0xff9ac8), x * 0.165, 0.85, 0.045, [1, 1, 0.3], [0, 0, -x * 0.35]); }
+    add(new THREE.TorusGeometry(0.31, 0.02, 6, 24, Math.PI), M(0x2a2a2a), 0, 0.56, 0);
+  } },
+  teufel: { slot: 'hut', name: '😈 Teufelshörner', preis: 70, bau(add) {
+    for (const x of [-1, 1]) add(new THREE.ConeGeometry(0.06, 0.24, 10), M(0xd8262a, { roughness: 0.3, emissive: 0x600000, emissiveIntensity: 0.4 }), x * 0.17, 0.86, 0.08, [1, 1, 1], [0.2, 0, -x * 0.45]);
+  } },
+  // ===== 🆕 Gesicht, Teil 3 =====
+  brille3d: { slot: 'gesicht', name: '🎬 3D-Brille', preis: 30, bau(add) {
+    add(new THREE.BoxGeometry(0.36, 0.11, 0.02), M(0xffffff), 0, 0.61, 0.325);
+    add(new THREE.BoxGeometry(0.12, 0.07, 0.01), M(0xff2a2a, { transparent: true, opacity: 0.8 }), -0.1, 0.61, 0.338);
+    add(new THREE.BoxGeometry(0.12, 0.07, 0.01), M(0x2a9aff, { transparent: true, opacity: 0.8 }), 0.1, 0.61, 0.338);
+  } },
+  laserauge: { slot: 'gesicht', name: '🔴 Laser-Auge', preis: 140, bau(add) {
+    add(new THREE.CylinderGeometry(0.075, 0.075, 0.04, 16), M(0x333338, { metalness: 0.8 }), 0.1, 0.61, 0.325, [1, 1, 1], [Math.PI / 2, 0, 0]);
+    add(new THREE.CylinderGeometry(0.05, 0.05, 0.02, 16), LEUCHT(0xff1a1a), 0.1, 0.61, 0.348, [1, 1, 1], [Math.PI / 2, 0, 0]);
+    add(new THREE.CylinderGeometry(0.008, 0.008, 1.2, 5), M(0xff2a2a, { emissive: 0xff0000, emissiveIntensity: 2, transparent: true, opacity: 0.5 }), 0.1, 0.61, 0.95, [1, 1, 1], [Math.PI / 2, 0, 0]);
+  } },
+  vampir: { slot: 'gesicht', name: '🧛 Vampirzähne', preis: 40, bau(add) {
+    for (const x of [-1, 1]) add(new THREE.ConeGeometry(0.018, 0.07, 6), M(0xffffff, { roughness: 0.2 }), x * 0.04, 0.4, 0.345, [1, 1, 1], [Math.PI, 0, 0]);
+  } },
+  zorro: { slot: 'gesicht', name: '🦹 Augenmaske', preis: 35, bau(add) {
+    add(new THREE.SphereGeometry(0.318, 16, 8, 0, Math.PI * 2, Math.PI * 0.27, Math.PI * 0.13), M(0x1a1a1a, { roughness: 0.6 }), 0, 0.52, 0.01, [1.02, 1, 1.08]);
+    for (const x of [-1, 1]) add(new THREE.CircleGeometry(0.045, 12), M(0xffffff), x * 0.1, 0.61, 0.345);
+  } },
+  schnorchel: { slot: 'gesicht', name: '🫧 Schnorchel', preis: 55, bau(add) {
+    add(new THREE.CylinderGeometry(0.025, 0.025, 0.45, 8), M(0xffd23f), 0.22, 0.78, 0.18);
+    add(new THREE.TorusGeometry(0.06, 0.025, 6, 12, Math.PI / 2), M(0xffd23f), 0.16, 0.56, 0.2, [1, 1, 1], [0, Math.PI / 2, Math.PI]);
+    add(new THREE.CylinderGeometry(0.04, 0.04, 0.05, 10), M(0x222222), 0.06, 0.44, 0.33, [1, 1, 1], [Math.PI / 2, 0, 0]);
+  } },
+  // ===== 🆕 Hals, Teil 3 =====
+  diamant: { slot: 'hals', name: '💎 Diamantkette', preis: 170, bau(add) {
+    add(new THREE.TorusGeometry(0.26, 0.015, 6, 24), M(0xe8eef4, { metalness: 1, roughness: 0.1 }), 0, 0.22, 0.03, [1, 1, 1], [Math.PI / 2 - 0.4, 0, 0]);
+    add(new THREE.OctahedronGeometry(0.07), M(0x9ae8ff, { emissive: 0x4ac8ff, emissiveIntensity: 0.6, roughness: 0.05, metalness: 0.3 }), 0, 0.06, 0.36, [0.8, 1.2, 0.6]);
+  } },
+  stachel: { slot: 'hals', name: '🦔 Stachelhalsband', preis: 50, bau(add) {
+    add(new THREE.TorusGeometry(0.24, 0.035, 6, 20), M(0x1a1a1a), 0, 0.27, 0, [1, 1, 1], [Math.PI / 2, 0, 0]);
+    for (let k = 0; k < 10; k++) { const w = k / 10 * Math.PI * 2; add(new THREE.ConeGeometry(0.025, 0.08, 6), M(0xd8dce2, { metalness: 1, roughness: 0.2 }), Math.sin(w) * 0.28, 0.27, Math.cos(w) * 0.28, [1, 1, 1], [Math.PI / 2, w, 0]); }
+  } },
+  pfeife: { slot: 'hals', name: '📢 Trillerpfeife', preis: 20, bau(add) {
+    add(new THREE.TorusGeometry(0.25, 0.012, 6, 20), M(0xff3a3a), 0, 0.24, 0.02, [1, 1, 1], [Math.PI / 2 - 0.3, 0, 0]);
+    add(new THREE.CylinderGeometry(0.035, 0.035, 0.1, 10), M(0xc0c4cc, { metalness: 0.9, roughness: 0.2 }), 0, 0.08, 0.34, [1, 1, 1], [0, 0, Math.PI / 2]);
+  } },
+  kamera: { slot: 'hals', name: '📷 Kamera', preis: 65, bau(add) {
+    add(new THREE.TorusGeometry(0.26, 0.015, 6, 20), M(0x2a2a2a), 0, 0.22, 0.02, [1, 1, 1], [Math.PI / 2 - 0.35, 0, 0]);
+    add(new THREE.BoxGeometry(0.2, 0.13, 0.08), M(0x2a2a2e), 0, 0.02, 0.36);
+    add(new THREE.CylinderGeometry(0.045, 0.05, 0.07, 14), M(0x111111, { roughness: 0.2 }), 0, 0.02, 0.42, [1, 1, 1], [Math.PI / 2, 0, 0]);
+    add(new THREE.BoxGeometry(0.04, 0.025, 0.02), LEUCHT(0xffffff), 0.06, 0.08, 0.4);
+  } },
+  regenschal: { slot: 'hals', name: '🌈 Regenbogenschal', preis: 60, bau(add) {
+    const f = [0xff4a4a, 0xff9a2a, 0xffe14a, 0x4ad85a, 0x3a9aff, 0xa85aff];
+    f.forEach((c, i) => add(new THREE.TorusGeometry(0.24, 0.022, 6, 20), M(c, { roughness: 1 }), 0, 0.22 + i * 0.022, 0, [1, 1, 1], [Math.PI / 2, 0, 0]));
+    f.forEach((c, i) => add(new THREE.BoxGeometry(0.1, 0.05, 0.05), M(c, { roughness: 1 }), 0.12, 0.18 - i * 0.05, 0.27, [1, 1, 1], [0.2, 0, 0.1]));
+  } },
+  // ===== 🆕 Rücken, Teil 3 =====
+  katana: { slot: 'ruecken', name: '🗡️ Schwert', preis: 110, bau(add) {
+    add(new THREE.BoxGeometry(0.05, 0.85, 0.015), M(0xe8ecf0, { metalness: 0.4, roughness: 0.25 }), 0.05, 0.2, -0.44, [1, 1, 1], [0, 0, 0.6]);
+    add(new THREE.CylinderGeometry(0.08, 0.08, 0.02, 12), GOLD(), -0.16, -0.12, -0.44, [1, 1, 1], [0, 0, 0.6 + Math.PI / 2]);
+    add(new THREE.CylinderGeometry(0.025, 0.025, 0.22, 8), M(0x1a1a3a), -0.24, -0.24, -0.44, [1, 1, 1], [0, 0, 0.6]);
+  } },
+  schild: { slot: 'ruecken', name: '🛡️ Ritterschild', preis: 95, bau(add) {
+    add(new THREE.CylinderGeometry(0.3, 0.3, 0.05, 20), M(0x3a5ad5, { metalness: 0.4, roughness: 0.4 }), 0, 0.0, -0.45, [1, 1, 1.25], [Math.PI / 2, 0, 0]);
+    add(new THREE.TorusGeometry(0.3, 0.025, 6, 24), GOLD(), 0, 0.0, -0.475, [1, 1.25, 1]);
+    add(new THREE.BoxGeometry(0.06, 0.4, 0.02), GOLD(), 0, 0.0, -0.48); add(new THREE.BoxGeometry(0.3, 0.06, 0.02), GOLD(), 0, 0.05, -0.48);
+  } },
+  koecher: { slot: 'ruecken', name: '🏹 Köcher mit Pfeilen', preis: 75, bau(add) {
+    add(new THREE.CylinderGeometry(0.1, 0.08, 0.55, 12), M(0x7a4a22, { roughness: 0.9 }), 0.08, 0.05, -0.43, [1, 1, 1], [0, 0, -0.35]);
+    for (let k = 0; k < 4; k++) { const x = 0.17 + (k - 1.5) * 0.03; add(new THREE.CylinderGeometry(0.008, 0.008, 0.3, 4), M(0xc8a070), x, 0.43, -0.43 + (k % 2) * 0.03, [1, 1, 1], [0, 0, -0.35]); add(new THREE.ConeGeometry(0.03, 0.07, 3), M([0xff3a3a, 0x3aff5a, 0xffe14a, 0x3a9aff][k]), x + 0.06, 0.58, -0.43 + (k % 2) * 0.03, [1, 1, 0.2], [0, 0, -0.35]); }
+  } },
+  teddy: { slot: 'ruecken', name: '🧸 Teddy', preis: 85, bau(add) {
+    const b = M(0xb07a4a, { roughness: 1 });
+    add(new THREE.SphereGeometry(0.16, 12, 10), b, 0, -0.05, -0.47, [1, 1.1, 0.8]);
+    add(new THREE.SphereGeometry(0.12, 12, 10), b, 0, 0.2, -0.5);
+    for (const x of [-1, 1]) { add(new THREE.SphereGeometry(0.05, 8, 6), b, x * 0.09, 0.3, -0.5); add(new THREE.SphereGeometry(0.06, 8, 6), b, x * 0.15, 0.0, -0.45); add(new THREE.SphereGeometry(0.018, 6, 4), M(0x111111), x * 0.04, 0.23, -0.6); }
+    add(new THREE.SphereGeometry(0.04, 8, 6), M(0xe8c8a0), 0, 0.17, -0.61);
+  } },
+  schnecke: { slot: 'ruecken', name: '🐌 Schneckenhaus', preis: 90, bau(add) {
+    for (let k = 0; k < 4; k++) add(new THREE.TorusGeometry(0.24 - k * 0.055, 0.07 - k * 0.012, 10, 20), M([0xd8a060, 0xc08040, 0xd8a060, 0xa86a30][k], { roughness: 0.5 }), 0, 0.02, -0.46 - k * 0.04);
+    add(new THREE.SphereGeometry(0.06, 10, 8), M(0xa86a30), 0, 0.02, -0.62);
+  } },
+  fledermaus: { slot: 'ruecken', name: '🦇 Fledermausflügel', preis: 130, bau(add) {
+    const m = M(0x2a1a3a, { side: THREE.DoubleSide, roughness: 0.6 });
+    for (const x of [-1, 1]) for (let f = 0; f < 3; f++) add(new THREE.CircleGeometry(0.22, 3), m, x * (0.25 + f * 0.13), 0.22 - f * 0.05, -0.42, [1.3, 0.9, 1], [0, x * 0.4, x * (0.3 + f * 0.3)]);
+  } },
+  // ===== 🆕 Füße, Teil 3 =====
+  feuerschuhe: { slot: 'fuesse', name: '🔥 Feuerschuhe', preis: 150, bau(add) {
+    for (const [x, t] of [[-0.17, 'fussL'], [0.17, 'fussR']]) {
+      add(new THREE.SphereGeometry(1, 14, 10), M(0x2a2a2a, { roughness: 0.4 }), x, -0.42, 0.09, [0.16, 0.12, 0.21], [0, 0, 0], t);
+      for (let k = 0; k < 3; k++) add(new THREE.ConeGeometry(0.05, 0.2, 6), M(0xff8a1a, { emissive: 0xff5a00, emissiveIntensity: 1.3, transparent: true, opacity: 0.85 }), x + (k - 1) * 0.05, -0.38, -0.12, [1, 1, 1], [-1.2, 0, 0], t);
+    }
+  } },
+  schlittschuhe: { slot: 'fuesse', name: '⛸️ Schlittschuhe', preis: 70, bau(add) {
+    for (const [x, t] of [[-0.17, 'fussL'], [0.17, 'fussR']]) {
+      add(new THREE.SphereGeometry(1, 14, 10), M(0xffffff, { roughness: 0.4 }), x, -0.42, 0.09, [0.16, 0.12, 0.21], [0, 0, 0], t);
+      add(new THREE.CylinderGeometry(0.13, 0.14, 0.18, 14), M(0xffffff), x, -0.32, 0.0, [1, 1, 1], [0, 0, 0], t);
+      add(new THREE.BoxGeometry(0.02, 0.06, 0.44), M(0xd8dce2, { metalness: 1, roughness: 0.1 }), x, -0.57, 0.1, [1, 1, 1], [0, 0, 0], t);
+    }
+  } },
+  hasen: { slot: 'fuesse', name: '🐰 Hasen-Hausschuhe', preis: 55, bau(add) {
+    for (const [x, t] of [[-0.17, 'fussL'], [0.17, 'fussR']]) {
+      add(new THREE.SphereGeometry(1, 14, 10), M(0xffe0f0, { roughness: 1 }), x, -0.42, 0.09, [0.17, 0.13, 0.22], [0, 0, 0], t);
+      for (const d of [-1, 1]) add(new THREE.CapsuleGeometry(0.03, 0.14, 4, 8), M(0xffe0f0, { roughness: 1 }), x + d * 0.05, -0.27, 0.18, [1, 1, 0.5], [0.3, 0, d * 0.2], t);
+      add(new THREE.SphereGeometry(0.02, 6, 4), M(0xff6a9a), x, -0.38, 0.3, [1, 1, 1], [0, 0, 0], t);
+    }
+  } },
+  clownschuhe: { slot: 'fuesse', name: '🤡 Clownschuhe', preis: 45, bau(add) {
+    for (const [x, t] of [[-0.17, 'fussL'], [0.17, 'fussR']]) {
+      add(new THREE.SphereGeometry(1, 14, 10), M(0xff2a2a, { roughness: 0.3 }), x, -0.45, 0.2, [0.19, 0.13, 0.36], [0, 0, 0], t);
+      add(new THREE.SphereGeometry(0.06, 8, 6), M(0xffe14a), x, -0.35, 0.05, [1, 1, 1], [0, 0, 0], t);
+    }
+  } },
+  // ===== 🆕 Fell-Muster, Teil 3 =====
+  tarnung: { slot: 'fell', name: '🪖 Tarnfell', preis: 70, fell: einmal(() => ({ farbe: 0xffffff, map: fellTex((g, z) => { const f = ['#4a5a2a', '#6a7a3a', '#3a2a1a', '#8a8a5a']; g.globalAlpha = 0.85; for (let i = 0; i < 60; i++) { g.fillStyle = f[i % 4]; g.beginPath(); const x = z() * 256, y = z() * 256; g.ellipse(x, y, 12 + z() * 20, 8 + z() * 12, z() * 3, 0, 7); g.fill(); } g.globalAlpha = 1; }) })) },
+  lava: { slot: 'fell', name: '🌋 Lavafell', preis: 210, fell: einmal(() => {
+    const risse = []; let s = 7; const z = () => { s = (s * 16807) % 2147483647; return s / 2147483647; };
+    for (let i = 0; i < 26; i++) { let x = z() * 256, y = z() * 256; const p = [[x, y]]; for (let k = 0; k < 6; k++) { x += (z() - 0.5) * 40; y += (z() - 0.5) * 40; p.push([x, y]); } risse.push(p); }
+    const linie = (g, b, c) => { g.strokeStyle = c; g.lineWidth = b; for (const p of risse) { g.beginPath(); g.moveTo(...p[0]); for (const q of p) g.lineTo(...q); g.stroke(); } };
+    return { farbe: 0xffffff, leucht: 0xffffff, leuchtStaerke: 1.4,
+      map: fellTex((g) => { g.globalAlpha = 0.85; g.fillStyle = '#2a2420'; g.fillRect(0, 0, 256, 256); g.globalAlpha = 1; linie(g, 5, '#ff6a1a'); }),
+      leuchtMap: leuchtTex((g) => { linie(g, 6, '#ff5a00'); linie(g, 2, '#ffd23f'); }) };
+  }) },
+  schach: { slot: 'fell', name: '♟️ Schachbrett', preis: 90, fell: einmal(() => ({ farbe: 0xffffff, map: fellTex((g) => { g.globalAlpha = 0.85; for (let x = 0; x < 8; x++) for (let y = 0; y < 8; y++) if ((x + y) % 2) { g.fillStyle = '#1a1a1a'; g.fillRect(x * 32, y * 32, 32, 32); } g.globalAlpha = 1; }) })) },
+  herzchen: { slot: 'fell', name: '💕 Herzchen', preis: 75, fell: einmal(() => ({ farbe: 0xffd0e4, map: fellTex((g, z) => { for (let i = 0; i < 40; i++) { const x = z() * 256, y = z() * 256, r = 6 + z() * 5; g.fillStyle = z() < 0.5 ? '#ff3a7a' : '#ff8ab4'; g.beginPath(); g.arc(x - r * 0.5, y, r * 0.55, 0, 7); g.arc(x + r * 0.5, y, r * 0.55, 0, 7); g.fill(); g.beginPath(); g.moveTo(x - r, y + 2); g.lineTo(x + r, y + 2); g.lineTo(x, y + r * 1.3); g.fill(); } }) })) },
+  eis: { slot: 'fell', name: '❄️ Eisfell', preis: 130, fell: einmal(() => ({ farbe: 0xbfe8ff, metall: 0.3, rauh: 0.25, leucht: 0x6fd3ff, leuchtStaerke: 0.6,
+    map: fellTex((g, z) => { g.strokeStyle = '#ffffff'; g.lineWidth = 2; for (let i = 0; i < 30; i++) { const x = z() * 256, y = z() * 256, r = 4 + z() * 6; for (let k = 0; k < 3; k++) { const w = k * Math.PI / 3; g.beginPath(); g.moveTo(x - Math.cos(w) * r, y - Math.sin(w) * r); g.lineTo(x + Math.cos(w) * r, y + Math.sin(w) * r); g.stroke(); } } }),
+    leuchtMap: leuchtTex((g) => { let s = 3; const z = () => { s = (s * 16807) % 2147483647; return s / 2147483647; }; for (let i = 0; i < 50; i++) { g.fillStyle = '#ffffff'; g.fillRect(z() * 256, z() * 256, 2, 2); } }) })) },
 };
 const IDS = Object.keys(KOSMETIK);
 
