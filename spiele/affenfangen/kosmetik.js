@@ -4,7 +4,8 @@
 // =====================================================================
 import * as THREE from 'three';
 
-export const SLOTS = [['hut', '🎩 Hüte'], ['gesicht', '🕶️ Gesicht'], ['hals', '🧣 Hals'], ['ruecken', '🎒 Rücken'], ['fuesse', '👟 Füße'], ['fell', '🐯 Fell']];
+// 🦵 Die Affen haben keine Beine mehr → der Platz '👟 Füße' ist ausgeblendet (die Schuhe selbst sind noch unten in der Liste, falls die Beine wiederkommen)
+export const SLOTS = [['hut', '🎩 Hüte'], ['gesicht', '🕶️ Gesicht'], ['hals', '🧣 Hals'], ['ruecken', '🎒 Rücken'], ['fell', '🐯 Fell']];
 
 // 🐯 Fell-Muster: helle Textur mit Fellstrichen + Muster (wird mit der Affenfarbe eingefärbt, außer das Muster hat eine eigene Farbe)
 const fellTex = (malen) => {
@@ -522,6 +523,13 @@ export const laden = {
   ko: koOk(lade('affenfangen-ko', {})),
 };
 for (const id of IDS) if (KOSMETIK[id].preis === 0) laden.besitz.add(id);
+// 🍌 Schuhe gekauft? Weil es keine Beine mehr gibt, gibt es die Bananen dafür einmal zurück
+if (!lade('affenfangen-schuhgeld', false)) {
+  let zurueck = 0;
+  for (const id of laden.besitz) if (KOSMETIK[id].slot === 'fuesse') zurueck += KOSMETIK[id].preis;
+  if (zurueck > 0) { laden.bananen += zurueck; speichere('affenfangen-bananen', laden.bananen); }
+  speichere('affenfangen-schuhgeld', true);
+}
 function sichern() { speichere('affenfangen-bananen', laden.bananen); speichere('affenfangen-besitz', [...laden.besitz]); speichere('affenfangen-ko', laden.ko); }
 
 let toastT = null;

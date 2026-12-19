@@ -5,9 +5,9 @@
 // =====================================================================
 import * as THREE from 'three';
 import { weitereKarten } from './karten.js?v=15';
-import { kosmetikAnbauen, koOk, zufallsKo, laden, bananenDazu, ladenZeigen, KOSMETIK } from './kosmetik.js?v=6';
+import { kosmetikAnbauen, koOk, zufallsKo, laden, bananenDazu, ladenZeigen, KOSMETIK } from './kosmetik.js?v=7';
 
-const VERSION = 17;
+const VERSION = 18;
 const VORSILBE = 'affenfangen-raum-';
 const PEERJS_URL = 'https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js';
 const MAX_SPIELER = 10;
@@ -703,6 +703,7 @@ function baueAffe(farbe, ko, fehlt) {
     const h = baueHand(hautM); g.add(h); haende.push(h);
   }
   kosmetikAnbauen(g, ko);   // 🎩 Hut, Brille, Schal, Rucksack …
+  for (const c of [...g.children]) if (c.userData.t === 'fussL' || c.userData.t === 'fussR') g.remove(c);   // 🦵 Affen haben keine Beine: nur Körper, Kopf, Arme, Schwanz
   if (fehlt && fehlt.size) {
     // Abgerissene Teile fehlen (bis zur nächsten Runde)
     for (const c of [...g.children]) if (fehlt.has(c.userData.t)) g.remove(c);
@@ -2492,7 +2493,7 @@ function erwischen(a, b, teil) {
   }
 }
 // ✊ Packen & Reißen – das rechnet der Gastgeber
-const ZUPF_TEILE = ['kopf', 'armL', 'armR', 'fussL', 'fussR', 'schwanz'];
+const ZUPF_TEILE = ['kopf', 'armL', 'armR', 'schwanz'];
 const BOHR_TEILE = [...ZUPF_TEILE, 'rumpf'];   // 🌀 Schrotti kann auch in den BAUCH bohren
 const FANG_TEILE = ['kopf', 'rumpf'];          // Kopf ab oder Bauch durchbohrt = gefangen
 const teilListe = j => j && istBohrer(j) ? BOHR_TEILE : ZUPF_TEILE;
@@ -2571,7 +2572,7 @@ function teilAnker(j, teil, ziel) {
 let haltGier = 0;
 const BOHR_ZEIT = 1.1;   // so lange muss Schrotti bohren, bis das Teil ab ist
 const LOCH_ZEIT = 0.8, LOCH_MAX = 3;   // 🕳️ so lange dauert ein Loch – und so viele Löcher = gefangen
-const LOCH_TEILE = ['rumpf', 'kopf', 'fussL', 'fussR', 'schwanz'];
+const LOCH_TEILE = ['rumpf', 'kopf', 'schwanz'];
 // Wo trifft mein Fadenkreuz den gepackten Affen? → Teil + Punkt (Modell-Koordinaten) + Richtung
 function lochZiel() {
   const o = ichPack && affen.get(ichPack.opfer), z = o && o.zerrupft;
