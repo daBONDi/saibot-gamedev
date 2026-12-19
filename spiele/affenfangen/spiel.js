@@ -4,10 +4,10 @@
 //  dadurch schiebt man den Körper – loslassen = fliegen!
 // =====================================================================
 import * as THREE from 'three';
-import { weitereKarten } from './karten.js?v=10';
+import { weitereKarten } from './karten.js?v=11';
 import { kosmetikAnbauen, koOk, zufallsKo, laden, bananenDazu, ladenZeigen, KOSMETIK } from './kosmetik.js?v=6';
 
-const VERSION = 15;
+const VERSION = 16;
 const VORSILBE = 'affenfangen-raum-';
 const PEERJS_URL = 'https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js';
 const MAX_SPIELER = 10;
@@ -64,7 +64,7 @@ const monsterEmoji = t => MONSTER[monsterOk(t)].name.split(' ')[0];
 // ---------------------------------------------------------------------
 //  Grafik
 // ---------------------------------------------------------------------
-const renderer = new THREE.WebGLRenderer({ antialias: true });
+const renderer = new THREE.WebGLRenderer({ antialias: true, stencil: true });   // stencil = für echte Bohrlöcher
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.enabled = true;
@@ -2403,18 +2403,51 @@ function lochZiel() {
   const m = TEIL_MITTE[p.name];
   return { teil: p.name, g: p.g, lokal, p: [lokal.x + m[0], lokal.y + m[1], lokal.z + m[2]].map(v => +v.toFixed(3)), n: [n.x, n.y, n.z].map(v => +v.toFixed(3)) };
 }
-// 🕳️ Ein Loch mit Watte-Rand (in Modell-Koordinaten, wandert mit dem Körperteil)
-const LOCH_GEO = new THREE.CircleGeometry(0.07, 16), LOCHRING_GEO = new THREE.TorusGeometry(0.075, 0.026, 6, 16);
+// 🕳️ Ein ECHTES Loch: man schaut hinein! (in Modell-Koordinaten, wandert mit dem Körperteil)
+// Trick: Die Lochscheibe malt nichts, markiert aber die Pixel (Stencil). Nur dort wird danach der Tunnel
+// gezeichnet – auch wenn er eigentlich im Körper drin steckt. So sieht man in ein tiefes Loch voller Watte.
+const LOCH_R = 0.085;
+const LOCH_MASKE = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false, stencilWrite: true, stencilRef: 1, stencilFunc: THREE.AlwaysStencilFunc, stencilZPass: THREE.ReplaceStencilOp });
+const lochInnen = (extra) => new THREE.MeshStandardMaterial({ depthTest: false, depthWrite: false, stencilWrite: true, stencilRef: 1, stencilFunc: THREE.EqualStencilFunc, roughness: 1, ...extra });
+const LOCH_TEX = (() => {   // Tunnelwand: vorne hell (Watte), hinten dunkel
+  const c = document.createElement('canvas'); c.width = 16; c.height = 64; const g = c.getContext('2d');
+  const gr = g.createLinearGradient(0, 0, 0, 64); gr.addColorStop(0, '#0c0806'); gr.addColorStop(0.55, '#5a4a3e'); gr.addColorStop(0.85, '#d8d0c4'); gr.addColorStop(1, '#f4f0e8');
+  g.fillStyle = gr; g.fillRect(0, 0, 16, 64);
+  for (let i = 0; i < 60; i++) { g.fillStyle = `rgba(255,255,255,${Math.random() * 0.25})`; g.fillRect(Math.random() * 16, Math.random() * 64, 2, 2); }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+})();
+const LOCH_WAND = lochInnen({ map: LOCH_TEX, side: THREE.BackSide }), LOCH_GRUND = lochInnen({ color: 0x1a120c }), LOCH_WATTE = lochInnen({ color: 0xd8d2c8 });
+const LOCH_TIEFE = 0.2;
+const LOCH_SCHEIBE = new THREE.CircleGeometry(LOCH_R, 20);
+const LOCH_TUNNEL = (() => { const geo = new THREE.CylinderGeometry(LOCH_R * 0.55, LOCH_R, LOCH_TIEFE, 18, 1, true); geo.rotateX(Math.PI / 2); geo.translate(0, 0, -LOCH_TIEFE / 2); return geo; })();
+const FRANSE_GEO = new THREE.ConeGeometry(0.018, 0.05, 4);
 function lochMesh(l) {
   const g = new THREE.Group(); g.userData.t = l.teil;
-  const n = new THREE.Vector3(...l.n).normalize();
+  const n = new THREE.Vector3(...l.n).normalize(), gr = l.gr || 1;
   g.position.set(...l.p).addScaledVector(n, 0.012);
   g.quaternion.setFromUnitVectors(VORNE_Z, n);
-  g.add(new THREE.Mesh(LOCH_GEO, LOCH_MAT));
-  g.add(new THREE.Mesh(LOCHRING_GEO, WATTE_MAT));
-  const w = new THREE.Mesh(WATTE_GEO, WATTE_MAT); w.scale.setScalar(0.035); w.position.set(0.03, -0.04, 0.02); g.add(w);
+  g.scale.setScalar(gr);
+  const stueck = (geo, mat, ro) => { const m = new THREE.Mesh(geo, mat); m.renderOrder = ro; m.castShadow = false; m.frustumCulled = false; g.add(m); return m; };
+  stueck(LOCH_SCHEIBE, LOCH_MASKE, 20);                      // 1) Loch markieren
+  stueck(LOCH_TUNNEL, LOCH_WAND, 21);                         // 2) Tunnelwand hineinzeichnen
+  stueck(LOCH_SCHEIBE, LOCH_GRUND, 21).position.z = -LOCH_TIEFE;   // 3) dunkler Grund
+  for (let k = 0; k < 4; k++) {                                // 4) Watte tief drin
+    const w = stueck(WATTE_GEO, LOCH_WATTE, 22); const a = k * 1.7;
+    w.position.set(Math.cos(a) * LOCH_R * 0.35, Math.sin(a) * LOCH_R * 0.35, -LOCH_TIEFE * (0.55 + (k % 2) * 0.25)); w.scale.setScalar(0.02 + (k % 3) * 0.006);
+  }
+  // ausgefranster Watte-Rand + zerrissene Stofffetzen, die nach außen stehen
+  for (let k = 0; k < 10; k++) {
+    const a = k / 10 * Math.PI * 2 + (k % 3) * 0.2, r = LOCH_R * (1.02 + (k % 2) * 0.12);
+    const w = new THREE.Mesh(WATTE_GEO, WATTE_MAT); w.position.set(Math.cos(a) * r, Math.sin(a) * r, 0.006); w.scale.set(0.02 + (k % 3) * 0.006, 0.02 + (k % 2) * 0.008, 0.016); g.add(w);
+  }
+  for (let k = 0; k < 7; k++) {
+    const a = k / 7 * Math.PI * 2 + 0.4, f = new THREE.Mesh(FRANSE_GEO, l.stoff || LOCH_STOFF);
+    f.position.set(Math.cos(a) * LOCH_R * 1.12, Math.sin(a) * LOCH_R * 1.12, 0.01); f.rotation.z = a - Math.PI / 2; f.rotation.x = 0.7; g.add(f);
+  }
+  if (!l.klein) { const w = new THREE.Mesh(WATTE_GEO, WATTE_MAT); w.scale.setScalar(0.03); w.position.set(LOCH_R * 0.5, -LOCH_R * 0.9, 0.03); g.add(w); }   // Watte quillt raus
   return g;
 }
+const LOCH_STOFF = new THREE.MeshStandardMaterial({ color: 0x9a7a5a, roughness: 1 });
 function loecherAnbauen(modell, e) { for (const l of e.loecher || []) modell.add(lochMesh(l)); return modell; }
 const bohrZeit = teil => teil === 'rumpf' ? 1.6 : BOHR_ZEIT;   // durch den dicken Bauch dauert es länger
 function haltGierUpdate() {
@@ -2614,13 +2647,16 @@ function reissen(e, teil = 'kopf') {
 // 🌀 Durchgebohrt: ein Loch im Bauch, aus dem Watte quillt (Kuscheltier – kein Blut!)
 const LOCH_MAT = new THREE.MeshStandardMaterial({ color: 0x2a1a10, roughness: 1, side: THREE.DoubleSide });
 function bauchLoch(e, rumpf) {
+  // 🌀 BAUCH AUFGEBOHRT: ein riesiges Loch, man sieht tief hinein, und die Watte quillt in Wolken raus
   const g = rumpf.g;
-  const loch = new THREE.Mesh(new THREE.CircleGeometry(0.075, 14), LOCH_MAT); loch.position.set(0, -0.05, 0.335); g.add(loch);
-  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.08, 0.025, 6, 14), WATTE_MAT); ring.position.copy(loch.position); g.add(ring);
-  watteBausch(g, 0, -0.05, 0.38, 0.06);
+  const auf = lochMesh({ teil: 'rumpf', p: [0, -0.05, 0.31], n: [0, 0, 1], gr: 2.4, klein: true });
+  g.add(auf);
+  for (let k = 0; k < 9; k++) { const a = k / 9 * Math.PI * 2; watteBausch(g, Math.cos(a) * 0.2, -0.05 + Math.sin(a) * 0.2, 0.33, 0.035); }   // dicker Watte-Rand
+  watteBausch(g, 0.05, -0.2, 0.36, 0.06);   // hängt unten raus
   for (const p of e.zerrupft.teile) if (p !== rumpf) p.v.multiplyScalar(1.3);   // alles fliegt noch weiter weg
-  const wo = new THREE.Vector3(0, -0.05, 0.35).applyQuaternion(g.quaternion).add(g.position);
-  for (let k = 0; k < 30; k++) flocke(wo, false);
+  const wo = () => new THREE.Vector3(0, -0.05, 0.35).applyQuaternion(g.quaternion).add(g.position);
+  for (let k = 0; k < 40; k++) flocke(wo(), k < 6);
+  for (let n = 1; n <= 8; n++) setTimeout(() => { if (g.parent) for (let k = 0; k < 6; k++) flocke(wo(), false); }, n * 180);   // quillt noch eine Weile
   SFX.bohren(0.4);
 }
 function zerrupftWeg(e) {
@@ -2910,7 +2946,8 @@ function ereignisZeigen(ev) {
   else if (ev.k === 'loch') {
     const o = affen.get(ev.wer), j = affen.get(ev.von);
     if (!o || !LOCH_TEILE.includes(ev.teil) || !Array.isArray(ev.p) || !Array.isArray(ev.n)) return;
-    const l = { teil: ev.teil, p: ev.p.map(zahl), n: ev.n.map(zahl) };
+    const bauch = o.loecher.filter(x => x.teil === 'rumpf').length;
+    const l = { teil: ev.teil, p: ev.p.map(zahl), n: ev.n.map(zahl), gr: ev.teil === 'rumpf' ? 1 + bauch * 0.45 : 1 };   // 🌀 jedes Bauchloch wird größer
     o.loecher.push(l);
     if (o.modell) o.modell.add(lochMesh(l));
     const t = o.zerrupft && o.zerrupft.teile.find(x => x.name === l.teil);
@@ -2919,8 +2956,9 @@ function ereignisZeigen(ev) {
     for (let k = 0; k < 10; k++) flocke(wo, k < 3);
     SFX.reissen(0.45);
     const n = o.loecher.length;
-    if (o === ich && n < LOCH_MAX) meldung(`😱 Ein Loch in dir! (${n}/${LOCH_MAX})<br><small>Zappeln! Q + E!</small>`, '#ff7a3d', 1.6);
-    else if (j === ich && n < LOCH_MAX) meldung(`🕳️ Loch ${n}/${LOCH_MAX}! Weiterbohren!`, '#ffb070', 1.2);
+    const imBauch = ev.teil === 'rumpf' && bauch >= 1;
+    if (o === ich && n < LOCH_MAX) meldung(imBauch ? `😱 Dein Bauch reißt auf! (${n}/${LOCH_MAX})<br><small>Zappeln! Q + E!</small>` : `😱 Ein Loch in dir! (${n}/${LOCH_MAX})<br><small>Zappeln! Q + E!</small>`, '#ff7a3d', 1.6);
+    else if (j === ich && n < LOCH_MAX) meldung(imBauch ? `🌀 Der Bauch geht auf! Noch ${LOCH_MAX - n}!` : `🕳️ Loch ${n}/${LOCH_MAX}! Weiterbohren!`, '#ffb070', 1.2);
   }
   else if (ev.k === 'zupf') { const j = affen.get(ev.von); if (j) j.zupfTeil = teilListe(j).includes(ev.teil) ? ev.teil : null; }
   else if (ev.k === 'losgelassen') {
