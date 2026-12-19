@@ -546,6 +546,8 @@ const SFX = {
   herz(laut) { ton(55, 0.18, laut, 'sine', 40); ton(55, 0.16, laut * 0.8, 'sine', 40, 0.2); },
   sonar() { ton(1200, 1.2, 0.18, 'sine', 900); ton(1800, 0.8, 0.06, 'sine', 1300, 0.05); },
   schleim() { ton(200, 0.5, 0.3, 'sawtooth', 70); rauschen(0.6, 300, 2, 0.5); },
+  zellentuer() { rauschen(0.25, 900, 2, 0.4); ton(180, 0.5, 0.25, 'triangle', 90); ton(2400, 0.08, 0.1, 'square', null, 0.06); ton(1900, 0.06, 0.08, 'square', null, 0.16); },
+  sirene() { for (let i = 0; i < 8; i++) ton(i % 2 ? 620 : 880, 0.2, 0.1, 'square', null, i * 0.2); },
   befreit() { [392, 523, 659].forEach((f, i) => ton(f, 0.2, 0.18, 'triangle', null, i * 0.08)); },
   knurren() { ton(70, 0.9, 0.25, 'sawtooth', 50); rauschen(0.9, 180, 3, 0.25); },
   grille() { for (let i = 0; i < 3; i++) ton(4200, 0.04, 0.02, 'square', null, i * 0.07); },
@@ -1522,11 +1524,13 @@ function neuerAffe(id, name, farbe, art) {
   return e;
 }
 // 🎩 Kosmetik setzen (Modell neu bauen)
+// 🦹 Räuber tragen im Räuber-und-Gendarm-Spiel eine Augenmaske (wenn sie nichts anderes im Gesicht haben)
+const koVon = e => e.maske && !e.ko.gesicht ? { ...e.ko, gesicht: 'zorro' } : e.ko;
 function kosmetikSetzen(e, ko) {
   e.ko = koOk(ko);
   if (!e.modell) return;
   szene.remove(e.modell);
-  e.modell = loecherAnbauen(baueAffe(e.farbe, e.ko, e.fehlt), e); szene.add(e.modell);
+  e.modell = loecherAnbauen(baueAffe(e.farbe, koVon(e), e.fehlt), e); szene.add(e.modell);
   if (e === ich) ichArmeFarbe();
 }
 function affeEntfernen(id) {
@@ -1546,7 +1550,7 @@ function lavaSetzen(e, lava) {
   const parasit = spiel.modus === 'parasit';
   if (e.modell) {
     if (e.schild.parent) e.schild.parent.remove(e.schild);
-    e.schild = namensSchild((lava && spiel.modus !== 'frei' ? monsterEmoji(e.monsterTyp) + ' ' : '') + e.name, lava); e.modell.add(e.schild);
+    e.schild = namensSchild((lava && spiel.modus !== 'frei' ? (spiel.modus === 'raeuber' ? '👮' : '') + monsterEmoji(e.monsterTyp) + ' ' : '') + e.name, lava); e.modell.add(e.schild);
   }
   if (e === ich) { lavaRand(); ichArmeFarbe(); }
 }
@@ -1571,28 +1575,104 @@ function knastSetzen(e, an) {
   e.knast = an;
   if (e === ich) { lavaRand(); if (an) for (const h of hand) h.fest = false; }
 }
-function knastBauen(kp) {
+const MUETZE_ORT = {};   // falls eine Mütze bei einem Monster schief sitzt: [x, y, z] verschieben
+function baueMuetze() {
   const g = new THREE.Group();
-  const eisen = new THREE.MeshStandardMaterial({ color: 0x4a4f58, roughness: 0.45, metalness: 0.4 });
-  const dunkel = new THREE.MeshStandardMaterial({ color: 0x2a2d33, roughness: 0.8 });
+  const blau = new THREE.MeshStandardMaterial({ color: 0x1d3a8a, roughness: 0.6 }), schwarz = new THREE.MeshStandardMaterial({ color: 0x111418, roughness: 0.35 });
+  const gold = new THREE.MeshStandardMaterial({ color: 0xffd23f, emissive: 0xffa800, emissiveIntensity: 0.4, roughness: 0.35 });
+  const band = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 0.09, 16), schwarz); band.position.y = 0.045; g.add(band);
+  const oben = new THREE.Mesh(new THREE.CylinderGeometry(0.27, 0.2, 0.1, 16), blau); oben.position.y = 0.14; g.add(oben);
+  const deckel = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.27, 0.03, 16), blau); deckel.position.y = 0.2; g.add(deckel);
+  const schirm = new THREE.Mesh(new THREE.CylinderGeometry(0.21, 0.21, 0.02, 14, 1, false, -Math.PI / 2.6, Math.PI / 1.3), schwarz); schirm.position.set(0, 0.02, 0.1); g.add(schirm);
+  const stern = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.02, 5), gold); stern.rotation.x = Math.PI / 2; stern.position.set(0, 0.13, 0.235); g.add(stern);
+  const licht = new THREE.Mesh(new THREE.SphereGeometry(0.06, 10, 8, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x3a8aff, emissive: 0x2a6aff, emissiveIntensity: 1.6 })); licht.position.y = 0.215; g.add(licht);
+  g.scale.setScalar(1.25);
+  return g;
+}
+function brettTextur(b, h, malen) {
+  const c = document.createElement('canvas'); c.width = b; c.height = h; malen(c.getContext('2d'), b, h);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+function steckbriefMalen(g, b, h, namen) {
+  g.fillStyle = '#e8d6a8'; g.fillRect(0, 0, b, h);
+  g.strokeStyle = '#6a4a22'; g.lineWidth = 10; g.strokeRect(5, 5, b - 10, h - 10);
+  g.fillStyle = '#5a2a12'; g.textAlign = 'center'; g.font = 'bold 44px system-ui, sans-serif'; g.fillText('GESUCHT!', b / 2, 58);
+  g.fillRect(30, 72, b - 60, 4);
+  g.font = 'bold 26px system-ui, sans-serif'; g.fillStyle = '#2a1a0a';
+  if (!namen.length) { g.fillText('Alle Räuber', b / 2, 150); g.fillText('sitzen ein!', b / 2, 186); }
+  namen.slice(0, 7).forEach((n, i) => g.fillText('🦹 ' + n, b / 2, 112 + i * 31));
+  if (namen.length > 7) g.fillText(`… und ${namen.length - 7} mehr`, b / 2, 112 + 7 * 31);
+}
+function knastBauen(kp) {
+  const g = new THREE.Group(), u = g.userData;
+  const M2 = (c, r = 0.7, m = 0) => new THREE.MeshStandardMaterial({ color: c, roughness: r, metalness: m });
+  const eisen = M2(0x4a4f58, 0.45, 0.4), dunkel = M2(0x2a2d33, 0.8), stein = M2(0x8a8d92, 0.95), stein2 = M2(0x6f7378, 0.95), holz = M2(0x7a5230, 0.85), stroh = M2(0xd8b84a, 1);
   const gold = new THREE.MeshStandardMaterial({ color: 0xffd23f, emissive: 0xffa800, emissiveIntensity: 0.5, roughness: 0.4 });
-  const platte = new THREE.Mesh(new THREE.CylinderGeometry(KNAST_R + 0.2, KNAST_R + 0.3, 0.08, 24), dunkel); platte.position.y = 0.04; g.add(platte);
-  for (let i = 0; i < 16; i++) {
-    const w = i / 16 * Math.PI * 2;
-    const st = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 2.5, 6), eisen);
-    st.position.set(Math.cos(w) * KNAST_R, 1.3, Math.sin(w) * KNAST_R); st.castShadow = true; g.add(st);
+  const dazu = (geo, mat, x, y, z, eltern = g) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = true; eltern.add(m); return m; };
+  // Steinsockel mit Mauersteinen rundherum
+  dazu(new THREE.CylinderGeometry(KNAST_R + 0.2, KNAST_R + 0.32, 0.08, 28), dunkel, 0, 0.04, 0);
+  for (let i = 0; i < 18; i++) {
+    const w = (i + 0.5) / 18 * Math.PI * 2;
+    if (Math.abs(Math.atan2(Math.sin(w - Math.PI / 2), Math.cos(w - Math.PI / 2))) < 0.42) continue;   // vorne ist die Tür
+    const st = dazu(new THREE.BoxGeometry(0.5, 0.2 + (i % 3) * 0.03, 0.2), i % 2 ? stein : stein2, Math.cos(w) * (KNAST_R + 0.02), 0.14, Math.sin(w) * (KNAST_R + 0.02));
+    st.rotation.y = -w + Math.PI / 2;
   }
-  for (const y of [0.12, 1.3, 2.55]) { const r = new THREE.Mesh(new THREE.TorusGeometry(KNAST_R, 0.05, 6, 28), eisen); r.rotation.x = Math.PI / 2; r.position.y = y; g.add(r); }
-  const dach = new THREE.Mesh(new THREE.ConeGeometry(KNAST_R + 0.25, 0.9, 16), dunkel); dach.position.y = 3.0; g.add(dach);
-  const kugel = new THREE.Mesh(new THREE.SphereGeometry(0.16, 12, 8), gold); kugel.position.y = 3.55; g.add(kugel);
-  // 🔒 großes Schloss vorne
-  const schloss = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.3, 0.12), gold); schloss.position.set(0, 1.25, KNAST_R + 0.06); g.add(schloss);
-  const buegel = new THREE.Mesh(new THREE.TorusGeometry(0.11, 0.03, 6, 12, Math.PI), eisen); buegel.position.set(0, 1.4, KNAST_R + 0.06); g.add(buegel);
+  // Gitterstäbe (vorne bleibt Platz für die Tür)
+  const TUER_W = 0.36;   // halbe Tür-Breite als Winkel
+  for (let i = 0; i < 20; i++) {
+    const w = i / 20 * Math.PI * 2;
+    if (Math.abs(Math.atan2(Math.sin(w - Math.PI / 2), Math.cos(w - Math.PI / 2))) < TUER_W) continue;
+    dazu(new THREE.CylinderGeometry(0.04, 0.04, 2.5, 6), eisen, Math.cos(w) * KNAST_R, 1.3, Math.sin(w) * KNAST_R);
+    if (i % 2) dazu(new THREE.ConeGeometry(0.06, 0.16, 6), eisen, Math.cos(w) * KNAST_R, 2.72, Math.sin(w) * KNAST_R);   // Spitzen
+  }
+  for (const y of [0.3, 1.3, 2.55]) { const r = new THREE.Mesh(new THREE.TorusGeometry(KNAST_R, 0.05, 6, 30, Math.PI * 2 - TUER_W * 2), eisen); r.rotation.x = Math.PI / 2; r.rotation.z = Math.PI / 2 + TUER_W; r.position.y = y; g.add(r); }
+  // 🚪 Gittertür mit Scharnier (geht beim Ausbruch auf)
+  const b2 = Math.sin(TUER_W) * KNAST_R, tz = Math.cos(TUER_W) * KNAST_R;
+  const tuer = new THREE.Group(); tuer.position.set(-b2, 0, tz); g.add(tuer); u.tuer = tuer;
+  dazu(new THREE.BoxGeometry(0.08, 2.5, 0.08), eisen, b2 * 2, 1.3, 0, tuer);
+  dazu(new THREE.BoxGeometry(0.08, 2.5, 0.08), eisen, b2, 1.3, tz); dazu(new THREE.BoxGeometry(0.08, 2.5, 0.08), eisen, -b2, 1.3, tz);
+  for (const y of [0.3, 1.3, 2.4]) dazu(new THREE.BoxGeometry(b2 * 2, 0.07, 0.07), eisen, b2, y, 0, tuer);
+  for (let i = 1; i < 4; i++) dazu(new THREE.CylinderGeometry(0.03, 0.03, 2.1, 6), eisen, b2 * 2 * i / 4, 1.35, 0, tuer);
+  dazu(new THREE.BoxGeometry(0.3, 0.28, 0.12), gold, b2 * 2 - 0.2, 1.2, 0.08, tuer);                    // 🔒 Schloss
+  const buegel = dazu(new THREE.TorusGeometry(0.1, 0.028, 6, 12, Math.PI), eisen, b2 * 2 - 0.2, 1.34, 0.08, tuer);
+  dazu(new THREE.CylinderGeometry(0.03, 0.03, 0.03, 8), dunkel, b2 * 2 - 0.2, 1.18, 0.145, tuer).rotation.x = Math.PI / 2;   // Schlüsselloch
+  u.buegel = buegel;
+  // Dach mit Rand + 🚨 Blaulicht
+  dazu(new THREE.CylinderGeometry(KNAST_R + 0.3, KNAST_R + 0.3, 0.1, 24), dunkel, 0, 2.62, 0);
+  dazu(new THREE.ConeGeometry(KNAST_R + 0.2, 0.8, 20), M2(0x3a3f4a, 0.7), 0, 3.07, 0);
+  dazu(new THREE.CylinderGeometry(0.16, 0.2, 0.12, 12), eisen, 0, 3.5, 0);
+  u.lampe = dazu(new THREE.SphereGeometry(0.17, 14, 10, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x3a8aff, emissive: 0x2a6aff, emissiveIntensity: 1.5, transparent: true, opacity: 0.9 }), 0, 3.56, 0);
+  u.licht = new THREE.PointLight(0x4a8aff, 6, 12, 1.6); u.licht.position.y = 3.7; g.add(u.licht);
+  // Schild über der Tür
+  const sch = dazu(new THREE.BoxGeometry(1.7, 0.42, 0.06), holz, 0, 2.95, KNAST_R + 0.22);
+  const tafel = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 0.34), new THREE.MeshBasicMaterial({ map: brettTextur(512, 110, (c, b, h) => { c.fillStyle = '#f2e2b8'; c.fillRect(0, 0, b, h); c.fillStyle = '#3a2412'; c.font = 'bold 74px system-ui, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('GEFÄNGNIS', b / 2, h / 2 + 4); }) }));
+  tafel.position.z = 0.035; sch.add(tafel);
+  // 🏮 zwei Laternen neben der Tür
+  for (const sx of [-1, 1]) {
+    dazu(new THREE.CylinderGeometry(0.05, 0.07, 2.0, 8), holz, sx * (b2 + 0.55), 1.0, tz + 0.5);
+    dazu(new THREE.BoxGeometry(0.22, 0.28, 0.22), new THREE.MeshStandardMaterial({ color: 0xffe08a, emissive: 0xffb030, emissiveIntensity: 1.3 }), sx * (b2 + 0.55), 2.14, tz + 0.5);
+    dazu(new THREE.ConeGeometry(0.2, 0.16, 4), dunkel, sx * (b2 + 0.55), 2.36, tz + 0.5).rotation.y = Math.PI / 4;
+  }
+  // Drinnen: Stroh, Napf, Eisenkugel mit Kette
+  for (let i = 0; i < 5; i++) { const w = 3.3 + i * 0.5; dazu(new THREE.SphereGeometry(0.28, 8, 6), stroh, Math.cos(w) * 0.95, 0.1, Math.sin(w) * 0.95).scale.y = 0.3; }
+  dazu(new THREE.CylinderGeometry(0.16, 0.11, 0.09, 12), M2(0xb8bcc4, 0.3, 0.4), 0.95, 0.13, -0.5);
+  dazu(new THREE.SphereGeometry(0.11, 10, 8), M2(0xc8a070, 0.9), 0.95, 0.17, -0.5).scale.y = 0.5;
+  dazu(new THREE.SphereGeometry(0.2, 12, 10), M2(0x1c1e22, 0.4, 0.5), 1.0, 0.28, 0.55);
+  for (let i = 0; i < 5; i++) { const k = dazu(new THREE.TorusGeometry(0.05, 0.016, 5, 8), eisen, 0.85 - i * 0.1, 0.1, 0.5 - i * 0.03); k.rotation.x = i % 2 ? Math.PI / 2 : 0.3; k.rotation.y = 0.4; }
+  // 📜 Steckbrief-Tafel: Wer läuft noch frei herum?
+  const pf = new THREE.Group(); pf.position.set(KNAST_R + 1.5, 0, 0.9); pf.rotation.y = -0.45; g.add(pf);
+  dazu(new THREE.CylinderGeometry(0.06, 0.08, 2.5, 8), holz, 0, 1.25, 0, pf);
+  dazu(new THREE.BoxGeometry(1.1, 1.36, 0.07), holz, 0, 1.75, 0.06, pf);
+  const sc = document.createElement('canvas'); sc.width = 320; sc.height = 400;
+  u.steckCanvas = sc; u.steckTex = new THREE.CanvasTexture(sc); u.steckTex.colorSpace = THREE.SRGBColorSpace; u.steckText = null;
+  const blatt = new THREE.Mesh(new THREE.PlaneGeometry(1.0, 1.25), new THREE.MeshBasicMaterial({ map: u.steckTex })); blatt.position.set(0, 1.75, 0.1); pf.add(blatt);
   // Lichtsäule: damit man das Gefängnis von weitem findet
   const strahlM = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 70, 10, 1, true), new THREE.MeshBasicMaterial({ color: 0xffd23f, transparent: true, opacity: 0.16, depthWrite: false, side: THREE.DoubleSide, fog: false }));
-  strahlM.position.y = 38; g.add(strahlM); g.userData.strahl = strahlM;
-  const s = namensSchild('🔒 Gefängnis', false); s.position.y = 4.1; s.scale.multiplyScalar(1.6); g.add(s);
+  strahlM.position.y = 39; g.add(strahlM); u.strahl = strahlM;
+  u.zahl = null; u.zahlText = '';
+  u.aufT = 0;
   g.position.set(kp.x, kp.y - R, kp.z);
+  g.rotation.y = Math.atan2(kp.x, kp.z);   // Tür zeigt nach außen, weg von der Mitte
   return g;
 }
 function knastWeg() { if (knastMesh) { szene.remove(knastMesh); knastMesh.traverse(o => { if (o.geometry) o.geometry.dispose(); }); knastMesh = null; } }
@@ -1601,7 +1681,22 @@ function knastUpdate() {
   if (knastMesh && (!kp || knastMesh.userData.kp !== kp)) knastWeg();
   if (!kp) return;
   if (!knastMesh) { knastMesh = knastBauen(kp); knastMesh.userData.kp = kp; szene.add(knastMesh); }
-  knastMesh.userData.strahl.material.opacity = 0.13 + Math.sin(performance.now() / 400) * 0.05;
+  const u = knastMesh.userData, jetzt = performance.now() / 1000, dtK = Math.min(0.05, jetzt - (u.t0 || jetzt)); u.t0 = jetzt;
+  u.strahl.material.opacity = 0.13 + Math.sin(jetzt * 2.5) * 0.05;
+  u.aufT = Math.max(0, u.aufT - dtK);
+  const alarm = u.aufT > 0;
+  u.tuer.rotation.y += ((alarm ? -1.9 : 0) - u.tuer.rotation.y) * (1 - Math.exp(-dtK * (alarm ? 9 : 3)));   // 🚪 Tür fliegt auf, fällt wieder zu
+  u.buegel.rotation.z = alarm ? 0.7 : 0;
+  const rot = alarm && Math.floor(jetzt * 6) % 2 === 0;
+  u.lampe.material.emissive.setHex(rot ? 0xff2a1a : 0x2a6aff); u.lampe.material.color.setHex(rot ? 0xff5a4a : 0x3a8aff);
+  u.lampe.material.emissiveIntensity = alarm ? 2.6 : 1.0 + Math.sin(jetzt * 3) * 0.5;
+  u.licht.color.setHex(rot ? 0xff3a2a : 0x4a8aff); u.licht.intensity = alarm ? 16 : 4 + Math.sin(jetzt * 3) * 2;
+  // 📜 Steckbrief + Zähler über dem Dach neu malen, wenn sich etwas ändert
+  const freiN = [...affen.values()].filter(e => !e.lava && !e.knast).map(e => e.name), drinN = [...affen.values()].filter(e => e.knast).length;
+  const st = freiN.join('|');
+  if (st !== u.steckText) { u.steckText = st; steckbriefMalen(u.steckCanvas.getContext('2d'), 320, 400, freiN); u.steckTex.needsUpdate = true; }
+  const zt = `🔒 Gefängnis: ${drinN}`;
+  if (zt !== u.zahlText) { u.zahlText = zt; if (u.zahl) knastMesh.remove(u.zahl); u.zahl = namensSchild(zt, false); u.zahl.position.y = 4.3; u.zahl.scale.multiplyScalar(1.7); knastMesh.add(u.zahl); }
   const rechner = !netz.aktiv || netz.host;
   for (const e of affen.values()) {
     if (!e.knast || e.zerrupft || e.gepacktVon) continue;
@@ -1611,6 +1706,7 @@ function knastUpdate() {
       const w = Math.random() * Math.PI * 2, r = Math.random() * max;
       e.pos.set(kp.x + Math.cos(w) * r, kp.y + 0.05, kp.z + Math.sin(w) * r); e.vel.set(0, 0, 0); e.letztePos.copy(e.pos);
       if (e === ich) { verlauf.length = 0; for (const h of hand) h.fest = false; }
+      for (let k = 0; k < 7; k++) flocke(e.pos, true);   // ✨ Plopp – da sitzt er
     } else if (d > max) { e.pos.x = kp.x + dx / d * max; e.pos.z = kp.z + dz / d * max; e.vel.x = e.vel.z = 0; }
   }
 }
@@ -1630,7 +1726,17 @@ function modellUpdate(e, dt) {
   const monster = istMonster(e);
   if (monster && e.monster && e.monster.userData.typ !== monsterOk(e.monsterTyp)) { szene.remove(e.monster); e.monster = null; }
   if (monster && !e.monster) { e.monster = baueMonster(e.monsterTyp); szene.add(e.monster); }
-  if (e.monster) e.monster.visible = monster && !e.zerrupft;
+  if (e.monster) {
+    e.monster.visible = monster && !e.zerrupft;
+    const mu = spiel.modus === 'raeuber', u = e.monster.userData;
+    if (mu && !u.muetze) {   // 👮 Gendarmen-Mütze oben auf den Kopf
+      const p0 = e.monster.position.clone(), r0 = e.monster.rotation.y; e.monster.position.set(0, 0, 0); e.monster.rotation.y = 0;
+      const box = new THREE.Box3().setFromObject(e.monster);
+      e.monster.position.copy(p0); e.monster.rotation.y = r0;
+      u.muetze = baueMuetze(); const mo = MUETZE_ORT[u.typ] || [0, 0, 0]; u.muetze.position.set(mo[0], box.max.y - 0.04 + mo[1], mo[2]); e.monster.add(u.muetze);
+    }
+    if (u.muetze) u.muetze.visible = mu;
+  }
   e.modell.visible = !monster && !e.zerrupft;
   const m = monster ? e.monster : e.modell;
   if (e.schild.parent !== m) { if (e.schild.parent) e.schild.parent.remove(e.schild); m.add(e.schild); e.schild.position.y = monster ? 1.2 : 1.15; }
@@ -2198,7 +2304,7 @@ function spawnen() {
 }
 function rundeVorbereiten() {
   spiel.phase = 'warten'; spiel.zeit = 4.5; spiel.letzterFaenger = null; spiel.knastPos = null;
-  for (const e of affen.values()) { lavaSetzen(e, false); schleimSetzen(e, false); knastSetzen(e, false); e.waechter = false; e.laerm = 0; e.netzT = e.langsamT = 0; e.faehigT = 3; e.waffeT = 1; e.turboT = 0; e.angriff = null; }
+  for (const e of affen.values()) { lavaSetzen(e, false); schleimSetzen(e, false); knastSetzen(e, false); e.waechter = false; e.rgFang = e.rgFrei = 0; if (e.maske) { e.maske = false; if (e.modell) kosmetikSetzen(e, e.ko); } e.laerm = 0; e.netzT = e.langsamT = 0; e.faehigT = 3; e.waffeT = 1; e.turboT = 0; e.angriff = null; }
   bilderLeeren();
   spawnen();
   if (netz.aktiv) senden_alle({ t: 'spawn' });
@@ -2381,7 +2487,7 @@ function hackenTreffer(a, b) {
 function erwischen(a, b, teil) {
   if (spiel.modus === 'lava') { lavaSetzen(b, true); ereignis({ k: 'lava', wer: b.id, von: a.id, teil }); }
   else if (spiel.modus === 'parasit') { b.netzT = 0; schleimSetzen(b, true); b.laerm = 0; ereignis({ k: 'schleim', wer: b.id, von: a.id, teil }); }
-  else if (spiel.modus === 'raeuber') { knastSetzen(b, true); ereignis({ k: 'knast', wer: b.id, von: a.id, teil }); }
+  else if (spiel.modus === 'raeuber') { a.rgFang = (a.rgFang || 0) + 1; knastSetzen(b, true); ereignis({ k: 'knast', wer: b.id, von: a.id, teil }); }
   else if (spiel.modus === 'fangen') {
     lavaSetzen(a, false); lavaSetzen(b, true);
     spiel.letzterFaenger = a.id; a.schutzT = 2.5; b.kiT = 0.8;
@@ -2624,13 +2730,17 @@ function regelnUpdate(dt) {
       const nah = p => Math.hypot(p.x - kp.x, p.z - kp.z);
       if (nah(a.pos) > KNAST_R + 0.7 && nah(a.haende[0]) > KNAST_R + 0.25 && nah(a.haende[1]) > KNAST_R + 0.25) continue;
       for (const b of drin) { knastSetzen(b, false); b.schutzT = 4; b.fehlt.clear(); b.kiT = 0; }
-      a.schutzT = Math.max(a.schutzT, 1.5);
+      a.schutzT = Math.max(a.schutzT, 1.5); a.rgFrei = (a.rgFrei || 0) + drin.length;
       ereignis({ k: 'ausbruch', von: a.id, wer: drin.map(e => e.id) });
       break;
     }
     const frei = liste.filter(e => !e.lava && !e.knast);
-    if (frei.length === 0) rundeEnde('👮 Die Gendarmen haben ALLE Räuber eingesperrt!');
-    else if (spiel.zeit <= 0) rundeEnde(`🦹 Die Räuber gewinnen! Noch frei: ${frei.map(e => e.name).join(', ')}`);
+    // 🏅 Wer war am besten?
+    const bester = (feld, text) => { const b = [...liste].sort((x, y) => (y[feld] || 0) - (x[feld] || 0))[0]; return b && b[feld] > 0 ? ` · ${text}: ${b.name} (${b[feld]}×)` : ''; };
+    const orden = () => bester('rgFang', '⭐ Bester Gendarm') + bester('rgFrei', '🦸 Bester Befreier');
+    if (spiel.zeit <= 30 && spiel.zeit + dt > 30) ereignis({ k: 'rgwarn' });
+    if (frei.length === 0) rundeEnde('👮 Die Gendarmen haben ALLE Räuber eingesperrt!' + orden());
+    else if (spiel.zeit <= 0) rundeEnde(`🦹 Die Räuber gewinnen! Noch frei: ${frei.map(e => e.name).join(', ')}` + orden());
   } else if (spiel.modus === 'fangen') {
     const faenger = liste.find(e => e.lava);
     if (faenger) {
@@ -2687,7 +2797,7 @@ let ichHandZiel = [null, null];   // wenn gesetzt: dorthin greifen meine Ich-Hä
 function zerrupfen(e, jaeger, manuell = false) {
   if (!e || e.zerrupft) return;
   if (jaeger && (jaeger === e || jaeger.packT > 0)) jaeger = null;
-  const modell = loecherAnbauen(baueAffe(e.farbe, e.ko, e.fehlt), e), u = modell.userData;
+  const modell = loecherAnbauen(baueAffe(e.farbe, koVon(e), e.fehlt), e), u = modell.userData;
   // Gepackt: der Affe schaut das Monster an. Sonst: so wie er gerade dasteht
   const basisQ = new THREE.Quaternion().setFromAxisAngle(OBEN, jaeger ? jaeger.ry : e.ry + Math.PI);
   const mitte = jaeger ? packPunkt(jaeger) : e.pos.clone();
@@ -2800,7 +2910,7 @@ function teilAbfliegen(e, teil) {
   SFX.reissen(0.9); SFX.hieb();
   if (!e.modell) return;
   const ohne = new Set(e.fehlt); ohne.delete(teil);
-  const modell = baueAffe(e.farbe, e.ko, ohne), u = modell.userData;
+  const modell = baueAffe(e.farbe, koVon(e), ohne), u = modell.userData;
   const g = new THREE.Group(), lokal = new THREE.Vector3(...TEIL_MITTE[teil]);
   if (teil === 'armL' || teil === 'armR') {
     const a = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.09, 0.5, 8), u.fell); a.position.set(0, -0.25, 0); g.add(a);
@@ -2987,6 +3097,7 @@ function ereignisZeigen(ev) {
     packAllesWeg();
     for (const e of affen.values()) if (e.fehlt.size || e.loecher.length) { e.fehlt.clear(); e.loecher = []; if (e.modell) kosmetikSetzen(e, e.ko); }
     if (Array.isArray(ev.lava)) for (const e of affen.values()) lavaSetzen(e, ev.lava.includes(e.id));
+    for (const e of affen.values()) { const m = spiel.modus === 'raeuber' && !e.lava; if (m !== !!e.maske) { e.maske = m; if (e.modell) kosmetikSetzen(e, e.ko); } }   // 🦹 Augenmasken
     spiel.knastPos = Array.isArray(ev.kp) ? new THREE.Vector3(zahl(ev.kp[0]), zahl(ev.kp[1]), zahl(ev.kp[2])) : null;
     SFX.los();
     if (spiel.modus === 'parasit') {
@@ -3008,6 +3119,7 @@ function ereignisZeigen(ev) {
   else if (ev.k === 'knast') {
     erwischtBild(ev);
     const o = affen.get(ev.wer); if (o) knastSetzen(o, true);
+    SFX.zellentuer();
     if (ev.wer === ichId) { meldung('🔒 ERWISCHT – ab ins Gefängnis!<br><small>Warte, bis ein Räuber den Käfig berührt</small>', '#ffd166', 3); SFX.gefangen(); statistik(s => s.erwischt++); }
     else if (ev.von === ichId) { meldung(`👮 ${name(ev.wer)} eingesperrt!`, '#ffd166', 1.5); SFX.gefangen(); statistik(s => s.gefangen++); bananenDazu(5, 'Eingesperrt!'); }
     else SFX.gefangen();
@@ -3022,7 +3134,11 @@ function ereignisZeigen(ev) {
     if (ev.wer.includes(ichId)) meldung(`🔓 AUSBRUCH! ${name(ev.von)} hat dich befreit – LAUF!`, '#b7f5c5', 2.2);
     else if (ev.von === ichId) { meldung(`🦸 Ausbruch! Du hast ${ev.wer.length === 1 ? name(ev.wer[0]) : ev.wer.length + ' Räuber'} befreit!`, '#b7f5c5', 2.2); bananenDazu(5 * ev.wer.length, 'Befreit!'); statistik(s => { s.befreit = (s.befreit || 0) + ev.wer.length; }); }
     else meldung(ich && ich.lava ? '🚨 AUSBRUCH! Die Räuber sind wieder frei!' : `🔓 ${name(ev.von)} hat das Gefängnis geöffnet!`, '#ffd166', 2);
-    SFX.befreit();
+    SFX.befreit(); SFX.sirene(); SFX.zellentuer();
+    if (knastMesh) knastMesh.userData.aufT = 2.6;   // 🚪 Tür auf + roter Alarm
+  }
+  else if (ev.k === 'rgwarn') {
+    meldung(ich && ich.lava ? '⏰ Noch 30 Sekunden – schnapp sie dir!' : ich && ich.knast ? '⏰ Noch 30 Sekunden – hoffentlich kommt jemand!' : '⏰ Noch 30 Sekunden – halt durch!', '#ffd166', 2); SFX.piep();
   }
   else if (ev.k === 'schleim') {
     erwischtBild(ev);
@@ -3155,6 +3271,7 @@ function hudUpdate(dt) {
   if (spiel.modus === 'raeuber') {
     info = `🦹 ${liste.filter(e => !e.lava && !e.knast).length} frei · 🔒 ${liste.filter(e => e.knast).length} im Gefängnis · 👮 ${liste.filter(e => e.lava).length}`;
     const kp = spiel.knastPos;
+    if (ich && ich.knast) info += ' · ⛓️ Du sitzt im Gefängnis – warte auf einen Freund!';
     if (kp && ich && !ich.knast) {   // Pfeil zum Gefängnis
       kamera.getWorldDirection(tmpB);
       const tx = kp.x - ich.pos.x, tz = kp.z - ich.pos.z, w = Math.atan2(tx * -tmpB.z + tz * tmpB.x, tx * tmpB.x + tz * tmpB.z);
@@ -3920,4 +4037,4 @@ anzeigenImSpiel(false);
 requestAnimationFrame(schleife);
 
 // Für Tests von außen
-window.AFFEN = { lochMesh, bauchLoch, WR, tasten, MUSIK, spiel, affen, hand, lavaSetzen, get ich() { return ich; }, offlineStarten, KOLL, setzeBlick(g, n) { gier = g; nick = n; }, THREE, baueMonster, baueAffe, zerrupfen, szene, kamera, get ichZupf() { return ichZupf; }, get ichPack() { return ichPack; }, teilImGriff, lochZiel, kosmetikSetzen, baueWaffe, armSetzen, waffeAnimieren };
+window.AFFEN = { baueMuetze, MONSTER_TYPEN, lochMesh, bauchLoch, WR, tasten, MUSIK, spiel, affen, hand, lavaSetzen, get ich() { return ich; }, offlineStarten, KOLL, setzeBlick(g, n) { gier = g; nick = n; }, THREE, baueMonster, baueAffe, zerrupfen, szene, kamera, get ichZupf() { return ichZupf; }, get ichPack() { return ichPack; }, teilImGriff, lochZiel, kosmetikSetzen, baueWaffe, armSetzen, waffeAnimieren };
