@@ -2936,6 +2936,8 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyE') hand[1].gedrueckt = true;
   if ((e.code === 'KeyQ' || e.code === 'KeyE') && !e.repeat && ich && ich.gepacktVon) packWunsch('zappeln');
   if (e.code === 'KeyR' && !e.repeat) waffeAusloesen();
+  if (e.code === 'KeyV' && !e.repeat) voiceMikroHolen();   // (beim ersten Mal fragt der Browser nach dem Mikro)
+  if (e.code === 'KeyN' && !e.repeat && netz.aktiv) { voice.aus = !voice.aus; meldung(voice.aus ? '🔇 Sprachchat AUS<br><small>Du hörst niemanden, und keiner hört dich</small>' : '🎙️ Sprachchat AN<br><small>V gedrückt halten = sprechen</small>', '#c9c3ff', 1.8); }
   if (e.code === 'KeyM' && !e.repeat) { musikUmschalten(); meldung(MUSIK.an ? '🎵 Musik an' : '🔇 Musik aus', '#fff', 1); }
   if (e.code === 'Space') e.preventDefault();
 });
@@ -3194,7 +3196,7 @@ function lobbyListe(spieler) {
 }
 function spielerListe() {
   // Liste aller Affen für die Gäste
-  return [...affen.values()].map(e => ({ id: e.id, n: e.name, f: e.farbe, b: e.art === 'bot' ? 1 : 0, mt: e.monsterTyp, wf: e.waffe, ko: e.ko }));
+  return [...affen.values()].map(e => ({ id: e.id, n: e.name, f: e.farbe, b: e.art === 'bot' ? 1 : 0, mt: e.monsterTyp, wf: e.waffe, ko: e.ko, pid: e.pid || '' }));
 }
 
 // ---------- Gastgeber ----------
@@ -3204,11 +3206,11 @@ async function raumErstellen(versuch = 0) {
   if (!window.Peer) { try { await ladePeerJS(); } catch (e) { $('status').textContent = '❌ Online konnte nicht geladen werden (Internet?)'; return; } }
   const code = neuerCode();
   const peer = new window.Peer(VORSILBE + code);
-  netz.peer = peer;
+  netz.peer = peer; voicePeer(peer);
   peer.on('open', () => {
     Object.assign(netz, { aktiv: true, host: true, code, gestartet: false });
     alleEntfernen();
-    ich = neuerAffe('h', meinName(), meineFarbe, 'ich');
+    ich = neuerAffe('h', meinName(), meineFarbe, 'ich'); ich.pid = peer.id;
     ich.monsterTyp = meinMonster; ich.waffe = meineWaffe; ich.ko = koOk(laden.ko);
     lobbyZeigen(); hostLobbyAktualisieren();
   });
@@ -3238,7 +3240,7 @@ function hostEmpfangen(conn, d) {
     netz.gaeste.set(conn.peer, g);
     senden(conn, { t: 'willkommen', id: g.id, code: netz.code, v: VERSION });
     if (netz.gestartet) {
-      const ne = neuerAffe(g.id, g.name, g.farbe, 'fremd'); zufallsSpawn(ne.pos); ne.monsterTyp = g.mt; kosmetikSetzen(ne, g.ko);
+      const ne = neuerAffe(g.id, g.name, g.farbe, 'fremd'); ne.pid = g.conn.peer; zufallsSpawn(ne.pos); ne.monsterTyp = g.mt; kosmetikSetzen(ne, g.ko);
       senden(conn, { t: 'start', m: spiel.modus, k: karte.id, liste: spielerListe() });
       senden_alle({ t: 'liste', liste: spielerListe() });
       meldung(`👋 ${escapen(g.name)} ist da!`, '#b7f5c5', 2);
@@ -3286,7 +3288,7 @@ function hostStarten(lobby = false) {
   packAllesWeg();
   for (const id of [...affen.keys()]) if (!ich || id !== ich.id) affeEntfernen(id);   // neue Runde: alle neu
   if (ich) { zufallsSpawn(ich.pos); ich.vel.set(0, 0, 0); lavaSetzen(ich, false); schleimSetzen(ich, false); }
-  for (const g of netz.gaeste.values()) { const ne = neuerAffe(g.id, g.name, g.farbe, 'fremd'); zufallsSpawn(ne.pos); ne.monsterTyp = g.mt; kosmetikSetzen(ne, g.ko); }
+  for (const g of netz.gaeste.values()) { const ne = neuerAffe(g.id, g.name, g.farbe, 'fremd'); ne.pid = g.conn.peer; zufallsSpawn(ne.pos); ne.monsterTyp = g.mt; kosmetikSetzen(ne, g.ko); }
   botsAnlegen(lobby ? Math.min(3, +$('bots').value) : +$('bots').value);
   netz.gestartet = true;
   senden_alle({ t: 'start', m: spiel.modus, k: karte.id, liste: spielerListe() });
@@ -3315,7 +3317,7 @@ async function raumBeitreten() {
   $('status').textContent = '⏳ Verbinde …';
   if (!window.Peer) { try { await ladePeerJS(); } catch (e) { $('status').textContent = '❌ Online konnte nicht geladen werden (Internet?)'; return; } }
   const peer = new window.Peer();
-  netz.peer = peer;
+  netz.peer = peer; voicePeer(peer);
   peer.on('open', () => {
     const conn = peer.connect(VORSILBE + code, { reliable: true });
     netz.conn = conn;
@@ -3367,15 +3369,17 @@ function listeAnwenden(liste) {
   const ids = new Set();
   for (const s of liste) {
     const id = String(s.id); ids.add(id);
-    if (affen.has(id)) continue;
+    if (affen.has(id)) { affen.get(id).pid = String(s.pid || ''); continue; }
     const e = neuerAffe(id, String(s.n).slice(0, 16), farbeOk(s.f), id === netz.meineId ? 'ich' : 'fremd');
-    e.monsterTyp = monsterOk(s.mt); kosmetikSetzen(e, s.ko);
+    e.monsterTyp = monsterOk(s.mt); kosmetikSetzen(e, s.ko); e.pid = String(s.pid || '');
     if (id === netz.meineId) { ich = e; zufallsSpawn(e.pos); }
   }
   for (const id of [...affen.keys()]) if (!ids.has(id)) affeEntfernen(id);
   ichArmeFarbe();
 }
 function netzBeenden() {
+  for (const id of [...voice.anrufe.keys()]) voiceAuflegen(id);   // 🎙️ alle Anrufe beenden
+  voice.spricht = false;
   if (!netz.peer) return;
   try { if (!netz.host && netz.conn) senden(netz.conn, { t: 'tschuess' }); } catch (e) { /* egal */ }
   const p = netz.peer;
@@ -3391,6 +3395,114 @@ function fremdeGlaetten(dt) {
     if (e.pos.distanceTo(e.netzPos) > 6) e.pos.copy(e.netzPos); else e.pos.lerp(e.netzPos, f);
     let dw = e.netzRy - e.ry; dw = Math.atan2(Math.sin(dw), Math.cos(dw)); e.ry += dw * f;
     if (e.netzH) for (let i = 0; i < 2; i++) e.haende[i].lerp(e.netzH[i], f);
+  }
+}
+// ---------------------------------------------------------------------
+//  🎙️ Sprachchat (nur in Online-Räumen mit Code · Mikro aus, solange V nicht gedrückt ist · N = ganz aus)
+//  Jeder ruft jeden direkt an (PeerJS-Anrufe). Die Stimme kommt aus dem Affen: nah = laut, weit weg = leise.
+// ---------------------------------------------------------------------
+const VOICE_WEITE = 25;
+const voice = { aus: false, spricht: false, mikro: null, mikroFehler: false, raus: null, mikroLaut: null, anrufe: new Map(), holt: false };
+function voiceRaus() {   // Das, was wir schicken: ein Strom aus dem Web-Audio (am Anfang still)
+  const a = audio();
+  if (voice.raus || !a || !a.createMediaStreamDestination) return voice.raus;
+  voice.raus = a.createMediaStreamDestination();
+  voice.mikroLaut = a.createGain(); voice.mikroLaut.gain.value = 0;
+  voice.mikroLaut.connect(voice.raus);
+  return voice.raus;
+}
+async function voiceMikroHolen() {
+  if (!netz.aktiv || voice.aus || voice.mikro || voice.mikroFehler || voice.holt) return;
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { voice.mikroFehler = true; return; }
+  const a = audio(); voiceRaus(); if (!a) return;
+  voice.holt = true;
+  try {
+    const strom = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+    voice.mikro = a.createMediaStreamSource(strom);
+    voice.mikro.connect(voice.mikroLaut);
+    meldung('🎙️ Mikro bereit!<br><small>Halte V gedrückt, um zu sprechen</small>', '#c9c3ff', 2.5);
+  } catch (e) {
+    voice.mikroFehler = true;
+    meldung('🎙️ Kein Mikrofon erlaubt<br><small>Du kannst die anderen trotzdem hören</small>', '#ffd166', 3);
+  }
+  voice.holt = false;
+}
+function voicePeer(peer) {   // Wenn jemand anruft: annehmen (wir schicken erst mal Stille)
+  peer.on('call', call => {
+    const raus = voiceRaus();
+    if (!raus) { try { call.close(); } catch (e) { /* egal */ } return; }
+    call.answer(raus.stream);
+    voiceAnrufMerken(call.peer, call);
+  });
+}
+function voiceAnrufMerken(pid, call) {
+  const alt = voice.anrufe.get(pid);
+  if (alt && alt.call !== call) voiceAuflegen(pid);
+  const A = { call, seit: performance.now() / 1000, verbunden: false, pegel: 0 };
+  voice.anrufe.set(pid, A);
+  call.on('stream', strom => voiceAbspielen(A, strom));
+  call.on('close', () => { if (voice.anrufe.get(pid) === A) voiceAuflegen(pid); });
+  call.on('error', () => { if (voice.anrufe.get(pid) === A) voiceAuflegen(pid); });
+}
+function voiceAbspielen(A, strom) {
+  const a = audio();
+  if (A.verbunden || !a) return;
+  A.verbunden = true;
+  A.el = new Audio(); A.el.srcObject = strom; A.el.muted = true; A.el.play().catch(() => {});   // (Chrome braucht das, sonst bleibt es stumm)
+  A.quelle = a.createMediaStreamSource(strom);
+  A.messer = a.createAnalyser(); A.messer.fftSize = 256; A.daten = new Uint8Array(A.messer.fftSize);
+  A.raum = a.createPanner(); Object.assign(A.raum, { panningModel: 'HRTF', distanceModel: 'linear', refDistance: 2, maxDistance: VOICE_WEITE, rolloffFactor: 1 });
+  A.laut = a.createGain(); A.laut.gain.value = 1;
+  A.quelle.connect(A.messer);
+  A.quelle.connect(A.raum).connect(A.laut).connect(a.destination);
+}
+function voiceAuflegen(pid) {
+  const A = voice.anrufe.get(pid);
+  if (!A) return;
+  voice.anrufe.delete(pid);
+  try { A.call.close(); } catch (e) { /* egal */ }
+  try { if (A.laut) A.laut.disconnect(); if (A.quelle) A.quelle.disconnect(); } catch (e) { /* egal */ }
+  if (A.el) A.el.srcObject = null;
+}
+const setzePos = (p, x, y, z) => { if (p.positionX) { p.positionX.value = x; p.positionY.value = y; p.positionZ.value = z; } else p.setPosition(x, y, z); };
+function voiceUpdate() {
+  const hud = $('voiceHud');
+  if (!netz.aktiv || !netz.peer || !ac) { voice.spricht = false; if (hud && !hud.hidden) hud.hidden = true; return; }
+  const jetzt = performance.now() / 1000;
+  voice.spricht = !!(voice.mikro && !voice.aus && tasten.has('KeyV') && spiel.laeuft && !ladenOffen);
+  if (voice.mikroLaut) voice.mikroLaut.gain.setTargetAtTime(voice.spricht ? 1 : 0, ac.currentTime, 0.03);
+  // Anrufen, wen wir noch nicht hören (nur wer die "kleinere" ID hat, ruft an – sonst rufen beide gleichzeitig)
+  const raus = voiceRaus(), meins = netz.peer.id, andere = new Map();
+  for (const e of affen.values()) if (e.pid && e.pid !== meins && e.art !== 'bot') andere.set(e.pid, e);
+  for (const [pid, e] of andere) {
+    const A = voice.anrufe.get(pid);
+    if (A && !A.verbunden && jetzt - A.seit > 10) voiceAuflegen(pid);   // hat nicht geklappt – nochmal
+    if (!voice.anrufe.has(pid) && raus && meins && meins < pid && jetzt - (e.voiceVersuch || -99) > 5) {
+      e.voiceVersuch = jetzt;
+      try { voiceAnrufMerken(pid, netz.peer.call(pid, raus.stream)); } catch (err) { /* später nochmal */ }
+    }
+  }
+  for (const pid of [...voice.anrufe.keys()]) if (!andere.has(pid)) voiceAuflegen(pid);
+  // Hören mit den Ohren der Kamera, die Stimme kommt aus dem Affen
+  const L = ac.listener, v = kamera.getWorldDirection(new THREE.Vector3());
+  setzePos(L, kamera.position.x, kamera.position.y, kamera.position.z);
+  if (L.forwardX) { L.forwardX.value = v.x; L.forwardY.value = v.y; L.forwardZ.value = v.z; L.upX.value = 0; L.upY.value = 1; L.upZ.value = 0; } else L.setOrientation(v.x, v.y, v.z, 0, 1, 0);
+  const sprecher = [];
+  for (const [pid, A] of voice.anrufe) {
+    if (!A.raum) continue;
+    const e = andere.get(pid); if (!e) continue;
+    setzePos(A.raum, e.pos.x, e.pos.y + 0.5, e.pos.z);
+    A.laut.gain.setTargetAtTime(voice.aus ? 0 : 1, ac.currentTime, 0.05);
+    A.messer.getByteTimeDomainData(A.daten);
+    let summe = 0; for (const x of A.daten) summe += (x - 128) * (x - 128);
+    A.pegel = Math.max(Math.sqrt(summe / A.daten.length), A.pegel * 0.9);
+    if (A.pegel > 4 && !voice.aus) sprecher.push(e.name);
+  }
+  if (hud) {
+    hud.hidden = false;
+    const zeile = voice.aus ? '🔇 Sprachchat aus · N = an' : voice.spricht ? '🔴 🎙️ Du sprichst …' : voice.mikroFehler ? '🎙️ Kein Mikro · N = aus' : '🎙️ V halten = sprechen · N = aus';
+    const html = escapen(zeile) + sprecher.map(n => '<br>🔊 ' + escapen(n)).join('');
+    if (hud.innerHTML !== html) hud.innerHTML = html;
   }
 }
 $('erstellen').onclick = () => raumErstellen();
@@ -3481,6 +3593,7 @@ function schleife(jetzt) {
       }
     }
     hudUpdate(dt);
+    try { voiceUpdate(); } catch (e) { /* Voice-Chat darf nie das Spiel kaputt machen */ }
     vogelT -= dt; if (vogelT <= 0) { vogelT = rnd(2, 7); if (ac && karte.klang) karte.klang({ ton, rauschen }); }
   } else {
     // Menü: Kamera kreist langsam um den großen Baum
