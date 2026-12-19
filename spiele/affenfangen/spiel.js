@@ -36,6 +36,7 @@ const MONSTER = {
   parasit: { name: '🦠 Parasit', waffe: 'hacke', kraft: '🦘 Riesensprung', abk: 7, arm: 0x7f9a86, reich: 2.4 },
   robo: { name: '🤖 Schrotti', waffe: 'bohrer', kraft: '📡 Radar', abk: 18, arm: 0x8a8f96, reich: 2.0 },
   moder: { name: '🍄 Moderbart', waffe: 'saege', kraft: '💨 Stinkwolke', abk: 12, arm: 0x5d6b3a, reich: 2.0 },
+  cyborg: { name: '🦾 Cyborg', waffe: 'robohand', kraft: '🦾 Robo-Faust', abk: 1, arm: 0x8a8a8e, reich: 2.2 },   // halb Affe, halb Roboter
   hunter: { name: '🦍 Hunter', waffe: 'keine', kraft: '✊ Packen & Reißen', abk: 1, arm: 0x3a3a40, reich: 2.6 },   // keine Waffe: kann nur packen und reißen
 };
 const MONSTER_TYPEN = Object.keys(MONSTER);
@@ -44,11 +45,15 @@ const WAFFEN = {
   hacke: { name: '⛏️ Spitzhacke', kraft: 'Schlägt Teile ab', abk: 0.9 },
   bohrer: { name: '🌀 Bohr-Arm', kraft: 'Links packen, rechts Löcher bohren (3 = gefangen) · R = durch Wände', abk: 7 },
   saege: { name: '🪚 Motorsäge', kraft: 'Sägen + Turbo (laut!)', abk: 7 },
+  robohand: { name: '🦾 Robo-Faust', kraft: 'Schlägt Kopf, Arme, Beine & Schwanz ab', abk: 0.75 },
   keine: { name: '✊ Hände', kraft: 'Packen & Reißen', abk: 1 },
 };
 const WAFFEN_TYPEN = Object.keys(WAFFEN).filter(w => w !== 'keine');
 const istHunter = e => monsterOk(e.monsterTyp) === 'hunter';
 const istBohrer = e => monsterOk(e.monsterTyp) === 'robo';
+const istCyborg = e => monsterOk(e.monsterTyp) === 'cyborg';
+const istSchlag = w => w === 'hacke' || w === 'robohand';   // ⛏️ Spitzhacke + 🦾 Robo-Faust: schlagen Teile ab
+const armWaffe = e => istBohrer(e) || istCyborg(e);           // Waffe sitzt direkt am rechten Arm (keine Hand)
 const kannPacken = e => istHunter(e) || istBohrer(e);   // 🦍 Hunter reißt, 🤖 Schrotti packt links und bohrt rechts
 const waffeOk = t => WAFFEN[t] ? t : 'hacke';
 const monsterOk = t => MONSTER[t] ? t : 'parasit';
@@ -511,6 +516,7 @@ const SFX = {
     if (art === 'holz') { rauschen(0.08, 900, 3, l); ton(220, 0.08, l * 0.5, 'triangle', 150); }
     else if (art === 'stein') { rauschen(0.06, 2400, 2, l); }
     else if (art === 'pilz') { ton(300, 0.12, l * 0.6, 'sine', 160); }
+    else if (art === 'metall') { ton(1300, 0.18, l * 0.35, 'square', 900); ton(1900, 0.12, l * 0.25, 'triangle', 1500); }
     else rauschen(0.1, 500, 1.2, l * 0.9);
   },
   boing() { ton(180, 0.35, 0.35, 'sine', 700); ton(360, 0.3, 0.12, 'triangle', 1100); },
@@ -1077,6 +1083,7 @@ function waffeAnimieren(w, schwungT, turbo, t) {
   const p = schwungT > 0 ? Math.sin((1 - schwungT / 0.35) * Math.PI) : 0;
   w.rotation.set(0, 0, 0); w.position.set(0, 0, 0);
   if (u.typ === 'hacke') w.rotation.x = -1.2 + p * 2.2;         // ausholen und zuschlagen
+  else if (u.typ === 'robohand') { w.position.z = p * 0.4; if (u.finger) for (const f of u.finger) f.rotation.x = 0.35 + p * 0.9; }   // 🦾 Faust vorstoßen
   else if (u.typ === 'saege' && turbo) w.position.y = Math.sin(t * 60) * 0.015;
   if (u.dreh) u.dreh.rotation.z += (schwungT > 0 || turbo ? 0.9 : 0.05);
   if (u.typ === 'saege' && u.dreh) u.dreh.rotation.z = 0, u.dreh.position.x = (turbo || schwungT > 0) ? Math.sin(t * 50) * 0.01 : 0;
@@ -1184,7 +1191,7 @@ function baueHunter() {
   return g;
 }
 function baueMonster(typ) {
-  const g = { robo: baueRobo, moder: baueModer, hunter: baueHunter }[typ];
+  const g = { robo: baueRobo, moder: baueModer, hunter: baueHunter, cyborg: baueCyborg }[typ];
   const m = g ? g() : baueParasit();
   m.userData.typ = monsterOk(typ);
   return m;
@@ -1369,6 +1376,7 @@ const ichHaende = [0, 1].map(() => {
   szene.add(g); return g;
 });
 let ichWaffe = null;
+const ICH_STAHL = new THREE.MeshStandardMaterial({ color: 0x9aa0a8, metalness: 0.9, roughness: 0.3 });
 function ichArmeFarbe() {
   if (!ich) return;
   const monster = istMonster(ich);
@@ -1377,11 +1385,13 @@ function ichArmeFarbe() {
   ichFell.color.set(monster ? farbe : (fm.farbe ?? ich.farbe));
   if (ichFell.map !== (monster ? FELL_TEX : fm.map || FELL_TEX)) { ichFell.map = monster ? FELL_TEX : fm.map || FELL_TEX; ichFell.needsUpdate = true; }
   ichHaut.color.set(monster ? new THREE.Color(farbe).multiplyScalar(0.8) : HAUT);
-  const bohrArm = monster && istBohrer(ich);   // 🌀 Schrotti: rechts keine Hand, nur der Bohrer
+  const bohrArm = monster && armWaffe(ich);   // 🌀 Schrotti / 🦾 Cyborg: rechts keine Hand, nur die Waffe
+  const cyb = monster && istCyborg(ich);
+  ichArme[1].material = cyb ? ICH_STAHL : ichFell;   // 🦾 dünner Eisenstab-Arm
   ichHaende.forEach((h, i) => { h.userData.krallen.visible = monster && !(bohrArm && i === 1); for (const f of h.userData.faust) f.visible = !(bohrArm && i === 1); });
   if (!ichWaffe || ichWaffe.userData.typ !== waffeOk(ich.waffe)) {
     if (ichWaffe) ichHaende[1].remove(ichWaffe);
-    ichWaffe = baueWaffe(waffeOk(ich.waffe)); ichWaffe.scale.setScalar(0.8);
+    ichWaffe = baueWaffe(waffeOk(ich.waffe)); ichWaffe.scale.setScalar(ich.waffe === 'robohand' ? 1.1 : 0.8);
     ichWaffe.traverse(o => { o.frustumCulled = false; });
     ichHaende[1].add(ichWaffe);
   }
@@ -1445,7 +1455,7 @@ function ichBewegen(dt) {
       }
     }
     if (!h.fest && h.pauseT <= 0) {
-      strahl.set(kamera.position, dir); strahl.far = reich + (monster && h.seite > 0 && e.waffe === 'hacke' ? 0.6 : 0);
+      strahl.set(kamera.position, dir); strahl.far = reich + (monster && h.seite > 0 && istSchlag(e.waffe) ? 0.6 : 0);
       const t = strahl.intersectObjects(FASSBAR, false)[0];
       if (t) {
         h.fest = true; h.anker.copy(t.point); h.d = Math.max(0.45, t.distance);
@@ -1603,9 +1613,10 @@ function ichBewegen(dt) {
     const d = tmpC.subVectors(wo, schulter);
     const l = d.length();
     ichArme[i].position.copy(schulter);
-    ichArme[i].scale.set(1, Math.max(0.05, l - 0.06), 1);
+    const duenn = i === 1 && monster && istCyborg(e) ? 0.35 : 1;
+    ichArme[i].scale.set(duenn, Math.max(0.05, l - 0.06), duenn);
     ichArme[i].quaternion.setFromUnitVectors(OBEN, d.normalize());
-    if (i === 1 && monster && istBohrer(e)) ichHaende[1].quaternion.setFromUnitVectors(HINTEN_Z, d);   // 🌀 Bohrer zeigt vom Arm weg
+    if (i === 1 && monster && armWaffe(e)) ichHaende[1].quaternion.setFromUnitVectors(HINTEN_Z, d);   // 🌀 Bohrer zeigt vom Arm weg
   }
 }
 function ichWaffeUpdate() {
@@ -1702,7 +1713,7 @@ function botDenken(e) {
   if (opfer && e.waffeT <= 0) {
     const d = opfer.pos.distanceTo(e.pos), wf = waffeOk(e.waffe);
     const dir = new THREE.Vector3().subVectors(opfer.pos, e.pos).normalize();
-    if ((wf === 'hacke' && d < 2.4) || (wf === 'saege' && d < 14)) waffeHost(e, dir);
+    if ((istSchlag(wf) && d < 2.4) || (wf === 'saege' && d < 14)) waffeHost(e, dir);
     else if (wf === 'bohrer' && (e.steckT > 0.6 || (opfer.pos.y - e.pos.y > 2.5 && d < 9))) { durchbohren(e, dir); waffeHost(e, dir); }
   }
   e.ry = Math.atan2(-e.vel.x, -e.vel.z);
@@ -1900,7 +1911,7 @@ function waffeHost(e, dir) {
   const wf = waffeOk(e.waffe);
   e.waffeT = WAFFEN[wf].abk;
   const p1 = e.pos.clone();
-  if (wf === 'hacke') e.angriff = { t: 0.3, p1, p2: p1.clone().addScaledVector(dir, 2.0), r: 0.8, hacke: true, getroffen: new Set(), auge: p1.clone().setY(p1.y + AUGE), dir: dir.clone().normalize() };
+  if (istSchlag(wf)) e.angriff = { t: 0.3, p1, p2: p1.clone().addScaledVector(dir, 2.0), r: 0.8, hacke: true, getroffen: new Set(), auge: p1.clone().setY(p1.y + AUGE), dir: dir.clone().normalize() };
   else if (wf === 'saege') e.turboT = 4;
   else if (wf === 'keine') return;
   laermMachen(e, wf === 'saege' || wf === 'bohrer' ? 1 : 0.4);
@@ -2589,7 +2600,7 @@ function ereignisZeigen(ev) {
     if (ev.w === 'saege' && e !== ich) e.turboT = 4;
     const d = Array.isArray(ev.p) && ich ? ich.pos.distanceTo(new THREE.Vector3(zahl(ev.p[0]), zahl(ev.p[1]), zahl(ev.p[2]))) : 0;
     const laut = clamp(1 - d / 45, 0.05, 1) * 0.35;
-    if (ev.w === 'hacke') SFX.hieb(); else if (ev.w === 'bohrer') SFX.bohren(laut); else SFX.saege(laut);
+    if (istSchlag(ev.w)) { SFX.hieb(); if (ev.w === 'robohand') SFX.tap('metall', 1.2); } else if (ev.w === 'bohrer') SFX.bohren(laut); else SFX.saege(laut);
   }
   else if (ev.k === 'gepackt') {
     const o = affen.get(ev.wer), j = affen.get(ev.von); if (!o || !j) return;
@@ -2771,7 +2782,7 @@ vorschauSzene.add(new THREE.HemisphereLight(0xffffff, 0x445533, 1.3));
 const vorschauSonne = new THREE.DirectionalLight(0xfff1d0, 1.8); vorschauSonne.position.set(2, 4, 3); vorschauSzene.add(vorschauSonne);
 const vorschauKamera = new THREE.PerspectiveCamera(80, innerWidth / innerHeight, 0.05, 50);
 addEventListener('resize', () => { vorschauKamera.aspect = innerWidth / innerHeight; vorschauKamera.updateProjectionMatrix(); });
-function waffeText() { if (ich && istHunter(ich)) return '✊ Packen & Reißen – nur KOPF AB fängt!'; if (ich && istBohrer(ich)) return '🌀 Links (Q) packen, rechts (E) Löcher bohren – wo du hinzielst! 3 Löcher = gefangen!'; if (ich && waffeOk(ich.waffe) === 'hacke') return '⛏️ Spitzhacke (R): schlägt Teile ab – Kopf ab = gefangen!'; const w = WAFFEN[waffeOk(ich && ich.waffe)]; return `${w.name} (${w.kraft})`; }
+function waffeText() { if (ich && istHunter(ich)) return '✊ Packen & Reißen – nur KOPF AB fängt!'; if (ich && istCyborg(ich)) return '🦾 Robo-Faust (R): schlägt ab, worauf du zielst – Kopf ab = gefangen!'; if (ich && istBohrer(ich)) return '🌀 Links (Q) packen, rechts (E) Löcher bohren – wo du hinzielst! 3 Löcher = gefangen!'; if (ich && waffeOk(ich.waffe) === 'hacke') return '⛏️ Spitzhacke (R): schlägt Teile ab – Kopf ab = gefangen!'; const w = WAFFEN[waffeOk(ich && ich.waffe)]; return `${w.name} (${w.kraft})`; }
 let ladenOffen = false;
 function vorschauZeigen() {
   if (vorschau) vorschauSzene.remove(vorschau);
