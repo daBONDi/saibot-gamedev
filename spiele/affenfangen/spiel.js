@@ -4,10 +4,10 @@
 //  dadurch schiebt man den Körper – loslassen = fliegen!
 // =====================================================================
 import * as THREE from 'three';
-import { weitereKarten } from './karten.js?v=14';
+import { weitereKarten } from './karten.js?v=15';
 import { kosmetikAnbauen, koOk, zufallsKo, laden, bananenDazu, ladenZeigen, KOSMETIK } from './kosmetik.js?v=6';
 
-const VERSION = 16;
+const VERSION = 17;
 const VORSILBE = 'affenfangen-raum-';
 const PEERJS_URL = 'https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js';
 const MAX_SPIELER = 10;
@@ -27,8 +27,8 @@ const r2 = x => Math.round(x * 100) / 100;
 
 const FARBEN = ['#8a5a32', '#d98a3d', '#f2d16b', '#8d8d8d', '#3b3b3b', '#e86f9a', '#6fb3ff', '#62c46b', '#a67cff', '#ffffff', '#ff5a5a', '#2fd1c4'];
 const BOT_NAMEN = ['Kokos', 'Mango', 'Flitzi', 'Wuschel', 'Bambus', 'Kiwi', 'Zappel', 'Pfirsich', 'Brummi', 'Lulu'];
-const MODUS_NAME = { lava: '👹 Monster-Seuche', fangen: '🖐️ Klassisch Fangen', frei: '🌴 Freies Klettern' };
-const RUNDEN_ZEIT = { lava: 150, parasit: 150, fangen: 120, frei: 0 };
+const MODUS_NAME = { lava: '👹 Monster-Seuche', fangen: '🖐️ Klassisch Fangen', raeuber: '👮 Räuber und Gendarm', frei: '🌴 Freies Klettern' };
+const RUNDEN_ZEIT = { raeuber: 180, lava: 150, parasit: 150, fangen: 120, frei: 0 };
 const ENDLOS = 99999;   // ♾️ Runde ohne Zeitlimit
 const SONAR_ZEIT = 45;
 // 👹 Die Monster – jedes hat seine eigene, feste Waffe (Taste R), keine Spezialkräfte
@@ -1506,7 +1506,7 @@ function neuerAffe(id, name, farbe, art) {
     id, name, farbe, art, ko: {},         // art: 'ich' | 'bot' | 'fremd', ko = Kosmetik
     pos: new THREE.Vector3(0, R, 0), vel: new THREE.Vector3(), ry: 0,
     haende: [new THREE.Vector3(), new THREE.Vector3()],
-    lava: false, schutzT: 0, dranZeit: 0, boden: false, schleim: false, laerm: 0, monster: null, kokon: null, marker: null,
+    lava: false, schutzT: 0, dranZeit: 0, boden: false, schleim: false, knast: false, laerm: 0, monster: null, kokon: null, marker: null,
     monsterTyp: 'parasit', faehigT: 3, netzT: 0, langsamT: 0, radarT: 0, netzMesh: null,
     waffeT: 1, schwungT: 0, turboT: 0, angriff: null,
     ziel: null, kiT: rnd(0, 0.5), sprungT: 0, steckT: 0, letztePos: new THREE.Vector3(), kletterT: 0,
@@ -1553,13 +1553,72 @@ function lavaSetzen(e, lava) {
 function lavaRand() {
   const l = $('lava');
   if (!ich) { l.style.opacity = 0; return; }
-  l.style.boxShadow = ich.schleim ? 'inset 0 0 160px #3cff2a' : ich.netzT > 0 ? 'inset 0 0 160px #ffffff' : ich.langsamT > 0 ? 'inset 0 0 160px #8a9a2a' : 'inset 0 0 140px #7a0010';
-  l.style.opacity = (ich.lava || ich.schleim || ich.netzT > 0 || ich.langsamT > 0) ? 1 : 0;
+  l.style.boxShadow = ich.knast ? 'inset 0 0 170px #101418' : ich.schleim ? 'inset 0 0 160px #3cff2a' : ich.netzT > 0 ? 'inset 0 0 160px #ffffff' : ich.langsamT > 0 ? 'inset 0 0 160px #8a9a2a' : 'inset 0 0 140px #7a0010';
+  l.style.opacity = (ich.lava || ich.knast || ich.schleim || ich.netzT > 0 || ich.langsamT > 0) ? 1 : 0;
 }
 function schleimSetzen(e, an) {
   if (e.schleim === an) return;
   e.schleim = an;
   if (e === ich) { lavaRand(); if (an) for (const h of hand) h.fest = false; }
+}
+// ---------------------------------------------------------------------
+//  👮 Räuber und Gendarm: das Gefängnis
+// ---------------------------------------------------------------------
+const KNAST_R = 1.5;          // so groß ist der Käfig
+let knastMesh = null;
+function knastSetzen(e, an) {
+  if (e.knast === an) return;
+  e.knast = an;
+  if (e === ich) { lavaRand(); if (an) for (const h of hand) h.fest = false; }
+}
+function knastBauen(kp) {
+  const g = new THREE.Group();
+  const eisen = new THREE.MeshStandardMaterial({ color: 0x4a4f58, roughness: 0.45, metalness: 0.4 });
+  const dunkel = new THREE.MeshStandardMaterial({ color: 0x2a2d33, roughness: 0.8 });
+  const gold = new THREE.MeshStandardMaterial({ color: 0xffd23f, emissive: 0xffa800, emissiveIntensity: 0.5, roughness: 0.4 });
+  const platte = new THREE.Mesh(new THREE.CylinderGeometry(KNAST_R + 0.2, KNAST_R + 0.3, 0.08, 24), dunkel); platte.position.y = 0.04; g.add(platte);
+  for (let i = 0; i < 16; i++) {
+    const w = i / 16 * Math.PI * 2;
+    const st = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 2.5, 6), eisen);
+    st.position.set(Math.cos(w) * KNAST_R, 1.3, Math.sin(w) * KNAST_R); st.castShadow = true; g.add(st);
+  }
+  for (const y of [0.12, 1.3, 2.55]) { const r = new THREE.Mesh(new THREE.TorusGeometry(KNAST_R, 0.05, 6, 28), eisen); r.rotation.x = Math.PI / 2; r.position.y = y; g.add(r); }
+  const dach = new THREE.Mesh(new THREE.ConeGeometry(KNAST_R + 0.25, 0.9, 16), dunkel); dach.position.y = 3.0; g.add(dach);
+  const kugel = new THREE.Mesh(new THREE.SphereGeometry(0.16, 12, 8), gold); kugel.position.y = 3.55; g.add(kugel);
+  // 🔒 großes Schloss vorne
+  const schloss = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.3, 0.12), gold); schloss.position.set(0, 1.25, KNAST_R + 0.06); g.add(schloss);
+  const buegel = new THREE.Mesh(new THREE.TorusGeometry(0.11, 0.03, 6, 12, Math.PI), eisen); buegel.position.set(0, 1.4, KNAST_R + 0.06); g.add(buegel);
+  // Lichtsäule: damit man das Gefängnis von weitem findet
+  const strahlM = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 70, 10, 1, true), new THREE.MeshBasicMaterial({ color: 0xffd23f, transparent: true, opacity: 0.16, depthWrite: false, side: THREE.DoubleSide, fog: false }));
+  strahlM.position.y = 38; g.add(strahlM); g.userData.strahl = strahlM;
+  const s = namensSchild('🔒 Gefängnis', false); s.position.y = 4.1; s.scale.multiplyScalar(1.6); g.add(s);
+  g.position.set(kp.x, kp.y - R, kp.z);
+  return g;
+}
+function knastWeg() { if (knastMesh) { szene.remove(knastMesh); knastMesh.traverse(o => { if (o.geometry) o.geometry.dispose(); }); knastMesh = null; } }
+function knastUpdate() {
+  const kp = spiel.modus === 'raeuber' && !karte.lobby ? spiel.knastPos : null;
+  if (knastMesh && (!kp || knastMesh.userData.kp !== kp)) knastWeg();
+  if (!kp) return;
+  if (!knastMesh) { knastMesh = knastBauen(kp); knastMesh.userData.kp = kp; szene.add(knastMesh); }
+  knastMesh.userData.strahl.material.opacity = 0.13 + Math.sin(performance.now() / 400) * 0.05;
+  const rechner = !netz.aktiv || netz.host;
+  for (const e of affen.values()) {
+    if (!e.knast || e.zerrupft || e.gepacktVon) continue;
+    if (e !== ich && !(rechner && e.art === 'bot')) continue;     // jeder sperrt seinen eigenen Affen ein
+    const dx = e.pos.x - kp.x, dz = e.pos.z - kp.z, d = Math.hypot(dx, dz), max = KNAST_R - R - 0.1;
+    if (d > 3.5 || Math.abs(e.pos.y - kp.y) > 2.2) {               // weit weg → ab ins Gefängnis
+      const w = Math.random() * Math.PI * 2, r = Math.random() * max;
+      e.pos.set(kp.x + Math.cos(w) * r, kp.y + 0.05, kp.z + Math.sin(w) * r); e.vel.set(0, 0, 0); e.letztePos.copy(e.pos);
+      if (e === ich) { verlauf.length = 0; for (const h of hand) h.fest = false; }
+    } else if (d > max) { e.pos.x = kp.x + dx / d * max; e.pos.z = kp.z + dz / d * max; e.vel.x = e.vel.z = 0; }
+  }
+}
+// Wo kommt das Gefängnis hin? Genau zwischen zwei Start-Plätze (dort ist der Boden sicher frei)
+function knastPlatz(n) {
+  const k = Math.max(4, n), j = Math.floor(Math.random() * k);
+  const [x, y, z] = karte.spawn(2 * j + 1, 2 * k);
+  return new THREE.Vector3(x, y - 1 + R, z);
 }
 function istMonster(e) { return spiel.modus !== 'frei' && e.lava; }
 function festgehalten(e) { return e.schleim || e.netzT > 0 || e.zerrupftT > 0 || e.packT > 0 || !!e.gepacktVon; }
@@ -1715,7 +1774,7 @@ function ichBewegen(dt) {
     if (ichPack && hi === ichPack.h) { if (!h.gedrueckt) { packWunsch('los'); ichPack = null; ichZupf = null; } h.fest = false; continue; }
     if (ichZupf && hi === ichZupf.h) { if (!h.gedrueckt) { packWunsch('zupf', { teil: null }); ichZupf = null; } h.fest = false; continue; }
     if (h.packVersuch) { if (!h.gedrueckt) h.packVersuch = false; else { h.fest = false; continue; } }
-    if (!h.gedrueckt || festgehalten(e)) { h.fest = false; continue; }
+    if (!h.gedrueckt || festgehalten(e) || e.knast) { h.fest = false; continue; }
     const dir = handRichtung(h.seite, tmpA);
     if (monster && kannPacken(e) && !h.fest && spiel.phase === 'laeuft') {
       if (!ichPack && (!armWaffe(e) || hi === 0)) {   // Schrotti + Cyborg packen nur mit LINKS
@@ -1935,10 +1994,16 @@ function botDenken(e) {
     if (jaeger) {
       let best = null, bd = 1e9;
       for (const o of affen.values()) {
-        if (o === e || o.lava || festgehalten(o)) continue;
+        if (o === e || o.lava || o.knast || festgehalten(o)) continue;
         if (spiel.modus === 'fangen' && o.id === spiel.letzterFaenger && o.schutzT > 0) continue;
         if (spiel.modus === 'parasit' && (o.schutzT > 0 || !parasitKenntZiel(e, o))) continue;
         const d = o.pos.distanceTo(e.pos) - (spiel.modus === 'parasit' ? o.laerm * 8 : 0); if (d < bd) { bd = d; best = o; }
+      }
+      // 👮 Ein Gendarm bleibt als Wächter beim Gefängnis und jagt nur, wer in die Nähe kommt
+      const kp = spiel.modus === 'raeuber' ? spiel.knastPos : null;
+      if (kp && e.waechter && Math.hypot((best ? best.pos.x : 1e6) - kp.x, (best ? best.pos.z : 1e6) - kp.z) > 15) {
+        best = null;
+        if (Math.hypot(e.pos.x - kp.x, e.pos.z - kp.z) > 5) { zielPunkt = kp; zx = kp.x - e.pos.x; zz = kp.z - e.pos.z; }
       }
       e.ziel2 = best;
       if (best) {
@@ -1954,7 +2019,14 @@ function botDenken(e) {
         if (d2 < sicht * sicht) { zx += dx / d2; zz += dz / d2; }
       }
       if (zx || zz) { const l = Math.hypot(zx, zz); zx /= l; zz /= l; }
-      else if (spiel.modus === 'parasit') {
+      // 🦹 Freunde aus dem Gefängnis holen – wenn gerade kein Gendarm ganz nah ist
+      if (spiel.modus === 'raeuber' && spiel.knastPos && !e.knast) {
+        let sitzt = false, nah = 1e9;
+        for (const o of affen.values()) { if (o.knast) sitzt = true; else if (o.lava) nah = Math.min(nah, o.pos.distanceTo(e.pos)); }
+        const kp = spiel.knastPos, dk = Math.hypot(kp.x - e.pos.x, kp.z - e.pos.z);
+        if (sitzt && (nah > 16 || (dk < 9 && nah > 4.5))) { zielPunkt = kp; zx = kp.x - e.pos.x; zz = kp.z - e.pos.z; hoch = kp.y - e.pos.y; }
+      }
+      else if (spiel.modus === 'parasit' && !zx && !zz) {
         // Eingeschleimte Freunde retten!
         let best = null, bd = 1e9;
         for (const o of affen.values()) if (o.schleim && o !== e) { const d = o.pos.distanceTo(e.pos); if (d < bd) { bd = d; best = o; } }
@@ -2066,7 +2138,7 @@ function botUpdate(e, dt) {
     e.steckT = 0; e.letztePos.copy(e.pos);
     if (e.klettern) return;
   }
-  if (festgehalten(e)) { e.vel.x = e.vel.z = 0; e.kiT = 0.5; }
+  if (festgehalten(e) || e.knast) { e.vel.x = e.vel.z = 0; e.kiT = 0.5; }
   else if (e.boden) {
     const r = Math.exp(-dt * 8); e.vel.x *= r; e.vel.z *= r;
     e.kiT -= dt;
@@ -2125,8 +2197,8 @@ function spawnen() {
   if (ich) { gier = ich.ry; nick = -0.25; verlauf.length = 0; for (const h of hand) h.fest = false; }
 }
 function rundeVorbereiten() {
-  spiel.phase = 'warten'; spiel.zeit = 4.5; spiel.letzterFaenger = null;
-  for (const e of affen.values()) { lavaSetzen(e, false); schleimSetzen(e, false); e.laerm = 0; e.netzT = e.langsamT = 0; e.faehigT = 3; e.waffeT = 1; e.turboT = 0; e.angriff = null; }
+  spiel.phase = 'warten'; spiel.zeit = 4.5; spiel.letzterFaenger = null; spiel.knastPos = null;
+  for (const e of affen.values()) { lavaSetzen(e, false); schleimSetzen(e, false); knastSetzen(e, false); e.waechter = false; e.laerm = 0; e.netzT = e.langsamT = 0; e.faehigT = 3; e.waffeT = 1; e.turboT = 0; e.angriff = null; }
   bilderLeeren();
   spawnen();
   if (netz.aktiv) senden_alle({ t: 'spawn' });
@@ -2137,11 +2209,17 @@ function rundeStarten() {
   spiel.phase = 'laeuft'; spiel.zeit = zw === 'auto' ? RUNDEN_ZEIT[spiel.modus] : +zw > 0 ? +zw : ENDLOS; spiel.sonarT = SONAR_ZEIT;
   const liste = [...affen.values()];
   if (spiel.modus !== 'frei') {
-    const anzahl = hw === 'auto' ? (spiel.modus !== 'fangen' && liste.length > 7 ? 2 : 1) : Math.max(1, Math.min(+hw, liste.length - 1));
+    const anzahl = hw === 'auto' ? (spiel.modus === 'raeuber' ? Math.max(1, Math.min(liste.length - 1, Math.round(liste.length / 4))) : spiel.modus !== 'fangen' && liste.length > 7 ? 2 : 1) : Math.max(1, Math.min(+hw, liste.length - 1));
     const gemischt = liste.sort(() => Math.random() - 0.5);
     for (let i = 0; i < anzahl && i < gemischt.length; i++) lavaSetzen(gemischt[i], true);
   }
-  ereignis({ k: 'los', lava: liste.filter(e => e.lava).map(e => e.id) });
+  let kp = null;
+  if (spiel.modus === 'raeuber') {
+    const p = knastPlatz(liste.length); kp = [r2(p.x), r2(p.y), r2(p.z)];
+    const botG = liste.filter(e => e.lava && e.art === 'bot');
+    if (liste.filter(e => e.lava).length > 1 && botG.length) botG[0].waechter = true;   // ein Bot bewacht das Gefängnis
+  }
+  ereignis({ k: 'los', lava: liste.filter(e => e.lava).map(e => e.id), kp });
 }
 function rundeEnde(text) {
   spiel.phase = 'ende'; spiel.zeit = 7; spiel.siegText = text;
@@ -2303,6 +2381,7 @@ function hackenTreffer(a, b) {
 function erwischen(a, b, teil) {
   if (spiel.modus === 'lava') { lavaSetzen(b, true); ereignis({ k: 'lava', wer: b.id, von: a.id, teil }); }
   else if (spiel.modus === 'parasit') { b.netzT = 0; schleimSetzen(b, true); b.laerm = 0; ereignis({ k: 'schleim', wer: b.id, von: a.id, teil }); }
+  else if (spiel.modus === 'raeuber') { knastSetzen(b, true); ereignis({ k: 'knast', wer: b.id, von: a.id, teil }); }
   else if (spiel.modus === 'fangen') {
     lavaSetzen(a, false); lavaSetzen(b, true);
     spiel.letzterFaenger = a.id; a.schutzT = 2.5; b.kiT = 0.8;
@@ -2322,7 +2401,7 @@ function packHost(j, art, d = {}) {
   if (spiel.phase !== 'laeuft' || !istMonster(j) || !kannPacken(j)) return;
   if (art === 'packen') {
     const o = affen.get(d.wer);
-    if (j.packOpfer || !o || o === j || istMonster(o) || o.schleim || o.gepacktVon || o.zerrupft || o.schutzT > 0) return;
+    if (j.packOpfer || !o || o === j || istMonster(o) || o.schleim || o.knast || o.gepacktVon || o.zerrupft || o.schutzT > 0) return;
     if (spiel.modus === 'fangen' && o.id === spiel.letzterFaenger && o.schutzT > 0) return;
     if (j.pos.distanceTo(o.pos) > 3.6) return;
     j.packOpfer = o.id; o.gepacktVon = j.id; o.packZeit = PACK_MAX;
@@ -2357,7 +2436,7 @@ function packUpdate(dt) {
   for (const j of affen.values()) {
     if (!j.packOpfer) continue;
     const o = affen.get(j.packOpfer);
-    if (!o || !istMonster(j) || istMonster(o) || o.schleim || spiel.phase !== 'laeuft') { loslassen(j); continue; }
+    if (!o || !istMonster(j) || istMonster(o) || o.schleim || o.knast || spiel.phase !== 'laeuft') { loslassen(j); continue; }
     o.packZeit -= dt * (o.art === 'bot' ? rnd(1, 1.6) : 1);   // Bots zappeln von selbst
     if (o.packZeit <= 0) loslassen(j);
   }
@@ -2371,7 +2450,7 @@ function packWunsch(art, d = {}) {
 function affeImGriff(dir, reich) {
   let best = null, bt = 1e9;
   for (const o of affen.values()) {
-    if (o === ich || istMonster(o) || o.schleim || o.gepacktVon || o.zerrupft) continue;
+    if (o === ich || istMonster(o) || o.schleim || o.knast || o.gepacktVon || o.zerrupft) continue;
     zV.set(o.pos.x - kamera.position.x, o.pos.y + 0.1 - kamera.position.y, o.pos.z - kamera.position.z);
     const t = zV.dot(dir);
     if (t < 0 || t > reich + 0.5) continue;
@@ -2530,6 +2609,28 @@ function regelnUpdate(dt) {
     const frei = liste.filter(e => !e.lava && !e.schleim);
     if (frei.length === 0) rundeEnde('🦠 Der Parasit hat ALLE eingeschleimt!');
     else if (spiel.zeit <= 0) rundeEnde(`🐒 Die Affen haben überlebt: ${frei.map(e => e.name).join(', ')}!`);
+  } else if (spiel.modus === 'raeuber') {
+    for (const a of liste) {
+      if (!a.lava) continue;
+      for (const b of liste) {
+        if (b.lava || b.knast || b.schutzT > 0 || !beruehrt(a, b)) continue;
+        erwischen(a, b);
+      }
+    }
+    // 🔓 Ausbruch: ein freier Räuber berührt das Gefängnis → ALLE kommen raus
+    const kp = spiel.knastPos, drin = liste.filter(e => e.knast && !e.zerrupft && !e.gepacktVon);
+    if (kp && drin.length) for (const a of liste) {
+      if (a.lava || a.knast || festgehalten(a) || Math.abs(a.pos.y - kp.y) > 3) continue;
+      const nah = p => Math.hypot(p.x - kp.x, p.z - kp.z);
+      if (nah(a.pos) > KNAST_R + 0.7 && nah(a.haende[0]) > KNAST_R + 0.25 && nah(a.haende[1]) > KNAST_R + 0.25) continue;
+      for (const b of drin) { knastSetzen(b, false); b.schutzT = 4; b.fehlt.clear(); b.kiT = 0; }
+      a.schutzT = Math.max(a.schutzT, 1.5);
+      ereignis({ k: 'ausbruch', von: a.id, wer: drin.map(e => e.id) });
+      break;
+    }
+    const frei = liste.filter(e => !e.lava && !e.knast);
+    if (frei.length === 0) rundeEnde('👮 Die Gendarmen haben ALLE Räuber eingesperrt!');
+    else if (spiel.zeit <= 0) rundeEnde(`🦹 Die Räuber gewinnen! Noch frei: ${frei.map(e => e.name).join(', ')}`);
   } else if (spiel.modus === 'fangen') {
     const faenger = liste.find(e => e.lava);
     if (faenger) {
@@ -2886,11 +2987,13 @@ function ereignisZeigen(ev) {
     packAllesWeg();
     for (const e of affen.values()) if (e.fehlt.size || e.loecher.length) { e.fehlt.clear(); e.loecher = []; if (e.modell) kosmetikSetzen(e, e.ko); }
     if (Array.isArray(ev.lava)) for (const e of affen.values()) lavaSetzen(e, ev.lava.includes(e.id));
+    spiel.knastPos = Array.isArray(ev.kp) ? new THREE.Vector3(zahl(ev.kp[0]), zahl(ev.kp[1]), zahl(ev.kp[2])) : null;
     SFX.los();
     if (spiel.modus === 'parasit') {
       if (ich && ich.lava) { meldung('🦠 DU BIST DER PARASIT!<br><small>Hör genau hin und schleim alle ein!</small>', '#9dff6a', 3); SFX.knurren(); }
       else meldung('🦠 Der Parasit ist los …<br><small>Sei LEISE und versteck dich!</small>', '#9dff6a', 3);
     }
+    else if (spiel.modus === 'raeuber') meldung(ich && ich.lava ? `👮 DU BIST GENDARM!<br><small>Fang die Räuber – sie landen im Gefängnis. Pass auf, dass keiner sie befreit! R = ${waffeText()}</small>` : '🦹 DU BIST RÄUBER!<br><small>Lauf weg! Sitzt ein Freund im 🔒 Gefängnis? Berühr den Käfig und alle sind frei!</small>', '#ffd166', 4.5);
     else if (spiel.modus === 'lava') meldung(ich && ich.lava ? `${escapen(MONSTER[monsterOk(ich.monsterTyp)].name)}<br>DU BIST EIN MONSTER!<br><small>Fang alle! R = ${waffeText()}</small>` : 'LOS! Lauf vor den Monstern weg! 👹', '#ffd166', 2.6);
     else meldung(ich && ich.lava ? `👹 DU BIST DRAN!<br><small>R = ${waffeText()}</small>` : 'LOS! 🐒', '#ffd166', 2);
     if (ich && ich.lava && spiel.modus === 'parasit') meldung(`${escapen(MONSTER[monsterOk(ich.monsterTyp)].name)}<br>DU BIST DAS MONSTER!<br><small>Hör genau hin! R = ${waffeText()}</small>`, '#9dff6a', 3);
@@ -2901,6 +3004,25 @@ function ereignisZeigen(ev) {
     if (ev.wer === ichId) { meldung(`👹 Du bist jetzt ein Monster!<br><small>R = ${waffeText()}</small>`, '#ff7a3d', 2); SFX.lava(); statistik(s => s.erwischt++); }
     else if (ev.von === ichId) { meldung(`Erwischt: ${name(ev.wer)}! 👹`, '#ffb070', 1.4); SFX.gefangen(); statistik(s => s.gefangen++); bananenDazu(5, 'Gefangen!'); }
     else SFX.gefangen();
+  }
+  else if (ev.k === 'knast') {
+    erwischtBild(ev);
+    const o = affen.get(ev.wer); if (o) knastSetzen(o, true);
+    if (ev.wer === ichId) { meldung('🔒 ERWISCHT – ab ins Gefängnis!<br><small>Warte, bis ein Räuber den Käfig berührt</small>', '#ffd166', 3); SFX.gefangen(); statistik(s => s.erwischt++); }
+    else if (ev.von === ichId) { meldung(`👮 ${name(ev.wer)} eingesperrt!`, '#ffd166', 1.5); SFX.gefangen(); statistik(s => s.gefangen++); bananenDazu(5, 'Eingesperrt!'); }
+    else SFX.gefangen();
+  }
+  else if (ev.k === 'ausbruch' && Array.isArray(ev.wer)) {
+    for (const id of ev.wer) {
+      const o = affen.get(id); if (!o) continue;
+      knastSetzen(o, false);
+      if (o.fehlt.size || o.loecher.length) { o.fehlt.clear(); o.loecher = []; if (o.modell) kosmetikSetzen(o, o.ko); }   // wieder ganz!
+      for (let k = 0; k < 5; k++) flocke(o.pos, true);
+    }
+    if (ev.wer.includes(ichId)) meldung(`🔓 AUSBRUCH! ${name(ev.von)} hat dich befreit – LAUF!`, '#b7f5c5', 2.2);
+    else if (ev.von === ichId) { meldung(`🦸 Ausbruch! Du hast ${ev.wer.length === 1 ? name(ev.wer[0]) : ev.wer.length + ' Räuber'} befreit!`, '#b7f5c5', 2.2); bananenDazu(5 * ev.wer.length, 'Befreit!'); statistik(s => { s.befreit = (s.befreit || 0) + ev.wer.length; }); }
+    else meldung(ich && ich.lava ? '🚨 AUSBRUCH! Die Räuber sind wieder frei!' : `🔓 ${name(ev.von)} hat das Gefängnis geöffnet!`, '#ffd166', 2);
+    SFX.befreit();
   }
   else if (ev.k === 'schleim') {
     erwischtBild(ev);
@@ -2989,7 +3111,12 @@ function ereignisZeigen(ev) {
   else if (ev.k === 'ende') {
     packAllesWeg();
     meldung(escapen(ev.text) + '<br><small>🏠 Gleich geht\'s zurück in die Lobby …</small>', '#ffd166', 5); SFX.sieg();
-    if ((spiel.modus === 'lava' || spiel.modus === 'parasit') && ich && !ich.lava && !ich.schleim) { statistik(s => s.ueberlebt++); bananenDazu(20, 'Überlebt!'); }
+    if (spiel.modus === 'raeuber' && ich) {
+      const frei = [...affen.values()].some(e => !e.lava && !e.knast);
+      if (ich.lava ? !frei : frei) { bananenDazu(20, ich.lava ? 'Alle eingesperrt!' : 'Räuber gewinnen!'); if (!ich.lava && !ich.knast) statistik(s => s.ueberlebt++); }
+      else bananenDazu(5, 'Runde geschafft');
+    }
+    else if ((spiel.modus === 'lava' || spiel.modus === 'parasit') && ich && !ich.lava && !ich.schleim) { statistik(s => s.ueberlebt++); bananenDazu(20, 'Überlebt!'); }
     else if (ich) bananenDazu(5, 'Runde geschafft');
   }
 }
@@ -3025,6 +3152,15 @@ function hudUpdate(dt) {
   let info = '';
   if (spiel.modus === 'lava') info = `🐒 ${liste.filter(e => !e.lava).length} frei · 👹 ${liste.filter(e => e.lava).length} Monster`;
   if (spiel.modus === 'parasit') info = `🐒 ${liste.filter(e => !e.lava && !e.schleim).length} frei · 🟢 ${liste.filter(e => e.schleim).length} eingeschleimt` + (spiel.phase === 'laeuft' ? ` · 📡 Sonar in ${Math.max(0, Math.ceil(spiel.sonarT))} s` : '');
+  if (spiel.modus === 'raeuber') {
+    info = `🦹 ${liste.filter(e => !e.lava && !e.knast).length} frei · 🔒 ${liste.filter(e => e.knast).length} im Gefängnis · 👮 ${liste.filter(e => e.lava).length}`;
+    const kp = spiel.knastPos;
+    if (kp && ich && !ich.knast) {   // Pfeil zum Gefängnis
+      kamera.getWorldDirection(tmpB);
+      const tx = kp.x - ich.pos.x, tz = kp.z - ich.pos.z, w = Math.atan2(tx * -tmpB.z + tz * tmpB.x, tx * tmpB.x + tz * tmpB.z);
+      info += ` · 🔒 ${['⬆️', '↗️', '➡️', '↘️', '⬇️', '↙️', '⬅️', '↖️'][((Math.round(w / (Math.PI / 4)) % 8) + 8) % 8]} ${Math.round(Math.hypot(tx, tz))} m`;
+    }
+  }
   if (spiel.modus === 'fangen' && ich) info = `Du warst ${Math.round(ich.dranZeit)} s dran`;
   if (ich && spiel.modus === 'parasit' && !ich.lava) info += ` · 👂 ${'▮'.repeat(Math.round(ich.laerm * 5)) || 'leise'}`;
   else if (ich) info += `${info ? ' · ' : ''}💨 ${Math.round(Math.hypot(ich.vel.x, ich.vel.z) * 3.6)} km/h`;
@@ -3034,7 +3170,7 @@ function hudUpdate(dt) {
   else if (binMonster && istBohrer(ich)) info += ` · Q = packen, E = bohren · R = durch die Wand ${ich.waffeT > 0 ? Math.ceil(ich.waffeT) + ' s' : '✅'}`;
   else if (binMonster) info += ` · R = ${WAFFEN[waffeOk(ich.waffe)].name.split(' ')[0]} ${WAFFEN[waffeOk(ich.waffe)].kraft} ${ich.waffeT > 0 ? Math.ceil(ich.waffeT) + ' s' : '✅'}`;
   $('hudInfo').textContent = info;
-  $('liste').innerHTML = liste.map(e => `${e.lava && spiel.modus !== 'frei' ? monsterEmoji(e.monsterTyp) : e.schleim ? '🟢' : e.netzT > 0 ? '🕸️' : '🐒'} <span style="color:${e.farbe}">●</span> ${escapen(e.name)}${e === ich ? ' (du)' : ''}`).join('<br>');
+  $('liste').innerHTML = liste.map(e => `${e.lava && spiel.modus !== 'frei' ? (spiel.modus === 'raeuber' ? '👮' : '') + monsterEmoji(e.monsterTyp) : e.knast ? '🔒' : e.schleim ? '🟢' : e.netzT > 0 ? '🕸️' : '🐒'} <span style="color:${e.farbe}">●</span> ${escapen(e.name)}${e === ich ? ' (du)' : ''}`).join('<br>');
 }
 function escapen(t) { return String(t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
 
@@ -3449,8 +3585,9 @@ function spielAnzeigeOnline() {
 function zustandPaket() {
   const a = [];
   for (const e of affen.values()) a.push([e.id, r2(e.pos.x), r2(e.pos.y), r2(e.pos.z), r2(e.ry),
-    r2(e.haende[0].x), r2(e.haende[0].y), r2(e.haende[0].z), r2(e.haende[1].x), r2(e.haende[1].y), r2(e.haende[1].z), e.lava ? 1 : 0, Math.round(e.dranZeit), e.schleim ? 1 : 0, r2(e.laerm), e.netzT > 0 ? 1 : 0, e.langsamT > 0 ? 1 : 0]);
-  return { t: 'z', a, m: spiel.modus, ph: spiel.phase, z: r2(spiel.zeit), s: r2(spiel.sonarT) };
+    r2(e.haende[0].x), r2(e.haende[0].y), r2(e.haende[0].z), r2(e.haende[1].x), r2(e.haende[1].y), r2(e.haende[1].z), e.lava ? 1 : 0, Math.round(e.dranZeit), e.schleim ? 1 : 0, r2(e.laerm), e.netzT > 0 ? 1 : 0, e.langsamT > 0 ? 1 : 0, e.knast ? 1 : 0]);
+  const kp = spiel.knastPos;
+  return { t: 'z', a, m: spiel.modus, ph: spiel.phase, z: r2(spiel.zeit), s: r2(spiel.sonarT), kp: kp ? [r2(kp.x), r2(kp.y), r2(kp.z)] : null };
 }
 
 // ---------- Gast ----------
@@ -3497,10 +3634,12 @@ function gastEmpfangen(d) {
   if (d.t === 'ev' && d.ev) { ereignisZeigen(d.ev); return; }
   if (d.t === 'z' && Array.isArray(d.a)) {
     spiel.modus = MODUS_NAME[d.m] ? d.m : spiel.modus; spiel.phase = String(d.ph); spiel.zeit = zahl(d.z); spiel.sonarT = zahl(d.s);
+    if (!Array.isArray(d.kp)) spiel.knastPos = null;
+    else if (!spiel.knastPos || Math.abs(spiel.knastPos.x - zahl(d.kp[0])) + Math.abs(spiel.knastPos.z - zahl(d.kp[2])) > 0.05) spiel.knastPos = new THREE.Vector3(zahl(d.kp[0]), zahl(d.kp[1]), zahl(d.kp[2]));
     for (const a of d.a) {
       const e = affen.get(a[0]); if (!e) continue;
       lavaSetzen(e, !!a[11]); e.dranZeit = zahl(a[12]); schleimSetzen(e, !!a[13]); e.laerm = zahl(a[14], 0, 1);
-      e.netzT = a[15] ? 0.3 : 0; e.langsamT = a[16] ? 0.3 : 0;
+      e.netzT = a[15] ? 0.3 : 0; e.langsamT = a[16] ? 0.3 : 0; knastSetzen(e, !!a[17]);
       if (e === ich) continue;
       e.netzPos = new THREE.Vector3(zahl(a[1]), zahl(a[2]), zahl(a[3]));
       e.netzRy = zahl(a[4]);
@@ -3722,9 +3861,10 @@ function schleife(jetzt) {
     ichWaffeUpdate();
     bilderUpdate(dt);
     if (spiel.modus !== 'frei') gruselUpdate(dt);
-    const randZustand = `${ich.lava}${ich.schleim}${ich.netzT > 0}${ich.langsamT > 0}`;
+    const randZustand = `${ich.lava}${ich.knast}${ich.schleim}${ich.netzT > 0}${ich.langsamT > 0}`;
     if (randZustand !== letzterRand) { letzterRand = randZustand; lavaRand(); }
     zerrupfUpdate(dt);
+    knastUpdate();
     loseTeileUpdate(dt);
     for (const e of affen.values()) modellUpdate(e, dt);
     // Online senden (15× pro Sekunde)
