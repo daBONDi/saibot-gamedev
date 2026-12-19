@@ -59,6 +59,7 @@
       <div class="zeile"><b>Name:</b><input id="name" maxlength="12" placeholder="Dein Affenname"></div>
       <div class="zeile"><b>Fellfarbe:</b><div class="farben" id="farben"></div></div>
       <div class="zeile"><b>Dein Monster:</b><select id="monster"></select></div>
+      <div id="monsterInfo" style="font-size:.85rem;opacity:.85;margin:-.2rem 0 .5rem;text-align:right"></div>
       <div class="zeile" style="display:none"><b>Deine Waffe:</b><select id="waffe"></select></div>
       <div class="zeile"><b>Spiel:</b>
         <select id="modus">
@@ -112,6 +113,8 @@
         <b>👹 Monster:</b> Wer fängt, ist ein Monster! Such dir oben dein Monster aus. <b>Gefangen ist nur, wem der KOPF abgeht</b> (oder wer zersägt wird)! 🦠 Parasit ⛏️ Spitzhacke (<b>R</b>): jeder Treffer schlägt das Teil ab, auf das du zielst. 🦾 Cyborg: halb Affe, halb Roboter – mit seiner Robo-Faust (<b>R</b>) haut er ab, worauf du zielst: Kopf, Arme, Beine, Schwanz. 🤍 Verschollener: ein alter, weißer Kuschelaffe ohne Mund – in seiner Hand steckt ein 🗡️ Dolch (<b>R</b>). Er sticht ganz schnell zu und sticht ab, worauf du zielst. 🤖 Schrotti 🌀 Bohrer: mit <b>links (Q)</b> packen, mit <b>rechts (E)</b> in ein Teil reinbohren und halten – <b>überall, wo du hinzielst, entsteht ein Loch – 3 Löcher = gefangen</b>! Der Bohrer sitzt direkt auf seinem rechten Arm; <b>R</b> = durch Wände bohren. 🍄 Moderbart 🪚 Motorsäge (<b>R</b> = lauter Turbo, sägt alles). 🦍 Hunter: keine Waffe, packt und reißt.<br>
         <b>🏃 Wall-Run:</b> Schwing dich schnell und schräg an eine Wand – dann läufst du an ihr entlang! <b>W</b> = schneller, <b>Leertaste</b> = Wandsprung (zur nächsten Wand!).<br>
         <b>🔨 Hammertimer:</b> Der Hammer steckt in der rechten Hand. <b>E / rechte Maustaste halten</b> = Arm mit Hammer ausstrecken – jeder Affe, der reinrennt, kriegt eins drauf! <b>Viel Schwung</b> (schnell schwingen oder schnell drehen) = sofort PLATT. Sonst kommt es auf die Stelle an: Kopf = platt, Arm/Schwanz = fliegt ab, Bauch = fliegt weg und ist 💫 benommen (dann reicht der nächste feste Treffer). <b>R</b> = Druckwelle, macht alle in der Nähe benommen.<br>
+        <b>🔓 Monster freispielen:</b> Am Anfang hast du nur den Parasit. Jedes Mal, wenn du als Monster jemanden fängst, zählt das als Fang: 3 = Schrotti, 6 = Moderbart, 10 = Cyborg, 15 = Verschollener, 20 = Hammertimer, 30 = Hunter. (Sandbox zählt nicht.)<br>
+        <b>🔨 Hammertimer</b> kann mit der rechten Hand nicht klettern – da steckt der Hammer drin.<br>
         <b>🧪 Sandbox:</b> Kein Gewinnen, kein Verlieren. <b>B</b> = Sandbox-Menü (Monster werden, Bots holen, einfrieren, bauen, fliegen). <b>F</b> = das ausgesuchte Ding dort bauen, wo du hinschaust. Erwischte Affen sind nach ein paar Sekunden wieder ganz.<br>
         <b>📡 Aufdeckung:</b> Alle 30 Sekunden sieht jeder jeden 5 Sekunden lang als Drahtgitter – auch durch Wände! 🔴 Rot = Jäger, 🔵 Blau = Läufer.<br>
         <b>🎵 M</b> = Musik an/aus. <b>🎙️ V</b> halten = sprechen (nur online mit Raum-Code, Mikro ist sonst aus), <b>N</b> = Sprachchat ganz aus.<br>
@@ -161,7 +164,7 @@
   <script type="importmap">
   { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js" } }
   </script>
-  <script type="module" src="spiel.js?v=64"></script>
+  <script type="module" src="spiel.js?v=65"></script>
   <script src="../../handy.js?v=2"></script>
   <script>
     Handy.start({

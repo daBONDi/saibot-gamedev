@@ -37,15 +37,19 @@ const SONAR_ZEIT = 45;
 const AUFDECK_ZEIT = 30, AUFDECK_DAUER = 5;   // 📡 alle 30 s sieht jeder jeden für 5 s als Drahtgitter
 // 👹 Die Monster – jedes hat seine eigene, feste Waffe (Taste R), keine Spezialkräfte
 const MONSTER = {
-  parasit: { name: '🦠 Parasit', waffe: 'hacke', kraft: '🦘 Riesensprung', abk: 7, arm: 0x7f9a86, reich: 2.4 },
-  robo: { name: '🤖 Schrotti', waffe: 'bohrer', kraft: '📡 Radar', abk: 18, arm: 0x8a8f96, reich: 2.0 },
-  moder: { name: '🍄 Moderbart', waffe: 'saege', kraft: '💨 Stinkwolke', abk: 12, arm: 0x5d6b3a, reich: 2.0 },
-  cyborg: { name: '🦾 Cyborg', waffe: 'robohand', kraft: '🦾 Robo-Faust', abk: 1, arm: 0x8a8a8e, reich: 2.2 },   // halb Affe, halb Roboter
-  verschollen: { name: '🤍 Verschollener', waffe: 'dolch', kraft: '🗡️ Dolch in der Hand', abk: 1, arm: 0xe8e4dc, reich: 2.0 },   // weißer Kuschelaffe, Mund weggerissen
-  hammertimer: { name: '🔨 Hammertimer', waffe: 'hammer', kraft: '🔨 Druckwelle + Platthauen', abk: 1, arm: 0xc81e1e, reich: 2.0 },   // knallroter Affe, hohle Augenhöhlen
-  hunter: { name: '🦍 Hunter', waffe: 'keine', kraft: '✊ Packen & Reißen', abk: 1, arm: 0x3a3a40, reich: 2.6 },   // keine Waffe: kann nur packen und reißen
+  parasit: { ab: 0, name: '🦠 Parasit', waffe: 'hacke', kraft: '🦘 Riesensprung', abk: 7, arm: 0x7f9a86, reich: 2.4 },
+  robo: { ab: 3, name: '🤖 Schrotti', waffe: 'bohrer', kraft: '📡 Radar', abk: 18, arm: 0x8a8f96, reich: 2.0 },
+  moder: { ab: 6, name: '🍄 Moderbart', waffe: 'saege', kraft: '💨 Stinkwolke', abk: 12, arm: 0x5d6b3a, reich: 2.0 },
+  cyborg: { ab: 10, name: '🦾 Cyborg', waffe: 'robohand', kraft: '🦾 Robo-Faust', abk: 1, arm: 0x8a8a8e, reich: 2.2 },   // halb Affe, halb Roboter
+  verschollen: { ab: 15, name: '🤍 Verschollener', waffe: 'dolch', kraft: '🗡️ Dolch in der Hand', abk: 1, arm: 0xe8e4dc, reich: 2.0 },   // weißer Kuschelaffe, Mund weggerissen
+  hammertimer: { ab: 20, name: '🔨 Hammertimer', waffe: 'hammer', kraft: '🔨 Druckwelle + Platthauen', abk: 1, arm: 0xc81e1e, reich: 2.0 },   // knallroter Affe, hohle Augenhöhlen
+  hunter: { ab: 30, name: '🦍 Hunter', waffe: 'keine', kraft: '✊ Packen & Reißen', abk: 1, arm: 0x3a3a40, reich: 2.6 },   // keine Waffe: kann nur packen und reißen
 };
 const MONSTER_TYPEN = Object.keys(MONSTER);
+// 🔓 Monster freispielen: `ab` = so viele Fänge (als Monster jemanden erwischt) brauchst du insgesamt
+function faenge() { try { return Math.max(0, Math.floor((JSON.parse(localStorage.getItem('affenfangen-stat')) || {}).gefangen || 0)); } catch (e) { return 0; } }
+const monsterFrei = t => faenge() >= (MONSTER[monsterOk(t)].ab || 0);
+const monsterFehlt = t => Math.max(0, (MONSTER[monsterOk(t)].ab || 0) - faenge());
 // 🪓 Waffen der Monster (Taste R) – wer getroffen wird, ist gefangen
 const WAFFEN = {
   hacke: { name: '⛏️ Spitzhacke', kraft: 'Schlägt Teile ab', abk: 0.9 },
@@ -331,7 +335,7 @@ function bauUrwald() {
 // ---------------------------------------------------------------------
 const WK = weitereKarten({ THREE, kiste, saeule, deko, boden, malTextur, flecken, zufall, gruppe: kartenGruppe, koll: KOLL, fassbar: FASSBAR,
   ich: () => ich, klang: () => (ac ? { ton, rauschen } : null), probe: (n, l) => probe(n, l, 0.5), meldung: (h, f, d) => meldung(h, f, d),
-  monsterListe: () => MONSTER_TYPEN.map(t => [t, MONSTER[t].name, WAFFEN[MONSTER[t].waffe].name]), monsterBauen: t => lobbyMonster(t) });
+  monsterListe: () => MONSTER_TYPEN.map(t => [t, MONSTER[t].name, monsterFrei(t) ? WAFFEN[MONSTER[t].waffe].name : `🔒 noch ${monsterFehlt(t)} Fänge`]), monsterBauen: t => lobbyMonster(t) });
 // 👹 Monster für die Lobby-Galerie: mit Waffe und Armen in Pose
 function lobbyMonster(typ) {
   const m = baueMonster(typ), u = m.userData;
@@ -1978,6 +1982,7 @@ function ichBewegen(dt) {
     if (ichZupf && hi === ichZupf.h) { if (!h.gedrueckt) { packWunsch('zupf', { teil: null }); ichZupf = null; } h.fest = false; continue; }
     if (h.packVersuch) { if (!h.gedrueckt) h.packVersuch = false; else { h.fest = false; continue; } }
     if (!h.gedrueckt || festgehalten(e)) { h.fest = false; continue; }
+    if (monster && hi === 1 && waffeOk(e.waffe) === 'hammer') { h.fest = false; continue; }   // 🔨 in der rechten Hand steckt der Hammer → damit kann man nicht klettern (nur ausstrecken)
     const dir = handRichtung(h.seite, tmpA);
     if (monster && kannPacken(e) && !h.fest && spiel.phase === 'laeuft') {
       if (!ichPack && (!armWaffe(e) || hi === 0)) {   // Schrotti + Cyborg packen nur mit LINKS
@@ -3551,7 +3556,13 @@ function escapen(t) { return String(t).replace(/[&<>"']/g, c => ({ '&': '&amp;',
 function statistik(f) {
   let s; try { s = JSON.parse(localStorage.getItem('affenfangen-stat')) || {}; } catch (e) { s = {}; }
   s = { runden: 0, ueberlebt: 0, gefangen: 0, erwischt: 0, ...s };
+  const vorher = s.gefangen;
   f(s); try { localStorage.setItem('affenfangen-stat', JSON.stringify(s)); } catch (e) { /* egal */ }
+  if (s.gefangen !== vorher) {   // 🔓 neues Monster freigespielt?
+    const neu = MONSTER_TYPEN.filter(t => MONSTER[t].ab > vorher && MONSTER[t].ab <= s.gefangen);
+    monsterAuswahlNeu();
+    if (neu.length) setTimeout(() => { meldung(`🔓 NEU FREIGESPIELT!<br>${neu.map(t => escapen(MONSTER[t].name)).join(' + ')}<br><small>Such es dir im Menü oder in der Lobby aus</small>`, '#ffd23f', 4); SFX.sieg(); bananenDazu(10, 'Monster freigespielt!'); }, 2200);
+  }
 }
 
 // ---------------------------------------------------------------------
@@ -3615,8 +3626,18 @@ for (const f of FARBEN) {
 }
 let meinMonster = 'parasit';
 try { meinMonster = monsterOk(localStorage.getItem('affenfangen-monster')); } catch (e) { /* egal */ }
-for (const t of MONSTER_TYPEN) { const o = document.createElement('option'); o.value = t; o.textContent = `${MONSTER[t].name} – ${WAFFEN[MONSTER[t].waffe].name}`; $('monster').appendChild(o); }
-$('monster').value = meinMonster;
+if (!monsterFrei(meinMonster)) meinMonster = 'parasit';
+function monsterAuswahlNeu() {   // 🔒 gesperrte Monster zeigen, wie viele Fänge noch fehlen
+  const sel = $('monster'); sel.innerHTML = '';
+  for (const t of MONSTER_TYPEN) {
+    const o = document.createElement('option'), frei = monsterFrei(t); o.value = t; o.disabled = !frei;
+    o.textContent = frei ? `${MONSTER[t].name} – ${WAFFEN[MONSTER[t].waffe].name}` : `🔒 ${MONSTER[t].name} – noch ${monsterFehlt(t)} ${monsterFehlt(t) === 1 ? 'Fang' : 'Fänge'}`;
+    sel.appendChild(o);
+  }
+  sel.value = meinMonster;
+  const info = $('monsterInfo'); if (info) { const n = MONSTER_TYPEN.filter(monsterFrei).length; info.textContent = n < MONSTER_TYPEN.length ? `🔓 ${n} von ${MONSTER_TYPEN.length} Monstern freigespielt · deine Fänge: ${faenge()}` : `🏆 Alle ${n} Monster freigespielt! (${faenge()} Fänge)`; }
+}
+monsterAuswahlNeu();
 let vorschau = null;
 // Die Vorschau im Menü bekommt eine eigene kleine Bühne (damit keine Wand davor steht)
 const vorschauSzene = new THREE.Scene();
@@ -3646,7 +3667,7 @@ function vorschauZeigen() {
   vorschau.position.set(innerWidth > 900 ? 4.6 : 0, -1.3, -5);
   vorschauSzene.add(vorschau);
 }
-$('monster').onchange = () => { meinMonster = monsterOk($('monster').value); try { localStorage.setItem('affenfangen-monster', meinMonster); } catch (e) { /* egal */ } vorschauZeigen(); };
+$('monster').onchange = () => { if (!monsterFrei($('monster').value)) { $('monster').value = meinMonster; return; } meinMonster = monsterOk($('monster').value); try { localStorage.setItem('affenfangen-monster', meinMonster); } catch (e) { /* egal */ } vorschauZeigen(); };
 let meineWaffe = 'hacke';
 try { meineWaffe = waffeOk(localStorage.getItem('affenfangen-waffe')); } catch (e) { /* egal */ }
 for (const t of WAFFEN_TYPEN) { const o = document.createElement('option'); o.value = t; o.textContent = `${WAFFEN[t].name} – ${WAFFEN[t].kraft}`; $('waffe').appendChild(o); }
@@ -3735,6 +3756,7 @@ function selectWeiter(id, schritt, rundum) {
   el.selectedIndex = i;
 }
 function monsterWaehlen(typ) {
+  if (!monsterFrei(typ)) { SFX.knopf(); meldung(`🔒 ${escapen(MONSTER[monsterOk(typ)].name)}<br><small>Noch nicht freigespielt – dir fehlen noch ${monsterFehlt(typ)} Fänge als Monster!</small>`, '#ffd166', 2.5); return; }
   meinMonster = monsterOk(typ);
   $('monster').value = meinMonster;
   try { localStorage.setItem('affenfangen-monster', meinMonster); } catch (e) { /* egal */ }
@@ -4309,6 +4331,7 @@ function sbBauen() {
 function sbListeSenden() { if (netz.aktiv && netz.host) senden_alle({ t: 'liste', liste: spielerListe() }); }
 function sbRolle(typ) {   // null = Affe, sonst Monster-Typ
   if (!sbChef() || !ich) return;
+  if (typ && !monsterFrei(typ)) { meldung(`🔒 ${escapen(MONSTER[monsterOk(typ)].name)} ist noch nicht freigespielt<br><small>Dir fehlen noch ${monsterFehlt(typ)} Fänge (in einem richtigen Spiel)</small>`, '#ffd166', 2.5); return; }
   packAllesWeg();
   lavaSetzen(ich, false);
   if (typ && MONSTER[typ]) { ich.monsterTyp = typ; ich.waffe = MONSTER[typ].waffe; ich.waffeT = 0; lavaSetzen(ich, true); }
@@ -4342,7 +4365,7 @@ function sbZeichnen() {
   const kn = (d, text, an) => `<button class="${an ? '' : 'grau'}" ${d}>${text}</button>`;
   const binTyp = ich && istMonster(ich) ? monsterOk(ich.monsterTyp) : null;
   el.innerHTML =
-    `<b>🎭 Ich bin:</b><div class="sbReihe">${kn('data-rolle=""', '🐒 Affe', !binTyp)}${MONSTER_TYPEN.map(t => kn(`data-rolle="${t}"`, escapen(MONSTER[t].name), binTyp === t)).join('')}</div>` +
+    `<b>🎭 Ich bin:</b><div class="sbReihe">${kn('data-rolle=""', '🐒 Affe', !binTyp)}${MONSTER_TYPEN.map(t => kn(`data-rolle="${t}"`, (monsterFrei(t) ? '' : '🔒 ') + escapen(MONSTER[t].name), binTyp === t)).join('')}</div>` +
     `<b>🤖 Bots holen:</b><div class="sbReihe">${kn('data-bot=""', '➕ 🐒 Affe')}${MONSTER_TYPEN.map(t => kn(`data-bot="${t}"`, '➕ ' + escapen(MONSTER[t].name))).join('')}</div>` +
     `<div class="sbReihe">${kn('data-tun="frost"', spiel.sbFrost ? '❄️ Bots sind eingefroren' : '❄️ Bots einfrieren', spiel.sbFrost)}${kn('data-tun="botsweg"', '🗑️ Alle Bots weg')}</div>` +
     `<b>🧱 Bauen</b> <small>(aussuchen, dann im Spiel mit <b>F</b> dort hinbauen, wo du hinschaust)</small><div class="sbReihe">${Object.entries(SB_BAU).map(([a, n]) => kn(`data-bau="${a}"`, n, sb.bau === a)).join('')}${kn('data-tun="bauweg"', `🗑️ Gebautes weg (${sb.objekte.length})`)}</div>` +
@@ -4465,4 +4488,4 @@ anzeigenImSpiel(false);
 requestAnimationFrame(schleife);
 
 // Für Tests von außen
-window.AFFEN = { sb, sbRolle, sbBot, sbBauen, sbAuf, sbZu, KOLL_N: () => KOLL.length, hammerKopfOrt, baueMuetze, MUETZE_ORT, MONSTER_TYPEN, lochMesh, bauchLoch, WR, tasten, MUSIK, spiel, affen, hand, lavaSetzen, get ich() { return ich; }, offlineStarten, KOLL, setzeBlick(g, n) { gier = g; nick = n; }, THREE, baueMonster, baueAffe, zerrupfen, szene, kamera, get ichZupf() { return ichZupf; }, get ichPack() { return ichPack; }, teilImGriff, lochZiel, kosmetikSetzen, baueWaffe, armSetzen, waffeAnimieren };
+window.AFFEN = { monsterFrei, faenge, monsterWaehlen, sb, sbRolle, sbBot, sbBauen, sbAuf, sbZu, KOLL_N: () => KOLL.length, hammerKopfOrt, baueMuetze, MUETZE_ORT, MONSTER_TYPEN, lochMesh, bauchLoch, WR, tasten, MUSIK, spiel, affen, hand, lavaSetzen, get ich() { return ich; }, offlineStarten, KOLL, setzeBlick(g, n) { gier = g; nick = n; }, THREE, baueMonster, baueAffe, zerrupfen, szene, kamera, get ichZupf() { return ichZupf; }, get ichPack() { return ichPack; }, teilImGriff, lochZiel, kosmetikSetzen, baueWaffe, armSetzen, waffeAnimieren };
