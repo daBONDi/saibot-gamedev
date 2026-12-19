@@ -1575,7 +1575,8 @@ function knastSetzen(e, an) {
   e.knast = an;
   if (e === ich) { lavaRand(); if (an) for (const h of hand) h.fest = false; }
 }
-const MUETZE_ORT = {};   // falls eine Mütze bei einem Monster schief sitzt: [x, y, z] verschieben
+// Wo sitzt die Mütze bei welchem Monster? [x, y, z] vom Körper-Mittelpunkt aus
+const MUETZE_ORT = { parasit: [0, 0.98, 0.2], robo: [0, 0.69, 0.04], moder: [0, 0.6, 0.18], cyborg: [0, 0.88, 0], verschollen: [0, 0.84, 0], hunter: [0, 0.81, 0.24] };
 function baueMuetze() {
   const g = new THREE.Group();
   const blau = new THREE.MeshStandardMaterial({ color: 0x1d3a8a, roughness: 0.6 }), schwarz = new THREE.MeshStandardMaterial({ color: 0x111418, roughness: 0.35 });
@@ -1586,7 +1587,6 @@ function baueMuetze() {
   const schirm = new THREE.Mesh(new THREE.CylinderGeometry(0.21, 0.21, 0.02, 14, 1, false, -Math.PI / 2.6, Math.PI / 1.3), schwarz); schirm.position.set(0, 0.02, 0.1); g.add(schirm);
   const stern = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.02, 5), gold); stern.rotation.x = Math.PI / 2; stern.position.set(0, 0.13, 0.235); g.add(stern);
   const licht = new THREE.Mesh(new THREE.SphereGeometry(0.06, 10, 8, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x3a8aff, emissive: 0x2a6aff, emissiveIntensity: 1.6 })); licht.position.y = 0.215; g.add(licht);
-  g.scale.setScalar(1.25);
   return g;
 }
 function brettTextur(b, h, malen) {
@@ -1730,10 +1730,7 @@ function modellUpdate(e, dt) {
     e.monster.visible = monster && !e.zerrupft;
     const mu = spiel.modus === 'raeuber', u = e.monster.userData;
     if (mu && !u.muetze) {   // 👮 Gendarmen-Mütze oben auf den Kopf
-      const p0 = e.monster.position.clone(), r0 = e.monster.rotation.y; e.monster.position.set(0, 0, 0); e.monster.rotation.y = 0;
-      const box = new THREE.Box3().setFromObject(e.monster);
-      e.monster.position.copy(p0); e.monster.rotation.y = r0;
-      u.muetze = baueMuetze(); const mo = MUETZE_ORT[u.typ] || [0, 0, 0]; u.muetze.position.set(mo[0], box.max.y - 0.04 + mo[1], mo[2]); e.monster.add(u.muetze);
+      u.muetze = baueMuetze(); u.muetze.position.set(...(MUETZE_ORT[u.typ] || [0, 1.0, 0])); e.monster.add(u.muetze);
     }
     if (u.muetze) u.muetze.visible = mu;
   }
@@ -4037,4 +4034,4 @@ anzeigenImSpiel(false);
 requestAnimationFrame(schleife);
 
 // Für Tests von außen
-window.AFFEN = { baueMuetze, MONSTER_TYPEN, lochMesh, bauchLoch, WR, tasten, MUSIK, spiel, affen, hand, lavaSetzen, get ich() { return ich; }, offlineStarten, KOLL, setzeBlick(g, n) { gier = g; nick = n; }, THREE, baueMonster, baueAffe, zerrupfen, szene, kamera, get ichZupf() { return ichZupf; }, get ichPack() { return ichPack; }, teilImGriff, lochZiel, kosmetikSetzen, baueWaffe, armSetzen, waffeAnimieren };
+window.AFFEN = { baueMuetze, MUETZE_ORT, MONSTER_TYPEN, lochMesh, bauchLoch, WR, tasten, MUSIK, spiel, affen, hand, lavaSetzen, get ich() { return ich; }, offlineStarten, KOLL, setzeBlick(g, n) { gier = g; nick = n; }, THREE, baueMonster, baueAffe, zerrupfen, szene, kamera, get ichZupf() { return ichZupf; }, get ichPack() { return ichPack; }, teilImGriff, lochZiel, kosmetikSetzen, baueWaffe, armSetzen, waffeAnimieren };
