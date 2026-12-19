@@ -54,7 +54,7 @@ const istBohrer = e => monsterOk(e.monsterTyp) === 'robo';
 const istCyborg = e => monsterOk(e.monsterTyp) === 'cyborg';
 const istSchlag = w => w === 'hacke' || w === 'robohand';   // ⛏️ Spitzhacke + 🦾 Robo-Faust: schlagen Teile ab
 const armWaffe = e => istBohrer(e) || istCyborg(e);           // Waffe sitzt direkt am rechten Arm (keine Hand)
-const kannPacken = e => istHunter(e) || istBohrer(e);   // 🦍 Hunter reißt, 🤖 Schrotti packt links und bohrt rechts
+const kannPacken = e => istHunter(e) || istBohrer(e) || istCyborg(e);   // 🦍 Hunter reißt, 🤖 Schrotti packt links und bohrt rechts
 const waffeOk = t => WAFFEN[t] ? t : 'hacke';
 const monsterOk = t => MONSTER[t] ? t : 'parasit';
 const monsterEmoji = t => MONSTER[monsterOk(t)].name.split(' ')[0];
@@ -1602,9 +1602,11 @@ function ichBewegen(dt) {
     if (!h.gedrueckt || festgehalten(e)) { h.fest = false; continue; }
     const dir = handRichtung(h.seite, tmpA);
     if (monster && kannPacken(e) && !h.fest && spiel.phase === 'laeuft') {
-      if (!ichPack && (!istBohrer(e) || hi === 0)) {   // Schrotti packt nur mit LINKS
+      if (!ichPack && (!armWaffe(e) || hi === 0)) {   // Schrotti + Cyborg packen nur mit LINKS
         const opfer = affeImGriff(dir, reich);
         if (opfer) { h.packVersuch = true; packWunsch('packen', { wer: opfer.id, h: hi }); continue; }
+      } else if (ichPack && !ichZupf && istCyborg(e)) {   // 🦾 Cyborg: mit der Robo-Faust auf den gehaltenen Affen hauen
+        h.packVersuch = true; cyborgSchlag(); continue;
       } else if (ichPack && !ichZupf && istBohrer(e)) {   // 🌀 Schrotti: genau da bohren, wo das Fadenkreuz ist
         const ziel = lochZiel();
         if (ziel) { ichZupf = { h: hi, teil: ziel.teil, loch: ziel, zug: new THREE.Vector2(), gesendet: false, bohr: 0 }; SFX.tap('holz', 1); continue; }
@@ -2103,7 +2105,18 @@ function abstandStrecke(p, a, b) {
   return p.distanceTo(hilfP.copy(a).addScaledVector(ab, t));
 }
 // Meine Waffe (Taste R)
+// 🦾 Cyborg hält einen Affen: Faust haut das Teil im Fadenkreuz ab (Kopf = gefangen)
+let cyborgSchlagT = 0;
+function cyborgSchlag() {
+  if (!ichPack || performance.now() < cyborgSchlagT) return;
+  cyborgSchlagT = performance.now() + 450;
+  ich.schwungT = 0.35;
+  SFX.hieb(); SFX.tap('metall', 1.2);
+  const teil = teilImGriff(kamera.getWorldDirection(new THREE.Vector3()));
+  if (teil) packWunsch('reissen', { teil });
+}
 function waffeAusloesen() {
+  if (ich && istCyborg(ich) && ichPack) { cyborgSchlag(); return; }
   if (!ich || !istMonster(ich) || spiel.phase !== 'laeuft' || ich.waffeT > 0 || festgehalten(ich) || istHunter(ich)) return;
   const wf = waffeOk(ich.waffe);
   const dir = kamera.getWorldDirection(new THREE.Vector3());
@@ -2121,7 +2134,7 @@ function beruehrt(a, b) {
     return hackenTreffer(a, b);                            // Spitzhacke: ein Teil ab – nur der Kopf fängt
   }
   if (b.gepacktVon) return false;
-  if (istMonster(a) && !kannPacken(a)) return false;       // Monster mit Waffe fangen NUR mit der Waffe
+  if (istMonster(a) && (!kannPacken(a) || istCyborg(a))) return false;   // Monster mit Waffe fangen NUR mit der Waffe
   if (a.art !== 'bot' && istMonster(a)) return false;      // Spieler-Hunter/-Schrotti müssen selbst packen (Kopf ab!)
   if (a.pos.distanceTo(b.pos) < 0.9) return true;
   for (const h of a.haende) if (h.distanceTo(b.pos) < 0.55) return true;
@@ -2703,7 +2716,7 @@ function erwischtBild(ev) {
   if (!o) return;
   o.gepacktVon = null;
   if (o.zerrupft && o.zerrupft.manuell && !o.zerrupft.gerissen) reissen(o, BOHR_TEILE.includes(ev.teil) ? ev.teil : 'kopf');
-  else zerrupfen(o, j && kannPacken(j) ? j : null);   // Waffen-Treffer: sofort auseinander, Hunter: packen + reißen
+  else zerrupfen(o, j && kannPacken(j) && !istCyborg(j) ? j : null);   // Waffen-Treffer: sofort auseinander, Hunter: packen + reißen
 }
 
 // Ereignisse: Text + Ton, und online an alle schicken
@@ -2766,7 +2779,7 @@ function ereignisZeigen(ev) {
     const o = affen.get(ev.wer), j = affen.get(ev.von); if (!o || !j) return;
     o.gepacktVon = j.id; j.packOpfer = o.id; j.packHand = ev.h ? 1 : 0; j.zupfTeil = null;
     zerrupfen(o, j, true);
-    if (j === ich) { ichPack = { opfer: o.id, h: j.packHand }; ichZupf = null; haltGier = gier; meldung(istBohrer(j) ? '✊ GEPACKT!<br><small>Ziel irgendwo auf den Affen und halte E – 3 Löcher = gefangen!</small>' : '✊ GEPACKT!<br><small>Ziel mit dem Fadenkreuz (für einen Arm zur Seite drehen), andere Hand halten – und RUCK mit der Maus!</small>', '#ffb070', 3); }
+    if (j === ich) { ichPack = { opfer: o.id, h: j.packHand }; ichZupf = null; haltGier = gier; meldung(istCyborg(j) ? '✊ GEPACKT!<br><small>Ziel mit dem Fadenkreuz und hau mit E oder R zu – KOPF AB = gefangen!</small>' : istBohrer(j) ? '✊ GEPACKT!<br><small>Ziel irgendwo auf den Affen und halte E – 3 Löcher = gefangen!</small>' : '✊ GEPACKT!<br><small>Ziel mit dem Fadenkreuz (für einen Arm zur Seite drehen), andere Hand halten – und RUCK mit der Maus!</small>', '#ffb070', 3); }
     else if (o === ich) meldung('😱 GEPACKT!<br><small>Drück ganz schnell Q und E zum Zappeln!</small>', '#ff7a3d', 3);
   }
   else if (ev.k === 'tafel' && Array.isArray(ev.z)) { if (karte.lobby) karte.tafelMalen(ev.z.slice(0, 6).map(x => String(x).slice(0, 40))); }
@@ -2942,7 +2955,7 @@ vorschauSzene.add(new THREE.HemisphereLight(0xffffff, 0x445533, 1.3));
 const vorschauSonne = new THREE.DirectionalLight(0xfff1d0, 1.8); vorschauSonne.position.set(2, 4, 3); vorschauSzene.add(vorschauSonne);
 const vorschauKamera = new THREE.PerspectiveCamera(80, innerWidth / innerHeight, 0.05, 50);
 addEventListener('resize', () => { vorschauKamera.aspect = innerWidth / innerHeight; vorschauKamera.updateProjectionMatrix(); });
-function waffeText() { if (ich && istHunter(ich)) return '✊ Packen & Reißen – nur KOPF AB fängt!'; if (ich && istCyborg(ich)) return '🦾 Robo-Faust (R): schlägt ab, worauf du zielst – Kopf ab = gefangen!'; if (ich && istBohrer(ich)) return '🌀 Links (Q) packen, rechts (E) Löcher bohren – wo du hinzielst! 3 Löcher = gefangen!'; if (ich && waffeOk(ich.waffe) === 'hacke') return '⛏️ Spitzhacke (R): schlägt Teile ab – Kopf ab = gefangen!'; const w = WAFFEN[waffeOk(ich && ich.waffe)]; return `${w.name} (${w.kraft})`; }
+function waffeText() { if (ich && istHunter(ich)) return '✊ Packen & Reißen – nur KOPF AB fängt!'; if (ich && istCyborg(ich)) return '🦾 Robo-Faust (R): schlägt ab, worauf du zielst · Q = packen, dann E/R hauen – Kopf ab = gefangen!'; if (ich && istBohrer(ich)) return '🌀 Links (Q) packen, rechts (E) Löcher bohren – wo du hinzielst! 3 Löcher = gefangen!'; if (ich && waffeOk(ich.waffe) === 'hacke') return '⛏️ Spitzhacke (R): schlägt Teile ab – Kopf ab = gefangen!'; const w = WAFFEN[waffeOk(ich && ich.waffe)]; return `${w.name} (${w.kraft})`; }
 let ladenOffen = false;
 function vorschauZeigen() {
   if (vorschau) vorschauSzene.remove(vorschau);
