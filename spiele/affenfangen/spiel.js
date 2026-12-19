@@ -1766,6 +1766,7 @@ function ichBewegen(dt) {
       wo = tmpA.set(e.pos.x - wr.nx * 0.42 + wr.tx * (0.6 - ph * 1.1), e.pos.y + AUGE - 0.35 + Math.sin(ph * Math.PI) * 0.25, e.pos.z - wr.nz * 0.42 + wr.tz * (0.6 - ph * 1.1));
     }
     else if (h.gedrueckt && !festgehalten(e)) wo = tmpA.copy(kamera.position).addScaledVector(handRichtung(h.seite, tmpB), reich * 0.85);
+    else if (i === 1 && monster && istCyborg(e) && ichPack && e.schwungT > 0) wo = tmpA.copy(kamera.position).addScaledVector(kamera.getWorldDirection(tmpB), 0.55 + Math.sin((1 - e.schwungT / 0.35) * Math.PI) * 0.45);   // 🦾 Faust schnellt zum Affen
     else if (i === 1 && monster && istCyborg(e)) wo = kamera.localToWorld(tmpA.set(0.27, -0.24 + Math.sin(jetzt * 2 + i) * 0.01, -0.42));   // 🦾 Robo-Hand gut sichtbar
     else wo = kamera.localToWorld(tmpA.set(h.seite * 0.3, -0.33 + Math.sin(jetzt * 2 + i) * 0.01, -0.45));
     e.haende[i].copy(wo);
