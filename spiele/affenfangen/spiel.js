@@ -841,10 +841,10 @@ function baueParasit() {
   }
   g.scale.setScalar(1.3);
   g.userData = { fell: haut, arme, haende, maxArm: 1.75, monster: true, schulter: SCHULTER_P,
-    wackel(t) {
+    wackel(t, rede = 0) {
       ranken.forEach((r, k) => { r.rotation.x = Math.sin(t * 3 + k) * 0.35; r.rotation.z = Math.sin(t * 2.3 + k * 2) * 0.3; });
       kopf.rotation.z = Math.sin(t * 1.7) * 0.15;
-      kiefer.rotation.x = 0.12 + Math.max(0, Math.sin(t * 2.2)) * 0.28;
+      kiefer.rotation.x = 0.12 + Math.max(0, Math.sin(t * 2.2)) * 0.28 * (1 - rede) + rede * 0.75;   // 🗣️ Kiefer klappt beim Reden
       sabber.forEach((f, k) => { f.rotation.z = Math.sin(t * 2.5 + k) * 0.3; f.scale.y = 1 + Math.sin(t * 1.3 + k * 2) * 0.3; });
       tentakel.forEach(({ tg, w }, k) => { let el = tg; for (let j = 0; el; j++) { el.rotation.x = Math.sin(t * 3 + k + j) * 0.25 * Math.sin(w); el.rotation.z = Math.cos(t * 2.6 + k * 1.7 + j) * 0.3; el = el.children.find(c => c.isGroup); } });
       beule.emissiveIntensity = 0.7 + Math.sin(t * 4) * 0.5;
@@ -937,6 +937,7 @@ function baueRobo() {
   // Affen-Schnauze aus Blech, Gitter-Mund, Stirnblech, runde Ohr-Scheiben
   kt(new THREE.SphereGeometry(0.12, 14, 10), STD(0x6d7178, { metalness: 0.7, roughness: 0.4 }), 0, -0.12, 0.17, 1.4, 0.6, 0.8);
   for (let k = 0; k < 6; k++) kt(new THREE.BoxGeometry(0.022, 0.05, 0.02), chrom, -0.1 + k * 0.04, -0.145, 0.265);
+  const sprechLicht = kt(new THREE.BoxGeometry(0.24, 0.05, 0.012), LEUCHT(0xffa030), 0, -0.145, 0.262); sprechLicht.visible = false;   // 🗣️ leuchtet beim Reden
   for (const sx of [-1, 1]) kt(new THREE.SphereGeometry(0.016, 6, 4), dunkel, sx * 0.035, -0.09, 0.265);
   kt(new THREE.BoxGeometry(0.46, 0.07, 0.08), rost, 0, 0.15, 0.17);
   for (const x of [-0.18, -0.06, 0.06, 0.18]) { const b = kt(new THREE.CylinderGeometry(0.014, 0.014, 0.02, 6), chrom, x, 0.15, 0.215); b.rotation.x = Math.PI / 2; }
@@ -971,8 +972,9 @@ function baueRobo() {
   });
   g.scale.setScalar(1.25);
   g.userData = { fell: metall, arme, haende, maxArm: 1.4, monster: true, schulter: [new THREE.Vector3(-0.42, 0.2, 0.1), new THREE.Vector3(0.42, 0.2, 0.1)],
-    wackel(t) {
+    wackel(t, rede = 0) {
       kopf.rotation.y = Math.sin(t * 0.9) * 0.4; birne.visible = Math.sin(t * 8) > 0; rad.rotation.x = t * 6;
+      sprechLicht.visible = rede > 0.05; sprechLicht.scale.y = 0.3 + rede * 1.1; sprechLicht.material.emissiveIntensity = 1 + rede * 3;
       nadel.rotation.z = -0.8 + Math.sin(t * 0.7) * 0.5 + Math.sin(t * 23) * 0.06;
       lampen.forEach((l, k) => { l.material.emissiveIntensity = Math.sin(t * 5 + k * 1.7) > 0 ? 1.6 : 0.1; });
       const lad = (t * 0.6) % 1 * 5; balken.forEach((b, k) => { b.visible = k < lad; });
@@ -1021,7 +1023,7 @@ function baueModer() {
   const gelb = kt(new THREE.SphereGeometry(0.055, 10, 8), LEUCHT(0xffd21a), 0.1, 0.06, 0.23, 1, 0.6, 1);
   kt(new THREE.SphereGeometry(0.02, 8, 6), schwarz, 0.1, 0.06, 0.28, 0.5, 1, 0.5);
   affenGesicht(kt, { r: 0.28, haut, fell, dunkel: schwarz, innen: braun, schnauze: [0, -0.09, 0.17, 0.15], nase: [0, -0.04, 0.3], braue: [0.13, 0.19], ohrX: 0.97 });
-  kt(new THREE.SphereGeometry(0.1, 10, 8), schwarz, 0, -0.13, 0.265, 1.2, 0.35, 0.5);
+  const maul = kt(new THREE.SphereGeometry(0.1, 10, 8), schwarz, 0, -0.13, 0.265, 1.2, 0.35, 0.5);
   // schiefe, gelbe Zähne
   for (const [x, l, r] of [[-0.06, 0.07, 0.15], [-0.015, 0.05, -0.1], [0.04, 0.08, 0.2], [0.075, 0.04, -0.2]]) kt(new THREE.ConeGeometry(0.018, l, 4), STD(0xd8c878), x, -0.12, 0.31).rotation.set(Math.PI, 0, r);
   // 🌿 Moos-Bart (hängende Strähnen, wackeln)
@@ -1066,8 +1068,9 @@ function baueModer() {
   });
   g.scale.setScalar(1.25);
   g.userData = { fell, arme, haende, maxArm: 1.3, monster: true, schulter: SCHULTER,
-    wackel(t) {
+    wackel(t, rede = 0) {
       fliegen.rotation.y = t * 4; fliegen.position.y = 0.6 + Math.sin(t * 5) * 0.08; kopf.rotation.z = Math.sin(t) * 0.12;
+      maul.scale.y = 0.35 + rede * 0.6; maul.position.y = -0.13 - rede * 0.035;   // 🗣️
       fluegel.forEach(([w, s]) => { w.rotation.z = s * Math.sin(t * 60) * 0.8; });
       bart.forEach((b, k) => { b.rotation.x = Math.sin(t * 1.8 + k * 0.7) * 0.2; b.rotation.z = Math.sin(t * 1.3 + k) * 0.15; });
       sporen.forEach((s, k) => { const p = (t * 0.25 + k / 10) % 1, w = k * 2.4 + t * 0.5; s.position.set(Math.cos(w) * (0.3 + p * 0.3), 0.1 + p * 1.1, Math.sin(w) * (0.3 + p * 0.3) - 0.1); s.scale.setScalar(1 - p * 0.6); });
@@ -1289,10 +1292,10 @@ function baueHunter() {
   });
   g.scale.setScalar(1.4);
   g.userData = { fell, arme, haende, maxArm: 1.9, monster: true, schulter: [new THREE.Vector3(-0.55, 0.35, 0.1), new THREE.Vector3(0.55, 0.35, 0.1)],
-    wackel(t) {
+    wackel(t, rede = 0) {
       kopf.rotation.y = Math.sin(t * 0.8) * 0.25; kopf.rotation.x = Math.sin(t * 1.6) * 0.06;
       const atem = Math.sin(t * 2.2); koerper.scale.set(1 + atem * 0.025, 1 + atem * 0.035, 1 + atem * 0.03);
-      kiefer.rotation.x = 0.15 + Math.max(0, Math.sin(t * 1.1)) * 0.25;
+      kiefer.rotation.x = 0.15 + Math.max(0, Math.sin(t * 1.1)) * 0.25 * (1 - rede) + rede * 0.7;   // 🗣️
       augen.forEach(a => { a.material.emissiveIntensity = 2 + Math.sin(t * 6) * 0.6; });
       dampf.forEach((d, k) => { const p = (t * 0.9 + k / 4) % 1; d.position.set((k % 2 ? 1 : -1) * (0.035 + p * 0.06), -0.03 - p * 0.1, 0.32 + p * 0.3); d.scale.setScalar(0.5 + p * 1.6); d.material.opacity = 0.45 * (1 - p) * (atem > 0 ? 1 : 0.3); });
       ketten.forEach((k, i) => { k.rotation.x = Math.sin(t * 2 + i) * 0.4; k.rotation.z = Math.cos(t * 1.7 + i) * 0.3; });
@@ -1352,7 +1355,7 @@ function baueCyborg() {
   kt(new THREE.SphereGeometry(0.14, 14, 10), haut, 0, -0.1, 0.17, 1.3, 0.8, 0.85);
   kt(new THREE.SphereGeometry(0.143, 14, 10, ...HALB), stahl, 0.003, -0.1, 0.17, 1.3, 0.8, 0.86);
   for (const sx of [-1, 1]) kt(new THREE.SphereGeometry(0.018, 8, 6), dunkel, sx * 0.035, -0.06, 0.29, 1.2, 0.7, 0.6);
-  kt(new THREE.BoxGeometry(0.2, 0.035, 0.03), dunkel, 0, -0.15, 0.275);   // Mund
+  const cyMund = kt(new THREE.BoxGeometry(0.2, 0.035, 0.03), dunkel, 0, -0.15, 0.275);   // Mund
   for (let k = 0; k < 3; k++) kt(new THREE.BoxGeometry(0.018, 0.022, 0.012), STD(0xf0ead8), -0.075 + k * 0.025, -0.14, 0.29);   // Zähne links
   for (let k = 0; k < 4; k++) kt(new THREE.BoxGeometry(0.008, 0.045, 0.012), chrom, 0.015 + k * 0.025, -0.15, 0.292);   // Gitter rechts
   // 🕳️ Links: leere Augenhöhle
@@ -1402,8 +1405,9 @@ function baueCyborg() {
   for (const y of [0.2, 0.5, 0.8]) { const ring = new THREE.Mesh(new THREE.TorusGeometry(0.04, 0.008, 5, 12), chrom); ring.position.y = y; ring.rotation.x = Math.PI / 2; arme[1].add(ring); }
   g.scale.setScalar(1.25);
   g.userData = { fell, arme, haende, maxArm: 1.5, monster: true, schulter: [new THREE.Vector3(-0.23, 0.3, 0.03), new THREE.Vector3(0.24, 0.3, 0.03)],
-    wackel(t) {
+    wackel(t, rede = 0) {
       kopf.rotation.y = Math.sin(t * 0.7) * 0.35 + (Math.sin(t * 9) > 0.97 ? 0.08 : 0);   // ruckelt manchmal wie ein Roboter
+      cyMund.scale.y = 1 + rede * 2.6; cyMund.position.y = -0.15 - rede * 0.035;   // 🗣️
       augeM.emissiveIntensity = 2 + Math.sin(t * 4) * 0.8 + (Math.random() < 0.03 ? -1.5 : 0);
       pupille.scale.setScalar(0.8 + Math.sin(t * 1.1) * 0.3);
       scan.material.opacity = 0.12 + Math.max(0, Math.sin(t * 2.5)) * 0.2;
@@ -1455,7 +1459,7 @@ function baueHammertimer() {
     const br = kt(new THREE.BoxGeometry(0.15, 0.035, 0.05), fell, sx * 0.1, 0.15, 0.225); br.rotation.z = -sx * 0.38; br.rotation.y = sx * 0.25;   // böse Braue
   }
   // grimmiger Mund mit Zähnen
-  kt(new THREE.BoxGeometry(0.17, 0.045, 0.02), dunkel, 0, -0.14, 0.292);
+  const htMund = kt(new THREE.BoxGeometry(0.17, 0.045, 0.02), dunkel, 0, -0.14, 0.292);
   for (let k = 0; k < 6; k++) kt(new THREE.BoxGeometry(0.022, 0.028 + (k % 2) * 0.008, 0.012), zahn, -0.065 + k * 0.026, -0.135, 0.3);
   // Hände: dunkelrot – rechts steckt der Hammer DURCH die Hand
   const { arme, haende } = armeBauen(fell, 0.085, (h, i) => {
@@ -1464,8 +1468,9 @@ function baueHammertimer() {
   });
   g.scale.setScalar(1.3);
   g.userData = { fell, arme, haende, maxArm: 1.4, monster: true, schulter: [new THREE.Vector3(-0.3, 0.27, 0.03), new THREE.Vector3(0.3, 0.27, 0.03)],
-    wackel(t) {
+    wackel(t, rede = 0) {
       kopf.rotation.y = Math.sin(t * 0.7) * 0.22; kopf.rotation.z = Math.sin(t * 0.5) * 0.06;
+      htMund.scale.y = 1 + rede * 2.4; htMund.position.y = -0.14 - rede * 0.045;   // 🗣️
       const atem = Math.sin(t * 1.6); koerper.scale.set(1 + atem * 0.025, 1 + atem * 0.03, 1);
     } };
   return g;
@@ -1525,7 +1530,7 @@ function baueVerschollener() {
     punkte.push(kt(new THREE.SphereGeometry(0.011, 8, 6), rotM, sx * 0.09, 0.055, 0.262));   // 🔴 ganz kleiner roter Punkt
   }
   // 🤍 Mund weggerissen: zerfetztes Loch, aus dem Watte quillt
-  kt(new THREE.SphereGeometry(0.1, 14, 10), loch, 0, -0.12, 0.21, 1.15, 0.8, 0.5);
+  const vsLoch = kt(new THREE.SphereGeometry(0.1, 14, 10), loch, 0, -0.12, 0.21, 1.15, 0.8, 0.5);
   for (let k = 0; k < 9; k++) {   // zerrissene Ränder
     const w = k / 9 * Math.PI * 2, r = 0.105 + (k % 3) * 0.01;
     const f = kt(new THREE.BoxGeometry(0.035, 0.02 + (k % 2) * 0.015, 0.008), haut, Math.cos(w) * r * 1.12, -0.12 + Math.sin(w) * r * 0.78, 0.232); f.rotation.z = w + (k % 2 ? 0.5 : -0.4);   // zerfetzte Stoffränder
@@ -1546,11 +1551,12 @@ function baueVerschollener() {
   });
   g.scale.setScalar(1.3);
   g.userData = { fell, arme, haende, maxArm: 1.4, monster: true, schulter: [new THREE.Vector3(-0.27, 0.27, 0.03), new THREE.Vector3(0.27, 0.27, 0.03)],
-    wackel(t) {
+    wackel(t, rede = 0) {
       kopf.rotation.z = 0.22 + Math.sin(t * 0.6) * 0.08 + (Math.sin(t * 7) > 0.985 ? 0.25 : 0);   // zuckt manchmal
       kopf.rotation.y = Math.sin(t * 0.45) * 0.3;
       const glimm = 0.7 + Math.sin(t * 3) * 0.3; punkte.forEach(p => p.scale.setScalar(glimm));
-      watteBausch.forEach((w, k) => { w.position.z = 0.23 + Math.sin(t * 2 + k) * 0.008; });
+      watteBausch.forEach((w, k) => { w.position.z = 0.23 + Math.sin(t * 2 + k) * 0.008 + rede * (0.02 + Math.sin(t * 19 + k * 2) * 0.02); });   // 🗣️ die Watte wackelt beim Reden
+      vsLoch.scale.y = 0.8 + rede * 0.45;
       const atem = Math.sin(t * 1.4); koerper.scale.set(1 + atem * 0.02, 1 + atem * 0.03, 1);
       ohr.rotation.z = 0.6 + Math.sin(t * 1.8) * 0.25;
     } };
@@ -1790,7 +1796,7 @@ function knastUpdate() {
   if (zt !== u.zahlText) { u.zahlText = zt; if (u.zahl) knastMesh.remove(u.zahl); u.zahl = namensSchild(zt, false); u.zahl.position.y = 4.3; u.zahl.scale.multiplyScalar(1.7); knastMesh.add(u.zahl); }
   const rechner = !netz.aktiv || netz.host;
   for (const e of affen.values()) {
-    if (!e.knast || e.zerrupft || e.gepacktVon) continue;
+    if (!e.knast || e.zerrupft || e.gepacktVon || e.plattT > 0) continue;
     if (e !== ich && !(rechner && e.art === 'bot')) continue;     // jeder sperrt seinen eigenen Affen ein
     const dx = e.pos.x - kp.x, dz = e.pos.z - kp.z, d = Math.hypot(dx, dz), max = KNAST_R - R - 0.1;
     if (d > 3.5 || Math.abs(e.pos.y - kp.y) > 2.2) {               // weit weg → ab ins Gefängnis
@@ -1808,13 +1814,13 @@ function knastPlatz(n) {
   return new THREE.Vector3(x, y - 1 + R, z);
 }
 function istMonster(e) { return spiel.modus !== 'frei' && e.lava; }
-function festgehalten(e) { return e.schleim || e.netzT > 0 || e.zerrupftT > 0 || e.packT > 0 || !!e.gepacktVon; }
+function festgehalten(e) { return e.schleim || e.netzT > 0 || e.zerrupftT > 0 || e.packT > 0 || !!e.gepacktVon || e.plattT > 0; }
 function rotY(v, w) { const c = Math.cos(w), s = Math.sin(w); return hilfV.set(v.x * c + v.z * s, v.y, -v.x * s + v.z * c); }
 
 function modellUpdate(e, dt) {
   if (!e.modell) return;
-  // Parasit? Dann den Parasit-Körper statt des Affen zeigen
-  const monster = istMonster(e);
+  // Parasit? Dann den Parasit-Körper statt des Affen zeigen (🥞 solange er platt daliegt, bleibt er noch ein Affe)
+  const monster = istMonster(e) && !(e.plattT > 0);
   if (monster && e.monster && e.monster.userData.typ !== monsterOk(e.monsterTyp)) { szene.remove(e.monster); e.monster = null; }
   if (monster && !e.monster) { e.monster = baueMonster(e.monsterTyp); szene.add(e.monster); }
   if (e.monster) {
@@ -1857,18 +1863,27 @@ function modellUpdate(e, dt) {
   if (m.userData.basisScale === undefined) m.userData.basisScale = m.scale.x;
   const b = m.userData.basisScale;
   m.scale.set(b * (1 - e.sq * 0.5), b * (1 + e.sq), b * (1 - e.sq * 0.5));
+  const plattK = e.plattT > 0 ? clamp((PLATT_ZEIT - e.plattT) / 0.07, 0, 1) * clamp(e.plattT / 0.2, 0, 1) : 0;
+  if (plattK > 0) {   // 🥞 platt gehauen: ganz flach und breit, liegt auf dem Boden
+    const sy = 1 - plattK * 0.9, sb = 1 + plattK * 0.8;
+    m.scale.set(b * sb, b * sy, b * sb);
+    m.position.y = e.pos.y + plattK * (-R + 0.49 * sy) + Math.sin(performance.now() / 60) * 0.004;
+  }
   m.updateMatrixWorld();
   const u = m.userData;
   // 💪 Jeder Arm greift nach der Hand auf SEINER Seite – so kreuzen sich die Arme nie
   // (Arm 0 sitzt bei Modell-x < 0, Arm 1 bei x > 0)
   const ziele = [m.worldToLocal(e.haende[0].clone()), m.worldToLocal(e.haende[1].clone())];
   if (ziele[0].x > ziele[1].x) ziele.reverse();
+  if (plattK > 0.3) { ziele[0].set(-0.72, -0.3, 0.12); ziele[1].set(0.72, -0.3, 0.12); }   // 🥞 Arme liegen platt zur Seite
   for (let i = 0; i < 2; i++) armSetzen(u.arme[i], u.haende[i], u.monster ? u.schulter[i] : SCHULTER[i], ziele[i], u.maxArm || 1.1);
   // 🗣️ Mund bewegt sich beim Sprechen (e.redeP kommt aus dem Sprachchat, 0 = still … 1 = laut)
   e.redeP = (e.redeP || 0) * Math.exp(-dt * 9);
-  if (u.mundAuf) {
+  {
     const ziel = e.redeP > 0.06 ? clamp(0.25 + e.redeP * (0.75 + Math.sin(performance.now() / 55 + e.pos.x) * 0.35), 0.15, 1) : 0;
     u.mundP = (u.mundP || 0) + (ziel - (u.mundP || 0)) * (1 - Math.exp(-dt * 26));
+  }
+  if (u.mundAuf) {
     const auf = u.mundP > 0.05;
     u.mundAuf.visible = auf; u.zunge.visible = auf && u.mundP > 0.45; u.mund.visible = !auf;
     if (auf) { u.mundAuf.scale.set(0.055 + u.mundP * 0.02, 0.015 + u.mundP * 0.055, 0.02); u.mundAuf.position.y = 0.42 - u.mundP * 0.025; }
@@ -1881,7 +1896,7 @@ function modellUpdate(e, dt) {
     u.schwanz.rotation.y = Math.sin(performance.now() / 1000 * (3 + sp * 6) + e.pos.x) * (0.18 + sp * 0.15);
   }
   if (u.monster) {
-    u.wackel(performance.now() / 1000 + e.pos.x);
+    u.wackel(performance.now() / 1000 + e.pos.x, u.mundP || 0);
     if (!u.waffe || u.waffe.userData.typ !== waffeOk(e.waffe)) { if (u.waffe) u.haende[1].remove(u.waffe); u.waffe = baueWaffe(waffeOk(e.waffe)); u.haende[1].add(u.waffe); }
     waffeAnimieren(u.waffe, e.schwungT, e.turboT > 0 || (e.zupfTeil && istBohrer(e)), performance.now() / 1000);
   }
@@ -1960,7 +1975,7 @@ function ichBewegen(dt) {
   // 👹 Als Hunter sitzt die Kamera höher (im Kopf vom großen Monster) – außer die Decke ist zu niedrig
   let augeZiel = istMonster(e) ? AUGE_MONSTER : AUGE;
   while (augeZiel > AUGE && inWand(tmpC.set(e.pos.x, e.pos.y + augeZiel + 0.12, e.pos.z))) augeZiel -= 0.1;
-  augeH += (Math.max(AUGE, augeZiel) - augeH) * (1 - Math.exp(-dt * 10));
+  augeH += ((e.plattT > 0 ? -0.22 : Math.max(AUGE, augeZiel)) - augeH) * (1 - Math.exp(-dt * (e.plattT > 0 ? 22 : 10)));   // 🥞 platt: ich schaue vom Boden aus
   kamera.rotation.set(nick, gier, WR.roll, 'YXZ');
   kamera.position.set(e.pos.x, e.pos.y + augeH, e.pos.z);
   kamera.updateMatrixWorld();
@@ -2488,6 +2503,7 @@ function bilderLeeren() { for (const b of bilder) szene.remove(b.g); bilder.leng
 // 🔨 Hammer: haut auf den Boden → DRUCKWELLE. Alle Affen im Umkreis fliegen weg und sind 💫 benommen.
 // PLATT hauen geht nur mit dem echten Hammer in der Hand (siehe hammerUpdate).
 const HAMMER_R = 5, BENOMMEN_ZEIT = 3.2;
+const PLATT_ZEIT = 1.8;   // 🥞 so lange liegt ein platt gehauener Affe flach wie ein Pfannkuchen da
 // 🔨 Der Hammer ist ein ECHTES Ding in der rechten Hand: Arm ausstrecken (rechte Hand-Taste) = Hammer raushalten.
 // Jeder Affe, der reinrennt (oder den der Hammer im Schwung trifft), bekommt eins ab. Wie schlimm, hängt ab von
 //   • dem SCHWUNG (wie schnell Hammer und Affe aufeinander zu fliegen) und  • der STELLE (Kopf, Arm, Schwanz, Bauch).
@@ -3292,6 +3308,7 @@ function erwischtBild(ev) {
   if (j === ich) { ichPack = null; ichZupf = null; }
   if (!o) return;
   o.gepacktVon = null;
+  if (o.plattT > 0) return;   // 🥞 vom Hammer platt gehauen: nicht zerrupfen, er liegt flach da
   if (o.zerrupft && o.zerrupft.manuell && !o.zerrupft.gerissen) reissen(o, BOHR_TEILE.includes(ev.teil) ? ev.teil : 'kopf');
   else zerrupfen(o, j && kannPacken(j) && !istCyborg(j) ? j : null);   // Waffen-Treffer: sofort auseinander, Hunter: packen + reißen
 }
@@ -3451,6 +3468,7 @@ function ereignisZeigen(ev) {
     for (let k = 0; k < (ev.platt ? 14 : fest ? 8 : 3); k++) flocke(p, k % 2 === 0);
     const nah = ich ? clamp(1 - ich.pos.distanceTo(p) / 40, 0.08, 1) : 0.3, laut = clamp(v / 9, 0.3, 1) * nah;
     ton(ev.platt ? 60 : 110, 0.3, 0.45 * laut, 'sine', 30); rauschen(0.18, 500, 0.9, 0.45 * laut, 'lowpass'); SFX.tap('metall', 1.5 * laut);
+    if (ev.platt) { const o = affen.get(ev.wer); if (o) { o.plattT = PLATT_ZEIT; if (o.zerrupft) zerrupftWeg(o); } ton(320, 0.25, 0.25 * nah, 'sawtooth', 60); rauschen(0.3, 900, 1.5, 0.35 * nah); }   // 🥞 PLATSCH
     const wo = { kopf: 'KOPF', armL: 'linken Arm', armR: 'rechten Arm', schwanz: 'Schwanz', rumpf: 'Bauch' }[ev.teil] || 'Bauch';
     if (ev.wer === ichId) {
       if (!ev.platt) {   // wegfliegen + loslassen
@@ -4423,7 +4441,9 @@ function schleife(jetzt) {
     }
     fremdeGlaetten(dt);
     if (rechner) { laermUpdate(dt); regelnUpdate(dt); effekteUpdate(dt); }
-    for (const e of affen.values()) { if (e.art !== 'bot') { e.faehigT -= dt; e.waffeT -= dt; } e.netzT -= dt; e.langsamT -= dt; e.benommenT = (e.benommenT || 0) - dt; e.schwungT -= dt; e.turboT -= dt; }
+    for (const e of affen.values()) { if (e.art !== 'bot') { e.faehigT -= dt; e.waffeT -= dt; } e.netzT -= dt; e.langsamT -= dt; e.benommenT = (e.benommenT || 0) - dt;
+      if (e.plattT > 0) { e.plattT -= dt; if (e.plattT <= 0) { SFX.plopp(1.3); for (let k = 0; k < 8; k++) flocke(e.pos, k % 2 === 0); } }   // 🥞 plopp – wieder rund
+      e.schwungT -= dt; e.turboT -= dt; }
     ichWaffeUpdate();
     bilderUpdate(dt);
     if (spiel.modus !== 'frei') gruselUpdate(dt);
