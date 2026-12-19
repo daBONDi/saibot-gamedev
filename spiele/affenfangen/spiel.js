@@ -1398,8 +1398,7 @@ function baueCyborg() {
     } };
   return g;
 }
-// 🔨 Hammertimer: knallroter Affe mit hohlen, leeren Augenhöhlen. In der rechten Hand steckt ein Hammer,
-// um den Hals tickt eine Stoppuhr (deshalb „Timer“).
+// 🔨 Hammertimer: knallroter Affe mit hohlen, leeren Augenhöhlen. In der rechten Hand steckt ein Hammer.
 function baueHammertimer() {
   const { g, teil, armeBauen } = monsterGrund();
   const fellT = monTex('hammertimer', () => { const t = malTextur(256, (c, n, z) => {
@@ -1426,16 +1425,6 @@ function baueHammertimer() {
     kp(new THREE.SphereGeometry(0.1, 10, 8), haut, s * 0.17, -0.6, 0.1, 1.15, 0.5, 1.5);
   }
   ringelSchwanz((geo, mat, x, y, z) => kp(geo, mat, x, y, z), fell, 0, -0.2, -0.27, 0.045, 1.1);
-  // ⏱️ Stoppuhr an einer Kette um den Hals
-  for (let k = 0; k < 9; k++) { const w = -1.1 + k / 8 * 2.2; kp(new THREE.TorusGeometry(0.018, 0.005, 4, 8), eisen, Math.sin(w) * 0.2, 0.3 - Math.cos(w) * 0.14, 0.24 + Math.cos(w) * 0.06).rotation.y = k % 2 ? 1.2 : 0; }
-  const uhr = new THREE.Group(); uhr.position.set(0, 0.1, 0.33); uhr.rotation.x = -0.15; koerper.add(uhr);
-  const ut = (geo, mat, x, y, z, rx = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.rotation.x = rx; uhr.add(m); return m; };
-  ut(new THREE.CylinderGeometry(0.085, 0.085, 0.03, 20), gold, 0, 0, 0, Math.PI / 2);
-  ut(new THREE.CylinderGeometry(0.07, 0.07, 0.032, 20), STD(0xf4efe0, { roughness: 0.4 }), 0, 0, 0.002, Math.PI / 2);
-  ut(new THREE.CylinderGeometry(0.018, 0.018, 0.04, 8), gold, 0, 0.1, 0);
-  for (let k = 0; k < 12; k++) { const w = k / 12 * Math.PI * 2; ut(new THREE.BoxGeometry(0.006, k % 3 ? 0.01 : 0.02, 0.004), dunkel, Math.sin(w) * 0.058, Math.cos(w) * 0.058, 0.02).rotation.z = -w; }
-  const zeiger = new THREE.Group(); zeiger.position.z = 0.022; uhr.add(zeiger);
-  const zs = new THREE.Mesh(new THREE.BoxGeometry(0.008, 0.06, 0.004), new THREE.MeshBasicMaterial({ color: 0xd01010 })); zs.position.y = 0.025; zeiger.add(zs);
   // Kopf
   const kopf = new THREE.Group(); kopf.position.set(0, 0.58, 0.06); g.add(kopf);
   const kt = (geo, mat, x, y, z, sx = 1, sy = 1, sz = 1) => teil(geo, mat, x, y, z, sx, sy, sz, kopf);
@@ -1462,8 +1451,6 @@ function baueHammertimer() {
   g.userData = { fell, arme, haende, maxArm: 1.4, monster: true, schulter: [new THREE.Vector3(-0.3, 0.27, 0.03), new THREE.Vector3(0.3, 0.27, 0.03)],
     wackel(t) {
       kopf.rotation.y = Math.sin(t * 0.7) * 0.22; kopf.rotation.z = Math.sin(t * 0.5) * 0.06;
-      zeiger.rotation.z = -Math.floor(t * 2) / 60 * Math.PI * 2 * 2;   // ⏱️ tick … tick …
-      uhr.rotation.z = Math.sin(t * 2.2) * 0.12;
       const atem = Math.sin(t * 1.6); koerper.scale.set(1 + atem * 0.025, 1 + atem * 0.03, 1);
     } };
   return g;
