@@ -2151,6 +2151,7 @@ function ichBewegen(dt) {
 }
 function ichWaffeUpdate() {
   if (ichWaffe && ichWaffe.visible) waffeAnimieren(ichWaffe, ich.schwungT, ich.turboT > 0, performance.now() / 1000);
+  if (ichWaffe && ichWaffe.userData.typ === 'hammer') ichWaffe.rotation.x = Math.max(-0.2, -ichWaffe.rotation.x);   // 🔨 sonst hält man ihn in der Ich-Sicht verkehrt herum (Kopf unten)
   if (ichWaffe) ichWaffe.rotation.y += Math.PI;   // in der Ich-Sicht zeigt -z nach vorne
 }
 function schwung() {
