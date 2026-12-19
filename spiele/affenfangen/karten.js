@@ -1512,7 +1512,7 @@ export function weitereKarten(w) {
     m.rotation.y = ry; return m;
   };
   const LOBBY_KARTEN = [['urwald', '🌴 Urwald', '#5fd35f', 0x3fa83f], ['backrooms', '🟨 Backrooms', '#ffe14a', 0xd8c040], ['baustelle', '🏗️ Baustelle', '#ff9a3a', 0xe07a20], ['eisberg', '❄️ Eisberg', '#8fe0ff', 0x5ac8f0], ['daecher', '🏙️ Dächer', '#ff8ad8', 0xd85aa8], ['freizeitpark', '🎡 Freizeitpark', '#ff6a4a', 0xff5a3a], ['spukschloss', '👻 Spukschloss', '#b89aff', 0x8a5ad8]];
-  const LOBBY_MODI = [['lava', '👹 Monster-Seuche', '#ff6a4a'], ['fangen', '🖐️ Fangen', '#7ab8ff'], ['raeuber', '👮 Räuber & Gendarm', '#ffd23f'], ['frei', '🌴 Freies Klettern', '#8aff9a']];
+  const LOBBY_MODI = [['lava', '👹 Monster-Seuche', '#ff6a4a'], ['fangen', '🖐️ Fangen', '#7ab8ff'], ['raeuber', '👮 Räuber & Gendarm', '#ffd23f'], ['sandbox', '🧪 Sandbox', '#d8a8ff'], ['frei', '🌴 Freies Klettern', '#8aff9a']];
   let tafel = null;
   const galerie = [];   // 👹 Monster auf Sockeln
   let wahlRing = null;
@@ -1545,7 +1545,7 @@ export function weitereKarten(w) {
       // 🎮 Spiel-Knöpfe an der Westwand (mit der Hand draufhauen)
       kiste(-15, 0, -8, -13.6, 0.55, 8, MAT.holzBrett, 'holz');
       LOBBY_MODI.forEach(([id, name, farbe], i) => {
-        const z = (i - (LOBBY_MODI.length - 1) / 2) * 4;
+        const z = (i - (LOBBY_MODI.length - 1) / 2) * Math.min(4, 14 / (LOBBY_MODI.length - 1));
         const k = kiste(-14.7, 0.55, z - 0.55, -13.8, 0.85, z + 0.55, M({ color: new THREE.Color(farbe), emissive: new THREE.Color(farbe), emissiveIntensity: 0.25, roughness: 0.4 }), 'stein');
         schild([name], -14.9, 2.0, z, Math.PI / 2, 3.2, farbe, 1.0);
         K.push({ art: 'modus', wert: id, pos: new THREE.Vector3(-14.25, 0.85, z), r: 1.0, mesh: k });
