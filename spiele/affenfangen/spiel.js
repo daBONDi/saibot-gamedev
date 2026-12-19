@@ -1498,7 +1498,7 @@ function modellUpdate(e, dt) {
   m.rotation.y = e.ryVis + Math.PI;
   if (m.userData.basisScale === undefined) m.userData.basisScale = m.scale.x;
   const b = m.userData.basisScale;
-  m.scale.set(b * (1 - e.sq * 0.5), b * (1 + e.sq), b * (1 - e.sq * 0.5));
+  m.scale.set(-b * (1 - e.sq * 0.5), b * (1 + e.sq), b * (1 - e.sq * 0.5));   // gespiegelt: Modell-+x = rechte Seite → jede Schulter passt zu ihrer Hand (sonst kreuzen sich die Arme)
   m.updateMatrixWorld();
   const u = m.userData;
   for (let i = 0; i < 2; i++) {
@@ -2565,9 +2565,10 @@ function teilAbfliegen(e, teil) {
   for (const [x, y, z] of WATTE_AN[teil]) watteBausch(g, x, y, z, 0.08);
   g.traverse(o => { o.castShadow = true; });
   const q = new THREE.Quaternion().setFromAxisAngle(OBEN, e.ry + Math.PI);
-  g.position.copy(e.pos).add(lokal.clone().applyQuaternion(q)); g.quaternion.copy(q);
+  const lokalW = lokal.clone(); lokalW.x *= -1;   // Modell ist gespiegelt (siehe modellUpdate)
+  g.position.copy(e.pos).add(lokalW.applyQuaternion(q)); g.quaternion.copy(q); g.scale.x = -1;
   szene.add(g);
-  const v = lokal.clone().applyQuaternion(q); v.y = 0;
+  const v = lokal.clone().setX(-lokal.x).applyQuaternion(q); v.y = 0;
   if (v.lengthSq() < 0.01) v.set(rnd(-1, 1), 0, rnd(-1, 1));
   v.normalize().multiplyScalar(rnd(3, 5)); v.y = rnd(3, 5);
   loseTeile.push({ g, v, dreh: new THREE.Vector3(rnd(-9, 9), 0, rnd(-9, 9)), t: 6 });
