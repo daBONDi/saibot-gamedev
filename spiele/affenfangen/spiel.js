@@ -7,7 +7,7 @@ import * as THREE from 'three';
 import { weitereKarten } from './karten.js?v=16';
 import { kosmetikAnbauen, koOk, zufallsKo, laden, bananenDazu, ladenZeigen, KOSMETIK } from './kosmetik.js?v=7';
 
-const VERSION = 21;
+const VERSION = 22;
 const VORSILBE = 'affenfangen-raum-';
 const PEERJS_URL = 'https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js';
 const MAX_SPIELER = 10;
@@ -52,7 +52,7 @@ const WAFFEN = {
   bohrer: { name: '🌀 Bohr-Arm', kraft: 'Links packen, rechts Löcher bohren (3 = gefangen) · R = durch Wände', abk: 7 },
   saege: { name: '🪚 Motorsäge', kraft: 'Sägen + Turbo (laut!)', abk: 7 },
   robohand: { name: '🦾 Robo-Faust', kraft: 'Schlägt Kopf, Arme, Beine & Schwanz ab', abk: 0.75 },
-  hammer: { name: '🔨 Hammer', kraft: 'Druckwelle macht benommen 💫 – benommene Affen platt hauen = gefangen', abk: 1.6 },
+  hammer: { name: '🔨 Hammer', kraft: 'E = ausstrecken & treffen · R = Druckwelle 💫', abk: 1.6 },
   dolch: { name: '🗡️ Dolch', kraft: 'Sticht schnell zu – schlägt ab, worauf du zielst', abk: 0.5 },
   keine: { name: '✊ Hände', kraft: 'Packen & Reißen', abk: 1 },
 };
@@ -2459,17 +2459,65 @@ function bilderLeeren() { for (const b of bilder) szene.remove(b.g); bilder.leng
 
 // ---------- Waffen ----------
 // 🔨 Hammer: haut auf den Boden → DRUCKWELLE. Alle Affen im Umkreis fliegen weg und sind 💫 benommen.
-// Wer benommen ist und direkt unter den Hammer kommt, ist gefangen (platt gehauen).
-const HAMMER_R = 5, HAMMER_NAH = 2.0, BENOMMEN_ZEIT = 3.2;
+// PLATT hauen geht nur mit dem echten Hammer in der Hand (siehe hammerUpdate).
+const HAMMER_R = 5, BENOMMEN_ZEIT = 3.2;
+// 🔨 Der Hammer ist ein ECHTES Ding in der rechten Hand: Arm ausstrecken (rechte Hand-Taste) = Hammer raushalten.
+// Jeder Affe, der reinrennt (oder den der Hammer im Schwung trifft), bekommt eins ab. Wie schlimm, hängt ab von
+//   • dem SCHWUNG (wie schnell Hammer und Affe aufeinander zu fliegen) und  • der STELLE (Kopf, Arm, Schwanz, Bauch).
+const HAMMER_SOFORT = 9, HAMMER_FEST = 3.5, HAMMER_SACHT = 1.2;   // m/s: sofort platt · fester Treffer · nur ein Schubs
+const hamV = new THREE.Vector3(), hamD = new THREE.Vector3(), hamK = new THREE.Vector3();
+function hammerKopfOrt(e, ziel) {   // wo ist der Hammerkopf gerade? (null = Arm nicht ausgestreckt)
+  hamD.subVectors(e.haende[1], e.pos);
+  const l = hamD.length();
+  if (l < 1.0) return null;
+  return ziel.copy(e.haende[1]).addScaledVector(hamD, 0.6 / l);
+}
+function hammerUpdate(dt, liste) {
+  if (dt <= 0) return;
+  for (const o of liste) o.hammerT = (o.hammerT || 0) - dt;
+  for (const e of liste) {
+    if (!istMonster(e) || waffeOk(e.waffe) !== 'hammer' || festgehalten(e)) { e.hamAlt = null; continue; }
+    const hp = hammerKopfOrt(e, hamK);
+    if (!hp) { e.hamAlt = null; continue; }
+    if (!e.hamAlt) { e.hamAlt = hp.clone(); e.hamVel = new THREE.Vector3(); continue; }
+    // Tempo vom Hammerkopf (etwas geglättet, damit es online nicht ruckelt)
+    hamV.subVectors(hp, e.hamAlt).divideScalar(dt); if (hamV.length() > 30) hamV.setLength(30);
+    e.hamVel.lerp(hamV, 0.45); e.hamAlt.copy(hp);
+    for (const o of liste) {
+      if (o === e || istMonster(o) || o.knast || o.schleim || o.gepacktVon || o.zerrupft || o.schutzT > 0 || o.hammerT > 0) continue;
+      const dK = Math.hypot(hp.x - o.pos.x, hp.y - (o.pos.y + 0.5), hp.z - o.pos.z);
+      if (hp.distanceTo(o.pos) > 0.8 && dK > 0.6) continue;
+      const v = hamV.subVectors(e.hamVel, o.vel).length();
+      if (v < HAMMER_SACHT) continue;
+      // Wo wurde getroffen? (vom Affen aus gesehen)
+      const lok = rotY(hamD.subVectors(hp, o.pos), -(o.ry + Math.PI));
+      let teil = lok.y > 0.28 || dK < 0.42 ? 'kopf' : lok.z < -0.25 && Math.abs(lok.x) < 0.25 ? 'schwanz' : Math.abs(lok.x) > 0.2 ? (lok.x < 0 ? 'armL' : 'armR') : 'rumpf';
+      if (o.fehlt.has(teil)) teil = 'rumpf';
+      o.hammerT = 0.7;
+      const platt = v >= HAMMER_SOFORT || (v >= HAMMER_FEST && (teil === 'kopf' || o.benommenT > 0));
+      // wegfliegen in Schlag-Richtung
+      const sv = e.hamVel.lengthSq() > 1 ? hamD.copy(e.hamVel).normalize() : hamD.subVectors(o.pos, e.pos).normalize();
+      const kraft = clamp(v * 0.75, 2.5, 9);
+      const weg = [r2(sv.x * kraft), r2(Math.max(3, sv.y * kraft + 3.5)), r2(sv.z * kraft)];
+      spiel.letzterHieb = { teil, v: r2(v), platt, ly: r2(lok.y), dK: r2(dK), ben: r2(o.benommenT) };   // (nur zum Nachschauen beim Testen)
+      ereignis({ k: 'hammerhieb', wer: o.id, von: e.id, teil, v: r2(v), platt: platt ? 1 : 0, weg, p: [r2(hp.x), r2(hp.y), r2(hp.z)] });
+      if (platt) { erwischen(e, o); if (!istMonster(e)) return; continue; }
+      if (o.art === 'bot') { o.vel.set(weg[0], weg[1], weg[2]); o.kiT = 0.8; o.klettern = null; }
+      if (v >= HAMMER_FEST) {
+        o.benommenT = BENOMMEN_ZEIT; o.langsamT = BENOMMEN_ZEIT;
+        if (teil !== 'rumpf' && !o.fehlt.has(teil)) { o.fehlt.add(teil); ereignis({ k: 'abgerissen', wer: o.id, von: e.id, teil }); }   // Arm / Schwanz fliegt ab
+      } else { o.benommenT = 1.6; o.langsamT = 1.6; }   // nur ein Schubs
+    }
+  }
+}
 function hammerSchlag(e, dir) {
   const h = Math.hypot(dir.x, dir.z) || 1, fx = dir.x / h, fz = dir.z / h;
   const ort = new THREE.Vector3(e.pos.x + fx * 1.3, e.pos.y, e.pos.z + fz * 1.3);
-  const wer = [], fang = [];
+  const wer = [];
   for (const o of affen.values()) {
     if (o === e || istMonster(o) || o.knast || o.schleim || o.gepacktVon || o.zerrupft || o.schutzT > 0) continue;
     const d = o.pos.distanceTo(ort);
     if (d > HAMMER_R || Math.abs(o.pos.y - ort.y) > 3) continue;
-    if (d < HAMMER_NAH && o.benommenT > 0) { fang.push(o); continue; }
     o.benommenT = BENOMMEN_ZEIT; o.langsamT = BENOMMEN_ZEIT; wer.push(o.id);
     if (o.art === 'bot') {   // Bots fliegen gleich hier weg (Spieler machen das bei sich selbst)
       const l = Math.hypot(o.pos.x - ort.x, o.pos.z - ort.z) || 1;
@@ -2479,7 +2527,6 @@ function hammerSchlag(e, dir) {
   laermMachen(e, 1);
   ereignis({ k: 'waffe', wer: e.id, w: 'hammer', p: [r2(e.pos.x), r2(e.pos.y), r2(e.pos.z)] });
   ereignis({ k: 'hammerwelle', p: [r2(ort.x), r2(ort.y), r2(ort.z)], von: e.id, wer });
-  for (const o of fang) { if (!istMonster(e)) break; erwischen(e, o); }   // (beim Klassisch-Fangen wechselt der Fänger nach dem ersten)
 }
 function bildWelle(p) {
   for (const [dick, farbe, t] of [[0.07, 0xffb040, 0.55], [0.04, 0xffffff, 0.75]]) {
@@ -2802,6 +2849,7 @@ function regelnUpdate(dt) {
   const liste = [...affen.values()];
   for (const e of liste) e.schutzT -= e.art === 'bot' ? 0 : dt;   // Bots zählen selbst runter
   packUpdate(dt);
+  hammerUpdate(dt, liste);   // 🔨 der Hammer in der Hand trifft, wer reinrennt
   // 📡 Aufdeckung: alle 30 Sekunden sieht jeder jeden
   spiel.aufT -= dt;
   if (spiel.aufT <= 0) { spiel.aufT = AUFDECK_ZEIT; ereignis({ k: 'aufdeckung' }); }
@@ -3341,6 +3389,23 @@ function ereignisZeigen(ev) {
     SFX.plopp(2);
   }
   else if (ev.k === 'sonar') { spiel.sonarZeigen = 2.5; SFX.sonar(); }
+  else if (ev.k === 'hammerhieb' && Array.isArray(ev.p) && Array.isArray(ev.weg)) {
+    const p = new THREE.Vector3(zahl(ev.p[0]), zahl(ev.p[1]), zahl(ev.p[2])), v = zahl(ev.v), fest = v >= HAMMER_FEST;
+    for (let k = 0; k < (ev.platt ? 14 : fest ? 8 : 3); k++) flocke(p, k % 2 === 0);
+    const nah = ich ? clamp(1 - ich.pos.distanceTo(p) / 40, 0.08, 1) : 0.3, laut = clamp(v / 9, 0.3, 1) * nah;
+    ton(ev.platt ? 60 : 110, 0.3, 0.45 * laut, 'sine', 30); rauschen(0.18, 500, 0.9, 0.45 * laut, 'lowpass'); SFX.tap('metall', 1.5 * laut);
+    const wo = { kopf: 'KOPF', armL: 'linken Arm', armR: 'rechten Arm', schwanz: 'Schwanz', rumpf: 'Bauch' }[ev.teil] || 'Bauch';
+    if (ev.wer === ichId) {
+      if (!ev.platt) {   // wegfliegen + loslassen
+        for (const h of hand) { h.fest = false; h.pauseT = 0.4; } ich.warFest = false; verlauf.length = 0; wallRunEnde(0.5);
+        ich.vel.set(zahl(ev.weg[0]), zahl(ev.weg[1]), zahl(ev.weg[2]));
+        meldung(fest ? `🔨 AUA – Hammer auf den ${wo}!<br><small>💫 Du bist benommen. Noch ein fester Treffer = PLATT!</small>` : '🔨 Angestupst! <small>Pass auf den Hammer auf!</small>', '#ffd166', fest ? 2.2 : 1.2);
+      } else meldung(v >= HAMMER_SOFORT ? '🔨 VOLLER SCHWUNG – PLATT!' : `🔨 Treffer auf den ${wo} – PLATT!`, '#ff7a3d', 2);
+    } else if (ev.von === ichId) {
+      meldung(ev.platt ? (v >= HAMMER_SOFORT ? `💥 VOLLER SCHWUNG! ${name(ev.wer)} ist PLATT!` : `🔨 ${wo}-Treffer! ${name(ev.wer)} ist PLATT!`)
+        : fest ? `🔨 ${wo} getroffen – ${name(ev.wer)} ist 💫 benommen! Nochmal!` : '🔨 Nur ein Schubs – mehr Schwung!', ev.platt ? '#ffb070' : '#ffd166', 1.5);
+    }
+  }
   else if (ev.k === 'hammerwelle' && Array.isArray(ev.p)) {
     const p = new THREE.Vector3(zahl(ev.p[0]), zahl(ev.p[1]), zahl(ev.p[2])), wer = Array.isArray(ev.wer) ? ev.wer : [];
     bildWelle(p);
@@ -3351,9 +3416,9 @@ function ereignisZeigen(ev) {
       const l = Math.hypot(ich.pos.x - p.x, ich.pos.z - p.z) || 1;
       for (const h of hand) { h.fest = false; h.pauseT = 0.45; } ich.warFest = false; verlauf.length = 0; wallRunEnde(0.5);
       ich.vel.set((ich.pos.x - p.x) / l * 6.5, 6.5, (ich.pos.z - p.z) / l * 6.5);
-      meldung('💫 BENOMMEN!<br><small>Noch ein Hammer-Treffer = gefangen – weg hier!</small>', '#ffd166', 2);
+      meldung('💫 BENOMMEN!<br><small>Jetzt reicht ein fester Hammer-Treffer = PLATT – weg hier!</small>', '#ffd166', 2);
     }
-    else if (ev.von === ichId && wer.length) meldung(`💫 ${wer.length === 1 ? name(wer[0]) + ' ist' : wer.length + ' Affen sind'} benommen – jetzt DRAUFHAUEN!`, '#ffb070', 1.6);
+    else if (ev.von === ichId && wer.length) meldung(`💫 ${wer.length === 1 ? name(wer[0]) + ' ist' : wer.length + ' Affen sind'} benommen – Hammer ausstrecken (E) und DRAUF!`, '#ffb070', 1.6);
   }
   else if (ev.k === 'aufdeckung') { spiel.aufZeigen = AUFDECK_DAUER; SFX.sonar(); meldung('📡 AUFDECKUNG!<br><small>🔴 Jäger · 🔵 Läufer</small>', '#8fd0ff', 1.6); }
   else if (ev.k === 'dran') {
@@ -3505,7 +3570,7 @@ vorschauSzene.add(new THREE.HemisphereLight(0xffffff, 0x445533, 1.3));
 const vorschauSonne = new THREE.DirectionalLight(0xfff1d0, 1.8); vorschauSonne.position.set(2, 4, 3); vorschauSzene.add(vorschauSonne);
 const vorschauKamera = new THREE.PerspectiveCamera(80, innerWidth / innerHeight, 0.05, 50);
 addEventListener('resize', () => { vorschauKamera.aspect = innerWidth / innerHeight; vorschauKamera.updateProjectionMatrix(); });
-function waffeText() { if (ich && istHunter(ich)) return '✊ Packen & Reißen – nur KOPF AB fängt!'; if (ich && istCyborg(ich)) return '🦾 Robo-Faust (R): schlägt ab, worauf du zielst · Q = packen, dann E/R hauen – Kopf ab = gefangen!'; if (ich && istBohrer(ich)) return '🌀 Links (Q) packen, rechts (E) Löcher bohren – wo du hinzielst! 3 Löcher = gefangen!'; if (ich && waffeOk(ich.waffe) === 'hammer') return '🔨 Hammer (R): 1. Schlag = Druckwelle, Affen fliegen weg und sind 💫 benommen. 2. Schlag auf einen Benommenen = gefangen!'; if (ich && waffeOk(ich.waffe) === 'dolch') return '🗡️ Dolch (R): sticht ganz schnell zu – schlägt ab, worauf du zielst. Kopf ab = gefangen!'; if (ich && waffeOk(ich.waffe) === 'hacke') return '⛏️ Spitzhacke (R): schlägt Teile ab – Kopf ab = gefangen!'; const w = WAFFEN[waffeOk(ich && ich.waffe)]; return `${w.name} (${w.kraft})`; }
+function waffeText() { if (ich && istHunter(ich)) return '✊ Packen & Reißen – nur KOPF AB fängt!'; if (ich && istCyborg(ich)) return '🦾 Robo-Faust (R): schlägt ab, worauf du zielst · Q = packen, dann E/R hauen – Kopf ab = gefangen!'; if (ich && istBohrer(ich)) return '🌀 Links (Q) packen, rechts (E) Löcher bohren – wo du hinzielst! 3 Löcher = gefangen!'; if (ich && waffeOk(ich.waffe) === 'hammer') return '🔨 Hammer: E halten = ausstrecken. Wer reinrennt, kriegt eins drauf! Viel Schwung oder Kopf-Treffer = PLATT. R = Druckwelle (macht 💫 benommen).'; if (ich && waffeOk(ich.waffe) === 'dolch') return '🗡️ Dolch (R): sticht ganz schnell zu – schlägt ab, worauf du zielst. Kopf ab = gefangen!'; if (ich && waffeOk(ich.waffe) === 'hacke') return '⛏️ Spitzhacke (R): schlägt Teile ab – Kopf ab = gefangen!'; const w = WAFFEN[waffeOk(ich && ich.waffe)]; return `${w.name} (${w.kraft})`; }
 let ladenOffen = false;
 function vorschauZeigen() {
   if (vorschau) vorschauSzene.remove(vorschau);
@@ -4218,4 +4283,4 @@ anzeigenImSpiel(false);
 requestAnimationFrame(schleife);
 
 // Für Tests von außen
-window.AFFEN = { baueMuetze, MUETZE_ORT, MONSTER_TYPEN, lochMesh, bauchLoch, WR, tasten, MUSIK, spiel, affen, hand, lavaSetzen, get ich() { return ich; }, offlineStarten, KOLL, setzeBlick(g, n) { gier = g; nick = n; }, THREE, baueMonster, baueAffe, zerrupfen, szene, kamera, get ichZupf() { return ichZupf; }, get ichPack() { return ichPack; }, teilImGriff, lochZiel, kosmetikSetzen, baueWaffe, armSetzen, waffeAnimieren };
+window.AFFEN = { hammerKopfOrt, baueMuetze, MUETZE_ORT, MONSTER_TYPEN, lochMesh, bauchLoch, WR, tasten, MUSIK, spiel, affen, hand, lavaSetzen, get ich() { return ich; }, offlineStarten, KOLL, setzeBlick(g, n) { gier = g; nick = n; }, THREE, baueMonster, baueAffe, zerrupfen, szene, kamera, get ichZupf() { return ichZupf; }, get ichPack() { return ichPack; }, teilImGriff, lochZiel, kosmetikSetzen, baueWaffe, armSetzen, waffeAnimieren };
