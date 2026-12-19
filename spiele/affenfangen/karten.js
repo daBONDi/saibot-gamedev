@@ -2057,7 +2057,7 @@ export function weitereKarten(w) {
         g.userData.mund.scale.set(1, buh ? 2.4 : 1.3, 0.5);
         if (ich && !buh && g.position.distanceTo(ich.pos) < 3.2 && T - SP.buhT > 4) {
           SP.buhT = T; gs.buhT = 1.2;
-          const s = w.klang && w.klang(); if (s) { s.ton(300, 1.3, 0.09, 'sine', 170); s.ton(305, 1.3, 0.05, 'triangle', 175); }   // 👻 Buuuuh!
+          if (!(w.probe && w.probe('geist_buh', 0.9))) { const s = w.klang && w.klang(); if (s) { s.ton(300, 1.3, 0.09, 'sine', 170); s.ton(305, 1.3, 0.05, 'triangle', 175); } }   // 👻 Buuuuh!
           if (w.meldung) w.meldung('👻 BUUUUH!', '#d8e4ff', 1.2);
         }
       }
@@ -2075,6 +2075,11 @@ export function weitereKarten(w) {
         b.t += dt * 0.8; if (b.t > 1) { b.t = 0; b.x = (Math.random() - 0.5) * 1.4; b.z = (Math.random() - 0.5) * 1.4; }
         b.m.position.set(SP.kessel.x + b.x, 1.13 + b.t * 0.35, SP.kessel.z + b.z); b.m.scale.setScalar(0.4 + b.t * 1.2);
       }
+      if (ich && w.probe) {   // 🧪 Blubbern in der Hexenstube
+        SP.blubbT = (SP.blubbT || 0) - dt;
+        const d = Math.hypot(ich.pos.x - SP.kessel.x, ich.pos.z - SP.kessel.z);
+        if (SP.blubbT <= 0 && d < 12) { SP.blubbT = 1.8; w.probe('kessel_blubbern', Math.max(0.1, 1 - d / 12) * 0.7); }
+      }
       if (SP.kesselLicht) SP.kesselLicht.intensity = 7 + Math.sin(T * 3) * 2 + (SP.lacheT > T - 1.5 ? 10 : 0);
       // 🧙 Hexe rührt – und lacht, wenn du kommst
       const hx = SP.hexe;
@@ -2086,7 +2091,7 @@ export function weitereKarten(w) {
           if (d < 8) blick = Math.max(-1.2, Math.min(1.2, Math.atan2(dx, dz) - hx.g.rotation.y - (Math.atan2(dx, dz) - hx.g.rotation.y > Math.PI ? Math.PI * 2 : 0)));
           if (d < 4 && T - SP.lacheT > 8) {
             SP.lacheT = T;
-            const s = w.klang && w.klang();
+            const s = !(w.probe && w.probe('hexe_lachen', 1)) && w.klang && w.klang();
             if (s) for (let k = 0; k < 7; k++) { s.ton(950 - k * 45 + (k % 2) * 160, 0.09, 0.06, 'square', 760 - k * 35, k * 0.12); s.ton(1900 - k * 90, 0.06, 0.015, 'sine', 1500, k * 0.12); }   // Hihihihi!
             if (w.meldung) w.meldung('🧙 Hihihihi!<br><small>Spring in meinen Zaubertrank, Äffchen!</small>', '#9dff6a', 2.2);
           }
@@ -2106,8 +2111,10 @@ export function weitereKarten(w) {
       }
     },
     klang(s) {
-      const r = Math.random();
-      if (r < 0.35) { s.ton(420, 0.35, 0.04, 'sine', 390); s.ton(380, 0.5, 0.04, 'sine', 360, 0.45); }   // 🦉 Huhu
+      const r = Math.random(), ich = w.ich && w.ich();
+      const imSaal = ich && Math.abs(ich.pos.x) < 14 && ich.pos.z > -18 && ich.pos.z < 4;
+      if (imSaal && w.probe && Math.random() < 0.7) { w.probe('moebel_knarren', 0.6); return; }   // 🪑 fliegende Möbel knarren
+      if (r < 0.35) { if (!(w.probe && w.probe('eule', 0.45))) { s.ton(420, 0.35, 0.04, 'sine', 390); s.ton(380, 0.5, 0.04, 'sine', 360, 0.45); } }   // 🦉 Huhu
       else if (r < 0.7) s.rauschen(3, 500, 0.6, 0.05, 'lowpass');   // 🌬️ Heulender Wind
       else { s.ton(160, 1.6, 0.03, 'sine', 120); s.ton(240, 1.4, 0.02, 'triangle', 180, 0.2); }   // 👻 fernes Stöhnen
     },

@@ -4,7 +4,7 @@
 //  dadurch schiebt man den Körper – loslassen = fliegen!
 // =====================================================================
 import * as THREE from 'three';
-import { weitereKarten } from './karten.js?v=11';
+import { weitereKarten } from './karten.js?v=12';
 import { kosmetikAnbauen, koOk, zufallsKo, laden, bananenDazu, ladenZeigen, KOSMETIK } from './kosmetik.js?v=6';
 
 const VERSION = 16;
@@ -324,7 +324,7 @@ function bauUrwald() {
 //  🗺️ Alle Karten
 // ---------------------------------------------------------------------
 const WK = weitereKarten({ THREE, kiste, saeule, deko, boden, malTextur, flecken, zufall, gruppe: kartenGruppe, koll: KOLL, fassbar: FASSBAR,
-  ich: () => ich, klang: () => (ac ? { ton, rauschen } : null), meldung: (h, f, d) => meldung(h, f, d),
+  ich: () => ich, klang: () => (ac ? { ton, rauschen } : null), probe: (n, l) => probe(n, l, 0.5), meldung: (h, f, d) => meldung(h, f, d),
   monsterListe: () => MONSTER_TYPEN.map(t => [t, MONSTER[t].name, WAFFEN[MONSTER[t].waffe].name]), monsterBauen: t => lobbyMonster(t) });
 // 👹 Monster für die Lobby-Galerie: mit Waffe und Armen in Pose
 function lobbyMonster(typ) {
@@ -481,6 +481,9 @@ const PROBEN = {
   affenschrei: [2, 3, 4], bohren: [1, 2, 3, 4], boing: [2, 3], greifen_holz: [1, 2, 3, 4], hieb: [1, 2, 3, 4],
   knurren: [2, 3, 4], packen: [1, 3, 4], platsch: [4], plopp: [1, 4], reissen: [1, 4], saege: [1, 3, 4],
   sieg_jubel: [1, 2, 3, 4], knopf: [1, 2, 3, 4], landen: [1, 2, 3, 4], hoehle_wind: [1, 2, 3, 4], portal_weich: [1, 2, 3, 4],
+  // 🆕 v47 (noch alle 4 Versionen, bis Favoriten ausgesucht sind)
+  robofaust: [1, 2, 3, 4], dolch_stich: [1, 2, 3, 4], verschollen_stoehnen: [1, 2, 3, 4], bauch_auf: [1, 2, 3, 4],
+  geist_buh: [1, 2, 3, 4], hexe_lachen: [1, 2, 3, 4], kessel_blubbern: [1, 2, 3, 4], moebel_knarren: [1, 2, 3, 4], eule: [1, 2, 3, 4],
 };
 const probenPuffer = {}, probenZuletzt = {};
 let probenGeladen = false;
@@ -492,6 +495,7 @@ function probenLaden(a) {
   }
 }
 // Spielt einen KI-Sound. Gibt false zurück, wenn er (noch) nicht geladen ist → dann kommt der alte Ton
+let stoehnT = 5;
 function probe(name, laut = 1, pause = 0.08) {
   const a = audio(); if (!a) return false;
   probenLaden(a);
@@ -2224,7 +2228,7 @@ function cyborgSchlag() {
   if (!ichPack || performance.now() < cyborgSchlagT) return;
   cyborgSchlagT = performance.now() + 450;
   ich.schwungT = 0.35;
-  SFX.hieb(); SFX.tap('metall', 1.2);
+  if (!probe('robofaust', 0.9)) { SFX.hieb(); SFX.tap('metall', 1.2); }
   const teil = teilImGriff(kamera.getWorldDirection(new THREE.Vector3()));
   if (teil) packWunsch('reissen', { teil });
 }
@@ -2657,6 +2661,7 @@ function bauchLoch(e, rumpf) {
   for (const p of e.zerrupft.teile) if (p !== rumpf) p.v.multiplyScalar(1.3);   // alles fliegt noch weiter weg
   const wo = () => new THREE.Vector3(0, -0.05, 0.35).applyQuaternion(g.quaternion).add(g.position);
   for (let k = 0; k < 40; k++) flocke(wo(), k < 6);
+  const dist = ich ? ich.pos.distanceTo(wo()) : 0; probe('bauch_auf', clamp(1 - dist / 40, 0.1, 1));
   for (let n = 1; n <= 8; n++) setTimeout(() => { if (g.parent) for (let k = 0; k < 6; k++) flocke(wo(), false); }, n * 180);   // quillt noch eine Weile
   SFX.bohren(0.4);
 }
@@ -2922,7 +2927,7 @@ function ereignisZeigen(ev) {
     if (ev.w === 'saege' && e !== ich) e.turboT = 4;
     const d = Array.isArray(ev.p) && ich ? ich.pos.distanceTo(new THREE.Vector3(zahl(ev.p[0]), zahl(ev.p[1]), zahl(ev.p[2]))) : 0;
     const laut = clamp(1 - d / 45, 0.05, 1) * 0.35;
-    if (istSchlag(ev.w)) { SFX.hieb(); if (ev.w === 'robohand') SFX.tap('metall', 1.2); } else if (ev.w === 'bohrer') SFX.bohren(laut); else SFX.saege(laut);
+    if (istSchlag(ev.w)) { const nah = clamp(1 - d / 45, 0.08, 1); if (ev.w === 'robohand') { if (!probe('robofaust', nah * 0.9)) { SFX.hieb(); SFX.tap('metall', 1.2); } } else if (ev.w === 'dolch') { if (!probe('dolch_stich', nah)) SFX.hieb(); } else SFX.hieb(); } else if (ev.w === 'bohrer') SFX.bohren(laut); else SFX.saege(laut);
   }
   else if (ev.k === 'gepackt') {
     const o = affen.get(ev.wer), j = affen.get(ev.von); if (!o || !j) return;
@@ -3733,6 +3738,12 @@ function schleife(jetzt) {
     }
     hudUpdate(dt);
     try { voiceUpdate(); } catch (e) { /* Voice-Chat darf nie das Spiel kaputt machen */ }
+    stoehnT -= dt;
+    if (stoehnT <= 0 && ich) {   // 🤍 der Verschollene stöhnt, wenn er in der Nähe ist
+      stoehnT = rnd(4, 8);
+      let nah = 99; for (const e of affen.values()) if (e !== ich && istMonster(e) && monsterOk(e.monsterTyp) === 'verschollen') nah = Math.min(nah, e.pos.distanceTo(ich.pos));
+      if (nah < 22) probe('verschollen_stoehnen', clamp(1 - nah / 22, 0.1, 1) * 0.8);
+    }
     vogelT -= dt; if (vogelT <= 0) { vogelT = rnd(2, 7); if (ac && karte.klang) karte.klang({ ton, rauschen }); }
   } else {
     // Menü: Kamera kreist langsam um den großen Baum
