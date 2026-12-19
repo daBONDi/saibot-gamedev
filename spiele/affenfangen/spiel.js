@@ -1661,7 +1661,7 @@ function ichArmeFarbe() {
   ichHaende.forEach((h, i) => { h.userData.krallen.visible = monster && !(bohrArm && i === 1); for (const f of h.userData.faust) f.visible = !(bohrArm && i === 1); });
   if (!ichWaffe || ichWaffe.userData.typ !== waffeOk(ich.waffe)) {
     if (ichWaffe) ichHaende[1].remove(ichWaffe);
-    ichWaffe = baueWaffe(waffeOk(ich.waffe)); ichWaffe.scale.setScalar(ich.waffe === 'robohand' ? 1.9 : 0.8);
+    ichWaffe = baueWaffe(waffeOk(ich.waffe)); ichWaffe.scale.setScalar(ich.waffe === 'robohand' ? 1.9 : ich.waffe === 'dolch' ? 1.1 : 0.8);
     ichWaffe.traverse(o => { o.frustumCulled = false; });
     ichHaende[1].add(ichWaffe);
   }
