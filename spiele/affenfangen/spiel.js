@@ -27,7 +27,7 @@ const r2 = x => Math.round(x * 100) / 100;
 
 const FARBEN = ['#8a5a32', '#d98a3d', '#f2d16b', '#8d8d8d', '#3b3b3b', '#e86f9a', '#6fb3ff', '#62c46b', '#a67cff', '#ffffff', '#ff5a5a', '#2fd1c4'];
 const BOT_NAMEN = ['Kokos', 'Mango', 'Flitzi', 'Wuschel', 'Bambus', 'Kiwi', 'Zappel', 'Pfirsich', 'Brummi', 'Lulu'];
-const MODUS_NAME = { lava: '👹 Monster-Seuche', parasit: '🦠 Parasit-Jagd', fangen: '🖐️ Klassisch Fangen', frei: '🌴 Freies Klettern' };
+const MODUS_NAME = { lava: '👹 Monster-Seuche', fangen: '🖐️ Klassisch Fangen', frei: '🌴 Freies Klettern' };
 const RUNDEN_ZEIT = { lava: 150, parasit: 150, fangen: 120, frei: 0 };
 const ENDLOS = 99999;   // ♾️ Runde ohne Zeitlimit
 const SONAR_ZEIT = 45;
@@ -3044,7 +3044,7 @@ window.affenHandy = { imSpiel: false };
 
 function offlineStarten(lobby = false) {
   alleEntfernen();
-  spiel.modus = lobby ? 'frei' : $('modus').value; botStufe = +$('stufe').value;
+  spiel.modus = lobby ? 'frei' : (MODUS_NAME[$('modus').value] ? $('modus').value : 'lava'); botStufe = +$('stufe').value;
   karteLaden(lobby ? 'lobby' : $('karte').value);
   stimmungSetzen(spiel.modus === 'parasit');
   ich = neuerAffe('ich', meinName(), meineFarbe, 'ich');
@@ -3283,7 +3283,7 @@ function gastWeg(pid) {
   else hostLobbyAktualisieren();
 }
 function hostStarten(lobby = false) {
-  spiel.modus = lobby ? 'frei' : $('modus').value; botStufe = +$('stufe').value;
+  spiel.modus = lobby ? 'frei' : (MODUS_NAME[$('modus').value] ? $('modus').value : 'lava'); botStufe = +$('stufe').value;
   karteLaden(lobby ? 'lobby' : $('karte').value);
   stimmungSetzen(spiel.modus === 'parasit');
   packAllesWeg();
