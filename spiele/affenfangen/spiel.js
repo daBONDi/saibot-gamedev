@@ -1079,15 +1079,23 @@ function baueWaffe(typ) {
   const holz = STD(0x8a5a2b), metall = STD(0xb8bcc4, { metalness: 0.8, roughness: 0.3 }), dunkel = STD(0x2a2c30, { metalness: 0.4 });
   let dreh = null;
   if (typ === 'hammer') {
-    // 🔨 Hammer, steckt DURCH die Hand: der Stiel geht durch die Faust, vorne sitzt der schwere Kopf
-    const eisen = STD(0x3a3d44, { metalness: 0.45, roughness: 0.35 }), blank = STD(0xb8bcc4, { metalness: 0.5, roughness: 0.25 }), leder = STD(0x2a1a12, { roughness: 0.9 });
-    teil(new THREE.CylinderGeometry(0.026, 0.032, 0.78, 10), holz, 0, 0, 0.2, Math.PI / 2);                 // Stiel
-    for (let k = 0; k < 4; k++) teil(new THREE.TorusGeometry(0.034, 0.008, 4, 10), leder, 0, 0, -0.14 + k * 0.04);   // Griff-Wicklung
-    teil(new THREE.SphereGeometry(0.04, 8, 6), eisen, 0, 0, -0.2);
-    teil(new THREE.CylinderGeometry(0.105, 0.105, 0.3, 14), eisen, 0, 0, 0.6);                               // Hammerkopf (quer zum Stiel)
-    for (const sy of [-1, 1]) { teil(new THREE.CylinderGeometry(0.12, 0.12, 0.05, 14), blank, 0, sy * 0.16, 0.6); teil(new THREE.TorusGeometry(0.108, 0.012, 5, 14), blank, 0, sy * 0.09, 0.6, Math.PI / 2); }
-    teil(new THREE.BoxGeometry(0.07, 0.09, 0.05), blank, 0, 0, 0.71);                                         // Stiel-Kappe vorne
-    teil(new THREE.BoxGeometry(0.05, 0.03, 0.012), STD(0x7a3a1a, { roughness: 1 }), 0.09, 0.05, 0.62);        // Rost
+    // 🔨 Vorschlaghammer, steckt DURCH die Hand: langer grauer Stiel mit blauem Griff, schwarzer achteckiger Kopf mit blanken Schlagflächen
+    const schwarz = STD(0x1b1d22, { metalness: 0.3, roughness: 0.55 }), blank = STD(0xd2d6dc, { metalness: 0.55, roughness: 0.2 });
+    const grau = STD(0xb4b8bd, { roughness: 0.5 }), blau = STD(0x1e8fd6, { roughness: 0.6 }), kappe = STD(0x8a8e94, { roughness: 0.6 });
+    teil(new THREE.CylinderGeometry(0.026, 0.03, 0.68, 12), grau, 0, 0, 0.42, Math.PI / 2);                  // Stiel (grau, vorne)
+    teil(new THREE.CylinderGeometry(0.036, 0.033, 0.62, 12), blau, 0, 0, -0.2, Math.PI / 2);                 // blauer Gummigriff (hinten, geht durch die Faust)
+    teil(new THREE.CylinderGeometry(0.031, 0.036, 0.04, 12), blau, 0, 0, 0.1, Math.PI / 2);                  // Übergang Griff → Stiel
+    teil(new THREE.CylinderGeometry(0.046, 0.036, 0.07, 12), kappe, 0, 0, -0.54, Math.PI / 2);               // graue Endkappe
+    teil(new THREE.CylinderGeometry(0.05, 0.05, 0.05, 12), schwarz, 0, 0, 0.7, Math.PI / 2);                 // schwarzer Kragen am Kopf
+    const kopf = new THREE.Group(); kopf.position.set(0, 0, 0.78); kopf.rotation.y = Math.PI / 8; g.add(kopf);
+    const kt = (geo, mat, y, sx = 1) => { const m = new THREE.Mesh(geo, mat); m.position.y = y; m.scale.set(sx, 1, sx); m.castShadow = true; kopf.add(m); return m; };
+    kt(new THREE.CylinderGeometry(0.115, 0.115, 0.2, 8), schwarz, 0);                                         // Mitte (achteckig, etwas dicker)
+    for (const sy of [-1, 1]) {
+      kt(new THREE.CylinderGeometry(sy > 0 ? 0.1 : 0.115, sy > 0 ? 0.115 : 0.1, 0.05, 8), schwarz, sy * 0.125);   // Schulter
+      kt(new THREE.CylinderGeometry(0.1, 0.1, 0.11, 8), schwarz, sy * 0.205);                                  // Schlag-Ende
+      kt(new THREE.CylinderGeometry(sy > 0 ? 0.088 : 0.1, sy > 0 ? 0.1 : 0.088, 0.03, 8), blank, sy * 0.275);  // blanke Fase
+      kt(new THREE.CylinderGeometry(0.088, 0.088, 0.012, 8), blank, sy * 0.295);                               // blanke Schlagfläche
+    }
   } else if (typ === 'dolch') {
     // 🗡️ kleiner Dolch, steckt DURCH die Hand: Klinge kommt vorne aus der Faust, Griff hinten raus
     const klinge = STD(0xd8dce4, { metalness: 0.4, roughness: 0.2 }), griff = STD(0x3a2418, { roughness: 0.8 }), rost = STD(0x7a3a1a, { roughness: 1 });
