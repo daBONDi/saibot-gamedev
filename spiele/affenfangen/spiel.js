@@ -1254,6 +1254,7 @@ function baueCyborg() {
   const HALB = [Math.PI / 2, Math.PI];   // Halbkugel nur auf der rechten Seite (+x)
   // Körper: Fell, rechts Stahlpanzer drüber
   const koerper = new THREE.Group(); g.add(koerper);
+  const DUENN = [0.5, 1.05, 0.6];   // Körper schmal + flach
   const kp = (geo, mat, x, y, z, sx = 1, sy = 1, sz = 1) => teil(geo, mat, x, y, z, sx, sy, sz, koerper);
   kp(new THREE.SphereGeometry(0.4, 22, 18), fell, 0, 0, 0, 1, 1.1, 0.85);
   kp(new THREE.SphereGeometry(0.2, 14, 10, Math.PI * 1.5, Math.PI), haut, -0.005, -0.06, 0.2, 1, 1.3, 0.75);   // heller Bauch (nur links)
@@ -1276,8 +1277,9 @@ function baueCyborg() {
   // Schwanz: Fell, Spitze aus Stahl
   ringelSchwanz((geo, mat, x, y, z) => kp(geo, mat, x, y, z), fell, 0, -0.2, -0.3, 0.04, 1);
   kp(new THREE.SphereGeometry(0.05, 8, 6), stahl, 0, 0.2, -0.45);
+  koerper.scale.set(...DUENN);   // 🦴 sehr dünn!
   // Kopf
-  const kopf = new THREE.Group(); kopf.position.set(0, 0.62, 0.05); g.add(kopf);
+  const kopf = new THREE.Group(); kopf.position.set(0, 0.64, 0.03); kopf.scale.set(0.78, 1, 0.85); g.add(kopf);
   const kt = (geo, mat, x, y, z, sx = 1, sy = 1, sz = 1) => teil(geo, mat, x, y, z, sx, sy, sz, kopf);
   kt(new THREE.SphereGeometry(0.27, 20, 16), fell, 0, 0, 0);
   kt(new THREE.SphereGeometry(0.276, 20, 16, ...HALB), stahl, 0.004, 0, 0);
@@ -1316,9 +1318,9 @@ function baueCyborg() {
   // Haar-Büschel nur links
   for (let k = 0; k < 4; k++) kt(new THREE.ConeGeometry(0.03, 0.1, 5), fell, -0.05 - k * 0.04, 0.27 - k * 0.015, -0.02).rotation.z = 0.3 + k * 0.15;
   // Kabel vom Kopf in den Körper (rechts)
-  for (const [x, c] of [[0.12, 0xd02a2a], [0.18, 0x2a5ad0]]) g.add(roehre([[x, 0.47, -0.12], [x + 0.06, 0.38, -0.22], [x + 0.03, 0.25, -0.3]], 0.016, STD(c), 12));
+  for (const [x, c] of [[0.07, 0xd02a2a], [0.1, 0x2a5ad0]]) g.add(roehre([[x, 0.5, -0.1], [x + 0.03, 0.38, -0.16], [x + 0.02, 0.25, -0.2]], 0.012, STD(c), 12));
   // Arme: links Fellarm mit Affenhand, rechts dünner Eisenstab-Arm
-  const { arme, haende } = armeBauen(fell, 0.085, (h, i) => {
+  const { arme, haende } = armeBauen(fell, 0.045, (h, i) => {
     if (i === 1) {   // Hand kommt als Waffe (baueRobohand) – hier nur der Gelenk-Sockel
       h.userData.bohrHand = true;
       teil(new THREE.SphereGeometry(0.04, 10, 8), naht, 0, 0, -0.02, 1, 1, 1, h);
@@ -1335,7 +1337,7 @@ function baueCyborg() {
   arme[1].add(roehre(helix, 0.007, STD(0xd02a2a), 40));   // rotes Kabel windet sich um den Arm
   for (const y of [0.2, 0.5, 0.8]) { const ring = new THREE.Mesh(new THREE.TorusGeometry(0.04, 0.008, 5, 12), chrom); ring.position.y = y; ring.rotation.x = Math.PI / 2; arme[1].add(ring); }
   g.scale.setScalar(1.25);
-  g.userData = { fell, arme, haende, maxArm: 1.5, monster: true, schulter: [new THREE.Vector3(-0.42, 0.28, 0.05), new THREE.Vector3(0.44, 0.28, 0.05)],
+  g.userData = { fell, arme, haende, maxArm: 1.5, monster: true, schulter: [new THREE.Vector3(-0.23, 0.3, 0.03), new THREE.Vector3(0.24, 0.3, 0.03)],
     wackel(t) {
       kopf.rotation.y = Math.sin(t * 0.7) * 0.35 + (Math.sin(t * 9) > 0.97 ? 0.08 : 0);   // ruckelt manchmal wie ein Roboter
       augeM.emissiveIntensity = 2 + Math.sin(t * 4) * 0.8 + (Math.random() < 0.03 ? -1.5 : 0);
@@ -1343,7 +1345,7 @@ function baueCyborg() {
       scan.material.opacity = 0.12 + Math.max(0, Math.sin(t * 2.5)) * 0.2;
       birne.visible = Math.sin(t * 6) > -0.3;
       kern.material.emissiveIntensity = 1.6 + Math.sin(t * 3) * 0.9;
-      const atem = Math.sin(t * 2); koerper.scale.set(1 + atem * 0.015, 1 + atem * 0.02, 1 + atem * 0.015);
+      const atem = Math.sin(t * 2); koerper.scale.set(DUENN[0] * (1 + atem * 0.015), DUENN[1] * (1 + atem * 0.02), DUENN[2] * (1 + atem * 0.015));
     } };
   return g;
 }
