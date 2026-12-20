@@ -2005,7 +2005,7 @@ let wrRollZiel = 0;
 function wallRunStart(e, nx, nz) {
   const tx = e.vel.x - nx * (e.vel.x * nx + e.vel.z * nz), tz = e.vel.z - nz * (e.vel.x * nx + e.vel.z * nz);
   const tl = Math.hypot(tx, tz);
-  if (tl < WR.MIN_TEMPO) return false;
+  if (tl < WR.MIN_TEMPO || e.geworfenT > 0) return false;   // 🤾 geworfen: kein Wall-Run, sondern KLATSCH an die Wand
   WR.an = { nx, nz, tx: tx / tl, tz: tz / tl, t: 0, weg: 0, tempo: Math.max(tl, 6) };
   e.vel.y = Math.max(e.vel.y, 2.2);
   SFX.tap('holz', 2);
@@ -2682,7 +2682,8 @@ function cyborgSchlag() {
 }
 function waffeAusloesen() {
   if (ich && (istCyborg(ich) || istHammer(ich)) && ichPack) { cyborgSchlag(); return; }
-  if (ich && istSaege(ich) && ichPack) return;   // 🪚 beim Festhalten: E halten zum Sägen
+  if (ich && istSaege(ich) && ichPack) return;
+  if (ich && istHunter(ich) && ichPack) { packWunsch('werfen', { d: r3(kamera.getWorldDirection(new THREE.Vector3())) }); return; }   // 🤾 Hunter: Affen WERFEN   // 🪚 beim Festhalten: E halten zum Sägen
   if (!ich || !istMonster(ich) || spiel.phase !== 'laeuft' || ich.waffeT > 0 || festgehalten(ich) || istHunter(ich)) return;
   const wf = waffeOk(ich.waffe);
   const dir = kamera.getWorldDirection(new THREE.Vector3());
@@ -2793,6 +2794,17 @@ function packHost(j, art, d = {}) {
     // 🌀 DURCHGEBOHRT! Kopf/Bauch: kurz durchschauen lassen, dann gefangen. Arm/Schwanz: fällt ab.
     if (FANG_TEILE.includes(d.teil)) { o.durchT = DURCH_ZEIT; o.durchTeil = d.teil; o.packZeit = Math.max(o.packZeit, DURCH_ZEIT + 1); }
     else ereignis({ k: 'abgerissen', wer: o.id, von: j.id, teil: d.teil });
+  } else if (art === 'werfen') {   // 🤾 Hunter wirft den gepackten Affen
+    const o = affen.get(j.packOpfer);
+    if (!o || !istHunter(j) || !Array.isArray(d.d) || d.d.length !== 3) return;
+    const dir = new THREE.Vector3(...d.d.map(v => clamp(zahl(v), -1, 1)));
+    if (dir.lengthSq() < 0.1) return;
+    dir.normalize();
+    j.packOpfer = null; o.gepacktVon = null; o.durchT = 0;
+    const v = dir.clone().multiplyScalar(WURF_KRAFT); v.y = Math.max(v.y, 0) + 3;
+    const start = j.pos.clone().addScaledVector(dir, 1.1); start.y = Math.max(start.y, j.pos.y + 0.2);
+    if (inWand(start)) start.copy(j.pos).y += 0.3;
+    ereignis({ k: 'geworfen', wer: o.id, von: j.id, v: r3(v), p: r3(start) });
   } else if (art === 'ritz') {
     const o = affen.get(j.packOpfer);
     if (!o || !(istBohrer(j) || istSaege(j)) || !RITZ_TEILE.includes(d.teil) || o.fehlt.has(d.teil) || o.durchT > 0) return;
@@ -2866,6 +2878,30 @@ const DURCH_ZEIT = 1.4;
 const GESICHT_ZEIT = 1.8;
 // ✏️ FREI RITZEN & BOHREN: wo der Bohrer / die Säge den Körper berührt, reißt der Stoff auf – überall, keine festen Punkte
 const RITZ_TEILE = ['kopf', 'rumpf', 'armL', 'armR', 'schwanz'];
+// 🤾 WERFEN: Hunter wirft Affen – wer hart an eine Wand klatscht, fliegt auseinander
+const WURF_KRAFT = 19, WURF_ZEIT = 1.6, KLATSCH_FANG = 11, KLATSCH_TEIL = 6;
+function wurfPruefen(e, dt, rechner) {   // nur wer diesen Affen bewegt, merkt den Aufprall
+  if (!(e.geworfenT > 0)) return;
+  e.geworfenT -= dt;
+  if (!(e === ich || (rechner && e.art === 'bot'))) return;
+  const hv = Math.hypot(e.vel.x, e.vel.z);
+  if ((e.wurfVor || 0) > KLATSCH_TEIL && e.wurfVor - hv > KLATSCH_TEIL * 0.8) {   // plötzlich gestoppt = KLATSCH!
+    const v = e.wurfVor; e.geworfenT = Math.min(e.geworfenT, 0.25);
+    if (!netz.aktiv || netz.host) klatschHost(e, v); else senden(netz.conn, { t: 'klatsch', v: r2(v) });
+  }
+  e.wurfVor = hv;
+}
+function klatschHost(e, v) {
+  const j = affen.get(e.geworfenVon);
+  ereignis({ k: 'klatsch', wer: e.id, v: r2(v), p: r3(e.pos) });
+  if (!j || !istMonster(j) || istMonster(e) || spiel.phase !== 'laeuft' || e.knast || e.schleim) return;
+  if (v >= KLATSCH_FANG) erwischen(j, e, 'kopf');   // 💥 so hart = auseinander!
+  else {
+    const teile = ['armL', 'armR', 'schwanz'].filter(t => !e.fehlt.has(t));
+    if (teile.length) ereignis({ k: 'abgerissen', wer: e.id, von: j.id, teil: teile[Math.floor(Math.random() * teile.length)] });
+    e.langsamT = 2;
+  }
+}
 const RITZ_MAX = { kopf: 45, rumpf: 70, armL: 16, armR: 16, schwanz: 12 };   // so viele Risse, dann ist das Teil kaputt
 const RITZ_BLEIB = 0.9;   // 🌀 so lange an einer Stelle bleiben = ganz durchbohren
 const RITZ_GEO = new THREE.CircleGeometry(1, 9);
@@ -3592,7 +3628,7 @@ function erwischtBild(ev) {
   o.gepacktVon = null;
   if (o.plattT > 0) return;   // 🥞 vom Hammer platt gehauen: nicht zerrupfen, er liegt flach da
   if (o.zerrupft && o.zerrupft.manuell && !o.zerrupft.gerissen) reissen(o, BOHR_TEILE.includes(ev.teil) ? ev.teil : 'kopf');
-  else zerrupfen(o, j && kannPacken(j) && !istCyborg(j) ? j : null);   // Waffen-Treffer: sofort auseinander, Hunter: packen + reißen
+  else zerrupfen(o, j && kannPacken(j) && !istCyborg(j) && !(o.geworfenT > 0) ? j : null);   // 🤾 geworfen: sofort auseinander an der Wand   // Waffen-Treffer: sofort auseinander, Hunter: packen + reißen
 }
 
 // Ereignisse: Text + Ton, und online an alle schicken
@@ -3709,7 +3745,7 @@ function ereignisZeigen(ev) {
     const o = affen.get(ev.wer), j = affen.get(ev.von); if (!o || !j) return;
     o.gepacktVon = j.id; j.packOpfer = o.id; j.packHand = ev.h ? 1 : 0; j.zupfTeil = null;
     zerrupfen(o, j, true);
-    if (j === ich) { ichPack = { opfer: o.id, h: j.packHand }; ichZupf = null; haltGier = gier; meldung(istHammer(j) ? '✊ GEPACKT!<br><small>Ziel mit dem Fadenkreuz und hau mit E oder R drauf – Kopf oder Bauch = gefangen!</small>' : istSaege(j) ? '✊ GEPACKT!<br><small>Halte E und fahr mit der Maus über den Affen: überall reinsägen!</small>' : istCyborg(j) ? '✊ GEPACKT!<br><small>Ziel mit dem Fadenkreuz und hau mit E oder R zu – KOPF AB = gefangen!</small>' : istBohrer(j) ? '✊ GEPACKT!<br><small>Halte E und fahr mit der Maus über den Affen: überall ritzen! Still halten = durchbohren!</small>' : '✊ GEPACKT!<br><small>Ziel mit dem Fadenkreuz (für einen Arm zur Seite drehen), andere Hand halten – und RUCK mit der Maus!</small>', '#ffb070', 3); }
+    if (j === ich) { ichPack = { opfer: o.id, h: j.packHand }; ichZupf = null; haltGier = gier; meldung(istHunter(j) ? '✊ GEPACKT!<br><small>Ruck mit der Maus = Teil abreißen · <b>R = WERFEN</b> – am besten gegen eine Wand!</small>' : istHammer(j) ? '✊ GEPACKT!<br><small>Ziel mit dem Fadenkreuz und hau mit E oder R drauf – Kopf oder Bauch = gefangen!</small>' : istSaege(j) ? '✊ GEPACKT!<br><small>Halte E und fahr mit der Maus über den Affen: überall reinsägen!</small>' : istCyborg(j) ? '✊ GEPACKT!<br><small>Ziel mit dem Fadenkreuz und hau mit E oder R zu – KOPF AB = gefangen!</small>' : istBohrer(j) ? '✊ GEPACKT!<br><small>Halte E und fahr mit der Maus über den Affen: überall ritzen! Still halten = durchbohren!</small>' : '✊ GEPACKT!<br><small>Ziel mit dem Fadenkreuz (für einen Arm zur Seite drehen), andere Hand halten – und RUCK mit der Maus!</small>', '#ffb070', 3); }
     else if (o === ich) meldung('😱 GEPACKT!<br><small>Drück ganz schnell Q und E zum Zappeln!</small>', '#ff7a3d', 3);
   }
   else if (ev.k === 'tafel' && Array.isArray(ev.z)) { if (karte.lobby) karte.tafelMalen(ev.z.slice(0, 6).map(x => String(x).slice(0, 40))); }
@@ -3752,6 +3788,30 @@ function ereignisZeigen(ev) {
     }
     if (o === ich) meldung(kopfBauch ? `😱 DURCHGEBOHRT!<br><small>Man kann durch dich durchschauen …</small>` : '😱 Durchgebohrt – das Teil fällt ab!', '#ff7a3d', 1.6);
     else if (j === ich) meldung(kopfBauch ? `🌀 DURCHGEBOHRT! Schau mal durch! 👀` : '🌀 Durchgebohrt – ab damit!', '#ffb070', 1.4);
+  }
+  else if (ev.k === 'geworfen') {
+    const o = affen.get(ev.wer), j = affen.get(ev.von);
+    if (j) { j.packOpfer = null; j.zupfTeil = null; }
+    if (j === ich) { ichPack = null; ichZupf = null; meldung('🤾 GEWORFEN! Ab an die Wand!', '#ffb070', 1.2); }
+    if (!o || !Array.isArray(ev.v) || !Array.isArray(ev.p)) return;
+    o.gepacktVon = null;
+    if (o.zerrupft && o.zerrupft.manuell) zerrupftWeg(o);
+    o.geworfenT = WURF_ZEIT; o.geworfenVon = ev.von;
+    const rechner = !netz.aktiv || netz.host;
+    if (o === ich || (rechner && o.art === 'bot')) {
+      o.pos.set(...ev.p.map(v => zahl(v))); o.vel.set(...ev.v.map(v => zahl(v, -40, 40))); o.boden = false; o.wurfVor = Math.hypot(o.vel.x, o.vel.z);
+      if (o === ich) { for (const h of hand) { h.fest = false; h.pauseT = 0.5; } verlauf.length = 0; WR.an = null; meldung('😱 DU FLIEGST!', '#ff7a3d', 1.2); }
+      if (o.art === 'bot') o.kiT = WURF_ZEIT;
+    }
+    rauschen(0.35, 1400, 2.5, 0.35); SFX.hieb();
+  }
+  else if (ev.k === 'klatsch') {
+    const o = affen.get(ev.wer); if (!o) return;
+    const wo = Array.isArray(ev.p) ? new THREE.Vector3(...ev.p.map(v => zahl(v))) : o.pos;
+    for (let k = 0; k < 18; k++) flocke(wo, k < 6);
+    const nah = ich ? clamp(1 - ich.pos.distanceTo(wo) / 40, 0.1, 1) : 0.5;
+    probe('platsch', nah) || SFX.gefangen(); ton(90, 0.25, 0.4 * nah, 'sine', 40);
+    if (o === ich) meldung(zahl(ev.v) >= KLATSCH_FANG ? '💥 KLATSCH an die Wand!' : '💥 Autsch! KLATSCH!', '#ff7a3d', 1.4);
   }
   else if (ev.k === 'ritz') {
     const o = affen.get(ev.wer);
@@ -4304,9 +4364,10 @@ function hostEmpfangen(conn, d) {
     waffeHost(e, dir.normalize());
     return;
   }
+  if (d.t === 'klatsch') { const e = affen.get(g.id); if (e && e.geworfenT > 0) { e.geworfenT = Math.min(e.geworfenT, 0.25); klatschHost(e, clamp(zahl(d.v), 0, 30)); } return; }
   if (d.t === 'pk') {
     const e = affen.get(g.id);
-    if (e && ['packen', 'zupf', 'reissen', 'los', 'zappeln', 'loch', 'ritz'].includes(d.a)) packHost(e, d.a, { wer: String(d.wer || ''), h: d.h ? 1 : 0, teil: String(d.teil || '') || null, p: d.p, n: d.n, p2: d.p2, d: d.d, g: d.g ? 1 : 0 });
+    if (e && ['packen', 'zupf', 'reissen', 'los', 'zappeln', 'loch', 'ritz', 'werfen'].includes(d.a)) packHost(e, d.a, { wer: String(d.wer || ''), h: d.h ? 1 : 0, teil: String(d.teil || '') || null, p: d.p, n: d.n, p2: d.p2, d: d.d, g: d.g ? 1 : 0 });
     return;
   }
   if (d.t === 'kraft') return;   // Spezialkräfte gibt es nicht mehr
@@ -4790,6 +4851,7 @@ function schleife(jetzt) {
       // Bots auf Gast-Seite werden nur angezeigt; beim Gastgeber gesteuert
       for (const e of affen.values()) if (e.art === 'bot') botUpdate(e, dt);
     }
+    for (const e of affen.values()) wurfPruefen(e, dt, rechner);   // 🤾 KLATSCH an die Wand?
     fremdeGlaetten(dt);
     if (rechner) { laermUpdate(dt); regelnUpdate(dt); effekteUpdate(dt); }
     for (const e of affen.values()) { if (e.art !== 'bot') { e.faehigT -= dt; e.waffeT -= dt; } e.netzT -= dt; e.langsamT -= dt; e.benommenT = (e.benommenT || 0) - dt;
