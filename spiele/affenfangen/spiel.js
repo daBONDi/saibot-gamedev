@@ -1614,7 +1614,7 @@ function neuerAffe(id, name, farbe, art) {
     monsterTyp: 'parasit', faehigT: 3, netzT: 0, langsamT: 0, radarT: 0, netzMesh: null,
     waffeT: 1, schwungT: 0, turboT: 0, angriff: null,
     ziel: null, kiT: rnd(0, 0.5), sprungT: 0, steckT: 0, letztePos: new THREE.Vector3(), kletterT: 0,
-    netzPos: null, netzRy: 0, netzH: null, zerrupft: null, zerrupftT: 0, packT: 0, fehlt: new Set(), loecher: [], ritze: [], schaden: {}, gepacktVon: null, packOpfer: null, packHand: 0, zupfTeil: null, packZeit: 0,
+    netzPos: null, netzRy: 0, netzH: null, zerrupft: null, zerrupftT: 0, packT: 0, fehlt: new Set(), loecher: [], ritze: [], ritzN: {}, schaden: {}, gepacktVon: null, packOpfer: null, packHand: 0, zupfTeil: null, packZeit: 0,
   };
   // Die Waffe hängt fest am Monster (kann nicht mehr ausgesucht werden)
   Object.defineProperty(e, 'waffe', { get() { return MONSTER[monsterOk(e.monsterTyp)].waffe; }, set() {}, enumerable: true });
@@ -1664,7 +1664,7 @@ function geistAussehen(e) {
 }
 function ganzMachen(e) {
   if (!e.fehlt.size && !(e.loecher.length || e.ritze.length)) return;
-  e.fehlt.clear(); e.loecher = []; e.ritze = []; e.schaden = {};
+  e.fehlt.clear(); e.loecher = []; e.ritze = []; e.ritzN = {}; e.schaden = {};
   if (e.modell && !e.zerrupft) kosmetikSetzen(e, e.ko);
 }
 function lavaSetzen(e, lava) {
@@ -2548,7 +2548,7 @@ function bilderUpdate(dt) {
     if (b.t <= 0) { szene.remove(b.g); if (b.welle) { b.g.geometry.dispose(); b.g.material.dispose(); } bilder.splice(i, 1); }
   }
 }
-function bilderLeeren() { for (const b of bilder) szene.remove(b.g); bilder.length = 0; }
+function bilderLeeren() { for (const b of bilder) szene.remove(b.g); bilder.length = 0; leichenWeg(); }
 
 // ---------- Waffen ----------
 // 🔨 Hammer: haut auf den Boden → DRUCKWELLE. Alle Affen im Umkreis fliegen weg und sind 💫 benommen.
@@ -2889,6 +2889,26 @@ function ritzMesh(l) {   // ein Riss: dunkler, ausgefranster Rand, innen Watte
   for (const m of g.children) m.castShadow = false;
   return g;
 }
+// 🕳️ KRATER: ein echtes Loch, in das man reinschaut (Stencil wie bei lochMesh) – wird größer, je länger man bohrt
+function kraterGroesse(g, gr) { g.scale.set(gr, gr, Math.min(gr, 1.7)); }
+function kraterMesh(l) {
+  const g = new THREE.Group(); g.userData.t = l.teil; g.userData.lochTeil = true;
+  const n = new THREE.Vector3(...l.n).normalize();
+  g.position.set(...l.p).addScaledVector(n, 0.01);
+  g.quaternion.setFromUnitVectors(VORNE_Z, n);
+  kraterGroesse(g, l.gr);
+  const stueck = (geo, mat, ro, z = 0) => { const m = new THREE.Mesh(geo, mat); m.renderOrder = ro; m.castShadow = false; m.frustumCulled = false; m.position.z = z; m.userData.lochTeil = true; g.add(m); return m; };
+  stueck(LOCH_SCHEIBE, LOCH_MASKE, 20);
+  stueck(LOCH_TUNNEL, LOCH_WAND, 21);
+  stueck(LOCH_SCHEIBE, LOCH_GRUND, 21, -LOCH_TIEFE);
+  for (let k = 0; k < 3; k++) { const w = stueck(WATTE_GEO, LOCH_WATTE, 22, -LOCH_TIEFE * (0.5 + k * 0.15)); const a = k * 2.1; w.position.x = Math.cos(a) * LOCH_R * 0.35; w.position.y = Math.sin(a) * LOCH_R * 0.35; w.scale.setScalar(0.018 + k * 0.004); }
+  for (let k = 0; k < 5; k++) {   // zerfetzter Watte-Rand
+    const a = k / 5 * Math.PI * 2 + l.p[0] * 40, w = new THREE.Mesh(WATTE_GEO, WATTE_MAT);
+    w.position.set(Math.cos(a) * LOCH_R * 1.05, Math.sin(a) * LOCH_R * 1.05, 0.003); w.scale.set(0.014, 0.011, 0.008); w.userData.lochTeil = true; g.add(w);
+  }
+  (l.m ||= []).push(g);
+  return g;
+}
 // Wo berührt mein Fadenkreuz den Affen, den ich festhalte? (jede Stelle, auch Watte-Bäusche)
 function ritzZiel() {
   const o = ichPack && affen.get(ichPack.opfer), z = o && o.zerrupft;
@@ -3072,7 +3092,7 @@ function lochMesh(l) {
 }
 const LOCH_STOFF = new THREE.MeshStandardMaterial({ color: 0x9a7a5a, roughness: 1 });
 function loecherAnbauen(modell, e) {
-  for (const l of e.ritze || []) if (!l.teil.startsWith('arm') && !(e.fehlt && e.fehlt.has(l.teil))) modell.add(ritzMesh(l)); for (const l of e.loecher || []) if (!l.teil.startsWith('arm') && !(e.fehlt && e.fehlt.has(l.teil))) modell.add(lochMesh(l)); if ((e.loecher || []).some(l => l.p2)) lochSchnitt(modell); return modell; }
+  for (const l of e.ritze || []) if (!l.teil.startsWith('arm') && !(e.fehlt && e.fehlt.has(l.teil))) modell.add(l.krater ? kraterMesh(l) : ritzMesh(l)); for (const l of e.loecher || []) if (!l.teil.startsWith('arm') && !(e.fehlt && e.fehlt.has(l.teil))) modell.add(lochMesh(l)); if ((e.loecher || []).some(l => l.p2)) lochSchnitt(modell); return modell; }
 const bohrZeit = teil => teil === 'rumpf' ? 1.6 : BOHR_ZEIT;   // durch den dicken Bauch dauert es länger
 function haltGierUpdate() {
   let d = gier - haltGier; d = Math.atan2(Math.sin(d), Math.cos(d));
@@ -3163,7 +3183,7 @@ function regelnUpdate(dt) {
       }
     }
     for (const o of liste) {
-      if (o.sbHeilT > 0) { o.sbHeilT -= dt; if (o.sbHeilT <= 0 && !o.gepacktVon) { o.fehlt.clear(); o.loecher = []; o.ritze = []; o.schaden = {}; ereignis({ k: 'sbheil', wer: o.id }); } }
+      if (o.sbHeilT > 0) { o.sbHeilT -= dt; if (o.sbHeilT <= 0 && !o.gepacktVon) { o.fehlt.clear(); o.loecher = []; o.ritze = []; o.ritzN = {}; o.schaden = {}; ereignis({ k: 'sbheil', wer: o.id }); } }
       else if ((o.fehlt.size || (o.loecher.length || o.ritze.length)) && !o.gepacktVon && !o.zerrupft) o.sbHeilT = 9;
     }
   } else if (spiel.modus === 'seeker') {
@@ -3228,6 +3248,30 @@ function regelnUpdate(dt) {
 //     (Watte und Sternchen statt Blut) und setzt sich mit Plopp wieder zusammen
 // ---------------------------------------------------------------------
 const ZERRUPF_ZEIT = 2.4, ZERRUPF_FLIEG = 1.4;
+// 🧸 LEICHEN: wer erwischt wird, lässt seinen zerrupften Kuscheltier-Körper liegen (bis zur nächsten Runde)
+const leichen = [], LEICHEN_MAX = 14;
+function leicheMachen(e) {
+  const z = e.zerrupft; if (!z) return;
+  leichen.push({ teile: z.teile, t: 0 });
+  z.teile = [];
+  while (leichen.length > LEICHEN_MAX) leicheWeg(leichen.shift());
+}
+function leicheWeg(L) { for (const p of L.teile) { szene.remove(p.g); p.g.traverse(o => { if (o.geometry && o.geometry !== WATTE_GEO && o.geometry !== LOCH_SCHEIBE && o.geometry !== LOCH_TUNNEL && o.geometry !== RITZ_GEO) o.geometry.dispose(); }); } }
+function leichenWeg() { while (leichen.length) leicheWeg(leichen.pop()); }
+function leichenUpdate(dt) {   // die Teile fallen noch fertig auf den Boden
+  for (const L of leichen) {
+    if (L.t > 4) continue;
+    L.t += dt;
+    for (const p of L.teile) {
+      const g = p.g;
+      p.v.y -= SCHWERKRAFT * dt; g.position.y += p.v.y * dt;
+      if (g.position.y < 0.12 || inWand(g.position)) { g.position.y -= p.v.y * dt; p.v.y = p.v.y < 0 ? -p.v.y * 0.3 : 0; p.v.x *= 0.6; p.v.z *= 0.6; p.dreh.multiplyScalar(0.5); }
+      g.position.x += p.v.x * dt; g.position.z += p.v.z * dt;
+      if (inWand(g.position)) { g.position.x -= p.v.x * dt; g.position.z -= p.v.z * dt; p.v.x *= -0.3; p.v.z *= -0.3; }
+      g.rotateX(p.dreh.x * dt); g.rotateY(p.dreh.y * dt); g.rotateZ(p.dreh.z * dt);
+    }
+  }
+}
 const WATTE_MAT = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1 });
 const STERN_MAT = new THREE.MeshBasicMaterial({ color: 0xffe14a });
 const WATTE_GEO = new THREE.SphereGeometry(1, 8, 6), STERN_GEO = new THREE.OctahedronGeometry(1);
@@ -3523,9 +3567,9 @@ function zerrupfUpdate(dt) {
       kamera.updateMatrixWorld();
       for (const m of [...ichArme, ...ichHaende]) m.visible = false;
     }
-    if (t >= ZERRUPF_ZEIT) {
-      zerrupftWeg(e);
-      ganzMachen(e);   // 🧸 Teile fliegen zurück → wieder ganz (Arme, Schwanz, Löcher)
+    if (t >= ZERRUPF_FLIEG) {   // 🧸 der Körper bleibt liegen – der Affe selbst ploppt neu auf
+      leicheMachen(e);
+      ganzMachen(e);   // 🧸 der neue Affe ist wieder ganz (Arme, Schwanz, Löcher)
       for (let k = 0; k < 8; k++) flocke(e.pos, true);
     }
   }
@@ -3561,7 +3605,7 @@ function ereignisZeigen(ev) {
   if (ev.k === 'zahl') { meldung(String(ev.n), '#fff', 0.9); SFX.piep(); }
   else if (ev.k === 'los') {
     packAllesWeg();
-    for (const e of affen.values()) if (e.fehlt.size || (e.loecher.length || e.ritze.length)) { e.fehlt.clear(); e.loecher = []; e.ritze = []; e.schaden = {}; if (e.modell) kosmetikSetzen(e, e.ko); }
+    for (const e of affen.values()) if (e.fehlt.size || (e.loecher.length || e.ritze.length)) { e.fehlt.clear(); e.loecher = []; e.ritze = []; e.ritzN = {}; e.schaden = {}; if (e.modell) kosmetikSetzen(e, e.ko); }
     if (Array.isArray(ev.lava)) for (const e of affen.values()) lavaSetzen(e, ev.lava.includes(e.id));
     for (const e of affen.values()) { const m = spiel.modus === 'raeuber' && !e.lava; if (m !== !!e.maske) { e.maske = m; if (e.modell) kosmetikSetzen(e, e.ko); } }   // 🦹 Augenmasken
     spiel.knastPos = Array.isArray(ev.kp) ? new THREE.Vector3(zahl(ev.kp[0]), zahl(ev.kp[1]), zahl(ev.kp[2])) : null;
@@ -3592,7 +3636,7 @@ function ereignisZeigen(ev) {
   }
   else if (ev.k === 'sbheil') {
     const o = affen.get(ev.wer); if (!o) return;
-    o.fehlt.clear(); o.loecher = []; o.ritze = []; o.schaden = {}; if (o.modell) kosmetikSetzen(o, o.ko);
+    o.fehlt.clear(); o.loecher = []; o.ritze = []; o.ritzN = {}; o.schaden = {}; if (o.modell) kosmetikSetzen(o, o.ko);
     for (let k = 0; k < 6; k++) flocke(o.pos, true);
     if (o === ich) meldung('✨ Wieder ganz!', '#b7f5c5', 1.2);
     SFX.plopp(1.5);
@@ -3621,7 +3665,7 @@ function ereignisZeigen(ev) {
     for (const id of ev.wer) {
       const o = affen.get(id); if (!o) continue;
       knastSetzen(o, false);
-      if (o.fehlt.size || (o.loecher.length || o.ritze.length)) { o.fehlt.clear(); o.loecher = []; o.ritze = []; o.schaden = {}; if (o.modell) kosmetikSetzen(o, o.ko); }   // wieder ganz!
+      if (o.fehlt.size || (o.loecher.length || o.ritze.length)) { o.fehlt.clear(); o.loecher = []; o.ritze = []; o.ritzN = {}; o.schaden = {}; if (o.modell) kosmetikSetzen(o, o.ko); }   // wieder ganz!
       for (let k = 0; k < 5; k++) flocke(o.pos, true);
     }
     if (ev.wer.includes(ichId)) meldung(`🔓 AUSBRUCH! ${name(ev.von)} hat dich befreit – LAUF!`, '#b7f5c5', 2.2);
@@ -3712,11 +3756,25 @@ function ereignisZeigen(ev) {
     const o = affen.get(ev.wer);
     if (!o || !RITZ_TEILE.includes(ev.teil) || !Array.isArray(ev.p) || !Array.isArray(ev.n)) return;
     const l = { teil: ev.teil, p: ev.p.map(v => zahl(v)), n: ev.n.map(v => zahl(v)), d: Array.isArray(ev.d) ? ev.d.map(v => zahl(v)) : [0, 0, 0], s: ev.s ? 1 : 0 };
-    o.ritze.push(l); if (o.ritze.length > 400) o.ritze.shift();
-    if (o.modell && !l.teil.startsWith('arm')) o.modell.add(ritzMesh(l));
+    o.ritzN[l.teil] = (o.ritzN[l.teil] || 0) + 1;
     const t = o.zerrupft && o.zerrupft.teile.find(x => x.name === l.teil);
+    if (!l.s) {   // 🌀 Bohrer: großes Loch – bohrt man in der Nähe weiter, wird das Loch GRÖSSER
+      l.krater = true; l.gr = 0.7;
+      const pv = new THREE.Vector3(...l.p);
+      const alt = o.ritze.find(k => k.krater && k.teil === l.teil && pv.distanceTo(new THREE.Vector3(...k.p)) < LOCH_R * Math.max(0.9, k.gr) * 0.9);
+      if (alt) {
+        alt.gr = Math.min(3.4, alt.gr + 0.14);
+        for (const g of alt.m || []) kraterGroesse(g, alt.gr);
+        if (t) { const wo = t.g.localToWorld(new THREE.Vector3(...alt.p).sub(new THREE.Vector3(...TEIL_MITTE[l.teil]))); for (let k = 0; k < 2; k++) flocke(wo, false); if (l.teil === 'kopf' && l.n[2] > 0.4 && Math.random() < 0.2) zahnFliegt(wo, null); }
+        if (Math.random() < 0.3) SFX.tap('holz', 0.5);
+        return;
+      }
+    }
+    o.ritze.push(l); if (o.ritze.length > 300) o.ritze.shift();
+    const bau = () => l.krater ? kraterMesh(l) : ritzMesh(l);
+    if (o.modell && !l.teil.startsWith('arm')) o.modell.add(bau());
     if (t) {
-      const m = ritzMesh(l); m.position.sub(new THREE.Vector3(...TEIL_MITTE[l.teil])); t.g.add(m);
+      const m = bau(); m.position.sub(new THREE.Vector3(...TEIL_MITTE[l.teil])); t.g.add(m);
       const wo = t.g.localToWorld(m.position.clone());
       if (l.teil === 'kopf' && l.n[2] > 0.4 && Math.random() < 0.25) zahnFliegt(wo, null);   // 🦷 im Gesicht fliegt mal ein Zahn raus
     }
@@ -3809,7 +3867,7 @@ function hudUpdate(dt) {
   else if (ichPack && (istBohrer(ich) || istSaege(ich)) && (!ichZupf || ichZupf.ritz)) {   // ✏️ wie kaputt ist das Teil, auf das ich ziele?
     const o = affen.get(ichPack.opfer), R = ritzZiel();
     if (o && o.durchT > 0) zielTeil = '👀 durchschauen!';
-    else if (R) { const n = Math.min(10, Math.round(o.ritze.filter(l => l.teil === R.teil).length * (istSaege(ich) ? 1.4 : 1) / RITZ_MAX[R.teil] * 10)); zielTeil = `${istSaege(ich) ? '🪚' : '🌀'} ${TEIL_NAME[R.teil] || ''} ${'▮'.repeat(n)}${'▯'.repeat(10 - n)}${ichZupf ? '' : ' (E halten)'}`; }
+    else if (R) { const n = Math.min(10, Math.round((o.ritzN[R.teil] || 0) * (istSaege(ich) ? 1.4 : 1) / RITZ_MAX[R.teil] * 10)); zielTeil = `${istSaege(ich) ? '🪚' : '🌀'} ${TEIL_NAME[R.teil] || ''} ${'▮'.repeat(n)}${'▯'.repeat(10 - n)}${ichZupf ? '' : ' (E halten)'}`; }
     else zielTeil = '';
   }
   else if (ichPack && !ichZupf) zielTeil = TEIL_NAME[teilImGriff(kamera.getWorldDirection(tmpB))] || '';
@@ -4645,7 +4703,7 @@ function sbRolle(typ) {   // null = Affe, sonst Monster-Typ
   packAllesWeg();
   lavaSetzen(ich, false);
   if (typ && MONSTER[typ]) { ich.monsterTyp = typ; ich.waffe = MONSTER[typ].waffe; ich.waffeT = 0; lavaSetzen(ich, true); }
-  ich.fehlt.clear(); ich.loecher = []; ich.ritze = []; ich.schaden = {}; kosmetikSetzen(ich, ich.ko);
+  ich.fehlt.clear(); ich.loecher = []; ich.ritze = []; ich.ritzN = {}; ich.schaden = {}; kosmetikSetzen(ich, ich.ko);
   ichArmeFarbe(); sbListeSenden();
   meldung(typ ? `${escapen(MONSTER[typ].name)}<br><small>${escapen(waffeText())}</small>` : '🐒 Du bist wieder ein Affe', '#b7f5c5', 2.5);
 }
@@ -4705,7 +4763,7 @@ if ($('sandbox')) {
     else if (d.tun === 'schwer') sb.schwer = !sb.schwer;
     else if (d.tun === 'fliegen') sb.fliegen = !sb.fliegen;
     else if (d.tun === 'aufdeck') { spiel.sbAufdeck = !spiel.sbAufdeck; spiel.aufT = spiel.sbAufdeck ? 5 : AUFDECK_ZEIT; }
-    else if (d.tun === 'heilen') for (const o of affen.values()) if (o.fehlt.size || (o.loecher.length || o.ritze.length)) { o.sbHeilT = 0; o.fehlt.clear(); o.loecher = []; o.ritze = []; o.schaden = {}; ereignis({ k: 'sbheil', wer: o.id }); }
+    else if (d.tun === 'heilen') for (const o of affen.values()) if (o.fehlt.size || (o.loecher.length || o.ritze.length)) { o.sbHeilT = 0; o.fehlt.clear(); o.loecher = []; o.ritze = []; o.ritzN = {}; o.schaden = {}; ereignis({ k: 'sbheil', wer: o.id }); }
     sbZeichnen();
   });
   addEventListener('keydown', e => {
@@ -4739,7 +4797,7 @@ function schleife(jetzt) {
       e.schwungT -= dt; e.turboT -= dt; }
     ichWaffeUpdate();
     bilderUpdate(dt);
-    zaehneUpdate(dt);
+    zaehneUpdate(dt); leichenUpdate(dt);
     if (spiel.modus !== 'frei') gruselUpdate(dt);
     aufdeckUpdate(dt);
     for (const e of affen.values()) if (e.langsamT > 0 && !e.zerrupft && !karte.lobby && Math.random() < dt * 5) flocke(tmpA.set(e.pos.x + rnd(-0.3, 0.3), e.pos.y + 0.75, e.pos.z + rnd(-0.3, 0.3)), true);   // 💫 Sternchen über Benommenen
@@ -4802,4 +4860,4 @@ anzeigenImSpiel(false);
 requestAnimationFrame(schleife);
 
 // Für Tests von außen
-window.AFFEN = { ritzZiel, packWunsch, lochSchnitt, monsterFrei, faenge, monsterWaehlen, sb, sbRolle, sbBot, sbBauen, sbAuf, sbZu, KOLL_N: () => KOLL.length, hammerKopfOrt, baueMuetze, MUETZE_ORT, MONSTER_TYPEN, lochMesh, bauchLoch, WR, tasten, MUSIK, spiel, affen, hand, lavaSetzen, get ich() { return ich; }, offlineStarten, KOLL, setzeBlick(g, n) { gier = g; nick = n; }, THREE, baueMonster, baueAffe, zerrupfen, szene, kamera, get ichZupf() { return ichZupf; }, get ichPack() { return ichPack; }, teilImGriff, lochZiel, kosmetikSetzen, baueWaffe, armSetzen, waffeAnimieren };
+window.AFFEN = { leichen, ritzZiel, packWunsch, lochSchnitt, monsterFrei, faenge, monsterWaehlen, sb, sbRolle, sbBot, sbBauen, sbAuf, sbZu, KOLL_N: () => KOLL.length, hammerKopfOrt, baueMuetze, MUETZE_ORT, MONSTER_TYPEN, lochMesh, bauchLoch, WR, tasten, MUSIK, spiel, affen, hand, lavaSetzen, get ich() { return ich; }, offlineStarten, KOLL, setzeBlick(g, n) { gier = g; nick = n; }, THREE, baueMonster, baueAffe, zerrupfen, szene, kamera, get ichZupf() { return ichZupf; }, get ichPack() { return ichPack; }, teilImGriff, lochZiel, kosmetikSetzen, baueWaffe, armSetzen, waffeAnimieren };
