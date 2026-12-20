@@ -4,7 +4,7 @@
 //  dadurch schiebt man den Körper – loslassen = fliegen!
 // =====================================================================
 import * as THREE from 'three';
-import { weitereKarten } from './karten.js?v=19';
+import { weitereKarten } from './karten.js?v=20';
 import { kosmetikAnbauen, koOk, zufallsKo, laden, bananenDazu, ladenZeigen, KOSMETIK } from './kosmetik.js?v=7';
 
 const VERSION = 25;
@@ -2159,7 +2159,7 @@ function ichBewegen(dt) {
   if (festAnzahl > 0) wrRollZiel = 0;
 
   // Rausgefallen? Zurück in die Mitte
-  if (e.pos.y < -5 || Math.abs(e.pos.x) > karte.rand + 6 || Math.abs(e.pos.z) > karte.rand + 6) { zufallsSpawn(e.pos); e.vel.set(0, 0, 0); }
+  if (e.pos.y < (karte.absturz ?? -5) || Math.abs(e.pos.x) > karte.rand + 6 || Math.abs(e.pos.z) > karte.rand + 6) { if (e === ich && karte.absturz) meldung('🌌 Ins All getrieben!<br><small>Zurück zur Station …</small>', '#9fd8ff', 1.8); zufallsSpawn(e.pos); e.vel.set(0, 0, 0); }
 
   // Verlauf für den Schwung merken
   const jetzt = performance.now() / 1000;
@@ -2448,7 +2448,7 @@ function botUpdate(e, dt) {
   // Steckt fest?
   if (e.pos.distanceTo(e.letztePos) < 1.2 * dt) e.steckT += dt; else e.steckT = Math.max(0, e.steckT - dt);
   e.letztePos.copy(e.pos);
-  if (e.pos.y < -5 || Math.abs(e.pos.x) > karte.rand + 6 || Math.abs(e.pos.z) > karte.rand + 6) { zufallsSpawn(e.pos); e.vel.set(0, 0, 0); }
+  if (e.pos.y < (karte.absturz ?? -5) || Math.abs(e.pos.x) > karte.rand + 6 || Math.abs(e.pos.z) > karte.rand + 6) { if (e === ich && karte.absturz) meldung('🌌 Ins All getrieben!<br><small>Zurück zur Station …</small>', '#9fd8ff', 1.8); zufallsSpawn(e.pos); e.vel.set(0, 0, 0); }
   // Hände schwingen beim Hüpfen
   // weich zwischen "am Boden" und "in der Luft" überblenden (nicht hart umschalten)
   const pZiel = e.boden ? 0 : Math.min(1, e.sprungT * 2.5);

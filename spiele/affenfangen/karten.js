@@ -2386,188 +2386,201 @@ export function weitereKarten(w) {
       eis: M({ color: 0x9fe8ff, emissive: 0x3ab8e8, emissiveIntensity: 0.9, roughness: 0.2 }),
     };
   };
-  const STATION = [   // [x0, z0, x1, z1, Höhe] – hier drin ist normale Schwerkraft
-    [-14, -10, 14, 10, 9], [-36, -7, -21, 7, 8], [21, -6, 33, 6, 5], [-5, -30, 5, -19, 5], [-5, 19, 5, 29, 5],
-    [-21, -1.6, -14, 1.6, 3.2], [14, -1.6, 21, 1.6, 3.2], [-1.6, -19, 1.6, -10, 3.2], [-1.6, 10, 1.6, 19, 3.2],
-  ];
-  const inStation = p => STATION.some(([x0, z0, x1, z1, h]) => p.x > x0 && p.x < x1 && p.z > z0 && p.z < z1 && p.y < h + 0.3);
+  // 🛰️ Die Station schwebt hoch über der Erde (ISS-artig, aber eigene Bauweise): Röhren-Module, Knoten, Gitterträger, Solarflügel
+  const RY = 40;                 // Höhe der Station
+  const RR = 2.2, RI = 1.45;     // Röhren-Radius außen, halbe Innenbreite
+  const DRIN = [];               // [x0, y0, z0, x1, y1, z1] – innen: mehr Schwerkraft
+  const inStation = p => DRIN.some(([x0, y0, z0, x1, y1, z1]) => p.x > x0 && p.x < x1 && p.y > y0 && p.y < y1 && p.z > z0 && p.z < z1);
+  const RS_PUNKTE = [];          // Ziele für Bots + Startplätze
   const raumstation = {
-    id: 'raumstation', name: '🚀 Raumstation', rand: 60,
-    stimmung: { himmel: 0x03040c, nebel: 0x05060f, near: 90, far: 330, hemi: 0xb8c8ff, boden: 0x2a2620, hemiI: 0.95, sonne: 2.6, sonneFarbe: 0xffffff },
-    schwer: p => inStation(p) ? 1 : 0.4,   // 🌙 draußen springt man wie auf dem Mond
+    id: 'raumstation', name: '🚀 Raumstation', rand: 70, absturz: RY - 26,
+    stimmung: { himmel: 0x02030a, nebel: 0x03040c, near: 120, far: 420, hemi: 0xbcd0ff, boden: 0x2a4a8a, hemiI: 1.0, sonne: 2.8, sonneFarbe: 0xffffff },
+    schwer: p => inStation(p) ? 0.7 : 0.3,   // 🌌 im All schwebt man fast
     bauen() {
-      const S = rsMat(), z = zufall(4242);
-      RS.blink.length = RS.sats.length = RS.steine.length = RS.licht.length = 0;
-      boden(S.fels, 'stein', 260, 40);
-      // ✨ Sterne, 🌍 Erde, ☀️ Sonne
+      const S = rsMat(), z = zufall(4242), Y = RY;
+      RS.blink.length = RS.sats.length = RS.steine.length = RS.licht.length = 0; DRIN.length = 0; RS_PUNKTE.length = 0;
+      // ✨ Sterne, ☀️ Sonne, 🌍 riesige Erde UNTER der Station
       const sterne = new THREE.BufferGeometry(), sp = [];
-      for (let i = 0; i < 2600; i++) { const a = z() * Math.PI * 2, b = Math.acos(z() * 1.9 - 0.9), r = 300; sp.push(Math.sin(b) * Math.cos(a) * r, Math.cos(b) * r, Math.sin(b) * Math.sin(a) * r); }
+      for (let i = 0; i < 3000; i++) { const a = z() * Math.PI * 2, b = Math.acos(z() * 2 - 1), r = 380; sp.push(Math.sin(b) * Math.cos(a) * r, Math.cos(b) * r, Math.sin(b) * Math.sin(a) * r); }
       sterne.setAttribute('position', new THREE.Float32BufferAttribute(sp, 3));
       w.gruppe.add(new THREE.Points(sterne, new THREE.PointsMaterial({ color: 0xffffff, size: 1.3, sizeAttenuation: false, fog: false })));
-      const erde = deko(new THREE.SphereGeometry(45, 40, 28), S.erde, -130, 70, -210, false); erde.rotation.z = 0.3; RS.erde = erde;
-      deko(new THREE.SphereGeometry(47, 30, 20), new THREE.MeshBasicMaterial({ color: 0x6ab8ff, transparent: true, opacity: 0.18, fog: false }), -130, 70, -210, false);
-      deko(new THREE.SphereGeometry(9, 20, 14), new THREE.MeshBasicMaterial({ color: 0xfff8e0, fog: false }), 200, 120, 160, false);
-      // 🌑 Asteroiden-Oberfläche: Krater, Felsen, Bergkamm am Rand
-      for (let k = 0; k < 16; k++) {
-        const x = (z() - 0.5) * 110, zz = (z() - 0.5) * 110, r = 2 + z() * 4;
-        if (inStation({ x, y: 0, z: zz }) || Math.hypot(x, zz) < 18) continue;
-        const ring = deko(new THREE.TorusGeometry(r, r * 0.25, 6, 18), S.felsDunkel, x, 0, zz, false); ring.rotation.x = Math.PI / 2; ring.scale.z = 0.6;
-      }
-      for (let k = 0; k < 40; k++) {
-        const x = (z() - 0.5) * 112, zz = (z() - 0.5) * 112, r = 0.6 + z() * 1.6;
-        if (inStation({ x, y: 0, z: zz }) || Math.abs(x) < 16 && Math.abs(zz) < 12 || belegt(x, zz, r + 0.5)) continue;
-        const st = deko(new THREE.DodecahedronGeometry(r, 0), S.fels, x, r * 0.5, zz); st.rotation.set(z() * 3, z() * 3, 0); w.fassbar.push(st); st.userData.art = 'stein';
-        w.koll.push({ typ: 'zyl', x, z: zz, r: r * 0.85, y0: 0, y1: r * 1.2 });
-      }
-      for (let k = 0; k < 36; k++) {   // ⛰️ Kraterwand rundherum
-        const a = k / 36 * Math.PI * 2, r = 64 + (k % 3), h = 6 + (k * 7 % 9), x = Math.cos(a) * r, zz = Math.sin(a) * r;
-        const b = deko(new THREE.DodecahedronGeometry(7, 0), S.felsDunkel, x, h * 0.4, zz); b.scale.set(1, h / 7, 1); b.rotation.y = a; w.fassbar.push(b); b.userData.art = 'stein';
-        w.koll.push({ typ: 'zyl', x, z: zz, r: 6, y0: 0, y1: h * 0.9 });
-      }
-      // ===== 🛰️ DIE STATION =====
-      const P = S.panel, D = S.dach;
-      // Hauptmodul: 2 Stockwerke
-      haus({ x0: -14, z0: -10, x1: 14, z1: 10, stock: 2, sh: 4.5, wm: P, dm: D, bm: S.boden, licht: 0xd8ecff,
-        oeff: [{ s: 'w', m: 0.5, t: 'tuer' }, { s: 'o', m: 0.5, t: 'tuer' }, { s: 'n', m: 0.5, t: 'tuer' }, { s: 's', m: 0.5, t: 'tuer' },
-          { s: 'n', m: 0.2, t: 'fenster', b: 3 }, { s: 'n', m: 0.8, t: 'fenster', b: 3 }, { s: 's', m: 0.2, t: 'fenster', b: 3 }, { s: 's', m: 0.8, t: 'fenster', b: 3 },
-          { s: 'n', m: 0.5, t: 'fenster', b: 8, st: 1 }, { s: 'w', m: 0.3, t: 'fenster', b: 2.5, st: 1 }, { s: 'o', m: 0.7, t: 'fenster', b: 2.5, st: 1 }, { s: 's', m: 0.25, t: 'fenster', b: 2.5, st: 1 }, { s: 'o', m: 0.25, t: 'tuer', st: 1 }] });
-      // Innenwände unten: Kantine (W), Labor (O), Mitte = Halle mit Reaktor
-      wandL('z', -5, -10 + 0.15, 10 - 0.15, 0, 4.5, [{ m: -3, b: 1.8, u: 0, o: 2.4 }, { m: 4, b: 1.8, u: 0, o: 2.4 }], P, 'metall');
-      wandL('z', 5, -10 + 0.15, 10 - 0.15, 0, 4.5, [{ m: 3, b: 1.8, u: 0, o: 2.4 }, { m: -4, b: 1.8, u: 0, o: 2.4 }], P, 'metall');
-      // ⚛️ Reaktor in der Halle
-      saeule(0, 0, 1.3, 0, 0.6, S.dunkel, 'metall'); saeule(0, 0, 1.3, 3.9, 4.5, S.dunkel, 'metall');
-      RS.reaktor = deko(new THREE.CylinderGeometry(0.9, 0.9, 3.3, 20, 1, true), S.reaktor, 0, 2.25, 0, false);
-      w.koll.push({ typ: 'zyl', x: 0, z: 0, r: 1.0, y0: 0.6, y1: 3.9 });
-      for (let k = 0; k < 4; k++) { const a = k / 4 * Math.PI * 2; kiste(Math.cos(a) * 1.4 - 0.08, 0.6, Math.sin(a) * 1.4 - 0.08, Math.cos(a) * 1.4 + 0.08, 3.9, Math.sin(a) * 1.4 + 0.08, S.dunkel, 'metall'); }
-      const rl = new THREE.PointLight(0x40ffd0, 10, 14, 1.5); rl.position.set(0, 2.2, 0); w.gruppe.add(rl); RS.reaktorLicht = rl;
-      // 🍽️ Kantine
-      for (const zz of [-6, -1.5, 4]) { tisch(-9.5, zz, 3, 1, S.weiss); kiste(-11.2, 0, zz - 0.4, -10.8, 0.5, zz + 0.4, S.dunkel, 'metall'); kiste(-8.2, 0, zz - 0.4, -7.8, 0.5, zz + 0.4, S.dunkel, 'metall'); }
-      kiste(-13.85, 0, -9, -12.6, 1.1, -3, S.weiss, 'metall');   // Theke
-      for (let k = 0; k < 4; k++) RS.blink.push({ m: deko(new THREE.BoxGeometry(0.05, 0.12, 0.12), k % 2 ? S.gruen : S.rot, -12.58, 1.0, -8 + k * 1.5, false), ph: k });
-      // 🧪 Labor: Regale mit leuchtenden Gläsern, Tische
-      for (const zz of [-7, 0, 6]) { tisch(9.5, zz, 2.6, 1.1, S.weiss); for (let k = 0; k < 3; k++) deko(new THREE.CylinderGeometry(0.1, 0.1, 0.32, 10), [S.gruen, S.blauLicht, S.reaktor][k], 8.8 + k * 0.6, 0.98, zz, false); }
-      kiste(12.6, 0, -9.5, 13.85, 2.4, -3, S.dunkel, 'metall'); kiste(12.6, 0, 3, 13.85, 2.4, 9.5, S.dunkel, 'metall');
-      // Oben: 🎛️ Kommandobrücke (Nord) + 🛏️ Schlafkabinen (Süd)
-      kiste(-6, 4.75, -9.85, 6, 5.75, -8.6, S.dunkel, 'metall');   // Steuerpult
-      for (let k = 0; k < 10; k++) RS.blink.push({ m: deko(new THREE.BoxGeometry(0.18, 0.06, 0.18), [S.rot, S.gruen, S.blauLicht][k % 3], -5 + k * 1.1, 5.78, -9.2, false), ph: k * 0.7 });
-      for (const x of [-3, 0, 3]) { kiste(x - 0.35, 4.75, -7.3, x + 0.35, 5.3, -6.6, S.dunkel, 'metall'); kiste(x - 0.35, 5.3, -6.75, x + 0.35, 6.1, -6.6, S.dunkel, 'metall'); }   // Sessel
-      wandL('x', 2, -14 + 0.15, 14 - 0.15, 4.75, 9, [{ m: -8, b: 1.8, u: 0, o: 2.4 }, { m: 0, b: 1.8, u: 0, o: 2.4 }, { m: 8, b: 1.8, u: 0, o: 2.4 }], P, 'metall');
-      for (const x of [-11, -6, 6, 11]) { kiste(x - 1, 4.75, 7.2, x + 1, 5.2, 9.8, S.dunkel, 'metall'); kiste(x - 0.95, 5.2, 7.25, x + 0.95, 5.35, 9.75, S.weiss, 'holz'); kiste(x - 1, 6.6, 7.2, x + 1, 6.75, 9.8, S.dunkel, 'metall'); kiste(x - 0.95, 6.75, 7.25, x + 0.95, 6.9, 9.75, S.weiss, 'holz'); }   // Stockbetten
-      // Dach: Antennenmast + großer Drehring
-      saeule(0, 0, 0.25, 9.7, 17, S.dunkel, 'metall');
-      RS.ring = deko(new THREE.TorusGeometry(6, 0.35, 8, 40), S.weiss, 0, 15, 0); RS.ring.rotation.x = Math.PI / 2;
-      for (let k = 0; k < 4; k++) { const a = k / 4 * Math.PI * 2, sp = deko(new THREE.CylinderGeometry(0.08, 0.08, 6, 6), S.dunkel, Math.cos(a) * 3, 15, Math.sin(a) * 3, false); sp.rotation.z = Math.PI / 2; sp.rotation.y = -a; RS.blink.push({ m: deko(new THREE.SphereGeometry(0.18, 8, 6), S.rot, Math.cos(a) * 6, 15.5, Math.sin(a) * 6, false), ph: k * 1.3 }); }
-      kiste(-5.8, 15, -0.35, 5.8, 15.3, 0.35, S.dunkel, 'metall'); kiste(-0.35, 15, -5.8, 0.35, 15.3, 5.8, S.dunkel, 'metall');   // Speichen zum Draufklettern
-      // Gänge (Röhren) zu den 4 Außenmodulen
-      const gang = (x0, z0, x1, z1, quer) => {
-        kiste(x0, 0, z0, x1, 0.15, z1, S.boden, 'metall'); kiste(x0, 3.0, z0, x1, 3.2, z1, D, 'metall');
-        const fen = (a0, a1) => { const l = []; for (let m = a0 + 2; m < a1 - 1.5; m += 3) l.push({ m, b: 1.4, u: 1.0, o: 2.2 }); return l; };
-        if (quer) { wandL('x', z0, x0, x1, 0, 3.0, fen(x0, x1), P, 'metall'); wandL('x', z1, x0, x1, 0, 3.0, fen(x0, x1), P, 'metall'); }
-        else { wandL('z', x0, z0, z1, 0, 3.0, fen(z0, z1), P, 'metall'); wandL('z', x1, z0, z1, 0, 3.0, fen(z0, z1), P, 'metall'); }
-        const l = new THREE.PointLight(0xbfe0ff, 4, 10, 1.6); l.position.set((x0 + x1) / 2, 2.6, (z0 + z1) / 2); w.gruppe.add(l);
+      deko(new THREE.SphereGeometry(10, 20, 14), new THREE.MeshBasicMaterial({ color: 0xfff8e0, fog: false }), 220, 140, 170, false);
+      const erde = deko(new THREE.SphereGeometry(520, 64, 40), S.erde, 0, -560, 0, false); RS.erde = erde; erde.material.map.repeat.set(3, 2); erde.material.map.wrapS = erde.material.map.wrapT = THREE.RepeatWrapping;
+      deko(new THREE.SphereGeometry(535, 48, 30), new THREE.MeshBasicMaterial({ color: 0x6ab8ff, transparent: true, opacity: 0.22, fog: false, side: THREE.BackSide }), 0, -560, 0, false);
+      const P = S.panel, D = S.dunkel;
+      const nurKoll = (x0, y0, z0, x1, y1, z1) => w.koll.push({ typ: 'box', x0, y0, z0, x1, y1, z1 });
+      // 🧪 Ein Röhren-Modul entlang x oder z: rund von außen, innen ein begehbarer Gang mit Fenstern
+      const roehre = (achse, m0, m1, quer, fenster = true, farbe = P) => {
+        const L = m1 - m0, mitte = (m0 + m1) / 2;
+        const geo = new THREE.CylinderGeometry(RR, RR, L, 28, 1, true);
+        const huelle = deko(geo, farbe, achse === 'x' ? mitte : quer, Y, achse === 'x' ? quer : mitte);
+        huelle.rotation[achse === 'x' ? 'z' : 'x'] = Math.PI / 2; huelle.userData.art = 'metall'; w.fassbar.push(huelle);
+        for (let k = 0; k <= Math.floor(L / 3); k++) {   // Ringe außen (zum Festhalten)
+          const t = m0 + 0.3 + k * (L - 0.6) / Math.max(1, Math.floor(L / 3)), r = deko(new THREE.TorusGeometry(RR + 0.06, 0.07, 6, 28), S.weiss, achse === 'x' ? t : quer, Y, achse === 'x' ? quer : t, false);
+          if (achse === 'x') r.rotation.y = Math.PI / 2;
+        }
+        const B = (a0, y0, b0, a1, y1, b1, mat, art = 'metall') => achse === 'x' ? kiste(m0 + a0, y0, quer + b0, m0 + a1, y1, quer + b1, mat, art) : kiste(quer + b0, y0, m0 + a0, quer + b1, y1, m0 + a1, mat, art);
+        const K = (a0, y0, b0, a1, y1, b1) => achse === 'x' ? nurKoll(m0 + a0, y0, quer + b0, m0 + a1, y1, quer + b1) : nurKoll(quer + b0, y0, m0 + a0, quer + b1, y1, m0 + a1);
+        B(0, Y - RI - 0.1, -RI, L, Y - RI, RI, S.boden);           // Boden
+        B(0, Y + RI, -RI, L, Y + RI + 0.1, RI, S.weiss);           // Decke
+        // Seitenwände mit Fenstern
+        for (const sgn of [-1, 1]) {
+          const w0 = sgn < 0 ? -RI - 0.1 : RI, w1 = sgn < 0 ? -RI : RI + 0.1;
+          let a = 0;
+          if (fenster) for (let f = 2; f < L - 1.5; f += 4) { B(a, Y - RI, w0, f - 0.6, Y + RI, w1, P); B(f - 0.6, Y - RI, w0, f + 0.6, Y - 0.5, w1, P); B(f - 0.6, Y + 0.5, w0, f + 0.6, Y + RI, w1, P); a = f + 0.6; }
+          B(a, Y - RI, w0, L, Y + RI, w1, P);
+          K(0, Y - 0.9, sgn < 0 ? -2.05 : RI + 0.1, L, Y + 0.9, sgn < 0 ? -RI - 0.1 : 2.05);   // Hülle außen (fester Körper)
+        }
+        K(0, Y - 2.1, -0.9, L, Y - RI - 0.1, 0.9); K(0, Y + RI + 0.1, -0.9, L, Y + 2.1, 0.9);   // unten / oben außen: obendrauf kann man laufen
+        // Handlauf obendrauf (Raumspaziergang!)
+        B(0, Y + RR - 0.02, -0.05, L, Y + RR + 0.1, 0.05, S.gold);
+        // Licht innen
+        for (let t = 2; t < L; t += 6) { const l = new THREE.PointLight(0xe0f0ff, 3.2, 8, 1.6); if (achse === 'x') l.position.set(m0 + t, Y + 1.0, quer); else l.position.set(quer, Y + 1.0, m0 + t); w.gruppe.add(l); }
+        DRIN.push(achse === 'x' ? [m0, Y - RI - 0.2, quer - RI, m1, Y + RI, quer + RI] : [quer - RI, Y - RI - 0.2, m0, quer + RI, Y + RI, m1]);
+        for (let t = 1.5; t < L; t += 4) RS_PUNKTE.push(achse === 'x' ? [m0 + t, Y - RI + 0.5, quer] : [quer, Y - RI + 0.5, m0 + t]);
+        return { B, L };
       };
-      gang(-21, -1.6, -14, 1.6, true); gang(14, -1.6, 21, 1.6, true); gang(-1.6, -19, 1.6, -10, false); gang(-1.6, 10, 1.6, 19, false);
-      // 🚀 West: Hangar mit Raumfähre
-      haus({ x0: -36, z0: -7, x1: -21, z1: 7, stock: 1, sh: 8, wm: P, dm: D, bm: S.warn, licht: 0xfff0d8, oeff: [{ s: 'o', m: 0.5, t: 'tuer' }, { s: 'w', m: 0.5, t: 'fenster', b: 8 }, { s: 'n', m: 0.5, t: 'tuer' }, { s: 's', m: 0.5, t: 'tuer' }] });
-      kiste(-32, 0.3, -2, -25, 2.8, 2, S.weiss, 'metall'); kiste(-31, 2.8, -1.4, -26.5, 3.8, 1.4, S.weiss, 'metall');   // Fähre
-      kiste(-25, 0.6, -1.5, -24, 2.4, 1.5, S.dunkel, 'metall');   // Cockpit
-      kiste(-31, 0.3, -4.5, -27, 0.6, -2, S.weiss, 'metall'); kiste(-31, 0.3, 2, -27, 0.6, 4.5, S.weiss, 'metall');   // Flügel
-      for (const [a, b] of [[-33, -1], [-33, 1]]) RS.blink.push({ m: deko(new THREE.SphereGeometry(0.3, 10, 8), S.blauLicht, a, 1.5, b, false), ph: a + b });
-      for (const zz of [-5.5, 5.5]) for (let x = -34; x <= -23; x += 2.2) kiste(x, 0, zz - 0.6, x + 1.4, 1.2 + (x * 7 % 3) * 0.3, zz + 0.6, S.dunkel, 'metall');   // Kisten
-      // 🌱 Ost: Gewächshaus mit Glaskuppel
-      kiste(21, 0, -6, 33, 0.3, 6, S.boden, 'metall');
-      wandL('z', 33, -6, 6, 0, 1.2, [], P, 'metall'); wandL('x', -6, 21, 33, 0, 1.2, [], P, 'metall'); wandL('x', 6, 21, 33, 0, 1.2, [], P, 'metall');
-      const kuppel = deko(new THREE.SphereGeometry(7.4, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2), S.glas, 27, 1.2, 0, false); kuppel.scale.set(0.85, 0.65, 0.85);
-      for (let k = 0; k < 6; k++) { const bg = deko(new THREE.TorusGeometry(6.2, 0.07, 6, 30, Math.PI), S.weiss, 27, 1.2, 0, false); bg.rotation.y = k / 6 * Math.PI; bg.scale.set(1, 0.77, 1); }
-      for (let k = 0; k < 14; k++) { const a = k / 14 * Math.PI * 2, r = 2 + (k % 3) * 1.3, x = 27 + Math.cos(a) * r, zz = Math.sin(a) * r; saeule(x, zz, 0.08, 0.3, 1.6 + (k % 4) * 0.5, S.pflanze, 'holz'); deko(new THREE.IcosahedronGeometry(0.45 + (k % 3) * 0.15, 0), S.pflanze, x, 1.9 + (k % 4) * 0.5, zz, false); }
-      riesenBaum(27, 0, 0.35, 4.6, [[2.4, 2]], S.pflanze);
-      const gl = new THREE.PointLight(0xc8ffb8, 7, 14, 1.5); gl.position.set(27, 3.2, 0); w.gruppe.add(gl);
-      // 📡 Nord: Funkturm-Modul mit Riesenschüssel oben
-      haus({ x0: -5, z0: -30, x1: 5, z1: -19, stock: 1, sh: 5, wm: P, dm: D, bm: S.boden, licht: 0xd8ecff, oeff: [{ s: 's', m: 0.5, t: 'tuer' }, { s: 'n', m: 0.5, t: 'tuer' }, { s: 'w', m: 0.5, t: 'fenster', b: 3 }] });
-      saeule(0, -24.5, 0.7, 5.7, 18, S.weiss, 'metall');
-      for (let y = 6.5; y < 18; y += 0.6) kiste(0.6, y, -24.65, 1.0, y + 0.08, -24.35, S.dunkel, 'metall');   // Leiter am Turm
-      kiste(-3, 18, -27.5, 3, 18.3, -21.5, S.dunkel, 'metall');   // Plattform oben
-      const schuessel = deko(new THREE.SphereGeometry(4.5, 24, 10, 0, Math.PI * 2, 0, 1.0), S.weiss, 0, 23.4, -24.5); schuessel.rotation.x = Math.PI * 0.82; schuessel.material = S.weiss; w.fassbar.push(schuessel); schuessel.userData.art = 'metall'; RS.schuessel = schuessel;
-      RS.blink.push({ m: deko(new THREE.SphereGeometry(0.35, 10, 8), S.rot, 0, 18.9, -24.5, false), ph: 0.4 });
-      // 🛏️ Süd: Luftschleuse + Raumanzüge
-      haus({ x0: -5, z0: 19, x1: 5, z1: 29, stock: 1, sh: 5, wm: P, dm: D, bm: S.warn, licht: 0xffd8b0, oeff: [{ s: 'n', m: 0.5, t: 'tuer' }, { s: 's', m: 0.5, t: 'tuer' }, { s: 'o', m: 0.5, t: 'fenster', b: 3 }] });
-      for (let k = 0; k < 5; k++) { const x = -4 + k * 2; deko(new THREE.CapsuleGeometry(0.35, 0.8, 4, 10), S.weiss, x, 1.4, 28.3, false); deko(new THREE.SphereGeometry(0.3, 12, 10), S.glas, x, 2.25, 28.3, false); deko(new THREE.SphereGeometry(0.31, 12, 10), S.gold, x, 2.25, 28.15, false).scale.set(0.9, 0.7, 0.4); }
-      RS.schleuse = deko(new THREE.BoxGeometry(2.2, 0.15, 0.1), S.rot, 0, 2.6, 29.2, false);
-      // ===== 🛰️ SATELLITEN draußen (zum Draufspringen und Klettern) =====
+      // 🔷 Knoten: Würfel, an dem sich die Röhren treffen (Türen in alle Richtungen, Luke nach oben)
+      const knoten = (x, zz, tueren, luke = true) => {
+        const h = 2.4, y0 = Y - RI - 0.1;
+        const T = { m: 0, b: 2.4, u: 0.1, o: 2.8 };
+        wandL('x', zz - h, x - h - 0.15, x + h + 0.15, y0, Y + h, tueren.includes('n') ? [{ ...T, m: x }] : [], P, 'metall');
+        wandL('x', zz + h, x - h - 0.15, x + h + 0.15, y0, Y + h, tueren.includes('s') ? [{ ...T, m: x }] : [], P, 'metall');
+        wandL('z', x - h, zz - h + 0.15, zz + h - 0.15, y0, Y + h, tueren.includes('w') ? [{ ...T, m: zz }] : [], P, 'metall');
+        wandL('z', x + h, zz - h + 0.15, zz + h - 0.15, y0, Y + h, tueren.includes('o') ? [{ ...T, m: zz }] : [], P, 'metall');
+        kiste(x - h, y0 - 0.15, zz - h, x + h, y0, zz + h, S.boden, 'metall');
+        if (luke) { kiste(x - h, Y + h, zz - h, x - 0.7, Y + h + 0.2, zz + h, S.weiss, 'metall'); kiste(x + 0.7, Y + h, zz - h, x + h, Y + h + 0.2, zz + h, S.weiss, 'metall'); kiste(x - 0.7, Y + h, zz - h, x + 0.7, Y + h + 0.2, zz - 0.7, S.weiss, 'metall'); kiste(x - 0.7, Y + h, zz + 0.7, x + 0.7, Y + h + 0.2, zz + h, S.weiss, 'metall'); for (let yy = y0 + 0.5; yy < Y + h; yy += 0.5) kiste(x - 0.6, yy, zz + h - 0.3, x + 0.6, yy + 0.07, zz + h - 0.15, S.gold, 'metall'); }
+        else kiste(x - h, Y + h, zz - h, x + h, Y + h + 0.2, zz + h, S.weiss, 'metall');
+        const l = new THREE.PointLight(0xffffff, 5, 10, 1.5); l.position.set(x, Y + 1.4, zz); w.gruppe.add(l);
+        DRIN.push([x - h, y0 - 0.2, zz - h, x + h, Y + h, zz + h]); RS_PUNKTE.push([x, y0 + 0.5, zz]);
+        RS.blink.push({ m: deko(new THREE.SphereGeometry(0.14, 8, 6), S.gruen, x - h + 0.1, Y + 1.8, zz - h + 0.3, false), ph: x + zz });
+      };
+      // ===== Aufbau: Kreuz aus Modulen um den Hauptknoten =====
+      knoten(0, 0, 'nswo');
+      const wohn = roehre('z', 2.4, 17.6, 0);         // 🛏️ Wohnmodul (Süden)
+      knoten(0, 20, 'nso');
+      const service = roehre('z', -17.6, -2.4, 0);    // ⚙️ Servicemodul (Norden)
+      knoten(0, -20, 'nsw', false);
+      const labor = roehre('x', 2.4, 18, 0);          // 🧪 Labor (Osten)
+      const forschung = roehre('x', -18, -2.4, 0);    // 🔬 Forschungsmodul (Westen)
+      roehre('x', 2.4, 12, 20, true, S.weiss);        // 🏋️ Sport-Modul am Südknoten
+      roehre('x', -12, -2.4, -20, true, S.weiss);     // 📦 Lager-Modul am Nordknoten
+      // Deckel an den Röhren-Enden
+      for (const [x, zz, ry] of [[18, 0, Math.PI / 2], [-18, 0, -Math.PI / 2], [12, 20, Math.PI / 2], [-12, -20, -Math.PI / 2]]) {
+        const d = deko(new THREE.CircleGeometry(RR, 28), S.weiss, x, Y, zz, false); d.rotation.y = ry; d.material = S.weiss;
+        if (Math.abs(x) === 18) kiste(x > 0 ? x - 0.1 : x, Y - RI, -RI, x > 0 ? x : x + 0.1, Y + RI, RI, S.weiss, 'metall'); else kiste(x > 0 ? x - 0.1 : x, Y - RI, zz - RI, x > 0 ? x : x + 0.1, Y + RI, zz + RI, S.weiss, 'metall');
+      }
+      // 🛏️ Wohnmodul innen: Schlafsäcke an den Wänden, Tisch, Laptops
+      for (let t = 4; t < 16; t += 3.5) { deko(new THREE.CapsuleGeometry(0.28, 1.1, 4, 8), M({ color: [0x3a6ad8, 0xd85a3a, 0x3ab86a, 0xd8b83a][Math.floor(t) % 4], roughness: 0.9 }), -1.25, Y, t, false); }
+      kiste(0.3, Y - RI, 9, 1.3, Y - 0.6, 11, S.weiss, 'metall');
+      for (let t = 5; t < 16; t += 5) { deko(new THREE.BoxGeometry(0.5, 0.32, 0.03), S.blauLicht, 1.4, Y + 0.3, t, false).rotation.y = -Math.PI / 2; }
+      // 🧪 Labor: Experimentier-Schränke mit Lichtern
+      for (let t = 4; t < 17; t += 3) { kiste(t, Y - RI, -RI, t + 1.6, Y + 0.6, -0.9, S.weiss, 'metall'); for (let k = 0; k < 3; k++) RS.blink.push({ m: deko(new THREE.BoxGeometry(0.12, 0.08, 0.04), [S.rot, S.gruen, S.blauLicht][k], t + 0.4 + k * 0.4, Y + 0.3, -0.88, false), ph: t + k }); }
+      // 🔬 Forschungsmodul: Pflanzen-Experiment + Roboterhund
+      for (let t = -16; t < -4; t += 2.5) { kiste(t, Y - RI, 0.9, t + 1.2, Y - 0.7, RI, S.weiss, 'metall'); deko(new THREE.IcosahedronGeometry(0.35, 0), S.pflanze, t + 0.6, Y - 0.4, 1.15, false); }
+      const pl = new THREE.PointLight(0xff60ff, 3, 6, 1.5); pl.position.set(-10, Y + 0.5, 1); w.gruppe.add(pl);
+      // 🏋️ Sport: Laufband + Fahrrad
+      kiste(4, Y - RI, 19.4, 7, Y - 1.2, 20.6, D, 'metall');
+      saeule(9.5, 20, 0.08, Y - RI, Y - 0.5, D, 'metall');
+      // ⚙️ Servicemodul: Steuerpult mit Bildschirmen
+      for (let t = -16; t < -4; t += 3) { kiste(-RI, Y - RI, t, -0.8, Y + 0.4, t + 2, D, 'metall'); RS.blink.push({ m: deko(new THREE.PlaneGeometry(0.9, 0.5), S.blauLicht, -0.79, Y + 0.1, t + 1, false), ph: t }); RS.blink[RS.blink.length - 1].m.rotation.y = Math.PI / 2; }
+      // 🪟 KUPPEL unter dem Hauptknoten: Fenster nach unten zur Erde
+      kiste(-1.2, Y - RI - 0.25, -1.2, 1.2, Y - RI - 0.1, 1.2, S.glas, 'metall');   // Glasboden in der Mitte
+      const kup = deko(new THREE.SphereGeometry(2.0, 20, 10, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), S.glas, 0, Y - RI - 0.25, 0, false);
+      for (let k = 0; k < 6; k++) { const r = deko(new THREE.TorusGeometry(2.0, 0.06, 6, 24, Math.PI), S.weiss, 0, Y - RI - 0.25, 0, false); r.rotation.set(Math.PI, k / 6 * Math.PI, 0); }
+      kiste(-2, Y - 4.4, -2, 2, Y - 4.2, 2, S.weiss, 'metall');   // unter der Kuppel: Fußstütze für Raumspaziergänger
+      // ===== 🚀 Angedockte Raumschiffe =====
+      // Kapsel am Südknoten (zeigt nach Süden)
+      roehre('z', 22.4, 25, 0, false, S.weiss);
+      const kap = deko(new THREE.CylinderGeometry(1.0, 2.6, 4, 24), S.weiss, 0, Y, 27, true); kap.rotation.x = -Math.PI / 2; kap.userData.art = 'metall'; w.fassbar.push(kap);
+      nurKoll(-1.8, Y - 1.8, 25, 1.8, Y + 1.8, 29);
+      for (const [a, b] of [[-1.4, 0], [1.4, 0], [0, -1.4]]) RS.blink.push({ m: deko(new THREE.SphereGeometry(0.15, 8, 6), S.rot, a, Y + b, 25.4, false), ph: a });
+      // Frachtschiff am Nordknoten (mit eigenen Solarflügeln)
+      roehre('z', -25, -22.4, 0, false, S.gold);
+      const fr = deko(new THREE.CylinderGeometry(2.0, 2.0, 7, 20), S.gold, 0, Y, -28.5, true); fr.rotation.x = Math.PI / 2; fr.userData.art = 'metall'; w.fassbar.push(fr);
+      nurKoll(-1.8, Y - 1.8, -32, 1.8, Y + 1.8, -25);
+      for (const sgn of [-1, 1]) kiste(sgn > 0 ? 2 : -10, Y - 0.06, -30, sgn > 0 ? 10 : -2, Y + 0.06, -27, S.solar, 'metall');
+      // ===== 🏗️ GITTERTRÄGER oben quer + Solarflügel =====
+      const TY = Y + 4.4;
+      kiste(-2.3, Y + 2.6, -0.5, -1.3, TY, 0.5, D, 'metall');   // Mast vom Hauptknoten zum Träger (neben der Luke)
+      for (let yy = Y + 2.8; yy < TY; yy += 0.5) kiste(-1.3, yy, -0.4, -1.15, yy + 0.07, 0.4, S.gold, 'metall');
+      kiste(-52, TY, -1, 52, TY + 1.4, 1, M({ color: 0x8a8e96, roughness: 0.6, metalness: 0.5 }), 'metall');
+      for (let x = -51; x <= 51; x += 2) { deko(new THREE.BoxGeometry(0.08, 1.9, 0.08), D, x, TY + 0.7, 1.05, false).rotation.x = 0.8; deko(new THREE.BoxGeometry(0.08, 1.9, 0.08), D, x, TY + 0.7, -1.05, false).rotation.x = -0.8; }
+      for (let x = -50; x <= 50; x += 4) RS_PUNKTE.push([x, TY + 2, 0]);
+      // ☀️ Solarflügel: riesige blaue Flächen zum Drüberlaufen
+      for (const x of [-46, -34, 34, 46]) {
+        kiste(x - 0.4, TY + 1.4, -0.4, x + 0.4, TY + 3.2, 0.4, D, 'metall');
+        for (const sgn of [-1, 1]) {
+          kiste(x - 2.6, TY + 3.2, sgn > 0 ? 1.0 : -24, x + 2.6, TY + 3.35, sgn > 0 ? 24 : -1.0, S.solar, 'metall');
+          for (let zz = 3; zz < 24; zz += 5) RS_PUNKTE.push([x, TY + 4, sgn * zz]);
+          kiste(x - 0.12, TY + 3.35, sgn > 0 ? 1 : -24, x + 0.12, TY + 3.55, sgn > 0 ? 24 : -1, S.gold, 'metall');   // Mittelstange
+        }
+      }
+      // 🧊 Kühler (weiße Platten unter dem Träger)
+      for (const x of [-22, 22]) for (const sgn of [-1, 1]) { const r = kiste(x - 3, TY - 0.08, sgn > 0 ? 1 : -9, x + 3, TY + 0.08, sgn > 0 ? 9 : -1, S.weiss, 'metall'); }
+      // 🦾 Greifarm auf dem Träger
+      const gelenk = (x, y, zz) => deko(new THREE.SphereGeometry(0.45, 12, 10), S.weiss, x, y, zz);
+      kiste(9.6, TY + 1.4, -0.4, 10.4, TY + 5, 0.4, S.weiss, 'metall'); gelenk(10, TY + 5.2, 0);
+      kiste(10, TY + 4.8, -0.35, 18, TY + 5.6, 0.35, S.weiss, 'metall'); gelenk(18.2, TY + 5.2, 0);
+      kiste(17.8, TY + 0.5, -0.35, 18.6, TY + 5.2, 0.35, S.weiss, 'metall');
+      deko(new THREE.CylinderGeometry(0.5, 0.7, 0.8, 12), D, 18.2, TY + 0.2, 0, false);
+      // ===== 🛰️ SATELLITEN + ☄️ METEORITEN rundherum =====
       const satellit = (x, y, zz, dreh, bewegt) => {
         const g = new THREE.Group(); g.position.set(x, y, zz); g.rotation.y = dreh; w.gruppe.add(g);
         const teil = (geo, mat, px, py, pz) => { const m = new THREE.Mesh(geo, mat); m.position.set(px, py, pz); m.castShadow = true; g.add(m); return m; };
         teil(new THREE.BoxGeometry(2.2, 2.2, 2.2), S.gold, 0, 0, 0);
-        teil(new THREE.CylinderGeometry(0.15, 0.15, 1.2, 8), S.dunkel, 0, 1.6, 0);
+        teil(new THREE.CylinderGeometry(0.15, 0.15, 1.2, 8), D, 0, 1.6, 0);
         const sch = teil(new THREE.SphereGeometry(1.1, 16, 6, 0, Math.PI * 2, 0, 1.1), S.weiss, 0, 2.6, 0); sch.rotation.x = Math.PI;
-        for (const sx of [-1, 1]) { teil(new THREE.BoxGeometry(5.5, 0.12, 2.4), S.solar, sx * 4, 0, 0); teil(new THREE.BoxGeometry(0.9, 0.1, 0.12), S.dunkel, sx * 1.4, 0, 0); }
+        for (const sx of [-1, 1]) { teil(new THREE.BoxGeometry(5.5, 0.12, 2.4), S.solar, sx * 4, 0, 0); teil(new THREE.BoxGeometry(0.9, 0.1, 0.12), D, sx * 1.4, 0, 0); }
         RS.blink.push({ m: teil(new THREE.SphereGeometry(0.16, 8, 6), S.rot, 0, 3.0, 0), ph: x });
-        // Kollision: Körper + beide Solarflügel (als Kisten in Weltkoordinaten – Satellit steht quer oder längs)
         const quer = Math.abs(Math.sin(dreh)) > 0.7, kol = [];
-        const box = (ax, az, bx, bz, y0, y1) => { const c = quer ? { typ: 'box', x0: x - az, x1: x + az, z0: zz - ax, z1: zz + ax, y0: y + y0, y1: y + y1 } : { typ: 'box', x0: x - ax, x1: x + ax, z0: zz - az, z1: zz + az, y0: y + y0, y1: y + y1 }; if (bewegt) c.bew = { x: 0, y: 0, z: 0 }; w.koll.push(c); kol.push({ c, ax, az, y0, y1 }); };
-        box(1.1, 1.1, 0, 0, -1.1, 1.1); box(6.75, 1.2, 0, 0, -0.06, 0.06);
+        const box = (ax, az, y0, y1) => { const c = quer ? { typ: 'box', x0: x - az, x1: x + az, z0: zz - ax, z1: zz + ax, y0: y + y0, y1: y + y1 } : { typ: 'box', x0: x - ax, x1: x + ax, z0: zz - az, z1: zz + az, y0: y + y0, y1: y + y1 }; if (bewegt) c.bew = { x: 0, y: 0, z: 0 }; w.koll.push(c); kol.push({ c }); };
+        box(1.1, 1.1, -1.1, 1.1); box(6.75, 1.2, -0.06, 0.06);
         for (const m of g.children) { m.userData.art = 'metall'; w.fassbar.push(m); }
-        if (bewegt) RS.sats.push({ g, kol, quer, ...bewegt, x, y, zz });
-        return g;
+        if (bewegt) RS.sats.push({ g, kol, ...bewegt, x, y, zz });
+        RS_PUNKTE.push([x, y + 1.6, zz]);
       };
-      satellit(-40, 6, -32, 0.3); satellit(42, 9, -30, 1.57); satellit(-44, 12, 30, 1.57); satellit(30, 5, 38, 0); satellit(0, 26, 0, 0);
-      satellit(46, 4, 4, 1.57); satellit(-12, 7, 46, 0);
-      satellit(0, 10, -42, 0, { r: 0, um: 'x', amp: 14, tempo: 0.12 });   // 🛰️ fliegt hin und her
-      satellit(-48, 15, 0, 1.57, { r: 0, um: 'z', amp: 18, tempo: 0.09 });
-      // ===== ☄️ METEORITEN: schweben in der Luft, manche treiben langsam =====
+      satellit(-30, Y + 2, -26, 0.3); satellit(32, Y - 4, -22, 1.57); satellit(-34, Y + 9, 28, 1.57); satellit(26, Y + 1, 34, 0); satellit(0, Y + 16, 8, 0);
+      satellit(54, Y + 3, 12, 1.57); satellit(-56, Y - 2, -6, 0);
+      satellit(14, Y + 12, -40, 0, { um: 'x', amp: 16, tempo: 0.05 });
+      satellit(-14, Y - 6, 44, 0, { um: 'x', amp: 18, tempo: 0.04 });
       const meteorit = (x, y, zz, r, treibt) => {
         const m = deko(new THREE.DodecahedronGeometry(r, 1), S.fels, x, y, zz); m.rotation.set(z() * 3, z() * 3, z() * 3); m.scale.set(1, 0.75, 1); m.userData.art = 'stein'; w.fassbar.push(m);
         const c = { typ: 'zyl', x, z: zz, r: r * 0.92, y0: y - r * 0.62, y1: y + r * 0.66 }; if (treibt) c.bew = { x: 0, y: 0, z: 0 };
         w.koll.push(c);
         if (z() < 0.3) { const k = deko(new THREE.OctahedronGeometry(r * 0.35, 0), S.eis, x + r * 0.4, y + r * 0.6, zz, false); k.scale.y = 1.6; if (treibt) treibt.kristall = k; }
         if (treibt) RS.steine.push({ m, c, x, y, zz, ...treibt });
+        RS_PUNKTE.push([x, y + r, zz]);
       };
       const orte = [];
-      for (let k = 0; k < 34; k++) {
-        const a = z() * Math.PI * 2, d = 18 + z() * 40, x = Math.cos(a) * d, zz = Math.sin(a) * d, y = 3 + z() * 18, r = 1.2 + z() * 2.4;
-        if (inStation({ x, y: 0, z: zz }) && y < 12) continue;
+      for (let k = 0; k < 40; k++) {
+        const a = z() * Math.PI * 2, d = 12 + z() * 54, x = Math.cos(a) * d, zz = Math.sin(a) * d, y = Y - 12 + z() * 32, r = 1.0 + z() * 2.4;
+        if (Math.abs(x) < 20 && Math.abs(zz) < 32 && Math.abs(y - Y) < 9) continue;            // nicht in der Station
+        if (Math.abs(zz) < 26 && Math.abs(y - (TY + 3)) < 4 && Math.abs(x) > 28) continue;      // nicht in den Solarflügeln
         if (orte.some(([a2, b2, c2]) => Math.hypot(a2 - x, b2 - zz, c2 - y) < 6)) continue;
         orte.push([x, zz, y]);
         meteorit(x, y, zz, r, k % 4 === 0 ? { amp: 2 + z() * 3, tempo: 0.15 + z() * 0.2, ph: z() * 6 } : null);
       }
-      // Meteoriten-Kette als Weg vom Boden bis zur Schüssel
-      for (let k = 0; k < 7; k++) meteorit(-14 + k * 2.2, 2 + k * 2.4, -36 + k * 1.5, 1.3);
-      // ☄️ Riesen-Meteorit mit Eiskristall-Höhle obendrauf
-      meteorit(38, 14, 22, 5.5);
-      for (let k = 0; k < 6; k++) { const a = k / 6 * Math.PI * 2; const kr = deko(new THREE.OctahedronGeometry(0.7, 0), S.eis, 38 + Math.cos(a) * 2.5, 18.6, 22 + Math.sin(a) * 2.5, false); kr.scale.y = 2; }
-      const el = new THREE.PointLight(0x60d8ff, 8, 16, 1.5); el.position.set(38, 20, 22); w.gruppe.add(el);
-      // 🚀 Rakete auf der Startrampe (hoch zum Klettern)
-      kiste(-46, 0, -50, -36, 0.5, -40, S.warn, 'metall');
-      saeule(-41, -45, 1.6, 0.5, 15, S.weiss, 'metall');
-      deko(new THREE.ConeGeometry(1.6, 4, 20), S.rot, -41, 17, -45).userData.art = 'metall';
-      w.koll.push({ typ: 'zyl', x: -41, z: -45, r: 1.0, y0: 15, y1: 18 });
-      for (let k = 0; k < 4; k++) { const a = k / 4 * Math.PI * 2 + 0.78; kiste(-41 + Math.cos(a) * 1.5 - 0.15, 0.5, -45 + Math.sin(a) * 1.5 - 0.15, -41 + Math.cos(a) * 2.6 + 0.15, 3.5, -45 + Math.sin(a) * 2.6 + 0.15, S.rot, 'metall'); }
-      for (let y = 1; y < 14; y += 0.7) kiste(-38.6, y, -45.2, -38.2, y + 0.1, -44.8, S.dunkel, 'metall');
-      saeule(-37.9, -45, 0.15, 0.5, 14, S.dunkel, 'metall');   // Startturm-Leiter
-      // 🚙 Mond-Buggy + Flagge
-      kiste(16, 0.5, 30, 20, 1.1, 32.2, S.weiss, 'metall'); for (const [a, b] of [[16.3, 29.8], [19.7, 29.8], [16.3, 32.4], [19.7, 32.4]]) { const r = deko(new THREE.CylinderGeometry(0.5, 0.5, 0.35, 14), S.dunkel, a, 0.5, b, false); r.rotation.x = Math.PI / 2; }
-      saeule(-20, 34, 0.06, 0, 4, S.weiss, 'metall'); deko(new THREE.BoxGeometry(1.6, 1, 0.03), M({ color: 0xffd23f, emissive: 0x403000, emissiveIntensity: 0.5, side: THREE.DoubleSide }), -19.15, 3.4, 34, false);
-      // 🔦 Strahler, damit die Station draußen leuchtet
-      for (const [x, zz] of [[-16, -12], [16, -12], [-16, 12], [16, 12]]) { const l = new THREE.PointLight(0xd8e8ff, 6, 22, 1.4); l.position.set(x, 4, zz); w.gruppe.add(l); }
+      for (let k = 0; k < 6; k++) meteorit(22 + k * 2.6, Y - 6 + k * 2.2, 10 + k * 1.2, 1.2);   // ☄️ Meteoriten-Treppe
+      meteorit(-40, Y + 14, -38, 5);   // ☄️ Riesen-Meteorit mit Eiskristallen
+      for (let k = 0; k < 6; k++) { const a = k / 6 * Math.PI * 2; const kr = deko(new THREE.OctahedronGeometry(0.7, 0), S.eis, -40 + Math.cos(a) * 2.2, Y + 18, -38 + Math.sin(a) * 2.2, false); kr.scale.y = 2; }
+      const el = new THREE.PointLight(0x60d8ff, 8, 16, 1.5); el.position.set(-40, Y + 20, -38); w.gruppe.add(el);
+      // Strahler, damit die Station von außen leuchtet
+      for (const [x, zz] of [[-10, -10], [10, -10], [-10, 10], [10, 10]]) { const l = new THREE.PointLight(0xd8e8ff, 7, 24, 1.4); l.position.set(x, Y + 3, zz); w.gruppe.add(l); }
     },
-    spawn(i, n) { const a = i / n * Math.PI * 2 + 0.3; return [Math.cos(a) * 3.2, 1, Math.sin(a) * 3.2 + (Math.sin(a) > 0 ? 3 : -3)]; },
-    wander() { return new THREE.Vector3((Math.random() - 0.5) * 100, 0, (Math.random() - 0.5) * 100); },
-    menuKamera(t, k) { k.position.set(Math.cos(t) * 46, 22, Math.sin(t) * 46); k.lookAt(0, 6, 0); },
+    spawn(i, n) { const P = RS_PUNKTE.filter(p => inStation({ x: p[0], y: p[1], z: p[2] })); const p = P[(i * 3) % P.length] || [0, RY, 0]; return [p[0], p[1] - 0.5, p[2]]; },
+    wander() { const p = RS_PUNKTE[Math.floor(Math.random() * RS_PUNKTE.length)] || [0, RY, 0]; return new THREE.Vector3(p[0], p[1], p[2]); },
+    menuKamera(t, k) { k.position.set(Math.cos(t) * 55, RY + 14, Math.sin(t) * 55); k.lookAt(0, RY, 0); },
     update(dt) {
       const T = rsZeit();
       for (const b of RS.blink) b.m.visible = Math.sin(T * 3 + b.ph) > -0.2;
-      if (RS.reaktor) { RS.reaktor.material.emissiveIntensity = 1.8 + Math.sin(T * 4) * 0.6; RS.reaktor.rotation.y = T; RS.reaktorLicht.intensity = 9 + Math.sin(T * 4) * 3; }
-      if (RS.ring) RS.ring.rotation.z = T * 0.3;
-      if (RS.erde) RS.erde.rotation.y = T * 0.02;
-      if (RS.schuessel) RS.schuessel.rotation.z = Math.sin(T * 0.2) * 0.4;
-      // 🛰️ fliegende Satelliten (man fährt mit, wenn man draufsteht)
+      if (RS.erde) RS.erde.rotation.y = T * 0.004;
       for (const s of RS.sats) {
         const off = Math.sin(T * s.tempo * Math.PI * 2) * s.amp, nx = s.x + (s.um === 'x' ? off : 0), nz = s.zz + (s.um === 'z' ? off : 0);
         const dx = nx - s.g.position.x, dz = nz - s.g.position.z;
-        s.g.position.set(nx, s.y + Math.sin(T * 0.7) * 0.3, nz);
+        s.g.position.set(nx, s.y, nz); s.g.rotation.x = Math.sin(T * 0.3) * 0.05;
         for (const k of s.kol) { const c = k.c; c.bew.x = dx; c.bew.z = dz; c.bew.y = 0; c.x0 += dx; c.x1 += dx; c.z0 += dz; c.z1 += dz; }
       }
-      // ☄️ treibende Meteoriten
       for (const st of RS.steine) {
         const off = Math.sin(T * st.tempo + st.ph) * st.amp, nx = st.x + off, ny = st.y + Math.cos(T * st.tempo * 0.7 + st.ph) * st.amp * 0.4;
         const c = st.c, dx = nx - st.m.position.x, dy = ny - st.m.position.y;
@@ -2578,9 +2591,9 @@ export function weitereKarten(w) {
     },
     klang(s) {
       const r = Math.random();
-      if (r < 0.4) { s.ton(1320, 0.08, 0.025, 'sine', 1320); s.ton(1760, 0.1, 0.02, 'sine', 1760, 0.12); }   // 📟 Piep-piep
-      else if (r < 0.7) s.rauschen(2.5, 220, 0.4, 0.04, 'lowpass');   // ⚙️ Lüftung
-      else s.ton(70, 2, 0.04, 'sine', 66);   // 🔊 Reaktor-Brummen
+      if (r < 0.4) { s.ton(1320, 0.08, 0.025, 'sine', 1320); s.ton(1760, 0.1, 0.02, 'sine', 1760, 0.12); }
+      else if (r < 0.7) s.rauschen(2.5, 220, 0.4, 0.04, 'lowpass');
+      else s.ton(70, 2, 0.04, 'sine', 66);
     },
   };
 
