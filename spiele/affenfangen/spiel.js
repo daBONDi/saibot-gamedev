@@ -4,10 +4,10 @@
 //  dadurch schiebt man den Körper – loslassen = fliegen!
 // =====================================================================
 import * as THREE from 'three';
-import { weitereKarten } from './karten.js?v=18';
+import { weitereKarten } from './karten.js?v=19';
 import { kosmetikAnbauen, koOk, zufallsKo, laden, bananenDazu, ladenZeigen, KOSMETIK } from './kosmetik.js?v=7';
 
-const VERSION = 24;
+const VERSION = 25;
 const VORSILBE = 'affenfangen-raum-';
 const PEERJS_URL = 'https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js';
 const MAX_SPIELER = 10;
@@ -2112,7 +2112,7 @@ function ichBewegen(dt) {
       } else if (wr.t > WR.MAX) wallRunEnde(0.6);
     } else {
       wrRollZiel = 0;
-      e.vel.y -= SCHWERKRAFT * dt * (istSandbox() && sb.schwer ? 0.3 : 1);
+      e.vel.y -= SCHWERKRAFT * dt * (istSandbox() && sb.schwer ? 0.3 : 1) * (karte.schwer ? karte.schwer(e.pos) : 1);   // 🌙 Raumstation: draußen wenig Schwerkraft
     }
     // 🦵 Affen haben keine Füße, können aber trotzdem langsam mit WASD gehen (wie alle).
     const vor = (tasten.has('KeyW') ? 1 : 0) - (tasten.has('KeyS') ? 1 : 0);
@@ -2428,7 +2428,7 @@ function botUpdate(e, dt) {
     e.kiT -= dt;
     if (e.kiT <= 0) botDenken(e);
   }
-  e.vel.y -= SCHWERKRAFT * dt;
+  e.vel.y -= SCHWERKRAFT * dt * (karte.schwer ? karte.schwer(e.pos) : 1);
   const vx = e.vel.x, vz = e.vel.z, vy = e.vel.y;
   const k = schieben(e.pos, e.vel, e.vel.x * dt, e.vel.y * dt, e.vel.z * dt);
   if (k.boden && !e.boden && vy < -6) laermMachen(e, -vy / 18);

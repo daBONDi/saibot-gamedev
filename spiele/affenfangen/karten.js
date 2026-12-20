@@ -1511,7 +1511,7 @@ export function weitereKarten(w) {
     const m = deko(new THREE.PlaneGeometry(breite, hoehe), M({ map: t, roughness: 0.8, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: 0.35 }), x, y, z, false);
     m.rotation.y = ry; return m;
   };
-  const LOBBY_KARTEN = [['urwald', '🌴 Urwald', '#5fd35f', 0x3fa83f], ['backrooms', '🟨 Backrooms', '#ffe14a', 0xd8c040], ['baustelle', '🏗️ Baustelle', '#ff9a3a', 0xe07a20], ['eisberg', '❄️ Eisberg', '#8fe0ff', 0x5ac8f0], ['daecher', '🏙️ Dächer', '#ff8ad8', 0xd85aa8], ['freizeitpark', '🎡 Freizeitpark', '#ff6a4a', 0xff5a3a], ['spukschloss', '👻 Spukschloss', '#b89aff', 0x8a5ad8]];
+  const LOBBY_KARTEN = [['urwald', '🌴 Urwald', '#5fd35f', 0x3fa83f], ['backrooms', '🟨 Backrooms', '#ffe14a', 0xd8c040], ['baustelle', '🏗️ Baustelle', '#ff9a3a', 0xe07a20], ['eisberg', '❄️ Eisberg', '#8fe0ff', 0x5ac8f0], ['daecher', '🏙️ Dächer', '#ff8ad8', 0xd85aa8], ['freizeitpark', '🎡 Freizeitpark', '#ff6a4a', 0xff5a3a], ['spukschloss', '👻 Spukschloss', '#b89aff', 0x8a5ad8], ['raumstation', '🚀 Raumstation', '#9fd8ff', 0x4a90e0]];
   const LOBBY_MODI = [['lava', '👹 Monster-Seuche', '#ff6a4a'], ['fangen', '🖐️ Fangen', '#7ab8ff'], ['raeuber', '👮 Räuber & Gendarm', '#ffd23f'], ['seeker', '🔎 Seeker', '#ff9ad5'], ['sandbox', '🧪 Sandbox', '#d8a8ff'], ['frei', '🌴 Freies Klettern', '#8aff9a']];
   let tafel = null;
   const galerie = [];   // 👹 Monster auf Sockeln
@@ -2336,5 +2336,253 @@ export function weitereKarten(w) {
     },
   };
 
-  return { karten: { backrooms, baustelle, eisberg, daecher, freizeitpark, spukschloss, lobby }, urwaldExtra, urwaldUpdate };
+
+  // =====================================================================
+  //  🚀 RAUMSTATION: Station auf einem Asteroiden – draußen Satelliten + schwebende Meteoriten, wenig Schwerkraft
+  // =====================================================================
+  const RS = { blink: [], sats: [], steine: [], reaktor: null, ring: null, licht: [], drinnen: [] };
+  const rsZeit = () => (Date.now() / 1000) % 100000;   // gleiche Zeit bei allen (online)
+  const rsMat = () => {
+    const panel = malTextur(256, (g, n, z) => {
+      g.fillStyle = '#d8dde4'; g.fillRect(0, 0, n, n);
+      flecken(g, n, z, ['#cfd4dc', '#e2e6ec', '#c6ccd4'], 60, 3, 14);
+      g.fillStyle = '#9aa2ae'; for (let i = 0; i < n; i += 64) { g.fillRect(i, 0, 3, n); g.fillRect(0, i, n, 3); }
+      g.fillStyle = '#7c8490'; for (let x = 8; x < n; x += 64) for (let y = 8; y < n; y += 64) for (const [a, b] of [[0, 0], [48, 0], [0, 48], [48, 48]]) { g.beginPath(); g.arc(x + a, y + b, 2.5, 0, 7); g.fill(); }
+      g.fillStyle = '#3a8ad8'; g.fillRect(70, 100, 50, 8); g.fillStyle = '#e8a020'; g.fillRect(150, 30, 30, 6);
+    });
+    const boden = malTextur(128, (g, n) => {
+      g.fillStyle = '#4a5058'; g.fillRect(0, 0, n, n);
+      g.fillStyle = '#3a3f46'; for (let i = 0; i < n; i += 8) { g.fillRect(i, 0, 3, n); g.fillRect(0, i, n, 3); }
+      g.fillStyle = '#5c636c'; g.fillRect(0, 0, n, 4); g.fillRect(0, 0, 4, n);
+    });
+    const warn = malTextur(64, (g, n) => { g.fillStyle = '#1a1a1a'; g.fillRect(0, 0, n, n); g.fillStyle = '#f2c230'; for (let i = -n; i < n * 2; i += 16) { g.beginPath(); g.moveTo(i, 0); g.lineTo(i + 8, 0); g.lineTo(i + 8 + n, n); g.lineTo(i + n, n); g.fill(); } });
+    const fels = malTextur(256, (g, n, z) => {
+      g.fillStyle = '#6a6660'; g.fillRect(0, 0, n, n);
+      flecken(g, n, z, ['#5a5650', '#7a766e', '#4e4a46', '#86807a', '#625e58'], 500, 2, 12);
+      for (let i = 0; i < 14; i++) { const x = z() * n, y = z() * n, r = 4 + z() * 14; g.fillStyle = '#4a4642'; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); g.fillStyle = '#86827a'; g.beginPath(); g.arc(x - r * 0.25, y - r * 0.25, r * 0.7, 0, 7); g.fill(); g.fillStyle = '#5a5650'; g.beginPath(); g.arc(x, y, r * 0.6, 0, 7); g.fill(); }
+    });
+    const solar = malTextur(128, (g, n) => {
+      g.fillStyle = '#16306a'; g.fillRect(0, 0, n, n);
+      g.fillStyle = '#2a58b8'; for (let x = 2; x < n; x += 16) for (let y = 2; y < n; y += 16) g.fillRect(x, y, 13, 13);
+      g.fillStyle = '#8aa8e8'; for (let x = 2; x < n; x += 16) g.fillRect(x, 2, 13, 2);
+    });
+    const erde = malTextur(512, (g, n, z) => {
+      g.fillStyle = '#1e5aa8'; g.fillRect(0, 0, n, n);
+      for (let i = 0; i < 28; i++) { g.fillStyle = z() < 0.5 ? '#3a8a3a' : '#6a9a3a'; g.beginPath(); g.ellipse(z() * n, n * 0.15 + z() * n * 0.7, 20 + z() * 60, 14 + z() * 40, z() * 3, 0, 7); g.fill(); }
+      g.fillStyle = '#ffffffcc'; for (let i = 0; i < 40; i++) { g.beginPath(); g.ellipse(z() * n, z() * n, 10 + z() * 50, 4 + z() * 10, z() * 3, 0, 7); g.fill(); }
+      g.fillStyle = '#f4f8ff'; g.fillRect(0, 0, n, 22); g.fillRect(0, n - 22, n, 22);
+    });
+    return {
+      panel: M({ map: panel, roughness: 0.55, metalness: 0.25 }), dach: M({ color: 0xb8c0ca, roughness: 0.6, metalness: 0.3 }),
+      boden: M({ map: boden, roughness: 0.8, metalness: 0.3 }), warn: M({ map: warn, roughness: 0.7 }),
+      fels: M({ map: fels, roughness: 1 }), felsDunkel: M({ map: fels, color: 0x9a948c, roughness: 1 }),
+      solar: M({ map: solar, roughness: 0.25, metalness: 0.4, emissive: 0x0a1840, emissiveIntensity: 0.6 }),
+      gold: M({ color: 0xe8b830, roughness: 0.35, metalness: 0.4, emissive: 0x402800, emissiveIntensity: 0.4 }),
+      weiss: M({ color: 0xf2f4f8, roughness: 0.4, metalness: 0.2 }), dunkel: M({ color: 0x2a2e36, roughness: 0.6, metalness: 0.4 }),
+      rot: M({ color: 0xff3030, emissive: 0xff2020, emissiveIntensity: 1.6 }), gruen: M({ color: 0x40ff80, emissive: 0x20ff60, emissiveIntensity: 1.5 }),
+      blauLicht: M({ color: 0x80d0ff, emissive: 0x50b8ff, emissiveIntensity: 1.8 }), reaktor: M({ color: 0x60ffd0, emissive: 0x30ffc0, emissiveIntensity: 2.2, transparent: true, opacity: 0.85 }),
+      glas: M({ color: 0x9fd8ff, transparent: true, opacity: 0.22, roughness: 0.05, metalness: 0.1, depthWrite: false }),
+      pflanze: M({ color: 0x3fae4a, roughness: 0.8 }), erde: new THREE.MeshBasicMaterial({ map: erde, fog: false }),
+      eis: M({ color: 0x9fe8ff, emissive: 0x3ab8e8, emissiveIntensity: 0.9, roughness: 0.2 }),
+    };
+  };
+  const STATION = [   // [x0, z0, x1, z1, Höhe] – hier drin ist normale Schwerkraft
+    [-14, -10, 14, 10, 9], [-36, -7, -21, 7, 8], [21, -6, 33, 6, 5], [-5, -30, 5, -19, 5], [-5, 19, 5, 29, 5],
+    [-21, -1.6, -14, 1.6, 3.2], [14, -1.6, 21, 1.6, 3.2], [-1.6, -19, 1.6, -10, 3.2], [-1.6, 10, 1.6, 19, 3.2],
+  ];
+  const inStation = p => STATION.some(([x0, z0, x1, z1, h]) => p.x > x0 && p.x < x1 && p.z > z0 && p.z < z1 && p.y < h + 0.3);
+  const raumstation = {
+    id: 'raumstation', name: '🚀 Raumstation', rand: 60,
+    stimmung: { himmel: 0x03040c, nebel: 0x05060f, near: 90, far: 330, hemi: 0xb8c8ff, boden: 0x2a2620, hemiI: 0.95, sonne: 2.6, sonneFarbe: 0xffffff },
+    schwer: p => inStation(p) ? 1 : 0.4,   // 🌙 draußen springt man wie auf dem Mond
+    bauen() {
+      const S = rsMat(), z = zufall(4242);
+      RS.blink.length = RS.sats.length = RS.steine.length = RS.licht.length = 0;
+      boden(S.fels, 'stein', 260, 40);
+      // ✨ Sterne, 🌍 Erde, ☀️ Sonne
+      const sterne = new THREE.BufferGeometry(), sp = [];
+      for (let i = 0; i < 2600; i++) { const a = z() * Math.PI * 2, b = Math.acos(z() * 1.9 - 0.9), r = 300; sp.push(Math.sin(b) * Math.cos(a) * r, Math.cos(b) * r, Math.sin(b) * Math.sin(a) * r); }
+      sterne.setAttribute('position', new THREE.Float32BufferAttribute(sp, 3));
+      w.gruppe.add(new THREE.Points(sterne, new THREE.PointsMaterial({ color: 0xffffff, size: 1.3, sizeAttenuation: false, fog: false })));
+      const erde = deko(new THREE.SphereGeometry(45, 40, 28), S.erde, -130, 70, -210, false); erde.rotation.z = 0.3; RS.erde = erde;
+      deko(new THREE.SphereGeometry(47, 30, 20), new THREE.MeshBasicMaterial({ color: 0x6ab8ff, transparent: true, opacity: 0.18, fog: false }), -130, 70, -210, false);
+      deko(new THREE.SphereGeometry(9, 20, 14), new THREE.MeshBasicMaterial({ color: 0xfff8e0, fog: false }), 200, 120, 160, false);
+      // 🌑 Asteroiden-Oberfläche: Krater, Felsen, Bergkamm am Rand
+      for (let k = 0; k < 16; k++) {
+        const x = (z() - 0.5) * 110, zz = (z() - 0.5) * 110, r = 2 + z() * 4;
+        if (inStation({ x, y: 0, z: zz }) || Math.hypot(x, zz) < 18) continue;
+        const ring = deko(new THREE.TorusGeometry(r, r * 0.25, 6, 18), S.felsDunkel, x, 0, zz, false); ring.rotation.x = Math.PI / 2; ring.scale.z = 0.6;
+      }
+      for (let k = 0; k < 40; k++) {
+        const x = (z() - 0.5) * 112, zz = (z() - 0.5) * 112, r = 0.6 + z() * 1.6;
+        if (inStation({ x, y: 0, z: zz }) || Math.abs(x) < 16 && Math.abs(zz) < 12 || belegt(x, zz, r + 0.5)) continue;
+        const st = deko(new THREE.DodecahedronGeometry(r, 0), S.fels, x, r * 0.5, zz); st.rotation.set(z() * 3, z() * 3, 0); w.fassbar.push(st); st.userData.art = 'stein';
+        w.koll.push({ typ: 'zyl', x, z: zz, r: r * 0.85, y0: 0, y1: r * 1.2 });
+      }
+      for (let k = 0; k < 36; k++) {   // ⛰️ Kraterwand rundherum
+        const a = k / 36 * Math.PI * 2, r = 64 + (k % 3), h = 6 + (k * 7 % 9), x = Math.cos(a) * r, zz = Math.sin(a) * r;
+        const b = deko(new THREE.DodecahedronGeometry(7, 0), S.felsDunkel, x, h * 0.4, zz); b.scale.set(1, h / 7, 1); b.rotation.y = a; w.fassbar.push(b); b.userData.art = 'stein';
+        w.koll.push({ typ: 'zyl', x, z: zz, r: 6, y0: 0, y1: h * 0.9 });
+      }
+      // ===== 🛰️ DIE STATION =====
+      const P = S.panel, D = S.dach;
+      // Hauptmodul: 2 Stockwerke
+      haus({ x0: -14, z0: -10, x1: 14, z1: 10, stock: 2, sh: 4.5, wm: P, dm: D, bm: S.boden, licht: 0xd8ecff,
+        oeff: [{ s: 'w', m: 0.5, t: 'tuer' }, { s: 'o', m: 0.5, t: 'tuer' }, { s: 'n', m: 0.5, t: 'tuer' }, { s: 's', m: 0.5, t: 'tuer' },
+          { s: 'n', m: 0.2, t: 'fenster', b: 3 }, { s: 'n', m: 0.8, t: 'fenster', b: 3 }, { s: 's', m: 0.2, t: 'fenster', b: 3 }, { s: 's', m: 0.8, t: 'fenster', b: 3 },
+          { s: 'n', m: 0.5, t: 'fenster', b: 8, st: 1 }, { s: 'w', m: 0.3, t: 'fenster', b: 2.5, st: 1 }, { s: 'o', m: 0.7, t: 'fenster', b: 2.5, st: 1 }, { s: 's', m: 0.25, t: 'fenster', b: 2.5, st: 1 }, { s: 'o', m: 0.25, t: 'tuer', st: 1 }] });
+      // Innenwände unten: Kantine (W), Labor (O), Mitte = Halle mit Reaktor
+      wandL('z', -5, -10 + 0.15, 10 - 0.15, 0, 4.5, [{ m: -3, b: 1.8, u: 0, o: 2.4 }, { m: 4, b: 1.8, u: 0, o: 2.4 }], P, 'metall');
+      wandL('z', 5, -10 + 0.15, 10 - 0.15, 0, 4.5, [{ m: 3, b: 1.8, u: 0, o: 2.4 }, { m: -4, b: 1.8, u: 0, o: 2.4 }], P, 'metall');
+      // ⚛️ Reaktor in der Halle
+      saeule(0, 0, 1.3, 0, 0.6, S.dunkel, 'metall'); saeule(0, 0, 1.3, 3.9, 4.5, S.dunkel, 'metall');
+      RS.reaktor = deko(new THREE.CylinderGeometry(0.9, 0.9, 3.3, 20, 1, true), S.reaktor, 0, 2.25, 0, false);
+      w.koll.push({ typ: 'zyl', x: 0, z: 0, r: 1.0, y0: 0.6, y1: 3.9 });
+      for (let k = 0; k < 4; k++) { const a = k / 4 * Math.PI * 2; kiste(Math.cos(a) * 1.4 - 0.08, 0.6, Math.sin(a) * 1.4 - 0.08, Math.cos(a) * 1.4 + 0.08, 3.9, Math.sin(a) * 1.4 + 0.08, S.dunkel, 'metall'); }
+      const rl = new THREE.PointLight(0x40ffd0, 10, 14, 1.5); rl.position.set(0, 2.2, 0); w.gruppe.add(rl); RS.reaktorLicht = rl;
+      // 🍽️ Kantine
+      for (const zz of [-6, -1.5, 4]) { tisch(-9.5, zz, 3, 1, S.weiss); kiste(-11.2, 0, zz - 0.4, -10.8, 0.5, zz + 0.4, S.dunkel, 'metall'); kiste(-8.2, 0, zz - 0.4, -7.8, 0.5, zz + 0.4, S.dunkel, 'metall'); }
+      kiste(-13.85, 0, -9, -12.6, 1.1, -3, S.weiss, 'metall');   // Theke
+      for (let k = 0; k < 4; k++) RS.blink.push({ m: deko(new THREE.BoxGeometry(0.05, 0.12, 0.12), k % 2 ? S.gruen : S.rot, -12.58, 1.0, -8 + k * 1.5, false), ph: k });
+      // 🧪 Labor: Regale mit leuchtenden Gläsern, Tische
+      for (const zz of [-7, 0, 6]) { tisch(9.5, zz, 2.6, 1.1, S.weiss); for (let k = 0; k < 3; k++) deko(new THREE.CylinderGeometry(0.1, 0.1, 0.32, 10), [S.gruen, S.blauLicht, S.reaktor][k], 8.8 + k * 0.6, 0.98, zz, false); }
+      kiste(12.6, 0, -9.5, 13.85, 2.4, -3, S.dunkel, 'metall'); kiste(12.6, 0, 3, 13.85, 2.4, 9.5, S.dunkel, 'metall');
+      // Oben: 🎛️ Kommandobrücke (Nord) + 🛏️ Schlafkabinen (Süd)
+      kiste(-6, 4.75, -9.85, 6, 5.75, -8.6, S.dunkel, 'metall');   // Steuerpult
+      for (let k = 0; k < 10; k++) RS.blink.push({ m: deko(new THREE.BoxGeometry(0.18, 0.06, 0.18), [S.rot, S.gruen, S.blauLicht][k % 3], -5 + k * 1.1, 5.78, -9.2, false), ph: k * 0.7 });
+      for (const x of [-3, 0, 3]) { kiste(x - 0.35, 4.75, -7.3, x + 0.35, 5.3, -6.6, S.dunkel, 'metall'); kiste(x - 0.35, 5.3, -6.75, x + 0.35, 6.1, -6.6, S.dunkel, 'metall'); }   // Sessel
+      wandL('x', 2, -14 + 0.15, 14 - 0.15, 4.75, 9, [{ m: -8, b: 1.8, u: 0, o: 2.4 }, { m: 0, b: 1.8, u: 0, o: 2.4 }, { m: 8, b: 1.8, u: 0, o: 2.4 }], P, 'metall');
+      for (const x of [-11, -6, 6, 11]) { kiste(x - 1, 4.75, 7.2, x + 1, 5.2, 9.8, S.dunkel, 'metall'); kiste(x - 0.95, 5.2, 7.25, x + 0.95, 5.35, 9.75, S.weiss, 'holz'); kiste(x - 1, 6.6, 7.2, x + 1, 6.75, 9.8, S.dunkel, 'metall'); kiste(x - 0.95, 6.75, 7.25, x + 0.95, 6.9, 9.75, S.weiss, 'holz'); }   // Stockbetten
+      // Dach: Antennenmast + großer Drehring
+      saeule(0, 0, 0.25, 9.7, 17, S.dunkel, 'metall');
+      RS.ring = deko(new THREE.TorusGeometry(6, 0.35, 8, 40), S.weiss, 0, 15, 0); RS.ring.rotation.x = Math.PI / 2;
+      for (let k = 0; k < 4; k++) { const a = k / 4 * Math.PI * 2, sp = deko(new THREE.CylinderGeometry(0.08, 0.08, 6, 6), S.dunkel, Math.cos(a) * 3, 15, Math.sin(a) * 3, false); sp.rotation.z = Math.PI / 2; sp.rotation.y = -a; RS.blink.push({ m: deko(new THREE.SphereGeometry(0.18, 8, 6), S.rot, Math.cos(a) * 6, 15.5, Math.sin(a) * 6, false), ph: k * 1.3 }); }
+      kiste(-5.8, 15, -0.35, 5.8, 15.3, 0.35, S.dunkel, 'metall'); kiste(-0.35, 15, -5.8, 0.35, 15.3, 5.8, S.dunkel, 'metall');   // Speichen zum Draufklettern
+      // Gänge (Röhren) zu den 4 Außenmodulen
+      const gang = (x0, z0, x1, z1, quer) => {
+        kiste(x0, 0, z0, x1, 0.15, z1, S.boden, 'metall'); kiste(x0, 3.0, z0, x1, 3.2, z1, D, 'metall');
+        const fen = (a0, a1) => { const l = []; for (let m = a0 + 2; m < a1 - 1.5; m += 3) l.push({ m, b: 1.4, u: 1.0, o: 2.2 }); return l; };
+        if (quer) { wandL('x', z0, x0, x1, 0, 3.0, fen(x0, x1), P, 'metall'); wandL('x', z1, x0, x1, 0, 3.0, fen(x0, x1), P, 'metall'); }
+        else { wandL('z', x0, z0, z1, 0, 3.0, fen(z0, z1), P, 'metall'); wandL('z', x1, z0, z1, 0, 3.0, fen(z0, z1), P, 'metall'); }
+        const l = new THREE.PointLight(0xbfe0ff, 4, 10, 1.6); l.position.set((x0 + x1) / 2, 2.6, (z0 + z1) / 2); w.gruppe.add(l);
+      };
+      gang(-21, -1.6, -14, 1.6, true); gang(14, -1.6, 21, 1.6, true); gang(-1.6, -19, 1.6, -10, false); gang(-1.6, 10, 1.6, 19, false);
+      // 🚀 West: Hangar mit Raumfähre
+      haus({ x0: -36, z0: -7, x1: -21, z1: 7, stock: 1, sh: 8, wm: P, dm: D, bm: S.warn, licht: 0xfff0d8, oeff: [{ s: 'o', m: 0.5, t: 'tuer' }, { s: 'w', m: 0.5, t: 'fenster', b: 8 }, { s: 'n', m: 0.5, t: 'tuer' }, { s: 's', m: 0.5, t: 'tuer' }] });
+      kiste(-32, 0.3, -2, -25, 2.8, 2, S.weiss, 'metall'); kiste(-31, 2.8, -1.4, -26.5, 3.8, 1.4, S.weiss, 'metall');   // Fähre
+      kiste(-25, 0.6, -1.5, -24, 2.4, 1.5, S.dunkel, 'metall');   // Cockpit
+      kiste(-31, 0.3, -4.5, -27, 0.6, -2, S.weiss, 'metall'); kiste(-31, 0.3, 2, -27, 0.6, 4.5, S.weiss, 'metall');   // Flügel
+      for (const [a, b] of [[-33, -1], [-33, 1]]) RS.blink.push({ m: deko(new THREE.SphereGeometry(0.3, 10, 8), S.blauLicht, a, 1.5, b, false), ph: a + b });
+      for (const zz of [-5.5, 5.5]) for (let x = -34; x <= -23; x += 2.2) kiste(x, 0, zz - 0.6, x + 1.4, 1.2 + (x * 7 % 3) * 0.3, zz + 0.6, S.dunkel, 'metall');   // Kisten
+      // 🌱 Ost: Gewächshaus mit Glaskuppel
+      kiste(21, 0, -6, 33, 0.3, 6, S.boden, 'metall');
+      wandL('z', 33, -6, 6, 0, 1.2, [], P, 'metall'); wandL('x', -6, 21, 33, 0, 1.2, [], P, 'metall'); wandL('x', 6, 21, 33, 0, 1.2, [], P, 'metall');
+      const kuppel = deko(new THREE.SphereGeometry(7.4, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2), S.glas, 27, 1.2, 0, false); kuppel.scale.set(0.85, 0.65, 0.85);
+      for (let k = 0; k < 6; k++) { const bg = deko(new THREE.TorusGeometry(6.2, 0.07, 6, 30, Math.PI), S.weiss, 27, 1.2, 0, false); bg.rotation.y = k / 6 * Math.PI; bg.scale.set(1, 0.77, 1); }
+      for (let k = 0; k < 14; k++) { const a = k / 14 * Math.PI * 2, r = 2 + (k % 3) * 1.3, x = 27 + Math.cos(a) * r, zz = Math.sin(a) * r; saeule(x, zz, 0.08, 0.3, 1.6 + (k % 4) * 0.5, S.pflanze, 'holz'); deko(new THREE.IcosahedronGeometry(0.45 + (k % 3) * 0.15, 0), S.pflanze, x, 1.9 + (k % 4) * 0.5, zz, false); }
+      riesenBaum(27, 0, 0.35, 4.6, [[2.4, 2]], S.pflanze);
+      const gl = new THREE.PointLight(0xc8ffb8, 7, 14, 1.5); gl.position.set(27, 3.2, 0); w.gruppe.add(gl);
+      // 📡 Nord: Funkturm-Modul mit Riesenschüssel oben
+      haus({ x0: -5, z0: -30, x1: 5, z1: -19, stock: 1, sh: 5, wm: P, dm: D, bm: S.boden, licht: 0xd8ecff, oeff: [{ s: 's', m: 0.5, t: 'tuer' }, { s: 'n', m: 0.5, t: 'tuer' }, { s: 'w', m: 0.5, t: 'fenster', b: 3 }] });
+      saeule(0, -24.5, 0.7, 5.7, 18, S.weiss, 'metall');
+      for (let y = 6.5; y < 18; y += 0.6) kiste(0.6, y, -24.65, 1.0, y + 0.08, -24.35, S.dunkel, 'metall');   // Leiter am Turm
+      kiste(-3, 18, -27.5, 3, 18.3, -21.5, S.dunkel, 'metall');   // Plattform oben
+      const schuessel = deko(new THREE.SphereGeometry(4.5, 24, 10, 0, Math.PI * 2, 0, 1.0), S.weiss, 0, 23.4, -24.5); schuessel.rotation.x = Math.PI * 0.82; schuessel.material = S.weiss; w.fassbar.push(schuessel); schuessel.userData.art = 'metall'; RS.schuessel = schuessel;
+      RS.blink.push({ m: deko(new THREE.SphereGeometry(0.35, 10, 8), S.rot, 0, 18.9, -24.5, false), ph: 0.4 });
+      // 🛏️ Süd: Luftschleuse + Raumanzüge
+      haus({ x0: -5, z0: 19, x1: 5, z1: 29, stock: 1, sh: 5, wm: P, dm: D, bm: S.warn, licht: 0xffd8b0, oeff: [{ s: 'n', m: 0.5, t: 'tuer' }, { s: 's', m: 0.5, t: 'tuer' }, { s: 'o', m: 0.5, t: 'fenster', b: 3 }] });
+      for (let k = 0; k < 5; k++) { const x = -4 + k * 2; deko(new THREE.CapsuleGeometry(0.35, 0.8, 4, 10), S.weiss, x, 1.4, 28.3, false); deko(new THREE.SphereGeometry(0.3, 12, 10), S.glas, x, 2.25, 28.3, false); deko(new THREE.SphereGeometry(0.31, 12, 10), S.gold, x, 2.25, 28.15, false).scale.set(0.9, 0.7, 0.4); }
+      RS.schleuse = deko(new THREE.BoxGeometry(2.2, 0.15, 0.1), S.rot, 0, 2.6, 29.2, false);
+      // ===== 🛰️ SATELLITEN draußen (zum Draufspringen und Klettern) =====
+      const satellit = (x, y, zz, dreh, bewegt) => {
+        const g = new THREE.Group(); g.position.set(x, y, zz); g.rotation.y = dreh; w.gruppe.add(g);
+        const teil = (geo, mat, px, py, pz) => { const m = new THREE.Mesh(geo, mat); m.position.set(px, py, pz); m.castShadow = true; g.add(m); return m; };
+        teil(new THREE.BoxGeometry(2.2, 2.2, 2.2), S.gold, 0, 0, 0);
+        teil(new THREE.CylinderGeometry(0.15, 0.15, 1.2, 8), S.dunkel, 0, 1.6, 0);
+        const sch = teil(new THREE.SphereGeometry(1.1, 16, 6, 0, Math.PI * 2, 0, 1.1), S.weiss, 0, 2.6, 0); sch.rotation.x = Math.PI;
+        for (const sx of [-1, 1]) { teil(new THREE.BoxGeometry(5.5, 0.12, 2.4), S.solar, sx * 4, 0, 0); teil(new THREE.BoxGeometry(0.9, 0.1, 0.12), S.dunkel, sx * 1.4, 0, 0); }
+        RS.blink.push({ m: teil(new THREE.SphereGeometry(0.16, 8, 6), S.rot, 0, 3.0, 0), ph: x });
+        // Kollision: Körper + beide Solarflügel (als Kisten in Weltkoordinaten – Satellit steht quer oder längs)
+        const quer = Math.abs(Math.sin(dreh)) > 0.7, kol = [];
+        const box = (ax, az, bx, bz, y0, y1) => { const c = quer ? { typ: 'box', x0: x - az, x1: x + az, z0: zz - ax, z1: zz + ax, y0: y + y0, y1: y + y1 } : { typ: 'box', x0: x - ax, x1: x + ax, z0: zz - az, z1: zz + az, y0: y + y0, y1: y + y1 }; if (bewegt) c.bew = { x: 0, y: 0, z: 0 }; w.koll.push(c); kol.push({ c, ax, az, y0, y1 }); };
+        box(1.1, 1.1, 0, 0, -1.1, 1.1); box(6.75, 1.2, 0, 0, -0.06, 0.06);
+        for (const m of g.children) { m.userData.art = 'metall'; w.fassbar.push(m); }
+        if (bewegt) RS.sats.push({ g, kol, quer, ...bewegt, x, y, zz });
+        return g;
+      };
+      satellit(-40, 6, -32, 0.3); satellit(42, 9, -30, 1.57); satellit(-44, 12, 30, 1.57); satellit(30, 5, 38, 0); satellit(0, 26, 0, 0);
+      satellit(46, 4, 4, 1.57); satellit(-12, 7, 46, 0);
+      satellit(0, 10, -42, 0, { r: 0, um: 'x', amp: 14, tempo: 0.12 });   // 🛰️ fliegt hin und her
+      satellit(-48, 15, 0, 1.57, { r: 0, um: 'z', amp: 18, tempo: 0.09 });
+      // ===== ☄️ METEORITEN: schweben in der Luft, manche treiben langsam =====
+      const meteorit = (x, y, zz, r, treibt) => {
+        const m = deko(new THREE.DodecahedronGeometry(r, 1), S.fels, x, y, zz); m.rotation.set(z() * 3, z() * 3, z() * 3); m.scale.set(1, 0.75, 1); m.userData.art = 'stein'; w.fassbar.push(m);
+        const c = { typ: 'zyl', x, z: zz, r: r * 0.92, y0: y - r * 0.62, y1: y + r * 0.66 }; if (treibt) c.bew = { x: 0, y: 0, z: 0 };
+        w.koll.push(c);
+        if (z() < 0.3) { const k = deko(new THREE.OctahedronGeometry(r * 0.35, 0), S.eis, x + r * 0.4, y + r * 0.6, zz, false); k.scale.y = 1.6; if (treibt) treibt.kristall = k; }
+        if (treibt) RS.steine.push({ m, c, x, y, zz, ...treibt });
+      };
+      const orte = [];
+      for (let k = 0; k < 34; k++) {
+        const a = z() * Math.PI * 2, d = 18 + z() * 40, x = Math.cos(a) * d, zz = Math.sin(a) * d, y = 3 + z() * 18, r = 1.2 + z() * 2.4;
+        if (inStation({ x, y: 0, z: zz }) && y < 12) continue;
+        if (orte.some(([a2, b2, c2]) => Math.hypot(a2 - x, b2 - zz, c2 - y) < 6)) continue;
+        orte.push([x, zz, y]);
+        meteorit(x, y, zz, r, k % 4 === 0 ? { amp: 2 + z() * 3, tempo: 0.15 + z() * 0.2, ph: z() * 6 } : null);
+      }
+      // Meteoriten-Kette als Weg vom Boden bis zur Schüssel
+      for (let k = 0; k < 7; k++) meteorit(-14 + k * 2.2, 2 + k * 2.4, -36 + k * 1.5, 1.3);
+      // ☄️ Riesen-Meteorit mit Eiskristall-Höhle obendrauf
+      meteorit(38, 14, 22, 5.5);
+      for (let k = 0; k < 6; k++) { const a = k / 6 * Math.PI * 2; const kr = deko(new THREE.OctahedronGeometry(0.7, 0), S.eis, 38 + Math.cos(a) * 2.5, 18.6, 22 + Math.sin(a) * 2.5, false); kr.scale.y = 2; }
+      const el = new THREE.PointLight(0x60d8ff, 8, 16, 1.5); el.position.set(38, 20, 22); w.gruppe.add(el);
+      // 🚀 Rakete auf der Startrampe (hoch zum Klettern)
+      kiste(-46, 0, -50, -36, 0.5, -40, S.warn, 'metall');
+      saeule(-41, -45, 1.6, 0.5, 15, S.weiss, 'metall');
+      deko(new THREE.ConeGeometry(1.6, 4, 20), S.rot, -41, 17, -45).userData.art = 'metall';
+      w.koll.push({ typ: 'zyl', x: -41, z: -45, r: 1.0, y0: 15, y1: 18 });
+      for (let k = 0; k < 4; k++) { const a = k / 4 * Math.PI * 2 + 0.78; kiste(-41 + Math.cos(a) * 1.5 - 0.15, 0.5, -45 + Math.sin(a) * 1.5 - 0.15, -41 + Math.cos(a) * 2.6 + 0.15, 3.5, -45 + Math.sin(a) * 2.6 + 0.15, S.rot, 'metall'); }
+      for (let y = 1; y < 14; y += 0.7) kiste(-38.6, y, -45.2, -38.2, y + 0.1, -44.8, S.dunkel, 'metall');
+      saeule(-37.9, -45, 0.15, 0.5, 14, S.dunkel, 'metall');   // Startturm-Leiter
+      // 🚙 Mond-Buggy + Flagge
+      kiste(16, 0.5, 30, 20, 1.1, 32.2, S.weiss, 'metall'); for (const [a, b] of [[16.3, 29.8], [19.7, 29.8], [16.3, 32.4], [19.7, 32.4]]) { const r = deko(new THREE.CylinderGeometry(0.5, 0.5, 0.35, 14), S.dunkel, a, 0.5, b, false); r.rotation.x = Math.PI / 2; }
+      saeule(-20, 34, 0.06, 0, 4, S.weiss, 'metall'); deko(new THREE.BoxGeometry(1.6, 1, 0.03), M({ color: 0xffd23f, emissive: 0x403000, emissiveIntensity: 0.5, side: THREE.DoubleSide }), -19.15, 3.4, 34, false);
+      // 🔦 Strahler, damit die Station draußen leuchtet
+      for (const [x, zz] of [[-16, -12], [16, -12], [-16, 12], [16, 12]]) { const l = new THREE.PointLight(0xd8e8ff, 6, 22, 1.4); l.position.set(x, 4, zz); w.gruppe.add(l); }
+    },
+    spawn(i, n) { const a = i / n * Math.PI * 2 + 0.3; return [Math.cos(a) * 3.2, 1, Math.sin(a) * 3.2 + (Math.sin(a) > 0 ? 3 : -3)]; },
+    wander() { return new THREE.Vector3((Math.random() - 0.5) * 100, 0, (Math.random() - 0.5) * 100); },
+    menuKamera(t, k) { k.position.set(Math.cos(t) * 46, 22, Math.sin(t) * 46); k.lookAt(0, 6, 0); },
+    update(dt) {
+      const T = rsZeit();
+      for (const b of RS.blink) b.m.visible = Math.sin(T * 3 + b.ph) > -0.2;
+      if (RS.reaktor) { RS.reaktor.material.emissiveIntensity = 1.8 + Math.sin(T * 4) * 0.6; RS.reaktor.rotation.y = T; RS.reaktorLicht.intensity = 9 + Math.sin(T * 4) * 3; }
+      if (RS.ring) RS.ring.rotation.z = T * 0.3;
+      if (RS.erde) RS.erde.rotation.y = T * 0.02;
+      if (RS.schuessel) RS.schuessel.rotation.z = Math.sin(T * 0.2) * 0.4;
+      // 🛰️ fliegende Satelliten (man fährt mit, wenn man draufsteht)
+      for (const s of RS.sats) {
+        const off = Math.sin(T * s.tempo * Math.PI * 2) * s.amp, nx = s.x + (s.um === 'x' ? off : 0), nz = s.zz + (s.um === 'z' ? off : 0);
+        const dx = nx - s.g.position.x, dz = nz - s.g.position.z;
+        s.g.position.set(nx, s.y + Math.sin(T * 0.7) * 0.3, nz);
+        for (const k of s.kol) { const c = k.c; c.bew.x = dx; c.bew.z = dz; c.bew.y = 0; c.x0 += dx; c.x1 += dx; c.z0 += dz; c.z1 += dz; }
+      }
+      // ☄️ treibende Meteoriten
+      for (const st of RS.steine) {
+        const off = Math.sin(T * st.tempo + st.ph) * st.amp, nx = st.x + off, ny = st.y + Math.cos(T * st.tempo * 0.7 + st.ph) * st.amp * 0.4;
+        const c = st.c, dx = nx - st.m.position.x, dy = ny - st.m.position.y;
+        st.m.position.x = nx; st.m.position.y = ny; st.m.rotation.y += dt * 0.15;
+        c.bew.x = dx; c.bew.y = dy; c.bew.z = 0; c.x = nx; c.y0 += dy; c.y1 += dy;
+        if (st.kristall) { st.kristall.position.x += dx; st.kristall.position.y += dy; }
+      }
+    },
+    klang(s) {
+      const r = Math.random();
+      if (r < 0.4) { s.ton(1320, 0.08, 0.025, 'sine', 1320); s.ton(1760, 0.1, 0.02, 'sine', 1760, 0.12); }   // 📟 Piep-piep
+      else if (r < 0.7) s.rauschen(2.5, 220, 0.4, 0.04, 'lowpass');   // ⚙️ Lüftung
+      else s.ton(70, 2, 0.04, 'sine', 66);   // 🔊 Reaktor-Brummen
+    },
+  };
+
+  return { karten: { backrooms, baustelle, eisberg, daecher, freizeitpark, spukschloss, raumstation, lobby }, urwaldExtra, urwaldUpdate };
 }
