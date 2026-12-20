@@ -67,7 +67,11 @@ const istBohrer = e => monsterOk(e.monsterTyp) === 'robo';
 const istCyborg = e => monsterOk(e.monsterTyp) === 'cyborg';
 const istSchlag = w => w === 'hacke' || w === 'robohand' || w === 'dolch' || w === 'hammer';   // 🗡️ Dolch auch   // ⛏️ Spitzhacke + 🦾 Robo-Faust: schlagen Teile ab
 const armWaffe = e => istBohrer(e) || istCyborg(e);           // Waffe sitzt direkt am rechten Arm (keine Hand)
-const kannPacken = e => istHunter(e) || istBohrer(e) || istCyborg(e);   // 🦍 Hunter reißt, 🤖 Schrotti packt links und bohrt rechts
+const kannPacken = e => istHunter(e) || istBohrer(e) || istCyborg(e);
+const istSaege = e => monsterOk(e.monsterTyp) === 'moder';         // 🪚 Moderbart
+const istHammer = e => monsterOk(e.monsterTyp) === 'hammertimer';  // 🔨 Hammertimer
+const kannGreifen = e => kannPacken(e) || istSaege(e) || istHammer(e);   // Spieler dürfen damit Affen packen
+const nurLinks = e => armWaffe(e) || istSaege(e) || istHammer(e);       // rechts steckt die Waffe → packen nur mit LINKS   // 🦍 Hunter reißt, 🤖 Schrotti packt links und bohrt rechts
 const waffeOk = t => WAFFEN[t] ? t : 'hacke';
 const monsterOk = t => MONSTER[t] ? t : 'parasit';
 const monsterEmoji = t => MONSTER[monsterOk(t)].name.split(' ')[0];
@@ -2038,13 +2042,13 @@ function ichBewegen(dt) {
     if (ichZupf && hi === ichZupf.h) { if (!h.gedrueckt) { packWunsch('zupf', { teil: null }); ichZupf = null; } h.fest = false; continue; }
     if (h.packVersuch) { if (!h.gedrueckt) h.packVersuch = false; else { h.fest = false; continue; } }
     if (!h.gedrueckt || festgehalten(e)) { h.fest = false; continue; }
-    if (monster && hi === 1 && waffeOk(e.waffe) === 'hammer') { h.fest = false; continue; }   // 🔨 in der rechten Hand steckt der Hammer → damit kann man nicht klettern (nur ausstrecken)
+    if (monster && hi === 1 && waffeOk(e.waffe) === 'hammer' && !ichPack) { h.fest = false; continue; }   // 🔨 in der rechten Hand steckt der Hammer → damit kann man nicht klettern (nur ausstrecken)
     const dir = handRichtung(h.seite, tmpA);
-    if (monster && kannPacken(e) && !h.fest && spiel.phase === 'laeuft') {
-      if (!ichPack && (!armWaffe(e) || hi === 0)) {   // Schrotti + Cyborg packen nur mit LINKS
+    if (monster && kannGreifen(e) && !h.fest && spiel.phase === 'laeuft') {
+      if (!ichPack && (!nurLinks(e) || hi === 0)) {   // Schrotti, Cyborg, Moderbart, Hammertimer packen nur mit LINKS
         const opfer = affeImGriff(dir, reich);
         if (opfer) { h.packVersuch = true; packWunsch('packen', { wer: opfer.id, h: hi }); continue; }
-      } else if (ichPack && !ichZupf && istCyborg(e)) {   // 🦾 Cyborg: mit der Robo-Faust auf den gehaltenen Affen hauen
+      } else if (ichPack && !ichZupf && (istCyborg(e) || istHammer(e))) {   // 🦾 Cyborg / 🔨 Hammertimer: auf den gehaltenen Affen hauen
         h.packVersuch = true; cyborgSchlag(); continue;
       } else if (ichPack && !ichZupf && istBohrer(e)) {   // 🌀 Schrotti: genau da bohren, wo das Fadenkreuz ist
         const ziel = lochZiel();
@@ -2194,12 +2198,13 @@ function ichBewegen(dt) {
       wo = teilAnker(ich, ichZupf.teil, tmpA);
       wo.addScaledVector(tmpB.set(1, 0, 0).applyQuaternion(kamera.quaternion), ichZupf.zug.x).addScaledVector(tmpB.set(0, 1, 0).applyQuaternion(kamera.quaternion), ichZupf.zug.y);
       ichZupf.zug.multiplyScalar(Math.exp(-dt * 2.2));   // langsam umschauen reißt nicht – nur ein kräftiger Ruck!
-      if (istBohrer(e)) {   // 🌀 Schrotti: Bohrer reindrücken und halten
+      if (istBohrer(e) || istSaege(e)) {   // 🌀 Schrotti / 🪚 Moderbart: Bohrer bzw. Säge reindrücken und halten
         ichZupf.zug.set(0, 0);
         ichZupf.bohr += dt; e.turboT = 0.15;
         wo.addScaledVector(tmpB.set(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5), 0.03);
         if (Math.random() < dt * 14) flocke(wo, Math.random() < 0.5);
-        if (Math.random() < dt * 4) SFX.bohren(0.12);
+        if (istSaege(e)) { if (!ichZupf.saegeTon) { ichZupf.saegeTon = true; SFX.saege(0.35); } }
+        else if (Math.random() < dt * 4) SFX.bohren(0.12);
         if (ichZupf.teil === 'rumpf') {   // Bohrer steckt im Bauch: Spitze zeigt in den Affen
           wo.addScaledVector(zW.set(Math.sin(ich.ry), 0, Math.cos(ich.ry)), 0.4);
           if (Math.random() < dt * 9) flocke(teilAnker(ich, 'rumpf', zV).addScaledVector(zW.set(Math.sin(ich.ry), 0.2, Math.cos(ich.ry)), 0.25), false);
@@ -2662,14 +2667,17 @@ function abstandStrecke(p, a, b) {
 let cyborgSchlagT = 0;
 function cyborgSchlag() {
   if (!ichPack || performance.now() < cyborgSchlagT) return;
-  cyborgSchlagT = performance.now() + 450;
+  const hammer = istHammer(ich);
+  cyborgSchlagT = performance.now() + (hammer ? 650 : 450);
   ich.schwungT = 0.35;
-  if (!probe('robofaust', 0.9)) { SFX.hieb(); SFX.tap('metall', 1.2); }
+  if (hammer) { SFX.hieb(); SFX.tap('holz', 1.4); ton(140, 0.2, 0.3, 'sine', 50); }   // 🔨 BONK
+  else if (!probe('robofaust', 0.9)) { SFX.hieb(); SFX.tap('metall', 1.2); }
   const teil = teilImGriff(kamera.getWorldDirection(new THREE.Vector3()));
   if (teil) packWunsch('reissen', { teil });
 }
 function waffeAusloesen() {
-  if (ich && istCyborg(ich) && ichPack) { cyborgSchlag(); return; }
+  if (ich && (istCyborg(ich) || istHammer(ich)) && ichPack) { cyborgSchlag(); return; }
+  if (ich && istSaege(ich) && ichPack) return;   // 🪚 beim Festhalten: E halten zum Sägen
   if (!ich || !istMonster(ich) || spiel.phase !== 'laeuft' || ich.waffeT > 0 || festgehalten(ich) || istHunter(ich)) return;
   const wf = waffeOk(ich.waffe);
   const dir = kamera.getWorldDirection(new THREE.Vector3());
@@ -2752,13 +2760,13 @@ function erwischen(a, b, teil) {
 const ZUPF_TEILE = ['kopf', 'armL', 'armR', 'schwanz'];
 const BOHR_TEILE = [...ZUPF_TEILE, 'rumpf'];   // 🌀 Schrotti kann auch in den BAUCH bohren
 const FANG_TEILE = ['kopf', 'rumpf'];          // Kopf ab oder Bauch durchbohrt = gefangen
-const teilListe = j => j && istBohrer(j) ? BOHR_TEILE : ZUPF_TEILE;
+const teilListe = j => j && (istBohrer(j) || istSaege(j) || istHammer(j)) ? BOHR_TEILE : ZUPF_TEILE;   // Bohrer, Säge, Hammer: auch der Bauch
 const PACK_MAX = 5;   // so lange kann ein Monster einen Affen festhalten, dann strampelt er sich los
 function packHost(j, art, d = {}) {
   if (!j) return;
   if (art === 'zappeln') { if (j.gepacktVon) j.packZeit -= 0.3; return; }
   if (art === 'los') { if (j.packOpfer) loslassen(j); return; }
-  if (spiel.phase !== 'laeuft' || !istMonster(j) || !kannPacken(j)) return;
+  if (spiel.phase !== 'laeuft' || !istMonster(j) || !kannGreifen(j)) return;
   if (art === 'packen') {
     const o = affen.get(d.wer);
     if (j.packOpfer || !o || o === j || istMonster(o) || o.schleim || o.knast || o.gepacktVon || o.zerrupft || o.schutzT > 0) return;
@@ -3544,7 +3552,7 @@ function ereignisZeigen(ev) {
     const o = affen.get(ev.wer), j = affen.get(ev.von); if (!o || !j) return;
     o.gepacktVon = j.id; j.packOpfer = o.id; j.packHand = ev.h ? 1 : 0; j.zupfTeil = null;
     zerrupfen(o, j, true);
-    if (j === ich) { ichPack = { opfer: o.id, h: j.packHand }; ichZupf = null; haltGier = gier; meldung(istCyborg(j) ? '✊ GEPACKT!<br><small>Ziel mit dem Fadenkreuz und hau mit E oder R zu – KOPF AB = gefangen!</small>' : istBohrer(j) ? '✊ GEPACKT!<br><small>Ziel irgendwo auf den Affen und halte E – der Bohrer geht durch! Kopf oder Bauch = gefangen!</small>' : '✊ GEPACKT!<br><small>Ziel mit dem Fadenkreuz (für einen Arm zur Seite drehen), andere Hand halten – und RUCK mit der Maus!</small>', '#ffb070', 3); }
+    if (j === ich) { ichPack = { opfer: o.id, h: j.packHand }; ichZupf = null; haltGier = gier; meldung(istHammer(j) ? '✊ GEPACKT!<br><small>Ziel mit dem Fadenkreuz und hau mit E oder R drauf – Kopf oder Bauch = gefangen!</small>' : istSaege(j) ? '✊ GEPACKT!<br><small>Ziel mit dem Fadenkreuz und halte E zum Sägen – Kopf oder Bauch = gefangen!</small>' : istCyborg(j) ? '✊ GEPACKT!<br><small>Ziel mit dem Fadenkreuz und hau mit E oder R zu – KOPF AB = gefangen!</small>' : istBohrer(j) ? '✊ GEPACKT!<br><small>Ziel irgendwo auf den Affen und halte E – der Bohrer geht durch! Kopf oder Bauch = gefangen!</small>' : '✊ GEPACKT!<br><small>Ziel mit dem Fadenkreuz (für einen Arm zur Seite drehen), andere Hand halten – und RUCK mit der Maus!</small>', '#ffb070', 3); }
     else if (o === ich) meldung('😱 GEPACKT!<br><small>Drück ganz schnell Q und E zum Zappeln!</small>', '#ff7a3d', 3);
   }
   else if (ev.k === 'tafel' && Array.isArray(ev.z)) { if (karte.lobby) karte.tafelMalen(ev.z.slice(0, 6).map(x => String(x).slice(0, 40))); }
