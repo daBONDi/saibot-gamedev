@@ -2881,7 +2881,7 @@ const FRANSE_GEO = new THREE.ConeGeometry(0.018, 0.05, 4);
 // 🌀 DURCHGEBOHRT: vorne rein, hinten raus – man kann durchschauen!
 // Trick 2: Eine Scheibe, die VOR allem gezeichnet wird (renderOrder -10), markiert die Pixel mit 2.
 // Der Körper des Affen (lochSchnitt) wird dort nicht gezeichnet → man sieht, was dahinter ist.
-const LOCH_VOR = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false, depthTest: false, side: THREE.DoubleSide, stencilWrite: true, stencilRef: 2, stencilFunc: THREE.AlwaysStencilFunc, stencilZPass: THREE.ReplaceStencilOp });
+const LOCH_VOR = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false, depthTest: false, stencilWrite: true, stencilRef: 2, stencilFunc: THREE.AlwaysStencilFunc, stencilZPass: THREE.ReplaceStencilOp });
 const LOCH_DURCH_WAND = (() => {
   const c = document.createElement('canvas'); c.width = 16; c.height = 64; const g = c.getContext('2d');
   const gr = g.createLinearGradient(0, 0, 0, 64); gr.addColorStop(0, '#f4f0e8'); gr.addColorStop(0.2, '#cfc6b8'); gr.addColorStop(0.5, '#7a6a5c'); gr.addColorStop(0.8, '#cfc6b8'); gr.addColorStop(1, '#f4f0e8');
@@ -2917,7 +2917,7 @@ function durchLochMesh(l) {
   g.quaternion.setFromUnitVectors(VORNE_Z, n);
   g.scale.setScalar(gr);
   const stueck = (geo, mat, ro, z = 0) => { const m = new THREE.Mesh(geo, mat); m.renderOrder = ro; m.castShadow = false; m.frustumCulled = false; m.position.z = z; m.userData.lochTeil = true; g.add(m); return m; };
-  stueck(LOCH_SCHEIBE, LOCH_VOR, -10); stueck(LOCH_SCHEIBE, LOCH_VOR, -10, -lang);   // Körper hier wegschneiden (vorne + hinten)
+  stueck(LOCH_SCHEIBE, LOCH_VOR, -10); stueck(LOCH_SCHEIBE, LOCH_VOR, -10, -lang).rotation.y = Math.PI;   // nur die Seite, die zu mir schaut   // Körper hier wegschneiden (vorne + hinten)
   stueck(LOCH_SCHEIBE, LOCH_MASKE, 20); stueck(LOCH_SCHEIBE, LOCH_MASKE, 20, -lang).rotation.y = Math.PI;   // Tunnel markieren
   const tunnel = new THREE.CylinderGeometry(LOCH_R * 0.9, LOCH_R * 0.9, lang, 18, 1, true); tunnel.rotateX(Math.PI / 2); tunnel.translate(0, 0, -lang / 2);
   stueck(tunnel, LOCH_DURCH_WAND, 21);
@@ -3563,8 +3563,8 @@ function ereignisZeigen(ev) {
     const o = affen.get(ev.wer), j = affen.get(ev.von);
     if (!o || !LOCH_TEILE.includes(ev.teil) || !Array.isArray(ev.p) || !Array.isArray(ev.n)) return;
     const durch = Array.isArray(ev.p2) && ev.p2.length === 3;
-    const l = { teil: ev.teil, p: ev.p.map(zahl), n: ev.n.map(zahl), gr: ev.teil === 'rumpf' ? 1.5 : ev.teil === 'kopf' ? 1.15 : ev.teil.startsWith('arm') ? 0.7 : 0.6 };
-    if (durch) l.p2 = ev.p2.map(zahl);
+    const l = { teil: ev.teil, p: ev.p.map(v => zahl(v)), n: ev.n.map(v => zahl(v)), gr: ev.teil === 'rumpf' ? 1.5 : ev.teil === 'kopf' ? 1.15 : ev.teil.startsWith('arm') ? 0.7 : 0.6 };
+    if (durch) l.p2 = ev.p2.map(v => zahl(v));
     o.loecher.push(l);
     if (o.modell && !ev.teil.startsWith('arm')) { o.modell.add(lochMesh(l)); if (durch) lochSchnitt(o.modell); }
     const t = o.zerrupft && o.zerrupft.teile.find(x => x.name === l.teil);
