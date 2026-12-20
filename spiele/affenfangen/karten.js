@@ -1512,7 +1512,7 @@ export function weitereKarten(w) {
     m.rotation.y = ry; return m;
   };
   const LOBBY_KARTEN = [['urwald', '🌴 Urwald', '#5fd35f', 0x3fa83f], ['backrooms', '🟨 Backrooms', '#ffe14a', 0xd8c040], ['baustelle', '🏗️ Baustelle', '#ff9a3a', 0xe07a20], ['eisberg', '❄️ Eisberg', '#8fe0ff', 0x5ac8f0], ['daecher', '🏙️ Dächer', '#ff8ad8', 0xd85aa8], ['freizeitpark', '🎡 Freizeitpark', '#ff6a4a', 0xff5a3a], ['spukschloss', '👻 Spukschloss', '#b89aff', 0x8a5ad8]];
-  const LOBBY_MODI = [['lava', '👹 Monster-Seuche', '#ff6a4a'], ['fangen', '🖐️ Fangen', '#7ab8ff'], ['raeuber', '👮 Räuber & Gendarm', '#ffd23f'], ['sandbox', '🧪 Sandbox', '#d8a8ff'], ['frei', '🌴 Freies Klettern', '#8aff9a']];
+  const LOBBY_MODI = [['lava', '👹 Monster-Seuche', '#ff6a4a'], ['fangen', '🖐️ Fangen', '#7ab8ff'], ['raeuber', '👮 Räuber & Gendarm', '#ffd23f'], ['seeker', '🔎 Seeker', '#ff9ad5'], ['sandbox', '🧪 Sandbox', '#d8a8ff'], ['frei', '🌴 Freies Klettern', '#8aff9a']];
   let tafel = null;
   const galerie = [];   // 👹 Monster auf Sockeln
   let wahlRing = null;
