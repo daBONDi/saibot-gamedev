@@ -2891,7 +2891,7 @@ function lochZiel() {
   const raus = strahl.intersectObject(p.g, true).find(h => !h.object.isSprite && !h.object.userData.lochTeil);
   strahl.far = Infinity;
   const aus = p.g.worldToLocal(raus ? raus.point.clone() : hit.point.clone().addScaledVector(dir, 0.25));
-  const gesicht = p.name === 'kopf' && n.z > 0.45;   // 🦷 vorne am Kopf = ins Gesicht bohren (Zahnarzt-Check!)
+  const gesicht = p.name === 'kopf' && n.z > 0.45 && lokal.y < 0.14 && lokal.y > -0.2;   // 🦷 vorne am Kopf = ins Gesicht bohren (Zahnarzt-Check!)
   return { teil: p.name, gesicht, g: p.g, lokal, p: [lokal.x + m[0], lokal.y + m[1], lokal.z + m[2]].map(v => +v.toFixed(3)), n: [n.x, n.y, n.z].map(v => +v.toFixed(3)), p2: [aus.x + m[0], aus.y + m[1], aus.z + m[2]].map(v => +v.toFixed(3)) };
 }
 // 🕳️ Ein ECHTES Loch: man schaut hinein! (in Modell-Koordinaten, wandert mit dem Körperteil)
