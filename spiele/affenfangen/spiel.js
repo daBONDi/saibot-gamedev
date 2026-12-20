@@ -2183,14 +2183,19 @@ function ichBewegen(dt) {
       // 🌀 Bohrer steckt genau im Lochpunkt – die Spitze geht in den Affen rein
       const L = ichZupf.loch, punkt = L.g.localToWorld(zV.copy(L.lokal));
       const rein = zW.subVectors(punkt, kamera.position).normalize();
-      wo = tmpA.copy(punkt).addScaledVector(rein, -0.5 + Math.min(1, ichZupf.bohr / LOCH_ZEIT) * 0.12);
+      const lz = L.gesicht ? GESICHT_ZEIT : LOCH_ZEIT;
+      wo = tmpA.copy(punkt).addScaledVector(rein, -0.5 + Math.min(1, ichZupf.bohr / lz) * (L.gesicht ? 0.3 : 0.12));
+      if (L.gesicht) {   // 🦷 Zahnarzt-Check: Zähne und Watte fliegen, der Kopf wackelt
+        if (Math.random() < dt * 7) zahnFliegt(zV.copy(punkt), rein);
+        if (Math.random() < dt * 18) flocke(zV.copy(punkt).addScaledVector(rein, -0.08), Math.random() < 0.2);
+      }
       wo.addScaledVector(tmpB.set(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5), 0.025);
       ichZupf.bohr += dt; e.turboT = 0.15;
       if (Math.random() < dt * 10) flocke(zV.addScaledVector(rein, -0.05), Math.random() < 0.3);
       if (Math.random() < dt * 4) SFX.bohren(0.12);
-      if (!ichZupf.gesendet && ichZupf.bohr >= LOCH_ZEIT) {
+      if (!ichZupf.gesendet && ichZupf.bohr >= lz) {
         ichZupf.gesendet = true;
-        packWunsch('loch', { teil: L.teil, p: L.p, n: L.n, p2: L.p2 });
+        packWunsch('loch', { teil: L.teil, p: L.p, n: L.n, p2: L.p2, g: L.gesicht ? 1 : 0 });
         ichZupf = null;   // E weiter halten = gleich das nächste Loch, da wo du jetzt hinzielst
       }
     }
@@ -2784,7 +2789,7 @@ function packHost(j, art, d = {}) {
     const pp = zahlen(d.p, 1), nn = zahlen(d.n, 1), p2 = zahlen(d.p2, 1.5);
     if (!pp || !nn) return;
     o.packZeit = Math.max(o.packZeit, 2.5);
-    ereignis({ k: 'loch', wer: o.id, von: j.id, teil: d.teil, p: pp, n: nn, p2 });
+    ereignis({ k: 'loch', wer: o.id, von: j.id, teil: d.teil, p: pp, n: nn, p2, g: d.g && d.teil === 'kopf' ? 1 : 0 });
     // 🌀 DURCHGEBOHRT! Kopf/Bauch: kurz durchschauen lassen, dann gefangen. Arm/Schwanz: fällt ab.
     if (FANG_TEILE.includes(d.teil)) { o.durchT = DURCH_ZEIT; o.durchTeil = d.teil; o.packZeit = Math.max(o.packZeit, DURCH_ZEIT + 1); }
     else ereignis({ k: 'abgerissen', wer: o.id, von: j.id, teil: d.teil });
@@ -2819,7 +2824,7 @@ function packUpdate(dt) {
 // Ich möchte packen / zupfen / reißen / loslassen / zappeln
 function packWunsch(art, d = {}) {
   if (!netz.aktiv || netz.host) packHost(ich, art, d);
-  else if (netz.conn) senden(netz.conn, { t: 'pk', a: art, wer: d.wer, h: d.h, teil: d.teil, p: d.p, n: d.n, p2: d.p2 });
+  else if (netz.conn) senden(netz.conn, { t: 'pk', a: art, wer: d.wer, h: d.h, teil: d.teil, p: d.p, n: d.n, p2: d.p2, g: d.g });
 }
 // Welcher Affe ist vor meiner Hand?
 function affeImGriff(dir, reich) {
@@ -2843,7 +2848,27 @@ function teilAnker(j, teil, ziel) {
 let haltGier = 0;
 const BOHR_ZEIT = 1.1;   // so lange muss Schrotti bohren, bis das Teil ab ist
 const LOCH_ZEIT = 0.8, LOCH_MAX = 3;   // 🕳️ so lange dauert ein Loch
-const DURCH_ZEIT = 1.4;   // 🌀 so lange kann man durch den durchgebohrten Affen durchschauen, dann ist er gefangen
+const DURCH_ZEIT = 1.4;
+const GESICHT_ZEIT = 1.8;   // 🦷 ins Gesicht bohren dauert länger
+// 🦷 Ein Zahn fliegt raus (Kuscheltier-Zähne aus Filz)
+const ZAHN_GEO = new THREE.BoxGeometry(0.035, 0.045, 0.02), ZAHN_MAT = new THREE.MeshStandardMaterial({ color: 0xfaf6e8, roughness: 0.5 });
+const zaehne = [];
+function zahnFliegt(p, rein) {
+  const m = new THREE.Mesh(ZAHN_GEO, ZAHN_MAT); m.position.copy(p); szene.add(m);
+  const v = new THREE.Vector3(Math.random() - 0.5, Math.random() * 0.8 + 0.6, Math.random() - 0.5).multiplyScalar(3.5);
+  if (rein) v.addScaledVector(rein, -1.5);
+  zaehne.push({ m, v, t: 1.6, dreh: new THREE.Vector3(Math.random() * 12, Math.random() * 12, Math.random() * 12) });
+  if (zaehne.length > 40) { const z = zaehne.shift(); szene.remove(z.m); }
+}
+function zaehneUpdate(dt) {
+  for (let i = zaehne.length - 1; i >= 0; i--) {
+    const z = zaehne[i]; z.t -= dt; z.v.y -= 9 * dt;
+    z.m.position.addScaledVector(z.v, dt);
+    if (inWand(z.m.position)) { z.m.position.addScaledVector(z.v, -dt); z.v.multiplyScalar(-0.35); }
+    z.m.rotation.x += z.dreh.x * dt; z.m.rotation.y += z.dreh.y * dt;
+    if (z.t <= 0) { szene.remove(z.m); zaehne.splice(i, 1); }
+  }
+}   // 🌀 so lange kann man durch den durchgebohrten Affen durchschauen, dann ist er gefangen
 const LOCH_TEILE = ['rumpf', 'kopf', 'schwanz', 'armL', 'armR'];
 // Wo trifft mein Fadenkreuz den gepackten Affen? → Teil + Punkt (Modell-Koordinaten) + Richtung
 function lochZiel() {
@@ -2866,7 +2891,8 @@ function lochZiel() {
   const raus = strahl.intersectObject(p.g, true).find(h => !h.object.isSprite && !h.object.userData.lochTeil);
   strahl.far = Infinity;
   const aus = p.g.worldToLocal(raus ? raus.point.clone() : hit.point.clone().addScaledVector(dir, 0.25));
-  return { teil: p.name, g: p.g, lokal, p: [lokal.x + m[0], lokal.y + m[1], lokal.z + m[2]].map(v => +v.toFixed(3)), n: [n.x, n.y, n.z].map(v => +v.toFixed(3)), p2: [aus.x + m[0], aus.y + m[1], aus.z + m[2]].map(v => +v.toFixed(3)) };
+  const gesicht = p.name === 'kopf' && n.z > 0.45;   // 🦷 vorne am Kopf = ins Gesicht bohren (Zahnarzt-Check!)
+  return { teil: p.name, gesicht, g: p.g, lokal, p: [lokal.x + m[0], lokal.y + m[1], lokal.z + m[2]].map(v => +v.toFixed(3)), n: [n.x, n.y, n.z].map(v => +v.toFixed(3)), p2: [aus.x + m[0], aus.y + m[1], aus.z + m[2]].map(v => +v.toFixed(3)) };
 }
 // 🕳️ Ein ECHTES Loch: man schaut hinein! (in Modell-Koordinaten, wandert mit dem Körperteil)
 // Trick: Die Lochscheibe malt nichts, markiert aber die Pixel (Stencil). Nur dort wird danach der Tunnel
@@ -3571,7 +3597,7 @@ function ereignisZeigen(ev) {
     const o = affen.get(ev.wer), j = affen.get(ev.von);
     if (!o || !LOCH_TEILE.includes(ev.teil) || !Array.isArray(ev.p) || !Array.isArray(ev.n)) return;
     const durch = Array.isArray(ev.p2) && ev.p2.length === 3;
-    const l = { teil: ev.teil, p: ev.p.map(v => zahl(v)), n: ev.n.map(v => zahl(v)), gr: ev.teil === 'rumpf' ? 1.5 : ev.teil === 'kopf' ? 1.15 : ev.teil.startsWith('arm') ? 0.7 : 0.6 };
+    const l = { teil: ev.teil, p: ev.p.map(v => zahl(v)), n: ev.n.map(v => zahl(v)), gr: ev.g ? 2.1 : ev.teil === 'rumpf' ? 1.5 : ev.teil === 'kopf' ? 1.15 : ev.teil.startsWith('arm') ? 0.7 : 0.6 };   // 🦷 Gesicht: riesiges Loch
     if (durch) l.p2 = ev.p2.map(v => zahl(v));
     o.loecher.push(l);
     if (o.modell && !ev.teil.startsWith('arm')) { o.modell.add(lochMesh(l)); if (durch) lochSchnitt(o.modell); }
@@ -3584,8 +3610,15 @@ function ereignisZeigen(ev) {
       if (durch) { const hinten = t.g.localToWorld(new THREE.Vector3(...l.p2).sub(new THREE.Vector3(...TEIL_MITTE[l.teil]))), weg = hinten.clone().sub(wo).normalize(); for (let k = 0; k < 14; k++) { flocke(hinten, k < 4); const f = flocken[flocken.length - 1]; if (f) f.v.addScaledVector(weg, 3); } }
     }
     for (let k = 0; k < 10; k++) flocke(wo, k < 3);
+    if (ev.g) { for (let k = 0; k < 8; k++) zahnFliegt(wo.clone ? wo.clone() : new THREE.Vector3().copy(wo), null); for (let k = 0; k < 25; k++) flocke(wo, k < 5); }   // 🦷 alle Zähne raus!
     SFX.reissen(0.45);
     const kopfBauch = FANG_TEILE.includes(ev.teil);
+    if (ev.g) {
+      if (o === ich) meldung('🦷 ZAHNARZT-CHECK!<br><small>Dein ganzes Gesicht ist weg …</small>', '#ff7a3d', 2);
+      else if (j === ich) meldung('🦷 ZAHNARZT-CHECK! 😱<br><small>Mitten ins Gesicht!</small>', '#ffb070', 1.6);
+      else meldung(`🦷 ${escapen((j || { name: '?' }).name)} macht den Zahnarzt-Check bei ${escapen(o.name)}!`, '#ffb070', 1.4);
+      return;
+    }
     if (o === ich) meldung(kopfBauch ? `😱 DURCHGEBOHRT!<br><small>Man kann durch dich durchschauen …</small>` : '😱 Durchgebohrt – das Teil fällt ab!', '#ff7a3d', 1.6);
     else if (j === ich) meldung(kopfBauch ? `🌀 DURCHGEBOHRT! Schau mal durch! 👀` : '🌀 Durchgebohrt – ab damit!', '#ffb070', 1.4);
   }
@@ -3672,8 +3705,8 @@ function hudUpdate(dt) {
   const zl = (netz.aktiv && !netz.host) || !!karte.lobby; if ($('zurLobby').hidden !== zl) $('zurLobby').hidden = zl;
   // ✊ Beim Festhalten zeigt das Fadenkreuz, was du gerade reißen würdest
   let zielTeil = '';
-  if (ichPack && ichZupf && ichZupf.loch) { const n = Math.min(10, Math.round(ichZupf.bohr / LOCH_ZEIT * 10)); zielTeil = '🌀 ' + '▮'.repeat(n) + '▯'.repeat(10 - n); }
-  else if (ichPack && !ichZupf && istBohrer(ich)) { const o = affen.get(ichPack.opfer); const lz = lochZiel(); zielTeil = o && o.durchT > 0 ? '👀 durchschauen!' : lz ? `🌀 ${TEIL_NAME[lz.teil] || ''} durchbohren` : ''; }
+  if (ichPack && ichZupf && ichZupf.loch) { const n = Math.min(10, Math.round(ichZupf.bohr / (ichZupf.loch.gesicht ? GESICHT_ZEIT : LOCH_ZEIT) * 10)); zielTeil = '🌀 ' + '▮'.repeat(n) + '▯'.repeat(10 - n); }
+  else if (ichPack && !ichZupf && istBohrer(ich)) { const o = affen.get(ichPack.opfer); const lz = lochZiel(); zielTeil = o && o.durchT > 0 ? '👀 durchschauen!' : lz ? (lz.gesicht ? '🦷 ZAHNARZT-CHECK (E halten)' : `🌀 ${TEIL_NAME[lz.teil] || ''} durchbohren`) : ''; }
   else if (ichPack && !ichZupf) zielTeil = TEIL_NAME[teilImGriff(kamera.getWorldDirection(tmpB))] || '';
   else if (ichZupf && istBohrer(ich)) { const n = Math.min(10, Math.round(ichZupf.bohr / bohrZeit(ichZupf.teil) * 10)); zielTeil = '🌀 ' + (TEIL_NAME[ichZupf.teil] || '') + ' ' + '▮'.repeat(n) + '▯'.repeat(10 - n); }
   else if (ichZupf) zielTeil = '↔️ ' + (TEIL_NAME[ichZupf.teil] || '') + ' – RUCK!';
@@ -4109,7 +4142,7 @@ function hostEmpfangen(conn, d) {
   }
   if (d.t === 'pk') {
     const e = affen.get(g.id);
-    if (e && ['packen', 'zupf', 'reissen', 'los', 'zappeln', 'loch'].includes(d.a)) packHost(e, d.a, { wer: String(d.wer || ''), h: d.h ? 1 : 0, teil: String(d.teil || '') || null, p: d.p, n: d.n, p2: d.p2 });
+    if (e && ['packen', 'zupf', 'reissen', 'los', 'zappeln', 'loch'].includes(d.a)) packHost(e, d.a, { wer: String(d.wer || ''), h: d.h ? 1 : 0, teil: String(d.teil || '') || null, p: d.p, n: d.n, p2: d.p2, g: d.g ? 1 : 0 });
     return;
   }
   if (d.t === 'kraft') return;   // Spezialkräfte gibt es nicht mehr
@@ -4601,6 +4634,7 @@ function schleife(jetzt) {
       e.schwungT -= dt; e.turboT -= dt; }
     ichWaffeUpdate();
     bilderUpdate(dt);
+    zaehneUpdate(dt);
     if (spiel.modus !== 'frei') gruselUpdate(dt);
     aufdeckUpdate(dt);
     for (const e of affen.values()) if (e.langsamT > 0 && !e.zerrupft && !karte.lobby && Math.random() < dt * 5) flocke(tmpA.set(e.pos.x + rnd(-0.3, 0.3), e.pos.y + 0.75, e.pos.z + rnd(-0.3, 0.3)), true);   // 💫 Sternchen über Benommenen
