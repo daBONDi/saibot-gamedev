@@ -2799,7 +2799,7 @@ function packHost(j, art, d = {}) {
     const zahlen = (a, max) => Array.isArray(a) && a.length === 3 ? a.map(v => clamp(zahl(v), -max, max)) : null;
     const pp = zahlen(d.p, 1.2), nn = zahlen(d.n, 1), dd = zahlen(d.d, 0.3) || [0, 0, 0];
     if (!pp || !nn) return;
-    const jetztMs = performance.now(); if (jetztMs - (j.ritzMs || 0) < 50) return; j.ritzMs = jetztMs;   // nicht zu viele auf einmal
+    const jetztMs = performance.now(); if (jetztMs - (j.ritzMs || 0) < 65) return; j.ritzMs = jetztMs;   // nicht zu viele auf einmal
     o.packZeit = Math.max(o.packZeit, 2.5);
     o.schaden[d.teil] = (o.schaden[d.teil] || 0) + (istSaege(j) ? 1.4 : 1);
     ereignis({ k: 'ritz', wer: o.id, von: j.id, teil: d.teil, p: pp, n: nn, d: dd, s: istSaege(j) ? 1 : 0 });
@@ -2866,7 +2866,7 @@ const DURCH_ZEIT = 1.4;
 const GESICHT_ZEIT = 1.8;
 // ✏️ FREI RITZEN & BOHREN: wo der Bohrer / die Säge den Körper berührt, reißt der Stoff auf – überall, keine festen Punkte
 const RITZ_TEILE = ['kopf', 'rumpf', 'armL', 'armR', 'schwanz'];
-const RITZ_MAX = { kopf: 22, rumpf: 34, armL: 9, armR: 9, schwanz: 7 };   // so viele Risse, dann ist das Teil kaputt
+const RITZ_MAX = { kopf: 45, rumpf: 70, armL: 16, armR: 16, schwanz: 12 };   // so viele Risse, dann ist das Teil kaputt
 const RITZ_BLEIB = 0.9;   // 🌀 so lange an einer Stelle bleiben = ganz durchbohren
 const RITZ_GEO = new THREE.CircleGeometry(1, 9);
 const RITZ_RAND = new THREE.MeshStandardMaterial({ color: 0x3a2418, roughness: 1, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
