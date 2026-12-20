@@ -3569,6 +3569,7 @@ function zerrupfUpdate(dt) {
     }
     if (t >= ZERRUPF_FLIEG) {   // 🧸 der Körper bleibt liegen – der Affe selbst ploppt neu auf
       leicheMachen(e);
+      zerrupftWeg(e);
       ganzMachen(e);   // 🧸 der neue Affe ist wieder ganz (Arme, Schwanz, Löcher)
       for (let k = 0; k < 8; k++) flocke(e.pos, true);
     }
