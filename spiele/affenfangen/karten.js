@@ -2406,7 +2406,7 @@ export function weitereKarten(w) {
       w.gruppe.add(new THREE.Points(sterne, new THREE.PointsMaterial({ color: 0xffffff, size: 1.3, sizeAttenuation: false, fog: false })));
       deko(new THREE.SphereGeometry(10, 20, 14), new THREE.MeshBasicMaterial({ color: 0xfff8e0, fog: false }), 220, 140, 170, false);
       const erde = deko(new THREE.SphereGeometry(520, 64, 40), S.erde, 0, -560, 0, false); RS.erde = erde; erde.material.map.repeat.set(3, 2); erde.material.map.wrapS = erde.material.map.wrapT = THREE.RepeatWrapping;
-      deko(new THREE.SphereGeometry(535, 48, 30), new THREE.MeshBasicMaterial({ color: 0x6ab8ff, transparent: true, opacity: 0.22, fog: false, side: THREE.BackSide }), 0, -560, 0, false);
+      deko(new THREE.SphereGeometry(535, 48, 30), new THREE.MeshBasicMaterial({ color: 0x4a98ff, transparent: true, opacity: 0.35, fog: false, blending: THREE.AdditiveBlending, depthWrite: false }), 0, -560, 0, false);
       const P = S.panel, D = S.dunkel;
       const nurKoll = (x0, y0, z0, x1, y1, z1) => w.koll.push({ typ: 'box', x0, y0, z0, x1, y1, z1 });
       // 🧪 Ein Röhren-Modul entlang x oder z: rund von außen, innen ein begehbarer Gang mit Fenstern
