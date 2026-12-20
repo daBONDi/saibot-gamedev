@@ -2388,7 +2388,7 @@ export function weitereKarten(w) {
   };
   // 🛰️ Die Station schwebt hoch über der Erde (ISS-artig, aber eigene Bauweise): Röhren-Module, Knoten, Gitterträger, Solarflügel
   const RY = 40;                 // Höhe der Station
-  const RR = 2.2, RI = 1.45;     // Röhren-Radius außen, halbe Innenbreite
+  const RSR = 2.2, RSI = 1.45;     // Röhren-Radius außen, halbe Innenbreite
   const DRIN = [];               // [x0, y0, z0, x1, y1, z1] – innen: mehr Schwerkraft
   const inStation = p => DRIN.some(([x0, y0, z0, x1, y1, z1]) => p.x > x0 && p.x < x1 && p.y > y0 && p.y < y1 && p.z > z0 && p.z < z1);
   const RS_PUNKTE = [];          // Ziele für Bots + Startplätze
@@ -2412,37 +2412,37 @@ export function weitereKarten(w) {
       // 🧪 Ein Röhren-Modul entlang x oder z: rund von außen, innen ein begehbarer Gang mit Fenstern
       const roehre = (achse, m0, m1, quer, fenster = true, farbe = P) => {
         const L = m1 - m0, mitte = (m0 + m1) / 2;
-        const geo = new THREE.CylinderGeometry(RR, RR, L, 28, 1, true);
+        const geo = new THREE.CylinderGeometry(RSR, RSR, L, 28, 1, true);
         const huelle = deko(geo, farbe, achse === 'x' ? mitte : quer, Y, achse === 'x' ? quer : mitte);
         huelle.rotation[achse === 'x' ? 'z' : 'x'] = Math.PI / 2; huelle.userData.art = 'metall'; w.fassbar.push(huelle);
         for (let k = 0; k <= Math.floor(L / 3); k++) {   // Ringe außen (zum Festhalten)
-          const t = m0 + 0.3 + k * (L - 0.6) / Math.max(1, Math.floor(L / 3)), r = deko(new THREE.TorusGeometry(RR + 0.06, 0.07, 6, 28), S.weiss, achse === 'x' ? t : quer, Y, achse === 'x' ? quer : t, false);
+          const t = m0 + 0.3 + k * (L - 0.6) / Math.max(1, Math.floor(L / 3)), r = deko(new THREE.TorusGeometry(RSR + 0.06, 0.07, 6, 28), S.weiss, achse === 'x' ? t : quer, Y, achse === 'x' ? quer : t, false);
           if (achse === 'x') r.rotation.y = Math.PI / 2;
         }
         const B = (a0, y0, b0, a1, y1, b1, mat, art = 'metall') => achse === 'x' ? kiste(m0 + a0, y0, quer + b0, m0 + a1, y1, quer + b1, mat, art) : kiste(quer + b0, y0, m0 + a0, quer + b1, y1, m0 + a1, mat, art);
         const K = (a0, y0, b0, a1, y1, b1) => achse === 'x' ? nurKoll(m0 + a0, y0, quer + b0, m0 + a1, y1, quer + b1) : nurKoll(quer + b0, y0, m0 + a0, quer + b1, y1, m0 + a1);
-        B(0, Y - RI - 0.1, -RI, L, Y - RI, RI, S.boden);           // Boden
-        B(0, Y + RI, -RI, L, Y + RI + 0.1, RI, S.weiss);           // Decke
+        B(0, Y - RSI - 0.1, -RSI, L, Y - RSI, RSI, S.boden);           // Boden
+        B(0, Y + RSI, -RSI, L, Y + RSI + 0.1, RSI, S.weiss);           // Decke
         // Seitenwände mit Fenstern
         for (const sgn of [-1, 1]) {
-          const w0 = sgn < 0 ? -RI - 0.1 : RI, w1 = sgn < 0 ? -RI : RI + 0.1;
+          const w0 = sgn < 0 ? -RSI - 0.1 : RSI, w1 = sgn < 0 ? -RSI : RSI + 0.1;
           let a = 0;
-          if (fenster) for (let f = 2; f < L - 1.5; f += 4) { B(a, Y - RI, w0, f - 0.6, Y + RI, w1, P); B(f - 0.6, Y - RI, w0, f + 0.6, Y - 0.5, w1, P); B(f - 0.6, Y + 0.5, w0, f + 0.6, Y + RI, w1, P); a = f + 0.6; }
-          B(a, Y - RI, w0, L, Y + RI, w1, P);
-          K(0, Y - 0.9, sgn < 0 ? -2.05 : RI + 0.1, L, Y + 0.9, sgn < 0 ? -RI - 0.1 : 2.05);   // Hülle außen (fester Körper)
+          if (fenster) for (let f = 2; f < L - 1.5; f += 4) { B(a, Y - RSI, w0, f - 0.6, Y + RSI, w1, P); B(f - 0.6, Y - RSI, w0, f + 0.6, Y - 0.5, w1, P); B(f - 0.6, Y + 0.5, w0, f + 0.6, Y + RSI, w1, P); a = f + 0.6; }
+          B(a, Y - RSI, w0, L, Y + RSI, w1, P);
+          K(0, Y - 0.9, sgn < 0 ? -2.05 : RSI + 0.1, L, Y + 0.9, sgn < 0 ? -RSI - 0.1 : 2.05);   // Hülle außen (fester Körper)
         }
-        K(0, Y - 2.1, -0.9, L, Y - RI - 0.1, 0.9); K(0, Y + RI + 0.1, -0.9, L, Y + 2.1, 0.9);   // unten / oben außen: obendrauf kann man laufen
+        K(0, Y - 2.1, -0.9, L, Y - RSI - 0.1, 0.9); K(0, Y + RSI + 0.1, -0.9, L, Y + 2.1, 0.9);   // unten / oben außen: obendrauf kann man laufen
         // Handlauf obendrauf (Raumspaziergang!)
-        B(0, Y + RR - 0.02, -0.05, L, Y + RR + 0.1, 0.05, S.gold);
+        B(0, Y + RSR - 0.02, -0.05, L, Y + RSR + 0.1, 0.05, S.gold);
         // Licht innen
         for (let t = 2; t < L; t += 6) { const l = new THREE.PointLight(0xe0f0ff, 3.2, 8, 1.6); if (achse === 'x') l.position.set(m0 + t, Y + 1.0, quer); else l.position.set(quer, Y + 1.0, m0 + t); w.gruppe.add(l); }
-        DRIN.push(achse === 'x' ? [m0, Y - RI - 0.2, quer - RI, m1, Y + RI, quer + RI] : [quer - RI, Y - RI - 0.2, m0, quer + RI, Y + RI, m1]);
-        for (let t = 1.5; t < L; t += 4) RS_PUNKTE.push(achse === 'x' ? [m0 + t, Y - RI + 0.5, quer] : [quer, Y - RI + 0.5, m0 + t]);
+        DRIN.push(achse === 'x' ? [m0, Y - RSI - 0.2, quer - RSI, m1, Y + RSI, quer + RSI] : [quer - RSI, Y - RSI - 0.2, m0, quer + RSI, Y + RSI, m1]);
+        for (let t = 1.5; t < L; t += 4) RS_PUNKTE.push(achse === 'x' ? [m0 + t, Y - RSI + 0.5, quer] : [quer, Y - RSI + 0.5, m0 + t]);
         return { B, L };
       };
       // 🔷 Knoten: Würfel, an dem sich die Röhren treffen (Türen in alle Richtungen, Luke nach oben)
       const knoten = (x, zz, tueren, luke = true) => {
-        const h = 2.4, y0 = Y - RI - 0.1;
+        const h = 2.4, y0 = Y - RSI - 0.1;
         const T = { m: 0, b: 2.4, u: 0.1, o: 2.8 };
         wandL('x', zz - h, x - h - 0.15, x + h + 0.15, y0, Y + h, tueren.includes('n') ? [{ ...T, m: x }] : [], P, 'metall');
         wandL('x', zz + h, x - h - 0.15, x + h + 0.15, y0, Y + h, tueren.includes('s') ? [{ ...T, m: x }] : [], P, 'metall');
@@ -2467,27 +2467,27 @@ export function weitereKarten(w) {
       roehre('x', -12, -2.4, -20, true, S.weiss);     // 📦 Lager-Modul am Nordknoten
       // Deckel an den Röhren-Enden
       for (const [x, zz, ry] of [[18, 0, Math.PI / 2], [-18, 0, -Math.PI / 2], [12, 20, Math.PI / 2], [-12, -20, -Math.PI / 2]]) {
-        const d = deko(new THREE.CircleGeometry(RR, 28), S.weiss, x, Y, zz, false); d.rotation.y = ry; d.material = S.weiss;
-        if (Math.abs(x) === 18) kiste(x > 0 ? x - 0.1 : x, Y - RI, -RI, x > 0 ? x : x + 0.1, Y + RI, RI, S.weiss, 'metall'); else kiste(x > 0 ? x - 0.1 : x, Y - RI, zz - RI, x > 0 ? x : x + 0.1, Y + RI, zz + RI, S.weiss, 'metall');
+        const d = deko(new THREE.CircleGeometry(RSR, 28), S.weiss, x, Y, zz, false); d.rotation.y = ry; d.material = S.weiss;
+        if (Math.abs(x) === 18) kiste(x > 0 ? x - 0.1 : x, Y - RSI, -RSI, x > 0 ? x : x + 0.1, Y + RSI, RSI, S.weiss, 'metall'); else kiste(x > 0 ? x - 0.1 : x, Y - RSI, zz - RSI, x > 0 ? x : x + 0.1, Y + RSI, zz + RSI, S.weiss, 'metall');
       }
       // 🛏️ Wohnmodul innen: Schlafsäcke an den Wänden, Tisch, Laptops
       for (let t = 4; t < 16; t += 3.5) { deko(new THREE.CapsuleGeometry(0.28, 1.1, 4, 8), M({ color: [0x3a6ad8, 0xd85a3a, 0x3ab86a, 0xd8b83a][Math.floor(t) % 4], roughness: 0.9 }), -1.25, Y, t, false); }
-      kiste(0.3, Y - RI, 9, 1.3, Y - 0.6, 11, S.weiss, 'metall');
+      kiste(0.3, Y - RSI, 9, 1.3, Y - 0.6, 11, S.weiss, 'metall');
       for (let t = 5; t < 16; t += 5) { deko(new THREE.BoxGeometry(0.5, 0.32, 0.03), S.blauLicht, 1.4, Y + 0.3, t, false).rotation.y = -Math.PI / 2; }
       // 🧪 Labor: Experimentier-Schränke mit Lichtern
-      for (let t = 4; t < 17; t += 3) { kiste(t, Y - RI, -RI, t + 1.6, Y + 0.6, -0.9, S.weiss, 'metall'); for (let k = 0; k < 3; k++) RS.blink.push({ m: deko(new THREE.BoxGeometry(0.12, 0.08, 0.04), [S.rot, S.gruen, S.blauLicht][k], t + 0.4 + k * 0.4, Y + 0.3, -0.88, false), ph: t + k }); }
+      for (let t = 4; t < 17; t += 3) { kiste(t, Y - RSI, -RSI, t + 1.6, Y + 0.6, -0.9, S.weiss, 'metall'); for (let k = 0; k < 3; k++) RS.blink.push({ m: deko(new THREE.BoxGeometry(0.12, 0.08, 0.04), [S.rot, S.gruen, S.blauLicht][k], t + 0.4 + k * 0.4, Y + 0.3, -0.88, false), ph: t + k }); }
       // 🔬 Forschungsmodul: Pflanzen-Experiment + Roboterhund
-      for (let t = -16; t < -4; t += 2.5) { kiste(t, Y - RI, 0.9, t + 1.2, Y - 0.7, RI, S.weiss, 'metall'); deko(new THREE.IcosahedronGeometry(0.35, 0), S.pflanze, t + 0.6, Y - 0.4, 1.15, false); }
+      for (let t = -16; t < -4; t += 2.5) { kiste(t, Y - RSI, 0.9, t + 1.2, Y - 0.7, RSI, S.weiss, 'metall'); deko(new THREE.IcosahedronGeometry(0.35, 0), S.pflanze, t + 0.6, Y - 0.4, 1.15, false); }
       const pl = new THREE.PointLight(0xff60ff, 3, 6, 1.5); pl.position.set(-10, Y + 0.5, 1); w.gruppe.add(pl);
       // 🏋️ Sport: Laufband + Fahrrad
-      kiste(4, Y - RI, 19.4, 7, Y - 1.2, 20.6, D, 'metall');
-      saeule(9.5, 20, 0.08, Y - RI, Y - 0.5, D, 'metall');
+      kiste(4, Y - RSI, 19.4, 7, Y - 1.2, 20.6, D, 'metall');
+      saeule(9.5, 20, 0.08, Y - RSI, Y - 0.5, D, 'metall');
       // ⚙️ Servicemodul: Steuerpult mit Bildschirmen
-      for (let t = -16; t < -4; t += 3) { kiste(-RI, Y - RI, t, -0.8, Y + 0.4, t + 2, D, 'metall'); RS.blink.push({ m: deko(new THREE.PlaneGeometry(0.9, 0.5), S.blauLicht, -0.79, Y + 0.1, t + 1, false), ph: t }); RS.blink[RS.blink.length - 1].m.rotation.y = Math.PI / 2; }
+      for (let t = -16; t < -4; t += 3) { kiste(-RSI, Y - RSI, t, -0.8, Y + 0.4, t + 2, D, 'metall'); RS.blink.push({ m: deko(new THREE.PlaneGeometry(0.9, 0.5), S.blauLicht, -0.79, Y + 0.1, t + 1, false), ph: t }); RS.blink[RS.blink.length - 1].m.rotation.y = Math.PI / 2; }
       // 🪟 KUPPEL unter dem Hauptknoten: Fenster nach unten zur Erde
-      kiste(-1.2, Y - RI - 0.25, -1.2, 1.2, Y - RI - 0.1, 1.2, S.glas, 'metall');   // Glasboden in der Mitte
-      const kup = deko(new THREE.SphereGeometry(2.0, 20, 10, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), S.glas, 0, Y - RI - 0.25, 0, false);
-      for (let k = 0; k < 6; k++) { const r = deko(new THREE.TorusGeometry(2.0, 0.06, 6, 24, Math.PI), S.weiss, 0, Y - RI - 0.25, 0, false); r.rotation.set(Math.PI, k / 6 * Math.PI, 0); }
+      kiste(-1.2, Y - RSI - 0.25, -1.2, 1.2, Y - RSI - 0.1, 1.2, S.glas, 'metall');   // Glasboden in der Mitte
+      const kup = deko(new THREE.SphereGeometry(2.0, 20, 10, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), S.glas, 0, Y - RSI - 0.25, 0, false);
+      for (let k = 0; k < 6; k++) { const r = deko(new THREE.TorusGeometry(2.0, 0.06, 6, 24, Math.PI), S.weiss, 0, Y - RSI - 0.25, 0, false); r.rotation.set(Math.PI, k / 6 * Math.PI, 0); }
       kiste(-2, Y - 4.4, -2, 2, Y - 4.2, 2, S.weiss, 'metall');   // unter der Kuppel: Fußstütze für Raumspaziergänger
       // ===== 🚀 Angedockte Raumschiffe =====
       // Kapsel am Südknoten (zeigt nach Süden)
