@@ -1642,9 +1642,15 @@ function affeEntfernen(id) {
   affen.delete(id);
 }
 function alleEntfernen() { for (const id of [...affen.keys()]) affeEntfernen(id); ich = null; }
+function ganzMachen(e) {
+  if (!e.fehlt.size && !e.loecher.length) return;
+  e.fehlt.clear(); e.loecher = [];
+  if (e.modell && !e.zerrupft) kosmetikSetzen(e, e.ko);
+}
 function lavaSetzen(e, lava) {
   if (e.lava === lava) return;
   e.lava = lava;
+  if (lava) ganzMachen(e);   // wer zum Monster wird, hat wieder alle Körperteile
   const parasit = spiel.modus === 'parasit';
   if (e.modell) {
     if (e.schild.parent) e.schild.parent.remove(e.schild);
@@ -2089,10 +2095,9 @@ function ichBewegen(dt) {
       wrRollZiel = 0;
       e.vel.y -= SCHWERKRAFT * dt * (istSandbox() && sb.schwer ? 0.3 : 1);
     }
-    // 🦵 Affen haben keine Beine → sie können NICHT gehen, nur mit den Händen ziehen und schwingen.
-    // Nur Monster (die haben Beine) krabbeln langsam mit WASD.
-    const vor = monster ? (tasten.has('KeyW') ? 1 : 0) - (tasten.has('KeyS') ? 1 : 0) : 0;
-    const seit = monster ? (tasten.has('KeyD') ? 1 : 0) - (tasten.has('KeyA') ? 1 : 0) : 0;
+    // 🦵 Affen haben keine Füße, können aber trotzdem langsam mit WASD gehen (wie alle).
+    const vor = (tasten.has('KeyW') ? 1 : 0) - (tasten.has('KeyS') ? 1 : 0);
+    const seit = (tasten.has('KeyD') ? 1 : 0) - (tasten.has('KeyA') ? 1 : 0);
     if (festgehalten(e)) { e.vel.x = e.vel.z = 0; }
     else if (e.boden) {
       if (vor || seit) {
@@ -3309,6 +3314,7 @@ function zerrupfUpdate(dt) {
     }
     if (t >= ZERRUPF_ZEIT) {
       zerrupftWeg(e);
+      ganzMachen(e);   // 🧸 Teile fliegen zurück → wieder ganz (Arme, Schwanz, Löcher)
       for (let k = 0; k < 8; k++) flocke(e.pos, true);
     }
   }
