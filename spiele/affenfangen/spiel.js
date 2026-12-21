@@ -3853,7 +3853,6 @@ function aufspiessen(j, o) {
   while (j.spiess.length > SPIESS_MAX) spiessWeg(j.spiess.shift());
   while (j.spiessIch.length > SPIESS_MAX) spiessWeg(j.spiessIch.shift());
   SFX.saege(0.5);
-  if (j === ich) moderFlecken();
 }
 function spiessWeg(sp) { if (sp.g.parent) sp.g.parent.remove(sp.g); }
 function spiessUpdate(dt) {
@@ -5135,7 +5134,7 @@ function schleife(jetzt) {
     const randZustand = `${ich.lava}${ich.knast}${ich.schleim}${ich.netzT > 0}${ich.langsamT > 0}`;
     if (randZustand !== letzterRand) { letzterRand = randZustand; lavaRand(); }
     zerrupfUpdate(dt);
-    spiessUpdate(dt); moderSichtUpdate();
+    spiessUpdate(dt);
     knastUpdate();
     loseTeileUpdate(dt);
     for (const e of affen.values()) modellUpdate(e, dt);
