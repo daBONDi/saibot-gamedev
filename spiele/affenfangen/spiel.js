@@ -4,6 +4,19 @@
 //  dadurch schiebt man den Körper – loslassen = fliegen!
 // =====================================================================
 import * as THREE from 'three';
+// 🧪 VR-Test ohne Brille: Metas kostenloser WebXR-Emulator (iwer + devui, MIT) tut so, als wäre eine Quest 3 da.
+//    Nur mit ?vrtest in der Adresse – sonst wird nichts davon geladen.
+const VR_TEST = /[?&]vrtest/.test(location.search);
+if (VR_TEST) {
+  try {
+    const { XRDevice, metaQuest3 } = await import('iwer');
+    const { DevUI } = await import('@iwer/devui');
+    const geraet = new XRDevice(metaQuest3);
+    geraet.installRuntime();
+    new DevUI(geraet);
+    window.vrTestGeraet = geraet;
+  } catch (e) { console.warn('VR-Emulator konnte nicht laden', e); }
+}
 import { weitereKarten } from './karten.js?v=20';
 import { kosmetikAnbauen, koOk, zufallsKo, laden, bananenDazu, ladenZeigen, KOSMETIK } from './kosmetik.js?v=7';
 
@@ -5193,6 +5206,10 @@ renderer.setAnimationLoop(schleife);   // (nicht requestAnimationFrame – sonst
 // 🥽 VR-Knopf nur zeigen, wenn der Browser VR kann
 if (navigator.xr && navigator.xr.isSessionSupported) navigator.xr.isSessionSupported('immersive-vr').then(ok => { for (const id of ['vrLos', 'vrPause']) if ($(id)) $(id).hidden = !ok; }).catch(() => {});
 for (const id of ['vrLos', 'vrPause']) if ($(id)) $(id).onclick = vrStarten;
+if ($('vrTest')) {   // 🧪 Seite mit Emulator neu laden (oder wieder ohne)
+  $('vrTest').textContent = VR_TEST ? '🧪 VR-Test beenden' : '🧪 VR testen ohne Brille';
+  $('vrTest').onclick = () => { location.search = VR_TEST ? '' : '?vrtest'; };
+}
 
 // Für Tests von außen
 window.AFFEN = { aufspiessen, vr, vrKlettern, vrKameraSetzen, vrTafelUpdate, leichen, ritzZiel, packWunsch, lochSchnitt, monsterFrei, faenge, monsterWaehlen, sb, sbRolle, sbBot, sbBauen, sbAuf, sbZu, KOLL_N: () => KOLL.length, hammerKopfOrt, baueMuetze, MUETZE_ORT, MONSTER_TYPEN, lochMesh, bauchLoch, WR, tasten, MUSIK, spiel, affen, hand, lavaSetzen, get ich() { return ich; }, offlineStarten, KOLL, setzeBlick(g, n) { gier = g; nick = n; }, THREE, baueMonster, baueAffe, zerrupfen, szene, kamera, get ichZupf() { return ichZupf; }, get ichPack() { return ichPack; }, teilImGriff, lochZiel, kosmetikSetzen, baueWaffe, armSetzen, waffeAnimieren };
