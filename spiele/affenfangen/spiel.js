@@ -12,7 +12,7 @@ if (VR_TEST) {
     const { XRDevice, metaQuest3 } = await import('iwer');
     const { DevUI } = await import('@iwer/devui');
     const geraet = new XRDevice(metaQuest3);
-    geraet.installRuntime();
+    geraet.installRuntime({ forceInstall: true });   // Edge hat selbst ein (leeres) navigator.xr – trotzdem den Emulator nehmen
     new DevUI(geraet);
     window.vrTestGeraet = geraet;
   } catch (e) { console.warn('VR-Emulator konnte nicht laden', e); }
