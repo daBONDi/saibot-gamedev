@@ -4110,8 +4110,8 @@ function schneiden(o, teil, P, N) {
   }
   const anteil = flF / Math.max(1e-6, flF + flB);
   z.geschnitten = true;
-  const wegV = n.clone().multiplyScalar(-s).applyQuaternion(fg.quaternion); wegV.y = Math.max(wegV.y, 0) + 1.2;
-  leichen.push({ teile: [{ g: fg, v: wegV.multiplyScalar(2), dreh: new THREE.Vector3(rnd(-4, 4), rnd(-2, 2), rnd(-4, 4)) }], t: 0 });
+  const wegV = n.clone().multiplyScalar(-s).applyQuaternion(fg.quaternion).multiplyScalar(1.8); wegV.y += 0.6;   // weg vom Körper (nach unten = fällt einfach runter)
+  leichen.push({ teile: [{ g: fg, v: wegV, dreh: new THREE.Vector3(rnd(-4, 4), rnd(-2, 2), rnd(-4, 4)) }], t: 0 });
   while (leichen.length > LEICHEN_MAX) leicheWeg(leichen.shift());
   const wo = tp.g.localToWorld(mitte.clone());
   for (let k = 0; k < 20; k++) flocke(wo, k < 5);
