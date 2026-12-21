@@ -24,6 +24,15 @@ const MAX_FLUG = 12.5;    // schnellster Schwung
 const RAND = 48;          // Urwald geht von -48 bis 48
 
 const $ = id => document.getElementById(id);
+// 🥽 VR-Zustand (früh, weil stimmungSetzen ihn schon beim Laden braucht)
+const vr = {
+  an: false, sitzung: null, basis: null, yaw: 0,
+  kopf: new THREE.Vector3(0, 1.4, 0), kopfQ: new THREE.Quaternion(), kopfAlt: null,
+  ctrl: [0, 1].map(() => ({ p: new THREE.Vector3(), q: new THREE.Quaternion(), da: false, knopf: {} })),
+  handW: [new THREE.Vector3(), new THREE.Vector3()], handQ: [new THREE.Quaternion(), new THREE.Quaternion()],
+  handAlt: [null, null], handRoh: [null, null], normale: [new THREE.Vector3(), new THREE.Vector3()],
+  stick: {}, drehSperre: false,
+};
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 const rnd = (a, b) => a + Math.random() * (b - a);
 const r2 = x => Math.round(x * 100) / 100;
@@ -123,7 +132,7 @@ function stimmungSetzen(nacht) {
   himmel.color.set(s.hemi); himmel.groundColor.set(s.boden);
   himmel.intensity = nacht ? 0.22 : s.hemiI;
   sonne.intensity = nacht ? (s.sonne ? 0.25 : 0) : s.sonne; sonne.color.set(nacht ? 0x8fa8ff : s.sonneFarbe);
-  sonne.castShadow = s.sonne > 0;
+  sonne.castShadow = s.sonne > 0 && !vr.an;   // 🥽 in VR keine Schatten (sonst ruckelt die Brille)
   kopflampe.intensity = nacht ? 1.2 : 0; kopfSpot.intensity = nacht ? 14 : 0;
 }
 
@@ -1995,7 +2004,184 @@ function ichArmeFarbe() {
   ichWaffe.visible = monster;
 }
 function handRichtung(seite, ziel) {
+  if (vr.an) {   // 🥽 in VR zeigt die echte Hand, wohin du greifst
+    ziel.subVectors(vr.handW[seite > 0 ? 1 : 0], kamera.position);
+    if (ziel.lengthSq() > 0.0004) return ziel.normalize();
+  }
   return ziel.set(seite * 0.2, -0.12, -1).normalize().applyQuaternion(kamera.quaternion);
+}
+
+// ---------------------------------------------------------------------
+//  🥽 VR (WebXR): Klettern mit den echten Händen
+// ---------------------------------------------------------------------
+// Hand gegen eine Wand / den Boden drücken = festhalten. Hand wegziehen → der Körper rutscht mit.
+// Grip-Taste = packen (als Monster), Trigger rechts = Waffe, Stick links = gehen, Stick rechts = drehen.
+const VR_ARM = 1.35;   // Affenarme sind länger als deine echten Arme
+renderer.xr.enabled = true;
+renderer.xr.setReferenceSpaceType('local-floor');
+const vrRig = new THREE.Group(); szene.add(vrRig);
+const vrKamera = new THREE.PerspectiveCamera(80, 1, 0.05, 300); vrRig.add(vrKamera);
+const vrYawQ = new THREE.Quaternion(), vrE = new THREE.Euler(0, 0, 0, 'YXZ'), vrV = new THREE.Vector3(), vrV2 = new THREE.Vector3();
+
+async function vrStarten() {
+  if (vr.sitzung) return;
+  if (!navigator.xr) { alert('🥽 Dieser Browser kann kein VR. Öffne das Spiel im Browser deiner VR-Brille (z. B. Meta Quest Browser).'); return; }
+  let s;
+  try { s = await navigator.xr.requestSession('immersive-vr', { optionalFeatures: ['local-floor', 'bounded-floor'] }); }
+  catch (e) { alert('🥽 VR konnte nicht starten: ' + e.message); return; }
+  audio();
+  try { renderer.xr.setFoveation(1); } catch (e) { /* egal */ }
+  await renderer.xr.setSession(s);
+  vr.sitzung = s; vr.basis = renderer.xr.getReferenceSpace(); vr.an = true; vr.kopfAlt = null; vr.yaw = gier;
+  vr.handAlt = [null, null]; vr.handRoh = [null, null];
+  s.addEventListener('end', vrEnde);
+  if (document.pointerLockElement) document.exitPointerLock();
+  if (!spiel.laeuft) offlineStarten(true);   // gleich in die 3D-Lobby
+  $('pause').hidden = true;
+  sonne.castShadow = false;
+  vrTafel.m.visible = true;
+  meldung('🥽 VR!<br><small>Hände gegen Wand oder Boden drücken und wegschieben = klettern</small>', '#8fe0ff', 4);
+}
+function vrEnde() {
+  vr.an = false; vr.sitzung = null; vr.basis = null;
+  for (const h of hand) { h.gedrueckt = false; h.fest = false; }
+  for (const k of ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyV', 'Space']) tasten.delete(k);
+  vrTafel.m.visible = false;
+  stimmungSetzen(nachtAn);
+  if (spiel.laeuft) $('pause').hidden = false;
+}
+function vrTaste(code, an) {   // Stick → WASD (nur bei Änderung, damit die Tastatur nicht gestört wird)
+  if (vr.stick[code] === an) return;
+  vr.stick[code] = an;
+  if (an) tasten.add(code); else tasten.delete(code);
+}
+// Kopf, Controller und Knöpfe aus der Brille lesen (jedes Bild)
+function vrLesen() {
+  const f = renderer.xr.getFrame();
+  if (!f || !vr.basis || !vr.sitzung) return;
+  const pose = f.getViewerPose(vr.basis);
+  if (pose) { const t = pose.transform; vr.kopf.set(t.position.x, t.position.y, t.position.z); vr.kopfQ.set(t.orientation.x, t.orientation.y, t.orientation.z, t.orientation.w); }
+  for (const src of vr.sitzung.inputSources) {
+    const i = src.handedness === 'left' ? 0 : src.handedness === 'right' ? 1 : -1;
+    if (i < 0) continue;
+    const c = vr.ctrl[i];
+    const gp = src.gripSpace && f.getPose(src.gripSpace, vr.basis);
+    if (gp) { const t = gp.transform; c.p.set(t.position.x, t.position.y, t.position.z); c.q.set(t.orientation.x, t.orientation.y, t.orientation.z, t.orientation.w); c.da = true; }
+    const pad = src.gamepad; if (!pad) continue;
+    const b = k => !!(pad.buttons[k] && pad.buttons[k].pressed);
+    const neu = { trigger: b(0), grip: b(1), a: b(4), b: b(5) }, alt = c.knopf;
+    hand[i].gedrueckt = neu.grip;   // ✊ Grip = packen (Monster) – geklettert wird durch Berühren
+    if (((neu.grip && !alt.grip) || (neu.trigger && !alt.trigger)) && ich && ich.gepacktVon) packWunsch('zappeln');
+    if (i === 1 && neu.trigger && !alt.trigger) waffeAusloesen();               // 🪓 rechter Trigger = R
+    if (i === 1 && neu.a !== !!alt.a) { if (neu.a) tasten.add('Space'); else tasten.delete('Space'); }   // A = hüpfen / Wandsprung
+    if (i === 0 && neu.a && !alt.a) voiceMikroHolen();                          // X halten = sprechen
+    if (i === 0 && neu.a !== !!alt.a) vrTaste('KeyV', neu.a);
+    if (i === 0 && neu.b && !alt.b) { musikUmschalten(); meldung(MUSIK.an ? '🎵 Musik an' : '🔇 Musik aus', '#fff', 1); }   // Y = Musik
+    if (i === 1 && neu.b && !alt.b && spiel.laeuft && !karte.lobby && !(netz.aktiv && !netz.host)) lobbyBetreten();      // B = zur Lobby
+    const ax = pad.axes || [], x = ax.length > 2 ? ax[2] : ax[0] || 0, y = ax.length > 3 ? ax[3] : ax[1] || 0;
+    if (i === 0) { vrTaste('KeyW', y < -0.5); vrTaste('KeyS', y > 0.5); vrTaste('KeyA', x < -0.5); vrTaste('KeyD', x > 0.5); }
+    else if (Math.abs(x) > 0.7) { if (!vr.drehSperre) { vr.yaw -= Math.sign(x) * Math.PI / 6; vr.drehSperre = true; } }   // ↪️ 30° drehen
+    else if (Math.abs(x) < 0.3) vr.drehSperre = false;
+    c.knopf = neu;
+  }
+}
+// Kamera = mein Affenkopf, die Brille dreht ihn. Echtes Herumlaufen im Zimmer bewegt den Affen mit.
+function vrKopf(e) {
+  vrYawQ.setFromAxisAngle(OBEN, vr.yaw);
+  if (vr.kopfAlt && !festgehalten(e)) {
+    const d = vrV.subVectors(vr.kopf, vr.kopfAlt).applyQuaternion(vrYawQ);
+    if (Math.hypot(d.x, d.z) < 0.5) schieben(e.pos, e.vel, d.x, 0, d.z);
+  }
+  (vr.kopfAlt ||= new THREE.Vector3()).copy(vr.kopf);
+  vrKameraSetzen(e);
+}
+function vrKameraSetzen(e) {
+  vrYawQ.setFromAxisAngle(OBEN, vr.yaw);
+  kamera.position.set(e.pos.x, e.pos.y + augeH, e.pos.z);
+  kamera.quaternion.copy(vrYawQ).multiply(vr.kopfQ);
+  kamera.updateMatrixWorld();
+  vrE.setFromQuaternion(kamera.quaternion, 'YXZ');
+  gier = vrE.y; nick = clamp(vrE.x, -1.55, 1.55); e.ry = gier;
+  // Die Brille sitzt im Rig: Rig so hinstellen, dass dein echter Kopf genau im Affenkopf ist
+  vrRig.quaternion.copy(vrYawQ);
+  vrRig.position.copy(kamera.position).sub(vrV.copy(vr.kopf).applyQuaternion(vrYawQ));
+  vrRig.updateMatrixWorld(true);
+  for (let i = 0; i < 2; i++) {
+    const c = vr.ctrl[i];
+    if (!c.da) { vr.handW[i].copy(kamera.localToWorld(vrV.set(i ? 0.3 : -0.3, -0.35, -0.4))); vr.handQ[i].copy(kamera.quaternion); continue; }
+    vr.handW[i].copy(kamera.position).add(vrV.subVectors(c.p, vr.kopf).multiplyScalar(VR_ARM).applyQuaternion(vrYawQ));
+    vr.handQ[i].copy(vrYawQ).multiply(c.q).multiply(VR_HAND_DREH);
+  }
+  // ↔️ Reißen in VR: kräftig mit der Hand rucken (statt Maus)
+  if (ichZupf && !ichZupf.ritz && !ichZupf.loch && vr.handRoh[ichZupf.h]) {
+    const d = vrV.subVectors(vr.handW[ichZupf.h], vr.handRoh[ichZupf.h]);
+    const r = vrV2.set(1, 0, 0).applyQuaternion(kamera.quaternion);
+    ichZupf.zug.x = clamp(ichZupf.zug.x + d.dot(r) * 2.4, -1.2, 1.2);
+    r.set(0, 1, 0).applyQuaternion(kamera.quaternion);
+    ichZupf.zug.y = clamp(ichZupf.zug.y + d.dot(r) * 2.4, -1.2, 1.2);
+  }
+  for (let i = 0; i < 2; i++) (vr.handRoh[i] ||= new THREE.Vector3()).copy(vr.handW[i]);
+}
+const VR_HAND_DREH = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -0.5);   // Handfläche schaut eher nach vorne/unten
+// 🦍 Gorilla-artig klettern: Hand trifft Oberfläche → fest. Gibt die gewünschte Augenposition zurück (oder null).
+function vrKlettern(e, i, h, ziel) {
+  const p = vr.handW[i], alt = vr.handAlt[i];
+  if (!h.fest && alt && h.pauseT <= 0) {
+    const d = vrV.subVectors(p, alt), l = d.length();
+    let treffer = null;
+    if (l > 1e-4) {
+      strahl.set(alt, d.multiplyScalar(1 / l)); strahl.far = l + 0.06;   // + Handgröße
+      treffer = strahl.intersectObjects(FASSBAR, false)[0];
+    }
+    if (treffer) {
+      h.fest = true; h.anker.copy(treffer.point);
+      if (treffer.face) vr.normale[i].copy(treffer.face.normal).transformDirection(treffer.object.matrixWorld); else vr.normale[i].copy(d).negate();
+      if (vr.normale[i].dot(d) > 0) vr.normale[i].negate();
+      h.art = treffer.object.userData.art || 'gras';
+    } else if (inWand(p) && !inWand(alt)) {   // unsichtbare Kollisionskiste / Boden
+      h.fest = true; h.anker.copy(alt); vr.normale[i].subVectors(alt, p).normalize(); h.art = 'gras';
+    }
+    if (h.fest) { SFX.tap(h.art, Math.max(0.6, e.vel.length() / 3 + l * 20)); laermMachen(e, 0.08 + e.vel.length() / 25); }
+  }
+  if (!h.fest) return false;
+  const weg = vrV.subVectors(p, h.anker);
+  if (weg.dot(vr.normale[i]) > 0.05 || weg.length() > 0.8) { h.fest = false; h.pauseT = 0.08; return false; }   // Hand von der Wand weggezogen → loslassen
+  ziel.add(vrV2.set(e.pos.x - weg.x, e.pos.y + augeH - weg.y, e.pos.z - weg.z));
+  return true;
+}
+
+// 🥽 Anzeige in der Brille (die HTML-Anzeige sieht man in VR nicht)
+const vrTafel = (() => {
+  const c = document.createElement('canvas'); c.width = 1024; c.height = 384;
+  const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(0.72, 0.27), new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthTest: false, depthWrite: false, fog: false }));
+  m.renderOrder = 999; m.frustumCulled = false; m.position.set(0, -0.3, -0.85); m.rotation.x = -0.3; m.visible = false;
+  vrKamera.add(m);
+  return { c, tex, m, text: '' };
+})();
+function vrTafelUpdate() {
+  if (!vr.an) return;
+  const ml = $('meldung'), mt = +ml.style.opacity > 0 ? ml.innerHTML.replace(/<br\s*\/?>/gi, '\n').replace(/<[^>]+>/g, '').replace(/&amp;/g, '&') : '';
+  const zeilen = [$('hudModus').textContent + '   ' + $('hudZeit').textContent, $('hudInfo').textContent, $('zielTeil').textContent];
+  const text = mt + '|' + zeilen.join('|');
+  if (text === vrTafel.text) return;
+  vrTafel.text = text;
+  const g = vrTafel.c.getContext('2d'), W = vrTafel.c.width, H = vrTafel.c.height;
+  g.clearRect(0, 0, W, H);
+  g.textAlign = 'center'; g.textBaseline = 'top';
+  const umbrechen = (t, font, max) => { g.font = font; const out = []; for (const absatz of t.split('\n')) { let z = ''; for (const w of absatz.split(' ')) { const v = z ? z + ' ' + w : w; if (g.measureText(v).width > max && z) { out.push(z); z = w; } else z = v; } if (z) out.push(z); } return out; };
+  let y = 8;
+  if (mt) {
+    const zs = umbrechen(mt, 'bold 40px sans-serif', W - 60);
+    g.fillStyle = 'rgba(0,0,0,0.55)'; g.fillRect(10, y, W - 20, zs.length * 48 + 16);
+    g.fillStyle = ml.style.color || '#fff'; zs.forEach((z, k) => g.fillText(z, W / 2, y + 10 + k * 48)); y += zs.length * 48 + 28;
+  }
+  const hs = zeilen.filter(Boolean).flatMap(z => umbrechen(z, '28px sans-serif', W - 60)).slice(0, Math.max(1, Math.floor((H - y - 10) / 34)));
+  if (hs.length) {
+    g.fillStyle = 'rgba(0,0,0,0.4)'; g.fillRect(10, y, W - 20, hs.length * 34 + 12);
+    g.font = '28px sans-serif'; g.fillStyle = '#fff'; hs.forEach((z, k) => g.fillText(z, W / 2, y + 8 + k * 34));
+  }
+  vrTafel.tex.needsUpdate = true;
 }
 const tmpA = new THREE.Vector3(), tmpB = new THREE.Vector3(), tmpC = new THREE.Vector3();
 
@@ -2021,10 +2207,13 @@ function ichBewegen(dt) {
   let augeZiel = istMonster(e) ? AUGE_MONSTER : AUGE;
   while (augeZiel > AUGE && inWand(tmpC.set(e.pos.x, e.pos.y + augeZiel + 0.12, e.pos.z))) augeZiel -= 0.1;
   augeH += ((e.plattT > 0 ? -0.22 : Math.max(AUGE, augeZiel)) - augeH) * (1 - Math.exp(-dt * (e.plattT > 0 ? 22 : 10)));   // 🥞 platt: ich schaue vom Boden aus
-  kamera.rotation.set(nick, gier, WR.roll, 'YXZ');
-  kamera.position.set(e.pos.x, e.pos.y + augeH, e.pos.z);
-  kamera.updateMatrixWorld();
-  e.ry = gier;
+  if (vr.an) vrKopf(e);
+  else {
+    kamera.rotation.set(nick, gier, WR.roll, 'YXZ');
+    kamera.position.set(e.pos.x, e.pos.y + augeH, e.pos.z);
+    kamera.updateMatrixWorld();
+    e.ry = gier;
+  }
 
   // 1) Hände greifen?
   let festAnzahl = 0;
@@ -2036,15 +2225,16 @@ function ichBewegen(dt) {
   for (const h of hand) {
     h.pauseT -= dt;
     const hi = h.seite > 0 ? 1 : 0;
-    if (e.fehlt.has(hi ? 'armR' : 'armL') && !monster) { h.fest = false; continue; }   // Arm ab → diese Hand kann nicht greifen
+    if (e.fehlt.has(hi ? 'armR' : 'armL') && !monster) { h.fest = false; continue; }
+    if (vr.an && festgehalten(e)) { h.fest = false; continue; }   // Arm ab → diese Hand kann nicht greifen
     // ✊ Packen und Reißen (nur als Monster)
     if (ichPack && hi === ichPack.h) { if (!h.gedrueckt) { packWunsch('los'); ichPack = null; ichZupf = null; } h.fest = false; continue; }
     if (ichZupf && hi === ichZupf.h) { if (!h.gedrueckt) { packWunsch('zupf', { teil: null }); ichZupf = null; } h.fest = false; continue; }
     if (h.packVersuch) { if (!h.gedrueckt) h.packVersuch = false; else { h.fest = false; continue; } }
-    if (!h.gedrueckt || festgehalten(e)) { h.fest = false; continue; }
+    if ((!h.gedrueckt && !vr.an) || festgehalten(e)) { h.fest = false; continue; }
     if (monster && hi === 1 && waffeOk(e.waffe) === 'hammer' && !ichPack) { h.fest = false; continue; }   // 🔨 in der rechten Hand steckt der Hammer → damit kann man nicht klettern (nur ausstrecken)
     const dir = handRichtung(h.seite, tmpA);
-    if (monster && kannGreifen(e) && !h.fest && spiel.phase === 'laeuft') {
+    if (monster && kannGreifen(e) && h.gedrueckt && !h.fest && spiel.phase === 'laeuft') {
       if (!ichPack && (!nurLinks(e) || hi === 0)) {   // Schrotti, Cyborg, Moderbart, Hammertimer packen nur mit LINKS
         const opfer = affeImGriff(dir, reich);
         if (opfer) { h.packVersuch = true; packWunsch('packen', { wer: opfer.id, h: hi }); continue; }
@@ -2057,6 +2247,7 @@ function ichBewegen(dt) {
         if (teil) { ichZupf = { h: hi, teil, zug: new THREE.Vector2(), gesendet: false, bohr: 0 }; packWunsch('zupf', { teil }); SFX.tap('holz', 1); continue; }
       }
     }
+    if (vr.an) { if (vrKlettern(e, hi, h, ziel)) festAnzahl++; continue; }   // 🥽 mit echten Händen klettern
     if (!h.fest && h.pauseT <= 0) {
       strahl.set(kamera.position, dir); strahl.far = reich + (monster && h.seite > 0 && istSchlag(e.waffe) ? 0.6 : 0);
       const t = strahl.intersectObjects(FASSBAR, false)[0];
@@ -2167,8 +2358,11 @@ function ichBewegen(dt) {
   while (verlauf.length > 2 && jetzt - verlauf[0].t > 0.08) verlauf.shift();
 
   // Kamera folgt
-  kamera.position.set(e.pos.x, e.pos.y + augeH, e.pos.z);
-  kamera.updateMatrixWorld();
+  if (vr.an) vrKameraSetzen(e);
+  else {
+    kamera.position.set(e.pos.x, e.pos.y + augeH, e.pos.z);
+    kamera.updateMatrixWorld();
+  }
 
   // Hände + Arme zeichnen
   for (let i = 0; i < 2; i++) {
@@ -2218,6 +2412,7 @@ function ichBewegen(dt) {
       } else if (!ichZupf.gesendet && ichZupf.zug.length() > 0.62) { ichZupf.gesendet = true; packWunsch('reissen', { teil: ichZupf.teil }); }
     }
     else if (h.fest) wo = tmpA.copy(h.anker);
+    else if (vr.an) wo = tmpA.copy(vr.handW[i]);   // 🥽 da, wo deine echte Hand ist
     else if (WR.an && !h.gedrueckt) {
       const wr = WR.an, ph = (WR.an.t * 5 + i * 0.5) % 1;
       wo = tmpA.set(e.pos.x - wr.nx * 0.42 + wr.tx * (0.6 - ph * 1.1), e.pos.y + AUGE - 0.35 + Math.sin(ph * Math.PI) * 0.25, e.pos.z - wr.nz * 0.42 + wr.tz * (0.6 - ph * 1.1));
@@ -2228,7 +2423,8 @@ function ichBewegen(dt) {
     else wo = kamera.localToWorld(tmpA.set(h.seite * 0.3, -0.33 + Math.sin(jetzt * 2 + i) * 0.01, -0.45));
     e.haende[i].copy(wo);
     ichHaende[i].position.copy(wo);
-    ichHaende[i].quaternion.copy(kamera.quaternion);
+    ichHaende[i].quaternion.copy(vr.an ? vr.handQ[i] : kamera.quaternion);
+    if (vr.an) (vr.handAlt[i] ||= new THREE.Vector3()).copy(wo);
     const schulter = kamera.localToWorld(tmpB.set(h.seite * 0.26, -0.42, 0.12));
     const d = tmpC.subVectors(wo, schulter);
     const l = d.length();
@@ -4196,6 +4392,7 @@ function monsterWaehlen(typ) {
 }
 function lobbyKnopf(k) {
   const gast = netz.aktiv && !netz.host;
+  if (k.art === 'laden' && vr.an) { meldung('🛍️ Den Affen-Laden gibt es nur ohne VR-Brille', '#ffd23f', 2); return; }
   if (k.art === 'laden') { if (document.pointerLockElement) document.exitPointerLock(); ladenAuf(); SFX.knopf(); return; }
   if (k.art === 'monster') { monsterWaehlen(k.wert); return; }   // 👹 jeder sucht sein eigenes Monster aus – auch Gäste
   if (gast) { meldung('🙋 Nur der Gastgeber kann das aussuchen.', '#ccc', 1.5); return; }
@@ -4842,7 +5039,7 @@ let alt = performance.now(), vogelT = 3, letzterRand = '';
 let drinnenT = 2;
 const obenStrahl = new THREE.Raycaster();
 function schleife(jetzt) {
-  requestAnimationFrame(schleife);
+  if (vr.an) vrLesen();
   const dt = Math.min(0.05, (jetzt - alt) / 1000); alt = jetzt;
   if (spiel.laeuft && ich) {
     ichBewegen(dt);
@@ -4880,6 +5077,7 @@ function schleife(jetzt) {
       }
     }
     hudUpdate(dt);
+    vrTafelUpdate();
     try { voiceUpdate(); } catch (e) { /* Voice-Chat darf nie das Spiel kaputt machen */ }
     stoehnT -= dt;
     if (stoehnT <= 0 && ich) {   // 🤍 der Verschollene stöhnt, wenn er in der Nähe ist
@@ -4911,8 +5109,8 @@ function schleife(jetzt) {
   musikUpdate(Math.min(dt, 0.1));
   if (spiel.laeuft) lobbyUpdate(Math.min(dt, 0.1));
   sonneFolgen();
-  renderer.render(szene, kamera);
-  if (vorschau && vorschau.visible && (!spiel.laeuft || ladenOffen)) {
+  renderer.render(szene, vr.an ? vrKamera : kamera);
+  if (!vr.an && vorschau && vorschau.visible && (!spiel.laeuft || ladenOffen)) {
     // Vorschau obendrauf zeichnen
     renderer.autoClear = false; renderer.clearDepth();
     renderer.render(vorschauSzene, vorschauKamera);
@@ -4920,7 +5118,10 @@ function schleife(jetzt) {
   }
 }
 anzeigenImSpiel(false);
-requestAnimationFrame(schleife);
+renderer.setAnimationLoop(schleife);   // (nicht requestAnimationFrame – sonst läuft VR nicht)
+// 🥽 VR-Knopf nur zeigen, wenn der Browser VR kann
+if (navigator.xr && navigator.xr.isSessionSupported) navigator.xr.isSessionSupported('immersive-vr').then(ok => { for (const id of ['vrLos', 'vrPause']) if ($(id)) $(id).hidden = !ok; }).catch(() => {});
+for (const id of ['vrLos', 'vrPause']) if ($(id)) $(id).onclick = vrStarten;
 
 // Für Tests von außen
-window.AFFEN = { leichen, ritzZiel, packWunsch, lochSchnitt, monsterFrei, faenge, monsterWaehlen, sb, sbRolle, sbBot, sbBauen, sbAuf, sbZu, KOLL_N: () => KOLL.length, hammerKopfOrt, baueMuetze, MUETZE_ORT, MONSTER_TYPEN, lochMesh, bauchLoch, WR, tasten, MUSIK, spiel, affen, hand, lavaSetzen, get ich() { return ich; }, offlineStarten, KOLL, setzeBlick(g, n) { gier = g; nick = n; }, THREE, baueMonster, baueAffe, zerrupfen, szene, kamera, get ichZupf() { return ichZupf; }, get ichPack() { return ichPack; }, teilImGriff, lochZiel, kosmetikSetzen, baueWaffe, armSetzen, waffeAnimieren };
+window.AFFEN = { vr, vrKlettern, vrKameraSetzen, vrTafelUpdate, leichen, ritzZiel, packWunsch, lochSchnitt, monsterFrei, faenge, monsterWaehlen, sb, sbRolle, sbBot, sbBauen, sbAuf, sbZu, KOLL_N: () => KOLL.length, hammerKopfOrt, baueMuetze, MUETZE_ORT, MONSTER_TYPEN, lochMesh, bauchLoch, WR, tasten, MUSIK, spiel, affen, hand, lavaSetzen, get ich() { return ich; }, offlineStarten, KOLL, setzeBlick(g, n) { gier = g; nick = n; }, THREE, baueMonster, baueAffe, zerrupfen, szene, kamera, get ichZupf() { return ichZupf; }, get ichPack() { return ichPack; }, teilImGriff, lochZiel, kosmetikSetzen, baueWaffe, armSetzen, waffeAnimieren };

@@ -94,6 +94,7 @@
         <select id="hunter"><option value="auto" selected>👹 normal</option><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option></select>
       </div>
       <button class="gross" id="los">▶ Spielen</button>
+      <button class="gross" id="vrLos" hidden style="background:#7b3fe4">🥽 In VR spielen</button>
       <button class="gross blau" id="ladenAuf">🛍️ Affen-Laden</button>
       <button class="blau" id="musikAn" style="margin-top:6px">🎵 Musik: an</button>
       <div class="zeile" style="margin-top:.8rem">
@@ -158,6 +159,7 @@
     <div class="karte" style="text-align:center">
       <h1>⏸ Pause</h1>
       <button class="gross" id="weiter">▶ Weiter (klicken)</button>
+      <button class="gross" id="vrPause" hidden style="background:#7b3fe4">🥽 VR starten</button>
       <button class="gross blau" id="zurLobby">🌳 Zur Lobby</button>
       <button class="gross grau" id="menue">🏠 Zum Menü</button>
     </div>
@@ -166,7 +168,7 @@
   <script type="importmap">
   { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js" } }
   </script>
-  <script type="module" src="spiel.js?v=78"></script>
+  <script type="module" src="spiel.js?v=79"></script>
   <script src="../../handy.js?v=2"></script>
   <script>
     Handy.start({
