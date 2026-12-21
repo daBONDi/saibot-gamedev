@@ -62,7 +62,7 @@ const AUFDECK_ZEIT = 30, AUFDECK_DAUER = 5;   // 📡 alle 30 s sieht jeder jede
 const MONSTER = {
   parasit: { ab: 0, name: '🦠 Parasit', waffe: 'hacke', kraft: '🦘 Riesensprung', abk: 7, arm: 0x7f9a86, reich: 2.4 },
   robo: { ab: 3, name: '🤖 Schrotti', waffe: 'bohrer', kraft: '📡 Radar', abk: 18, arm: 0x8a8f96, reich: 2.0 },
-  moder: { ab: 6, name: '🍄 Moderbart', waffe: 'saege', kraft: '💨 Stinkwolke', abk: 12, arm: 0x5d6b3a, reich: 2.0 },
+  moder: { ab: 6, name: '🍄 Moderbart', waffe: 'saege', kraft: '💨 Stinkwolke', abk: 12, arm: 0x7c838c, reich: 2.0 },
   cyborg: { ab: 10, name: '🦾 Cyborg', waffe: 'robohand', kraft: '🦾 Robo-Faust', abk: 1, arm: 0x8a8a8e, reich: 2.2 },   // halb Affe, halb Roboter
   verschollen: { ab: 15, name: '🤍 Verschollener', waffe: 'dolch', kraft: '🗡️ Dolch in der Hand', abk: 1, arm: 0xe8e4dc, reich: 2.0 },   // weißer Kuschelaffe, Mund weggerissen
   hammertimer: { ab: 20, name: '🔨 Hammertimer', waffe: 'hammer', kraft: '🔨 Druckwelle + Platthauen', abk: 1, arm: 0xc81e1e, reich: 2.0 },   // knallroter Affe, hohle Augenhöhlen
@@ -3705,7 +3705,7 @@ function zerrupfen(e, jaeger, manuell = false) {
   for (const name of ['armL', 'armR']) {            // Arme (mit Hand) als eigene Teile
     if (e.fehlt.has(name)) continue;
     const g = gruppen[name] = new THREE.Group(), [x, y, z] = TEIL_MITTE[name];
-    const a = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.09, 0.5, 8), u.fell); a.position.set(x, y - 0.25, z); g.add(a);
+    const a = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.09, 0.5, 10, 1, true), u.fell); a.position.set(x, y - 0.25, z); g.add(a);
     const h = baueHand(u.hautM); h.position.set(x, y - 0.55, z); g.add(h);
   }
   const teile = [];
@@ -4040,8 +4040,8 @@ function schneiden(o, teil, P, N) {
   const meshes = []; tp.g.traverse(m => { if (m.isMesh) meshes.push(m); });
   const bleib = [], fall = [];
   let flB = 0, flF = 0;
-  const randP = new THREE.Vector3(); let randN = 0, randR = 0;
-  const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), mi = new THREE.Vector3(), nm = new THREE.Matrix3();
+  const randP = new THREE.Vector3(), randPkte = []; let randN = 0, randR = 0;
+  const nm = new THREE.Matrix3();
   for (const m of meshes) {
     const rel = new THREE.Matrix4().multiplyMatrices(inv, m.matrixWorld);
     if (m.userData.lochTeil || m.geometry === WATTE_GEO || m.material === SCHNITT_MAT || !m.geometry.attributes.position) {   // Kleinkram: ganz auf eine Seite
@@ -4049,32 +4049,40 @@ function schneiden(o, teil, P, N) {
       const k = m.clone(); k.matrixAutoUpdate = true; rel.decompose(k.position, k.quaternion, k.scale);
       (seite(w) ? bleib : fall).push(k); continue;
     }
-    const geo = m.geometry.index ? m.geometry.toNonIndexed() : m.geometry, pos = geo.attributes.position, nor = geo.attributes.normal;
+    const geo = m.geometry.index ? m.geometry.toNonIndexed() : m.geometry, pos = geo.attributes.position, nor = geo.attributes.normal, uv = geo.attributes.uv;
     nm.getNormalMatrix(rel);
-    const listen = [[], []];
+    const seiten = [[[], [], []], [[], [], []]];   // [bleib, fall] × [pos, nor, uv]
+    const ecke = i => ({ p: new THREE.Vector3().fromBufferAttribute(pos, i).applyMatrix4(rel), n: nor ? new THREE.Vector3().fromBufferAttribute(nor, i).applyMatrix3(nm).normalize() : null, u: uv ? [uv.getX(i), uv.getY(i)] : null });
+    const misch = (x, y, t) => ({ p: x.p.clone().lerp(y.p, t), n: x.n ? x.n.clone().lerp(y.n, t).normalize() : null, u: x.u ? [x.u[0] + (y.u[0] - x.u[0]) * t, x.u[1] + (y.u[1] - x.u[1]) * t] : null });
+    const dreieck = (w, e1, e2, e3) => {
+      const S = seiten[w];
+      for (const e of [e1, e2, e3]) { S[0].push(e.p.x, e.p.y, e.p.z); if (e.n) S[1].push(e.n.x, e.n.y, e.n.z); if (e.u) S[2].push(...e.u); }
+      const fl = e2.p.clone().sub(e1.p).cross(e3.p.clone().sub(e1.p)).length() / 2;
+      if (w === 0) flB += fl; else flF += fl;
+    };
     for (let i = 0; i < pos.count; i += 3) {
-      a.fromBufferAttribute(pos, i).applyMatrix4(rel); b.fromBufferAttribute(pos, i + 1).applyMatrix4(rel); c.fromBufferAttribute(pos, i + 2).applyMatrix4(rel);
-      mi.copy(a).add(b).add(c).divideScalar(3);
-      const fl = b.clone().sub(a).cross(c.clone().sub(a)).length() / 2;
-      const da = a.clone().sub(p0).dot(n), db = b.clone().sub(p0).dot(n), dc = c.clone().sub(p0).dot(n);
-      if (Math.min(da, db, dc) < 0 && Math.max(da, db, dc) > 0) { const q = mi.clone().addScaledVector(n, -mi.clone().sub(p0).dot(n)); randP.add(q); randN++; randR = Math.max(randR, q.distanceTo(p0)); }
-      const bl = seite(mi); if (bl) flB += fl; else flF += fl;
-      listen[bl ? 0 : 1].push(i);
+      const E = [ecke(i), ecke(i + 1), ecke(i + 2)];
+      const D = E.map(e => e.p.clone().sub(p0).dot(n) * s);   // > 0 = bleibt
+      if (D.every(d => d >= 0)) { dreieck(0, ...E); continue; }
+      if (D.every(d => d <= 0)) { dreieck(1, ...E); continue; }
+      // ✂️ Dreieck genau an der Ebene zerschneiden
+      const poly = [[], []];
+      for (let k = 0; k < 3; k++) {
+        const e = E[k], f = E[(k + 1) % 3], de = D[k], df = D[(k + 1) % 3];
+        if (de >= 0) poly[0].push(e); else poly[1].push(e);
+        if ((de > 0 && df < 0) || (de < 0 && df > 0)) {
+          const x = misch(e, f, de / (de - df)); poly[0].push(x); poly[1].push(x);
+          randP.add(x.p); randN++; randPkte.push(x.p);
+        }
+      }
+      poly.forEach((pl, w) => { for (let k = 1; k + 1 < pl.length; k++) dreieck(w, pl[0], pl[k], pl[k + 1]); });
     }
-    listen.forEach((liste, w) => {
-      if (!liste.length) return;
+    seiten.forEach((S, w) => {
+      if (!S[0].length) return;
       const g2 = new THREE.BufferGeometry();
-      const P3 = new Float32Array(liste.length * 9), N3 = nor ? new Float32Array(liste.length * 9) : null;
-      const uv = geo.attributes.uv, U2 = uv ? new Float32Array(liste.length * 6) : null;
-      const v = new THREE.Vector3();
-      liste.forEach((i, j) => { for (let k = 0; k < 3; k++) {
-        v.fromBufferAttribute(pos, i + k).applyMatrix4(rel); P3.set([v.x, v.y, v.z], (j * 3 + k) * 3);
-        if (N3) { v.fromBufferAttribute(nor, i + k).applyMatrix3(nm).normalize(); N3.set([v.x, v.y, v.z], (j * 3 + k) * 3); }
-        if (U2) U2.set([uv.getX(i + k), uv.getY(i + k)], (j * 3 + k) * 2);
-      } });
-      g2.setAttribute('position', new THREE.BufferAttribute(P3, 3));
-      if (N3) g2.setAttribute('normal', new THREE.BufferAttribute(N3, 3)); else g2.computeVertexNormals();
-      if (U2) g2.setAttribute('uv', new THREE.BufferAttribute(U2, 2));
+      g2.setAttribute('position', new THREE.Float32BufferAttribute(S[0], 3));
+      if (S[1].length) g2.setAttribute('normal', new THREE.Float32BufferAttribute(S[1], 3)); else g2.computeVertexNormals();
+      if (S[2].length) g2.setAttribute('uv', new THREE.Float32BufferAttribute(S[2], 2));
       const k = new THREE.Mesh(g2, m.material); k.castShadow = true; k.renderOrder = m.renderOrder;
       (w === 0 ? bleib : fall).push(k);
     });
@@ -4087,7 +4095,8 @@ function schneiden(o, teil, P, N) {
   for (const k of fall) fg.add(k);
   // Watte-Schnittfläche auf beiden Seiten
   const mitte = randN ? randP.divideScalar(randN) : p0.clone();
-  const r = clamp(randR * 0.85 || 0.08, 0.04, 0.32);
+  if (randPkte.length) { const ds = randPkte.map(q => q.distanceTo(mitte)).sort((x, y) => x - y); randR = ds[Math.floor(ds.length * 0.6)]; }   // nicht die Ohren mitzählen
+  const r = clamp((randN ? randR * 0.92 : 0.08), 0.03, 0.32);
   for (const [h, sg] of [[tp.g, -s], [fg, s]]) {
     const d = new THREE.Mesh(new THREE.CircleGeometry(r, 18), SCHNITT_MAT);
     d.position.copy(mitte).addScaledVector(n, sg * 0.004); d.quaternion.setFromUnitVectors(VORNE_Z, n.clone().multiplyScalar(sg)); h.add(d);
@@ -4109,7 +4118,7 @@ function schneiden(o, teil, P, N) {
   const dist = ich ? ich.pos.distanceTo(wo) : 0;
   SFX.reissen(clamp(1 - dist / 40, 0.1, 1));
   if (o === ich && teil === 'kopf') { for (const k of fall) k.visible = false; }
-  const gefangen = kopfWeg || (teil === 'kopf' && anteil >= 0.3) || (teil === 'rumpf' && anteil >= 0.28);
+  const gefangen = kopfWeg || (teil === 'kopf' && anteil >= 0.4) || (teil === 'rumpf' && anteil >= 0.28);
   return { gefangen, anteil };
 }
 function fallenLassen(e) {   // 🪚 alles, was noch übrig ist, plumpst runter und bleibt liegen
