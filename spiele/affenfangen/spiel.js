@@ -17,8 +17,8 @@ if (VR_TEST) {
     window.vrTestGeraet = geraet;
   } catch (e) { console.warn('VR-Emulator konnte nicht laden', e); }
 }
-import { weitereKarten } from './karten.js?v=20';
-import { kosmetikAnbauen, koOk, zufallsKo, laden, bananenDazu, ladenZeigen, KOSMETIK } from './kosmetik.js?v=7';
+import { weitereKarten } from './karten.js?v=21';
+import { kosmetikAnbauen, koOk, zufallsKo, laden, bananenDazu, ladenZeigen, KOSMETIK, SLOTS, koSichern } from './kosmetik.js?v=8';
 
 const VERSION = 25;
 const VORSILBE = 'affenfangen-raum-';
@@ -4379,6 +4379,7 @@ function ladenAuf() {
   ladenOffen = true; $('titel').hidden = true; $('laden').hidden = false;
   ladenZeigen($('ladenKarte'), zu => {
     if (zu) { ladenOffen = false; $('laden').hidden = true; if (spiel.laeuft) $('pause').hidden = false; else $('titel').hidden = false; ladenKnopf(); }
+    if (karte.lobby && ich) { ich.ko = koOk(laden.ko); kosmetikSetzen(ich, ich.ko); ichArmeFarbe(); tabletsMalen(); }   // 📱 gleich am Tablet + Spiegel sehen
     vorschauZeigen();
   });
   vorschauZeigen();
@@ -4435,7 +4436,7 @@ function offlineStarten(lobby = false) {
   anzeigenImSpiel(true);
   $('raumcode').hidden = true;
   rundeVorbereiten();
-  if (lobby) { lobbyTafel(); meldung('🏠 Willkommen in der Lobby!<br><small>👹 Hau auf einen Monster-Knopf = dein Monster · Lauf durch ein Tor = Karte · Hau auf die Knöpfe = Spiel · Roter Knopf = LOS!</small>', '#ffd23f', 4); }
+  if (lobby) { lobbyTafel(); meldung('🏠 Willkommen in der Lobby!<br><small>📱 Links am Tablet: Monster + Anziehen · Rechts am Tablet: Spielmodus + Einstellungen · Tor = Karte · Roter Knopf = LOS!</small>', '#ffd23f', 4); }
   else if (spiel.modus === 'frei') meldung('🌴 Freies Klettern – probier alles aus!', '#b7f5c5', 3);
   if (!ladenOffen) sperren();
   audio();
@@ -4451,6 +4452,7 @@ function lobbyZeilen() {
 }
 function lobbyTafel() {
   if (!karte.lobby) return;
+  tabletsMalen();
   const z = lobbyZeilen();
   karte.tafelMalen(z);
   if (netz.aktiv && netz.host) ereignis({ k: 'tafel', z });
@@ -4482,16 +4484,118 @@ function lobbyKnopf(k) {
   if (k.art === 'karte') { $('karte').value = k.wert; try { localStorage.setItem('affenfangen-karte', k.wert); } catch (e) { /* egal */ } probe('portal_weich', 0.8, 0.5) || SFX.sonar(); }
   else if (k.art === 'modus') { $('modus').value = k.wert; seekerSperre(); SFX.knopf(); }
   else if (k.art === 'bots') { selectWeiter('bots', k.wert, false); SFX.knopf(); }
-  else if (k.art === 'stufe') { selectWeiter('stufe', 1, true); SFX.knopf(); }
-  else if (k.art === 'zeit' || k.art === 'hunter') { selectWeiter(k.art, 1, true); try { localStorage.setItem('affenfangen-' + k.art, $(k.art).value); } catch (e) { /* egal */ } SFX.knopf(); }
+  else if (k.art === 'stufe') { selectWeiter('stufe', k.wert || 1, true); SFX.knopf(); }
+  else if (k.art === 'zeit' || k.art === 'hunter') { selectWeiter(k.art, k.wert || 1, true); try { localStorage.setItem('affenfangen-' + k.art, $(k.art).value); } catch (e) { /* egal */ } SFX.knopf(); }
   else if (k.art === 'los') { SFX.los(); if (netz.aktiv) hostStarten(false); else offlineStarten(false); return; }
   lobbyTafel();
   const z = lobbyZeilen();
   meldung(k.art === 'karte' ? `🌀 ${z[1]}` : k.art === 'modus' ? `🎮 ${z[2]}` : k.art === 'zeit' || k.art === 'hunter' ? `⏱️ ${z[4]}` : `🤖 ${z[3]}`, '#ffd23f', 1.3);
 }
+// ---------------------------------------------------------------------
+//  📱 Lobby-Tablets: links 👕 Anziehen + 👹 Monster, rechts 🎮 Spielmodus + ⚙️ Einstellungen
+//  Mit der Hand auf den Bildschirm drücken (Q/E draufzielen, in VR einfach antippen).
+// ---------------------------------------------------------------------
+const KO_IDS = Object.keys(KOSMETIK);
+function koOptionen(slot) { return [null, ...KO_IDS.filter(i => KOSMETIK[i].slot === slot && laden.besitz.has(i))]; }
+function tabletsMalen() {
+  if (!karte.lobby || !karte.tabletMalen) return;
+  const gast = netz.aktiv && !netz.host;
+  // ---- Tablet 0: Monster (links) + Anziehen (rechts)
+  const k0 = [{ nurText: true, text: '👹 Dein Monster', x: 24, y: 76, b: 470, h: 40, farbe: '#ffb070', gr: 30 }];
+  MONSTER_TYPEN.forEach((t, i) => {
+    const frei = monsterFrei(t), x = 24 + (i % 2) * 238, y = 122 + Math.floor(i / 2) * 82;
+    k0.push({ id: 'monster:' + t, text: frei ? MONSTER[t].name : `🔒 ${MONSTER[t].name.split(' ').slice(1).join(' ')} (${monsterFehlt(t)})`, x, y, b: 226, h: 70, an: t === meinMonster, aus: !frei, farbe: '#ffb070', gr: 26 });
+  });
+  k0.push({ nurText: true, text: `👕 Anziehen · ${laden.bananen} 🍌`, x: 520, y: 76, b: 480, h: 40, farbe: '#ffb070', gr: 30 });
+  SLOTS.forEach(([slot, name], i) => {
+    const y = 122 + i * 82, id = laden.ko[slot], opt = koOptionen(slot);
+    k0.push({ nurText: true, text: name, x: 524, y, b: 160, h: 70, links: true, farbe: '#cfe0f5', gr: 24 });
+    k0.push({ id: `ko:${slot}:-1`, text: '◀', x: 680, y, b: 64, h: 70, aus: opt.length < 2 });
+    k0.push({ nurText: true, text: id ? KOSMETIK[id].name : '– nichts –', x: 748, y, b: 180, h: 70, farbe: id ? '#fff' : '#7a8290', gr: 22 });
+    k0.push({ id: `ko:${slot}:1`, text: '▶', x: 932, y, b: 64, h: 70, aus: opt.length < 2 });
+  });
+  k0.push({ id: 'laden', text: vr.an ? '🛍️ Laden: nur ohne VR-Brille' : '🛍️ Neue Sachen kaufen: Affen-Laden', x: 520, y: 538, b: 476, h: 70, farbe: '#5ac8f0', aus: vr.an });
+  karte.tabletMalen(0, '👕 Anziehen & 👹 Monster', k0);
+  // ---- Tablet 1: Spielmodus + Einstellungen
+  const opt = id => $(id).options[$(id).selectedIndex].textContent.split(' (')[0];
+  const modus = $('modus').value, sk = modus === 'seeker';
+  const k1 = [{ nurText: true, text: gast ? '🙋 Nur der Gastgeber kann hier etwas ändern' : '🎮 Spielmodus', x: 24, y: 76, b: 976, h: 40, farbe: '#6fd3ff', gr: 30 }];
+  const MODI = [['lava', '👹 Monster-Seuche'], ['fangen', '🖐️ Fangen'], ['raeuber', '👮 Räuber & Gendarm'], ['seeker', '🔎 Seeker'], ['sandbox', '🧪 Sandbox'], ['frei', '🌴 Freies Klettern']];
+  MODI.forEach(([id, name], i) => k1.push({ id: 'modus:' + id, text: name, x: 24 + (i % 3) * 330, y: 122 + Math.floor(i / 3) * 80, b: 316, h: 68, an: modus === id, farbe: '#6fd3ff', aus: gast }));
+  const zeile = (y, name, art, wert, fest) => {
+    k1.push({ nurText: true, text: name, x: 30, y, b: 300, h: 60, links: true, farbe: '#cfe0f5', gr: 26 });
+    k1.push({ id: `${art}:-1`, text: '◀', x: 330, y, b: 80, h: 60, aus: gast || fest });
+    k1.push({ nurText: true, text: wert, x: 414, y, b: 340, h: 60, farbe: fest ? '#7a8290' : '#fff', gr: 26 });
+    k1.push({ id: `${art}:1`, text: '▶', x: 758, y, b: 80, h: 60, aus: gast || fest });
+  };
+  zeile(290, '🗺️ Karte', 'karte', opt('karte'));
+  zeile(356, '🤖 Bots', 'bots', sk ? '4 (fest)' : $('bots').value, sk);
+  zeile(422, '🧠 Bots sind', 'stufe', opt('stufe'));
+  zeile(488, '⏱️ Rundenzeit', 'zeit', sk ? '2:00 (fest)' : opt('zeit'), sk);
+  zeile(554, '👹 Start-Monster', 'hunter', sk ? '1 (fest)' : opt('hunter'), sk);
+  k1.push({ id: 'los', text: '🔴 LOS!', x: 852, y: 290, b: 150, h: 324, farbe: '#ff5a5a', an: !gast, aus: gast, gr: 40 });
+  karte.tabletMalen(1, '🎮 Spielmodus & ⚙️ Einstellungen', k1);
+  spiegelBauen();
+}
+// 🪞 Neben dem Anzieh-Tablet steht ein Spiegel-Affe: so siehst du deine Sachen
+let spiegelAffe = null, spiegelKo = '';
+function spiegelBauen() {
+  if (!karte.lobby || !karte.tablets || !karte.tablets[0] || !ich) return;
+  const ko = JSON.stringify(koOk(laden.ko)) + ich.farbe;
+  if (spiegelAffe && spiegelAffe.parent && ko === spiegelKo) return;
+  if (spiegelAffe && spiegelAffe.parent) spiegelAffe.parent.remove(spiegelAffe);
+  spiegelKo = ko;
+  spiegelAffe = baueAffe(ich.farbe, koOk(laden.ko));
+  const T = karte.tablets[0];
+  spiegelAffe.position.set(T.mitte.x + 0.4, 1.0, T.mitte.z - 2.2); spiegelAffe.scale.setScalar(1.3);
+  spiegelAffe.traverse(o => { o.castShadow = true; });
+  kartenGruppe.add(spiegelAffe);
+}
+function tabletKnopf(id) {
+  const [art, a, b] = id.split(':');
+  const gast = netz.aktiv && !netz.host;
+  if (art === 'monster') { monsterWaehlen(a); tabletsMalen(); return; }
+  if (art === 'laden') { if (vr.an) { meldung('🛍️ Den Affen-Laden gibt es nur ohne VR-Brille', '#ffd23f', 2); return; } lobbyKnopf({ art: 'laden' }); return; }
+  if (art === 'ko') {
+    const opt = koOptionen(a); if (opt.length < 2) { SFX.knopf(); meldung('🛍️ Du hast hier noch nichts – kauf was im Affen-Laden!', '#ffd23f', 1.8); return; }
+    let i = opt.indexOf(laden.ko[a] || null); i = (i + +b + opt.length) % opt.length;
+    if (opt[i]) laden.ko[a] = opt[i]; else delete laden.ko[a];
+    koSichern(); SFX.knopf();
+    if (ich) { ich.ko = koOk(laden.ko); kosmetikSetzen(ich, ich.ko); ichArmeFarbe(); }
+    if (netz.aktiv && !netz.host && netz.conn) senden(netz.conn, { t: 'ko', ko: ich.ko });
+    else if (netz.aktiv && netz.host) senden_alle({ t: 'liste', liste: spielerListe() });
+    tabletsMalen(); return;
+  }
+  if (gast) { meldung('🙋 Nur der Gastgeber kann das aussuchen.', '#ccc', 1.5); return; }
+  if (art === 'karte') {
+    const el = $('karte'), n = el.options.length; let i = el.selectedIndex;
+    do { i = (i + +a + n) % n; } while (el.options[i].disabled && i !== el.selectedIndex);
+    lobbyKnopf({ art: 'karte', wert: el.options[i].value }); return;
+  }
+  if (art === 'modus') { lobbyKnopf({ art: 'modus', wert: a }); return; }
+  if (art === 'los') { lobbyKnopf({ art: 'los' }); return; }
+  lobbyKnopf({ art, wert: +a });   // bots / stufe / zeit / hunter
+}
+function tabletUpdate(k) {
+  const T = karte.tablets && karte.tablets[k.nr]; if (!T || !T.rects) return;
+  for (let i = 0; i < 2; i++) {
+    const l = T.mesh.worldToLocal(tmpA.copy(ich.haende[i]));
+    let treffer = null;
+    if (Math.abs(l.z) < 0.2 && Math.abs(l.x) < T.b / 2 && Math.abs(l.y) < T.h / 2) {
+      const px = (l.x / T.b + 0.5) * T.px[0], py = (0.5 - l.y / T.h) * T.px[1];
+      const r = T.rects.find(r => px >= r.x && px <= r.x + r.b && py >= r.y && py <= r.y + r.h && !r.aus);
+      treffer = r ? r.id : null;
+    }
+    if (treffer && treffer !== T.war[i] && (T.cool || 0) <= 0) { T.cool = 0.35; tabletKnopf(treffer); if (!karte.lobby) return; }
+    T.war[i] = treffer;
+  }
+}
 function lobbyUpdate(dt) {
   if (!karte.lobby || !ich || !karte.knoepfe) return;
+  if (karte.tablets) for (const T of karte.tablets) T.cool = (T.cool || 0) - dt;
+  if (spiegelAffe) spiegelAffe.rotation.y += dt * 0.6;
   for (const k of karte.knoepfe) {
+    if (k.art === 'tablet') { tabletUpdate(k); if (!karte.lobby) return; continue; }
     k.cool = (k.cool || 0) - dt;
     let dran = false;
     if (k.koerper) dran = Math.hypot(ich.pos.x - k.pos.x, ich.pos.z - k.pos.z) < k.r && ich.pos.y < 3;
@@ -4651,6 +4755,7 @@ function hostEmpfangen(conn, d) {
     return;
   }
   if (d.t === 'kraft') return;   // Spezialkräfte gibt es nicht mehr
+  if (d.t === 'ko') { const e = affen.get(g.id); g.ko = koOk(d.ko); if (e) kosmetikSetzen(e, g.ko); senden_alle({ t: 'liste', liste: spielerListe() }); return; }   // 👕 Gast hat sich am Tablet umgezogen
   if (d.t === 'mt') { g.mt = monsterOk(d.mt); const e = affen.get(g.id); if (e) e.monsterTyp = g.mt; return; }   // 👹 Gast hat in der Lobby ein Monster gewählt
   if (d.t === 'i' && Array.isArray(d.a)) {
     const e = affen.get(g.id); if (!e) return;
@@ -4759,7 +4864,7 @@ function listeAnwenden(liste) {
   const ids = new Set();
   for (const s of liste) {
     const id = String(s.id); ids.add(id);
-    if (affen.has(id)) { const a = affen.get(id); a.pid = String(s.pid || ''); a.monsterTyp = monsterOk(s.mt); if (WAFFEN[s.wf]) a.waffe = s.wf; continue; }
+    if (affen.has(id)) { const a = affen.get(id); a.pid = String(s.pid || ''); a.monsterTyp = monsterOk(s.mt); if (WAFFEN[s.wf]) a.waffe = s.wf; if (a !== ich && JSON.stringify(koOk(s.ko)) !== JSON.stringify(a.ko)) kosmetikSetzen(a, koOk(s.ko)); continue; }
     const e = neuerAffe(id, String(s.n).slice(0, 16), farbeOk(s.f), id === netz.meineId ? 'ich' : 'fremd');
     e.monsterTyp = monsterOk(s.mt); kosmetikSetzen(e, s.ko); e.pid = String(s.pid || '');
     if (id === netz.meineId) { ich = e; zufallsSpawn(e.pos); }
@@ -5212,4 +5317,4 @@ if ($('vrTest')) {   // 🧪 Seite mit Emulator neu laden (oder wieder ohne)
 }
 
 // Für Tests von außen
-window.AFFEN = { aufspiessen, vr, vrKlettern, vrKameraSetzen, vrTafelUpdate, leichen, ritzZiel, packWunsch, lochSchnitt, monsterFrei, faenge, monsterWaehlen, sb, sbRolle, sbBot, sbBauen, sbAuf, sbZu, KOLL_N: () => KOLL.length, hammerKopfOrt, baueMuetze, MUETZE_ORT, MONSTER_TYPEN, lochMesh, bauchLoch, WR, tasten, MUSIK, spiel, affen, hand, lavaSetzen, get ich() { return ich; }, offlineStarten, KOLL, setzeBlick(g, n) { gier = g; nick = n; }, THREE, baueMonster, baueAffe, zerrupfen, szene, kamera, get ichZupf() { return ichZupf; }, get ichPack() { return ichPack; }, teilImGriff, lochZiel, kosmetikSetzen, baueWaffe, armSetzen, waffeAnimieren };
+window.AFFEN = { tabletKnopf, tabletsMalen, get karte() { return karte; }, aufspiessen, vr, vrKlettern, vrKameraSetzen, vrTafelUpdate, leichen, ritzZiel, packWunsch, lochSchnitt, monsterFrei, faenge, monsterWaehlen, sb, sbRolle, sbBot, sbBauen, sbAuf, sbZu, KOLL_N: () => KOLL.length, hammerKopfOrt, baueMuetze, MUETZE_ORT, MONSTER_TYPEN, lochMesh, bauchLoch, WR, tasten, MUSIK, spiel, affen, hand, lavaSetzen, get ich() { return ich; }, offlineStarten, KOLL, setzeBlick(g, n) { gier = g; nick = n; }, THREE, baueMonster, baueAffe, zerrupfen, szene, kamera, get ichZupf() { return ichZupf; }, get ichPack() { return ichPack; }, teilImGriff, lochZiel, kosmetikSetzen, baueWaffe, armSetzen, waffeAnimieren };

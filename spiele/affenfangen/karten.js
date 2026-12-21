@@ -1514,6 +1514,29 @@ export function weitereKarten(w) {
   const LOBBY_KARTEN = [['urwald', '🌴 Urwald', '#5fd35f', 0x3fa83f], ['backrooms', '🟨 Backrooms', '#ffe14a', 0xd8c040], ['baustelle', '🏗️ Baustelle', '#ff9a3a', 0xe07a20], ['eisberg', '❄️ Eisberg', '#8fe0ff', 0x5ac8f0], ['daecher', '🏙️ Dächer', '#ff8ad8', 0xd85aa8], ['freizeitpark', '🎡 Freizeitpark', '#ff6a4a', 0xff5a3a], ['spukschloss', '👻 Spukschloss', '#b89aff', 0x8a5ad8], ['raumstation', '🚀 Raumstation', '#9fd8ff', 0x4a90e0]];
   const LOBBY_MODI = [['lava', '👹 Monster-Seuche', '#ff6a4a'], ['fangen', '🖐️ Fangen', '#7ab8ff'], ['raeuber', '👮 Räuber & Gendarm', '#ffd23f'], ['seeker', '🔎 Seeker', '#ff9ad5'], ['sandbox', '🧪 Sandbox', '#d8a8ff'], ['frei', '🌴 Freies Klettern', '#8aff9a']];
   let tafel = null;
+  // 📱 Tablet: Bildschirm (Canvas) auf einem Ständer, schräg nach hinten gekippt. spiel.js malt die Knöpfe drauf
+  //    und prüft, ob eine Hand den Bildschirm berührt (tablet.mesh.worldToLocal).
+  const tablets = [];
+  const TAB_B = 2.6, TAB_H = 1.62, TAB_PX = [1024, 640];
+  const tabletBauen = (x, z, ry, farbe) => {
+    const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = ry; w.gruppe.add(g);
+    const stahl = M({ color: 0x3a3f48, metalness: 0.4, roughness: 0.5 });
+    const fuss = new THREE.Mesh(new THREE.CylinderGeometry(0.7, 0.8, 0.12, 20), stahl); fuss.position.y = 0.06; g.add(fuss);
+    const stange = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.09, 1.1, 10), stahl); stange.position.y = 0.6; g.add(stange);
+    const gelenk = new THREE.Mesh(new THREE.SphereGeometry(0.13, 12, 8), stahl); gelenk.position.y = 1.15; g.add(gelenk);
+    const kipp = new THREE.Group(); kipp.position.set(0, 1.35, 0); kipp.rotation.x = -0.42; g.add(kipp);   // Bildschirm schaut schräg nach oben
+    const rahmen = new THREE.Mesh(new THREE.BoxGeometry(TAB_B + 0.16, TAB_H + 0.16, 0.08), M({ color: 0x15171c, roughness: 0.35 })); rahmen.position.z = -0.045; kipp.add(rahmen);
+    const leiste = new THREE.Mesh(new THREE.BoxGeometry(TAB_B + 0.2, 0.05, 0.12), M({ color: new THREE.Color(farbe), emissive: new THREE.Color(farbe), emissiveIntensity: 0.6 })); leiste.position.set(0, -TAB_H / 2 - 0.1, -0.03); kipp.add(leiste);
+    const c = document.createElement('canvas'); [c.width, c.height] = TAB_PX;
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+    const schirm = new THREE.Mesh(new THREE.PlaneGeometry(TAB_B, TAB_H), new THREE.MeshBasicMaterial({ map: t }));
+    schirm.userData.art = 'stein'; kipp.add(schirm);
+    w.fassbar.push(schirm, rahmen);   // Hände können sich am Tablet festhalten = draufdrücken
+    for (const o of [fuss, stange, gelenk, rahmen]) { o.castShadow = true; o.userData.art = 'stein'; }
+    w.koll.push({ typ: 'zyl', x, z, r: 0.12, y0: 0, y1: 1.2 });
+    g.updateMatrixWorld(true);
+    return { mesh: schirm, c, g: c.getContext('2d'), t, rects: [], b: TAB_B, h: TAB_H, px: TAB_PX, farbe, mitte: schirm.getWorldPosition(new THREE.Vector3()), war: [null, null] };
+  };
   const galerie = [];   // 👹 Monster auf Sockeln
   let wahlRing = null;
   const lobby = {
@@ -1542,21 +1565,10 @@ export function weitereKarten(w) {
         schild([name], x, 4.5, z + 0.35, 0, 3.0, farbe, 0.95);
         K.push({ art: 'karte', wert: id, pos: new THREE.Vector3(x, 0.9, z + 0.6), r: 1.4, koerper: true, mesh: glas });
       });
-      // 🎮 Spiel-Knöpfe an der Westwand (mit der Hand draufhauen)
-      kiste(-15, 0, -8, -13.6, 0.55, 8, MAT.holzBrett, 'holz');
-      LOBBY_MODI.forEach(([id, name, farbe], i) => {
-        const z = (i - (LOBBY_MODI.length - 1) / 2) * Math.min(4, 14 / (LOBBY_MODI.length - 1));
-        const k = kiste(-14.7, 0.55, z - 0.55, -13.8, 0.85, z + 0.55, M({ color: new THREE.Color(farbe), emissive: new THREE.Color(farbe), emissiveIntensity: 0.25, roughness: 0.4 }), 'stein');
-        schild([name], -14.9, 2.0, z, Math.PI / 2, 3.2, farbe, 1.0);
-        K.push({ art: 'modus', wert: id, pos: new THREE.Vector3(-14.25, 0.85, z), r: 1.0, mesh: k });
-      });
-      // 🤖 Bot-Knöpfe an der Ostwand
-      kiste(13.6, 0, -10, 15, 0.55, 9.6, MAT.holzBrett, 'holz');
-      [['bots', -1, '➖ Bots', '#ff8a8a', -4], ['bots', 1, '➕ Bots', '#8aff9a', 0], ['stufe', 1, '🧠 Bots schlauer', '#d8a8ff', 4], ['zeit', 1, '⏱️ Rundenzeit', '#6fd3ff', -8], ['hunter', 1, '👹 Start-Monster', '#ff6a4a', 8]].forEach(([art, wert, name, farbe, z]) => {
-        const k = kiste(13.8, 0.55, z - 0.55, 14.7, 0.85, z + 0.55, M({ color: new THREE.Color(farbe), emissive: new THREE.Color(farbe), emissiveIntensity: 0.25, roughness: 0.4 }), 'stein');
-        schild([name], 14.9, 2.0, z, -Math.PI / 2, 3.2, farbe, 1.0);
-        K.push({ art, wert, pos: new THREE.Vector3(14.25, 0.85, z), r: 1.0, mesh: k });
-      });
+      // 📱 Zwei Tablets auf Ständern (statt der alten Wand-Knöpfe): links Anziehen + Monster, rechts Spielmodus + Einstellungen
+      tablets.length = 0;
+      tablets.push(tabletBauen(-9.6, 0.5, Math.PI / 2, '#ffb070'), tabletBauen(9.6, 0.5, -Math.PI / 2, '#6fd3ff'));
+      K.push({ art: 'tablet', nr: 0, pos: tablets[0].mitte, r: 2.2 }, { art: 'tablet', nr: 1, pos: tablets[1].mitte, r: 2.2 });
       // 👹 Monster-Galerie: jedes Monster dreht sich auf seinem Sockel, davor ein Knopf zum Aussuchen
       galerie.length = 0;
       const liste = w.monsterListe ? w.monsterListe() : [];
@@ -1566,9 +1578,7 @@ export function weitereKarten(w) {
         saeule(x, z, 1.0, 0, 0.6, MAT.fels, 'stein');
         deko(new THREE.TorusGeometry(1.0, 0.06, 6, 28), M({ color: new THREE.Color(farbe), emissive: new THREE.Color(farbe), emissiveIntensity: 0.6 }), x, 0.62, z, false).rotation.x = Math.PI / 2;
         if (w.monsterBauen) { const m = w.monsterBauen(typ); m.position.set(x, 1.15, z); m.scale.multiplyScalar(0.85); m.traverse(o => { o.castShadow = true; }); w.gruppe.add(m); galerie.push({ typ, m, x, z }); }
-        schild([name, waffe], x, 3.6, z, 0, 3.4, farbe, 1.3);
-        const k = kiste(x - 0.5, 0, z + 1.2, x + 0.5, 0.8, z + 1.9, M({ color: new THREE.Color(farbe), emissive: new THREE.Color(farbe), emissiveIntensity: 0.3, roughness: 0.4 }), 'stein');
-        K.push({ art: 'monster', wert: typ, pos: new THREE.Vector3(x, 0.5, z + 1.55), r: 1.0, mesh: k });
+        schild([name, waffe], x, 3.6, z, 0, 3.4, farbe, 1.3);   // (aussuchen jetzt am 📱 Tablet)
       });
       wahlRing = deko(new THREE.TorusGeometry(1.25, 0.1, 8, 32), M({ color: 0xffd23f, emissive: 0xffd23f, emissiveIntensity: 1.2 }), 0, 0.7, -9.2, false);
       wahlRing.rotation.x = Math.PI / 2; wahlRing.visible = false;
@@ -1601,6 +1611,27 @@ export function weitereKarten(w) {
       wahlRing.visible = !!g;
       if (g) wahlRing.position.set(g.x, 0.7, g.z);
       this.gewaehlt = typ;
+    },
+    tablets,
+    // 📱 Tablet bemalen: knoepfe = [{ id, text, x, y, b, h, farbe, an, aus, klein }] in Pixeln (1024×640)
+    tabletMalen(nr, titel, knoepfe) {
+      const T = tablets[nr]; if (!T) return;
+      const { g } = T, [B, H] = T.px;
+      const grad = g.createLinearGradient(0, 0, 0, H); grad.addColorStop(0, '#16263a'); grad.addColorStop(1, '#0b1320'); g.fillStyle = grad; g.fillRect(0, 0, B, H);
+      g.fillStyle = T.farbe; g.fillRect(0, 0, B, 64);
+      g.fillStyle = '#10141c'; g.font = 'bold 40px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(titel, B / 2, 34);
+      const rund = (x, y, b, h, r) => { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + b, y, x + b, y + h, r); g.arcTo(x + b, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + b, y, r); g.closePath(); };
+      for (const k of knoepfe) {
+        if (k.nurText) { g.fillStyle = k.farbe || '#9fb4cc'; g.font = `bold ${k.gr || 26}px sans-serif`; g.textAlign = k.links ? 'left' : 'center'; g.fillText(k.text, k.links ? k.x : k.x + k.b / 2, k.y + k.h / 2); continue; }
+        rund(k.x, k.y, k.b, k.h, 14);
+        g.fillStyle = k.an ? (k.farbe || '#ffd23f') : k.aus ? '#2a2f38' : '#243650'; g.fill();
+        g.lineWidth = k.an ? 6 : 3; g.strokeStyle = k.an ? '#fff' : (k.farbe || '#4a6a90'); g.stroke();
+        let gr = k.gr || 28; g.font = `bold ${gr}px sans-serif`;
+        while (gr > 12 && g.measureText(k.text).width > k.b - 16) { gr -= 2; g.font = `bold ${gr}px sans-serif`; }
+        g.fillStyle = k.an ? '#10141c' : k.aus ? '#7a8290' : '#fff'; g.textAlign = 'center'; g.fillText(k.text, k.x + k.b / 2, k.y + k.h / 2 + 1);
+      }
+      T.rects = knoepfe.filter(k => k.id);
+      T.t.needsUpdate = true;
     },
     // Tafel neu malen (spiel.js ruft das auf)
     tafelMalen(zeilen) {

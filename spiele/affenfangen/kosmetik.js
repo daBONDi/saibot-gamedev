@@ -530,6 +530,7 @@ if (!lade('affenfangen-schuhgeld', false)) {
   if (zurueck > 0) { laden.bananen += zurueck; speichere('affenfangen-bananen', laden.bananen); }
   speichere('affenfangen-schuhgeld', true);
 }
+export function koSichern() { sichern(); }
 function sichern() { speichere('affenfangen-bananen', laden.bananen); speichere('affenfangen-besitz', [...laden.besitz]); speichere('affenfangen-ko', laden.ko); }
 
 let toastT = null;
