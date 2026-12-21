@@ -2944,7 +2944,9 @@ export function weitereKarten(w) {
       k.bauen = function (...a) {
         HAEUSER.length = 0; RS_ROHR.length = 0;
         const r = alt.apply(this, a);
+        const vorher = w.koll.length;
         try { einrichtenAlle(THEMA_KARTE[id]); if (DEKO[id]) DEKO[id](); buecherBauen(); } catch (e) { console.warn('Deko-Fehler', id, e); }
+        this.dekoKoll = w.koll.length - vorher;   // wie viele Kollisions-Kisten die Deko dazugebracht hat
         return r;
       };
     }
