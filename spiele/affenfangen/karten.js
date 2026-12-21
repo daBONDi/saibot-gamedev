@@ -1524,7 +1524,7 @@ export function weitereKarten(w) {
     const fuss = new THREE.Mesh(new THREE.CylinderGeometry(0.7, 0.8, 0.12, 20), stahl); fuss.position.y = 0.06; g.add(fuss);
     const stange = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.09, 1.1, 10), stahl); stange.position.y = 0.6; g.add(stange);
     const gelenk = new THREE.Mesh(new THREE.SphereGeometry(0.13, 12, 8), stahl); gelenk.position.y = 1.15; g.add(gelenk);
-    const kipp = new THREE.Group(); kipp.position.set(0, 1.35, 0); kipp.rotation.x = -0.42; g.add(kipp);   // Bildschirm schaut schräg nach oben
+    const kipp = new THREE.Group(); kipp.position.set(0, 1.35, 0.2); kipp.rotation.x = -0.42; g.add(kipp);   // Bildschirm schaut schräg nach oben
     const rahmen = new THREE.Mesh(new THREE.BoxGeometry(TAB_B + 0.16, TAB_H + 0.16, 0.08), M({ color: 0x15171c, roughness: 0.35 })); rahmen.position.z = -0.045; kipp.add(rahmen);
     const leiste = new THREE.Mesh(new THREE.BoxGeometry(TAB_B + 0.2, 0.05, 0.12), M({ color: new THREE.Color(farbe), emissive: new THREE.Color(farbe), emissiveIntensity: 0.6 })); leiste.position.set(0, -TAB_H / 2 - 0.1, -0.03); kipp.add(leiste);
     const c = document.createElement('canvas'); [c.width, c.height] = TAB_PX;
