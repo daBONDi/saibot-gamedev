@@ -4576,15 +4576,26 @@ function tabletKnopf(id) {
   if (art === 'los') { lobbyKnopf({ art: 'los' }); return; }
   lobbyKnopf({ art, wert: +a });   // bots / stufe / zeit / hunter
 }
+const tabStrahl = new THREE.Raycaster();
 function tabletUpdate(k) {
   const T = karte.tablets && karte.tablets[k.nr]; if (!T || !T.rects) return;
+  const knopfBei = (px, py) => { const r = T.rects.find(r => px >= r.x && px <= r.x + r.b && py >= r.y && py <= r.y + r.h && !r.aus); return r ? r.id : null; };
+  T.gw ||= [false, false];
   for (let i = 0; i < 2; i++) {
-    const l = T.mesh.worldToLocal(tmpA.copy(ich.haende[i]));
     let treffer = null;
-    if (Math.abs(l.z) < 0.2 && Math.abs(l.x) < T.b / 2 && Math.abs(l.y) < T.h / 2) {
-      const px = (l.x / T.b + 0.5) * T.px[0], py = (0.5 - l.y / T.h) * T.px[1];
-      const r = T.rects.find(r => px >= r.x && px <= r.x + r.b && py >= r.y && py <= r.y + r.h && !r.aus);
-      treffer = r ? r.id : null;
+    if (vr.an) {   // 🥽 VR: mit der echten Hand antippen
+      const l = T.mesh.worldToLocal(tmpA.copy(ich.haende[i]));
+      if (Math.abs(l.z) < 0.2 && Math.abs(l.x) < T.b / 2 && Math.abs(l.y) < T.h / 2) treffer = knopfBei((l.x / T.b + 0.5) * T.px[0], (0.5 - l.y / T.h) * T.px[1]);
+    } else {       // 🖱️ PC: Fadenkreuz auf den Knopf + Q/E (oder Maustaste) drücken
+      const neu = hand[i].gedrueckt && !T.gw[i];
+      T.gw[i] = hand[i].gedrueckt;
+      if (neu) {
+        tabStrahl.set(kamera.position, kamera.getWorldDirection(tmpB)); tabStrahl.far = 3.5;
+        const h = tabStrahl.intersectObject(T.mesh, false)[0];
+        if (h && h.uv) treffer = knopfBei(h.uv.x * T.px[0], (1 - h.uv.y) * T.px[1]);
+      }
+      if (!treffer) { T.war[i] = null; continue; }
+      T.war[i] = null;   // jeder Klick zählt
     }
     if (treffer && treffer !== T.war[i] && (T.cool || 0) <= 0) { T.cool = 0.35; tabletKnopf(treffer); if (!karte.lobby) return; }
     T.war[i] = treffer;
