@@ -3840,14 +3840,14 @@ function aufspiessen(j, o) {
   if (!j || !o || !istSaege(j)) return;
   const kopie = () => {
     const m = baueAffe(o.farbe, koVon(o), o.fehlt);
-    m.scale.setScalar(0.62);
+    m.scale.setScalar(0.42);
     m.traverse(c => { c.castShadow = true; c.frustumCulled = false; });
     for (let k = 0; k < 5; k++) watteBausch(m, rnd(-0.15, 0.15), rnd(-0.25, 0.1), rnd(-0.1, 0.2), 0.07);   // Watte quillt raus
     return m;
   };
   j.spiess ||= []; j.spiessIch ||= [];
   const n = j.spiess.length;
-  const setzen = (m, k) => { m.position.set(0, -0.06, 0.45 + k * 0.3); m.rotation.set(Math.PI / 2 + rnd(-0.4, 0.4), rnd(-0.5, 0.5), rnd(-0.6, 0.6)); };
+  const setzen = (m, k) => { m.position.set(0, -0.06, 0.5 + k * 0.28); m.rotation.set(Math.PI / 2 + rnd(-0.4, 0.4), rnd(-0.5, 0.5), rnd(-0.6, 0.6)); };
   const neu = { g: kopie(), t: SPIESS_ZEIT }; setzen(neu.g, n % SPIESS_MAX); j.spiess.push(neu);
   if (j === ich && ichWaffe) { const g2 = kopie(); setzen(g2, n % SPIESS_MAX); ichWaffe.add(g2); j.spiessIch.push({ g: g2, t: SPIESS_ZEIT }); }
   while (j.spiess.length > SPIESS_MAX) spiessWeg(j.spiess.shift());
