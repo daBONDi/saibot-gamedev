@@ -78,7 +78,7 @@ const monsterFehlt = t => Math.max(0, (MONSTER[monsterOk(t)].ab || 0) - faenge()
 const WAFFEN = {
   hacke: { name: '⛏️ Spitzhacke', kraft: 'Schlägt Teile ab', abk: 0.9 },
   bohrer: { name: '🌀 Bohr-Arm', kraft: 'Links packen, rechts Löcher bohren (3 = gefangen) · R = durch Wände', abk: 7 },
-  saege: { name: '🪚 Spieß-Säge', kraft: 'Sägen + Turbo (laut!) – Gefangene landen auf dem Spieß', abk: 7 },
+  saege: { name: '🪚 Kettensäge', kraft: 'Sägen + Turbo (laut!) – Gefangene werden in der Mitte durchgesägt (Watte!)', abk: 7 },
   robohand: { name: '🦾 Robo-Faust', kraft: 'Schlägt Kopf, Arme, Beine & Schwanz ab', abk: 0.75 },
   hammer: { name: '🔨 Hammer', kraft: 'E = ausstrecken & treffen · R = Druckwelle 💫', abk: 1.6 },
   zinken: { name: '🦴 Ausfahr-Spieße', kraft: 'Knochen-Spieße schießen 5 m weit aus der Hand – schlagen ab, worauf du zielst (auch mehrere Affen hintereinander!)', abk: 1.1 },
@@ -90,7 +90,7 @@ const istHunter = e => monsterOk(e.monsterTyp) === 'hunter';
 const istBohrer = e => monsterOk(e.monsterTyp) === 'robo';
 const istCyborg = e => monsterOk(e.monsterTyp) === 'cyborg';
 const istSchlag = w => w === 'hacke' || w === 'robohand' || w === 'dolch' || w === 'hammer' || w === 'zinken';   // 🦴 Ausfahr-Spieße auch   // 🗡️ Dolch auch   // ⛏️ Spitzhacke + 🦾 Robo-Faust: schlagen Teile ab
-const armWaffe = e => istBohrer(e) || istCyborg(e) || istSaege(e);   // 🍄 Moderbart: Spieß-Säge am Arm (wie der Roboter im Video)           // Waffe sitzt direkt am rechten Arm (keine Hand)
+const armWaffe = e => istBohrer(e) || istCyborg(e);   // 🍄 Moderbart hält seine Kettensäge wieder in der HAND (Video 2)           // Waffe sitzt direkt am rechten Arm (keine Hand)
 const kannPacken = e => istHunter(e) || istBohrer(e) || istCyborg(e);
 const istSaege = e => monsterOk(e.monsterTyp) === 'moder';         // 🪚 Moderbart
 const istHammer = e => monsterOk(e.monsterTyp) === 'hammertimer';  // 🔨 Hammertimer
@@ -1092,14 +1092,6 @@ function baueModer() {
   const sporen = [], sporMat = new THREE.MeshBasicMaterial({ color: 0xd8ffa0, transparent: true, opacity: 0.8 });
   for (let k = 0; k < 10; k++) { const s = new THREE.Mesh(new THREE.SphereGeometry(0.012, 5, 4), sporMat); g.add(s); sporen.push(s); }
   const { arme, haende } = armeBauen(fell, 0.09, (h, i) => {
-    if (i === 1) {   // 🪚 rechts: keine Hand – ein rostiger Metallstumpf, auf dem die Spieß-Säge sitzt
-      h.userData.bohrHand = true;
-      const rost = STD(0x6a4a32, { metalness: 0.3, roughness: 0.8 });
-      teil(new THREE.CylinderGeometry(0.1, 0.085, 0.14, 12), rost, 0, 0, -0.04, 1, 1, 1, h).rotation.x = Math.PI / 2;
-      teil(new THREE.TorusGeometry(0.1, 0.018, 6, 14), STD(0x3a3a3a, { metalness: 0.4 }), 0, 0, -0.1, 1, 1, 1, h);
-      teil(new THREE.SphereGeometry(0.05, 8, 6), moos, 0, 0.08, -0.08, 1.4, 0.5, 1.2, h);   // Moos wächst auch aufs Metall
-      return;
-    }
     teil(new THREE.SphereGeometry(0.12, 10, 8), braun, 0, 0, 0, 1.1, 0.75, 1.2, h);
     for (let k = 0; k < 3; k++) { const f = teil(new THREE.CapsuleGeometry(0.03, 0.08, 4, 6), braun, (k - 1) * 0.06, -0.02, 0.13, 1, 1, 1, h); f.rotation.x = Math.PI / 2 + 0.2; teil(new THREE.ConeGeometry(0.02, 0.06, 4), STD(0x2a2010), (k - 1) * 0.06, -0.04, 0.2, 1, 1, 1, h).rotation.x = Math.PI / 2 + 0.4; }
     teil(new THREE.SphereGeometry(0.05, 8, 6), moos, 0, 0.07, -0.03, 1.4, 0.5, 1.2, h);
@@ -1184,19 +1176,25 @@ function baueWaffe(typ) {
     for (let k = 0; k < 5; k++) { const r = new THREE.Mesh(new THREE.TorusGeometry(0.065 - k * 0.012, 0.012, 4, 10), dunkel); r.position.z = 0.06 + k * 0.085; r.rotation.y = 0.35; dreh.add(r); }
     g.userData.lampe = lampe;
   } else {
-    // 🪚 Spieß-Säge (Moderbart): Motor direkt am Arm, zwei lange Stangen nach vorne, dazwischen die Kettensäge,
-    // vorne eine Spieß-Spitze – gefangene Plüschaffen bleiben darauf stecken.
-    const rost = STD(0x7a5236, { metalness: 0.35, roughness: 0.75 }), stahl = STD(0x9a9ea6, { metalness: 0.4, roughness: 0.4 });
-    teil(new THREE.CylinderGeometry(0.11, 0.12, 0.22, 12), rost, 0, 0, 0.08, Math.PI / 2);                 // Motor-Trommel
-    for (let k = 0; k < 4; k++) teil(new THREE.TorusGeometry(0.118, 0.01, 4, 14), dunkel, 0, 0, 0.0 + k * 0.055);
-    teil(new THREE.BoxGeometry(0.06, 0.05, 0.12), dunkel, 0, 0.13, 0.08);                                 // Auspuff
-    const lampe = teil(new THREE.SphereGeometry(0.02, 8, 6), LEUCHT(0x9dff6a), 0.08, 0.1, 0.12);
-    for (const x of [-0.05, 0.05]) teil(new THREE.CylinderGeometry(0.016, 0.016, 1.05, 6), stahl, x, -0.06, 0.7, Math.PI / 2);   // zwei Spieß-Stangen
-    for (let k = 0; k < 4; k++) teil(new THREE.BoxGeometry(0.13, 0.02, 0.02), dunkel, 0, -0.06, 0.3 + k * 0.25);                   // Querstreben
-    dreh = new THREE.Group(); dreh.position.set(0, 0.03, 0.2); g.add(dreh);
-    const blatt = new THREE.Mesh(new THREE.BoxGeometry(0.025, 0.1, 0.95), metall); blatt.position.z = 0.48; dreh.add(blatt);
-    for (let k = 0; k < 30; k++) { const z = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.025, 0.025), dunkel); z.position.set(0, k % 2 ? 0.058 : -0.058, 0.02 + Math.floor(k / 2) * 0.064); dreh.add(z); }
-    const spitze = new THREE.Mesh(new THREE.ConeGeometry(0.045, 0.3, 8), stahl); spitze.rotation.x = Math.PI / 2; spitze.position.set(0, -0.06, 1.37); g.add(spitze);   // Spieß-Spitze
+    // 🪚 Kettensäge (Moderbart): die Hand hält den hinteren Griff, davor der Motor, oben der Bügelgriff
+    // und vorne das LANGE Schwert mit der Kette (wie im Video 2)
+    const rot = STD(0xb8321e, { roughness: 0.55 }), rost = STD(0x7a5236, { metalness: 0.35, roughness: 0.75 }), stahl = STD(0x9a9ea6, { metalness: 0.45, roughness: 0.35 });
+    teil(new THREE.BoxGeometry(0.05, 0.05, 0.2), dunkel, 0, 0, -0.02);                                    // hinterer Griff (in der Hand)
+    teil(new THREE.BoxGeometry(0.03, 0.02, 0.06), STD(0xd8b020), 0, -0.035, 0.02);                        // Gas-Hebel
+    const motor = teil(new THREE.BoxGeometry(0.17, 0.2, 0.3), rot, 0, 0.03, 0.22);                         // Motor-Gehäuse
+    teil(new THREE.BoxGeometry(0.175, 0.07, 0.2), rost, 0, 0.11, 0.2);                                    // rostiger Deckel
+    for (let k = 0; k < 5; k++) teil(new THREE.BoxGeometry(0.18, 0.012, 0.012), dunkel, 0, -0.02 + k * 0.03, 0.08);   // Kühlrippen
+    teil(new THREE.CylinderGeometry(0.035, 0.035, 0.03, 10), dunkel, -0.095, 0.03, 0.22, 0, 0, Math.PI / 2);   // Seilzug
+    teil(new THREE.TorusGeometry(0.11, 0.014, 6, 16, Math.PI), dunkel, 0, 0.13, 0.3).rotation.y = Math.PI / 2;   // Bügelgriff oben
+    teil(new THREE.BoxGeometry(0.06, 0.045, 0.07), dunkel, 0.07, 0.11, 0.36);                              // Auspuff
+    const lampe = teil(new THREE.SphereGeometry(0.018, 8, 6), LEUCHT(0x9dff6a), -0.07, 0.12, 0.34);
+    teil(new THREE.SphereGeometry(0.05, 8, 6), STD(0x3f7a2a, { roughness: 1 }), 0.05, 0.13, 0.12, 1.4, 0.4, 1.2);   // 🌿 Moos wächst drauf
+    dreh = new THREE.Group(); dreh.position.set(0, 0.02, 0.37); g.add(dreh);
+    const SL = 1.0;                                                                                       // Schwert-Länge
+    const schwert = new THREE.Mesh(new THREE.BoxGeometry(0.025, 0.11, SL), stahl); schwert.position.z = SL / 2; dreh.add(schwert);
+    const spitze = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.025, 14, 1, false, 0, Math.PI), stahl); spitze.rotation.z = Math.PI / 2; spitze.rotation.y = 0; spitze.position.z = SL; dreh.add(spitze);
+    for (let k = 0; k < 34; k++) { const zz = new THREE.Mesh(new THREE.BoxGeometry(0.032, 0.026, 0.028), metall); zz.position.set(0, k % 2 ? 0.064 : -0.064, 0.02 + Math.floor(k / 2) * (SL / 17)); dreh.add(zz); }   // Ketten-Zähne
+    void motor;
     g.userData.lampe = lampe;
   }
   g.userData = { typ, dreh, aus: g.userData.aus };
@@ -3900,7 +3898,7 @@ function zerrupfUpdate(dt) {
     if (e === ich) {
       // Ich sehe alles aus meinem fliegenden Kopf
       const kopf = z.teile.find(p => p.name === 'kopf').g, rumpf = z.teile.find(p => p.name === 'rumpf').g;
-      kamera.position.copy(kopf.position); kamera.position.y += 0.15;
+      kamera.position.copy(kopf.position); kamera.position.y += z.halb ? 0.75 : 0.15;   // 🪚 halbiert: über der oberen Hälfte
       if (kamera.position.distanceTo(rumpf.position) > 0.3) kamera.lookAt(rumpf.position);
       kamera.updateMatrixWorld();
       for (const m of [...ichArme, ...ichHaende]) m.visible = false;
@@ -3971,9 +3969,72 @@ function moderFlecken() {
   f.style.transition = 'none'; f.style.opacity = 1; f.style.background = b.join(',');
   requestAnimationFrame(() => requestAnimationFrame(() => { f.style.transition = 'opacity 2.2s'; f.style.opacity = 0; }));
 }
+// 🪚 IN DER MITTE DURCHGESÄGT (Moderbart, Video 2): oben Kopf + Arme + Brust, unten Bauch + Schwanz.
+// Kuscheltier – an der Schnittstelle quillt nur Watte raus.
+function geoTeilen(m, schnittY) {   // ein Mesh in zwei Meshes zerschneiden (oberhalb / unterhalb von schnittY im Eltern-Raum)
+  m.updateMatrix();
+  const geo = m.geometry.index ? m.geometry.toNonIndexed() : m.geometry, pos = geo.attributes.position, n = pos.count;
+  const hoch = [], tief = [], v = new THREE.Vector3();
+  for (let i = 0; i < n; i += 3) {
+    let y = 0; for (let k = 0; k < 3; k++) y += v.fromBufferAttribute(pos, i + k).applyMatrix4(m.matrix).y;
+    (y / 3 >= schnittY ? hoch : tief).push(i);
+  }
+  const machen = liste => {
+    if (!liste.length) return null;
+    const g2 = new THREE.BufferGeometry();
+    for (const [name, att] of Object.entries(geo.attributes)) {
+      const arr = new Float32Array(liste.length * 3 * att.itemSize);
+      liste.forEach((i, j) => { for (let k = 0; k < 3 * att.itemSize; k++) arr[j * 3 * att.itemSize + k] = att.array[i * att.itemSize + k]; });
+      g2.setAttribute(name, new THREE.BufferAttribute(arr, att.itemSize));
+    }
+    const neu = new THREE.Mesh(g2, m.material); neu.position.copy(m.position); neu.quaternion.copy(m.quaternion); neu.scale.copy(m.scale); neu.castShadow = true;
+    return neu;
+  };
+  return [machen(hoch), machen(tief)];
+}
+const SCHNITT_MAT = new THREE.MeshStandardMaterial({ color: 0xf4efe6, roughness: 1, side: THREE.DoubleSide });
+function halbieren(e) {
+  const z = e.zerrupft; if (!z || z.halb) return;
+  const ru = z.teile.find(p => p.name === 'rumpf'), ko = z.teile.find(p => p.name === 'kopf'); if (!ru || !ko) return;
+  z.halb = true; z.gerissen = true; z.pack = Math.min(z.pack, z.t);
+  if (z.strang) { szene.remove(z.strang); z.strang = null; }
+  if (z.jaeger) { z.jaeger.packT = 0; if (z.jaeger === ich) ichHandZiel = [null, null]; }
+  // alte Watte-Bäusche (am Hals, an den Schultern) weg: der Affe bleibt dort ganz
+  for (const p of z.teile) for (const c of [...p.g.children]) if (c.geometry === WATTE_GEO) p.g.remove(c);
+  const oben = new THREE.Group(), unten = new THREE.Group();
+  for (const h of [oben, unten]) { h.position.copy(ru.g.position); h.quaternion.copy(ru.g.quaternion); szene.add(h); }
+  const SY = -0.02;   // Schnitt-Höhe: mitten durch den Bauch
+  for (const c of [...ru.g.children]) {
+    if (!c.isMesh) { oben.add(c); continue; }
+    const [a, b] = geoTeilen(c, SY);
+    if (a) oben.add(a); if (b) unten.add(b);
+  }
+  szene.remove(ru.g);
+  oben.updateMatrixWorld(true); unten.updateMatrixWorld(true);
+  for (const p of z.teile) if (p !== ru) { p.g.updateMatrixWorld(true); (p.name === 'schwanz' ? unten : oben).attach(p.g); }
+  // Schnittfläche: weiße Watte-Scheibe + dicke Watte-Bäusche
+  for (const [h, s] of [[oben, -1], [unten, 1]]) {
+    const deckel = new THREE.Mesh(new THREE.CircleGeometry(1, 22), SCHNITT_MAT);
+    deckel.rotation.x = s > 0 ? -Math.PI / 2 : Math.PI / 2; deckel.position.y = SY; deckel.scale.set(0.3, 0.29, 1); h.add(deckel);
+    for (let k = 0; k < 8; k++) { const a = k / 8 * Math.PI * 2; watteBausch(h, Math.cos(a) * 0.2, SY + s * 0.01, Math.sin(a) * 0.19, 0.04); }
+    watteBausch(h, 0, SY + s * 0.03, 0, 0.07);
+    h.traverse(o => { o.castShadow = true; });
+  }
+  // Die zwei Hälften fallen auseinander
+  const quer = new THREE.Vector3(1, 0, 0).applyQuaternion(ru.g.quaternion);
+  const neu = [
+    { g: oben, name: 'kopf', lokal: new THREE.Vector3(...TEIL_MITTE.rumpf), v: quer.clone().multiplyScalar(1.6).add(new THREE.Vector3(0, 3.2, 0)), dreh: new THREE.Vector3(rnd(-3, 3), rnd(-2, 2), rnd(2, 4)), start: new THREE.Vector3(), startQ: new THREE.Quaternion(), da: false },
+    { g: unten, name: 'rumpf', lokal: new THREE.Vector3(...TEIL_MITTE.rumpf), v: quer.clone().multiplyScalar(-0.8).add(new THREE.Vector3(0, 1, 0)), dreh: new THREE.Vector3(rnd(-2, 2), rnd(-1, 1), rnd(-3, -1)), start: new THREE.Vector3(), startQ: new THREE.Quaternion(), da: false },
+  ];
+  z.teile = neu;
+  const wo = oben.localToWorld(new THREE.Vector3(0, SY, 0));
+  for (let k = 0; k < 30; k++) flocke(wo, false);
+  for (let k = 0; k < 10; k++) flocke(wo, true);
+  const d = ich ? ich.pos.distanceTo(wo) : 0;
+  SFX.saege(clamp(0.7 - d / 60, 0.1, 0.7)); SFX.reissen(clamp(1 - d / 40, 0.1, 1));
+}
 function erwischtBild(ev) {
   const o = affen.get(ev.wer), j = affen.get(ev.von);
-  if (j && o && istSaege(j) && istMonster(j)) aufspiessen(j, o);
   if (j) { j.packOpfer = null; j.zupfTeil = null; }
   if (j === ich) { ichPack = null; ichZupf = null; }
   if (!o) return;
@@ -3981,7 +4042,7 @@ function erwischtBild(ev) {
   if (o.plattT > 0) return;   // 🥞 vom Hammer platt gehauen: nicht zerrupfen, er liegt flach da
   if (o.zerrupft && o.zerrupft.manuell && !o.zerrupft.gerissen) reissen(o, BOHR_TEILE.includes(ev.teil) ? ev.teil : 'kopf');
   else zerrupfen(o, j && kannPacken(j) && !istCyborg(j) && !(o.geworfenT > 0) ? j : null);
-  if (j && istSaege(j) && istMonster(j) && o.zerrupft) for (const p of o.zerrupft.teile) p.g.visible = false;   // 🍢 der Affe steckt jetzt auf dem Spieß   // 🤾 geworfen: sofort auseinander an der Wand   // Waffen-Treffer: sofort auseinander, Hunter: packen + reißen
+  if (j && istSaege(j) && istMonster(j)) halbieren(o);   // 🪚 Moderbart sägt den Affen in der MITTE durch: 2 Hälften   // 🤾 geworfen: sofort auseinander an der Wand   // Waffen-Treffer: sofort auseinander, Hunter: packen + reißen
 }
 
 // Ereignisse: Text + Ton, und online an alle schicken
@@ -5403,4 +5464,4 @@ if ($('vrTest')) {   // 🧪 Seite mit Emulator neu laden (oder wieder ohne)
 }
 
 // Für Tests von außen
-window.AFFEN = { tabletKnopf, tabletsMalen, get karte() { return karte; }, aufspiessen, vr, vrKlettern, vrKameraSetzen, vrTafelUpdate, leichen, ritzZiel, packWunsch, lochSchnitt, monsterFrei, faenge, monsterWaehlen, sb, sbRolle, sbBot, sbBauen, sbAuf, sbZu, KOLL_N: () => KOLL.length, hammerKopfOrt, baueMuetze, MUETZE_ORT, MONSTER_TYPEN, lochMesh, bauchLoch, WR, tasten, MUSIK, spiel, affen, hand, lavaSetzen, get ich() { return ich; }, offlineStarten, KOLL, setzeBlick(g, n) { gier = g; nick = n; }, THREE, baueMonster, baueAffe, zerrupfen, szene, kamera, get ichZupf() { return ichZupf; }, get ichPack() { return ichPack; }, teilImGriff, lochZiel, kosmetikSetzen, baueWaffe, armSetzen, waffeAnimieren };
+window.AFFEN = { erwischtBild, halbieren, tabletKnopf, tabletsMalen, get karte() { return karte; }, aufspiessen, vr, vrKlettern, vrKameraSetzen, vrTafelUpdate, leichen, ritzZiel, packWunsch, lochSchnitt, monsterFrei, faenge, monsterWaehlen, sb, sbRolle, sbBot, sbBauen, sbAuf, sbZu, KOLL_N: () => KOLL.length, hammerKopfOrt, baueMuetze, MUETZE_ORT, MONSTER_TYPEN, lochMesh, bauchLoch, WR, tasten, MUSIK, spiel, affen, hand, lavaSetzen, get ich() { return ich; }, offlineStarten, KOLL, setzeBlick(g, n) { gier = g; nick = n; }, THREE, baueMonster, baueAffe, zerrupfen, szene, kamera, get ichZupf() { return ichZupf; }, get ichPack() { return ichPack; }, teilImGriff, lochZiel, kosmetikSetzen, baueWaffe, armSetzen, waffeAnimieren };
