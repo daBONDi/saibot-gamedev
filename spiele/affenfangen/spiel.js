@@ -17,7 +17,7 @@ if (VR_TEST) {
     window.vrTestGeraet = geraet;
   } catch (e) { console.warn('VR-Emulator konnte nicht laden', e); }
 }
-import { weitereKarten } from './karten.js?v=29';
+import { weitereKarten } from './karten.js?v=30';
 import { fotosFuerKarte, fotoMerken, fotoStand } from './texturen.js?v=2';
 import { koerperSpiel } from './koerper.js?v=2';
 import { kosmetikAnbauen, koOk, zufallsKo, laden, bananenDazu, ladenZeigen, KOSMETIK, SLOTS, koSichern } from './kosmetik.js?v=8';
@@ -2074,7 +2074,7 @@ function knastUpdate() {
 // Wo kommt das Gefängnis hin? Genau zwischen zwei Start-Plätze (dort ist der Boden sicher frei)
 function knastPlatz(n) {
   const k = Math.max(4, n), j = Math.floor(Math.random() * k);
-  const [x, y, z] = karte.spawn(2 * j + 1, 2 * k);
+  const [x, y, z] = karte.knastOrt ? karte.knastOrt() : karte.spawn(2 * j + 1, 2 * k);
   return new THREE.Vector3(x, y - 1 + R, z);
 }
 // 🔁 Immer-Wieder-Fangen: sichere Plätze auf der ganzen Karte. Von den Startplätzen aus „läuft“ die Suche Schritt für Schritt weiter,

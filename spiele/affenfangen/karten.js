@@ -2741,7 +2741,11 @@ export function weitereKarten(w) {
       // Strahler, damit die Station von außen leuchtet
       for (const [x, zz] of [[-10, -10], [10, -10], [-10, 10], [10, 10]]) { const l = new THREE.PointLight(0xd8e8ff, 7, 24, 1.4); l.position.set(x, Y + 3, zz); w.gruppe.add(l); }
     },
-    spawn(i, n) { const L = netzRs().liste, [x, z] = nOrt(L[Math.floor(((i * 0.618034 + 0.31) % 1) * L.length)]); return [x, DECK_Y + 0.15, z]; },   // überall verteilt, drinnen und draußen
+    spawn(i, n) { const L = netzRs().liste, [x, z] = nOrt(L[Math.floor(((i * 0.618034 + 0.31) % 1) * L.length)]); return [x, DECK_Y + 1, z]; },   // überall verteilt, drinnen und draußen
+    knastOrt() {   // 👮 das Gefängnis braucht rundherum freien Platz
+      const n = netzRs(), L = n.liste.filter(k => { for (let a = -4; a <= 4; a++) for (let b = -4; b <= 4; b++) if (!n.frei[k + a * NB + b]) return false; return true; });
+      const [x, z] = nOrt(L[Math.floor(Math.random() * L.length)]); return [x, DECK_Y + 1, z];
+    },
     wander() { const L = netzRs().liste, [x, z] = nOrt(L[Math.floor(Math.random() * L.length)]); return new THREE.Vector3(x, DECK_Y, z); },
     // 🧭 nächster Punkt auf dem Weg (durch Türen, um Kisten herum, nie über den Rand)
     navi(von, nach) {
