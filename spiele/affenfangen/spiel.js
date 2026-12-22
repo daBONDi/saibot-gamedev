@@ -91,8 +91,8 @@ const istBohrer = e => monsterOk(e.monsterTyp) === 'robo';
 const istCyborg = e => monsterOk(e.monsterTyp) === 'cyborg';
 const istSchlag = w => w === 'hacke' || w === 'robohand' || w === 'dolch' || w === 'hammer' || w === 'zinken';   // 🦴 Ausfahr-Spieße auch   // 🗡️ Dolch auch   // ⛏️ Spitzhacke + 🦾 Robo-Faust: schlagen Teile ab
 const istKnochen = e => monsterOk(e.monsterTyp) === 'knochen';   // 🦴 Knochenspießer
-const SPIESS_TEMPO = 0.65;   // 🦴 mit ausgefahrenen Spießen nur 65 % so schnell
-const spiessBremse = e => istKnochen(e) && istMonster(e) && e.waffeAus ? SPIESS_TEMPO : 1;
+const SPIESS_TEMPO = 0.65;   // 🐢 mit ausgefahrener Waffe (Spieße, Bohrer, Säge) nur 65 % so schnell – außer im Turbo
+const spiessBremse = e => (istKnochen(e) || istMz(e)) && istMonster(e) && e.waffeAus && !(e.turboT > 0) ? SPIESS_TEMPO : 1;
 function beideHaende(w) { return w === 'zinken'; }   // 🦴 Knochen-Spieße sitzen an BEIDEN Händen
 const waffenHand = e => istMz(e) && e.waffeAus;   // 🦾 Waffe draußen → mit der rechten Hand kann man nicht greifen, klettern oder sich abstoßen
 const armWaffe = e => istBohrer(e) || istCyborg(e) || istSaege(e);   // rechts sitzt die Waffe direkt am Arm (🤖 Schrotti + 🍄 Moderbart: in der Mehrzweckhand)           // Waffe sitzt direkt am rechten Arm (keine Hand)
@@ -2695,7 +2695,7 @@ function mzUmschalten(e) {
   e.waffeAus = !e.waffeAus;
   if (e === ich) {
     if (!e.waffeAus && ichZupf && ichZupf.ritz) ichZupf = null;
-    meldung(e.waffeAus ? (istSaege(e) ? '🪚 Kettensäge AUSGEFAHREN!' : '🌀 Bohrer AUSGEFAHREN!') + '<br><small>Klettern geht jetzt nur mit LINKS · R = wieder Roboterhand · F = ' + (istSaege(e) ? 'Turbo' : 'durch die Wand bohren') + '</small>' : '🦾 Roboterhand!<br><small>Klettern, packen und reißen mit beiden Händen · R = Waffe raus</small>', '#9fe8ff', 1.4);
+    meldung(e.waffeAus ? (istSaege(e) ? '🪚 Kettensäge AUSGEFAHREN!' : '🌀 Bohrer AUSGEFAHREN!') + '<br><small>Du bist langsamer und kletterst nur mit LINKS · R = wieder Roboterhand · F = ' + (istSaege(e) ? 'Turbo' : 'durch die Wand bohren') + '</small>' : '🦾 Roboterhand – du bist wieder schnell!<br><small>Klettern, packen und reißen mit beiden Händen · R = Waffe raus</small>', '#9fe8ff', 1.4);
   }
 }
 function ichWaffeUpdate() {
@@ -2809,8 +2809,9 @@ function botDenken(e) {
   const opfer = jaeger && spiel.phase === 'laeuft' ? e.ziel2 : null;
   if (istMz(e) && jaeger) {   // 🦾 Bot fährt die Waffe aus, wenn ein Affe nah ist – und wieder ein, wenn keiner da ist
     const dd = opfer ? opfer.pos.distanceTo(e.pos) : 99;
-    if (!e.waffeAus && dd < 13) e.waffeAus = true;
-    else if (e.waffeAus && dd > 20) e.waffeAus = false;
+    const robo = istBohrer(e);   // 🐢 Waffe draußen bremst: Schrotti (ohne Turbo) fährt sie erst nah aus – oder wenn er feststeckt
+    if (!e.waffeAus && (dd < (robo ? 5 : 13) || (robo && e.steckT > 0.6))) e.waffeAus = true;
+    else if (e.waffeAus && dd > (robo ? 8 : 20) && !(robo && e.steckT > 0.6)) e.waffeAus = false;
   }
   if (opfer && e.waffeT <= 0 && waffeBereit(e)) {
     const d = opfer.pos.distanceTo(e.pos), wf = waffeOk(e.waffe);
