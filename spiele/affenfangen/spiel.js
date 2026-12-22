@@ -17,8 +17,9 @@ if (VR_TEST) {
     window.vrTestGeraet = geraet;
   } catch (e) { console.warn('VR-Emulator konnte nicht laden', e); }
 }
-import { weitereKarten } from './karten.js?v=30';
+import { weitereKarten } from './karten.js?v=31';
 import { fotosFuerKarte, fotoMerken, fotoStand } from './texturen.js?v=2';
+import * as ANI from './animation.js?v=1';
 import { koerperSpiel } from './koerper.js?v=2';
 import { kosmetikAnbauen, koOk, zufallsKo, laden, bananenDazu, ladenZeigen, KOSMETIK, SLOTS, koSichern } from './kosmetik.js?v=8';
 
@@ -385,6 +386,7 @@ function lobbyMonster(typ) {
   if (beideHaende(MONSTER[typ].waffe)) u.haende[0].add(baueWaffe(MONSTER[typ].waffe));
   const ziel = [new THREE.Vector3(-0.55, -0.05, 0.5), new THREE.Vector3(0.5, 0.2, 0.7)];
   for (let i = 0; i < 2; i++) armSetzen(u.arme[i], u.haende[i], u.schulter[i], ziel[i], u.maxArm || 1.1);
+  u.pose = t => ANI.pose(m, t, armSetzen);
   return m;
 }
 const KARTEN = {
@@ -1363,7 +1365,7 @@ function zinkenSetzen(w, a) {   // 🦴 a = 0: Spieß steckt in der Manschette �
 function waffeAnimieren(w, schwungT, turbo, t) {
   if (!w) return;
   const u = w.userData;
-  const p = schwungT > 0 ? Math.sin((1 - schwungT / 0.35) * Math.PI) : 0;
+  const p = ANI.schlag(schwungT), dtW = clamp(t - (u.zeitAlt ?? t), 0, 0.05); u.zeitAlt = t;
   w.rotation.set(0, 0, 0); w.position.set(0, 0, 0);
   if (u.typ === 'hacke') w.rotation.x = -1.2 + p * 2.2;         // ausholen und zuschlagen
   else if (u.typ === 'hammer') w.rotation.x = -0.75 + p * 1.9;   // 🔨 ausholen und draufhauen
@@ -1371,7 +1373,7 @@ function waffeAnimieren(w, schwungT, turbo, t) {
   // 🗡️ schnell zustechen
   else if (u.typ === 'robohand') { w.position.z = p * 0.4; if (u.finger) for (const f of u.finger) f.rotation.x = 0.35 + p * 0.9; }   // 🦾 Faust vorstoßen
   else if (u.typ === 'saege' && turbo) w.position.y = Math.sin(t * 60) * 0.015;
-  if (u.dreh) u.dreh.rotation.z += (schwungT > 0 || turbo ? 0.9 : 0.05);
+  if (u.dreh) { u.drehV = (u.drehV ?? 3) + ((schwungT > 0 || turbo ? 54 : 3) - (u.drehV ?? 3)) * (1 - Math.exp(-dtW * 9)); u.dreh.rotation.z += u.drehV * dtW; }   // Motor läuft an und trudelt aus
   if (u.typ === 'saege' && u.dreh) u.dreh.rotation.z = 0, u.dreh.position.x = (turbo || schwungT > 0) ? Math.sin(t * 50) * 0.01 : 0;
 }
 // 🦍 Hunter: riesiger, dunkler Gorilla mit Pranken – keine Waffe, nur packen und reißen
@@ -1823,9 +1825,13 @@ function armSetzen(arm, hand, schulter, ziel, maxL = 1.1) {
   arm.position.copy(schulter);
   arm.scale.set(1, Math.max(0.05, l), 1);
   if (l > 1e-4) arm.quaternion.setFromUnitVectors(OBEN, d.normalize());
-  if (hand.userData.affenHand) hand.quaternion.copy(arm.quaternion).multiply(HAND_DREH);   // Finger zeigen vom Arm weg
+  const sx = Math.sign(schulter.x) || 1, steif = hand.userData.bohrHand;
+  const knick = ANI.biegen(arm, l, maxL, armPol.set(sx * 0.75, -0.6, -0.4), steif ? 0.5 : 1);   // 💪 Ellbogen zeigt nach außen unten
+  if (knick > 0.01 && !steif) arm.quaternion.setFromUnitVectors(OBEN, d);
+  if (hand.userData.affenHand) hand.quaternion.setFromUnitVectors(OBEN, armPol.multiplyScalar(-knick * 1.6).add(d).normalize()).multiply(HAND_DREH);   // Finger zeigen vom Arm weg
   if (hand.userData.bohrHand && l > 1e-4) hand.quaternion.setFromUnitVectors(VORNE_Z, d);   // 🌀 Bohrer = Verlängerung vom Arm
 }
+const armPol = new THREE.Vector3();
 const VORNE_Z = new THREE.Vector3(0, 0, 1), HINTEN_Z = new THREE.Vector3(0, 0, -1);
 const HAND_DREH = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), Math.PI);
 function lavaAussehen(modell, lava) {
@@ -2163,6 +2169,7 @@ function kopfKippen(m, p) {
   }
   k.rotation.x = -clamp(p, -1.1, 1.1) * 0.8;
 }
+const u0 = m => m.userData;
 function modellUpdate(e, dt) {
   if (!e.modell) return;
   // Parasit? Dann den Parasit-Körper statt des Affen zeigen (🥞 solange er platt daliegt, bleibt er noch ein Affe)
@@ -2188,7 +2195,7 @@ function modellUpdate(e, dt) {
   // 🌀 Weich drehen statt schlagartig
   if (e.ryVis === undefined) e.ryVis = e.ry;
   let dw = e.ry - e.ryVis; dw = Math.atan2(Math.sin(dw), Math.cos(dw));
-  e.ryVis += dw * (1 - Math.exp(-dt * 12));
+  e.ryVis += dw * (1 - Math.exp(-dt * 12)); const dreh = clamp(dw, -1.2, 1.2);
   // 🏀 Federn: in der Luft etwas gestreckt, beim Landen kurz zusammengedrückt (wie ein Gummiball)
   const vyVis = dt > 0 && e.letztY !== undefined ? (e.pos.y - e.letztY) / dt : 0;
   e.letztY = e.pos.y;
@@ -2206,9 +2213,14 @@ function modellUpdate(e, dt) {
   m.position.copy(e.pos);
   m.position.y += Math.min(0, e.sq) * 0.35;   // beim Zusammendrücken etwas tiefer
   m.rotation.y = e.ryVis + Math.PI;
+  const gehalten = !!e.gepacktVon || e.plattT > 0 || !!e.packOpfer || e.schleim;
+  const A = ANI.koerper(e, m, dt, gehalten, dreh), hauP = u0(m).monster && !istKnochen(e) && !e.packOpfer ? ANI.schlag(e.schwungT) : 0;
+  if (hauP) m.rotation.y -= hauP * 0.35;   // 🪓 der ganze Körper dreht sich beim Schlag mit
+  const leanZ = m.rotation.z;
   if (m.userData.basisScale === undefined) m.userData.basisScale = m.scale.x;
   const b = m.userData.basisScale;
-  m.scale.set(b * (1 - e.sq * 0.5), b * (1 + e.sq), b * (1 - e.sq * 0.5));
+  const luft = e.zerrupft ? 0 : ANI.atem(A, dt), sq = e.sq + luft;   // 🌬️ atmen
+  m.scale.set(b * (1 - sq * 0.5), b * (1 + sq), b * (1 - sq * 0.5));
   const plattK = e.plattT > 0 ? clamp((PLATT_ZEIT - e.plattT) / 0.07, 0, 1) * clamp(e.plattT / 0.2, 0, 1) : 0;
   if (plattK > 0) {   // 🥞 platt gehauen: ganz flach und breit, liegt auf dem Boden
     const sy = 1 - plattK * 0.9, sb = 1 + plattK * 0.8;
@@ -2219,13 +2231,20 @@ function modellUpdate(e, dt) {
   const u = m.userData;
   // 💪 Jeder Arm greift nach der Hand auf SEINER Seite – so kreuzen sich die Arme nie
   // (Arm 0 sitzt bei Modell-x < 0, Arm 1 bei x > 0)
-  const ziele = [m.worldToLocal(e.haende[0].clone()), m.worldToLocal(e.haende[1].clone())];
+  const ziele = [0, 1].map(i => m.worldToLocal(e === ich ? e.haende[i].clone() : ANI.handWeich(e, i, dt, new THREE.Vector3())));
   if (ziele[0].x > ziele[1].x) ziele.reverse();
   if (u.monster && istKnochen(e) && e.schwungT > 0) {   // 🦴 zustechen: Arm nach vorne (Modell-Arm 0 = rechte Hand)
     const z = ziele[e.stichHand ? 0 : 1], q = Math.sin((1 - e.schwungT / 0.35) * Math.PI); z.lerp(zV.set(e.stichHand ? -0.2 : 0.2, 0.15, 1.1), q);
   }
+  if (hauP) ANI.schlagArm(hauP, u.maxArm || 1.1, 1, ziele[1]);
+  else if (u.monster && e.art === 'bot' && !e.klettern && !e.packOpfer) {   // 🧟 Beute ganz nah: Arme gierig nach vorne strecken
+    const z = istMonster(e) && e.ziel2, nah = z && !z.zerrupft ? clamp((4.5 - z.pos.distanceTo(e.pos)) / 2.5, 0, 1) : 0;
+    e.gier = (e.gier || 0) + (nah - (e.gier || 0)) * (1 - Math.exp(-dt * 6));
+    if (e.gier > 0.02) for (const i of [0, 1]) ziele[i].lerp(zV.set((i ? 1 : -1) * 0.3, 0.25 + Math.sin(A.uhr * 9 + i * 2) * 0.12, 0.95).multiplyScalar(u.maxArm || 1.1), e.gier * 0.75);
+  }
   if (plattK > 0.3) { ziele[0].set(-0.72, -0.3, 0.12); ziele[1].set(0.72, -0.3, 0.12); }   // 🥞 Arme liegen platt zur Seite
   for (let i = 0; i < 2; i++) armSetzen(u.arme[i], u.haende[i], u.monster ? u.schulter[i] : SCHULTER[i], ziele[i], u.maxArm || 1.1);
+  if (!u.monster) for (let i = 0; i < 2; i++) ANI.finger(u.haende[i], e.klettern || e.packT > 0 ? 0.85 : (e.aHand && e.aHand[i].los > 0.15) ? 0 : e.boden ? 0.08 : 0.4, dt);   // ✋ greifen / öffnen
   // 🗣️ Mund bewegt sich beim Sprechen (e.redeP kommt aus dem Sprachchat, 0 = still … 1 = laut)
   e.redeP = (e.redeP || 0) * Math.exp(-dt * 9);
   {
@@ -2243,11 +2262,12 @@ function modellUpdate(e, dt) {
     const a = u.angstP, zit = a > 0.05 ? Math.sin(performance.now() / 22 + e.pos.z) * 0.006 * a : 0;
     for (const g of u.augen) {
       const raus = a * ({ weiss: 0.1, iris: 0.2, pupille: 0.21, glanz: 0.215 })[g.art], gr = g.art === 'weiss' ? 1 + a * 0.45 : g.art === 'pupille' ? 1 - a * 0.45 : g.art === 'iris' ? 1 + a * 0.15 : 1 + a * 0.4;
-      g.m.position.set(g.p.x * (1 + a * 0.25) + zit, g.p.y + a * 0.03, g.p.z + raus);
+      const guck = g.art === 'iris' || g.art === 'pupille' ? clamp(A.k || 0, -1, 1) * 0.016 : 0;   // 👀 Pupillen schauen mit
+      g.m.position.set(g.p.x * (1 + a * 0.25) + zit + guck, g.p.y + a * 0.03, g.p.z + raus);
       g.m.scale.set(g.s.x * gr, g.s.y * gr, g.s.z * (g.art === 'weiss' ? 1 + a * 1.6 : 1));
     }
     for (const b of u.brauen) { b.m.position.y = b.y + a * 0.085; b.m.rotation.z = b.r - b.sx * a * 0.55; }
-    if (a > 0.05) { m.position.x += zit * 2.5; m.rotation.z = zit * 4; u.blinzel = Math.max(u.blinzel, 0.5); } else m.rotation.z = 0;
+    if (a > 0.05) { m.position.x += zit * 2.5; m.rotation.z = leanZ + zit * 4; u.blinzel = Math.max(u.blinzel, 0.5); }
   }
   if (u.mundAuf) {
     const auf = u.mundP > 0.05;
@@ -2257,13 +2277,13 @@ function modellUpdate(e, dt) {
   }
   if (u.lider) {   // 😉 blinzeln + 🐒 Schwanz wedeln
     u.blinzel -= dt;
-    for (const l of u.lider) l.visible = u.blinzel < 0;
-    if (u.blinzel < -0.13) u.blinzel = 1.8 + Math.random() * 3.5;
-    const sp = Math.min(1, Math.hypot(e.vel.x, e.vel.z) / 6);
-    u.schwanz.rotation.y = Math.sin(performance.now() / 1000 * (3 + sp * 6) + e.pos.x) * (0.18 + sp * 0.15);
+    for (const l of u.lider) { l.visible = u.blinzel < 0; l.userData.sy ??= l.scale.y; if (l.visible) l.scale.y = l.userData.sy * (0.25 + 0.75 * Math.sin(clamp(-u.blinzel / 0.17, 0, 1) * Math.PI)); }
+    if (u.blinzel < -0.17) u.blinzel = Math.random() < 0.2 ? 0.09 : 1.8 + Math.random() * 3.5;   // manchmal doppelt blinzeln
+    ANI.schwanz(u.schwanz, A, dreh, dt);
   }
   if (u.monster) {
-    u.wackel(performance.now() / 1000 + e.pos.x, u.mundP || 0);
+    u.uhr = (u.uhr ?? Math.random() * 30) + dt * (1 + (e.gier || 0) * 1.3);   // aufgeregt = schneller
+    u.wackel(u.uhr, Math.max(u.mundP || 0, (e.gier || 0) * (0.55 + Math.sin(u.uhr * 7) * 0.25), Math.max(0, hauP) * 0.8));   // 👹 Maul auf beim Jagen und Zuschlagen
     if (!u.waffe || u.waffe.userData.typ !== waffeOk(e.waffe)) { if (u.waffe) u.haende[1].remove(u.waffe); u.waffe = baueWaffe(waffeOk(e.waffe)); u.haende[1].add(u.waffe);
       if (u.waffeL) { u.haende[0].remove(u.waffeL); u.waffeL = null; }
       if (beideHaende(waffeOk(e.waffe))) { u.waffeL = baueWaffe(waffeOk(e.waffe)); u.haende[0].add(u.waffeL); } }
@@ -2276,6 +2296,11 @@ function modellUpdate(e, dt) {
   if (e.art === 'bot' && (!netz.aktiv || netz.host)) { const z = istMonster(e) && e.ziel2; e.nick = z ? clamp(Math.atan2(z.pos.y - e.pos.y, Math.max(1, Math.hypot(z.pos.x - e.pos.x, z.pos.z - e.pos.z))), -1, 1) : 0; }
   e.nickVis = (e.nickVis || 0) + ((plattK > 0 ? 0 : e.nick || 0) - (e.nickVis || 0)) * (1 - Math.exp(-dt * 14));
   kopfKippen(m, e.nickVis);
+  if (u.kopfGruppe) {   // 👀 Kopf dreht sich mit und gleicht das Neigen vom Körper aus
+    const w = ANI.blick(e, m, A, dt, affen.values(), dreh, e.art === 'bot' && !gehalten), k = u.kopfGruppe;
+    k.rotation.y = (u.monster ? k.rotation.y * (1 - Math.min(1, Math.abs(w) * 2)) : 0) + w * 0.8;
+    k.rotation.x -= A.n * 0.7; if (!u.monster) k.rotation.z = -leanZ * 0.6 + Math.sin(A.uhr * 0.9) * 0.05 * A.ruhe;
+  }
 }
 
 // ---------------------------------------------------------------------
@@ -2697,6 +2722,7 @@ function ichBewegen(dt) {
   }
 
   // Hände + Arme zeichnen
+  ANI.ichTakt(e, gier, nick, dt);
   for (let i = 0; i < 2; i++) {
     const h = hand[i];
     const armWeg = e.fehlt.has(i ? 'armR' : 'armL') && !monster;
@@ -2755,8 +2781,9 @@ function ichBewegen(dt) {
     else if (h.gedrueckt && !festgehalten(e)) wo = tmpA.copy(kamera.position).addScaledVector(handRichtung(h.seite, tmpB), reich * 0.85);
     else if (i === 1 && monster && istCyborg(e) && ichPack && e.schwungT > 0) wo = tmpA.copy(kamera.position).addScaledVector(kamera.getWorldDirection(tmpB), 0.55 + Math.sin((1 - e.schwungT / 0.35) * Math.PI) * 0.45);   // 🦾 Faust schnellt zum Affen
     else if (i === 1 && monster && istCyborg(e)) wo = kamera.localToWorld(tmpA.set(0.27, -0.24 + Math.sin(jetzt * 2 + i) * 0.01, -0.42));   // 🦾 Robo-Hand gut sichtbar
-    else wo = kamera.localToWorld(tmpA.set(h.seite * 0.3, -0.33 + Math.sin(jetzt * 2 + i) * 0.01, -0.45));
+    else wo = kamera.localToWorld(ANI.ichRuhe(h.seite, i, tmpA));
     e.haende[i].copy(wo);
+    if (!vr.an) { wo = ANI.ichHand(i, wo, kamera, dt, tmpA); ANI.ichFinger(ichHaende[i], h.fest || (ichPack && i === ichPack.h) || ichZupf && i === ichZupf.h ? 1 : h.gedrueckt ? 0 : 0.35, dt); }
     ichHaende[i].position.copy(wo);
     ichHaende[i].quaternion.copy(vr.an ? vr.handQ[i] : kamera.quaternion);
     if (vr.an) (vr.handAlt[i] ||= new THREE.Vector3()).copy(wo);
@@ -2767,6 +2794,7 @@ function ichBewegen(dt) {
     const duenn = i === 1 && monster && istCyborg(e) ? 0.35 : 1;
     ichArme[i].scale.set(duenn, Math.max(0.05, l - 0.06), duenn);
     ichArme[i].quaternion.setFromUnitVectors(OBEN, d.normalize());
+    ANI.biegen(ichArme[i], l, reich * 0.95, armPol.set(h.seite * 0.8, -0.7, 0).applyQuaternion(kamera.quaternion), i === 1 && monster && armWaffe(e) ? 0.2 : 0.55);
     if (i === 1 && monster && armWaffe(e)) ichHaende[1].quaternion.setFromUnitVectors(HINTEN_Z, d);   // 🌀 Bohrer zeigt vom Arm weg
   }
 }
@@ -3035,17 +3063,11 @@ function botUpdate(e, dt) {
   if (e.pos.distanceTo(e.letztePos) < 1.2 * dt) e.steckT += dt; else e.steckT = Math.max(0, e.steckT - dt);
   e.letztePos.copy(e.pos);
   if (e.pos.y < (karte.absturz ?? -5) || Math.abs(e.pos.x) > karte.rand + 6 || Math.abs(e.pos.z) > karte.rand + 6) { if (e === ich && karte.absturz) meldung('🌌 Ins All getrieben!<br><small>Zurück zur Station …</small>', '#9fd8ff', 1.8); zufallsSpawn(e.pos); e.vel.set(0, 0, 0); }
-  // Hände schwingen beim Hüpfen
-  // weich zwischen "am Boden" und "in der Luft" überblenden (nicht hart umschalten)
-  const pZiel = e.boden ? 0 : Math.min(1, e.sprungT * 2.5);
-  e.hpose = (e.hpose ?? 0) + (pZiel - (e.hpose ?? 0)) * (1 - Math.exp(-dt * (pZiel > (e.hpose ?? 0) ? 10 : 7)));
-  const p = e.hpose, schwung = Math.sin(e.sprungT * 9) * 0.5 + 0.5;
-  const hf = 1 - Math.exp(-dt * 22);
+  // 🐒 Hände: aufstützen, abstoßen, nach vorne schwingen (animation.js)
+  if (e.aHop) e.aHop.g = SCHWERKRAFT * (karte.schwer ? karte.schwer(e.pos) : 1);
+  const hf = 1 - Math.exp(-dt * 24);
   for (let i = 0; i < 2; i++) {
-    const s = i ? 1 : -1;
-    const lokal = new THREE.Vector3(s * 0.45, -0.35 + p * 0.5 + Math.sin(e.sprungT * 9 + i * 3) * 0.08 * p, 0.55 - p * 0.75 + (e.boden ? Math.sin(e.laufPhase = (e.laufPhase || 0) + dt * Math.hypot(e.vel.x, e.vel.z) * 2.2) * (i ? 0.12 : -0.12) * Math.min(1, Math.hypot(e.vel.x, e.vel.z) / 3) : 0));
-    if (istMonster(e)) lokal.set(s * 0.6, -0.4 + p * 0.9, 1.3 - p * 1.6 + Math.sin(e.sprungT * 7 + i * 3) * 0.3 * schwung);
-    tmpHand.copy(e.pos).add(rotY(lokal, e.ry + Math.PI));
+    ANI.hopsHand(e, i, istMonster(e), R, tmpHand);
     if (e.haende[i].distanceToSquared(tmpHand) > 9) e.haende[i].copy(tmpHand); else e.haende[i].lerp(tmpHand, hf);
   }
 }
@@ -4321,8 +4343,9 @@ function zerrupfUpdate(dt) {
   for (let i = flocken.length - 1; i >= 0; i--) {
     const f = flocken[i];
     f.t -= dt; f.v.y -= dt * (f.stern ? 7 : 2.5); f.v.multiplyScalar(Math.exp(-dt * (f.stern ? 0.5 : 1.8)));
-    f.m.position.addScaledVector(f.v, dt); f.m.rotation.x += dt * 5; f.m.rotation.y += dt * 4;
-    f.m.scale.setScalar(f.gr * clamp(f.t * 2, 0, 1));
+    f.m.position.addScaledVector(f.v, dt); f.ph ??= Math.random() * 6; f.alt = (f.alt || 0) + dt; if (!f.stern) { f.m.position.x += Math.sin(f.alt * 5 + f.ph) * dt * 0.35; f.m.position.z += Math.cos(f.alt * 4 + f.ph) * dt * 0.35; }   // Watte schaukelt wie eine Feder
+    f.m.rotation.x += dt * (1 + f.v.length() * 2); f.m.rotation.y += dt * 3;
+    f.m.scale.setScalar(f.gr * Math.min(1, f.alt * 14) * clamp(f.t * 2, 0, 1) * (f.stern ? 1 + Math.sin(f.alt * 18) * 0.25 : 1));
     if (f.t <= 0) { szene.remove(f.m); flocken.splice(i, 1); }
   }
 }
@@ -6087,7 +6110,7 @@ function schleife(jetzt) {
     // Menü: Kamera kreist langsam um den großen Baum
     const t = jetzt / 9000;
     karte.menuKamera(t, kamera);
-    if (vorschau) { vorschau.rotation.y = ladenOffen ? Math.sin(jetzt / 1400) * 1.1 : jetzt / 1500; vorschau.userData.wackel(jetzt / 1000); }
+    if (vorschau) { vorschau.rotation.y = ladenOffen ? Math.sin(jetzt / 1400) * 1.1 : jetzt / 1500; vorschau.userData.wackel(jetzt / 1000); if (!ladenOffen) ANI.pose(vorschau, jetzt / 1000, armSetzen); else if (vorschau.userData.schwanz) { const t = jetzt / 1000, u = vorschau.userData; u.schwanz.rotation.y = Math.sin(t * 3) * 0.3; for (let i = 0; i < 2; i++) armSetzen(u.arme[i], u.haende[i], SCHULTER[i], new THREE.Vector3((i ? 1 : -1) * (0.55 + Math.sin(t * 1.6) * 0.03), i && Math.sin(t * 0.8) > 0.4 ? 0.45 + Math.sin(t * 9) * 0.05 : -0.35 + Math.sin(t * 2) * 0.03, 0.2)); } }
   }
   bildNr++;
   if (spiel.laeuft && ich && !karte.lobby && karte.id !== 'backrooms') {   // 🌬️ drinnen (Höhle, Haus, Parkhaus): leiser Wind

@@ -626,8 +626,8 @@ export function weitereKarten(w) {
       for (const p of eisDaten.pinguine) {   // 🐧 watscheln im Kreis
         p.w += dt * p.v;
         const x = p.mx + Math.cos(p.w) * p.r, zz = p.mz + Math.sin(p.w) * p.r;
-        p.g.position.set(x, Math.abs(Math.sin(zeit * 8 + p.r)) * 0.04, zz);
-        p.g.rotation.set(0, -p.w, Math.sin(zeit * 8 + p.r) * 0.15);
+        p.g.position.set(x, Math.abs(Math.sin(zeit * 8 + p.r)) * 0.07 + Math.max(0, Math.sin(zeit * 0.9 + p.r * 2) - 0.93) * 5, zz);   // ab und zu ein Hüpfer
+        p.g.rotation.set(Math.sin(zeit * 16 + p.r) * 0.05, -p.w + Math.sin(zeit * 8 + p.r) * 0.12, Math.sin(zeit * 8 + p.r) * 0.2);
       }
       if (flocken) {
         const p = flocken.geometry.attributes.position;
@@ -909,11 +909,11 @@ export function weitereKarten(w) {
       for (const t of stadt.tauben) {
         t.w += dt * t.v;
         t.g.position.set(t.mx + Math.cos(t.w) * t.r, t.y + Math.sin(t.w * 3) * 0.6, t.mz + Math.sin(t.w) * t.r);
-        t.g.rotation.set(0, -t.w, 0.3);
-        const s = Math.sin(zeit * 14 + t.r) * 0.7;
+        t.g.rotation.set(Math.cos(t.w * 3) * -0.12, -t.w, 0.28 + Math.sin(t.w * 2) * 0.12);
+        const gleit = Math.max(0, Math.min(1, Math.sin(zeit * 0.8 + t.r) * 3)), s = Math.sin(zeit * 15 + t.r) * 0.8 * (1 - gleit) + 0.12 * gleit;   // flattern und zwischendurch gleiten
         for (const [p, sg] of t.fl) p.rotation.z = sg * s;
       }
-      for (const [q, m] of stadt.waesche.entries()) m.rotation.y = Math.sin(zeit * 2.5 + q) * 0.35;   // 👕 Wäsche flattert
+      for (const [q, m] of stadt.waesche.entries()) { m.rotation.y = Math.sin(zeit * 2.5 + q) * 0.25 + Math.sin(zeit * 0.7 + q) * 0.15; m.rotation.x = Math.sin(zeit * 1.9 + q * 1.4) * 0.18 + 0.08; }   // 👕 Wäsche flattert
     },
     klang(s) {
       if (Math.random() < 0.5) { s.ton(330, 0.3, 0.03, 'square'); s.ton(415, 0.3, 0.025, 'square'); }   // 🚗 Hupe
@@ -1258,7 +1258,7 @@ export function weitereKarten(w) {
       if (FP.karuDeko) FP.karuDeko.rotation.y = -ka;
       for (const pf of FP.pferde) {
         const a = ka + pf.k / 8 * Math.PI * 2, r = pf.k % 2 ? 5.2 : 3.6, x = Math.cos(a) * r, zz = Math.sin(a) * r, y = 1.5 + Math.sin(T * 2.2 + pf.k * 1.3) * 0.35;
-        pf.g.position.set(x, y, zz); pf.g.rotation.y = -a + Math.PI;   // schaut in Fahrtrichtung
+        pf.g.position.set(x, y, zz); pf.g.rotation.y = -a + Math.PI; pf.g.rotation.x = Math.cos(T * 2.2 + pf.k * 1.3) * 0.12;   // schaut in Fahrtrichtung
         pf.p.setzen(x, y + 0.3, zz);
       }
       // 🎡 Riesenrad
@@ -1266,7 +1266,7 @@ export function weitereKarten(w) {
       if (FP.rad) FP.rad.rotation.z = rw;
       for (const gd of FP.gondeln) {
         const a = rw + gd.k / RR.n * Math.PI * 2, x = RR.x + Math.cos(a) * RR.r, y = RR.y + Math.sin(a) * RR.r - 2.6;
-        gd.g.position.set(x, y, RR.z); gd.g.rotation.z = Math.sin(T * 1.3 + gd.k) * 0.04;
+        gd.g.position.set(x, y, RR.z); gd.g.rotation.z = Math.sin(T * 1.3 + gd.k) * 0.06 + Math.cos(a) * 0.05;
         gd.p.setzen(x, y, RR.z);
       }
       // 🗼 Freifall-Turm: 4 s unten, 8 s hoch, 2 s oben, 1,2 s RUNTER
@@ -1291,7 +1291,7 @@ export function weitereKarten(w) {
         sc.p.setzen(x, 0.34, zz);
       }
       // 🎈 Ballons wackeln, 💡 Lichter
-      for (const b of FP.ballons) b.m.position.y = b.y + Math.sin(T * 1.5 + b.w) * 0.12;
+      for (const b of FP.ballons) { b.m.position.y = b.y + Math.sin(T * 1.5 + b.w) * 0.12; b.m.rotation.z = Math.sin(T * 1.1 + b.w) * 0.14; b.m.rotation.x = Math.sin(T * 0.8 + b.w * 2) * 0.1; }
       const PMm = parkMat();
       for (const [k, m] of PMm.birne.entries()) m.emissiveIntensity = (nacht ? 1.8 : 0.8) * (0.6 + 0.4 * (Math.sin(T * 4 + k * 1.6) > 0 ? 1 : 0));
       for (const m of FP.birnen) m.emissiveIntensity = Math.sin(T * 3) > 0.5 ? 2.5 : 0.2;
@@ -1299,7 +1299,7 @@ export function weitereKarten(w) {
       // 🛶 Boote um den Splash-Berg
       for (const b of FP.boote) {
         const a = T * 0.22 + b.k / 4 * Math.PI * 2, x = Math.cos(a) * 18, zz = PARK_WASSER.mz + Math.sin(a) * 4.6;
-        b.g.position.set(x, 0.42 + Math.sin(T * 2 + b.k) * 0.05, zz); b.g.rotation.y = Math.atan2(-Math.sin(a) * 18, Math.cos(a) * 4.6) + Math.PI;
+        b.g.position.set(x, 0.42 + Math.sin(T * 2 + b.k) * 0.05, zz); b.g.rotation.y = Math.atan2(-Math.sin(a) * 18, Math.cos(a) * 4.6) + Math.PI; b.g.rotation.x = Math.sin(T * 1.7 + b.k) * 0.05; b.g.rotation.z = Math.sin(T * 1.2 + b.k * 2) * 0.06;
         b.p.setzen(x, 0.45, zz);
       }
       // 🏴‍☠️ Piratenschiff schaukelt
@@ -1662,6 +1662,7 @@ export function weitereKarten(w) {
         g.m.rotation.y = meins ? Math.sin(zeit * 1.5) * 0.4 : zeit * 0.6 + g.x;   // meins schaut nach vorne und wackelt
         g.m.position.y = 1.15 + (meins ? Math.abs(Math.sin(zeit * 4)) * 0.15 : 0);
         if (g.m.userData.wackel) g.m.userData.wackel(zeit + g.x);
+        if (g.m.userData.pose) g.m.userData.pose(zeit + g.x);
       }
       if (wahlRing) wahlRing.rotation.z = zeit;
     },
