@@ -19,7 +19,7 @@ export function koerperSpiel(w) {
   // Welches Stück ist im Fadenkreuz?
   function ziel(weit = 2.9) {
     const dir = blick(), gruppen = [];
-    for (const p of alle()) if (p.g.visible && p.g.position.distanceTo(kamera.position) < weit + 0.8) gruppen.push(p.g);
+    for (const p of alle()) if (p.g.visible && p.g.position.distanceTo(kamera.position) < weit + 0.8) { p.g.updateMatrixWorld(true); gruppen.push(p.g); }
     if (!gruppen.length) return null;
     strahl.set(kamera.position, dir); strahl.camera = kamera; strahl.far = weit;
     const hit = strahl.intersectObjects(gruppen, true).find(x => x.face && !x.object.isSprite && !x.object.userData.lochTeil);
@@ -187,13 +187,19 @@ export function koerperSpiel(w) {
     if (!h.gedrueckt) { start[hi] = false; if (hi === 1) werk = null; return false; }
     if (start[hi]) return true;
     if (!neu || !frei || !w.darf(e)) return false;
-    const Z = ziel(); if (!Z) return false;
     const typ = w.waffe(e), andere = inHand(e.id, 1 - hi);
+    // 🪚🌀 Säge / Bohrer laufen, solange E gehalten wird – einfach über die Teile fahren (nur wenn welche in der Nähe sind)
+    if (hi === 1 && (typ === 'saege' || typ === 'bohrer') && e.waffeAus) {
+      if (![...alle()].some(p => p.g.position.distanceTo(e.pos) < 3.5)) { h.kpAlt = false; return false; }
+      if (!w.bereit(e)) { h.kpAlt = false; return true; }
+      werk = { p: null, t: 0, linie: new THREE.Vector2(), alt: null, ton: 0, loch: 0 }; start[1] = true; return true;
+    }
+    const Z = ziel(); if (!Z) return false;
     if (hi === 1 && typ === 'hammer') return false;                                  // 🔨 der Hammer wird ausgestreckt und trifft selbst
-    if (hi === 1 && (typ === 'saege' || typ === 'bohrer') && e.waffeAus) { if (!w.bereit(e)) return false; werk = { p: null, t: 0, linie: new THREE.Vector2(), alt: null, ton: 0, loch: 0 }; start[1] = true; return true; }
     if (hi === 1 && typ === 'robohand') { start[1] = true; schlagen(Z, typ); return true; }
     if (typ === 'zinken' && e.waffeAus) {                                             // 🦴 Schaschlik!
-      if (!w.bereit(e) || Z.p.halter || w.spiessVoll(e, hi) || amSpiess(e.id, hi).length >= SPIESS_MAX) return false;
+      if (!w.bereit(e)) { h.kpAlt = false; return true; }   // fährt noch aus: Taste halten reicht
+      if (Z.p.halter || w.spiessVoll(e, hi) || amSpiess(e.id, hi).length >= SPIESS_MAX) return false;
       start[hi] = true; tu(Z.p, 'nimm', { h: hi, d: 1 }); return true;
     }
     start[hi] = true;
