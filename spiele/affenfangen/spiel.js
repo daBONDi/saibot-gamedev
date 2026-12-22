@@ -2457,7 +2457,7 @@ function ichBewegen(dt) {
     const dir = handRichtung(h.seite, tmpA);
     if (monster && istKnochen(e) && h.gedrueckt && !h.fest && spiel.phase === 'laeuft') {   // 🦴 Affe vor der Hand? Zustechen statt festhalten
       const opfer = affeImGriff(dir, 1.5);
-      if (opfer) { h.packVersuch = true; knochenStich(hi, opfer); continue; }
+      if (opfer) { if (knochenStich(hi, opfer)) h.packVersuch = true; h.fest = false; continue; }   // noch Pause? Taste halten, dann sticht er gleich
     }
     if (monster && kannGreifen(e) && h.gedrueckt && !h.fest && spiel.phase === 'laeuft') {
       if (!ichPack && (!nurLinks(e) || hi === 0)) {   // Schrotti, Cyborg, Moderbart, Hammertimer packen nur mit LINKS
@@ -3153,11 +3153,12 @@ function waffeAusloesen() {
 }
 // 🦴 Knochenspießer: mit EINER Hand zustechen (h = 0 links, 1 rechts, null = abwechselnd)
 function knochenStich(h = null, opfer = null) {
-  if (!ich || spiel.phase !== 'laeuft' || ich.waffeT > 0 || festgehalten(ich)) return;
+  if (!ich || spiel.phase !== 'laeuft' || ich.waffeT > 0 || festgehalten(ich)) return false;
   const dir = opfer ? new THREE.Vector3().subVectors(opfer.pos, ich.pos).normalize() : kamera.getWorldDirection(new THREE.Vector3());
   h ??= 1 - (ich.stichHand ?? 0);
   if (!netz.aktiv || netz.host) waffeHost(ich, dir, h);
   else { ich.stichHand = h; ich.waffeT = WAFFEN.zinken.abk; senden(netz.conn, { t: 'waffe', h, d: [r2(dir.x), r2(dir.y), r2(dir.z)] }); }
+  return true;
 }
 // F (Schrotti / Moderbart mit ausgefahrener Waffe): durch die Wand bohren bzw. Turbo
 function waffeSpezial() {
