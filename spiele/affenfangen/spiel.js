@@ -3034,6 +3034,7 @@ function rundeStarten() {
   // ⏱️ Rundenzeit + 👹 Monster am Anfang (aus dem Menü / der Lobby)
   const zw = $('zeit').value, hw = $('hunter').value;
   spiel.phase = 'laeuft'; spiel.zeit = zw === 'auto' ? RUNDEN_ZEIT[spiel.modus] : +zw > 0 ? +zw : ENDLOS; spiel.sonarT = SONAR_ZEIT; spiel.aufT = AUFDECK_ZEIT; spiel.aufZeigen = 0;
+  if (spiel.modus === 'jagd' && zw === 'auto' && ['daecher', 'freizeitpark', 'spukschloss'].includes(karte.id)) spiel.zeit = 240;   // 🧸 große Karten: weitere Wege, eine Minute mehr
   const liste = [...affen.values()];
   if (spiel.modus === 'sandbox') spiel.zeit = ENDLOS;
   if (spiel.modus === 'seeker') spiel.zeit = SEEKER_ZEIT;   // 🔎 fest: 2 Minuten, kann man nicht ändern
