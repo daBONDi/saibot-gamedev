@@ -17,11 +17,11 @@ if (VR_TEST) {
     window.vrTestGeraet = geraet;
   } catch (e) { console.warn('VR-Emulator konnte nicht laden', e); }
 }
-import { weitereKarten } from './karten.js?v=23';
+import { weitereKarten } from './karten.js?v=24';
 import { koerperSpiel } from './koerper.js?v=2';
 import { kosmetikAnbauen, koOk, zufallsKo, laden, bananenDazu, ladenZeigen, KOSMETIK, SLOTS, koSichern } from './kosmetik.js?v=8';
 
-const VERSION = 28;
+const VERSION = 29;
 const VORSILBE = 'affenfangen-raum-';
 const PEERJS_URL = 'https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js';
 const MAX_SPIELER = 10;
@@ -53,9 +53,10 @@ const r2 = x => Math.round(x * 100) / 100;
 
 const FARBEN = ['#8a5a32', '#d98a3d', '#f2d16b', '#8d8d8d', '#3b3b3b', '#e86f9a', '#6fb3ff', '#62c46b', '#a67cff', '#ffffff', '#ff5a5a', '#2fd1c4'];
 const BOT_NAMEN = ['Kokos', 'Mango', 'Flitzi', 'Wuschel', 'Bambus', 'Kiwi', 'Zappel', 'Pfirsich', 'Brummi', 'Lulu'];
-const MODUS_NAME = { lava: '👹 Monster-Seuche', fangen: '🖐️ Klassisch Fangen', raeuber: '👮 Räuber und Gendarm', seeker: '🔎 Seeker', sandbox: '🧪 Sandbox', frei: '🌴 Freies Klettern' };
+const MODUS_NAME = { lava: '👹 Monster-Seuche', fangen: '🖐️ Klassisch Fangen', raeuber: '👮 Räuber und Gendarm', seeker: '🔎 Seeker', jagd: '🧸 Plüsch-Jagd', sandbox: '🧪 Sandbox', frei: '🌴 Freies Klettern' };
+const JAGD_ZIEL = 15, JAGD_MONSTER = 2, JAGD_SCHUTZ = 3;   // 🧸 Plüsch-Jagd: so oft müssen die Monster jemanden erwischen
 const SEEKER_SPIELER = 5, SEEKER_ZEIT = 120;   // 🔎 Seeker-Modus: fest, kann man nicht bearbeiten
-const RUNDEN_ZEIT = { seeker: 120, sandbox: 99999, raeuber: 180, lava: 150, parasit: 150, fangen: 120, frei: 0 };
+const RUNDEN_ZEIT = { seeker: 120, jagd: 180, sandbox: 99999, raeuber: 180, lava: 150, parasit: 150, fangen: 120, frei: 0 };
 const ENDLOS = 99999;   // ♾️ Runde ohne Zeitlimit
 const SONAR_ZEIT = 45;
 const AUFDECK_ZEIT = 30, AUFDECK_DAUER = 5;   // 📡 alle 30 s sieht jeder jeden für 5 s als Drahtgitter
@@ -399,6 +400,7 @@ const KARTEN_IDS = Object.keys(KARTEN);
 let karte = null;
 function karteOk(id) { return KARTEN[id] ? id : 'urwald'; }
 function karteLaden(id) {
+  platzKarte = '';   // 🧸 sichere Plätze neu suchen
   id = karteOk(id);
   if (karte && karte.id === id) return;
   for (const o of [...kartenGruppe.children]) { kartenGruppe.remove(o); o.traverse(x => { if (x.geometry) x.geometry.dispose(); }); }
@@ -2068,6 +2070,53 @@ function knastPlatz(n) {
   const [x, y, z] = karte.spawn(2 * j + 1, 2 * k);
   return new THREE.Vector3(x, y - 1 + R, z);
 }
+// 🧸 Plüsch-Jagd: sichere Plätze auf der ganzen Karte. Von den Startplätzen aus „läuft“ die Suche Schritt für Schritt weiter,
+//    so sind nur Plätze dabei, die man auch wirklich erreichen kann (nicht in Wänden, nicht im Wasser, nicht auf fahrenden Sachen).
+var platzListe = [], platzKarte = '';   // (var: karteLaden setzt es schon beim Start zurück)
+function sicherePlaetze() {
+  if (platzKarte === karte.id) return platzListe;
+  const S = 2, p = new THREE.Vector3(), innen = karte.rand - 4, da = new Set(), offen = [], gut = [];
+  const frei = (x, y, z) => { for (const [a, b, c] of [[0, 0, 0], [0.4, 0, 0], [-0.4, 0, 0], [0, 0, 0.4], [0, 0, -0.4], [0, 0.6, 0]]) if (inWand(p.set(x + a, y + b, z + c))) return false; return true; };
+  const boden = (x, z, y0) => {   // von y0 nach unten: wo steht man dort?
+    if (inWand(p.set(x, y0, z))) return null;
+    for (let y = y0; y > y0 - 12; y -= 0.15) if (inWand(p.set(x, y, z))) { const s = y + 0.15 + R; return frei(x, s, z) ? s : null; }
+    return null;
+  };
+  const faehrt = (x, y, z) => KOLL.some(c => (c.bew || c.dreh || c.huepf) && y > (c.y0 ?? 0) - 1 && y < (c.y1 ?? 0) + 2 && (c.typ === 'box' ? x > c.x0 - 2 && x < c.x1 + 2 && z > c.z0 - 2 && z < c.z1 + 2 : Math.hypot(x - c.x, z - c.z) < c.r + 2));
+  const dazu = (i, k, y) => { const n = `${i},${k},${Math.round(y / 1.5)}`; if (da.has(n)) return; da.add(n); offen.push([i, k, y]); };
+  for (let i = 0; i < 24; i++) { const [x, y, z] = karte.spawn(i, 24), a = Math.round(x / S), b = Math.round(z / S), h = boden(a * S, b * S, y + 0.6); if (h !== null) dazu(a, b, h); }
+  for (let n = 0; n < offen.length && n < 9000; n++) {
+    const [i, k, y] = offen[n], x = i * S, z = k * S;
+    if (!(karte.wasser && karte.wasser(p.set(x, y, z))) && !faehrt(x, y, z)) gut.push(new THREE.Vector3(x, y + 0.05, z));
+    for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const nx = x + a * S, nz = z + b * S; if (Math.abs(nx) > innen || Math.abs(nz) > innen) continue;
+      if (inWand(p.set(x + a, y + 0.7, z + b))) continue;
+      const h = boden(nx, nz, y + 0.9); if (h !== null) dazu(i + a, k + b, h);
+    }
+  }
+  platzListe = gut; platzKarte = karte.id;
+  return gut;
+}
+// Der Platz, der am weitesten von ALLEN Monstern weg ist (ein bisschen Zufall unter den besten, damit keiner dort warten kann)
+function weitWeg(wer) {
+  const monster = [...affen.values()].filter(e => e !== wer && istMonster(e)), P = sicherePlaetze();
+  if (!P.length || !monster.length) return zufallsSpawn(new THREE.Vector3());
+  const weit = P.map(q => Math.min(...monster.map(m => m.pos.distanceTo(q)))), best = weit.reduce((a, b) => Math.max(a, b), 0);
+  const gute = P.filter((q, i) => weit[i] > best * 0.92);
+  return gute[Math.floor(Math.random() * gute.length)].clone();
+}
+function jagdZurueck(e, start = false) {
+  const p = weitWeg(e); e.jagdTot = 0; e.schutzT = JAGD_SCHUTZ;
+  ereignis({ k: 'zurueck', wer: e.id, p: r3(p), st: start ? 1 : 0 });
+  if (e.art === 'fremd') e.netzPos = p.clone();
+}
+const jagdMonster = () => +$('hunter').value || JAGD_MONSTER;
+// 🤖 Wie viele Bots kommen dazu? (menschen = so viele echte Spieler sind schon da)
+function botZahl(menschen, modus = spiel.modus) {
+  if (modus === 'seeker') return Math.max(0, SEEKER_SPIELER - menschen);
+  if (modus === 'jagd') return Math.max(0, +$('affenZahl').value + jagdMonster() - menschen);
+  return +$('bots').value;
+}
 function istMonster(e) { return spiel.modus !== 'frei' && e.lava; }
 // 🧸 Beide Arme ab: Affen haben keine Beine, also kein Laufen, Springen, Klettern und Zappeln mehr
 function armlos(e) { return !istMonster(e) && e.fehlt.has('armL') && e.fehlt.has('armR'); }
@@ -2960,7 +3009,7 @@ function spawnen() {
 }
 function rundeVorbereiten() {
   spiel.phase = 'warten'; spiel.zeit = 4.5; spiel.letzterFaenger = null; spiel.knastPos = null; spiel.sbFrost = false; spiel.sbAufdeck = false; sbAllesWeg(); sbZu();
-  for (const e of affen.values()) { lavaSetzen(e, false); schleimSetzen(e, false); knastSetzen(e, false); e.waechter = false; e.rgFang = e.rgFrei = 0; e.durchT = 0; if (e.maske) { e.maske = false; if (e.modell) kosmetikSetzen(e, e.ko); } e.laerm = 0; e.netzT = e.langsamT = 0; e.faehigT = 3; e.waffeT = 1; e.turboT = 0; e.angriff = null; }
+  for (const e of affen.values()) { lavaSetzen(e, false); schleimSetzen(e, false); knastSetzen(e, false); e.waechter = false; e.jagdTot = 0; e.rgFang = e.rgFrei = 0; e.durchT = 0; if (e.maske) { e.maske = false; if (e.modell) kosmetikSetzen(e, e.ko); } e.laerm = 0; e.netzT = e.langsamT = 0; e.faehigT = 3; e.waffeT = 1; e.turboT = 0; e.angriff = null; }
   bilderLeeren();
   spawnen();
   if (netz.aktiv) senden_alle({ t: 'spawn' });
@@ -2973,7 +3022,7 @@ function rundeStarten() {
   if (spiel.modus === 'sandbox') spiel.zeit = ENDLOS;
   if (spiel.modus === 'seeker') spiel.zeit = SEEKER_ZEIT;   // 🔎 fest: 2 Minuten, kann man nicht ändern
   if (spiel.modus !== 'frei' && spiel.modus !== 'sandbox') {
-    const anzahl = spiel.modus === 'seeker' ? 1 : hw === 'auto' ? (spiel.modus === 'raeuber' ? Math.max(1, Math.min(liste.length - 1, Math.round(liste.length / 4))) : spiel.modus !== 'fangen' && liste.length > 7 ? 2 : 1) : Math.max(1, Math.min(+hw, liste.length - 1));
+    const anzahl = spiel.modus === 'seeker' ? 1 : spiel.modus === 'jagd' ? Math.max(1, Math.min(jagdMonster(), liste.length - 1)) : hw === 'auto' ? (spiel.modus === 'raeuber' ? Math.max(1, Math.min(liste.length - 1, Math.round(liste.length / 4))) : spiel.modus !== 'fangen' && liste.length > 7 ? 2 : 1) : Math.max(1, Math.min(+hw, liste.length - 1));
     const gemischt = liste.sort(() => Math.random() - 0.5);
     for (let i = 0; i < anzahl && i < gemischt.length; i++) lavaSetzen(gemischt[i], true);
   }
@@ -2984,6 +3033,7 @@ function rundeStarten() {
     if (liste.filter(e => e.lava).length > 1 && botG.length) botG[0].waechter = true;   // ein Bot bewacht das Gefängnis
   }
   ereignis({ k: 'los', lava: liste.filter(e => e.lava).map(e => e.id), kp });
+  if (spiel.modus === 'jagd') for (const e of liste) if (!e.lava) jagdZurueck(e, true);   // schon am Anfang weit weg von den Monstern
 }
 function rundeEnde(text) {
   spiel.phase = 'ende'; spiel.zeit = 7; spiel.siegText = text;
@@ -3298,6 +3348,12 @@ function hackenTreffer(a, b) {
 }
 // 👹 Erwischt! (je nach Spielmodus) – teil = welches Körperteil abgerissen wurde
 function erwischen(a, b, teil) {
+  if (spiel.modus === 'jagd') {   // 🧸 zählt – und gleich ploppt er ganz weit weg wieder auf
+    if (b.jagdTot || spiel.phase !== 'laeuft') return;
+    b.jagdTot = 0.01; b.schutzT = 9; a.rgFang = (a.rgFang || 0) + 1;
+    ereignis({ k: 'jagdfang', wer: b.id, von: a.id, teil, n: (spiel.faenge || 0) + 1 });
+    return;
+  }
   if (spiel.modus === 'lava') { lavaSetzen(b, true); ereignis({ k: 'lava', wer: b.id, von: a.id, teil }); }
   else if (spiel.modus === 'parasit') { b.netzT = 0; schleimSetzen(b, true); b.laerm = 0; ereignis({ k: 'schleim', wer: b.id, von: a.id, teil }); }
   else if (spiel.modus === 'sandbox') { b.schutzT = 7; b.sbHeilT = 4.5; ereignis({ k: 'sbfang', wer: b.id, von: a.id, teil }); }   // 🧪 nach kurzer Zeit wieder ganz
@@ -3805,6 +3861,21 @@ function regelnUpdate(dt) {
       if (o.sbHeilT > 0) { o.sbHeilT -= dt; if (o.sbHeilT <= 0 && !o.gepacktVon) { o.fehlt.clear(); o.loecher = []; o.ritze = []; o.ritzN = {}; o.schaden = {}; ereignis({ k: 'sbheil', wer: o.id }); } }
       else if ((o.fehlt.size || (o.loecher.length || o.ritze.length)) && !o.gepacktVon && !o.zerrupft) o.sbHeilT = 9;
     }
+  } else if (spiel.modus === 'jagd') {
+    // 🧸 Plüsch-Jagd: die Monster brauchen 15 Fänge, die Affen kommen immer wieder
+    for (const a of liste) {
+      if (!a.lava) continue;
+      for (const b of liste) {
+        if (b.lava || b.jagdTot || b.schutzT > 0 || !beruehrt(a, b)) continue;
+        erwischen(a, b);
+      }
+    }
+    for (const b of liste) if (b.jagdTot) { b.jagdTot += dt; if (b.jagdTot > 8 || (b.jagdTot > 0.8 && !b.zerrupft && !(b.plattT > 0))) jagdZurueck(b); }
+    if (spiel.zeit <= 30 && spiel.zeit + dt > 30) ereignis({ k: 'rgwarn' });
+    const top = [...liste].sort((x, y) => (y.rgFang || 0) - (x.rgFang || 0))[0];
+    const bester = top && top.rgFang ? ` · ⭐ ${top.name} (${top.rgFang}×)` : '';
+    if (spiel.faenge >= JAGD_ZIEL) rundeEnde(`👹 Die Monster gewinnen! ${JAGD_ZIEL} Mal erwischt!${bester}`);
+    else if (spiel.zeit <= 0) rundeEnde(`🐒 Die Affen gewinnen! Nur ${spiel.faenge} von ${JAGD_ZIEL} erwischt!${bester}`);
   } else if (spiel.modus === 'seeker') {
     // 🔎 Seeker: 1 Seeker gegen 4 Affen. Wer gefangen ist, ist raus (Geist) bis zum Ende.
     for (const a of liste) {
@@ -4488,6 +4559,7 @@ function ereignisZeigen(ev) {
   const ichId = ich && ich.id;
   if (ev.k === 'zahl') { meldung(String(ev.n), '#fff', 0.9); SFX.piep(); }
   else if (ev.k === 'los') {
+    spiel.faenge = 0;
     packAllesWeg(); spiessAllesWeg();
     for (const e of affen.values()) if (e.fehlt.size || (e.loecher.length || e.ritze.length)) { e.fehlt.clear(); e.loecher = []; e.ritze = []; e.ritzN = {}; e.schaden = {}; if (e.modell) kosmetikSetzen(e, e.ko); }
     if (Array.isArray(ev.lava)) for (const e of affen.values()) lavaSetzen(e, ev.lava.includes(e.id));
@@ -4499,6 +4571,7 @@ function ereignisZeigen(ev) {
       else meldung('🦠 Der Parasit ist los …<br><small>Sei LEISE und versteck dich!</small>', '#9dff6a', 3);
     }
     else if (spiel.modus === 'sandbox') meldung(sbChef() ? '🧪 SANDBOX!<br><small>Drück <b>B</b> für das Sandbox-Menü: Monster werden, Bots holen, Sachen bauen …</small>' : '🧪 SANDBOX!<br><small>Der Gastgeber kann hier alles bauen und verwandeln</small>', '#b7f5c5', 4);
+    else if (spiel.modus === 'jagd') meldung(ich && ich.lava ? `🧸 DU BIST EIN MONSTER!<br><small>Erwischt zusammen ${JAGD_ZIEL} Mal jemanden, bevor die Zeit um ist! R = ${waffeText()}</small>` : `🐒 LAUF WEG!<br><small>Die Monster brauchen ${JAGD_ZIEL} Fänge. Wer erwischt wird, kommt weit weg wieder!</small>`, '#ffd166', 3.5);
     else if (spiel.modus === 'seeker') meldung(ich && ich.lava ? `🔎 DU BIST DER SEEKER!<br><small>Fang in 2 Minuten alle 4 Affen! R = ${waffeText()}</small>` : '🐒 LAUF WEG!<br><small>Der Seeker will dich fangen – halte 2 Minuten durch!</small>', '#ffd166', 3.5);
     else if (spiel.modus === 'raeuber') meldung(ich && ich.lava ? `👮 DU BIST GENDARM!<br><small>Fang die Räuber und bewach das 🔒 Gefängnis!</small>` : '🦹 DU BIST RÄUBER!<br><small>Lauf weg! Käfig berühren = Freunde frei 🔓</small>', '#ffd166', 3.5);
     else if (spiel.modus === 'lava') meldung(ich && ich.lava ? `${escapen(MONSTER[monsterOk(ich.monsterTyp)].name)}<br>DU BIST EIN MONSTER!<br><small>Fang alle! R = ${waffeText()}</small>` : 'LOS! Lauf vor den Monstern weg! 👹', '#ffd166', 2.6);
@@ -4511,6 +4584,28 @@ function ereignisZeigen(ev) {
     if (ev.wer === ichId) { meldung(`👹 Du bist jetzt ein Monster!<br><small>R = ${waffeText()}</small>`, '#ff7a3d', 2); SFX.lava(); statistik(s => s.erwischt++); }
     else if (ev.von === ichId) { meldung(`Erwischt: ${name(ev.wer)}! 👹`, '#ffb070', 1.4); SFX.gefangen(); statistik(s => s.gefangen++); bananenDazu(5, 'Gefangen!'); }
     else SFX.gefangen();
+  }
+  else if (ev.k === 'jagdfang') {
+    erwischtBild(ev); spiel.faenge = zahl(ev.n, 0, 999);
+    const st = `${spiel.faenge} / ${JAGD_ZIEL}`;
+    if (ev.wer === ichId) { meldung(`🧸 Erwischt! (${st})<br><small>Gleich kommst du weit weg wieder</small>`, '#ff7a3d', 2); statistik(s => s.erwischt++); }
+    else if (ev.von === ichId) { meldung(`Erwischt: ${name(ev.wer)}! 👹 ${st}`, '#ffb070', 1.5); statistik(s => s.gefangen++); bananenDazu(5, 'Gefangen!'); }
+    else meldung(`👹 ${st}`, '#ffd166', 1);
+    SFX.gefangen();
+  }
+  else if (ev.k === 'zurueck' && Array.isArray(ev.p)) {   // 🧸 weit weg von den Monstern wieder auftauchen
+    const o = affen.get(ev.wer); if (!o) return;
+    if (o.zerrupft) zerrupftWeg(o);
+    ganzMachen(o); o.plattT = o.geworfenT = o.langsamT = o.benommenT = 0; o.gepacktVon = o.spiessVon = null; o.klettern = null; o.kiT = 0.3; o.steckT = 0;
+    o.pos.set(zahl(ev.p[0]), zahl(ev.p[1]), zahl(ev.p[2])); o.vel.set(0, 0, 0); o.letztePos.copy(o.pos);
+    for (const h of o.haende) h.copy(o.pos);
+    if (o.netzPos) o.netzPos.copy(o.pos);
+    for (let k = 0; k < 8; k++) flocke(o.pos, k % 2 === 0);
+    if (o === ich) {
+      for (const h of hand) { h.fest = false; h.pauseT = 0.3; } verlauf.length = 0; WR.an = null;
+      gier = Math.atan2(o.pos.x, o.pos.z); nick = 0;   // zur Mitte schauen
+      if (!ev.st) { meldung(`✨ Wieder da!<br><small>${JAGD_SCHUTZ} Sekunden kann dich keiner fangen</small>`, '#b7f5c5', 1.8); SFX.plopp(1.5); }
+    }
   }
   else if (ev.k === 'sbfang') {
     erwischtBild(ev);
@@ -4786,6 +4881,11 @@ function ereignisZeigen(ev) {
       if (ich.lava ? !frei : !ich.knast) { bananenDazu(20, ich.lava ? 'Alle gefangen!' : 'Überlebt!'); if (!ich.lava) statistik(s => s.ueberlebt++); }
       else bananenDazu(5, 'Runde geschafft');
     }
+    else if (spiel.modus === 'jagd' && ich) {
+      const mGewinnt = spiel.faenge >= JAGD_ZIEL;
+      if (!!ich.lava === mGewinnt) { bananenDazu(20, mGewinnt ? 'Monster gewinnen!' : 'Affen gewinnen!'); if (!ich.lava) statistik(s => s.ueberlebt++); }
+      else bananenDazu(5, 'Runde geschafft');
+    }
     else if (spiel.modus === 'raeuber' && ich) {
       const frei = [...affen.values()].some(e => !e.lava && !e.knast);
       if (ich.lava ? !frei : frei) { bananenDazu(20, ich.lava ? 'Alle eingesperrt!' : 'Räuber gewinnen!'); if (!ich.lava && !ich.knast) statistik(s => s.ueberlebt++); }
@@ -4843,6 +4943,7 @@ function hudUpdate(dt) {
       info += ` · 🔒 ${['⬆️', '↗️', '➡️', '↘️', '⬇️', '↙️', '⬅️', '↖️'][((Math.round(w / (Math.PI / 4)) % 8) + 8) % 8]} ${Math.round(Math.hypot(tx, tz))} m`;
     }
   }
+  if (spiel.modus === 'jagd') info = `👹 ${spiel.faenge || 0} / ${JAGD_ZIEL} erwischt · 🐒 ${liste.filter(e => !e.lava).length} Affen · 👹 ${liste.filter(e => e.lava).length} Monster`;
   if (spiel.modus === 'seeker') info = `🐒 ${liste.filter(e => !e.lava && !e.knast).length} frei · 👻 ${liste.filter(e => e.knast).length} gefangen` + (ich && ich.knast ? ' · Du bist ein Geist – schau zu!' : '');
   if (spiel.modus === 'fangen' && ich) info = `Du warst ${Math.round(ich.dranZeit)} s dran`;
   if (spiel.modus === 'sandbox') info = sbChef() ? `🧪 B = Sandbox-Menü${sb.bau ? ` · F = ${SB_BAU[sb.bau]} bauen` : ''}${sb.fliegen ? ' · 🕊️ WASD + Leertaste/Shift' : ''}${spiel.sbFrost ? ' · ❄️ Bots eingefroren' : ''}` : '🧪 Sandbox';
@@ -5001,9 +5102,12 @@ try { $('karte').value = karteOk(localStorage.getItem('affenfangen-karte')); } c
 function seekerSperre() {   // 🔎 Seeker: Zeit, Monster-Zahl und Bots sind fest
   const sk = $('modus').value === 'seeker';
   for (const id of ['zeit', 'hunter', 'bots']) $(id).disabled = sk;
+  const jg = $('modus').value === 'jagd';   // 🧸 Plüsch-Jagd: man stellt die Affen ein, die Bots füllen auf
+  if (jg) $('bots').disabled = true;
+  $('affenZeile').hidden = !jg;
 }
 $('modus').addEventListener('change', seekerSperre); seekerSperre();
-for (const id of ['zeit', 'hunter']) {   // Einstellungen merken
+for (const id of ['zeit', 'hunter', 'affenZahl']) {   // Einstellungen merken
   try { const v = localStorage.getItem('affenfangen-' + id); if (v && [...$(id).options].some(o => o.value === v)) $(id).value = v; } catch (e) { /* egal */ }
   $(id).addEventListener('change', () => { try { localStorage.setItem('affenfangen-' + id, $(id).value); } catch (e) { /* egal */ } });
 }
@@ -5040,7 +5144,7 @@ function offlineStarten(lobby = false) {
   ich = neuerAffe('ich', meinName(), meineFarbe, 'ich');
   ich.monsterTyp = meinMonster; ich.waffe = meineWaffe; ich.ko = koOk(laden.ko);
   ichArmeFarbe();
-  botsAnlegen(lobby ? Math.min(3, +$('bots').value) : spiel.modus === 'seeker' ? SEEKER_SPIELER - 1 : +$('bots').value);
+  botsAnlegen(lobby ? Math.min(3, +$('bots').value) : botZahl(1));
   spiel.laeuft = true;
   anzeigenImSpiel(true);
   $('raumcode').hidden = true;
@@ -5057,7 +5161,7 @@ const lobbyBetreten = () => { if (netz.aktiv && netz.host) hostStarten(true); el
 function lobbyZeilen() {
   const opt = id => $(id).options[$(id).selectedIndex].textContent;
   const sk = $('modus').value === 'seeker';
-  return ['Nächste Runde', `Karte: ${opt('karte').split(' (')[0]}`, `Spiel: ${opt('modus').split(' (')[0]}`, sk ? `1 Seeker + 4 Affen · ${opt('stufe')}` : `Bots: ${$('bots').value} · ${opt('stufe')}`, sk ? 'Zeit: 2:00 (fest)' : `Zeit: ${opt('zeit')} · Start-Monster: ${opt('hunter')}`, '🔴 Roten Knopf drücken!'];
+  return ['Nächste Runde', `Karte: ${opt('karte').split(' (')[0]}`, `Spiel: ${opt('modus').split(' (')[0]}`, sk ? `1 Seeker + 4 Affen · ${opt('stufe')}` : $('modus').value === 'jagd' ? `${$('affenZahl').value} Affen + ${jagdMonster()} Monster · ${opt('stufe')}` : `Bots: ${$('bots').value} · ${opt('stufe')}`, sk ? 'Zeit: 2:00 (fest)' : `Zeit: ${opt('zeit')} · Start-Monster: ${opt('hunter')}`, '🔴 Roten Knopf drücken!'];
 }
 function lobbyTafel() {
   if (!karte.lobby) return;
@@ -5094,7 +5198,7 @@ function lobbyKnopf(k) {
   else if (k.art === 'modus') { $('modus').value = k.wert; seekerSperre(); SFX.knopf(); }
   else if (k.art === 'bots') { selectWeiter('bots', k.wert, false); SFX.knopf(); }
   else if (k.art === 'stufe') { selectWeiter('stufe', k.wert || 1, true); SFX.knopf(); }
-  else if (k.art === 'zeit' || k.art === 'hunter') { selectWeiter(k.art, k.wert || 1, true); try { localStorage.setItem('affenfangen-' + k.art, $(k.art).value); } catch (e) { /* egal */ } SFX.knopf(); }
+  else if (k.art === 'zeit' || k.art === 'hunter' || k.art === 'affenZahl') { selectWeiter(k.art, k.wert || 1, k.art !== 'affenZahl'); try { localStorage.setItem('affenfangen-' + k.art, $(k.art).value); } catch (e) { /* egal */ } SFX.knopf(); }
   else if (k.art === 'los') { SFX.los(); if (netz.aktiv) hostStarten(false); else offlineStarten(false); return; }
   lobbyTafel();
   const z = lobbyZeilen();
@@ -5129,8 +5233,8 @@ function tabletsMalen() {
   const opt = id => $(id).options[$(id).selectedIndex].textContent.split(' (')[0];
   const modus = $('modus').value, sk = modus === 'seeker';
   const k1 = [{ nurText: true, text: gast ? '🙋 Nur der Gastgeber kann hier etwas ändern' : '🎮 Spielmodus', x: 24, y: 76, b: 976, h: 40, farbe: '#6fd3ff', gr: 30 }];
-  const MODI = [['lava', '👹 Monster-Seuche'], ['fangen', '🖐️ Fangen'], ['raeuber', '👮 Räuber & Gendarm'], ['seeker', '🔎 Seeker'], ['sandbox', '🧪 Sandbox'], ['frei', '🌴 Freies Klettern']];
-  MODI.forEach(([id, name], i) => k1.push({ id: 'modus:' + id, text: name, x: 24 + (i % 3) * 330, y: 122 + Math.floor(i / 3) * 80, b: 316, h: 68, an: modus === id, farbe: '#6fd3ff', aus: gast }));
+  const MODI = [['lava', '👹 Monster-Seuche'], ['fangen', '🖐️ Fangen'], ['raeuber', '👮 Räuber & Gendarm'], ['seeker', '🔎 Seeker'], ['jagd', '🧸 Plüsch-Jagd'], ['sandbox', '🧪 Sandbox'], ['frei', '🌴 Freies Klettern']];
+  MODI.forEach(([id, name], i) => k1.push({ id: 'modus:' + id, text: name, x: 24 + (i % 4) * 246, y: 122 + Math.floor(i / 4) * 80, b: 236, h: 68, gr: 24, an: modus === id, farbe: '#6fd3ff', aus: gast }));
   const zeile = (y, name, art, wert, fest) => {
     k1.push({ nurText: true, text: name, x: 30, y, b: 300, h: 60, links: true, farbe: '#cfe0f5', gr: 26 });
     k1.push({ id: `${art}:-1`, text: '◀', x: 330, y, b: 80, h: 60, aus: gast || fest });
@@ -5138,10 +5242,11 @@ function tabletsMalen() {
     k1.push({ id: `${art}:1`, text: '▶', x: 758, y, b: 80, h: 60, aus: gast || fest });
   };
   zeile(290, '🗺️ Karte', 'karte', opt('karte'));
-  zeile(356, '🤖 Bots', 'bots', sk ? '4 (fest)' : $('bots').value, sk);
+  if (modus === 'jagd') zeile(356, '🐒 Affen', 'affenZahl', $('affenZahl').value);
+  else zeile(356, '🤖 Bots', 'bots', sk ? '4 (fest)' : $('bots').value, sk);
   zeile(422, '🧠 Bots sind', 'stufe', opt('stufe'));
   zeile(488, '⏱️ Rundenzeit', 'zeit', sk ? '2:00 (fest)' : opt('zeit'), sk);
-  zeile(554, '👹 Start-Monster', 'hunter', sk ? '1 (fest)' : opt('hunter'), sk);
+  zeile(554, '👹 Start-Monster', 'hunter', sk ? '1 (fest)' : modus === 'jagd' ? String(jagdMonster()) : opt('hunter'), sk);
   k1.push({ id: 'los', text: '🔴 LOS!', x: 852, y: 290, b: 150, h: 324, farbe: '#ff5a5a', an: !gast, aus: gast, gr: 40 });
   karte.tabletMalen(1, '🎮 Spielmodus & ⚙️ Einstellungen', k1);
   spiegelBauen();
@@ -5302,7 +5407,7 @@ function lobbyZeigen() {
 }
 function lobbyListe(spieler) {
   $('lobListe').innerHTML = '<b>Im Raum:</b><br>' + spieler.map(s => `🐒 <span style="color:${farbeOk(s.f)}">●</span> ${escapen(s.n)}`).join('<br>') +
-    (netz.host ? `<br><small>Dazu kommen ${$('bots').value} Bots · ${MODUS_NAME[$('modus').value]}</small>` : '');
+    (netz.host ? `<br><small>Dazu kommen ${botZahl(spieler.length, $('modus').value)} Bots · ${MODUS_NAME[$('modus').value]}</small>` : '');
 }
 function spielerListe() {
   // Liste aller Affen für die Gäste
@@ -5404,7 +5509,7 @@ function hostStarten(lobby = false) {
   for (const id of [...affen.keys()]) if (!ich || id !== ich.id) affeEntfernen(id);   // neue Runde: alle neu
   if (ich) { zufallsSpawn(ich.pos); ich.vel.set(0, 0, 0); lavaSetzen(ich, false); schleimSetzen(ich, false); }
   for (const g of netz.gaeste.values()) { const ne = neuerAffe(g.id, g.name, g.farbe, 'fremd'); ne.pid = g.conn.peer; zufallsSpawn(ne.pos); ne.monsterTyp = g.mt; kosmetikSetzen(ne, g.ko); }
-  botsAnlegen(lobby ? Math.min(3, +$('bots').value) : spiel.modus === 'seeker' ? Math.max(0, SEEKER_SPIELER - affen.size) : +$('bots').value);
+  botsAnlegen(lobby ? Math.min(3, +$('bots').value) : botZahl(affen.size));
   netz.gestartet = true;
   senden_alle({ t: 'start', m: spiel.modus, k: karte.id, liste: spielerListe() });
   spielAnzeigeOnline();
@@ -5422,7 +5527,7 @@ function zustandPaket() {
   for (const e of affen.values()) a.push([e.id, r2(e.pos.x), r2(e.pos.y), r2(e.pos.z), r2(e.ry),
     r2(e.haende[0].x), r2(e.haende[0].y), r2(e.haende[0].z), r2(e.haende[1].x), r2(e.haende[1].y), r2(e.haende[1].z), e.lava ? 1 : 0, Math.round(e.dranZeit), e.schleim ? 1 : 0, r2(e.laerm), e.netzT > 0 ? 1 : 0, e.langsamT > 0 ? 1 : 0, e.knast ? 1 : 0, e.waffeAus ? 1 : 0]);
   const kp = spiel.knastPos;
-  return { t: 'z', a, m: spiel.modus, ph: spiel.phase, z: r2(spiel.zeit), s: r2(spiel.sonarT), au: r2(spiel.aufT), kp: kp ? [r2(kp.x), r2(kp.y), r2(kp.z)] : null };
+  return { t: 'z', a, m: spiel.modus, ph: spiel.phase, z: r2(spiel.zeit), s: r2(spiel.sonarT), au: r2(spiel.aufT), fg: spiel.faenge || 0, kp: kp ? [r2(kp.x), r2(kp.y), r2(kp.z)] : null };
 }
 
 // ---------- Gast ----------
@@ -5468,7 +5573,7 @@ function gastEmpfangen(d) {
   if (d.t === 'spawn' && ich) { zufallsSpawn(ich.pos); ich.vel.set(0, 0, 0); verlauf.length = 0; for (const h of hand) h.fest = false; return; }
   if (d.t === 'ev' && d.ev) { ereignisZeigen(d.ev); return; }
   if (d.t === 'z' && Array.isArray(d.a)) {
-    spiel.modus = MODUS_NAME[d.m] ? d.m : spiel.modus; spiel.phase = String(d.ph); spiel.zeit = zahl(d.z); spiel.sonarT = zahl(d.s); spiel.aufT = zahl(d.au);
+    spiel.modus = MODUS_NAME[d.m] ? d.m : spiel.modus; spiel.phase = String(d.ph); spiel.zeit = zahl(d.z); spiel.sonarT = zahl(d.s); spiel.aufT = zahl(d.au); spiel.faenge = zahl(d.fg, 0, 999);
     if (!Array.isArray(d.kp)) spiel.knastPos = null;
     else if (!spiel.knastPos || Math.abs(spiel.knastPos.x - zahl(d.kp[0])) + Math.abs(spiel.knastPos.z - zahl(d.kp[2])) > 0.05) spiel.knastPos = new THREE.Vector3(zahl(d.kp[0]), zahl(d.kp[1]), zahl(d.kp[2]));
     for (const a of d.a) {
@@ -5947,4 +6052,4 @@ if ($('vrTest')) {   // 🧪 Seite mit Emulator neu laden (oder wieder ohne)
 }
 
 // Für Tests von außen
-window.AFFEN = { get KP() { return KP; }, mzSetzen, mzUmschalten, schneiden, erwischtBild, halbieren, tabletKnopf, tabletsMalen, get karte() { return karte; }, aufspiessen, vr, vrKlettern, vrKameraSetzen, vrTafelUpdate, leichen, ritzZiel, packWunsch, lochSchnitt, monsterFrei, faenge, monsterWaehlen, sb, sbRolle, sbBot, sbBauen, sbAuf, sbZu, KOLL_N: () => KOLL.length, hammerKopfOrt, baueMuetze, MUETZE_ORT, MONSTER_TYPEN, lochMesh, bauchLoch, WR, tasten, MUSIK, spiel, affen, hand, lavaSetzen, get ich() { return ich; }, offlineStarten, KOLL, setzeBlick(g, n) { gier = g; nick = n; }, THREE, baueMonster, baueAffe, zerrupfen, szene, kamera, get ichZupf() { return ichZupf; }, get ichPack() { return ichPack; }, teilImGriff, lochZiel, kosmetikSetzen, baueWaffe, armSetzen, waffeAnimieren };
+window.AFFEN = { sicherePlaetze, weitWeg, karteLaden, erwischen, inWand, get KP() { return KP; }, mzSetzen, mzUmschalten, schneiden, erwischtBild, halbieren, tabletKnopf, tabletsMalen, get karte() { return karte; }, aufspiessen, vr, vrKlettern, vrKameraSetzen, vrTafelUpdate, leichen, ritzZiel, packWunsch, lochSchnitt, monsterFrei, faenge, monsterWaehlen, sb, sbRolle, sbBot, sbBauen, sbAuf, sbZu, KOLL_N: () => KOLL.length, hammerKopfOrt, baueMuetze, MUETZE_ORT, MONSTER_TYPEN, lochMesh, bauchLoch, WR, tasten, MUSIK, spiel, affen, hand, lavaSetzen, get ich() { return ich; }, offlineStarten, KOLL, setzeBlick(g, n) { gier = g; nick = n; }, THREE, baueMonster, baueAffe, zerrupfen, szene, kamera, get ichZupf() { return ichZupf; }, get ichPack() { return ichPack; }, teilImGriff, lochZiel, kosmetikSetzen, baueWaffe, armSetzen, waffeAnimieren };
