@@ -17,7 +17,7 @@ if (VR_TEST) {
     window.vrTestGeraet = geraet;
   } catch (e) { console.warn('VR-Emulator konnte nicht laden', e); }
 }
-import { weitereKarten } from './karten.js?v=24';
+import { weitereKarten } from './karten.js?v=25';
 import { koerperSpiel } from './koerper.js?v=2';
 import { kosmetikAnbauen, koOk, zufallsKo, laden, bananenDazu, ladenZeigen, KOSMETIK, SLOTS, koSichern } from './kosmetik.js?v=8';
 
@@ -53,8 +53,8 @@ const r2 = x => Math.round(x * 100) / 100;
 
 const FARBEN = ['#8a5a32', '#d98a3d', '#f2d16b', '#8d8d8d', '#3b3b3b', '#e86f9a', '#6fb3ff', '#62c46b', '#a67cff', '#ffffff', '#ff5a5a', '#2fd1c4'];
 const BOT_NAMEN = ['Kokos', 'Mango', 'Flitzi', 'Wuschel', 'Bambus', 'Kiwi', 'Zappel', 'Pfirsich', 'Brummi', 'Lulu'];
-const MODUS_NAME = { lava: '👹 Monster-Seuche', fangen: '🖐️ Klassisch Fangen', raeuber: '👮 Räuber und Gendarm', seeker: '🔎 Seeker', jagd: '🧸 Plüsch-Jagd', sandbox: '🧪 Sandbox', frei: '🌴 Freies Klettern' };
-const JAGD_ZIEL = 15, JAGD_MONSTER = 2, JAGD_SCHUTZ = 3;   // 🧸 Plüsch-Jagd: so oft müssen die Monster jemanden erwischen
+const MODUS_NAME = { lava: '👹 Monster-Seuche', fangen: '🖐️ Klassisch Fangen', raeuber: '👮 Räuber und Gendarm', seeker: '🔎 Seeker', jagd: '🔁 Immer-Wieder-Fangen', sandbox: '🧪 Sandbox', frei: '🌴 Freies Klettern' };
+const JAGD_ZIEL = 15, JAGD_MONSTER = 2, JAGD_SCHUTZ = 3;   // 🔁 Immer-Wieder-Fangen: so oft müssen die Monster jemanden erwischen
 const SEEKER_SPIELER = 5, SEEKER_ZEIT = 120;   // 🔎 Seeker-Modus: fest, kann man nicht bearbeiten
 const RUNDEN_ZEIT = { seeker: 120, jagd: 180, sandbox: 99999, raeuber: 180, lava: 150, parasit: 150, fangen: 120, frei: 0 };
 const ENDLOS = 99999;   // ♾️ Runde ohne Zeitlimit
@@ -2070,7 +2070,7 @@ function knastPlatz(n) {
   const [x, y, z] = karte.spawn(2 * j + 1, 2 * k);
   return new THREE.Vector3(x, y - 1 + R, z);
 }
-// 🧸 Plüsch-Jagd: sichere Plätze auf der ganzen Karte. Von den Startplätzen aus „läuft“ die Suche Schritt für Schritt weiter,
+// 🔁 Immer-Wieder-Fangen: sichere Plätze auf der ganzen Karte. Von den Startplätzen aus „läuft“ die Suche Schritt für Schritt weiter,
 //    so sind nur Plätze dabei, die man auch wirklich erreichen kann (nicht in Wänden, nicht im Wasser, nicht auf fahrenden Sachen).
 var platzListe = [], platzKarte = '';   // (var: karteLaden setzt es schon beim Start zurück)
 function sicherePlaetze() {
@@ -3879,7 +3879,7 @@ function regelnUpdate(dt) {
       else if ((o.fehlt.size || (o.loecher.length || o.ritze.length)) && !o.gepacktVon && !o.zerrupft) o.sbHeilT = 9;
     }
   } else if (spiel.modus === 'jagd') {
-    // 🧸 Plüsch-Jagd: die Monster brauchen 15 Fänge, die Affen kommen immer wieder
+    // 🔁 Immer-Wieder-Fangen: die Monster brauchen 15 Fänge, die Affen kommen immer wieder
     for (const a of liste) {
       if (!a.lava) continue;
       for (const b of liste) {
@@ -5119,7 +5119,7 @@ try { $('karte').value = karteOk(localStorage.getItem('affenfangen-karte')); } c
 function seekerSperre() {   // 🔎 Seeker: Zeit, Monster-Zahl und Bots sind fest
   const sk = $('modus').value === 'seeker';
   for (const id of ['zeit', 'hunter', 'bots']) $(id).disabled = sk;
-  const jg = $('modus').value === 'jagd';   // 🧸 Plüsch-Jagd: man stellt die Affen ein, die Bots füllen auf
+  const jg = $('modus').value === 'jagd';   // 🔁 Immer-Wieder-Fangen: man stellt die Affen ein, die Bots füllen auf
   if (jg) $('bots').disabled = true;
   $('affenZeile').hidden = !jg;
 }
@@ -5250,7 +5250,7 @@ function tabletsMalen() {
   const opt = id => $(id).options[$(id).selectedIndex].textContent.split(' (')[0];
   const modus = $('modus').value, sk = modus === 'seeker';
   const k1 = [{ nurText: true, text: gast ? '🙋 Nur der Gastgeber kann hier etwas ändern' : '🎮 Spielmodus', x: 24, y: 76, b: 976, h: 40, farbe: '#6fd3ff', gr: 30 }];
-  const MODI = [['lava', '👹 Monster-Seuche'], ['fangen', '🖐️ Fangen'], ['raeuber', '👮 Räuber & Gendarm'], ['seeker', '🔎 Seeker'], ['jagd', '🧸 Plüsch-Jagd'], ['sandbox', '🧪 Sandbox'], ['frei', '🌴 Freies Klettern']];
+  const MODI = [['lava', '👹 Monster-Seuche'], ['fangen', '🖐️ Fangen'], ['raeuber', '👮 Räuber & Gendarm'], ['seeker', '🔎 Seeker'], ['jagd', '🔁 Immer-Wieder-Fangen'], ['sandbox', '🧪 Sandbox'], ['frei', '🌴 Freies Klettern']];
   MODI.forEach(([id, name], i) => k1.push({ id: 'modus:' + id, text: name, x: 24 + (i % 4) * 246, y: 122 + Math.floor(i / 4) * 80, b: 236, h: 68, gr: 24, an: modus === id, farbe: '#6fd3ff', aus: gast }));
   const zeile = (y, name, art, wert, fest) => {
     k1.push({ nurText: true, text: name, x: 30, y, b: 300, h: 60, links: true, farbe: '#cfe0f5', gr: 26 });
