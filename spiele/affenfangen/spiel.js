@@ -2818,6 +2818,7 @@ function kletterEnde(e, vx, vy, vz, pause = 0.8) {
 }
 function kletterUpdate(e, dt) {
   const g = e.klettern;
+  if (istMz(e)) e.waffeAus = false;   // 🦾 beim Klettern bleibt die Waffe drin
   g.t += dt;
   const takt = 0.22 / Math.sqrt(botStufe);
   const vorher = Math.floor(g.phase);
