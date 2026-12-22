@@ -17,12 +17,12 @@ if (VR_TEST) {
     window.vrTestGeraet = geraet;
   } catch (e) { console.warn('VR-Emulator konnte nicht laden', e); }
 }
-import { weitereKarten } from './karten.js?v=27';
+import { weitereKarten } from './karten.js?v=29';
 import { fotosFuerKarte, fotoMerken, fotoStand } from './texturen.js?v=2';
 import { koerperSpiel } from './koerper.js?v=2';
 import { kosmetikAnbauen, koOk, zufallsKo, laden, bananenDazu, ladenZeigen, KOSMETIK, SLOTS, koSichern } from './kosmetik.js?v=8';
 
-const VERSION = 31;
+const VERSION = 32;
 const VORSILBE = 'affenfangen-raum-';
 const PEERJS_URL = 'https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js';
 const MAX_SPIELER = 10;
@@ -2863,6 +2863,10 @@ function botDenken(e) {
         if (d2 < sicht * sicht) { zx += dx / d2; zz += dz / d2; }
       }
       if (zx || zz) { const l = Math.hypot(zx, zz); zx /= l; zz /= l; }
+      if ((zx || zz) && karte.fluchtZiel) {   // 🚀 auf Karten mit Türen und Rand: einen richtigen Fluchtweg suchen
+        if (!e.fluchtP || (e.fluchtN = (e.fluchtN || 0) - 1) < 0 || Math.hypot(e.pos.x - e.fluchtP.x, e.pos.z - e.fluchtP.z) < 2) { e.fluchtP = karte.fluchtZiel(e.pos, [...affen.values()].filter(o => o.lava && o !== e && o.pos.distanceTo(e.pos) < sicht).map(o => o.pos)); e.fluchtN = 6; }
+        if (e.fluchtP) { zielPunkt = e.fluchtP; zx = e.fluchtP.x - e.pos.x; zz = e.fluchtP.z - e.pos.z; }
+      }
       // 🦹 Freunde aus dem Gefängnis holen – wenn gerade kein Gendarm ganz nah ist
       if (spiel.modus === 'raeuber' && spiel.knastPos && !e.knast) {
         let sitzt = false, nah = 1e9;
@@ -2888,12 +2892,13 @@ function botDenken(e) {
     zx = e.ziel.x - e.pos.x; zz = e.ziel.z - e.pos.z;
   }
   // 🧭 In verwinkelten Karten (Backrooms) den Weg durch die Türen suchen
-  if (karte.navi && zielPunkt) { const wp = karte.navi(e.pos, zielPunkt); if (wp) { zx = wp.x - e.pos.x; zz = wp.z - e.pos.z; } }
+  let hopW = 0;
+  if (karte.navi && zielPunkt) { const wp = karte.navi(e.pos, zielPunkt); if (karte.hopser) { hopW = wp ? Math.hypot(wp.x - e.pos.x, wp.z - e.pos.z) : Math.hypot(zx, zz); e.kletterLust = !wp && hoch > 0.8 ? 1 : 0; } if (wp) { zx = wp.x - e.pos.x; zz = wp.z - e.pos.z; } }
   // Nicht in die Felswand rennen
   if (Math.abs(e.pos.x) > karte.rand - 5) zx -= Math.sign(e.pos.x) * 1.2;
   if (Math.abs(e.pos.z) > karte.rand - 5) zz -= Math.sign(e.pos.z) * 1.2;
   const l = Math.hypot(zx, zz) || 1;
-  let w = Math.atan2(zx / l, zz / l) + rnd(-0.35, 0.35);
+  let w = Math.atan2(zx / l, zz / l) + (hopW ? rnd(-0.08, 0.08) : rnd(-0.35, 0.35));
   if (e.steckT > 1.5) { w += rnd(-2, 2); e.steckT = 0; }
   let tempo = rnd(4.6, 6.4) * botStufe * (jaeger ? 1.05 : 1) * (spiel.modus === 'frei' ? 0.6 : 1);
   if (spiel.modus === 'parasit') tempo *= jaeger ? 1.12 : (e.leise ? 0.55 : 1);
@@ -2903,6 +2908,10 @@ function botDenken(e) {
   if (!jaeger) tempo *= 1 - 0.12 * e.fehlt.size;   // ohne Arm/Fuß langsamer
   e.vel.x = Math.sin(w) * tempo; e.vel.z = Math.cos(w) * tempo;
   e.vel.y = rnd(3.2, 5.2);
+  if (hopW) {   // 🎯 Sprung so lang wie der Weg bis zum nächsten Punkt
+    const g = SCHWERKRAFT * (karte.schwer ? karte.schwer(e.pos) : 1), t = Math.max(0.3, Math.min(0.9, hopW / Math.max(1, tempo)));
+    e.vel.y = g * t / 2; const v = Math.min(tempo, hopW / t); e.vel.x = Math.sin(w) * v; e.vel.z = Math.cos(w) * v;
+  }
   if (hoch > 1.5 && l < 6) e.vel.y = 7.5;
   // Monster-Kräfte der Bots
   const opfer = jaeger && spiel.phase === 'laeuft' ? e.ziel2 : null;

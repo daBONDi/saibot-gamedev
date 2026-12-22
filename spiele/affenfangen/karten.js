@@ -2435,10 +2435,59 @@ export function weitereKarten(w) {
   const RS_ROHR = [];               // [x0, y0, z0, x1, y1, z1] – innen: mehr Schwerkraft
   const inStation = p => DRIN.some(([x0, y0, z0, x1, y1, z1]) => p.x > x0 && p.x < x1 && p.y > y0 && p.y < y1 && p.z > z0 && p.z < z1);
   const RS_PUNKTE = [];          // Ziele für Bots + Startplätze
+  // ===== 🟦 DECKS: große Flächen rund um die Station, auf denen man normal laufen kann =====
+  const DECK_Y = RY - RSI - 0.12;
+  const DECKS = [[-30, -26, 30, 26], [40, -13, 60, 13], [-60, -13, -40, 13], [29.9, -2, 40.1, 2], [-40.1, -2, -29.9, 2]];   // Hauptdeck, 2 Außenposten, 2 Brücken
+  const aufDeck = (x, z) => DECKS.some(d => x > d[0] && x < d[2] && z > d[1] && z < d[3]);
+  // 🧭 Wegsuche für die Bots: Raster über alle Decks + Röhren, von jedem Ziel aus einmal „fluten“
+  const NZ = 0.8, NX0 = -62, NZ0 = -34, NB = 155, NH = 85;
+  let rsNetz = null;
+  const nIdx = (x, z) => { const i = Math.floor((x - NX0) / NZ), j = Math.floor((z - NZ0) / NZ); return i < 0 || j < 0 || i >= NB || j >= NH ? -1 : j * NB + i; };
+  const nOrt = k => [NX0 + (k % NB + 0.5) * NZ, NZ0 + (Math.floor(k / NB) + 0.5) * NZ];
+  function netzBauen() {
+    const frei = new Uint8Array(NB * NH), y0 = DECK_Y + 0.4, y1 = DECK_Y + 1.5, rd = 0.36;
+    for (let k = 0; k < frei.length; k++) { const [x, z] = nOrt(k); frei[k] = aufDeck(x, z) || DRIN.some(d => x > d[0] && x < d[3] && z > d[2] && z < d[5]) ? 1 : 0; }
+    for (const c of w.koll) {
+      const b = c.typ === 'zyl' ? [c.x - c.r, c.z - c.r, c.x + c.r, c.z + c.r] : [c.x0, c.z0, c.x1, c.z1];
+      if (c.bew || !(c.y1 > y0 && c.y0 < y1)) continue;
+      for (let j = Math.max(0, Math.floor((b[1] - rd - NZ0) / NZ)); j <= Math.min(NH - 1, Math.floor((b[3] + rd - NZ0) / NZ)); j++)
+        for (let i = Math.max(0, Math.floor((b[0] - rd - NX0) / NZ)); i <= Math.min(NB - 1, Math.floor((b[2] + rd - NX0) / NZ)); i++) {
+          const x = NX0 + (i + 0.5) * NZ, z = NZ0 + (j + 0.5) * NZ;
+          if (x > b[0] - rd && x < b[2] + rd && z > b[1] - rd && z < b[3] + rd) frei[j * NB + i] = 0;
+        }
+    }
+    const n = { frei, felder: new Map(), liste: [] }, f = fluten(n, nah(n, 4, 6));   // nur Felder nehmen, die man auch erreicht
+    for (let k = 0; k < frei.length; k++) if (frei[k] && f[k] < 0) frei[k] = 0;
+    for (let i = 0; i < NB; i++) for (let j = 0; j < NH; j++) if (frei[j * NB + i]) n.liste.push(j * NB + i);
+    n.felder.clear();
+    return n;
+  }
+  const netzRs = () => rsNetz || (rsNetz = netzBauen());
+  function nah(n, x, z) {   // nächstes freies Feld
+    const k0 = nIdx(x, z); if (k0 >= 0 && n.frei[k0]) return k0;
+    const ci = Math.max(0, Math.min(NB - 1, Math.floor((x - NX0) / NZ))), cj = Math.max(0, Math.min(NH - 1, Math.floor((z - NZ0) / NZ)));
+    for (let r = 1; r < NB; r++) {
+      let best = -1, bd = 1e9;
+      for (let j = Math.max(0, cj - r); j <= Math.min(NH - 1, cj + r); j++) for (let i = Math.max(0, ci - r); i <= Math.min(NB - 1, ci + r); i += Math.abs(j - cj) === r ? 1 : 2 * r || 1) {
+        if (Math.max(Math.abs(i - ci), Math.abs(j - cj)) !== r || !n.frei[j * NB + i]) continue;
+        const [a, b] = nOrt(j * NB + i), d = Math.hypot(a - x, b - z); if (d < bd) { bd = d; best = j * NB + i; }
+      }
+      if (best >= 0) return best;
+    }
+    return 0;
+  }
+  function fluten(n, ziel) {
+    let f = n.felder.get(ziel); if (f) return f;
+    f = new Int16Array(NB * NH).fill(-1); const q = [ziel]; f[ziel] = 0;
+    for (let a = 0; a < q.length; a++) { const k = q[a], i = k % NB; for (const m of [i ? k - 1 : -1, i < NB - 1 ? k + 1 : -1, k - NB, k + NB]) if (m >= 0 && m < f.length && n.frei[m] && f[m] < 0) { f[m] = f[k] + 1; q.push(m); } }
+    if (n.felder.size > 60) n.felder.delete(n.felder.keys().next().value);
+    n.felder.set(ziel, f); return f;
+  }
+  const sichtFrei = (n, x0, z0, x1, z1) => { const s = Math.ceil(Math.hypot(x1 - x0, z1 - z0) / 0.3); for (let k = 1; k <= s; k++) { const i = nIdx(x0 + (x1 - x0) * k / s, z0 + (z1 - z0) * k / s); if (i < 0 || !n.frei[i]) return false; } return true; };
   const raumstation = {
     id: 'raumstation', name: '🚀 Raumstation', rand: 70, absturz: RY - 26,
     stimmung: { himmel: 0x02030a, nebel: 0x03040c, near: 120, far: 420, hemi: 0xbcd0ff, boden: 0x2a4a8a, hemiI: 1.0, sonne: 2.8, sonneFarbe: 0xffffff },
-    schwer: p => inStation(p) ? 0.7 : 0.3,   // 🌌 im All schwebt man fast
+    schwer: p => inStation(p) ? 0.7 : p.y > DECK_Y - 0.5 && p.y < DECK_Y + 9 && aufDeck(p.x, p.z) ? 0.6 : 0.3,   // 🌌 auf den Decks leichter, im All schwebt man fast
     bauen() {
       const S = rsMat(), z = zufall(4242), Y = RY;
       RS.blink.length = RS.sats.length = RS.steine.length = RS.licht.length = 0; DRIN.length = 0; RS_PUNKTE.length = 0;
@@ -2502,18 +2551,98 @@ export function weitereKarten(w) {
       // ===== Aufbau: Kreuz aus Modulen um den Hauptknoten =====
       knoten(0, 0, 'nswo');
       const wohn = roehre('z', 2.4, 17.6, 0);         // 🛏️ Wohnmodul (Süden)
-      knoten(0, 20, 'nso');
+      knoten(0, 20, 'nswo');
       const service = roehre('z', -17.6, -2.4, 0);    // ⚙️ Servicemodul (Norden)
-      knoten(0, -20, 'nsw', false);
+      knoten(0, -20, 'nswo', false);
       const labor = roehre('x', 2.4, 18, 0);          // 🧪 Labor (Osten)
       const forschung = roehre('x', -18, -2.4, 0);    // 🔬 Forschungsmodul (Westen)
       roehre('x', 2.4, 12, 20, true, S.weiss);        // 🏋️ Sport-Modul am Südknoten
       roehre('x', -12, -2.4, -20, true, S.weiss);     // 📦 Lager-Modul am Nordknoten
-      // Deckel an den Röhren-Enden
-      for (const [x, zz, ry] of [[18, 0, Math.PI / 2], [-18, 0, -Math.PI / 2], [12, 20, Math.PI / 2], [-12, -20, -Math.PI / 2]]) {
-        const d = deko(new THREE.CircleGeometry(RSR, 28), S.weiss, x, Y, zz, false); d.rotation.y = ry; d.material = S.weiss;
-        if (Math.abs(x) === 18) kiste(x > 0 ? x - 0.1 : x, Y - RSI, -RSI, x > 0 ? x : x + 0.1, Y + RSI, RSI, S.weiss, 'metall'); else kiste(x > 0 ? x - 0.1 : x, Y - RSI, zz - RSI, x > 0 ? x : x + 0.1, Y + RSI, zz + RSI, S.weiss, 'metall');
+      // 🚪 Schleusen an den Enden: hier geht es hinaus auf die Decks
+      knoten(20.4, 0, 'nswo'); knoten(-20.4, 0, 'nswo'); knoten(14.4, 20, 'nswo'); knoten(-14.4, -20, 'nswo');
+      // ===== 🟦 DECKS =====
+      rsNetz = null;
+      const DY = DECK_Y, laser = [S.rot, S.gruen, S.blauLicht];
+      const deck = (x0, z0, x1, z1) => kiste(x0, DY - 0.4, z0, x1, DY, z1, S.boden, 'metall');
+      deck(-30, -26, 30, -2.1); deck(-30, 2.1, 30, 26); deck(-30, -2.1, -2.1, 2.1); deck(2.1, -2.1, 30, 2.1);   // in der Mitte ein Loch für die Kuppel
+      for (const s of [-1, 1]) { deck(s > 0 ? 30 : -40, -2, s > 0 ? 40 : -30, 2); deck(s > 0 ? 40 : -60, -13, s > 0 ? 60 : -40, 13); }
+      // Geländer: Glas mit goldener Stange (man kann drüberspringen!)
+      const gel = (x0, z0, x1, z1) => {
+        const d = 0.06, a = x0 === x1 ? d : 0, b = z0 === z1 ? d : 0;
+        kiste(x0 - a, DY, z0 - b, x1 + a, DY + 0.95, z1 + b, S.glas, 'metall'); kiste(x0 - a, DY + 0.95, z0 - b, x1 + a, DY + 1.05, z1 + b, S.gold, 'metall');
+        const L = Math.max(x1 - x0, z1 - z0); for (let t = 0; t <= L; t += L / Math.ceil(L / 4)) deko(new THREE.BoxGeometry(0.14, 1.1, 0.14), S.weiss, x0 === x1 ? x0 : x0 + t, DY + 0.55, z0 === z1 ? z0 : z0 + t, false);
+      };
+      for (const s of [-1, 1]) {
+        gel(-30, s * 26, -2.8, s * 26); gel(2.8, s * 26, 30, s * 26);
+        gel(s * 30, -26, s * 30, -2); gel(s * 30, 2, s * 30, 26); gel(s * 40, -13, s * 40, -2); gel(s * 40, 2, s * 40, 13); gel(s * 60, -13, s * 60, 13);
+        for (const t of [-1, 1]) { gel(s > 0 ? 40 : -60, t * 13, s > 0 ? 60 : -40, t * 13); gel(s > 0 ? 30 : -40, t * 2, s > 0 ? 40 : -30, t * 2); }
+        for (const t of [-1, 1]) for (let x = 6; x <= 30; x += 6) RS.blink.push({ m: deko(new THREE.SphereGeometry(0.12, 8, 6), laser[x / 6 % 3], s * x, DY + 1.15, t * 26, false), ph: x });
       }
+      const streif = (x0, z0, x1, z1, mat) => { const m = deko(new THREE.PlaneGeometry(x1 - x0, z1 - z0), mat, (x0 + x1) / 2, DY + 0.012, (z0 + z1) / 2, false); m.rotation.x = -Math.PI / 2; };
+      streif(23.6, -24, 23.9, 24, S.gold); streif(-23.9, -24, -23.6, 24, S.gold); streif(24, -0.15, 41, 0.15, S.gold); streif(-41, -0.15, -24, 0.15, S.gold);   // Leitlinien
+      // 📦 Frachtkisten + Container
+      const box = (x, zz, b, h, t, mat, y = DY) => kiste(x - b / 2, y, zz - t / 2, x + b / 2, y + h, zz + t / 2, mat, 'metall');
+      const cm = [0xd8dde4, 0x3a7bd5, 0xe07a20, 0x3aa86a].map(containerMat);
+      // 🌿 GEWÄCHSHAUS (Nordost): Glashaus mit Beeten und Bäumen, 4 große Tore
+      {
+        const x0 = 7, x1 = 21, z0 = -16.5, z1 = -5.5, H = DY + 5, tor = 2;
+        const mx = (x0 + x1) / 2, mz = (z0 + z1) / 2;
+        for (const zz of [z0, z1]) { kiste(x0, DY, zz - 0.1, mx - tor, H, zz + 0.1, S.glas, 'metall'); kiste(mx + tor, DY, zz - 0.1, x1, H, zz + 0.1, S.glas, 'metall'); kiste(mx - tor, DY + 3.2, zz - 0.1, mx + tor, H, zz + 0.1, S.glas, 'metall'); }
+        for (const x of [x0, x1]) { kiste(x - 0.1, DY, z0, x + 0.1, H, mz - tor, S.glas, 'metall'); kiste(x - 0.1, DY, mz + tor, x + 0.1, H, z1, S.glas, 'metall'); kiste(x - 0.1, DY + 3.2, mz - tor, x + 0.1, H, mz + tor, S.glas, 'metall'); }
+        for (const x of [x0, x1]) for (const zz of [z0, z1]) kiste(x - 0.2, DY, zz - 0.2, x + 0.2, H, zz + 0.2, S.weiss, 'metall');
+        kiste(x0 - 0.2, H, z0 - 0.2, x1 + 0.2, H + 0.12, z1 + 0.2, S.glas, 'metall');
+        for (let x = x0; x <= x1; x += 3.5) kiste(x - 0.1, H + 0.12, z0, x + 0.1, H + 0.25, z1, S.weiss, 'metall');
+        for (const [bx, bz] of [[9.8, -14], [18.2, -14], [9.8, -8], [18.2, -8]]) {
+          kiste(bx - 1.6, DY, bz - 1.2, bx + 1.6, DY + 0.6, bz + 1.2, S.weiss, 'metall'); kiste(bx - 1.5, DY + 0.6, bz - 1.1, bx + 1.5, DY + 0.66, bz + 1.1, MAT.erde, 'gras');
+          saeule(bx, bz, 0.16, DY + 0.6, DY + 2.9, MAT.rinde, 'holz');
+          for (const [a, h, c, r] of [[0, 3.2, 0, 0.95], [0.6, 2.8, 0.3, 0.6], [-0.6, 2.9, -0.2, 0.65]]) deko(new THREE.IcosahedronGeometry(r, 1), S.pflanze, bx + a, DY + h, bz + c);
+          for (let k = 0; k < 7; k++) deko(new THREE.ConeGeometry(0.13, 0.5, 5), S.pflanze, bx - 1.3 + z() * 2.6, DY + 0.9, bz - 0.9 + z() * 1.8, false);
+        }
+        for (const x of [mx - 3.5, mx + 3.5]) deko(new THREE.BoxGeometry(0.2, 0.1, 10), new THREE.MeshBasicMaterial({ color: 0xff9aff }), x, H - 0.15, mz, false);
+      }
+      // 🛸 HANGAR (Nordwest): große Halle, vorne und hinten offen, mit Empore; aufs Dach kommt man über Kisten
+      {
+        const x0 = -25, x1 = -7, z0 = -15.5, z1 = -4.5, H = DY + 4.4;
+        kiste(x0, DY, z0 - 0.15, x1, H, z0 + 0.15, S.panel, 'metall');
+        kiste(x0, DY, z1 - 0.15, -18, H, z1 + 0.15, S.panel, 'metall'); kiste(-14, DY, z1 - 0.15, x1, H, z1 + 0.15, S.panel, 'metall'); kiste(-18, DY + 3.4, z1 - 0.15, -14, H, z1 + 0.15, S.panel, 'metall');
+        kiste(x0 - 0.3, H, z0 - 0.3, x1 + 0.3, H + 0.25, z1 + 0.3, S.dach || S.panel, 'metall');
+        for (const x of [x0, x1]) { kiste(x - 0.2, H - 0.8, z0, x + 0.2, H, z1, S.warn, 'metall'); for (const zz of [z0 + 0.3, z1 - 0.3]) kiste(x - 0.3, DY, zz - 0.3, x + 0.3, H, zz + 0.3, S.warn, 'metall'); }
+        kiste(-24, DY + 2.7, z0 + 0.15, -9, DY + 2.9, z0 + 3, S.boden, 'metall');   // Empore
+        for (let k = 0; k < 5; k++) kiste(-9 + k * 0.8, DY, z0 + 0.3, -8.2 + k * 0.8 - 0.05, DY + 2.7 - k * 0.55, z0 + 2.6, S.warn, 'metall');   // Treppe
+        for (let x = -22; x <= -9; x += 4.3) deko(new THREE.BoxGeometry(2.4, 0.1, 0.4), S.blauLicht, x, H - 0.1, -10, false);
+        // Raumgleiter
+        box(-16, -8.8, 6, 1.1, 1.8, S.weiss, DY + 0.7); box(-14.5, -8.8, 2, 0.6, 1.4, S.blauLicht, DY + 1.8); kiste(-19, DY + 0.95, -11.2, -15.5, DY + 1.1, -6.4, S.panel, 'metall');
+        for (const zz of [-9.5, -8.1]) { const d = deko(new THREE.CylinderGeometry(0.35, 0.5, 0.9, 14), D, -19.4, DY + 1.25, zz); d.rotation.z = Math.PI / 2; }
+        for (const [a, b] of [[-18, -9.4], [-18, -8.2], [-13.8, -8.8]]) saeule(a, b, 0.12, DY, DY + 0.75, D, 'metall');
+        box(-27, -6, 2, 1.8, 2, cm[2]); box(-26.8, -8.2, 2, 3.6, 2, cm[1]);   // Kisten-Treppe aufs Dach
+      }
+      // 📦 CONTAINER-LABYRINTH (Südwest)
+      for (const [x, zz, b, t, st, c] of [[-26, 6, 2.4, 6, 1, 0], [-20, 5.6, 6, 2.4, 2, 1], [-11, 6.4, 6, 2.4, 1, 2], [-21, 11.5, 2.4, 6, 1, 3], [-14, 11.6, 6, 2.4, 2, 0], [-6.2, 11.8, 2.4, 6, 1, 1], [-26, 16.4, 2.4, 6, 2, 2], [-18, 17.6, 6, 2.4, 1, 1], [-10, 17, 2.4, 5, 2, 3], [-21, 22.6, 6, 2.4, 1, 2], [-13, 22.6, 6, 2.4, 1, 0], [-6, 20.6, 2.4, 5, 1, 2]])
+        for (let k = 0; k < st; k++) box(x, zz, b, 2.6, t, cm[(c + k) % 4], DY + k * 2.6);
+      kiste(-17.2, DY + 5.2, 6.2, -16, DY + 5.35, 11, S.warn, 'metall');   // Steg oben zwischen den Containern
+      for (const [x, zz] of [[-16.2, 5.2], [-23.6, 21.4], [-8.4, 9]]) box(x, zz, 1.2, 1.2, 1.2, S.gold);
+      // ⚽ SPIELPLATZ (Südost): Hüpfkissen, Klettergerüst, Kisten
+      for (const [x, zz] of [[8, 7], [16, 12.5], [25.5, 21]]) { const kis = kiste(x - 1.4, DY, zz - 1.4, x + 1.4, DY + 0.35, zz + 1.4, S.blauLicht, 'metall', { huepf: true }); }
+      for (const x of [20, 24]) for (const zz of [6, 10]) saeule(x, zz, 0.14, DY, DY + 5.6, S.gold, 'metall');
+      kiste(19.8, DY + 2.7, 5.8, 24.2, DY + 2.85, 10.2, S.panel, 'metall'); kiste(19.8, DY + 5.5, 5.8, 22.2, DY + 5.65, 10.2, S.panel, 'metall');
+      for (const [x, zz, h] of [[12, 13, 1.2], [13.2, 13, 2.4], [6, 14, 1.4], [26.5, 14, 1.6], [24, 16.5, 1.2]]) box(x, zz, 1.2, h, 1.2, S.weiss);
+      // 🚀 AUSSENPOSTEN OST: Landeplatz mit Rakete und Tanks
+      { const m = deko(new THREE.RingGeometry(4.2, 4.7, 40), S.gold, 55, DY + 0.015, 0, false); m.rotation.x = -Math.PI / 2; }
+      saeule(55, 0, 1.7, DY + 1, DY + 9, S.weiss, 'metall'); deko(new THREE.ConeGeometry(1.7, 3, 24), S.rot, 55, DY + 10.5, 0);
+      for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { kiste(55 + a * 2 - 0.2 - Math.abs(a) * 0.5, DY, b * 2 - 0.2 - Math.abs(b) * 0.5, 55 + a * 2 + 0.2 + Math.abs(a) * 0.5, DY + 2.6, b * 2 + 0.2 + Math.abs(b) * 0.5, S.rot, 'metall'); }
+      for (const zz of [-9.5, 9.5]) for (const x of [45, 49]) saeule(x, zz, 1.3, DY, DY + 4, x === 45 ? S.gold : S.weiss, 'metall');
+      box(56, 8, 2.4, 2.6, 6, cm[1]); box(56, -8, 2.4, 2.6, 6, cm[2]); box(53.6, -9, 1.2, 1.3, 1.2, S.gold); box(43, 5, 1.2, 1.2, 1.2, S.gold);
+      // 📡 AUSSENPOSTEN WEST: Forschungshütten + große Funkschüssel
+      const huette = (x, zz) => {
+        const h = DY + 3.2, r = 2.8;
+        kiste(x - r, DY, zz - r, x + r, h, zz - r + 0.2, S.panel, 'metall'); kiste(x - r, DY, zz + r - 0.2, x + r, h, zz + r, S.panel, 'metall');
+        for (const s of [-1, 1]) { const a = s > 0 ? x + r - 0.2 : x - r; kiste(a, DY, zz - r + 0.2, a + 0.2, h, zz - 1.2, S.panel, 'metall'); kiste(a, DY, zz + 1.2, a + 0.2, h, zz + r - 0.2, S.panel, 'metall'); kiste(a, DY + 2.6, zz - 1.2, a + 0.2, h, zz + 1.2, S.warn, 'metall'); }
+        kiste(x - r - 0.1, h, zz - r - 0.1, x + r + 0.1, h + 0.2, zz + r + 0.1, S.weiss, 'metall');
+        kiste(x - 1, DY, zz - r + 0.2, x + 1, DY + 1, zz - r + 0.9, S.weiss, 'metall'); deko(new THREE.PlaneGeometry(1.6, 0.8), S.blauLicht, x, DY + 1.8, zz - r + 0.22, false);
+      };
+      huette(-46, -8.5); huette(-46, 8.5); huette(-55, 8.5);
+      saeule(-54, -5, 0.6, DY, DY + 5, D, 'metall'); { const sch = deko(new THREE.SphereGeometry(3.4, 28, 10, 0, Math.PI * 2, 0, 1.0), new THREE.MeshStandardMaterial({ color: 0xf0f2f6, side: THREE.DoubleSide, roughness: 0.6 }), -54, DY + 8.4, -5); sch.rotation.set(Math.PI - 0.5, 0, 0.3); }
+      box(-50.5, 1.8, 1.3, 1.3, 1.3, S.gold); box(-57, -10.5, 2, 1.4, 2, S.gold);
       // 🛏️ Wohnmodul innen: Schlafsäcke an den Wänden, Tisch, Laptops
       for (let t = 4; t < 16; t += 3.5) { deko(new THREE.CapsuleGeometry(0.28, 1.1, 4, 8), M({ color: [0x3a6ad8, 0xd85a3a, 0x3ab86a, 0xd8b83a][Math.floor(t) % 4], roughness: 0.9 }), -1.25, Y, t, false); }
       kiste(0.3, Y - RSI, 9, 1.3, Y - 0.6, 11, S.weiss, 'metall');
@@ -2584,8 +2713,8 @@ export function weitereKarten(w) {
         if (bewegt) RS.sats.push({ g, kol, ...bewegt, x, y, zz });
         RS_PUNKTE.push([x, y + 1.6, zz]);
       };
-      satellit(-30, Y + 2, -26, 0.3); satellit(32, Y - 4, -22, 1.57); satellit(-34, Y + 9, 28, 1.57); satellit(26, Y + 1, 34, 0); satellit(0, Y + 16, 8, 0);
-      satellit(54, Y + 3, 12, 1.57); satellit(-56, Y - 2, -6, 0);
+      satellit(-30, Y + 3, -34, 0); satellit(36, Y - 4, -24, 1.57); satellit(-34, Y + 9, 28, 1.57); satellit(26, Y + 1, 34, 0); satellit(0, Y + 16, 8, 0);
+      satellit(54, Y + 3, 12, 1.57); satellit(-56, Y - 9, -6, 0);
       satellit(14, Y + 12, -40, 0, { um: 'x', amp: 16, tempo: 0.05 });
       satellit(-14, Y - 6, 44, 0, { um: 'x', amp: 18, tempo: 0.04 });
       const meteorit = (x, y, zz, r, treibt) => {
@@ -2599,21 +2728,47 @@ export function weitereKarten(w) {
       const orte = [];
       for (let k = 0; k < 40; k++) {
         const a = z() * Math.PI * 2, d = 12 + z() * 54, x = Math.cos(a) * d, zz = Math.sin(a) * d, y = Y - 12 + z() * 32, r = 1.0 + z() * 2.4;
-        if (Math.abs(x) < 20 && Math.abs(zz) < 32 && Math.abs(y - Y) < 9) continue;            // nicht in der Station
+        if ((Math.abs(x) < 34 && Math.abs(zz) < 33 || Math.abs(x) < 64 && Math.abs(zz) < 17) && y > Y - 6 && y < Y + 14) continue;            // nicht in der Station
         if (Math.abs(zz) < 26 && Math.abs(y - (TY + 3)) < 4 && Math.abs(x) > 28) continue;      // nicht in den Solarflügeln
         if (orte.some(([a2, b2, c2]) => Math.hypot(a2 - x, b2 - zz, c2 - y) < 6)) continue;
         orte.push([x, zz, y]);
         meteorit(x, y, zz, r, k % 4 === 0 ? { amp: 2 + z() * 3, tempo: 0.15 + z() * 0.2, ph: z() * 6 } : null);
       }
-      for (let k = 0; k < 6; k++) meteorit(22 + k * 2.6, Y - 6 + k * 2.2, 10 + k * 1.2, 1.2);   // ☄️ Meteoriten-Treppe
+      for (let k = 0; k < 6; k++) meteorit(34 + k * 2.6, Y - 2 + k * 2.2, 18 + k * 1.2, 1.2);   // ☄️ Meteoriten-Treppe
       meteorit(-40, Y + 14, -38, 5);   // ☄️ Riesen-Meteorit mit Eiskristallen
       for (let k = 0; k < 6; k++) { const a = k / 6 * Math.PI * 2; const kr = deko(new THREE.OctahedronGeometry(0.7, 0), S.eis, -40 + Math.cos(a) * 2.2, Y + 18, -38 + Math.sin(a) * 2.2, false); kr.scale.y = 2; }
       const el = new THREE.PointLight(0x60d8ff, 8, 16, 1.5); el.position.set(-40, Y + 20, -38); w.gruppe.add(el);
       // Strahler, damit die Station von außen leuchtet
       for (const [x, zz] of [[-10, -10], [10, -10], [-10, 10], [10, 10]]) { const l = new THREE.PointLight(0xd8e8ff, 7, 24, 1.4); l.position.set(x, Y + 3, zz); w.gruppe.add(l); }
     },
-    spawn(i, n) { const P = RS_PUNKTE.filter(p => inStation({ x: p[0], y: p[1], z: p[2] })); const p = P[(i * 3) % P.length] || [0, RY, 0]; return [p[0], p[1] - 0.5, p[2]]; },
-    wander() { const p = RS_PUNKTE[Math.floor(Math.random() * RS_PUNKTE.length)] || [0, RY, 0]; return new THREE.Vector3(p[0], p[1], p[2]); },
+    spawn(i, n) { const L = netzRs().liste, [x, z] = nOrt(L[Math.floor(((i * 0.618034 + 0.31) % 1) * L.length)]); return [x, DECK_Y + 0.15, z]; },   // überall verteilt, drinnen und draußen
+    wander() { const L = netzRs().liste, [x, z] = nOrt(L[Math.floor(Math.random() * L.length)]); return new THREE.Vector3(x, DECK_Y, z); },
+    // 🧭 nächster Punkt auf dem Weg (durch Türen, um Kisten herum, nie über den Rand)
+    navi(von, nach) {
+      if (von.y > DECK_Y + 2.4 || von.y < DECK_Y - 1) { const n = netzRs(), [x, z] = nOrt(nah(n, von.x, von.z)); return Math.hypot(nach.x - von.x, nach.z - von.z) < 6 && nach.y > DECK_Y + 2.4 ? null : aufDeck(von.x, von.z) ? null : new THREE.Vector3(x, 0, z); }
+      const n = netzRs(), z = nah(n, nach.x, nach.z), f = fluten(n, z); let k = nah(n, von.x, von.z);
+      if (k === z) { if (Math.hypot(nOrt(z)[0] - nach.x, nOrt(z)[1] - nach.z) < 2.2) return null; const [x, y] = nOrt(z); return new THREE.Vector3(x, 0, y); }
+      let ziel = k;
+      for (let s = 0; s < 9 && f[k] > 0; s++) {
+        const i = k % NB; let m = -1;
+        for (const q of [i ? k - 1 : -1, i < NB - 1 ? k + 1 : -1, k - NB, k + NB]) if (q >= 0 && q < f.length && f[q] === f[k] - 1) { m = q; if ((s & 1) === (Math.abs(q - k) === 1 ? 0 : 1)) break; }
+        if (m < 0) break;
+        const [x, y] = nOrt(m); if (s > 0 && !sichtFrei(n, von.x, von.z, x, y)) break;
+        k = ziel = m;
+      }
+      const [x, y] = nOrt(ziel); return new THREE.Vector3(x, 0, y);
+    },
+    // 🏃 Wohin flüchten? Weit weg von den Monstern, aber nicht an ihnen vorbei
+    fluchtZiel(p, jaeger) {
+      const L = netzRs().liste; let best = null, bw = -1e9;
+      for (let k = 0; k < 14; k++) {
+        const [x, z] = nOrt(L[Math.floor(Math.random() * L.length)]), d = Math.hypot(x - p.x, z - p.z) || 1; let wert = -d * 0.35;
+        for (const j of jaeger) { const jd = Math.hypot(j.x - p.x, j.z - p.z) || 1; wert += Math.min(30, Math.hypot(x - j.x, z - j.z)) - 14 * Math.max(0, ((x - p.x) * (j.x - p.x) + (z - p.z) * (j.z - p.z)) / (d * jd)); }
+        if (wert > bw) { bw = wert; best = new THREE.Vector3(x, DECK_Y, z); }
+      }
+      return best;
+    },
+    hopser: true,   // Bots springen nur so weit wie bis zum nächsten Wegpunkt
     menuKamera(t, k) { k.position.set(Math.cos(t) * 55, RY + 14, Math.sin(t) * 55); k.lookAt(0, RY, 0); },
     update(dt) {
       const T = rsZeit();
