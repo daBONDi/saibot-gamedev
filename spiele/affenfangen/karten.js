@@ -2,7 +2,7 @@
 //  🗺️ Weitere Karten für Affen-Fangen: Backrooms, Baustelle, Eisberg, Stadt-Dächer, Freizeitpark
 //  w = Werkzeugkasten aus spiel.js (kiste, saeule, deko, boden, Texturen …)
 // =====================================================================
-import { fotoMerken } from './texturen.js?v=1';
+import { fotoMerken } from './texturen.js?v=2';
 export function weitereKarten(w) {
   const { THREE, kiste, saeule, deko, boden, malTextur, flecken, zufall } = w;
 

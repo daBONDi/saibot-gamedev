@@ -17,8 +17,8 @@ if (VR_TEST) {
     window.vrTestGeraet = geraet;
   } catch (e) { console.warn('VR-Emulator konnte nicht laden', e); }
 }
-import { weitereKarten } from './karten.js?v=26';
-import { fotosFuerKarte, fotoMerken, fotoStand } from './texturen.js?v=1';
+import { weitereKarten } from './karten.js?v=27';
+import { fotosFuerKarte, fotoMerken, fotoStand } from './texturen.js?v=2';
 import { koerperSpiel } from './koerper.js?v=2';
 import { kosmetikAnbauen, koOk, zufallsKo, laden, bananenDazu, ladenZeigen, KOSMETIK, SLOTS, koSichern } from './kosmetik.js?v=8';
 

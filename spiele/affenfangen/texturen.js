@@ -3,6 +3,7 @@
 // Die Farbe der Karte bleibt: das Foto wird so eingefärbt, dass es im Durchschnitt so aussieht wie vorher.
 //   m    = so viele Meter ist ein Foto groß         grau = Foto nur als Muster (Farbe kommt ganz vom Material)
 //   ueber = gemaltes Muster behalten (Tapete, Fenster …) und das Foto nur drüberlegen, k = wie oft das Muster auf das Bild passt
+//   kontrast = wie kräftig das Muster ist (1 = ganz, 0 = gar nicht)
 //   tiefe = wie stark die Rillen sind
 import * as THREE from 'three';
 export const FOTOS = {
@@ -10,11 +11,11 @@ export const FOTOS = {
   tempel: { n: 'stone_brick_wall_001', m: 2.6, tiefe: 1.4 }, fels: { n: 'rock_face_03', m: 4, tiefe: 1.4 }, wiese: { n: 'leafy_grass', m: 2 },
   laub: { n: 'forest_leaves_02', m: 0.7, grau: true, tiefe: 1.4 }, waldboden: { n: 'forest_ground_04', m: 2 },
   tapete: { n: 'decrepit_wallpaper', m: 4, ueber: true, k: 2 }, teppich: { n: 'dirty_carpet', m: 1.4, grau: true }, decke: { n: 'ceiling_interior', m: 4, ueber: true, k: 2 },
-  sand: { n: 'gravelly_sand', m: 2.4 }, beton: { n: 'concrete_wall_003', m: 4 }, riffel: { n: 'metal_plate', m: 1, grau: true }, platten: { n: 'metal_plate_02', m: 4, ueber: true, k: 2, tiefe: 0.6 },
-  container: { n: 'corrugated_iron_02', m: 2.4, grau: true }, schnee: { n: 'snow_02', m: 3 }, erde: { n: 'brown_mud_dry', m: 2 }, putz: { n: 'painted_plaster_wall', m: 2.5 },
+  sand: { n: 'gravelly_sand', m: 2.4 }, beton: { n: 'gravel_concrete_03', m: 3.5 }, riffel: { n: 'metal_plate', m: 1, grau: true }, platten: { n: 'metal_plate_02', m: 4, ueber: true, k: 2, tiefe: 0.6 },
+  container: { n: 'corrugated_iron_02', m: 2.4, grau: true }, schnee: { n: 'snow_02', m: 6, grau: true, kontrast: 0.35 }, erde: { n: 'brown_mud_dry', m: 2 }, putz: { n: 'painted_plaster_wall', m: 2.5 },
   schach: { n: 'floor_tiles_06', m: 3 }, fliesen: { n: 'large_grey_tiles', m: 2 }, ziegel: { n: 'red_brick_03', m: 1.8 }, asphalt: { n: 'asphalt_02', m: 3 },
   kies: { n: 'gravel_concrete_03', m: 3 }, gehweg: { n: 'concrete_pavement', m: 2.5 }, pflaster: { n: 'herringbone_pavement', m: 1.6 }, mond: { n: 'moon_01', m: 5, tiefe: 1.5 },
-  eis: { n: 'rock_face_03', m: 4, nurTiefe: true, tiefe: 0.7 }, fassade: { n: 'concrete_wall_003', m: 12, ueber: true, k: 1, fein: 4 },
+  eis: { n: 'rock_face_03', m: 4, nurTiefe: true, tiefe: 0.7 }, fassade: { n: 'red_brick_03', m: 12, ueber: true, k: 1, fein: 5, kontrast: 0.7, tiefe: 0.6 },
 };
 const schwach = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;   // 📱 Handy: ohne Rillen, damit es flüssig bleibt
 const lader = new THREE.TextureLoader(), bilder = new Map(), fertig = new Map();
@@ -25,14 +26,14 @@ function schnitt(bild) {   // Durchschnittsfarbe (linear)
   const d = pixel(bild, 32)[2].data, s = [0, 0, 0]; for (let i = 0; i < d.length; i += 4) for (let k = 0; k < 3; k++) s[k] += lin(d[i + k] / 255);
   return s.map(x => x / (d.length / 4));
 }
-function grauBild(bild) {   // Foto als helles Grau-Muster, Durchschnitt = 180
+function grauBild(bild, kontrast = 1) {   // Foto als helles Grau-Muster, Durchschnitt = 180
   const [c, g, D] = pixel(bild, 1024), d = D.data; let s = 0;
   for (let i = 0; i < d.length; i += 4) { const h = d[i] * 0.3 + d[i + 1] * 0.59 + d[i + 2] * 0.11; d[i] = h; s += h; }
-  const f = 180 / (s / (d.length / 4)); for (let i = 0; i < d.length; i += 4) d[i] = d[i + 1] = d[i + 2] = Math.min(255, d[i] * f);
+  const f = 180 / (s / (d.length / 4)); for (let i = 0; i < d.length; i += 4) d[i] = d[i + 1] = d[i + 2] = Math.max(0, Math.min(255, 180 + (d[i] * f - 180) * kontrast));
   g.putImageData(D, 0, 0); return c;
 }
 function drueber(gemalt, grau, o) {   // gemaltes Muster × Foto-Struktur
-  const n = 1024, c = document.createElement('canvas'); c.width = c.height = n; const g = c.getContext('2d'), t = n / o.k, f = n / (o.fein || 1);
+  const n = 1024, c = document.createElement('canvas'); c.width = c.height = n; const g = c.getContext('2d', { willReadFrequently: true }), t = n / o.k, f = n / (o.fein || 1);
   for (let x = 0; x < o.k; x++) for (let y = 0; y < o.k; y++) g.drawImage(gemalt, x * t, y * t, t, t);
   const a = g.getImageData(0, 0, n, n); g.clearRect(0, 0, n, n);
   for (let x = 0; x < (o.fein || 1); x++) for (let y = 0; y < (o.fein || 1); y++) g.drawImage(grau, x * f, y * f, f, f);
@@ -51,11 +52,11 @@ async function anwenden(mat, o) {
   const wdh = 2 / o.m, alt = mat.map;   // bei Kisten ist 1 UV = 2 Meter
   if (foto) {
     if (o.ueber && alt) {
-      const grau = einmal('g' + o.n, () => grauBild(foto.image));
+      const grau = einmal('g' + o.n + (o.kontrast || 1), () => grauBild(foto.image, o.kontrast));
       mat.map = alsTextur(einmal('u' + alt.uuid, () => drueber(alt.image, grau, o)), true, wdh);
       if (mat.emissiveMap === alt) mat.emissiveMap = mat.map;
     } else {
-      const vorher = alt && alt.image ? schnitt(alt.image) : [1, 1, 1], q = o.grau ? einmal('g' + o.n, () => grauBild(foto.image)) : foto, neu = einmal('s' + o.n + !!o.grau, () => schnitt(q.isTexture ? q.image : q));
+      const vorher = alt && alt.image ? schnitt(alt.image) : [1, 1, 1], q = o.grau ? einmal('g' + o.n + (o.kontrast || 1), () => grauBild(foto.image, o.kontrast)) : foto, neu = einmal('s' + o.n + !!o.grau + (o.kontrast || 1), () => schnitt(q.isTexture ? q.image : q));
       const c = mat.color, st = o.grau ? 1 : 0.8;
       ['r', 'g', 'b'].forEach((k, i) => { c[k] = Math.max(0.2, Math.min(4, Math.pow(Math.max(0.004, vorher[i] * c[k]) / Math.max(0.004, neu[i]), st))); });
       mat.map = alsTextur(q, true, wdh);

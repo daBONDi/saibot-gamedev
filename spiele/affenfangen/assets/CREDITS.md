@@ -186,8 +186,6 @@
 - `assets/textures/ceiling_interior/tiefe.jpg` – Poly Haven, https://polyhaven.com/a/ceiling_interior (https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/ceiling_interior/ceiling_interior_nor_gl_1k.jpg), CC0
 - `assets/textures/gravelly_sand/farbe.jpg` – Poly Haven, https://polyhaven.com/a/gravelly_sand (https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/gravelly_sand/gravelly_sand_diff_1k.jpg), CC0
 - `assets/textures/gravelly_sand/tiefe.jpg` – Poly Haven, https://polyhaven.com/a/gravelly_sand (https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/gravelly_sand/gravelly_sand_nor_gl_1k.jpg), CC0
-- `assets/textures/concrete_wall_003/farbe.jpg` – Poly Haven, https://polyhaven.com/a/concrete_wall_003 (https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/concrete_wall_003/concrete_wall_003_diff_1k.jpg), CC0
-- `assets/textures/concrete_wall_003/tiefe.jpg` – Poly Haven, https://polyhaven.com/a/concrete_wall_003 (https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/concrete_wall_003/concrete_wall_003_nor_gl_1k.jpg), CC0
 - `assets/textures/metal_plate/farbe.jpg` – Poly Haven, https://polyhaven.com/a/metal_plate (https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/metal_plate/metal_plate_diff_1k.jpg), CC0
 - `assets/textures/metal_plate/tiefe.jpg` – Poly Haven, https://polyhaven.com/a/metal_plate (https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/metal_plate/metal_plate_nor_gl_1k.jpg), CC0
 - `assets/textures/metal_plate_02/farbe.jpg` – Poly Haven, https://polyhaven.com/a/metal_plate_02 (https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/metal_plate_02/metal_plate_02_diff_1k.jpg), CC0
