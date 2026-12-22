@@ -21,7 +21,7 @@ import { weitereKarten } from './karten.js?v=25';
 import { koerperSpiel } from './koerper.js?v=2';
 import { kosmetikAnbauen, koOk, zufallsKo, laden, bananenDazu, ladenZeigen, KOSMETIK, SLOTS, koSichern } from './kosmetik.js?v=8';
 
-const VERSION = 30;
+const VERSION = 31;
 const VORSILBE = 'affenfangen-raum-';
 const PEERJS_URL = 'https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js';
 const MAX_SPIELER = 10;
@@ -493,6 +493,7 @@ let ac = null, hauptLaut = null;
 const MUSIK = { an: localStorage.getItem('affenfangen-musik') !== 'aus', lied: null, el: null, alt: [], darf: false };
 function musikWunsch() {
   if (!spiel.laeuft || karte.lobby) return 'menu';
+  if (spiel.modus === 'seeker') return 'seeker_' + karte.id;   // 🤘 Seeker: jede Karte als harte Metal-Version
   return spiel.modus === 'parasit' ? 'monsterjagd' : karte.id;
 }
 function musikUpdate(dt) {
@@ -839,7 +840,7 @@ function baueParasit() {
     tentakel.push({ tg, w });
   }
   // Kopf mit Riesen-Grinsen und Klapp-Kiefer
-  const kopf = new THREE.Group(); kopf.position.set(0, 0.62, 0.3); g.add(kopf);
+  const kopf = new THREE.Group(); kopf.position.set(0, 0.62, 0.3); g.add(kopf); kopf.userData.istKopf = true;
   const kt = (geo, mat, x, y, z, sx = 1, sy = 1, sz = 1) => teil(geo, mat, x, y, z, sx, sy, sz, kopf);
   kt(new THREE.SphereGeometry(0.3, 20, 16), haut, 0, 0.05, 0, 0.95, 1.2, 0.95);
   kt(new THREE.SphereGeometry(0.2, 14, 10), mund, 0, -0.05, 0.16, 1.15, 0.55, 0.6);
@@ -970,7 +971,7 @@ function baueRobo() {
   // Kabel vom Körper zum Kopf
   for (const s of [-1, 1]) g.add(roehre([[s * 0.2, 0.33, -0.15], [s * 0.3, 0.5, -0.2], [s * 0.18, 0.58, -0.12]], 0.018, s < 0 ? STD(0xd02a2a) : STD(0x2a5ad0)));
   // Kopf
-  const kopf = new THREE.Group(); kopf.position.set(0, 0.55, 0.05); g.add(kopf);
+  const kopf = new THREE.Group(); kopf.position.set(0, 0.55, 0.05); g.add(kopf); kopf.userData.istKopf = true;
   const kt = (geo, mat, x, y, z, sx = 1, sy = 1, sz = 1) => teil(geo, mat, x, y, z, sx, sy, sz, kopf);
   kt(new THREE.BoxGeometry(0.44, 0.34, 0.38), metall, 0, 0, 0);
   kt(new THREE.CylinderGeometry(0.08, 0.1, 0.06, 12), dunkel, 0, -0.2, 0);   // Hals-Gelenk
@@ -1066,7 +1067,7 @@ function baueModer() {
   // Wurzeln, die hinten schleifen
   for (let k = 0; k < 5; k++) { const w = Math.PI + (k - 2) * 0.35; g.add(roehre([[Math.sin(w) * 0.3, -0.35, Math.cos(w) * 0.3], [Math.sin(w) * 0.45, -0.48, Math.cos(w) * 0.5], [Math.sin(w) * 0.55, -0.55, Math.cos(w) * 0.75]], 0.022 - k * 0.002, rinde, 8)); }
   // Kopf
-  const kopf = new THREE.Group(); kopf.position.set(0, 0.38, 0.28); g.add(kopf);
+  const kopf = new THREE.Group(); kopf.position.set(0, 0.38, 0.28); g.add(kopf); kopf.userData.istKopf = true;
   const kt = (geo, mat, x, y, z, sx = 1, sy = 1, sz = 1) => teil(geo, mat, x, y, z, sx, sy, sz, kopf);
   kt(new THREE.SphereGeometry(0.28, 18, 14), fell, 0, 0, 0, 1, 0.9, 1);
   const haut = STD(0x8a8a5a, { roughness: 1 });
@@ -1410,7 +1411,7 @@ function baueHunter() {
   const kette = roehre(Array.from({ length: 11 }, (_, k) => { const w = Math.PI * (0.15 + k / 10 * 0.7); return [Math.cos(w) * 0.33, 0.36 - Math.sin(w) * 0.07, Math.sin(w) * 0.27 + 0.1]; }), 0.012, STD(0x6a4a2a), 30); koerper.add(kette);
   for (let k = 0; k < 7; k++) { const w = Math.PI * (0.25 + k / 6 * 0.5); const z = kp(new THREE.ConeGeometry(0.022, 0.09, 5), kralle, Math.cos(w) * 0.33, 0.27 - Math.sin(w) * 0.07, Math.sin(w) * 0.27 + 0.13, 1, 1, 1); z.rotation.set(Math.PI + 0.3, 0, (k - 3) * 0.1); }
   // Kopf
-  const kopf = new THREE.Group(); kopf.position.set(0, 0.5, 0.32); g.add(kopf);
+  const kopf = new THREE.Group(); kopf.position.set(0, 0.5, 0.32); g.add(kopf); kopf.userData.istKopf = true;
   const kt = (geo, mat, x, y, z, sx = 1, sy = 1, sz = 1) => teil(geo, mat, x, y, z, sx, sy, sz, kopf);
   kt(new THREE.SphereGeometry(0.27, 18, 14), fell, 0, 0.02, 0, 1, 0.95, 1);
   kt(new THREE.SphereGeometry(0.2, 14, 10), fell, 0, 0.2, -0.05, 1, 0.6, 1);              // Scheitel-Kamm
@@ -1524,7 +1525,7 @@ function baueCyborg() {
   kp(new THREE.SphereGeometry(0.05, 8, 6), stahl, 0, 0.2, -0.45);
   koerper.scale.set(...DUENN);   // 🦴 sehr dünn!
   // Kopf
-  const kopf = new THREE.Group(); kopf.position.set(0, 0.64, 0.03); kopf.scale.set(0.78, 1, 0.85); g.add(kopf);
+  const kopf = new THREE.Group(); kopf.position.set(0, 0.64, 0.03); kopf.scale.set(0.78, 1, 0.85); g.add(kopf); kopf.userData.istKopf = true;
   const kt = (geo, mat, x, y, z, sx = 1, sy = 1, sz = 1) => teil(geo, mat, x, y, z, sx, sy, sz, kopf);
   kt(new THREE.SphereGeometry(0.27, 20, 16), fell, 0, 0, 0);
   kt(new THREE.SphereGeometry(0.276, 20, 16, ...HALB), stahl, 0.004, 0, 0);
@@ -1623,7 +1624,7 @@ function baueHammertimer() {
   }
   ringelSchwanz((geo, mat, x, y, z) => kp(geo, mat, x, y, z), fell, 0, -0.2, -0.27, 0.045, 1.1);
   // Kopf
-  const kopf = new THREE.Group(); kopf.position.set(0, 0.58, 0.06); g.add(kopf);
+  const kopf = new THREE.Group(); kopf.position.set(0, 0.58, 0.06); g.add(kopf); kopf.userData.istKopf = true;
   const kt = (geo, mat, x, y, z, sx = 1, sy = 1, sz = 1) => teil(geo, mat, x, y, z, sx, sy, sz, kopf);
   kt(new THREE.SphereGeometry(0.28, 20, 16), fell, 0, 0, 0);
   for (const sx of [-1, 1]) kt(new THREE.SphereGeometry(0.115, 14, 10), haut, sx * 0.095, 0.05, 0.175, 1.05, 1.1, 0.75);   // Gesichts-Herz
@@ -1684,7 +1685,7 @@ function baueKnochen() {
     kp(new THREE.SphereGeometry(0.09, 10, 8), haut, s * 0.15, -0.64, 0.1, 1.1, 0.5, 1.5);
   }
   ringelSchwanz((geo, mat, x, y, z) => kp(geo, mat, x, y, z), fell, 0, -0.2, -0.25, 0.04, 1.1);
-  const kopf = new THREE.Group(); kopf.position.set(0, 0.6, 0.08); g.add(kopf);
+  const kopf = new THREE.Group(); kopf.position.set(0, 0.6, 0.08); g.add(kopf); kopf.userData.istKopf = true;
   const kt = (geo, mat, x, y, z, sx = 1, sy = 1, sz = 1) => teil(geo, mat, x, y, z, sx, sy, sz, kopf);
   kt(new THREE.SphereGeometry(0.26, 20, 16), fell, 0, 0, 0, 1, 1.05, 1);
   for (const sx of [-1, 1]) kt(new THREE.SphereGeometry(0.105, 14, 10), haut, sx * 0.09, 0.04, 0.165, 1.05, 1.1, 0.75);
@@ -1749,7 +1750,7 @@ function baueVerschollener() {
   }
   ringelSchwanz((geo, mat, x, y, z) => kp(geo, mat, x, y, z), fell, 0, -0.2, -0.25, 0.035, 1.1);
   // Kopf – hängt schief
-  const kopf = new THREE.Group(); kopf.position.set(0, 0.56, 0.05); kopf.rotation.z = 0.22; g.add(kopf);
+  const kopf = new THREE.Group(); kopf.position.set(0, 0.56, 0.05); kopf.rotation.z = 0.22; g.add(kopf); kopf.userData.istKopf = true;
   const kt = (geo, mat, x, y, z, sx = 1, sy = 1, sz = 1) => teil(geo, mat, x, y, z, sx, sy, sz, kopf);
   kt(new THREE.SphereGeometry(0.27, 20, 16), fell, 0, 0, 0);
   for (const sx of [-1, 1]) kt(new THREE.SphereGeometry(0.11, 14, 10), haut, sx * 0.09, 0.05, 0.17, 1.05, 1.1, 0.75);   // Gesichts-Herz
@@ -2139,6 +2140,24 @@ function armlos(e) { return !istMonster(e) && e.fehlt.has('armL') && e.fehlt.has
 function festgehalten(e) { return e.schleim || e.netzT > 0 || e.zerrupftT > 0 || e.packT > 0 || !!e.gepacktVon || e.plattT > 0; }
 function rotY(v, w) { const c = Math.cos(w), s = Math.sin(w); return hilfV.set(v.x * c + v.z * s, v.y, -v.x * s + v.z * c); }
 
+// 👀 Kopf hoch/runter: p = Blick (+ = hoch). Beim Affen kommen alle Kopf-Teile (auch Hut und Brille) in eine Gruppe, die sich am Hals dreht
+const HALS = 0.3;
+function kopfKippen(m, p) {
+  const u = m.userData; let k = u.kopfGruppe;
+  if (!k) {
+    if (u.monster) { m.traverse(o => { if (o.userData.istKopf) k = o; }); if (!k) return; }
+    else { k = new THREE.Group(); k.position.y = HALS; k.userData.innen = new THREE.Group(); k.userData.innen.position.y = -HALS; k.add(k.userData.innen); m.add(k); }
+    u.kopfGruppe = k;
+  }
+  if (!u.monster && u.kopfZahl !== m.children.length) {   // neu dazugekommen (z. B. ein Loch im Kopf)? Auch mitdrehen
+    for (const c of [...m.children]) if (c.userData.t === 'kopf') k.userData.innen.add(c);
+    u.kopfZahl = m.children.length;
+  }
+  if (u.muetze && u.muetze.parent === m) {   // 👮 Mütze sitzt auf dem Kopf
+    const alt = k.rotation.clone(); k.rotation.set(0, 0, 0); m.updateMatrixWorld(true); k.attach(u.muetze); k.rotation.copy(alt);
+  }
+  k.rotation.x = -clamp(p, -1.1, 1.1) * 0.8;
+}
 function modellUpdate(e, dt) {
   if (!e.modell) return;
   // Parasit? Dann den Parasit-Körper statt des Affen zeigen (🥞 solange er platt daliegt, bleibt er noch ein Affe)
@@ -2248,6 +2267,10 @@ function modellUpdate(e, dt) {
     waffeAnimieren(u.waffe, e.schwungT, e.turboT > 0 || (e.zupfTeil && istBohrer(e)), performance.now() / 1000);
     if (u.waffe.userData.mz) mzSetzen(u.waffe, e.mzA ?? 0);
   }
+  // Bots schauen zu dem, den sie jagen
+  if (e.art === 'bot' && (!netz.aktiv || netz.host)) { const z = istMonster(e) && e.ziel2; e.nick = z ? clamp(Math.atan2(z.pos.y - e.pos.y, Math.max(1, Math.hypot(z.pos.x - e.pos.x, z.pos.z - e.pos.z))), -1, 1) : 0; }
+  e.nickVis = (e.nickVis || 0) + ((plattK > 0 ? 0 : e.nick || 0) - (e.nickVis || 0)) * (1 - Math.exp(-dt * 14));
+  kopfKippen(m, e.nickVis);
 }
 
 // ---------------------------------------------------------------------
@@ -2497,7 +2520,7 @@ function wallRunStart(e, nx, nz) {
 }
 function wallRunEnde(cool = 0.35) { WR.an = null; WR.cool = cool; }
 function ichBewegen(dt) {
-  const e = ich;
+  const e = ich; e.nick = nick;
   // Kamera kippt beim Wall-Run leicht von der Wand weg
   WR.roll += (wrRollZiel - WR.roll) * (1 - Math.exp(-dt * 8));
   // 👹 Als Hunter sitzt die Kamera höher (im Kopf vom großen Monster) – außer die Decke ist zu niedrig
@@ -5335,7 +5358,7 @@ function tabletUpdate(k) {
 function lobbyUpdate(dt) {
   if (!karte.lobby || !ich || !karte.knoepfe) return;
   if (karte.tablets) for (const T of karte.tablets) T.cool = (T.cool || 0) - dt;
-  if (spiegelAffe) spiegelAffe.rotation.y += dt * 0.6;
+  if (spiegelAffe) { spiegelAffe.rotation.y += dt * 0.6; kopfKippen(spiegelAffe, nick); }   // der Spiegel-Affe schaut mit dir hoch und runter
   for (const k of karte.knoepfe) {
     if (k.art === 'tablet') { tabletUpdate(k); if (!karte.lobby) return; continue; }
     k.cool = (k.cool || 0) - dt;
@@ -5509,6 +5532,7 @@ function hostEmpfangen(conn, d) {
     e.netzH = [new THREE.Vector3(zahl(a[4]), zahl(a[5]), zahl(a[6])), new THREE.Vector3(zahl(a[7]), zahl(a[8]), zahl(a[9]))];
     e.vel.set(zahl(a[10], -30, 30), zahl(a[11], -30, 30), zahl(a[12], -30, 30));
     e.waffeAus = !!a[13];   // 🦾 Mehrzweckhand
+    e.nick = zahl(a[14], -1.6, 1.6);   // 👀 Kopf hoch/runter
   }
 }
 function gastWeg(pid) {
@@ -5542,7 +5566,7 @@ function spielAnzeigeOnline() {
 function zustandPaket() {
   const a = [];
   for (const e of affen.values()) a.push([e.id, r2(e.pos.x), r2(e.pos.y), r2(e.pos.z), r2(e.ry),
-    r2(e.haende[0].x), r2(e.haende[0].y), r2(e.haende[0].z), r2(e.haende[1].x), r2(e.haende[1].y), r2(e.haende[1].z), e.lava ? 1 : 0, Math.round(e.dranZeit), e.schleim ? 1 : 0, r2(e.laerm), e.netzT > 0 ? 1 : 0, e.langsamT > 0 ? 1 : 0, e.knast ? 1 : 0, e.waffeAus ? 1 : 0]);
+    r2(e.haende[0].x), r2(e.haende[0].y), r2(e.haende[0].z), r2(e.haende[1].x), r2(e.haende[1].y), r2(e.haende[1].z), e.lava ? 1 : 0, Math.round(e.dranZeit), e.schleim ? 1 : 0, r2(e.laerm), e.netzT > 0 ? 1 : 0, e.langsamT > 0 ? 1 : 0, e.knast ? 1 : 0, e.waffeAus ? 1 : 0, r2(e.nick || 0)]);
   const kp = spiel.knastPos;
   return { t: 'z', a, m: spiel.modus, ph: spiel.phase, z: r2(spiel.zeit), s: r2(spiel.sonarT), au: r2(spiel.aufT), fg: spiel.faenge || 0, kp: kp ? [r2(kp.x), r2(kp.y), r2(kp.z)] : null };
 }
@@ -5599,6 +5623,7 @@ function gastEmpfangen(d) {
       e.netzT = a[15] ? 0.3 : 0; e.langsamT = a[16] ? 0.3 : 0; knastSetzen(e, !!a[17]);
       if (e === ich) continue;
       e.waffeAus = !!a[18];   // 🦾 Mehrzweckhand
+      e.nick = zahl(a[19], -1.6, 1.6);
       e.netzPos = new THREE.Vector3(zahl(a[1]), zahl(a[2]), zahl(a[3]));
       e.netzRy = zahl(a[4]);
       e.netzH = [new THREE.Vector3(zahl(a[5]), zahl(a[6]), zahl(a[7])), new THREE.Vector3(zahl(a[8]), zahl(a[9]), zahl(a[10]))];
@@ -6009,7 +6034,7 @@ function schleife(jetzt) {
       if (netz.sendeT <= 0) {
         netz.sendeT = 1 / 15;
         if (netz.host) senden_alle(zustandPaket());
-        else if (netz.conn) senden(netz.conn, { t: 'i', a: [r2(ich.pos.x), r2(ich.pos.y), r2(ich.pos.z), r2(ich.ry), r2(ich.haende[0].x), r2(ich.haende[0].y), r2(ich.haende[0].z), r2(ich.haende[1].x), r2(ich.haende[1].y), r2(ich.haende[1].z), r2(ich.vel.x), r2(ich.vel.y), r2(ich.vel.z), ich.waffeAus ? 1 : 0] });
+        else if (netz.conn) senden(netz.conn, { t: 'i', a: [r2(ich.pos.x), r2(ich.pos.y), r2(ich.pos.z), r2(ich.ry), r2(ich.haende[0].x), r2(ich.haende[0].y), r2(ich.haende[0].z), r2(ich.haende[1].x), r2(ich.haende[1].y), r2(ich.haende[1].z), r2(ich.vel.x), r2(ich.vel.y), r2(ich.vel.z), ich.waffeAus ? 1 : 0, r2(nick)] });
       }
     }
     hudUpdate(dt);
@@ -6069,4 +6094,4 @@ if ($('vrTest')) {   // 🧪 Seite mit Emulator neu laden (oder wieder ohne)
 }
 
 // Für Tests von außen
-window.AFFEN = { sicherePlaetze, weitWeg, karteLaden, erwischen, inWand, get KP() { return KP; }, mzSetzen, mzUmschalten, schneiden, erwischtBild, halbieren, tabletKnopf, tabletsMalen, get karte() { return karte; }, aufspiessen, vr, vrKlettern, vrKameraSetzen, vrTafelUpdate, leichen, ritzZiel, packWunsch, lochSchnitt, monsterFrei, faenge, monsterWaehlen, sb, sbRolle, sbBot, sbBauen, sbAuf, sbZu, KOLL_N: () => KOLL.length, hammerKopfOrt, baueMuetze, MUETZE_ORT, MONSTER_TYPEN, lochMesh, bauchLoch, WR, tasten, MUSIK, spiel, affen, hand, lavaSetzen, get ich() { return ich; }, offlineStarten, KOLL, setzeBlick(g, n) { gier = g; nick = n; }, THREE, baueMonster, baueAffe, zerrupfen, szene, kamera, get ichZupf() { return ichZupf; }, get ichPack() { return ichPack; }, teilImGriff, lochZiel, kosmetikSetzen, baueWaffe, armSetzen, waffeAnimieren };
+window.AFFEN = { kopfKippen, zustandPaket, musikWunsch, neuerAffe, sicherePlaetze, weitWeg, karteLaden, erwischen, inWand, get KP() { return KP; }, mzSetzen, mzUmschalten, schneiden, erwischtBild, halbieren, tabletKnopf, tabletsMalen, get karte() { return karte; }, aufspiessen, vr, vrKlettern, vrKameraSetzen, vrTafelUpdate, leichen, ritzZiel, packWunsch, lochSchnitt, monsterFrei, faenge, monsterWaehlen, sb, sbRolle, sbBot, sbBauen, sbAuf, sbZu, KOLL_N: () => KOLL.length, hammerKopfOrt, baueMuetze, MUETZE_ORT, MONSTER_TYPEN, lochMesh, bauchLoch, WR, tasten, MUSIK, spiel, affen, hand, lavaSetzen, get ich() { return ich; }, offlineStarten, KOLL, setzeBlick(g, n) { gier = g; nick = n; }, THREE, baueMonster, baueAffe, zerrupfen, szene, kamera, get ichZupf() { return ichZupf; }, get ichPack() { return ichPack; }, teilImGriff, lochZiel, kosmetikSetzen, baueWaffe, armSetzen, waffeAnimieren };
