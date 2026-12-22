@@ -19,7 +19,8 @@ export function koerperSpiel(w) {
   // Welches Stück ist im Fadenkreuz?
   function ziel(weit = 2.9) {
     const dir = blick(), gruppen = [];
-    for (const p of alle()) if (p.g.visible && p.g.position.distanceTo(kamera.position) < weit + 0.8) { p.g.updateMatrixWorld(true); gruppen.push(p.g); }
+    const ich = w.ich();
+    for (const p of alle()) if (p.g.visible && !(p.halter && p.halter.spiess && p.halter.von === ich.id) && p.g.position.distanceTo(kamera.position) < weit + 0.8) { p.g.updateMatrixWorld(true); gruppen.push(p.g); }
     if (!gruppen.length) return null;
     strahl.set(kamera.position, dir); strahl.camera = kamera; strahl.far = weit;
     const hit = strahl.intersectObjects(gruppen, true).find(x => x.face && !x.object.isSprite && !x.object.userData.lochTeil);

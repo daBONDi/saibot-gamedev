@@ -3879,7 +3879,7 @@ function leicheMachen(e) {
   z.teile = [];
 }
 function leicheWeg(L) { for (const p of L.teile) { szene.remove(p.g); p.g.traverse(o => { if (o.geometry && o.geometry !== WATTE_GEO && o.geometry !== LOCH_SCHEIBE && o.geometry !== LOCH_TUNNEL && o.geometry !== RITZ_GEO) o.geometry.dispose(); }); } }
-function leichenWeg() { while (leichen.length) leicheWeg(leichen.pop()); }
+function leichenWeg() { while (leichen.length) leicheWeg(leichen.pop()); for (const e of affen.values()) e.leichenNr = 0; }
 function leichenUpdate(dt) { if (KP) KP.update(dt); }   // fallen, liegen, getragen werden → koerper.js
 let KP = null;   // 🧸 Spielen mit den Körpern (wird unten gebaut)
 const WATTE_MAT = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1 });
