@@ -22,7 +22,7 @@ import { fotosFuerKarte, fotoMerken, fotoStand } from './texturen.js?v=2';
 import { koerperSpiel } from './koerper.js?v=2';
 import { kosmetikAnbauen, koOk, zufallsKo, laden, bananenDazu, ladenZeigen, KOSMETIK, SLOTS, koSichern } from './kosmetik.js?v=8';
 
-const VERSION = 32;
+const VERSION = 33;
 const VORSILBE = 'affenfangen-raum-';
 const PEERJS_URL = 'https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js';
 const MAX_SPIELER = 10;
@@ -412,7 +412,7 @@ function karteLaden(id) {
   karte = KARTEN[id];
   karte.bauen();
   fotosFuerKarte(kartenGruppe);   // 🧱 Foto-Texturen laden
-  if (karte.monsterMarkieren) karte.monsterMarkieren(meinMonster);
+  if (karte.monsterMarkieren) karte.monsterMarkieren(meineWahl());
   stimmungSetzen(nachtAn);
 }
 function zufallsSpawn(v) { const [x, y, z] = karte.spawn(Math.floor(Math.random() * 24), 24); return v.set(x, y + 1, z); }
@@ -2815,7 +2815,9 @@ function schwung() {
 //  🤖 Bots
 // ---------------------------------------------------------------------
 let botStufe = 1;
-const botSchlau = () => botStufe >= 1.5;   // 💀 Albtraum: Bots sind nicht nur schneller, sie denken auch mit
+// 💀 Albtraum: nur die GEGNER der echten Spieler werden schneller und denken mit – Bots im eigenen Team bleiben normal (sonst würde es ja leichter)
+const botSchlau = e => botStufe >= 1.5 && [...affen.values()].some(o => o.art !== 'bot' && istJaeger(o) !== istJaeger(e));
+const stufeVon = e => botStufe < 1.5 ? botStufe : botSchlau(e) ? botStufe : 1;
 function istJaeger(e) { return spiel.modus !== 'frei' ? e.lava : false; }
 // 👂 Lärm: harte Landungen, Festhalten und schnelles Schwingen hört der Parasit
 function laermMachen(e, x) { e.laerm = Math.min(1, e.laerm + x); }
@@ -2842,7 +2844,7 @@ function botDenken(e) {
         if (o === e || o.lava || o.knast || festgehalten(o)) continue;
         if (spiel.modus === 'fangen' && o.id === spiel.letzterFaenger && o.schutzT > 0) continue;
         if (spiel.modus === 'parasit' && (o.schutzT > 0 || !parasitKenntZiel(e, o))) continue;
-        const d = o.pos.distanceTo(e.pos) - (spiel.modus === 'parasit' ? o.laerm * 8 : 0) + (botSchlau() && [...affen.values()].some(m => m !== e && m.lava && m.art === 'bot' && m.ziel2 === o) ? 12 : 0); if (d < bd) { bd = d; best = o; }
+        const d = o.pos.distanceTo(e.pos) - (spiel.modus === 'parasit' ? o.laerm * 8 : 0) + (botSchlau(e) && [...affen.values()].some(m => m !== e && m.lava && m.art === 'bot' && m.ziel2 === o) ? 12 : 0); if (d < bd) { bd = d; best = o; }
       }
       // 👮 Ein Gendarm bleibt als Wächter beim Gefängnis und jagt nur, wer in die Nähe kommt
       const kp = spiel.modus === 'raeuber' ? spiel.knastPos : null;
@@ -2853,13 +2855,13 @@ function botDenken(e) {
       e.ziel2 = best;
       if (best) {
         zielPunkt = best.pos;
-        const vor = botSchlau() ? Math.min(1.1, best.pos.distanceTo(e.pos) / 8) : 0.35;   // 💀 vorausdenken: dorthin laufen, wo der Affe gleich ist
+        const vor = botSchlau(e) ? Math.min(1.1, best.pos.distanceTo(e.pos) / 8) : 0.35;   // 💀 vorausdenken: dorthin laufen, wo der Affe gleich ist
         zx = best.pos.x + best.vel.x * vor - e.pos.x; zz = best.pos.z + best.vel.z * vor - e.pos.z;
-        if (botSchlau()) zielPunkt = new THREE.Vector3(e.pos.x + zx, best.pos.y, e.pos.z + zz);
+        if (botSchlau(e)) zielPunkt = new THREE.Vector3(e.pos.x + zx, best.pos.y, e.pos.z + zz);
         hoch = best.pos.y - e.pos.y;
       }
     } else {
-      const sicht = spiel.modus === 'parasit' ? 12 : botSchlau() ? 26 : 16;
+      const sicht = spiel.modus === 'parasit' ? 12 : botSchlau(e) ? 26 : 16;
       for (const o of affen.values()) {
         if (o === e || !o.lava) continue;
         const dx = e.pos.x - o.pos.x, dz = e.pos.z - o.pos.z, d2 = dx * dx + dz * dz + 0.5;
@@ -2901,10 +2903,10 @@ function botDenken(e) {
   if (Math.abs(e.pos.x) > karte.rand - 5) zx -= Math.sign(e.pos.x) * 1.2;
   if (Math.abs(e.pos.z) > karte.rand - 5) zz -= Math.sign(e.pos.z) * 1.2;
   const l = Math.hypot(zx, zz) || 1;
-  let w = Math.atan2(zx / l, zz / l) + (hopW ? rnd(-0.08, 0.08) : botSchlau() ? rnd(-0.12, 0.12) : rnd(-0.35, 0.35));
-  if (botSchlau() && !jaeger && spiel.phase === 'laeuft' && !hopW && [...affen.values()].some(o => o.lava && o !== e && o.pos.distanceTo(e.pos) < 6)) w += (Math.random() < 0.5 ? -1 : 1) * rnd(0.4, 0.9);   // 💀 Haken schlagen
+  let w = Math.atan2(zx / l, zz / l) + (hopW ? rnd(-0.08, 0.08) : botSchlau(e) ? rnd(-0.12, 0.12) : rnd(-0.35, 0.35));
+  if (botSchlau(e) && !jaeger && spiel.phase === 'laeuft' && !hopW && [...affen.values()].some(o => o.lava && o !== e && o.pos.distanceTo(e.pos) < 6)) w += (Math.random() < 0.5 ? -1 : 1) * rnd(0.4, 0.9);   // 💀 Haken schlagen
   if (e.steckT > 1.5) { w += rnd(-2, 2); e.steckT = 0; }
-  let tempo = rnd(4.6, 6.4) * botStufe * (jaeger ? 1.05 : 1) * (spiel.modus === 'frei' ? 0.6 : 1);
+  let tempo = rnd(4.6, 6.4) * stufeVon(e) * (jaeger ? 1.05 : 1) * (spiel.modus === 'frei' ? 0.6 : 1);
   if (spiel.modus === 'parasit') tempo *= jaeger ? 1.12 : (e.leise ? 0.55 : 1);
   if (e.langsamT > 0) tempo *= 0.55;
   tempo *= spiessBremse(e);
@@ -2933,7 +2935,7 @@ function botDenken(e) {
   }
   e.ry = Math.atan2(-e.vel.x, -e.vel.z);
   e.sprungT = 0;
-  e.kiT = rnd(0.12, 0.45) / botStufe;
+  e.kiT = rnd(0.12, 0.45) / stufeVon(e);
   if (spiel.modus === 'parasit' && !jaeger && e.leise) e.kiT += rnd(0.3, 1.2);   // leise schleichen
 }
 // 🧗 Bots klettern Hand über Hand: Hand oben festhalten, Körper hochziehen, andere Hand nachgreifen
@@ -2956,11 +2958,11 @@ function kletterUpdate(e, dt) {
   const g = e.klettern;
   if (istMz(e)) e.waffeAus = false;   // 🦾 beim Klettern bleibt die Waffe drin
   g.t += dt;
-  const takt = 0.22 / Math.sqrt(botStufe);
+  const takt = 0.22 / Math.sqrt(stufeVon(e));
   const vorher = Math.floor(g.phase);
   g.phase += dt / takt;
   const zug = Math.sin(Math.PI * (g.phase % 1));            // 0 → 1 → 0: ein kräftiger Zug pro Griff
-  let tempo = 2.6 * Math.sqrt(botStufe) * (istJaeger(e) ? 1.1 : 1) * (0.25 + 1.5 * zug);
+  let tempo = 2.6 * Math.sqrt(stufeVon(e)) * (istJaeger(e) ? 1.1 : 1) * (0.25 + 1.5 * zug);
   if (e.langsamT > 0) tempo *= 0.55;
   tempo *= spiessBremse(e);
   if (istJaeger(e) && e.turboT > 0) tempo *= 1.4;
@@ -5092,16 +5094,25 @@ for (const f of FARBEN) {
   $('farben').appendChild(s);
 }
 let meinMonster = 'parasit';
-try { meinMonster = monsterOk(localStorage.getItem('affenfangen-monster')); } catch (e) { /* egal */ }
+let monsterZufall = false;   // 🎲 jede Runde ein anderes (freigespieltes) Monster
+try { const m = localStorage.getItem('affenfangen-monster'); monsterZufall = m === 'zufall'; meinMonster = monsterOk(m); } catch (e) { /* egal */ }
 if (!monsterFrei(meinMonster)) meinMonster = 'parasit';
+const meineWahl = () => monsterZufall ? 'zufall' : meinMonster;
+function monsterZiehen() {   // 🎲 auslosen – nie zweimal hintereinander dasselbe
+  if (monsterZufall) { const l = MONSTER_TYPEN.filter(t => monsterFrei(t)), a = l.length > 1 ? l.filter(t => t !== meinMonster) : l; meinMonster = a[Math.floor(Math.random() * a.length)]; }
+  return meinMonster;
+}
+function monsterMerken(wahl) { monsterZufall = wahl === 'zufall'; if (monsterZufall) monsterZiehen(); else meinMonster = monsterOk(wahl); try { localStorage.setItem('affenfangen-monster', wahl); } catch (e) { /* egal */ } }
+monsterZiehen();
 function monsterAuswahlNeu() {   // 🔒 gesperrte Monster zeigen, wie viele Fänge noch fehlen
   const sel = $('monster'); sel.innerHTML = '';
+  const zu = document.createElement('option'); zu.value = 'zufall'; zu.textContent = '🎲 Zufall – jede Runde ein anderes'; sel.appendChild(zu);
   for (const t of MONSTER_TYPEN) {
     const o = document.createElement('option'), frei = monsterFrei(t); o.value = t; o.disabled = !frei;
     o.textContent = frei ? `${MONSTER[t].name} – ${WAFFEN[MONSTER[t].waffe].name}` : `🔒 ${MONSTER[t].name} – noch ${monsterFehlt(t)} ${monsterFehlt(t) === 1 ? 'Fang' : 'Fänge'}`;
     sel.appendChild(o);
   }
-  sel.value = meinMonster;
+  sel.value = meineWahl();
   const info = $('monsterInfo'); if (info) { const n = MONSTER_TYPEN.filter(monsterFrei).length; info.textContent = n < MONSTER_TYPEN.length ? `🔓 ${n} von ${MONSTER_TYPEN.length} Monstern freigespielt · deine Fänge: ${faenge()}` : `🏆 Alle ${n} Monster freigespielt! (${faenge()} Fänge)`; }
 }
 monsterAuswahlNeu();
@@ -5135,7 +5146,11 @@ function vorschauZeigen() {
   vorschau.position.set(innerWidth > 900 ? 4.6 : 0, -1.3, -5);
   vorschauSzene.add(vorschau);
 }
-$('monster').onchange = () => { if (!monsterFrei($('monster').value)) { $('monster').value = meinMonster; return; } meinMonster = monsterOk($('monster').value); try { localStorage.setItem('affenfangen-monster', meinMonster); } catch (e) { /* egal */ } vorschauZeigen(); };
+$('monster').onchange = () => { const v = $('monster').value; if (v !== 'zufall' && !monsterFrei(v)) { $('monster').value = meineWahl(); return; } monsterMerken(v); vorschauZeigen(); };
+setInterval(() => {   // 🎲 bei Zufall wechselt das Monster in der Vorschau durch
+  if (!monsterZufall || ladenOffen || spiel.laeuft || $('titel').hidden || document.hidden) return;
+  const alt = vorschau; monsterZiehen(); vorschauZeigen(); if (alt && alt !== vorschau) alt.traverse(o => { if (o.geometry) o.geometry.dispose(); });
+}, 1600);
 let meineWaffe = 'hacke';
 try { meineWaffe = waffeOk(localStorage.getItem('affenfangen-waffe')); } catch (e) { /* egal */ }
 for (const t of WAFFEN_TYPEN) { const o = document.createElement('option'); o.value = t; o.textContent = `${WAFFEN[t].name} – ${WAFFEN[t].kraft}`; $('waffe').appendChild(o); }
@@ -5200,7 +5215,7 @@ function offlineStarten(lobby = false) {
   karteLaden(lobby ? 'lobby' : $('karte').value);
   stimmungSetzen(spiel.modus === 'parasit');
   ich = neuerAffe('ich', meinName(), meineFarbe, 'ich');
-  ich.monsterTyp = meinMonster; ich.waffe = meineWaffe; ich.ko = koOk(laden.ko);
+  ich.monsterTyp = monsterZiehen(); ich.waffe = meineWaffe; ich.ko = koOk(laden.ko);
   ichArmeFarbe();
   botsAnlegen(lobby ? Math.min(3, +$('bots').value) : botZahl(1));
   spiel.laeuft = true;
@@ -5235,14 +5250,14 @@ function selectWeiter(id, schritt, rundum) {
   el.selectedIndex = i;
 }
 function monsterWaehlen(typ) {
-  if (!monsterFrei(typ)) { SFX.knopf(); meldung(`🔒 ${escapen(MONSTER[monsterOk(typ)].name)}<br><small>Noch nicht freigespielt – dir fehlen noch ${monsterFehlt(typ)} Fänge als Monster!</small>`, '#ffd166', 2.5); return; }
-  meinMonster = monsterOk(typ);
-  $('monster').value = meinMonster;
-  try { localStorage.setItem('affenfangen-monster', meinMonster); } catch (e) { /* egal */ }
+  if (typ !== 'zufall' && !monsterFrei(typ)) { SFX.knopf(); meldung(`🔒 ${escapen(MONSTER[monsterOk(typ)].name)}<br><small>Noch nicht freigespielt – dir fehlen noch ${monsterFehlt(typ)} Fänge als Monster!</small>`, '#ffd166', 2.5); return; }
+  monsterMerken(typ);
+  $('monster').value = meineWahl();
   if (ich) { ich.monsterTyp = meinMonster; ichArmeFarbe(); }
   if (netz.aktiv && !netz.host && netz.conn) senden(netz.conn, { t: 'mt', mt: meinMonster });
-  if (karte.monsterMarkieren) karte.monsterMarkieren(meinMonster);
+  if (karte.monsterMarkieren) karte.monsterMarkieren(meineWahl());
   SFX.knopf(); SFX.knurren();
+  if (monsterZufall) { const n = MONSTER_TYPEN.filter(t => monsterFrei(t)).length; meldung(`🎲 Zufalls-Monster!<br><small>${n > 1 ? `Jede Runde eines von deinen ${n} freigespielten` : 'Du hast erst eins freigespielt – fang mehr Affen!'}</small>`, '#ff9a6a', 2); return; }
   meldung(`${MONSTER[meinMonster].name}<br><small>Dein Monster! Waffe: ${WAFFEN[MONSTER[meinMonster].waffe].name}</small>`, '#ff9a6a', 1.8);
 }
 function lobbyKnopf(k) {
@@ -5275,8 +5290,9 @@ function tabletsMalen() {
   const k0 = [{ nurText: true, text: '👹 Dein Monster', x: 24, y: 76, b: 470, h: 40, farbe: '#ffb070', gr: 30 }];
   MONSTER_TYPEN.forEach((t, i) => {
     const frei = monsterFrei(t), x = 24 + (i % 2) * 238, y = 122 + Math.floor(i / 2) * 82;
-    k0.push({ id: 'monster:' + t, text: frei ? MONSTER[t].name : `🔒 ${MONSTER[t].name.split(' ').slice(1).join(' ')} (${monsterFehlt(t)})`, x, y, b: 226, h: 70, an: t === meinMonster, aus: !frei, farbe: '#ffb070', gr: 26 });
+    k0.push({ id: 'monster:' + t, text: frei ? MONSTER[t].name : `🔒 ${MONSTER[t].name.split(' ').slice(1).join(' ')} (${monsterFehlt(t)})`, x, y, b: 226, h: 70, an: t === meineWahl(), aus: !frei, farbe: '#ffb070', gr: 26 });
   });
+  k0.push({ id: 'monster:zufall', text: '🎲 Zufall – jede Runde neu', x: 24, y: 122 + Math.ceil(MONSTER_TYPEN.length / 2) * 82, b: 464, h: 70, an: monsterZufall, farbe: '#ffb070', gr: 26 });
   k0.push({ nurText: true, text: `👕 Anziehen · ${laden.bananen} 🍌`, x: 520, y: 76, b: 480, h: 40, farbe: '#ffb070', gr: 30 });
   SLOTS.forEach(([slot, name], i) => {
     const y = 122 + i * 82, id = laden.ko[slot], opt = koOptionen(slot);
@@ -5484,7 +5500,7 @@ async function raumErstellen(versuch = 0) {
     Object.assign(netz, { aktiv: true, host: true, code, gestartet: false });
     alleEntfernen();
     ich = neuerAffe('h', meinName(), meineFarbe, 'ich'); ich.pid = peer.id;
-    ich.monsterTyp = meinMonster; ich.waffe = meineWaffe; ich.ko = koOk(laden.ko);
+    ich.monsterTyp = monsterZiehen(); ich.waffe = meineWaffe; ich.ko = koOk(laden.ko);
     lobbyZeigen(); hostLobbyAktualisieren();
   });
   peer.on('connection', conn => {
@@ -5541,7 +5557,7 @@ function hostEmpfangen(conn, d) {
   }
   if (d.t === 'kraft') return;   // Spezialkräfte gibt es nicht mehr
   if (d.t === 'ko') { const e = affen.get(g.id); g.ko = koOk(d.ko); if (e) kosmetikSetzen(e, g.ko); senden_alle({ t: 'liste', liste: spielerListe() }); return; }   // 👕 Gast hat sich am Tablet umgezogen
-  if (d.t === 'mt') { g.mt = monsterOk(d.mt); const e = affen.get(g.id); if (e) e.monsterTyp = g.mt; return; }   // 👹 Gast hat in der Lobby ein Monster gewählt
+  if (d.t === 'mt') { g.mt = monsterOk(d.mt); const e = affen.get(g.id); if (e && !d.n) e.monsterTyp = g.mt; return; }   // n = erst ab der nächsten Runde (🎲)   // 👹 Gast hat in der Lobby ein Monster gewählt
   if (d.t === 'i' && Array.isArray(d.a)) {
     const e = affen.get(g.id); if (!e) return;
     const a = d.a;
@@ -5566,6 +5582,7 @@ function hostStarten(lobby = false) {
   stimmungSetzen(spiel.modus === 'parasit');
   packAllesWeg();
   for (const id of [...affen.keys()]) if (!ich || id !== ich.id) affeEntfernen(id);   // neue Runde: alle neu
+  if (ich && monsterZufall) ich.monsterTyp = monsterZiehen();   // 🎲 neue Runde, neues Monster
   if (ich) { zufallsSpawn(ich.pos); ich.vel.set(0, 0, 0); lavaSetzen(ich, false); schleimSetzen(ich, false); }
   for (const g of netz.gaeste.values()) { const ne = neuerAffe(g.id, g.name, g.farbe, 'fremd'); ne.pid = g.conn.peer; zufallsSpawn(ne.pos); ne.monsterTyp = g.mt; kosmetikSetzen(ne, g.ko); }
   botsAnlegen(lobby ? Math.min(3, +$('bots').value) : botZahl(affen.size));
@@ -5625,6 +5642,7 @@ function gastEmpfangen(d) {
     karteLaden(String(d.k || 'urwald'));
     stimmungSetzen(spiel.modus === 'parasit');
     listeAnwenden(d.liste);
+    if (monsterZufall && ich) { meinMonster = ich.monsterTyp; senden(netz.conn, { t: 'mt', mt: monsterZiehen(), n: 1 }); }   // 🎲 schon für die nächste Runde auslosen
     spielAnzeigeOnline();
     return;
   }
