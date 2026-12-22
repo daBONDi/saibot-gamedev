@@ -18,9 +18,10 @@ if (VR_TEST) {
   } catch (e) { console.warn('VR-Emulator konnte nicht laden', e); }
 }
 import { weitereKarten } from './karten.js?v=23';
+import { koerperSpiel } from './koerper.js?v=1';
 import { kosmetikAnbauen, koOk, zufallsKo, laden, bananenDazu, ladenZeigen, KOSMETIK, SLOTS, koSichern } from './kosmetik.js?v=8';
 
-const VERSION = 26;
+const VERSION = 27;
 const VORSILBE = 'affenfangen-raum-';
 const PEERJS_URL = 'https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js';
 const MAX_SPIELER = 10;
@@ -2459,6 +2460,7 @@ function ichBewegen(dt) {
     // ✊ Packen und Reißen (nur als Monster)
     if (ichPack && hi === ichPack.h) { if (!h.gedrueckt) { packWunsch('los'); ichPack = null; ichZupf = null; } h.fest = false; continue; }
     if (ichZupf && hi === ichZupf.h) { if (!h.gedrueckt) { packWunsch('zupf', { teil: null }); ichZupf = null; } h.fest = false; continue; }
+    if (KP.hand(hi, h, monster && !ichPack && !festgehalten(e) && !h.fest && !h.packVersuch && !((kannGreifen(e) || istKnochen(e)) && h.gedrueckt && affeImGriff(handRichtung(h.seite, tmpA), reich)))) { h.fest = false; continue; }   // 🧸 mit Körpern spielen
     if (h.packVersuch) { if (!h.gedrueckt) h.packVersuch = false; else { h.fest = false; continue; } }
     if ((!h.gedrueckt && !vr.an) || festgehalten(e)) { h.fest = false; continue; }
     if (monster && hi === 1 && waffeOk(e.waffe) === 'hammer' && !ichPack) { h.fest = false; continue; }   // 🔨 in der rechten Hand steckt der Hammer → damit kann man nicht klettern (nur ausstrecken)
@@ -2645,6 +2647,7 @@ function ichBewegen(dt) {
         if (!ichZupf.gesendet && ichZupf.bohr >= bohrZeit(ichZupf.teil)) { ichZupf.gesendet = true; packWunsch('reissen', { teil: ichZupf.teil }); }
       } else if (!ichZupf.gesendet && ichZupf.zug.length() > 0.62) { ichZupf.gesendet = true; packWunsch('reissen', { teil: ichZupf.teil }); }
     }
+    else if (!vr.an && monster && !(e.beideT > 0) && KP.handZiel(i, tmpA)) wo = tmpA;   // 🧸 Hand hält / zersägt ein Körperteil
     else if (monster && istKnochen(e) && e.beideT > 0) { const q = 1 - e.beideT / 0.35; wo = tmpA.set(h.seite * (0.1 + q * 0.6), -0.25 + q * 0.1, -0.6).applyMatrix4(kamera.matrixWorld); if (i) e.beideT -= dt; }   // 🦴 RATSCH: beide Arme auseinander
     else if (monster && istKnochen(e) && e.schwungT > 0 && e.stichHand === i) wo = tmpA.copy(kamera.position).addScaledVector(kamera.getWorldDirection(tmpB), 0.4 + Math.sin((1 - e.schwungT / 0.35) * Math.PI) * 0.8).add(tmpB.set(h.seite * 0.16, -0.2, 0).applyQuaternion(kamera.quaternion));   // 🦴 Arm stößt nach vorne
     else if (h.fest) wo = tmpA.copy(h.anker);
@@ -3158,6 +3161,7 @@ function cyborgSchlag() {
 function waffeAusloesen() {
   if (ich && istMz(ich) && istMonster(ich) && spiel.laeuft) { mzUmschalten(ich); return; }   // 🦾 R = Mehrzweckhand umbauen
   if (ich && (istCyborg(ich) || istHammer(ich)) && ichPack) { cyborgSchlag(); return; }
+  if (ich && !ichPack && !(ich.spiess && ich.spiess.length) && !affeImGriff(kamera.getWorldDirection(new THREE.Vector3()), 2) && KP.taste()) return;   // 🧸 R auf einen Körper
   if (ich && istKnochen(ich) && istMonster(ich)) {
     if (ich.spiess && ich.spiess.length) {   // Affe steckt drauf → auseinanderreißen
       if (netz.aktiv && !netz.host) senden(netz.conn, { t: 'spiessab' }); else spiessReissen(ich);
@@ -3862,29 +3866,22 @@ function regelnUpdate(dt) {
 const ZERRUPF_ZEIT = 2.4, ZERRUPF_FLIEG = 1.4;
 // 🧸 LEICHEN: wer erwischt wird, lässt seinen zerrupften Kuscheltier-Körper liegen (bis zur nächsten Runde)
 const leichen = [], LEICHEN_MAX = 14;
+// Jedes Stück bekommt einen Namen, der bei allen Spielern gleich ist (wichtig fürs Online-Spielen)
+function leicheDazu(teile, e) {
+  if (e) { e.leichenNr = (e.leichenNr || 0) + 1; for (const p of teile) { p.id = `${e.id}.${e.leichenNr}.${p.idName || p.name || 's'}`; p.t = 0; p.g.visible = true; } }
+  leichen.push({ teile, t: 0 });
+  while (leichen.length > LEICHEN_MAX) leicheWeg(leichen.shift());
+}
 function leicheMachen(e) {
   const z = e.zerrupft; if (!z) return;
   if (z.teile.every(p => !p.g.visible)) { leicheWeg({ teile: z.teile }); z.teile = []; return; }   // 🦴 steckt auf dem Spieß
-  leichen.push({ teile: z.teile, t: 0 });
+  leicheDazu(z.teile, e);
   z.teile = [];
-  while (leichen.length > LEICHEN_MAX) leicheWeg(leichen.shift());
 }
 function leicheWeg(L) { for (const p of L.teile) { szene.remove(p.g); p.g.traverse(o => { if (o.geometry && o.geometry !== WATTE_GEO && o.geometry !== LOCH_SCHEIBE && o.geometry !== LOCH_TUNNEL && o.geometry !== RITZ_GEO) o.geometry.dispose(); }); } }
 function leichenWeg() { while (leichen.length) leicheWeg(leichen.pop()); }
-function leichenUpdate(dt) {   // die Teile fallen noch fertig auf den Boden
-  for (const L of leichen) {
-    if (L.t > 4) continue;
-    L.t += dt;
-    for (const p of L.teile) {
-      const g = p.g;
-      p.v.y -= SCHWERKRAFT * dt; g.position.y += p.v.y * dt;
-      if (g.position.y < 0.12 || inWand(g.position)) { g.position.y -= p.v.y * dt; p.v.y = p.v.y < 0 ? -p.v.y * 0.3 : 0; p.v.x *= 0.6; p.v.z *= 0.6; p.dreh.multiplyScalar(0.5); }
-      g.position.x += p.v.x * dt; g.position.z += p.v.z * dt;
-      if (inWand(g.position)) { g.position.x -= p.v.x * dt; g.position.z -= p.v.z * dt; p.v.x *= -0.3; p.v.z *= -0.3; }
-      g.rotateX(p.dreh.x * dt); g.rotateY(p.dreh.y * dt); g.rotateZ(p.dreh.z * dt);
-    }
-  }
-}
+function leichenUpdate(dt) { if (KP) KP.update(dt); }   // fallen, liegen, getragen werden → koerper.js
+let KP = null;   // 🧸 Spielen mit den Körpern (wird unten gebaut)
 const WATTE_MAT = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1 });
 const STERN_MAT = new THREE.MeshBasicMaterial({ color: 0xffe14a });
 const WATTE_GEO = new THREE.SphereGeometry(1, 8, 6), STERN_GEO = new THREE.OctahedronGeometry(1);
@@ -4229,7 +4226,7 @@ function spiessAb(e, h = null, zerteilt = false) {
     sp.g.parent.updateWorldMatrix(true, true); szene.attach(sp.g);
     const quer = new THREE.Vector3(Math.cos(e.ry), 0, -Math.sin(e.ry)), vor = vorwaerts(e).clone();
     const teil = (g, v) => ({ g, name: 'rumpf', lokal: new THREE.Vector3(), v, dreh: new THREE.Vector3(rnd(-2, 2), rnd(-1, 1), rnd(-3, 3)), start: new THREE.Vector3(), startQ: new THREE.Quaternion(), da: false });
-    if (!zerteilt) { leichen.push({ teile: [teil(sp.g, vor.multiplyScalar(1.2))], t: 0 }); continue; }
+    if (!zerteilt) { leicheDazu([teil(sp.g, vor.multiplyScalar(1.2))], affen.get(sp.o)); continue; }
     const u = sp.g.userData, oben = new THREE.Group(), unten = new THREE.Group(), H = 0.35;
     for (const c of [...sp.g.children]) {
       if (c.isSprite) continue;
@@ -4242,9 +4239,8 @@ function spiessAb(e, h = null, zerteilt = false) {
     const wo = oben.position.clone();
     for (let k = 0; k < 28; k++) flocke(wo, k % 6 === 0);
     szene.remove(sp.g);
-    leichen.push({ teile: [teil(oben, quer.clone().multiplyScalar(-2.4).add(vor).setY(2.4)), teil(unten, quer.multiplyScalar(2).add(vor).setY(0.8))], t: 0 });
+    leicheDazu([Object.assign(teil(oben, quer.clone().multiplyScalar(-2.4).add(vor).setY(2.4)), { idName: 'oben' }), Object.assign(teil(unten, quer.multiplyScalar(2).add(vor).setY(0.8)), { idName: 'unten' })], affen.get(sp.o));
   }
-  while (leichen.length > LEICHEN_MAX) leicheWeg(leichen.shift());
   for (const name of ['spiess', 'spiessIch']) e[name] = (e[name] || []).filter(sp => { if (!passt(sp)) return true; spiessWeg(sp); return false; });
   return n;
 }
@@ -4375,8 +4371,7 @@ function schneiden(o, teil, P, N) {
   const anteil = flF / Math.max(1e-6, flF + flB);
   z.geschnitten = true;
   const wegV = n.clone().multiplyScalar(-s).applyQuaternion(fg.quaternion).multiplyScalar(1.8); wegV.y += 0.6;   // weg vom Körper (nach unten = fällt einfach runter)
-  leichen.push({ teile: [{ g: fg, v: wegV, dreh: new THREE.Vector3(rnd(-4, 4), rnd(-2, 2), rnd(-4, 4)) }], t: 0 });
-  while (leichen.length > LEICHEN_MAX) leicheWeg(leichen.shift());
+  leicheDazu([{ g: fg, name: teil, v: wegV, dreh: new THREE.Vector3(rnd(-4, 4), rnd(-2, 2), rnd(-4, 4)) }], o);
   const wo = tp.g.localToWorld(mitte.clone());
   for (let k = 0; k < 20; k++) flocke(wo, k < 5);
   const dist = ich ? ich.pos.distanceTo(wo) : 0;
@@ -4581,6 +4576,7 @@ function ereignisZeigen(ev) {
   else if (ev.k === 'netzschuss' && Array.isArray(ev.p) && Array.isArray(ev.v)) { bildNetz(new THREE.Vector3(zahl(ev.p[0]), zahl(ev.p[1]), zahl(ev.p[2])), new THREE.Vector3(zahl(ev.v[0]), zahl(ev.v[1]), zahl(ev.v[2]))); SFX.netz(); }
   else if (ev.k === 'wolke' && Array.isArray(ev.p)) { bildWolke(new THREE.Vector3(zahl(ev.p[0]), zahl(ev.p[1]), zahl(ev.p[2]))); SFX.wolke(); }
   else if (ev.k === 'blitz') SFX.blitz();
+  else if (ev.k === 'kp') KP.ereignis(ev);   // 🧸
   else if (ev.k === 'aufgespiesst') {
     const o = affen.get(ev.wer), j = affen.get(ev.von); if (!o || !j) return;
     o.gepacktVon = o.spiessVon = j.id; o.vel.set(0, 0, 0);
@@ -4756,7 +4752,7 @@ function ereignisZeigen(ev) {
   }
   else if (ev.k === 'hammerwelle' && Array.isArray(ev.p)) {
     const p = new THREE.Vector3(zahl(ev.p[0]), zahl(ev.p[1]), zahl(ev.p[2])), wer = Array.isArray(ev.wer) ? ev.wer : [];
-    bildWelle(p);
+    bildWelle(p); KP.welle(p);
     const nah = ich ? clamp(1 - ich.pos.distanceTo(p) / 40, 0.08, 1) : 0.3;
     ton(70, 0.55, 0.5 * nah, 'sine', 28); ton(140, 0.2, 0.3 * nah, 'triangle', 50); rauschen(0.35, 220, 0.8, 0.5 * nah, 'lowpass'); SFX.tap('metall', 1.6 * nah);
     if (ich && wer.includes(ichId)) {
@@ -4814,6 +4810,7 @@ function hudUpdate(dt) {
   else if (ichPack && !ichZupf) zielTeil = TEIL_NAME[teilImGriff(kamera.getWorldDirection(tmpB))] || '';
   else if (ichZupf && istBohrer(ich)) { const n = Math.min(10, Math.round(ichZupf.bohr / bohrZeit(ichZupf.teil) * 10)); zielTeil = '🌀 ' + (TEIL_NAME[ichZupf.teil] || '') + ' ' + '▮'.repeat(n) + '▯'.repeat(10 - n); }
   else if (ichZupf) zielTeil = '↔️ ' + (TEIL_NAME[ichZupf.teil] || '') + ' – RUCK!';
+  if (!zielTeil && !ichPack) zielTeil = KP.hud();   // 🧸
   const zt = $('zielTeil'); if (zt.textContent !== zielTeil) zt.textContent = zielTeil;
   meldungT -= dt; if (meldungT <= 0) $('meldung').style.opacity = 0;
   $('hudModus').textContent = karte.lobby ? '🏠 Lobby – such aus und drück den roten Knopf!' : MODUS_NAME[spiel.modus];
@@ -5356,6 +5353,7 @@ function hostEmpfangen(conn, d) {
   }
   if (!g) return;
   if (d.t === 'tschuess') { gastWeg(conn.peer); return; }
+  if (d.t === 'kp') { const e = affen.get(g.id); if (e) KP.vomGast(e, d.d); return; }
   if (d.t === 'spiessab') { const e = affen.get(g.id); if (e && istKnochen(e)) spiessReissen(e); return; }
   if (d.t === 'waffe' && Array.isArray(d.d)) {
     const e = affen.get(g.id);
@@ -5927,6 +5925,11 @@ function schleife(jetzt) {
   }
 }
 anzeigenImSpiel(false);
+KP = koerperSpiel({ THREE, szene, kamera, leichen, affen, WATTE_GEO, WATTE_MAT, SCHNITT_MAT, SFX, rnd, clamp, flocke, inWand, vorwaerts, kraterMesh, kraterGroesse, probe, istMonster, spiessVoll,
+  schwerkraft: SCHWERKRAFT, ich: () => ich, ereignis, bereit: waffeBereit, waffe: e => waffeOk(e.waffe), hammerKopf: e => hammerKopfOrt(e, new THREE.Vector3()),
+  darf: e => istMonster(e) && spiel.phase === 'laeuft' && !karte.lobby && !festgehalten(e), zweiHaende: e => !nurLinks(e) && !(istKnochen(e) && e.waffeAus),
+  teilWeg: p => { for (const L of leichen) { const i = L.teile.indexOf(p); if (i >= 0) { L.teile.splice(i, 1); leicheWeg({ teile: [p] }); } } },
+  senden: d => { if (netz.aktiv && !netz.host) senden(netz.conn, { t: 'kp', d }); else ereignis({ k: 'kp', von: ich.id, ...d }); } });
 renderer.setAnimationLoop(schleife);   // (nicht requestAnimationFrame – sonst läuft VR nicht)
 // 🥽 VR-Knopf nur zeigen, wenn der Browser VR kann
 if (navigator.xr && navigator.xr.isSessionSupported) navigator.xr.isSessionSupported('immersive-vr').then(ok => { for (const id of ['vrLos', 'vrPause']) if ($(id)) $(id).hidden = !ok; }).catch(() => {});
@@ -5937,4 +5940,4 @@ if ($('vrTest')) {   // 🧪 Seite mit Emulator neu laden (oder wieder ohne)
 }
 
 // Für Tests von außen
-window.AFFEN = { mzSetzen, mzUmschalten, schneiden, erwischtBild, halbieren, tabletKnopf, tabletsMalen, get karte() { return karte; }, aufspiessen, vr, vrKlettern, vrKameraSetzen, vrTafelUpdate, leichen, ritzZiel, packWunsch, lochSchnitt, monsterFrei, faenge, monsterWaehlen, sb, sbRolle, sbBot, sbBauen, sbAuf, sbZu, KOLL_N: () => KOLL.length, hammerKopfOrt, baueMuetze, MUETZE_ORT, MONSTER_TYPEN, lochMesh, bauchLoch, WR, tasten, MUSIK, spiel, affen, hand, lavaSetzen, get ich() { return ich; }, offlineStarten, KOLL, setzeBlick(g, n) { gier = g; nick = n; }, THREE, baueMonster, baueAffe, zerrupfen, szene, kamera, get ichZupf() { return ichZupf; }, get ichPack() { return ichPack; }, teilImGriff, lochZiel, kosmetikSetzen, baueWaffe, armSetzen, waffeAnimieren };
+window.AFFEN = { get KP() { return KP; }, mzSetzen, mzUmschalten, schneiden, erwischtBild, halbieren, tabletKnopf, tabletsMalen, get karte() { return karte; }, aufspiessen, vr, vrKlettern, vrKameraSetzen, vrTafelUpdate, leichen, ritzZiel, packWunsch, lochSchnitt, monsterFrei, faenge, monsterWaehlen, sb, sbRolle, sbBot, sbBauen, sbAuf, sbZu, KOLL_N: () => KOLL.length, hammerKopfOrt, baueMuetze, MUETZE_ORT, MONSTER_TYPEN, lochMesh, bauchLoch, WR, tasten, MUSIK, spiel, affen, hand, lavaSetzen, get ich() { return ich; }, offlineStarten, KOLL, setzeBlick(g, n) { gier = g; nick = n; }, THREE, baueMonster, baueAffe, zerrupfen, szene, kamera, get ichZupf() { return ichZupf; }, get ichPack() { return ichPack; }, teilImGriff, lochZiel, kosmetikSetzen, baueWaffe, armSetzen, waffeAnimieren };
