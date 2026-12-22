@@ -21,7 +21,7 @@ import { weitereKarten } from './karten.js?v=25';
 import { koerperSpiel } from './koerper.js?v=2';
 import { kosmetikAnbauen, koOk, zufallsKo, laden, bananenDazu, ladenZeigen, KOSMETIK, SLOTS, koSichern } from './kosmetik.js?v=8';
 
-const VERSION = 29;
+const VERSION = 30;
 const VORSILBE = 'affenfangen-raum-';
 const PEERJS_URL = 'https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js';
 const MAX_SPIELER = 10;
@@ -54,6 +54,7 @@ const r2 = x => Math.round(x * 100) / 100;
 const FARBEN = ['#8a5a32', '#d98a3d', '#f2d16b', '#8d8d8d', '#3b3b3b', '#e86f9a', '#6fb3ff', '#62c46b', '#a67cff', '#ffffff', '#ff5a5a', '#2fd1c4'];
 const BOT_NAMEN = ['Kokos', 'Mango', 'Flitzi', 'Wuschel', 'Bambus', 'Kiwi', 'Zappel', 'Pfirsich', 'Brummi', 'Lulu'];
 const MODUS_NAME = { lava: '👹 Monster-Seuche', fangen: '🖐️ Klassisch Fangen', raeuber: '👮 Räuber und Gendarm', seeker: '🔎 Seeker', jagd: '🔁 Immer-Wieder-Fangen', sandbox: '🧪 Sandbox', frei: '🌴 Freies Klettern' };
+const START_SCHUTZ = 3;   // so viele Sekunden kann am Rundenanfang keiner gefangen werden
 const JAGD_ZIEL = 15, JAGD_MONSTER = 2, JAGD_SCHUTZ = 3;   // 🔁 Immer-Wieder-Fangen: so oft müssen die Monster jemanden erwischen
 const SEEKER_SPIELER = 5, SEEKER_ZEIT = 120;   // 🔎 Seeker-Modus: fest, kann man nicht bearbeiten
 const RUNDEN_ZEIT = { seeker: 120, jagd: 180, sandbox: 99999, raeuber: 180, lava: 150, parasit: 150, fangen: 120, frei: 0 };
@@ -3023,7 +3024,7 @@ function spawnen() {
   if (ich) { gier = ich.ry; nick = -0.25; verlauf.length = 0; for (const h of hand) h.fest = false; }
 }
 function rundeVorbereiten() {
-  spiel.phase = 'warten'; spiel.zeit = 4.5; spiel.letzterFaenger = null; spiel.knastPos = null; spiel.sbFrost = false; spiel.sbAufdeck = false; sbAllesWeg(); sbZu();
+  spiel.phase = 'warten'; spiel.zeit = 0.1; spiel.letzterFaenger = null; spiel.knastPos = null; spiel.sbFrost = false; spiel.sbAufdeck = false; sbAllesWeg(); sbZu();
   for (const e of affen.values()) { lavaSetzen(e, false); schleimSetzen(e, false); knastSetzen(e, false); e.waechter = false; e.jagdTot = 0; e.rgFang = e.rgFrei = 0; e.durchT = 0; if (e.maske) { e.maske = false; if (e.modell) kosmetikSetzen(e, e.ko); } e.laerm = 0; e.netzT = e.langsamT = 0; e.faehigT = 3; e.waffeT = 1; e.turboT = 0; e.angriff = null; }
   bilderLeeren();
   spawnen();
@@ -3050,6 +3051,7 @@ function rundeStarten() {
     if (liste.filter(e => e.lava).length > 1 && botG.length) botG[0].waechter = true;   // ein Bot bewacht das Gefängnis
   }
   ereignis({ k: 'los', lava: liste.filter(e => e.lava).map(e => e.id), kp });
+  if (spiel.modus !== 'sandbox') for (const e of liste) if (!e.lava) e.schutzT = START_SCHUTZ;   // ohne Countdown: kurz weglaufen dürfen
   if (spiel.modus === 'jagd') for (const e of liste) if (!e.lava) jagdZurueck(e, true);   // schon am Anfang weit weg von den Monstern
 }
 function rundeEnde(text) {
@@ -3818,8 +3820,6 @@ function regelnUpdate(dt) {
   if (spiel.modus === 'frei') { spiel.phase = 'laeuft'; return; }
   spiel.zeit -= dt;
   if (spiel.phase === 'warten') {
-    const vorher = Math.ceil(spiel.zeit + dt);
-    if (Math.ceil(spiel.zeit) !== vorher && spiel.zeit > 0 && spiel.zeit < 3.5) ereignis({ k: 'zahl', n: Math.ceil(spiel.zeit) });
     if (spiel.zeit <= 0) rundeStarten();
     return;
   }
@@ -3836,7 +3836,7 @@ function regelnUpdate(dt) {
     for (const a of liste) {
       if (!a.lava) continue;
       for (const b of liste) {
-        if (b.lava || !beruehrt(a, b)) continue;
+        if (b.lava || b.schutzT > 0 || !beruehrt(a, b)) continue;
         erwischen(a, b);
       }
     }
@@ -3937,7 +3937,7 @@ function regelnUpdate(dt) {
     if (faenger) {
       faenger.dranZeit += dt;
       for (const b of liste) {
-        if (b === faenger || (b.id === spiel.letzterFaenger && b.schutzT > 0)) continue;
+        if (b === faenger || b.schutzT > 0) continue;
         if (!beruehrt(faenger, b)) continue;
         erwischen(faenger, b);
         break;
@@ -4583,17 +4583,17 @@ function ereignisZeigen(ev) {
     for (const e of affen.values()) { const m = spiel.modus === 'raeuber' && !e.lava; if (m !== !!e.maske) { e.maske = m; if (e.modell) kosmetikSetzen(e, e.ko); } }   // 🦹 Augenmasken
     spiel.knastPos = Array.isArray(ev.kp) ? new THREE.Vector3(zahl(ev.kp[0]), zahl(ev.kp[1]), zahl(ev.kp[2])) : null;
     SFX.los();
-    if (spiel.modus === 'parasit') {
-      if (ich && ich.lava) { meldung('🦠 DU BIST DER PARASIT!<br><small>Hör genau hin und schleim alle ein!</small>', '#9dff6a', 3); SFX.knurren(); }
-      else meldung('🦠 Der Parasit ist los …<br><small>Sei LEISE und versteck dich!</small>', '#9dff6a', 3);
+    if (spiel.modus === 'sandbox') meldung(sbChef() ? '🧪 SANDBOX!<br><small>Drück <b>B</b> für das Sandbox-Menü: Monster werden, Bots holen, Sachen bauen …</small>' : '🧪 SANDBOX!<br><small>Der Gastgeber kann hier alles bauen und verwandeln</small>', '#b7f5c5', 4);
+    else if (ich) {   // 👹🐒 groß und klar: Was bin ich?
+      const m = spiel.modus, viele = [...affen.values()].filter(e => e.lava).length > 1;
+      if (ich.lava) {
+        const tipp = { jagd: `Erwischt zusammen ${JAGD_ZIEL} Mal jemanden, bevor die Zeit um ist!`, seeker: 'Fang in 2 Minuten alle 4 Affen!', raeuber: '👮 Gendarm: Fang die Räuber und bewach das 🔒 Gefängnis!', fangen: 'Fang jemanden, dann ist der dran!' }[m] || 'Fang alle!';
+        meldung(`${monsterEmoji(ich.monsterTyp)} DU BIST ${viele ? 'EIN' : 'DAS'} MONSTER!<br><small>${tipp} R = ${waffeText()}</small>`, '#ff7a3d', 3.5); SFX.knurren();
+      } else {
+        const tipp = { jagd: `Die Monster brauchen ${JAGD_ZIEL} Fänge. Wer erwischt wird, kommt weit weg wieder!`, seeker: 'Der Seeker will dich fangen – halte 2 Minuten durch!', raeuber: '🦹 Räuber: Lauf weg! Käfig berühren = Freunde frei 🔓', parasit: 'Sei LEISE und versteck dich!' }[m] || 'Lauf weg!';
+        meldung(`🐒 DU BIST EIN AFFE!<br><small>${tipp}</small>`, '#b7f5c5', 3.5);
+      }
     }
-    else if (spiel.modus === 'sandbox') meldung(sbChef() ? '🧪 SANDBOX!<br><small>Drück <b>B</b> für das Sandbox-Menü: Monster werden, Bots holen, Sachen bauen …</small>' : '🧪 SANDBOX!<br><small>Der Gastgeber kann hier alles bauen und verwandeln</small>', '#b7f5c5', 4);
-    else if (spiel.modus === 'jagd') meldung(ich && ich.lava ? `🧸 DU BIST EIN MONSTER!<br><small>Erwischt zusammen ${JAGD_ZIEL} Mal jemanden, bevor die Zeit um ist! R = ${waffeText()}</small>` : `🐒 LAUF WEG!<br><small>Die Monster brauchen ${JAGD_ZIEL} Fänge. Wer erwischt wird, kommt weit weg wieder!</small>`, '#ffd166', 3.5);
-    else if (spiel.modus === 'seeker') meldung(ich && ich.lava ? `🔎 DU BIST DER SEEKER!<br><small>Fang in 2 Minuten alle 4 Affen! R = ${waffeText()}</small>` : '🐒 LAUF WEG!<br><small>Der Seeker will dich fangen – halte 2 Minuten durch!</small>', '#ffd166', 3.5);
-    else if (spiel.modus === 'raeuber') meldung(ich && ich.lava ? `👮 DU BIST GENDARM!<br><small>Fang die Räuber und bewach das 🔒 Gefängnis!</small>` : '🦹 DU BIST RÄUBER!<br><small>Lauf weg! Käfig berühren = Freunde frei 🔓</small>', '#ffd166', 3.5);
-    else if (spiel.modus === 'lava') meldung(ich && ich.lava ? `${escapen(MONSTER[monsterOk(ich.monsterTyp)].name)}<br>DU BIST EIN MONSTER!<br><small>Fang alle! R = ${waffeText()}</small>` : 'LOS! Lauf vor den Monstern weg! 👹', '#ffd166', 2.6);
-    else meldung(ich && ich.lava ? `👹 DU BIST DRAN!<br><small>R = ${waffeText()}</small>` : 'LOS! 🐒', '#ffd166', 2);
-    if (ich && ich.lava && spiel.modus === 'parasit') meldung(`${escapen(MONSTER[monsterOk(ich.monsterTyp)].name)}<br>DU BIST DAS MONSTER!<br><small>Hör genau hin! R = ${waffeText()}</small>`, '#9dff6a', 3);
     statistik(s => s.runden++);
   }
   else if (ev.k === 'lava') {
@@ -4940,7 +4940,7 @@ function hudUpdate(dt) {
   $('hudModus').textContent = karte.lobby ? '🏠 Lobby – such aus und drück den roten Knopf!' : MODUS_NAME[spiel.modus];
   let zeit = '';
   if (spiel.modus !== 'frei') {
-    if (spiel.phase === 'warten') zeit = 'Gleich geht\'s los …';
+    if (spiel.phase === 'warten') zeit = '';
     else if (spiel.phase === 'ende') zeit = `🏠 Lobby in ${Math.max(0, Math.ceil(spiel.zeit))}`;
     else if (spiel.zeit > 9000) zeit = '♾️';
     else { const s = Math.max(0, Math.ceil(spiel.zeit)); zeit = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; }
