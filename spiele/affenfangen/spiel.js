@@ -81,7 +81,7 @@ const WAFFEN = {
   saege: { name: '🪚 Kettensäge', kraft: 'Mehrzweckhand: R = Säge raus/rein · E = überall durchsägen (Watte!) · F = Turbo', abk: 7 },
   robohand: { name: '🦾 Robo-Faust', kraft: 'Schlägt Kopf, Arme, Beine & Schwanz ab', abk: 0.75 },
   hammer: { name: '🔨 Hammer', kraft: 'E = ausstrecken & treffen · R = Druckwelle 💫', abk: 1.6 },
-  zinken: { name: '🦴 Knochen-Spieße', kraft: 'Zustechen und Affen AUFSPIESSEN (Q = links, E = rechts)', abk: 0.7 },
+  zinken: { name: '🦴 Knochen-Spieße', kraft: 'Q / E = aufspießen, dann R = auseinanderreißen', abk: 0.7 },
   dolch: { name: '🗡️ Dolch', kraft: 'Sticht schnell zu – schlägt ab, worauf du zielst', abk: 0.5 },
   keine: { name: '✊ Hände', kraft: 'Packen & Reißen', abk: 1 },
 };
@@ -1236,17 +1236,16 @@ function baueWaffeNackt(typ) {
     teil(keilGeo, stahl, 0, 0.18, 0.74);
     teil(new THREE.BoxGeometry(B * 0.9, 0.012, T * 0.2), kante, 0, 0.283, 0.74);                              // blanke Keil-Kante
   } else if (typ === 'zinken') {
-    // 🦴 Knochen-Manschette ums Handgelenk, vorne 3 Knochen-Spieße. Beim Angriff fahren sie weit aus (u.aus.scale.z)
-    const knochen = STD(0xeee4c8, { roughness: 0.6 }), gelenk = STD(0xc8b890, { roughness: 0.7 });
-    teil(new THREE.CylinderGeometry(0.1, 0.11, 0.16, 12), gelenk, 0, 0, 0.02, Math.PI / 2);
-    for (let k = 0; k < 3; k++) teil(new THREE.TorusGeometry(0.105, 0.018, 5, 12), knochen, 0, 0, -0.04 + k * 0.05);
-    const aus = new THREE.Group(); aus.position.z = 0.08; g.add(aus);
-    for (const [x, y] of [[-0.055, 0.03], [0.055, 0.03], [0, -0.05]]) {
-      const st = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.026, 1, 6), knochen); st.rotation.x = Math.PI / 2; st.position.set(x, y, 0.5); st.castShadow = true; aus.add(st);
-      for (let k = 1; k < 4; k++) { const kn = new THREE.Mesh(new THREE.SphereGeometry(0.03, 6, 5), gelenk); kn.position.set(x, y, k * 0.25); aus.add(kn); }   // Knochen-Gelenke
-      const sp = new THREE.Mesh(new THREE.ConeGeometry(0.032, 0.14, 6), knochen); sp.rotation.x = Math.PI / 2; sp.position.set(x, y, 1.05); aus.add(sp);
-    }
-    g.userData.aus = aus;
+    // 🦴 Knochen-Manschette ums Handgelenk, vorne EIN langer, dünner Knochen-Spieß
+    const knochen = STD(0xeee4c8, { roughness: 0.55 }), gelenk = STD(0xc8b890, { roughness: 0.7 }), alt = STD(0x8a7650, { roughness: 0.9 });
+    teil(new THREE.CylinderGeometry(0.085, 0.1, 0.16, 12), gelenk, 0, 0, 0.02, Math.PI / 2);
+    for (let k = 0; k < 3; k++) teil(new THREE.TorusGeometry(0.098 - k * 0.008, 0.016, 5, 12), knochen, 0, 0, -0.04 + k * 0.05);
+    for (let k = 0; k < 5; k++) { const w = k / 5 * Math.PI * 2, d = teil(new THREE.ConeGeometry(0.014, 0.09, 5), knochen, Math.cos(w) * 0.085, Math.sin(w) * 0.085, 0.13, Math.PI / 2); d.rotation.z = 0; }   // kleine Zacken rundherum
+    teil(new THREE.SphereGeometry(0.05, 10, 8), gelenk, 0, 0, 0.12);
+    teil(new THREE.CylinderGeometry(0.024, 0.042, 0.62, 7), knochen, 0, 0, 0.42, Math.PI / 2);
+    teil(new THREE.CylinderGeometry(0.029, 0.031, 0.03, 7), alt, 0, 0, 0.6, Math.PI / 2);
+    teil(new THREE.CylinderGeometry(0.036, 0.038, 0.03, 7), alt, 0, 0, 0.3, Math.PI / 2);
+    teil(new THREE.ConeGeometry(0.024, 0.5, 7), knochen, 0, 0, 0.98, Math.PI / 2);   // lange Spitze (bis 1,23 m)
   } else if (typ === 'dolch') {
     // 🗡️ kleiner Dolch, steckt DURCH die Hand: Klinge kommt vorne aus der Faust, Griff hinten raus
     const klinge = STD(0xd8dce4, { metalness: 0.4, roughness: 0.2 }), griff = STD(0x3a2418, { roughness: 0.8 }), rost = STD(0x7a3a1a, { roughness: 1 });
@@ -1351,7 +1350,7 @@ function waffeAnimieren(w, schwungT, turbo, t) {
   if (u.typ === 'hacke') w.rotation.x = -1.2 + p * 2.2;         // ausholen und zuschlagen
   else if (u.typ === 'hammer') w.rotation.x = -0.75 + p * 1.9;   // 🔨 ausholen und draufhauen
   else if (u.typ === 'dolch') { w.position.z = p * 0.3; w.rotation.x = -p * 0.25; }
-  else if (u.typ === 'zinken') u.aus.scale.set(1, 1, 0.75);   // 🦴 feste Länge – zugestochen wird mit dem ganzen Arm   // 🗡️ schnell zustechen
+  // 🗡️ schnell zustechen
   else if (u.typ === 'robohand') { w.position.z = p * 0.4; if (u.finger) for (const f of u.finger) f.rotation.x = 0.35 + p * 0.9; }   // 🦾 Faust vorstoßen
   else if (u.typ === 'saege' && turbo) w.position.y = Math.sin(t * 60) * 0.015;
   if (u.dreh) u.dreh.rotation.z += (schwungT > 0 || turbo ? 0.9 : 0.05);
@@ -2638,6 +2637,7 @@ function ichBewegen(dt) {
         if (!ichZupf.gesendet && ichZupf.bohr >= bohrZeit(ichZupf.teil)) { ichZupf.gesendet = true; packWunsch('reissen', { teil: ichZupf.teil }); }
       } else if (!ichZupf.gesendet && ichZupf.zug.length() > 0.62) { ichZupf.gesendet = true; packWunsch('reissen', { teil: ichZupf.teil }); }
     }
+    else if (monster && istKnochen(e) && e.beideT > 0) { const q = 1 - e.beideT / 0.35; wo = tmpA.set(h.seite * (0.1 + q * 0.6), -0.25 + q * 0.1, -0.6).applyMatrix4(kamera.matrixWorld); if (i) e.beideT -= dt; }   // 🦴 RATSCH: beide Arme auseinander
     else if (monster && istKnochen(e) && e.schwungT > 0 && e.stichHand === i) wo = tmpA.copy(kamera.position).addScaledVector(kamera.getWorldDirection(tmpB), 0.4 + Math.sin((1 - e.schwungT / 0.35) * Math.PI) * 0.8).add(tmpB.set(h.seite * 0.16, -0.2, 0).applyQuaternion(kamera.quaternion));   // 🦴 Arm stößt nach vorne
     else if (h.fest) wo = tmpA.copy(h.anker);
     else if (vr.an) wo = tmpA.copy(vr.handW[i]);   // 🥽 da, wo deine echte Hand ist
@@ -3141,7 +3141,13 @@ function cyborgSchlag() {
 function waffeAusloesen() {
   if (ich && istMz(ich) && istMonster(ich) && spiel.laeuft) { mzUmschalten(ich); return; }   // 🦾 R = Mehrzweckhand umbauen
   if (ich && (istCyborg(ich) || istHammer(ich)) && ichPack) { cyborgSchlag(); return; }
-  if (ich && istKnochen(ich) && istMonster(ich)) { knochenStich(); return; }
+  if (ich && istKnochen(ich) && istMonster(ich)) {
+    if (ich.spiess && ich.spiess.length && !affeImGriff(kamera.getWorldDirection(new THREE.Vector3()), 1.5)) {   // 🦴 mit dem zweiten Spieß auseinanderreißen
+      if (netz.aktiv && !netz.host) senden(netz.conn, { t: 'spiessab' });
+      ereignis({ k: 'spiessab', von: ich.id });
+    } else knochenStich();
+    return;
+  }
   if (ich && istHunter(ich) && ichPack) { packWunsch('werfen', { d: r3(kamera.getWorldDirection(new THREE.Vector3())) }); return; }   // 🤾 Hunter: Affen WERFEN   // 🪚 beim Festhalten: E halten zum Sägen
   waffeSpezial();
 }
@@ -3797,6 +3803,7 @@ const ZERRUPF_ZEIT = 2.4, ZERRUPF_FLIEG = 1.4;
 const leichen = [], LEICHEN_MAX = 14;
 function leicheMachen(e) {
   const z = e.zerrupft; if (!z) return;
+  if (z.teile.every(p => !p.g.visible)) { leicheWeg({ teile: z.teile }); z.teile = []; return; }   // 🦴 steckt auf dem Spieß
   leichen.push({ teile: z.teile, t: 0 });
   z.teile = [];
   while (leichen.length > LEICHEN_MAX) leicheWeg(leichen.shift());
@@ -4130,43 +4137,69 @@ function zerrupfUpdate(dt) {
 
 // Bild beim Erwischen: von Hand gerissen oder automatisch packen & reißen
 // 🍢 Knochenspießer: gefangene Affen stecken als Plüsch auf den Knochen-Spießen (nur Watte, kein Blut)
-const SPIESS_MAX = 2, SPIESS_ZEIT = 25;   // 2 Affen pro Hand
+const SPIESS_ZEIT = 25;   // 1 Affe pro Hand
 function aufspiessen(j, o) {
   if (!j || !o || !istKnochen(j)) return;
   const h = j.stichHand ? 1 : 0;
   const kopie = () => {
     const m = baueAffe(o.farbe, koVon(o), o.fehlt);
-    m.scale.setScalar(0.55);
+    m.scale.setScalar(0.75);
     const u = m.userData;
-    for (const i of [0, 1]) armSetzen(u.arme[i], u.haende[i], SCHULTER[i], new THREE.Vector3(i ? 0.6 : -0.6, 0.1, 0.45));   // Arme baumeln
+    for (const i of [0, 1]) armSetzen(u.arme[i], u.haende[i], SCHULTER[i], new THREE.Vector3(i ? 0.42 : -0.42, -0.4, 0.1));   // Arme baumeln
     m.traverse(c => { c.castShadow = true; c.frustumCulled = false; });
     for (let k = 0; k < 5; k++) watteBausch(m, rnd(-0.15, 0.15), rnd(-0.25, 0.1), rnd(-0.1, 0.2), 0.07);   // Watte quillt raus
     return m;
   };
   j.spiess ||= []; j.spiessIch ||= [];
-  // Der neue Affe steckt vorne, der alte rutscht nach hinten; bei zu vielen fällt der älteste ab
+  spiessAb(j, h);   // steckt da schon einer? Der fällt runter
   const stecken = (liste, waffe) => {
-    const alte = liste.filter(sp => sp.h === h);
-    while (alte.length >= SPIESS_MAX) { const weg = alte.shift(); spiessWeg(weg); liste.splice(liste.indexOf(weg), 1); }
-    alte.forEach(sp => { sp.zielZ = 0.32; });
-    const g = kopie(); g.position.set(0, 0, 0.95); g.rotation.set(rnd(-0.2, 0.2), rnd(-0.3, 0.3), rnd(-0.4, 0.4));
+    const g = kopie(); g.position.set(0, -0.2, 1.05); g.rotation.set(rnd(-0.1, 0.1), Math.PI + rnd(-0.25, 0.25), rnd(-0.15, 0.15));   // schaut das Monster an
     if (waffe) waffe.add(g);
     liste.push({ g, h, t: SPIESS_ZEIT, zielZ: 0.62, neu: 1.6 });
   };
   stecken(j.spiess, null);
   if (j === ich && ichWaffe) stecken(j.spiessIch, h ? ichWaffe : ichWaffeL);
 }
-function spiessWeg(sp) { if (sp.g.parent) sp.g.parent.remove(sp.g); }
-function spiessUpdate(dt) {
-  for (const e of affen.values()) for (const liste of [e.spiess, e.spiessIch]) {
-    if (!liste) continue;
-    for (let k = liste.length - 1; k >= 0; k--) {
-      const sp = liste[k]; sp.t -= dt;
-      sp.g.position.z += (sp.zielZ - sp.g.position.z) * Math.min(1, dt * 9);   // rutscht auf den Spieß
-      sp.neu -= dt;
-      sp.g.rotation.z += Math.sin(performance.now() / (sp.neu > 0 ? 45 : 300) + k) * dt * (sp.neu > 0 ? 7 : 0.6);   // erst zappeln, dann baumeln
-      if (sp.t <= 0 || !istKnochen(e) || !istMonster(e)) { spiessWeg(sp); liste.splice(k, 1); }
+function spiessWeg(sp) { if (sp.g.parent && sp.g.parent !== szene) sp.g.parent.remove(sp.g); }
+// Affen vom Spieß holen: ganz (rutscht runter) oder zerteilt (Oberteil links, Unterteil rechts). h = nur diese Hand
+function spiessAb(e, h = null, zerteilt = false) {
+  const passt = sp => h === null || sp.h === h;
+  let n = 0;
+  for (const sp of (e === ich ? e.spiessIch : e.spiess) || []) {
+    if (!passt(sp) || !sp.g.parent) continue;
+    n++;
+    sp.g.parent.updateWorldMatrix(true, true); szene.attach(sp.g);
+    const quer = new THREE.Vector3(Math.cos(e.ry), 0, -Math.sin(e.ry)), vor = vorwaerts(e).clone();
+    const teil = (g, v) => ({ g, name: 'rumpf', lokal: new THREE.Vector3(), v, dreh: new THREE.Vector3(rnd(-2, 2), rnd(-1, 1), rnd(-3, 3)), start: new THREE.Vector3(), startQ: new THREE.Quaternion(), da: false });
+    if (!zerteilt) { leichen.push({ teile: [teil(sp.g, vor.multiplyScalar(1.2))], t: 0 }); continue; }
+    const u = sp.g.userData, oben = new THREE.Group(), unten = new THREE.Group(), H = 0.35;
+    for (const c of [...sp.g.children]) {
+      if (c.isSprite) continue;
+      if (c.userData.t === 'kopf' || u.arme.includes(c) || u.haende.includes(c)) { c.position.y -= H; oben.add(c); } else unten.add(c);
     }
+    for (const [g, y] of [[oben, H], [unten, 0]]) {
+      g.position.set(0, y, 0); sp.g.localToWorld(g.position); g.quaternion.copy(sp.g.quaternion); g.scale.copy(sp.g.scale); szene.add(g);
+      for (let k = 0; k < 6; k++) watteBausch(g, rnd(-0.12, 0.12), y ? rnd(-0.16, -0.05) : rnd(0.2, 0.3), rnd(-0.1, 0.1), 0.09);   // Watte an der Reiß-Stelle
+    }
+    const wo = oben.position.clone();
+    for (let k = 0; k < 28; k++) flocke(wo, k % 6 === 0);
+    szene.remove(sp.g);
+    leichen.push({ teile: [teil(oben, quer.clone().multiplyScalar(-2.4).add(vor).setY(2.4)), teil(unten, quer.multiplyScalar(2).add(vor).setY(0.8))], t: 0 });
+  }
+  while (leichen.length > LEICHEN_MAX) leicheWeg(leichen.shift());
+  for (const name of ['spiess', 'spiessIch']) e[name] = (e[name] || []).filter(sp => { if (!passt(sp)) return true; spiessWeg(sp); return false; });
+  return n;
+}
+function spiessUpdate(dt) {
+  for (const e of affen.values()) {
+    if (!e.spiess || !e.spiess.length) continue;
+    if (!istKnochen(e) || !istMonster(e)) { spiessAb(e); continue; }
+    for (const sp of [...e.spiess, ...(e.spiessIch || [])]) {
+      sp.t -= dt; sp.neu -= dt;
+      sp.g.position.z += (sp.zielZ - sp.g.position.z) * Math.min(1, dt * 9);   // rutscht auf den Spieß
+      sp.g.rotation.z += Math.sin(performance.now() / (sp.neu > 0 ? 45 : 300) + sp.h) * dt * (sp.neu > 0 ? 7 : 0.4);   // erst zappeln, dann baumeln
+    }
+    for (const h of [0, 1]) if (e.spiess.some(sp => sp.h === h && sp.t <= 0)) spiessAb(e, h);
   }
 }
 function spiessAllesWeg() { for (const e of affen.values()) { for (const sp of e.spiess || []) spiessWeg(sp); for (const sp of e.spiessIch || []) spiessWeg(sp); e.spiess = []; e.spiessIch = []; } }
@@ -4472,6 +4505,10 @@ function ereignisZeigen(ev) {
   else if (ev.k === 'netzschuss' && Array.isArray(ev.p) && Array.isArray(ev.v)) { bildNetz(new THREE.Vector3(zahl(ev.p[0]), zahl(ev.p[1]), zahl(ev.p[2])), new THREE.Vector3(zahl(ev.v[0]), zahl(ev.v[1]), zahl(ev.v[2]))); SFX.netz(); }
   else if (ev.k === 'wolke' && Array.isArray(ev.p)) { bildWolke(new THREE.Vector3(zahl(ev.p[0]), zahl(ev.p[1]), zahl(ev.p[2]))); SFX.wolke(); }
   else if (ev.k === 'blitz') SFX.blitz();
+  else if (ev.k === 'spiessab') {
+    const e = affen.get(ev.von);
+    if (e && spiessAb(e, null, true)) { const l = ich ? clamp(1 - ich.pos.distanceTo(e.pos) / 40, 0.1, 1) : 1; e.schwungT = 0.35; e.beideT = 0.35; SFX.reissen(l); probe('bauch_auf', l * 0.8); }
+  }
   else if (ev.k === 'waffe') {
     const e = affen.get(ev.wer); if (!e) return;
     e.schwungT = 0.35; if (ev.w === 'zinken') e.stichHand = ev.h ? 1 : 0;
@@ -4821,7 +4858,7 @@ vorschauSzene.add(new THREE.HemisphereLight(0xffffff, 0x445533, 1.3));
 const vorschauSonne = new THREE.DirectionalLight(0xfff1d0, 1.8); vorschauSonne.position.set(2, 4, 3); vorschauSzene.add(vorschauSonne);
 const vorschauKamera = new THREE.PerspectiveCamera(80, innerWidth / innerHeight, 0.05, 50);
 addEventListener('resize', () => { vorschauKamera.aspect = innerWidth / innerHeight; vorschauKamera.updateProjectionMatrix(); });
-function waffeText() { if (ich && istMz(ich)) return (istSaege(ich) ? '🪚 Kettensäge' : '🌀 Bohrer') + ' aus der 🦾 Mehrzweckhand fahren (nochmal R = Roboterhand) · ' + (istSaege(ich) ? 'E halten = an einer Stelle durchsägen · F = Turbo' : 'E halten = Löcher bohren · F = durch die Wand'); if (ich && istHunter(ich)) return '✊ Packen & Reißen – nur KOPF AB fängt!'; if (ich && istCyborg(ich)) return '🦾 Robo-Faust (R): schlägt ab, worauf du zielst · Q = packen, dann E/R hauen – Kopf ab = gefangen!'; if (ich && istBohrer(ich)) return '🌀 Links (Q) packen, rechts (E) Löcher bohren – wo du hinzielst! 3 Löcher = gefangen!'; if (ich && waffeOk(ich.waffe) === 'hammer') return '🔨 Hammer: E halten = ausstrecken. Wer reinrennt, kriegt eins drauf! Viel Schwung oder Kopf-Treffer = PLATT. R = Druckwelle (macht 💫 benommen).'; if (ich && waffeOk(ich.waffe) === 'zinken') return '🦴 Knochen-Spieße: Geh nah ran und stich zu – Q = links, E = rechts, R = abwechselnd. Der Affe bleibt auf deinem Spieß stecken!'; if (ich && waffeOk(ich.waffe) === 'dolch') return '🗡️ Dolch (R): sticht ganz schnell zu – schlägt ab, worauf du zielst. Kopf ab = gefangen!'; if (ich && waffeOk(ich.waffe) === 'hacke') return '⛏️ Spitzhacke (R): schlägt Teile ab – Kopf ab = gefangen!'; const w = WAFFEN[waffeOk(ich && ich.waffe)]; return `${w.name} (${w.kraft})`; }
+function waffeText() { if (ich && istMz(ich)) return (istSaege(ich) ? '🪚 Kettensäge' : '🌀 Bohrer') + ' aus der 🦾 Mehrzweckhand fahren (nochmal R = Roboterhand) · ' + (istSaege(ich) ? 'E halten = an einer Stelle durchsägen · F = Turbo' : 'E halten = Löcher bohren · F = durch die Wand'); if (ich && istHunter(ich)) return '✊ Packen & Reißen – nur KOPF AB fängt!'; if (ich && istCyborg(ich)) return '🦾 Robo-Faust (R): schlägt ab, worauf du zielst · Q = packen, dann E/R hauen – Kopf ab = gefangen!'; if (ich && istBohrer(ich)) return '🌀 Links (Q) packen, rechts (E) Löcher bohren – wo du hinzielst! 3 Löcher = gefangen!'; if (ich && waffeOk(ich.waffe) === 'hammer') return '🔨 Hammer: E halten = ausstrecken. Wer reinrennt, kriegt eins drauf! Viel Schwung oder Kopf-Treffer = PLATT. R = Druckwelle (macht 💫 benommen).'; if (ich && waffeOk(ich.waffe) === 'zinken') return '🦴 Knochen-Spieße: Geh nah ran und stich zu! Q = links, E = rechts. Affe steckt drauf? R = auseinanderreißen!'; if (ich && waffeOk(ich.waffe) === 'dolch') return '🗡️ Dolch (R): sticht ganz schnell zu – schlägt ab, worauf du zielst. Kopf ab = gefangen!'; if (ich && waffeOk(ich.waffe) === 'hacke') return '⛏️ Spitzhacke (R): schlägt Teile ab – Kopf ab = gefangen!'; const w = WAFFEN[waffeOk(ich && ich.waffe)]; return `${w.name} (${w.kraft})`; }
 let ladenOffen = false;
 function vorschauZeigen() {
   if (vorschau) vorschauSzene.remove(vorschau);
@@ -5228,6 +5265,7 @@ function hostEmpfangen(conn, d) {
   }
   if (!g) return;
   if (d.t === 'tschuess') { gastWeg(conn.peer); return; }
+  if (d.t === 'spiessab') { const e = affen.get(g.id); if (e && istMonster(e) && istKnochen(e) && e.spiess && e.spiess.length) ereignis({ k: 'spiessab', von: e.id }); return; }
   if (d.t === 'waffe' && Array.isArray(d.d)) {
     const e = affen.get(g.id);
     if (!e || !istMonster(e) || spiel.phase !== 'laeuft' || e.waffeT > 0.5) return;
