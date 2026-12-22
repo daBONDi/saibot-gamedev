@@ -18,10 +18,10 @@ if (VR_TEST) {
   } catch (e) { console.warn('VR-Emulator konnte nicht laden', e); }
 }
 import { weitereKarten } from './karten.js?v=23';
-import { koerperSpiel } from './koerper.js?v=1';
+import { koerperSpiel } from './koerper.js?v=2';
 import { kosmetikAnbauen, koOk, zufallsKo, laden, bananenDazu, ladenZeigen, KOSMETIK, SLOTS, koSichern } from './kosmetik.js?v=8';
 
-const VERSION = 27;
+const VERSION = 28;
 const VORSILBE = 'affenfangen-raum-';
 const PEERJS_URL = 'https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js';
 const MAX_SPIELER = 10;
@@ -2069,6 +2069,8 @@ function knastPlatz(n) {
   return new THREE.Vector3(x, y - 1 + R, z);
 }
 function istMonster(e) { return spiel.modus !== 'frei' && e.lava; }
+// 🧸 Beide Arme ab: Affen haben keine Beine, also kein Laufen, Springen, Klettern und Zappeln mehr
+function armlos(e) { return !istMonster(e) && e.fehlt.has('armL') && e.fehlt.has('armR'); }
 function festgehalten(e) { return e.schleim || e.netzT > 0 || e.zerrupftT > 0 || e.packT > 0 || !!e.gepacktVon || e.plattT > 0; }
 function rotY(v, w) { const c = Math.cos(w), s = Math.sin(w); return hilfV.set(v.x * c + v.z * s, v.y, -v.x * s + v.z * c); }
 
@@ -2520,7 +2522,7 @@ function ichBewegen(dt) {
     }
     WR.cool -= dt;
     const wr = WR.an;
-    if (wr && (e.boden || festgehalten(e))) wallRunEnde();
+    if (wr && (e.boden || festgehalten(e) || armlos(e))) wallRunEnde();
     if (WR.an) {
       // 🏃 An der Wand entlang: wenig Schwerkraft, Tempo halten, an die Wand drücken
       wr.t += dt;
@@ -2545,6 +2547,7 @@ function ichBewegen(dt) {
     const vor = (tasten.has('KeyW') ? 1 : 0) - (tasten.has('KeyS') ? 1 : 0);
     const seit = (tasten.has('KeyD') ? 1 : 0) - (tasten.has('KeyA') ? 1 : 0);
     if (festgehalten(e)) { e.vel.x = e.vel.z = 0; }
+    else if (armlos(e)) { if (e.boden) { const r = Math.exp(-dt * 5); e.vel.x *= r; e.vel.z *= r; } }   // 🧸 ohne Arme geht nichts mehr
     else if (e.boden) {
       if (vor || seit) {
         const sx = -Math.sin(gier) * vor + Math.cos(gier) * seit, sz = -Math.cos(gier) * vor - Math.sin(gier) * seit;
@@ -2571,7 +2574,7 @@ function ichBewegen(dt) {
     if (WR.an) {
       if (k.wand) { WR.an.weg = 0; WR.an.nx = k.wnx; WR.an.nz = k.wnz; }
       else if ((WR.an.weg += dt) > 0.15) wallRunEnde();   // Wand zu Ende
-    } else if (k.wand && !k.boden && !e.boden && WR.cool <= 0 && !festgehalten(e) && vy > -7 && !k.decke) {
+    } else if (k.wand && !k.boden && !e.boden && WR.cool <= 0 && !festgehalten(e) && !armlos(e) && vy > -7 && !k.decke) {
       const rein = -(vx0 * k.wnx + vz0 * k.wnz), entlang = Math.hypot(vx0, vz0);
       if (entlang > WR.MIN_TEMPO + 0.6 && rein < entlang * 0.85) { e.vel.x = vx0; e.vel.z = vz0; wallRunStart(e, k.wnx, k.wnz); }
     }
@@ -2889,7 +2892,7 @@ const tmpHand = new THREE.Vector3();
 function botUpdate(e, dt) {
   if (spiel.modus === 'sandbox' && spiel.sbFrost) { e.vel.set(0, 0, 0); e.klettern = null; e.schutzT -= dt; return; }   // ❄️ Sandbox: Bots eingefroren
   e.schutzT -= dt; e.sprungT += dt; e.kletterT -= dt; e.faehigT -= dt; e.radarT -= dt; e.waffeT -= dt;
-  if (e.klettern && festgehalten(e)) e.klettern = null;
+  if (e.klettern && (festgehalten(e) || armlos(e))) e.klettern = null;
   if (e.klettern) {
     e.kiT -= dt;
     if (e.kiT <= 0) { const v = e.vel.clone(); botDenken(e); e.vel.copy(v); }   // weiter überlegen (Ziel, Waffe), aber nicht abspringen
@@ -2901,7 +2904,7 @@ function botUpdate(e, dt) {
   else if (e.boden) {
     const r = Math.exp(-dt * 8); e.vel.x *= r; e.vel.z *= r;
     e.kiT -= dt;
-    if (e.kiT <= 0) botDenken(e);
+    if (e.kiT <= 0 && !armlos(e)) botDenken(e);   // ohne Arme bleibt er liegen
   }
   e.vel.y -= SCHWERKRAFT * dt * (karte.schwer ? karte.schwer(e.pos) : 1);
   const vx = e.vel.x, vz = e.vel.z, vy = e.vel.y;
@@ -2909,7 +2912,7 @@ function botUpdate(e, dt) {
   if (k.boden && !e.boden && vy < -6) laermMachen(e, -vy / 18);
   if (k.huepf) e.vel.y = 13;
   // 🧗 An Wänden und Stämmen festhalten und hochklettern
-  if (k.wand && e.kletterT <= 0 && !festgehalten(e) && -(vx * k.wnx + vz * k.wnz) > 0.8) {
+  if (k.wand && e.kletterT <= 0 && !festgehalten(e) && !armlos(e) && -(vx * k.wnx + vz * k.wnz) > 0.8) {
     if (Math.random() < (e.kletterLust ?? 0.55)) kletterStart(e, k.wnx, k.wnz);
     else {
       // lieber außen herum: an der Wand entlang abdrehen
@@ -3208,7 +3211,7 @@ function spiessLebtUpdate(dt) {
     if (!o.spiessVon) continue;
     const j = affen.get(o.spiessVon);
     o.spiessT = (o.spiessT || 0) + dt;
-    o.packZeit -= dt * (o.art === 'bot' ? rnd(1, 1.6) : 1);   // Bots zappeln von selbst
+    if (!armlos(o)) o.packZeit -= dt * (o.art === 'bot' ? rnd(1, 1.6) : 1);   // Bots zappeln von selbst (ohne Arme kann keiner mehr zappeln)
     if (!j || !istMonster(j) || !istKnochen(j) || istMonster(o) || o.packZeit <= 0) {
       o.schutzT = 1.5; ereignis({ k: 'spiessfrei', wer: o.id, von: o.spiessVon });
     } else if (j.art === 'bot' && o.spiessT > 3.5) spiessReissen(j);
@@ -3314,7 +3317,7 @@ const teilListe = j => j && (istBohrer(j) || istSaege(j) || istHammer(j)) ? BOHR
 const PACK_MAX = 5;   // so lange kann ein Monster einen Affen festhalten, dann strampelt er sich los
 function packHost(j, art, d = {}) {
   if (!j) return;
-  if (art === 'zappeln') { if (j.gepacktVon) j.packZeit -= 0.3; return; }
+  if (art === 'zappeln') { if (j.gepacktVon && !armlos(j)) j.packZeit -= 0.3; return; }
   if (art === 'los') { if (j.packOpfer) loslassen(j); return; }
   if (spiel.phase !== 'laeuft' || !istMonster(j) || !kannGreifen(j)) return;
   if (art === 'packen') {
@@ -3398,7 +3401,7 @@ function packUpdate(dt) {
       if (o.durchT <= 0) { j.packOpfer = null; o.gepacktVon = null; erwischen(j, o, o.durchTeil || 'rumpf'); }
       continue;
     }
-    o.packZeit -= dt * (o.art === 'bot' ? rnd(1, 1.6) : 1);   // Bots zappeln von selbst
+    if (!armlos(o)) o.packZeit -= dt * (o.art === 'bot' ? rnd(1, 1.6) : 1);   // Bots zappeln von selbst (ohne Arme kann keiner mehr zappeln)
     if (o.packZeit <= 0) loslassen(j);
   }
 }
@@ -4065,7 +4068,7 @@ function loseTeileUpdate(dt) {
 function manuellUpdate(e, z, j, dt) {
   z.basisQ.setFromAxisAngle(OBEN, j.ry);
   z.mitte.copy(j.haende[j.packHand]).add(zW.set(0, 0.05, 0));
-  const zappel = Math.sin(z.t * 34) * 0.12;
+  const zappel = armlos(e) ? 0 : Math.sin(z.t * 34) * 0.12;
   let gezogen = null;
   for (const p of z.teile) {
     p.g.position.copy(p.lokal).applyQuaternion(z.basisQ).add(z.mitte);
@@ -4106,7 +4109,7 @@ function zerrupfUpdate(dt) {
       // 1) GEPACKT: Monster hält den Affen am Bauch, die andere Hand zieht am Kopf
       const f = z.t / z.pack, zieh = f * f;
       z.mitte.copy(packPunkt(j));
-      const zappel = Math.sin(z.t * 34) * 0.12;
+      const zappel = armlos(e) ? 0 : Math.sin(z.t * 34) * 0.12;
       const rechts = zW.set(1, 0, 0).applyQuaternion(z.basisQ);
       const bohrt = istBohrer(j);   // 🌀 Schrotti-Bot bohrt in den Bauch statt am Kopf zu ziehen
       for (const p of z.teile) {
@@ -4254,7 +4257,8 @@ function spiessUpdate(dt) {
     for (const sp of [...e.spiess, ...e.spiessIch]) {
       const o = affen.get(sp.o), t = performance.now();
       sp.g.position.z += (sp.zielZ - sp.g.position.z) * Math.min(1, dt * 9);   // rutscht auf den Spieß
-      sp.g.rotation.z = Math.sin(t / 70 + sp.h) * 0.16; sp.g.rotation.x = Math.sin(t / 95) * 0.08;   // zappelt – er lebt ja noch!
+      const zap = o && armlos(o) ? 0 : 1;
+      sp.g.rotation.z = Math.sin(t / 70 + sp.h) * 0.16 * zap; sp.g.rotation.x = Math.sin(t / 95) * 0.08 * zap;   // zappelt – er lebt ja noch!
       const u = sp.g.userData;
       for (const i of [0, 1]) armSetzen(u.arme[i], u.haende[i], SCHULTER[i], zV.set((i ? 1 : -1) * 0.5, -0.15 + Math.sin(t / 60 + i * 2) * 0.35, 0.2));
       if (Math.random() < dt * 2) flocke(sp.g.getWorldPosition(zW), false);
@@ -4583,8 +4587,8 @@ function ereignisZeigen(ev) {
     aufspiessen(j, o, ev.h ? 1 : 0);
     SFX.zinkenTreffer(ich ? clamp(1 - ich.pos.distanceTo(j.pos) / 40, 0.1, 1) : 1);
     for (let k = 0; k < 10; k++) flocke(o.pos, false);
-    if (o === ich) { for (const h of hand) h.fest = false; meldung('😱 AUFGESPIESST!<br><small>Du lebst noch! Drück ganz schnell Q und E zum Losstrampeln!</small>', '#ff7a3d', 3); }
-    else if (j === ich) meldung('🦴 AUFGESPIESST!<br><small>R = auseinanderreißen – schnell, er strampelt sich los!</small>', '#ffb070', 2.2);
+    if (o === ich) { for (const h of hand) h.fest = false; meldung('😱 AUFGESPIESST!<br><small>' + (armlos(o) ? 'Ohne Arme kannst du nicht strampeln!' : 'Du lebst noch! Drück ganz schnell Q und E zum Losstrampeln!') + '</small>', '#ff7a3d', 3); }
+    else if (j === ich) meldung('🦴 AUFGESPIESST!<br><small>R = auseinanderreißen' + (armlos(o) ? '' : ' – schnell, er strampelt sich los!') + '</small>', '#ffb070', 2.2);
   }
   else if (ev.k === 'spiessfrei') {
     const o = affen.get(ev.wer), j = affen.get(ev.von); if (!o) return;
@@ -4592,7 +4596,7 @@ function ereignisZeigen(ev) {
     if (j) o.pos.copy(j.pos);
     o.letztePos.copy(o.pos); o.vel.set(rnd(-2, 2), 5, rnd(-2, 2));
     for (let k = 0; k < 6; k++) flocke(o.pos, true);
-    if (o === ich) meldung('💨 Losgestrampelt! LAUF!', '#b7f5c5', 1.6);
+    if (o === ich) meldung(armlos(o) ? '🧸 Losgelassen!<br><small>Aber ohne Arme kommst du nicht weg …</small>' : '💨 Losgestrampelt! LAUF!', '#b7f5c5', 1.6);
     else if (j === ich) meldung('💨 Er hat sich losgestrampelt!', '#ffb070', 1.4);
   }
   else if (ev.k === 'waffe') {
@@ -4608,7 +4612,7 @@ function ereignisZeigen(ev) {
     o.gepacktVon = j.id; j.packOpfer = o.id; j.packHand = ev.h ? 1 : 0; j.zupfTeil = null;
     zerrupfen(o, j, true);
     if (j === ich) { ichPack = { opfer: o.id, h: j.packHand }; ichZupf = null; haltGier = gier; meldung(istHunter(j) ? '✊ GEPACKT!<br><small>Ruck mit der Maus = Teil abreißen · <b>R = WERFEN</b> – am besten gegen eine Wand!</small>' : istHammer(j) ? '✊ GEPACKT!<br><small>Ziel mit dem Fadenkreuz und hau mit E oder R drauf – Kopf oder Bauch = gefangen!</small>' : istSaege(j) ? '✊ GEPACKT!<br><small>Halte E und säg an einer Stelle hin und her – da geht er DURCH! Überall am Körper. Kopf ab oder Bauch durch = gefangen</small>' : istCyborg(j) ? '✊ GEPACKT!<br><small>Ziel mit dem Fadenkreuz und hau mit E oder R zu – KOPF AB = gefangen!</small>' : istBohrer(j) ? '✊ GEPACKT!<br><small>Halte E und fahr mit der Maus über den Affen: überall ritzen! Still halten = durchbohren!</small>' : '✊ GEPACKT!<br><small>Ziel mit dem Fadenkreuz (für einen Arm zur Seite drehen), andere Hand halten – und RUCK mit der Maus!</small>', '#ffb070', 3); }
-    else if (o === ich) meldung('😱 GEPACKT!<br><small>Drück ganz schnell Q und E zum Zappeln!</small>', '#ff7a3d', 3);
+    else if (o === ich) meldung('😱 GEPACKT!<br><small>' + (armlos(o) ? 'Ohne Arme kannst du nicht zappeln!' : 'Drück ganz schnell Q und E zum Zappeln!') + '</small>', '#ff7a3d', 3);
   }
   else if (ev.k === 'tafel' && Array.isArray(ev.z)) { if (karte.lobby) karte.tafelMalen(ev.z.slice(0, 6).map(x => String(x).slice(0, 40))); }
   else if (ev.k === 'abgerissen') {
@@ -4620,7 +4624,8 @@ function ereignisZeigen(ev) {
     if (j && istMonster(j) && waffeOk(j.waffe) === 'zinken') SFX.zinkenTreffer(ich ? clamp(1 - ich.pos.distanceTo(o.pos) / 40, 0.1, 1) : 1);   // 🦴
     if (o.zerrupft) teilAbreissen(o, ev.teil); else teilAbfliegen(o, ev.teil);
     const namen = { armL: 'linken Arm', armR: 'rechten Arm', fussL: 'linken Fuß', fussR: 'rechten Fuß', schwanz: 'Schwanz' };
-    if (o === ich) meldung(`😱 Dein ${namen[ev.teil]} ist ab!<br><small>${ev.teil.startsWith('arm') ? 'Mit dieser Hand kannst du nicht mehr greifen!' : 'Zappeln! Q + E!'}</small>`, '#ff7a3d', 2.2);
+    if (o === ich) meldung(`😱 Dein ${namen[ev.teil]} ist ab!<br><small>${armlos(o) ? 'Beide Arme weg: Du kannst nicht mehr laufen und nicht mehr zappeln!' : ev.teil.startsWith('arm') ? 'Mit dieser Hand kannst du nicht mehr greifen!' : 'Zappeln! Q + E!'}</small>`, '#ff7a3d', 2.2);
+    else if (j === ich && armlos(o)) meldung('🧸 Beide Arme ab!<br><small>Er kann nicht mehr weglaufen und nicht mehr zappeln</small>', '#ffb070', 2);
     else if (j === ich) meldung(`🧸 ${ev.teil.startsWith('arm') ? 'Arm' : ev.teil === 'schwanz' ? 'Schwanz' : 'Fuß'} ab! Jetzt den KOPF!`, '#ffb070', 1.6);
   }
   else if (ev.k === 'loch') {
@@ -4682,10 +4687,12 @@ function ereignisZeigen(ev) {
     const r = schneiden(o, ev.teil, new THREE.Vector3(...ev.p.map(v => zahl(v))), new THREE.Vector3(...ev.n.map(v => zahl(v))));
     if (!r) return;
     if (r.gefangen) o.schnittFang = true;
+    if (ev.teil !== 'kopf' && ev.teil !== 'rumpf' && r.anteil >= 0.35) o.fehlt.add(ev.teil);   // Arm / Schwanz abgesägt: bleibt auch nach dem Loslassen ab
+    if (o.zerrupft) for (const t of ['armL', 'armR', 'schwanz']) if (!o.zerrupft.teile.some(x => x.name === t)) o.fehlt.add(t);
     if (j === ich && ichZupf) ichZupf.schnitt = null;
     if (!r.gefangen) {
       const was = { kopf: 'ein Stück Kopf', rumpf: 'ein Stück Bauch', armL: 'ein Stück Arm', armR: 'ein Stück Arm', schwanz: 'ein Stück Schwanz' }[ev.teil];
-      if (o === ich) meldung(`😱 ${was} ist ab!<br><small>Zappeln! Q + E!</small>`, '#ff7a3d', 1.6);
+      if (o === ich) meldung(`😱 ${was} ist ab!<br><small>${armlos(o) ? 'Ohne Arme kannst du nicht mehr zappeln!' : 'Zappeln! Q + E!'}</small>`, '#ff7a3d', 1.6);
       else if (j === ich) meldung(`🪚 ${was} ab! Weiter sägen!`, '#ffb070', 1.2);
     }
   }
@@ -4726,8 +4733,8 @@ function ereignisZeigen(ev) {
       o.gepacktVon = null;
       if (o.zerrupft && o.zerrupft.manuell) { const wo = o.zerrupft.mitte.clone(); zerrupftWeg(o); for (let k = 0; k < 6; k++) flocke(wo, true); }
       if (o.modell && o.fehlt.size) kosmetikSetzen(o, o.ko);
-      if (o === ich) meldung('💨 Losgestrampelt! LAUF!', '#b7f5c5', 1.6);
-      else if (j === ich) meldung('💨 Entwischt!', '#ccc', 1.2);
+      if (o === ich) meldung(armlos(o) ? '🧸 Losgelassen!<br><small>Aber ohne Arme kommst du nicht weg …</small>' : '💨 Losgestrampelt! LAUF!', '#b7f5c5', 1.6);
+      else if (j === ich && !armlos(o)) meldung('💨 Entwischt!', '#ccc', 1.2);
     }
     SFX.plopp(2);
   }
