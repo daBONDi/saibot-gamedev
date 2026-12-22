@@ -2075,14 +2075,29 @@ function knastPlatz(n) {
 var platzListe = [], platzKarte = '';   // (var: karteLaden setzt es schon beim Start zurück)
 function sicherePlaetze() {
   if (platzKarte === karte.id) return platzListe;
+  // Alle Wände in 4-m-Felder einsortieren, dann muss man nur die in der Nähe prüfen (viel schneller)
+  const F = 4, felder = new Map(), leer = [];
+  for (const c of KOLL) {
+    const [x0, x1, z0, z1] = c.typ === 'box' ? [c.x0, c.x1, c.z0, c.z1] : [c.x - c.r, c.x + c.r, c.z - c.r, c.z + c.r];
+    for (let a = Math.floor(Math.max(x0, -120) / F); a <= Math.floor(Math.min(x1, 120) / F); a++) for (let b = Math.floor(Math.max(z0, -120) / F); b <= Math.floor(Math.min(z1, 120) / F); b++) { const n = a * 1000 + b; if (felder.has(n)) felder.get(n).push(c); else felder.set(n, [c]); }
+  }
+  const wand = q => {
+    if (q.y < 0.05) return true;
+    for (const c of felder.get(Math.floor(q.x / F) * 1000 + Math.floor(q.z / F)) || leer) {
+      if (q.y <= c.y0 || q.y >= c.y1) continue;
+      if (c.typ === 'box' ? q.x > c.x0 && q.x < c.x1 && q.z > c.z0 && q.z < c.z1 : Math.hypot(q.x - c.x, q.z - c.z) < c.r) return true;
+    }
+    return false;
+  };
   const S = 2, p = new THREE.Vector3(), innen = karte.rand - 4, da = new Set(), offen = [], gut = [];
-  const frei = (x, y, z) => { for (const [a, b, c] of [[0, 0, 0], [0.4, 0, 0], [-0.4, 0, 0], [0, 0, 0.4], [0, 0, -0.4], [0, 0.6, 0]]) if (inWand(p.set(x + a, y + b, z + c))) return false; return true; };
+  const frei = (x, y, z) => { for (const [a, b, c] of [[0, 0, 0], [0.4, 0, 0], [-0.4, 0, 0], [0, 0, 0.4], [0, 0, -0.4], [0, 0.6, 0]]) if (wand(p.set(x + a, y + b, z + c))) return false; return true; };
   const boden = (x, z, y0) => {   // von y0 nach unten: wo steht man dort?
-    if (inWand(p.set(x, y0, z))) return null;
-    for (let y = y0; y > y0 - 12; y -= 0.15) if (inWand(p.set(x, y, z))) { const s = y + 0.15 + R; return frei(x, s, z) ? s : null; }
+    if (wand(p.set(x, y0, z))) return null;
+    for (let y = y0; y > y0 - 12; y -= 0.15) if (wand(p.set(x, y, z))) { const s = y + 0.15 + R; return frei(x, s, z) ? s : null; }
     return null;
   };
-  const faehrt = (x, y, z) => KOLL.some(c => (c.bew || c.dreh || c.huepf) && y > (c.y0 ?? 0) - 1 && y < (c.y1 ?? 0) + 2 && (c.typ === 'box' ? x > c.x0 - 2 && x < c.x1 + 2 && z > c.z0 - 2 && z < c.z1 + 2 : Math.hypot(x - c.x, z - c.z) < c.r + 2));
+  const beweglich = KOLL.filter(c => c.bew || c.dreh || c.huepf);
+  const faehrt = (x, y, z) => beweglich.some(c => y > (c.y0 ?? 0) - 1 && y < (c.y1 ?? 0) + 2 && (c.typ === 'box' ? x > c.x0 - 2 && x < c.x1 + 2 && z > c.z0 - 2 && z < c.z1 + 2 : Math.hypot(x - c.x, z - c.z) < c.r + 2));
   const dazu = (i, k, y) => { const n = `${i},${k},${Math.round(y / 1.5)}`; if (da.has(n)) return; da.add(n); offen.push([i, k, y]); };
   for (let i = 0; i < 24; i++) { const [x, y, z] = karte.spawn(i, 24), a = Math.round(x / S), b = Math.round(z / S), h = boden(a * S, b * S, y + 0.6); if (h !== null) dazu(a, b, h); }
   for (let n = 0; n < offen.length && n < 9000; n++) {
@@ -2090,7 +2105,7 @@ function sicherePlaetze() {
     if (!(karte.wasser && karte.wasser(p.set(x, y, z))) && !faehrt(x, y, z)) gut.push(new THREE.Vector3(x, y + 0.05, z));
     for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
       const nx = x + a * S, nz = z + b * S; if (Math.abs(nx) > innen || Math.abs(nz) > innen) continue;
-      if (inWand(p.set(x + a, y + 0.7, z + b))) continue;
+      if (wand(p.set(x + a, y + 0.7, z + b))) continue;
       const h = boden(nx, nz, y + 0.9); if (h !== null) dazu(i + a, k + b, h);
     }
   }
@@ -3012,6 +3027,7 @@ function rundeVorbereiten() {
   for (const e of affen.values()) { lavaSetzen(e, false); schleimSetzen(e, false); knastSetzen(e, false); e.waechter = false; e.jagdTot = 0; e.rgFang = e.rgFrei = 0; e.durchT = 0; if (e.maske) { e.maske = false; if (e.modell) kosmetikSetzen(e, e.ko); } e.laerm = 0; e.netzT = e.langsamT = 0; e.faehigT = 3; e.waffeT = 1; e.turboT = 0; e.angriff = null; }
   bilderLeeren();
   spawnen();
+  if (spiel.modus === 'jagd') sicherePlaetze();   // schon vor dem Start suchen, damit es nicht ruckelt
   if (netz.aktiv) senden_alle({ t: 'spawn' });
 }
 function rundeStarten() {
