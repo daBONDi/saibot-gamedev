@@ -81,7 +81,7 @@ const WAFFEN = {
   saege: { name: '🪚 Kettensäge', kraft: 'Mehrzweckhand: R = Säge raus/rein · E = überall durchsägen (Watte!) · F = Turbo', abk: 7 },
   robohand: { name: '🦾 Robo-Faust', kraft: 'Schlägt Kopf, Arme, Beine & Schwanz ab', abk: 0.75 },
   hammer: { name: '🔨 Hammer', kraft: 'E = ausstrecken & treffen · R = Druckwelle 💫', abk: 1.6 },
-  zinken: { name: '🦴 Ausfahr-Spieße', kraft: 'Knochen-Spieße schießen 5 m weit aus der Hand – schlagen ab, worauf du zielst (auch mehrere Affen hintereinander!)', abk: 1.1 },
+  zinken: { name: '🦴 Ausfahr-Spieße', kraft: 'Knochen-Spieße schießen 5 m weit aus BEIDEN Händen – schlagen ab, worauf du zielst (auch mehrere Affen hintereinander!)', abk: 1.1 },
   dolch: { name: '🗡️ Dolch', kraft: 'Sticht schnell zu – schlägt ab, worauf du zielst', abk: 0.5 },
   keine: { name: '✊ Hände', kraft: 'Packen & Reißen', abk: 1 },
 };
@@ -90,6 +90,8 @@ const istHunter = e => monsterOk(e.monsterTyp) === 'hunter';
 const istBohrer = e => monsterOk(e.monsterTyp) === 'robo';
 const istCyborg = e => monsterOk(e.monsterTyp) === 'cyborg';
 const istSchlag = w => w === 'hacke' || w === 'robohand' || w === 'dolch' || w === 'hammer' || w === 'zinken';   // 🦴 Ausfahr-Spieße auch   // 🗡️ Dolch auch   // ⛏️ Spitzhacke + 🦾 Robo-Faust: schlagen Teile ab
+function beideHaende(w) { return w === 'zinken'; }   // 🦴 Knochen-Spieße sitzen an BEIDEN Händen
+const waffenHand = e => istMz(e) && e.waffeAus;   // 🦾 Waffe draußen → mit der rechten Hand kann man nicht greifen, klettern oder sich abstoßen
 const armWaffe = e => istBohrer(e) || istCyborg(e) || istSaege(e);   // rechts sitzt die Waffe direkt am Arm (🤖 Schrotti + 🍄 Moderbart: in der Mehrzweckhand)           // Waffe sitzt direkt am rechten Arm (keine Hand)
 const kannPacken = e => istHunter(e) || istBohrer(e) || istCyborg(e);
 const istSaege = e => monsterOk(e.monsterTyp) === 'moder';         // 🪚 Moderbart
@@ -371,6 +373,7 @@ const WK = weitereKarten({ THREE, kiste, saeule, deko, boden, malTextur, flecken
 function lobbyMonster(typ) {
   const m = baueMonster(typ), u = m.userData;
   const w = baueWaffe(MONSTER[typ].waffe); u.haende[1].add(w);
+  if (beideHaende(MONSTER[typ].waffe)) u.haende[0].add(baueWaffe(MONSTER[typ].waffe));
   const ziel = [new THREE.Vector3(-0.55, -0.05, 0.5), new THREE.Vector3(0.5, 0.2, 0.7)];
   for (let i = 0; i < 2; i++) armSetzen(u.arme[i], u.haende[i], u.schulter[i], ziel[i], u.maxArm || 1.1);
   return m;
@@ -525,14 +528,17 @@ const PROBEN = {   // ⭐ Favoriten vom Sound-Editor (0 = Datei ohne _vN)
   robofaust: [1, 2, 3, 4], dolch_stich: [1, 2, 3, 4], verschollen_stoehnen: [1, 2, 3, 4], bauch_auf: [1, 2, 3, 4],
   geist_buh: [1, 2, 3], hexe_lachen: [2, 3, 4], kessel_blubbern: [2, 3, 4], moebel_knarren: [1, 2, 3, 4],
   eule2: [1, 2, 4],   // 🦉 Favoriten
+  mz_ausfahren: [1, 2, 3, 4], mz_einfahren: [1, 2, 3, 4], kettensaege_start: [1, 2, 3, 4], kettensaege_schneiden: [1, 2, 3, 4], zinken_schuss: [1, 2, 3, 4], zinken_treffer: [1, 2, 3, 4],
 };
-const probenPuffer = {}, probenZuletzt = {};
+const PROBEN_SOFORT = new Set(['mz_ausfahren', 'mz_einfahren', 'kettensaege_start', 'kettensaege_schneiden', 'zinken_schuss', 'zinken_treffer']);   // Stille am Anfang überspringen
+function stilleAnfang(p) { const d = p.getChannelData(0); for (let i = 0; i < d.length; i++) if (Math.abs(d[i]) > 0.12) return Math.max(0, i / p.sampleRate - 0.015); return 0; }
+const probenPuffer = {}, probenZuletzt = {}, probenAb = new WeakMap();
 let probenGeladen = false;
 function probenLaden(a) {
   if (probenGeladen) return; probenGeladen = true;
   for (const [name, nr] of Object.entries(PROBEN)) {
     probenPuffer[name] = [];
-    for (const n of nr) fetch(`assets/sounds/${name}${n ? '_v' + n : ''}.ogg`).then(r => r.arrayBuffer()).then(b => a.decodeAudioData(b)).then(p => probenPuffer[name].push(p)).catch(() => { /* dann eben der alte Ton */ });
+    for (const n of nr) fetch(`assets/sounds/${name}${n ? '_v' + n : ''}.ogg`).then(r => r.arrayBuffer()).then(b => a.decodeAudioData(b)).then(p => { if (PROBEN_SOFORT.has(name)) probenAb.set(p, stilleAnfang(p)); probenPuffer[name].push(p); }).catch(() => { /* dann eben der alte Ton */ });
   }
 }
 // Spielt einen KI-Sound. Gibt false zurück, wenn er (noch) nicht geladen ist → dann kommt der alte Ton
@@ -547,7 +553,7 @@ function probe(name, laut = 1, pause = 0.08) {
   const s = a.createBufferSource(); s.buffer = liste[Math.floor(Math.random() * liste.length)];
   s.playbackRate.value = 0.94 + Math.random() * 0.12;   // jedes Mal ein kleines bisschen anders
   const g = a.createGain(); g.gain.value = Math.min(1.2, laut);
-  s.connect(g); g.connect(hauptLaut); s.start();
+  s.connect(g); g.connect(hauptLaut); s.start(0, probenAb.get(s.buffer) || 0);
   return true;
 }
 let rauschPuffer = null;
@@ -617,6 +623,10 @@ const SFX = {
   SFX.hieb = () => probe('hieb', 0.9) || alt.hieb();
   SFX.bohren = (l = 0.3) => probe('bohren', clamp(l * 2.5, 0.2, 1), 0.7) || alt.bohren(l);
   SFX.saege = (l = 0.3) => probe('saege', clamp(l * 2.5, 0.25, 1), 1.5) || alt.saege(l);
+  SFX.saegeStart = (l = 0.3) => probe('kettensaege_start', clamp(l * 2.5, 0.05, 1), 0.6) || SFX.saege(l);
+  SFX.saegeSchnitt = (l = 0.3) => probe('kettensaege_schneiden', clamp(l * 2.5, 0.25, 1), 1.2) || SFX.saege(l);
+  SFX.zinken = (l = 1) => probe('zinken_schuss', l, 0.1) || alt.hieb();
+  SFX.zinkenTreffer = (l = 1) => probe('zinken_treffer', l, 0.1) || alt.hieb();
   SFX.reissen = (l = 1) => probe('reissen', clamp(l, 0.3, 1), 0.12) || alt.reissen(l);
   SFX.packen = () => probe('packen', 0.9, 0.3) || alt.packen();
   SFX.plopp = (i = 0) => probe('plopp', 0.6, 0.05) || alt.plopp(i);
@@ -2152,7 +2162,10 @@ function modellUpdate(e, dt) {
   }
   if (u.monster) {
     u.wackel(performance.now() / 1000 + e.pos.x, u.mundP || 0);
-    if (!u.waffe || u.waffe.userData.typ !== waffeOk(e.waffe)) { if (u.waffe) u.haende[1].remove(u.waffe); u.waffe = baueWaffe(waffeOk(e.waffe)); u.haende[1].add(u.waffe); }
+    if (!u.waffe || u.waffe.userData.typ !== waffeOk(e.waffe)) { if (u.waffe) u.haende[1].remove(u.waffe); u.waffe = baueWaffe(waffeOk(e.waffe)); u.haende[1].add(u.waffe);
+      if (u.waffeL) { u.haende[0].remove(u.waffeL); u.waffeL = null; }
+      if (beideHaende(waffeOk(e.waffe))) { u.waffeL = baueWaffe(waffeOk(e.waffe)); u.haende[0].add(u.waffeL); } }
+    if (u.waffeL) waffeAnimieren(u.waffeL, e.schwungT, false, performance.now() / 1000);
     if (e.spiess) for (const sp of e.spiess) if (sp.g.parent !== u.waffe) u.waffe.add(sp.g);   // 🍢 aufgespießte Plüschaffen bleiben auf der Säge
     waffeAnimieren(u.waffe, e.schwungT, e.turboT > 0 || (e.zupfTeil && istBohrer(e)), performance.now() / 1000);
     if (u.waffe.userData.mz) mzSetzen(u.waffe, e.mzA ?? 0);
@@ -2184,7 +2197,7 @@ const ichHaende = [0, 1].map(() => {
   g.userData.krallen = krallen;
   szene.add(g); return g;
 });
-let ichWaffe = null;
+let ichWaffe = null, ichWaffeL = null;   // L = linke Hand (nur 🦴 Knochen-Spieße)
 const ICH_STAHL = new THREE.MeshStandardMaterial({ color: 0x9aa0a8, metalness: 0.9, roughness: 0.3 });
 function ichArmeFarbe() {
   if (!ich) return;
@@ -2203,8 +2216,10 @@ function ichArmeFarbe() {
     ichWaffe = baueWaffe(waffeOk(ich.waffe)); ichWaffe.scale.setScalar(ich.waffe === 'robohand' ? 1.9 : ich.waffe === 'dolch' ? 1.1 : ich.waffe === 'hammer' ? 0.9 : 0.8);
     ichWaffe.traverse(o => { o.frustumCulled = false; });
     ichHaende[1].add(ichWaffe);
+    if (ichWaffeL) { ichHaende[0].remove(ichWaffeL); ichWaffeL = null; }
+    if (beideHaende(waffeOk(ich.waffe))) { ichWaffeL = baueWaffe(waffeOk(ich.waffe)); ichWaffeL.scale.setScalar(0.8); ichWaffeL.traverse(o => { o.frustumCulled = false; }); ichHaende[0].add(ichWaffeL); }
   }
-  ichWaffe.visible = monster;
+  ichWaffe.visible = monster; if (ichWaffeL) ichWaffeL.visible = monster;
 }
 function handRichtung(seite, ziel) {
   if (vr.an) {   // 🥽 in VR zeigt die echte Hand, wohin du greifst
@@ -2451,6 +2466,7 @@ function ichBewegen(dt) {
         if (teil) { ichZupf = { h: hi, teil, zug: new THREE.Vector2(), gesendet: false, bohr: 0 }; packWunsch('zupf', { teil }); SFX.tap('holz', 1); continue; }
       }
     }
+    if (monster && hi === 1 && waffenHand(e)) { h.fest = false; continue; }   // 🦾 Säge/Bohrer draußen: nur mit der linken Hand klettern
     if (vr.an) { if (vrKlettern(e, hi, h, ziel)) festAnzahl++; continue; }   // 🥽 mit echten Händen klettern
     if (!h.fest && h.pauseT <= 0) {
       strahl.set(kamera.position, dir); strahl.far = reich + (monster && h.seite > 0 && istSchlag(e.waffe) ? 0.6 : 0);
@@ -2606,7 +2622,7 @@ function ichBewegen(dt) {
         ichZupf.bohr += dt; e.turboT = 0.15;
         wo.addScaledVector(tmpB.set(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5), 0.03);
         if (Math.random() < dt * 14) flocke(wo, Math.random() < 0.5);
-        if (istSaege(e)) { if (!ichZupf.saegeTon) { ichZupf.saegeTon = true; SFX.saege(0.35); } }
+        if (istSaege(e)) { if (!ichZupf.saegeTon) { ichZupf.saegeTon = true; SFX.saegeSchnitt(0.35); } }
         else if (Math.random() < dt * 4) SFX.bohren(0.12);
         if (ichZupf.teil === 'rumpf') {   // Bohrer steckt im Bauch: Spitze zeigt in den Affen
           wo.addScaledVector(zW.set(Math.sin(ich.ry), 0, Math.cos(ich.ry)), 0.4);
@@ -2649,8 +2665,8 @@ function mzUpdate(e, dt) {
   if (nah <= 0) return;
   const pkt = [0.03, 0.4, 0.8];   // Klack-Momente: Faust, Klappen, Waffe eingerastet
   for (const p of pkt) if ((vorher < p) !== (e.mzA < p)) { SFX.tap('metall', 0.9 + p * 0.6); }
-  if ((vorher < 0.02 && e.mzA >= 0.02) || (vorher > 0.98 && e.mzA <= 0.98)) ton(e.waffeAus ? 300 : 700, MZ_ZEIT * 0.9, 0.08 * nah, 'sawtooth', e.waffeAus ? 700 : 300);   // Servo: wiiiu
-  if (e.mzA === 1 && e.waffeAus) { if (istSaege(e)) SFX.saege(0.25 * nah); else SFX.bohren(0.2 * nah); }   // Waffe springt an
+  if ((vorher < 0.02 && e.mzA >= 0.02) || (vorher > 0.98 && e.mzA <= 0.98)) probe(e.waffeAus ? 'mz_ausfahren' : 'mz_einfahren', 0.8 * nah, 0.15) || ton(e.waffeAus ? 300 : 700, MZ_ZEIT * 0.9, 0.08 * nah, 'sawtooth', e.waffeAus ? 700 : 300);   // Servo: wiiiu
+  if (e.mzA === 1 && e.waffeAus) { if (istSaege(e)) SFX.saegeStart(0.32 * nah); else SFX.bohren(0.2 * nah); }   // Waffe springt an
   if (e.monster && Math.random() < dt * 20) { const w = e.monster.userData.waffe; if (w) flocke(w.getWorldPosition(new THREE.Vector3()), false); }   // Dampf-Wölkchen
 }
 function mzUmschalten(e) {
@@ -2658,13 +2674,14 @@ function mzUmschalten(e) {
   e.waffeAus = !e.waffeAus;
   if (e === ich) {
     if (!e.waffeAus && ichZupf && ichZupf.ritz) ichZupf = null;
-    meldung(e.waffeAus ? (istSaege(e) ? '🪚 Kettensäge AUSGEFAHREN!' : '🌀 Bohrer AUSGEFAHREN!') + '<br><small>R = wieder Roboterhand · F = ' + (istSaege(e) ? 'Turbo' : 'durch die Wand bohren') + '</small>' : '🦾 Roboterhand!<br><small>Packen und reißen mit beiden Händen · R = Waffe raus</small>', '#9fe8ff', 1.4);
+    meldung(e.waffeAus ? (istSaege(e) ? '🪚 Kettensäge AUSGEFAHREN!' : '🌀 Bohrer AUSGEFAHREN!') + '<br><small>Klettern geht jetzt nur mit LINKS · R = wieder Roboterhand · F = ' + (istSaege(e) ? 'Turbo' : 'durch die Wand bohren') + '</small>' : '🦾 Roboterhand!<br><small>Klettern, packen und reißen mit beiden Händen · R = Waffe raus</small>', '#9fe8ff', 1.4);
   }
 }
 function ichWaffeUpdate() {
   if (ich && ichWaffe && ichWaffe.userData.mz) mzSetzen(ichWaffe, istMonster(ich) ? ich.mzA : 0);
   if (ichWaffe && ichWaffe.visible) waffeAnimieren(ichWaffe, ich.schwungT, ich.turboT > 0, performance.now() / 1000);
   if (ichWaffe && ichWaffe.userData.typ === 'hammer') ichWaffe.rotation.x = Math.max(-0.2, -ichWaffe.rotation.x);   // 🔨 sonst hält man ihn in der Ich-Sicht verkehrt herum (Kopf unten)
+  if (ichWaffeL && ichWaffeL.visible) { waffeAnimieren(ichWaffeL, ich.schwungT, false, performance.now() / 1000); ichWaffeL.rotation.y += Math.PI; }
   if (ichWaffe) ichWaffe.rotation.y += Math.PI;   // in der Ich-Sicht zeigt -z nach vorne
 }
 function schwung() {
@@ -2790,6 +2807,7 @@ function griffSetzen(e, i, weit) {
   else e.haende[i].set(e.pos.x + g.nx * weit + tx * s * 0.32, g.deckeY - 0.03, e.pos.z + g.nz * weit + tz * s * 0.32);
 }
 function kletterStart(e, nx, nz) {
+  if (istMz(e)) e.waffeAus = false;   // 🦾 auch Bots brauchen zum Klettern beide Hände
   e.klettern = { art: 'wand', nx, nz, t: 0, phase: 0, los: 0, hand: 0, deckeY: 0 };
   griffSetzen(e, 0, 0.75); griffSetzen(e, 1, 0.3);
   e.ry = Math.atan2(nx, nz);
@@ -3066,7 +3084,7 @@ function waffeHost(e, dir) {
   e.waffeT = WAFFEN[wf].abk;
   const p1 = e.pos.clone();
   if (wf === 'hammer') { hammerSchlag(e, dir); return; }   // 🔨 ganz eigene Waffe: Druckwelle
-  if (istSchlag(wf)) e.angriff = { t: 0.3, p1, p2: p1.clone().addScaledVector(dir, wf === 'zinken' ? ZINKEN_WEIT : 2.0), r: wf === 'zinken' ? 0.55 : 0.8, hacke: true, getroffen: new Set(), auge: p1.clone().setY(p1.y + augeVon(e)), dir: dir.clone().normalize() };
+  if (istSchlag(wf)) e.angriff = { t: 0.3, p1, p2: p1.clone().addScaledVector(dir, wf === 'zinken' ? ZINKEN_WEIT : 2.0), r: wf === 'zinken' ? 0.7 : 0.8, hacke: true, getroffen: new Set(), auge: p1.clone().setY(p1.y + augeVon(e)), dir: dir.clone().normalize() };
   else if (wf === 'saege') e.turboT = 4;
   else if (wf === 'keine') return;
   laermMachen(e, wf === 'saege' || wf === 'bohrer' ? 1 : 0.4);
@@ -3419,7 +3437,7 @@ function ritzUpdate(e, dt, wo) {   // E gehalten: Spitze auf den Körper, Risse 
   wo.addScaledVector(tmpB.set(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5), 0.02);
   if (Math.random() < dt * 16) flocke(R.welt, Math.random() < 0.25);
   if (sae) {
-    if (!Z.saegeTon || Z.t - Z.saegeTon > 1.4) { Z.saegeTon = Z.t; SFX.saege(0.3); }
+    if (!Z.saegeTon || Z.t - Z.saegeTon > 1.4) { Z.saegeTon = Z.t; SFX.saegeSchnitt(0.35); }
     // 🪚 ECHT SÄGEN: an einer Stelle hin und her sägen → genau dort durch!
     const S = Z.schnitt;
     if (!S || S.teil !== R.teil || S.mitte.distanceTo(R.pm) > 0.3) Z.schnitt = { teil: R.teil, mitte: R.pm.clone(), summe: R.pm.clone(), n: 1, t: 0, acc: new THREE.Vector3(), letzt: R.pm.clone() };
@@ -4306,7 +4324,7 @@ function halbieren(e) {
   for (let k = 0; k < 30; k++) flocke(wo, false);
   for (let k = 0; k < 10; k++) flocke(wo, true);
   const d = ich ? ich.pos.distanceTo(wo) : 0;
-  SFX.saege(clamp(0.7 - d / 60, 0.1, 0.7)); SFX.reissen(clamp(1 - d / 40, 0.1, 1));
+  SFX.saegeSchnitt(clamp(0.7 - d / 60, 0.1, 0.7)); SFX.reissen(clamp(1 - d / 40, 0.1, 1));
 }
 function erwischtBild(ev) {
   const o = affen.get(ev.wer), j = affen.get(ev.von);
@@ -4315,6 +4333,7 @@ function erwischtBild(ev) {
   if (!o) return;
   o.gepacktVon = null;
   if (j && istSaege(j) && istMonster(j) && o.zerrupft && o.zerrupft.geschnitten) { fallenLassen(o); return; }   // 🪚 selbst zersägt: die Stücke fallen runter
+  if (j && istMonster(j) && waffeOk(j.waffe) === 'zinken') SFX.zinkenTreffer(ich ? clamp(1 - ich.pos.distanceTo(o.pos) / 40, 0.1, 1) : 1);   // 🦴
   if (o.plattT > 0) return;   // 🥞 vom Hammer platt gehauen: nicht zerrupfen, er liegt flach da
   if (o.zerrupft && o.zerrupft.manuell && !o.zerrupft.gerissen) reissen(o, BOHR_TEILE.includes(ev.teil) ? ev.teil : 'kopf');
   else zerrupfen(o, j && kannPacken(j) && !istCyborg(j) && !(o.geworfenT > 0) ? j : null);
@@ -4429,7 +4448,7 @@ function ereignisZeigen(ev) {
     if (ev.w === 'saege' && e !== ich) e.turboT = 4;
     const d = Array.isArray(ev.p) && ich ? ich.pos.distanceTo(new THREE.Vector3(zahl(ev.p[0]), zahl(ev.p[1]), zahl(ev.p[2]))) : 0;
     const laut = clamp(1 - d / 45, 0.05, 1) * 0.35;
-    if (istSchlag(ev.w)) { const nah = clamp(1 - d / 45, 0.08, 1); if (ev.w === 'robohand') { if (!probe('robofaust', nah * 0.9)) { SFX.hieb(); SFX.tap('metall', 1.2); } } else if (ev.w === 'dolch') { if (!probe('dolch_stich', nah)) SFX.hieb(); } else if (ev.w === 'hammer') { SFX.hieb(); SFX.tap('metall', 1.4); } else SFX.hieb(); } else if (ev.w === 'bohrer') SFX.bohren(laut); else SFX.saege(laut);
+    if (istSchlag(ev.w)) { const nah = clamp(1 - d / 45, 0.08, 1); if (ev.w === 'robohand') { if (!probe('robofaust', nah * 0.9)) { SFX.hieb(); SFX.tap('metall', 1.2); } } else if (ev.w === 'dolch') { if (!probe('dolch_stich', nah)) SFX.hieb(); } else if (ev.w === 'zinken') SFX.zinken(nah); else if (ev.w === 'hammer') { SFX.hieb(); SFX.tap('metall', 1.4); } else SFX.hieb(); } else if (ev.w === 'bohrer') SFX.bohren(laut); else SFX.saege(laut);
   }
   else if (ev.k === 'gepackt') {
     const o = affen.get(ev.wer), j = affen.get(ev.von); if (!o || !j) return;
@@ -4445,6 +4464,7 @@ function ereignisZeigen(ev) {
     o.fehlt.add(ev.teil);
     if (j) j.zupfTeil = null;
     if (j === ich && ichZupf) { hand[ichZupf.h].packVersuch = true; ichZupf = null; }   // erst loslassen, dann neu greifen
+    if (j && istMonster(j) && waffeOk(j.waffe) === 'zinken') SFX.zinkenTreffer(ich ? clamp(1 - ich.pos.distanceTo(o.pos) / 40, 0.1, 1) : 1);   // 🦴
     if (o.zerrupft) teilAbreissen(o, ev.teil); else teilAbfliegen(o, ev.teil);
     const namen = { armL: 'linken Arm', armR: 'rechten Arm', fussL: 'linken Fuß', fussR: 'rechten Fuß', schwanz: 'Schwanz' };
     if (o === ich) meldung(`😱 Dein ${namen[ev.teil]} ist ab!<br><small>${ev.teil.startsWith('arm') ? 'Mit dieser Hand kannst du nicht mehr greifen!' : 'Zappeln! Q + E!'}</small>`, '#ff7a3d', 2.2);
@@ -4789,6 +4809,7 @@ function vorschauZeigen() {
   }
   vorschau = baueMonster(meinMonster);
   vorschau.userData.haende[1].add(baueWaffe(MONSTER[monsterOk(meinMonster)].waffe));
+  if (beideHaende(MONSTER[monsterOk(meinMonster)].waffe)) vorschau.userData.haende[0].add(baueWaffe(MONSTER[monsterOk(meinMonster)].waffe));
   vorschau.userData.haende[1].position.set(0.45, 0.1, 0.45); vorschau.userData.haende[0].position.set(-0.45, 0.1, 0.4);
   vorschau.position.set(innerWidth > 900 ? 4.6 : 0, -1.3, -5);
   vorschauSzene.add(vorschau);
