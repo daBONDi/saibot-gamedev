@@ -91,6 +91,8 @@ const istBohrer = e => monsterOk(e.monsterTyp) === 'robo';
 const istCyborg = e => monsterOk(e.monsterTyp) === 'cyborg';
 const istSchlag = w => w === 'hacke' || w === 'robohand' || w === 'dolch' || w === 'hammer' || w === 'zinken';   // 🦴 Ausfahr-Spieße auch   // 🗡️ Dolch auch   // ⛏️ Spitzhacke + 🦾 Robo-Faust: schlagen Teile ab
 const istKnochen = e => monsterOk(e.monsterTyp) === 'knochen';   // 🦴 Knochenspießer
+const SPIESS_TEMPO = 0.65;   // 🦴 mit ausgefahrenen Spießen nur 65 % so schnell
+const spiessBremse = e => istKnochen(e) && istMonster(e) && e.waffeAus ? SPIESS_TEMPO : 1;
 function beideHaende(w) { return w === 'zinken'; }   // 🦴 Knochen-Spieße sitzen an BEIDEN Händen
 const waffenHand = e => istMz(e) && e.waffeAus;   // 🦾 Waffe draußen → mit der rechten Hand kann man nicht greifen, klettern oder sich abstoßen
 const armWaffe = e => istBohrer(e) || istCyborg(e) || istSaege(e);   // rechts sitzt die Waffe direkt am Arm (🤖 Schrotti + 🍄 Moderbart: in der Mehrzweckhand)           // Waffe sitzt direkt am rechten Arm (keine Hand)
@@ -2448,7 +2450,7 @@ function ichBewegen(dt) {
   const monster = istMonster(e);
   const reich = monster ? MONSTER[monsterOk(e.monsterTyp)].reich : REICH;
   const turbo = monster && e.turboT > 0;
-  const langsam = e.langsamT > 0;
+  const langsam = e.langsamT > 0, bremse = spiessBremse(e);
   for (const h of hand) {
     h.pauseT -= dt;
     const hi = h.seite > 0 ? 1 : 0;
@@ -2510,8 +2512,8 @@ function ichBewegen(dt) {
   } else {
     if (warFest) {
       // Losgelassen → SCHWUNG!
-      e.vel.copy(schwung()).multiplyScalar(turbo ? 1.8 : monster ? 1.45 : langsam ? 0.8 : 1.3);
-      const max = turbo ? MAX_FLUG * 1.5 : monster ? MAX_FLUG * 1.2 : langsam ? 7.5 : MAX_FLUG;
+      e.vel.copy(schwung()).multiplyScalar((turbo ? 1.8 : monster ? 1.45 : langsam ? 0.8 : 1.3) * bremse);
+      const max = (turbo ? MAX_FLUG * 1.5 : monster ? MAX_FLUG * 1.2 : langsam ? 7.5 : MAX_FLUG) * bremse;
       if (e.vel.length() > max) e.vel.setLength(max);
     }
     WR.cool -= dt;
@@ -2521,8 +2523,8 @@ function ichBewegen(dt) {
       // 🏃 An der Wand entlang: wenig Schwerkraft, Tempo halten, an die Wand drücken
       wr.t += dt;
       if (tasten.has('KeyW')) wr.tempo = Math.min(9, wr.tempo + dt * 4); else wr.tempo = Math.max(4.5, wr.tempo - dt * 1.2);
-      e.vel.x = wr.tx * wr.tempo - wr.nx * 1.5;
-      e.vel.z = wr.tz * wr.tempo - wr.nz * 1.5;
+      e.vel.x = wr.tx * wr.tempo * bremse - wr.nx * 1.5;
+      e.vel.z = wr.tz * wr.tempo * bremse - wr.nz * 1.5;
       e.vel.y -= SCHWERKRAFT * (wr.t < 0.5 ? 0.12 : 0.12 + (wr.t - 0.5) * 0.6) * dt;   // am Anfang fast schwebend, dann langsam runter
       wrRollZiel = 0.13 * Math.sign(wr.nx * Math.cos(gier) - wr.nz * Math.sin(gier) || 1);   // von der Wand weg kippen
       WR.klapsT -= dt;
@@ -2545,8 +2547,8 @@ function ichBewegen(dt) {
       if (vor || seit) {
         const sx = -Math.sin(gier) * vor + Math.cos(gier) * seit, sz = -Math.cos(gier) * vor - Math.sin(gier) * seit;
         const l = Math.hypot(sx, sz) || 1;
-        e.vel.x += (sx / l * 2.6 - e.vel.x) * Math.min(1, dt * 8);
-        e.vel.z += (sz / l * 2.6 - e.vel.z) * Math.min(1, dt * 8);
+        e.vel.x += (sx / l * 2.6 * bremse - e.vel.x) * Math.min(1, dt * 8);
+        e.vel.z += (sz / l * 2.6 * bremse - e.vel.z) * Math.min(1, dt * 8);
       } else {
         const r = Math.exp(-dt * 5); e.vel.x *= r; e.vel.z *= r;
       }
@@ -2797,6 +2799,7 @@ function botDenken(e) {
   let tempo = rnd(4.6, 6.4) * botStufe * (jaeger ? 1.05 : 1) * (spiel.modus === 'frei' ? 0.6 : 1);
   if (spiel.modus === 'parasit') tempo *= jaeger ? 1.12 : (e.leise ? 0.55 : 1);
   if (e.langsamT > 0) tempo *= 0.55;
+  tempo *= spiessBremse(e);
   if (jaeger && e.turboT > 0) tempo *= 1.4;
   if (!jaeger) tempo *= 1 - 0.12 * e.fehlt.size;   // ohne Arm/Fuß langsamer
   e.vel.x = Math.sin(w) * tempo; e.vel.z = Math.cos(w) * tempo;
@@ -2804,10 +2807,10 @@ function botDenken(e) {
   if (hoch > 1.5 && l < 6) e.vel.y = 7.5;
   // Monster-Kräfte der Bots
   const opfer = jaeger && spiel.phase === 'laeuft' ? e.ziel2 : null;
-  if ((istMz(e) || istKnochen(e)) && jaeger) {   // 🦾 Bot fährt die Waffe aus, wenn ein Affe nah ist – und wieder ein, wenn keiner da ist
+  if (istMz(e) && jaeger) {   // 🦾 Bot fährt die Waffe aus, wenn ein Affe nah ist – und wieder ein, wenn keiner da ist
     const dd = opfer ? opfer.pos.distanceTo(e.pos) : 99;
     if (!e.waffeAus && dd < 13) e.waffeAus = true;
-    else if (e.waffeAus && dd > 20 && !(e.spiess && e.spiess.length)) e.waffeAus = false;
+    else if (e.waffeAus && dd > 20) e.waffeAus = false;
   }
   if (opfer && e.waffeT <= 0 && waffeBereit(e)) {
     const d = opfer.pos.distanceTo(e.pos), wf = waffeOk(e.waffe);
@@ -2846,6 +2849,7 @@ function kletterUpdate(e, dt) {
   const zug = Math.sin(Math.PI * (g.phase % 1));            // 0 → 1 → 0: ein kräftiger Zug pro Griff
   let tempo = 2.6 * Math.sqrt(botStufe) * (istJaeger(e) ? 1.1 : 1) * (0.25 + 1.5 * zug);
   if (e.langsamT > 0) tempo *= 0.55;
+  tempo *= spiessBremse(e);
   if (istJaeger(e) && e.turboT > 0) tempo *= 1.4;
   if (g.art === 'wand') e.vel.set(-g.nx * 1.5, tempo, -g.nz * 1.5);     // an die Wand drücken und hochziehen
   else e.vel.set(g.nx * tempo * 0.8, 1.5, g.nz * tempo * 0.8);          // unter der Decke nach außen hangeln
@@ -3158,7 +3162,7 @@ function waffeAusloesen() {
       if (netz.aktiv && !netz.host) senden(netz.conn, { t: 'spiessab' }); else spiessReissen(ich);
     } else {
       ich.waffeAus = !ich.waffeAus;
-      meldung(ich.waffeAus ? '🦴 Spieße RAUS!<br><small>Q = links, E = rechts aufspießen · R = wieder rein</small>' : '🦴 Spieße drin<br><small>R = ausfahren</small>', '#9fe8ff', 1.4);
+      meldung(ich.waffeAus ? '🦴 Spieße RAUS!<br><small>Q = links, E = rechts aufspießen · Du bist jetzt langsamer! R = wieder rein</small>' : '🦴 Spieße drin – du bist wieder schnell!<br><small>R = ausfahren</small>', '#9fe8ff', 1.4);
     }
     return;
   }
@@ -3178,7 +3182,23 @@ function spiessHost(j, o) {
 function spiessReissen(j) {   // RATSCH – erst jetzt ist man gefangen
   for (const o of [...affen.values()]) if (o.spiessVon === j.id && istMonster(j) && spiel.phase === 'laeuft') { o.gepacktVon = null; erwischen(j, o, 'rumpf'); }
 }
+// 🦴 Bot-Knochenspießer: Spieße bremsen → erst ganz nah ausfahren, zustechen, danach wieder rein
+function knochenBots() {
+  for (const e of affen.values()) {
+    if (e.art !== 'bot' || !istKnochen(e) || !istMonster(e) || festgehalten(e) || (istSandbox() && spiel.sbFrost)) continue;
+    let ziel = null, dd = 99;
+    for (const o of affen.values()) {
+      if (o === e || istMonster(o) || o.knast || o.schleim || o.gepacktVon || o.zerrupft || o.plattT > 0 || o.schutzT > 0) continue;
+      const d = o.pos.distanceTo(e.pos); if (d < dd) { dd = d; ziel = o; }
+    }
+    const traegt = !!(e.spiess && e.spiess.length);
+    if (!e.waffeAus && dd < 4.5) e.waffeAus = true;
+    else if (e.waffeAus && dd > 7 && !traegt) e.waffeAus = false;
+    if (ziel && !traegt && dd < STICH_WEIT - 0.2 && e.waffeT <= 0 && waffeBereit(e)) waffeHost(e, new THREE.Vector3().subVectors(ziel.pos, e.pos).normalize());
+  }
+}
 function spiessLebtUpdate(dt) {
+  knochenBots();
   for (const o of [...affen.values()]) {
     if (!o.spiessVon) continue;
     const j = affen.get(o.spiessVon);
