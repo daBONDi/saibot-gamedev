@@ -494,7 +494,8 @@ const MUSIK = { an: localStorage.getItem('affenfangen-musik') !== 'aus', lied: n
 function musikWunsch() {
   if (!spiel.laeuft || karte.lobby) return 'menu';
   if (spiel.modus === 'seeker') return 'seeker_' + karte.id;   // 🤘 Seeker: jede Karte als harte Metal-Version
-  return spiel.modus === 'parasit' ? 'monsterjagd' : karte.id;
+  if (spiel.modus === 'parasit') return 'monsterjagd';
+  return karte.id === 'spukschloss' ? 'spukschloss_v1' : karte.id;   // 👻 es gibt v1–v4, hier steht der Favorit
 }
 function musikUpdate(dt) {
   const ziel = MUSIK.an && MUSIK.darf ? musikWunsch() : null;
