@@ -2815,6 +2815,7 @@ function schwung() {
 //  🤖 Bots
 // ---------------------------------------------------------------------
 let botStufe = 1;
+const botSchlau = () => botStufe >= 1.5;   // 💀 Albtraum: Bots sind nicht nur schneller, sie denken auch mit
 function istJaeger(e) { return spiel.modus !== 'frei' ? e.lava : false; }
 // 👂 Lärm: harte Landungen, Festhalten und schnelles Schwingen hört der Parasit
 function laermMachen(e, x) { e.laerm = Math.min(1, e.laerm + x); }
@@ -2841,7 +2842,7 @@ function botDenken(e) {
         if (o === e || o.lava || o.knast || festgehalten(o)) continue;
         if (spiel.modus === 'fangen' && o.id === spiel.letzterFaenger && o.schutzT > 0) continue;
         if (spiel.modus === 'parasit' && (o.schutzT > 0 || !parasitKenntZiel(e, o))) continue;
-        const d = o.pos.distanceTo(e.pos) - (spiel.modus === 'parasit' ? o.laerm * 8 : 0); if (d < bd) { bd = d; best = o; }
+        const d = o.pos.distanceTo(e.pos) - (spiel.modus === 'parasit' ? o.laerm * 8 : 0) + (botSchlau() && [...affen.values()].some(m => m !== e && m.lava && m.art === 'bot' && m.ziel2 === o) ? 12 : 0); if (d < bd) { bd = d; best = o; }
       }
       // 👮 Ein Gendarm bleibt als Wächter beim Gefängnis und jagt nur, wer in die Nähe kommt
       const kp = spiel.modus === 'raeuber' ? spiel.knastPos : null;
@@ -2852,11 +2853,13 @@ function botDenken(e) {
       e.ziel2 = best;
       if (best) {
         zielPunkt = best.pos;
-        zx = best.pos.x + best.vel.x * 0.35 - e.pos.x; zz = best.pos.z + best.vel.z * 0.35 - e.pos.z;
+        const vor = botSchlau() ? Math.min(1.1, best.pos.distanceTo(e.pos) / 8) : 0.35;   // 💀 vorausdenken: dorthin laufen, wo der Affe gleich ist
+        zx = best.pos.x + best.vel.x * vor - e.pos.x; zz = best.pos.z + best.vel.z * vor - e.pos.z;
+        if (botSchlau()) zielPunkt = new THREE.Vector3(e.pos.x + zx, best.pos.y, e.pos.z + zz);
         hoch = best.pos.y - e.pos.y;
       }
     } else {
-      const sicht = spiel.modus === 'parasit' ? 12 : 16;
+      const sicht = spiel.modus === 'parasit' ? 12 : botSchlau() ? 26 : 16;
       for (const o of affen.values()) {
         if (o === e || !o.lava) continue;
         const dx = e.pos.x - o.pos.x, dz = e.pos.z - o.pos.z, d2 = dx * dx + dz * dz + 0.5;
@@ -2898,7 +2901,8 @@ function botDenken(e) {
   if (Math.abs(e.pos.x) > karte.rand - 5) zx -= Math.sign(e.pos.x) * 1.2;
   if (Math.abs(e.pos.z) > karte.rand - 5) zz -= Math.sign(e.pos.z) * 1.2;
   const l = Math.hypot(zx, zz) || 1;
-  let w = Math.atan2(zx / l, zz / l) + (hopW ? rnd(-0.08, 0.08) : rnd(-0.35, 0.35));
+  let w = Math.atan2(zx / l, zz / l) + (hopW ? rnd(-0.08, 0.08) : botSchlau() ? rnd(-0.12, 0.12) : rnd(-0.35, 0.35));
+  if (botSchlau() && !jaeger && spiel.phase === 'laeuft' && !hopW && [...affen.values()].some(o => o.lava && o !== e && o.pos.distanceTo(e.pos) < 6)) w += (Math.random() < 0.5 ? -1 : 1) * rnd(0.4, 0.9);   // 💀 Haken schlagen
   if (e.steckT > 1.5) { w += rnd(-2, 2); e.steckT = 0; }
   let tempo = rnd(4.6, 6.4) * botStufe * (jaeger ? 1.05 : 1) * (spiel.modus === 'frei' ? 0.6 : 1);
   if (spiel.modus === 'parasit') tempo *= jaeger ? 1.12 : (e.leise ? 0.55 : 1);
