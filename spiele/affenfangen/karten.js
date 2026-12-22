@@ -2,6 +2,7 @@
 //  🗺️ Weitere Karten für Affen-Fangen: Backrooms, Baustelle, Eisberg, Stadt-Dächer, Freizeitpark
 //  w = Werkzeugkasten aus spiel.js (kiste, saeule, deko, boden, Texturen …)
 // =====================================================================
+import { fotoMerken } from './texturen.js?v=1';
 export function weitereKarten(w) {
   const { THREE, kiste, saeule, deko, boden, malTextur, flecken, zufall } = w;
 
@@ -95,6 +96,10 @@ export function weitereKarten(w) {
     deckeInnen: M({ map: TEX.putz, color: 0xd8d2c4, emissive: 0x6a6458, emissiveIntensity: 1, roughness: 1 }),
     lampeHaus: M({ color: 0xfff4d8, emissive: 0xffe2a8, emissiveIntensity: 2 }),
   };
+  // 🧱 Welches Foto gehört wozu? (texturen.js)
+  fotoMerken({ tapete: [TEX.tapete], teppich: [TEX.teppich], decke: [TEX.decke], sand: [TEX.sand], beton: [TEX.beton], container: [TEX.container], schnee: [TEX.schnee], eis: [TEX.eis],
+    platten: [TEX.stahl], bretter: [TEX.holzwand], erde: [TEX.erde], fels: [TEX.fels2, MAT.stein], putz: [TEX.putz], fliesen: [TEX.fliesen], ziegel: [MAT.ziegel], rinde: [MAT.rinde],
+    holz: [MAT.holzBrett, MAT.moebel, MAT.leiter], laub: [MAT.tanne, MAT.blatt, MAT.blatt2, MAT.moos] });
   const LAMPE_GEO = new THREE.SphereGeometry(0.18, 10, 8);
 
   // =====================================================================
@@ -665,6 +670,7 @@ export function weitereKarten(w) {
     });
     for (const t of [map, licht]) t.repeat.set(1 / 6, 1 / 6);
     const m = M({ map, emissive: 0xffffff, emissiveMap: licht, emissiveIntensity: 0.3, roughness: 0.85 });
+    m.userData.foto = 'fassade';
     stadt.fensterMats.push(m);
     return m;
   };
@@ -697,6 +703,7 @@ export function weitereKarten(w) {
       erde: M({ color: 0x5a3e26, roughness: 1 }),
       ferne: [0xd8a49a, 0xcc9a98, 0xe2b2a2].map(c => M({ color: c, roughness: 1, emissive: c, emissiveIntensity: 0.25 })),
     };
+    fotoMerken({ kies: [SM.dach], asphalt: [SM.asphalt], gehweg: [SM.gehweg], erde: [SM.erde], container: [SM.blech] });
     return SM;
   };
   // Kiste an einer Hauswand: a = entlang der Wand, o = Abstand nach außen
@@ -1006,6 +1013,7 @@ export function weitereKarten(w) {
       birne: [0xffe14a, 0xff5ab4, 0x6fd3ff, 0x9dff6a].map(c => M({ color: c, emissive: c, emissiveIntensity: 0.8 })),
       huepf: [0xff5ab4, 0x3a7bd5, 0xffd23f, 0x3fae5a, 0xff8a2a, 0xa85aff].map(c => M({ color: c, roughness: 0.35 })),
     };
+    fotoMerken({ wiese: [PM.gras], pflaster: [PM.pflaster], laub: [PM.hecke], riffel: [PM.boden] });
     return PM;
   };
   // 🎢 Achterbahn-Strecke: Rechteck im Osten, 120 m lang
@@ -1779,6 +1787,7 @@ export function weitereKarten(w) {
     netz: M({ map: malTextur(128, (g, n) => { g.clearRect(0, 0, n, n); g.strokeStyle = 'rgba(255,255,255,0.7)'; g.lineWidth = 1.2; for (let k = 0; k < 8; k++) { const w = k / 8 * Math.PI / 2; g.beginPath(); g.moveTo(0, 0); g.lineTo(Math.cos(w) * n * 1.4, Math.sin(w) * n * 1.4); g.stroke(); } for (let r = 16; r < n * 1.4; r += 16) { g.beginPath(); g.arc(0, 0, r, 0, Math.PI / 2); g.stroke(); } }), transparent: true, side: THREE.DoubleSide, depthWrite: false }),
     see: M({ color: 0x2a6a4a, emissive: 0x1a8a5a, emissiveIntensity: 0.5, roughness: 0.1, transparent: true, opacity: 0.8 }),
   };
+  fotoMerken({ tempel: [SPM.stein], schach: [SPM.boden], waldboden: [SPM.gras], holz: [SPM.holz, SPM.holzHell] });
   // 🪑 Fliegende Möbel: Aussehen + eine Kollisions-Kiste, die mitfliegt (wer draufsteht, fliegt mit!)
   const moebelTeile = {
     stuhl(g, mat) { const t = (geo, x, y, z) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); g.add(m); }; t(new THREE.BoxGeometry(0.6, 0.08, 0.6), 0, 0, 0); t(new THREE.BoxGeometry(0.6, 0.7, 0.07), 0, 0.38, -0.27); for (const [a, b] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) t(new THREE.BoxGeometry(0.06, 0.5, 0.06), a * 0.26, -0.27, b * 0.26); return [0.32, 0.3, 0.32]; },
@@ -2404,6 +2413,7 @@ export function weitereKarten(w) {
       g.fillStyle = '#ffffffcc'; for (let i = 0; i < 40; i++) { g.beginPath(); g.ellipse(z() * n, z() * n, 10 + z() * 50, 4 + z() * 10, z() * 3, 0, 7); g.fill(); }
       g.fillStyle = '#f4f8ff'; g.fillRect(0, 0, n, 22); g.fillRect(0, n - 22, n, 22);
     });
+    fotoMerken({ platten: [panel], riffel: [boden], mond: [fels] });
     return {
       panel: M({ map: panel, roughness: 0.55, metalness: 0.25 }), dach: M({ color: 0xb8c0ca, roughness: 0.6, metalness: 0.3 }),
       boden: M({ map: boden, roughness: 0.8, metalness: 0.3 }), warn: M({ map: warn, roughness: 0.7 }),
@@ -2651,6 +2661,7 @@ export function weitereKarten(w) {
     rahmen: M({ color: 0xc8a040, roughness: 0.5, metalness: 0.4 }),
     bild: [0, 1, 2, 3, 4, 5].map(k => M({ map: malTextur(64, (g, n, z) => { const h = [200, 30, 110, 260, 330, 160][k]; g.fillStyle = `hsl(${h},50%,70%)`; g.fillRect(0, 0, n, n); g.fillStyle = `hsl(${h + 40},60%,40%)`; g.beginPath(); g.arc(n * 0.6, n * 0.4, n * 0.18, 0, 7); g.fill(); g.fillStyle = `hsl(${h + 120},45%,35%)`; g.fillRect(0, n * 0.7, n, n * 0.3); for (let i = 0; i < 4; i++) { g.fillStyle = `hsl(${h + i * 60},60%,50%)`; g.fillRect(z() * n, n * 0.5 + z() * n * 0.2, 6, 14); } }), roughness: 0.8 })),
   };
+  fotoMerken({ holz: [DM.holzHell, DM.holzDunkel], fels: [DM.stein], beton: [DM.grab] });
   const BUCH_GEO = new THREE.BoxGeometry(1, 1, 1);
   const BUECHER = [];   // [x, y, z, b, h, t, farbe] → am Ende ein InstancedMesh
   const buecherBauen = () => {
