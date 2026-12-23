@@ -1,5 +1,7 @@
 // 🇬🇧 Wörterbuch Deutsch → Englisch für "oberwelt". {0} {1} = Platzhalter für Zahlen/Namen.
 window.SPRACH_TEXTE = {
+ "… oder den Raum-Code von deinem Freund eingeben:": "… or enter the room code from your friend:",
+ "Rechts": "Right",
  "hat": "has",
  "hast": "have",
  "haben": "have",

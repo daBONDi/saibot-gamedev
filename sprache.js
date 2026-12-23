@@ -35,10 +35,11 @@
 
   // ---------- Wörterbuch ----------
   const ZAHL = /\d+(?:[.,:]\d+)*/g, BUCHST = /[A-Za-zÄÖÜäöüß]/, flach = s => s.replace(/\s+/g, ' ');
-  const genau = new Map(), mitZahl = new Map(), muster = []; let phrasen = null, cache = new Map(), fertig = false;
+  const genau = new Map(), gross = new Map(), mitZahl = new Map(), muster = []; let phrasen = null, cache = new Map(), fertig = false;
   function laden() {
     fertig = true; const D = window.SPRACH_TEXTE || {};
     for (const de in D) { const en = D[de]; genau.set(de, en);
+      if (de.length > 3 && !/\{\d+\}/.test(de)) gross.set(de.toUpperCase(), en.toUpperCase());
       if (/\{\d+\}/.test(de)) {
         const nr = [], teile = de.split(/\{(\d+)\}/); let q = '', lang = '', bst = 0;
         teile.forEach((t, i) => { if (i % 2) { nr.push(t); q += '([\\s\\S]*?)'; } else { q += t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); if (t.length > lang.length) lang = t; bst += (t.match(/[A-Za-zÄÖÜäöüß]/g) || []).length; } });
@@ -50,6 +51,7 @@
   }
   function nachschlagen(s, tiefe) {
     let e = genau.get(s); if (e !== undefined) return e;
+    if (s === s.toUpperCase()) { e = gross.get(s); if (e !== undefined) return e; }
     if (/\d/.test(s)) { e = mitZahl.get(s.replace(ZAHL, '#')); if (e !== undefined) { const z = s.match(ZAHL); let i = 0; return e.replace(/#/g, () => z[i++] ?? ''); } }
     if (tiefe < 4) for (const m of muster) { if (!s.includes(m.lang)) continue; const g = m.q.exec(s); if (!g) continue; const w = {}; m.nr.forEach((n, i) => { w[n] = uebersetze(g[i + 1], tiefe + 1); }); return m.en.map((t, i) => { if (!(i % 2)) return t; const v = w[t] ?? ''; return /^(n|en|e|er|s)$/.test(v) && /[a-z]$/.test(m.en[i - 1]) ? 's' : v; }).join('');   /* Mehrzahl: „Stunde{n}“ → „hour{s}“ */ }
     return undefined;

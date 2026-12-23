@@ -1,5 +1,7 @@
 // 🇬🇧 Wörterbuch Deutsch → Englisch für "heldensturm". {0} {1} = Platzhalter für Zahlen/Namen.
 window.SPRACH_TEXTE = {
+ "… oder den Raum-Code von deinem Freund eingeben:": "… or enter the room code from your friend:",
+ "Rechts": "Right",
  "hat": "has",
  "hast": "have",
  "haben": "have",
@@ -184,7 +186,6 @@ window.SPRACH_TEXTE = {
  "🎁 NEU FREIGESCHALTET!": "🎁 NEW UNLOCK!",
  "Schau im 🎁 Spind vorbei!": "Check out your 🎁 Locker!",
  "Heldensturm": "Hero Storm",
- "Rechts": "Right",
  "ULTI": "ULT",
  "HELDENSTURM": "HERO STORM",
  "⚡ 37 Helden · 4 Karten · 4 Spielmodi ⚡": "⚡ 37 heroes · 4 maps · 4 game modes ⚡",
