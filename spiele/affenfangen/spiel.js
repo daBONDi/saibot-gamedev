@@ -1836,7 +1836,7 @@ function baueFaul() {
   kp(new THREE.SphereGeometry(0.38, 20, 16), fell, 0, 0.06, 0, 0.88, 1, 0.74);
   kp(new THREE.SphereGeometry(0.2, 14, 10), fell, 0, 0.27, -0.16, 1.4, 0.8, 0.9);   // Buckel
   kp(new THREE.SphereGeometry(0.2, 14, 10), haut, 0, 0, 0.16, 1.05, 1.25, 0.65);
-  for (let k = 0; k < 4; k++) { const ri = kp(new THREE.TorusGeometry(0.15 - k * 0.012, 0.012, 5, 16, Math.PI * 0.8), stick, 0, 0.1 - k * 0.075, 0.175, 1, 0.45, 0.9); ri.rotation.set(-0.15, 0, Math.PI * 0.1); }   // aufgestickte Rippen
+  for (let k = 0; k < 4; k++) { const ri = kp(new THREE.TorusGeometry(0.15 - k * 0.012, 0.012, 5, 16, Math.PI * 0.8), stick, 0, 0.09 - k * 0.075, 0.275 - Math.abs(k - 1.4) * 0.012, 0.8, 0.4, 0.9); ri.rotation.set(0.35, 0, Math.PI * 0.1); }   // aufgestickte Rippen
   kp(new THREE.BoxGeometry(0.014, 0.3, 0.014), stick, 0, 0.02, 0.295);
   const flick = kp(new THREE.BoxGeometry(0.16, 0.14, 0.02), STD(0x7a4d6a, { roughness: 1 }), 0.21, 0.17, 0.19); flick.rotation.set(-0.3, 0.75, 0.25);
   const flick2 = kp(new THREE.BoxGeometry(0.17, 0.17, 0.02), STD(0x4d6a7a, { roughness: 1 }), -0.1, 0.1, -0.28); flick2.rotation.set(0.1, Math.PI + 0.2, -0.2);
