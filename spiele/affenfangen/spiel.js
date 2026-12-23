@@ -517,7 +517,7 @@ function musikWunsch() {
   if (!spiel.laeuft || karte.lobby) return 'menu';
   if (karte.id === 'speedrun') return 'seeker_daecher';   // ⚡ schnelle Musik
   if (spiel.modus === 'seeker') return 'seeker_' + karte.id;   // 🤘 Seeker: jede Karte als harte Metal-Version
-  if (spiel.modus === 'parasit') return 'monsterjagd';
+  if (spiel.modus === 'parasit' || (ich && istMonster(ich))) return 'monsterjagd';   // 👹 wer jagt, hört die Jagd-Musik
   return karte.id === 'spukschloss' ? 'spukschloss_v1' : karte.id;   // 👻 es gibt v1–v4, hier steht der Favorit
 }
 function musikUpdate(dt) {
