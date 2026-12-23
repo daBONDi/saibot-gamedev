@@ -5840,12 +5840,14 @@ function fremdeGlaetten(dt) {
 const VOICE_WEITE = 25;
 const voice = { aus: false, spricht: false, mikro: null, mikroFehler: false, raus: null, mikroLaut: null, anrufe: new Map(), holt: false };
 // 👹🐒 Monster hören die Affen höher (piepsig), Affen hören die Monster tiefer, dumpf und dunkel. Im gleichen Team: ganz normal.
-const STIMMEN = { normal: { hoehe: 1, tief: 20000, bass: 0, laut: 1 }, piepsig: { hoehe: 1.4, tief: 20000, bass: 0, laut: 1 }, dunkel: { hoehe: 0.72, tief: 850, bass: 5, laut: 1.1 } };
+const STIMMEN = { normal: { hoehe: 1, tief: 20000, bass: 0, laut: 1, echo: 0 }, piepsig: { hoehe: 1.75, tief: 20000, bass: 0, laut: 1, echo: 0 }, dunkel: { hoehe: 0.58, tief: 700, bass: 6, laut: 0.75, echo: 0.35 } };
 const stimmeArt = (hoerer, sprecher) => !hoerer || istMonster(hoerer) === istMonster(sprecher) ? 'normal' : istMonster(hoerer) ? 'piepsig' : 'dunkel';
 function stimmeBauen(a, quelle, ziel) {
   const S = { art: '', tief: a.createBiquadFilter(), bass: a.createBiquadFilter(), laut: a.createGain(), ton: null };
   S.tief.type = 'lowpass'; S.tief.frequency.value = 20000; S.tief.Q.value = 0.5; S.bass.type = 'lowshelf'; S.bass.frequency.value = 220; S.bass.gain.value = 0;
   S.tief.connect(S.bass).connect(S.laut).connect(ziel);
+  S.echo = a.createGain(); S.echo.gain.value = 0; const spaet = a.createDelay(0.5), wieder = a.createGain(); spaet.delayTime.value = 0.13; wieder.gain.value = 0.4;   // 👻 Höhlen-Echo für die Monster
+  S.bass.connect(S.echo).connect(spaet).connect(S.laut); spaet.connect(wieder).connect(spaet);
   if (!a.stimmeDa) a.stimmeDa = a.audioWorklet ? a.audioWorklet.addModule('stimme.js?v=1').then(() => true, () => false) : Promise.resolve(false);
   S.fertig = a.stimmeDa.then(ok => {
     if (S.weg) return;
@@ -5857,7 +5859,7 @@ function stimmeBauen(a, quelle, ziel) {
 function stimmeSetzen(a, S, art) {
   if (S.art === art) return;
   S.art = art; const w = STIMMEN[art], t = a.currentTime;
-  S.tief.frequency.setTargetAtTime(Math.min(w.tief, a.sampleRate / 2 - 100), t, 0.05); S.bass.gain.setTargetAtTime(w.bass, t, 0.05); S.laut.gain.setTargetAtTime(w.laut, t, 0.05);
+  S.tief.frequency.setTargetAtTime(Math.min(w.tief, a.sampleRate / 2 - 100), t, 0.05); S.bass.gain.setTargetAtTime(w.bass, t, 0.05); S.laut.gain.setTargetAtTime(w.laut, t, 0.05); S.echo.gain.setTargetAtTime(w.echo, t, 0.05);
   if (S.ton) S.ton.parameters.get('hoehe').setValueAtTime(w.hoehe, t);
 }
 function voiceRaus() {   // Das, was wir schicken: ein Strom aus dem Web-Audio (am Anfang still)
