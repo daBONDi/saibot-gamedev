@@ -22,7 +22,7 @@ import { fotosFuerKarte, fotoMerken, fotoStand } from './texturen.js?v=2';
 import * as ANI from './animation.js?v=1';
 import { koerperSpiel } from './koerper.js?v=5';
 import { meshSchnitt } from './schnitt.js?v=2';
-import { speedrunBauen, SR_ZEIT } from './speedrun.js?v=2';
+import { speedrunBauen, SR_ZEIT } from './speedrun.js?v=4';
 import { kinoGrafik } from './grafik.js?v=1';
 import { kosmetikAnbauen, koOk, zufallsKo, laden, bananenDazu, ladenZeigen, KOSMETIK, SLOTS, koSichern } from './kosmetik.js?v=8';
 
@@ -5307,6 +5307,13 @@ function vorschauZeigen() {
     vorschauSzene.add(vorschau);
     return;
   }
+  if ($('modus').value === 'speedrun') {   // ⚡ hier spielt man Zisch
+    vorschau = SR.baueZisch(meineFarbe); const u = vorschau.userData;
+    for (let i = 0; i < 2; i++) armSetzen(u.arme[i], u.haende[i], SCHULTER[i], new THREE.Vector3(i ? 0.5 : -0.5, i ? 0.3 : -0.3, 0.35));
+    u.wackel = t => u.zisch(t, 8);
+    const licht = new THREE.PointLight(0xfff2dd, 5, 9, 1); licht.position.set(0.5, 1, 1.8); vorschau.add(licht);
+    vorschau.scale.setScalar(1.5); vorschau.position.set(innerWidth > 900 ? 4.4 : 0, -0.6, -5); vorschauSzene.add(vorschau); return;
+  }
   vorschau = baueMonster(meinMonster);
   vorschau.userData.haende[1].add(baueWaffe(MONSTER[monsterOk(meinMonster)].waffe));
   if (beideHaende(MONSTER[monsterOk(meinMonster)].waffe)) vorschau.userData.haende[0].add(baueWaffe(MONSTER[monsterOk(meinMonster)].waffe));
@@ -5351,7 +5358,7 @@ function seekerSperre() {   // 🔎 Seeker: Zeit, Monster-Zahl und Bots sind fes
   $('affenZeile').hidden = !jg;
 }
 $('modus').addEventListener('change', seekerSperre); seekerSperre();
-function menuKarte() { if (spiel.laeuft) return; kamera.userData.sr = false; karteLaden($('modus').value === 'speedrun' ? srKarte() : $('karte').value); }   // im Menü sieht man die Strecke schon
+function menuKarte() { if (spiel.laeuft) return; kamera.userData.sr = false; karteLaden($('modus').value === 'speedrun' ? srKarte() : $('karte').value); vorschauZeigen(); }   // im Menü sieht man die Strecke schon
 $('modus').addEventListener('change', menuKarte); $('stufe').addEventListener('change', () => { if ($('modus').value === 'speedrun') menuKarte(); });
 for (const id of ['zeit', 'hunter', 'affenZahl']) {   // Einstellungen merken
   try { const v = localStorage.getItem('affenfangen-' + id); if (v && [...$(id).options].some(o => o.value === v)) $(id).value = v; } catch (e) { /* egal */ }
