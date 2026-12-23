@@ -83,12 +83,12 @@ export function speedrunBauen(w) {
 
   // ---------- Strecke auswürfeln ----------
   const KU = new THREE.BoxGeometry(1, 1, 1);
-  const L = { saat: 1, stufe: 1, gebaut: '', thema: THEMEN[0], tore: [], weg: [], spruenge: [], teile: [], teil: [], start: V(0, 24, 0), gold: 60 };
+  const L = { saat: 1, stufe: 1, gebaut: '', thema: THEMEN[0], tore: [], weg: [], spruenge: [], teile: [], anfang: [], start: V(0, 24, 0), gold: 60 };
   let himmelMesh = null, meerMesh = null, umwelt = null, pollen = null;
   function bauen() {
     const z = zufall(L.saat * 7919 + 13), th = L.thema = THEMEN[Math.floor(z() * THEMEN.length)];
     const schwer = L.stufe < 0.9 ? 0.1 : L.stufe < 1.2 ? 0.4 : L.stufe < 1.5 ? 0.7 : 1, zw = (a, b) => a + (b - a) * z();
-    L.tore = []; L.weg = []; L.spruenge = []; L.teile = []; L.gebaut = L.saat + '/' + L.stufe;
+    L.tore = []; L.weg = []; L.spruenge = []; L.teile = []; L.anfang = []; L.gebaut = L.saat + '/' + L.stufe;
     const kanten = [], felsen = [], halme = [];
     // c = Zeiger: Mitte der Kante, an der es weitergeht. Richtung n: 0 = Norden (-z), 1 = Osten, 2 = Westen (nie zurück → nichts überschneidet sich)
     const c = { x: 0, y: 24, z: 0, n: 0 }, WEG = [[0, -1], [1, 0], [-1, 0]];
@@ -143,7 +143,7 @@ export function speedrunBauen(w) {
     const anzahl = L.stufe < 0.9 ? 8 : L.stufe < 1.2 ? 12 : L.stufe < 1.5 ? 15 : 18; let letzter = '', gerade = 0, vorletzter = '';
     for (let i = 0; i < anzahl; i++) {
       const topf = Object.keys(TEILE).filter(k => k !== letzter && k !== vorletzter && !(c.y > 33 && (k === 'kletterwand' || k === 'trampolin')) && !(c.y < 21 && k === 'abgrund') && !(i === 0 && k === 'wandlauf'));
-      const name = i === 0 ? 'spruenge' : topf[Math.floor(z() * topf.length)]; vorletzter = letzter; letzter = name; L.teile.push(name); TEILE[name](); gerade++;
+      const name = i === 0 ? 'spruenge' : topf[Math.floor(z() * topf.length)]; vorletzter = letzter; letzter = name; L.teile.push(name); L.anfang.push(V(c.x, c.y, c.z)); TEILE[name](); gerade++;
       if (i % 2 === 1 || i === anzahl - 1) {   // 🚩 Rastplatz mit Tor – hier kann die Strecke abbiegen
         const g = zw(1.6, 2.2), ende = i === anzahl - 1, gr = ende ? 7 : 5.2; platt(g, g + gr, -gr / 2, gr / 2, 0, 0.9); sprung(g, 0); punkt(g + 0.6, 0, 0, 'sprung'); tor(g + gr / 2, ende ? 'ziel' : 'zwischen'); punkt(g + gr / 2, 0, 0, 'lauf');
         if (!ende && gerade >= 2) { vor(g + gr / 2, 0); c.n = c.n ? 0 : z() < 0.5 ? 1 : 2; vor(gr / 2, 0); L.tore[L.tore.length - 1].blick = c.n === 0 ? 0 : c.n === 1 ? -Math.PI / 2 : Math.PI / 2; gerade = 0; } else vor(g + gr, 0);
