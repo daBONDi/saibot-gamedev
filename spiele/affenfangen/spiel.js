@@ -22,9 +22,11 @@ import { fotosFuerKarte, fotoMerken, fotoStand } from './texturen.js?v=2';
 import * as ANI from './animation.js?v=1';
 import { koerperSpiel } from './koerper.js?v=5';
 import { meshSchnitt } from './schnitt.js?v=2';
+import { speedrunBauen, SR_ZEIT } from './speedrun.js?v=1';
+import { kinoGrafik } from './grafik.js?v=1';
 import { kosmetikAnbauen, koOk, zufallsKo, laden, bananenDazu, ladenZeigen, KOSMETIK, SLOTS, koSichern } from './kosmetik.js?v=8';
 
-const VERSION = 35;
+const VERSION = 36;
 const VORSILBE = 'affenfangen-raum-';
 const PEERJS_URL = 'https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js';
 const MAX_SPIELER = 10;
@@ -56,11 +58,11 @@ const r2 = x => Math.round(x * 100) / 100;
 
 const FARBEN = ['#8a5a32', '#d98a3d', '#f2d16b', '#8d8d8d', '#3b3b3b', '#e86f9a', '#6fb3ff', '#62c46b', '#a67cff', '#ffffff', '#ff5a5a', '#2fd1c4'];
 const BOT_NAMEN = ['Kokos', 'Mango', 'Flitzi', 'Wuschel', 'Bambus', 'Kiwi', 'Zappel', 'Pfirsich', 'Brummi', 'Lulu'];
-const MODUS_NAME = { lava: '👹 Monster-Seuche', fangen: '🖐️ Klassisch Fangen', raeuber: '👮 Räuber und Gendarm', seeker: '🔎 Seeker', jagd: '🔁 Immer-Wieder-Fangen', sandbox: '🧪 Sandbox', frei: '🌴 Freies Klettern' };
+const MODUS_NAME = { lava: '👹 Monster-Seuche', fangen: '🖐️ Klassisch Fangen', raeuber: '👮 Räuber und Gendarm', seeker: '🔎 Seeker', jagd: '🔁 Immer-Wieder-Fangen', speedrun: '⚡ Speedrun', sandbox: '🧪 Sandbox', frei: '🌴 Freies Klettern' };
 const START_SCHUTZ = 3;   // so viele Sekunden kann am Rundenanfang keiner gefangen werden
 const JAGD_ZIEL = 15, JAGD_MONSTER = 2, JAGD_SCHUTZ = 3;   // 🔁 Immer-Wieder-Fangen: so oft müssen die Monster jemanden erwischen
 const SEEKER_SPIELER = 5, SEEKER_ZEIT = 120;   // 🔎 Seeker-Modus: fest, kann man nicht bearbeiten
-const RUNDEN_ZEIT = { seeker: 120, jagd: 180, sandbox: 99999, raeuber: 180, lava: 150, parasit: 150, fangen: 120, frei: 0 };
+const RUNDEN_ZEIT = { seeker: 120, jagd: 180, speedrun: 300, sandbox: 99999, raeuber: 180, lava: 150, parasit: 150, fangen: 120, frei: 0 };
 const ENDLOS = 99999;   // ♾️ Runde ohne Zeitlimit
 const SONAR_ZEIT = 45;
 const AUFDECK_ZEIT = 30, AUFDECK_DAUER = 5;   // 📡 alle 30 s sieht jeder jeden für 5 s als Drahtgitter
@@ -144,6 +146,7 @@ szene.add(sonne); szene.add(sonne.target);
 // ☀️ Schatten folgen dir (sonst wären sie auf großen Karten zu unscharf)
 function sonneFolgen() {
   const x = Math.round(kamera.position.x / 2) * 2, z = Math.round(kamera.position.z / 2) * 2;
+  if (karte.sonneWeg) { const y = Math.round(kamera.position.y / 2) * 2, [a, b, c] = karte.sonneWeg; sonne.position.set(x + a, y + b, z + c); sonne.target.position.set(x, y, z); sonne.target.updateMatrixWorld(); return; }   // ⚡ Speedrun: hoch oben in der Luft
   sonne.position.set(x + 25, 55, z + 15); sonne.target.position.set(x, 0, z); sonne.target.updateMatrixWorld();
 }
 
@@ -406,17 +409,26 @@ const KARTEN = {
   },
   ...WK.karten,
 };
+// ⚡ Speedrun: Zufalls-Strecke, Zisch und die Uhr (speedrun.js)
+const SR = speedrunBauen({ THREE, kiste, saeule, deko, malTextur, flecken, zufall, gruppe: kartenGruppe, szene, renderer, kamera, baueAffe: (...a) => baueAffe(...a), get armSetzen() { return armSetzen; }, get schulter() { return SCHULTER; }, get SFX() { return SFX; }, get spiel() { return spiel; }, get affen() { return affen; },
+  ich: () => ich, meldung: (...a) => meldung(...a), bananen: (...a) => bananenDazu(...a), chef: () => !netz.aktiv || netz.host,
+  blick(g, n) { gier = g; nick = n; if (ich) ich.ry = g; verlauf.length = 0; for (const h of hand) h.fest = false; },
+  geschafft(z) { if (netz.aktiv && !netz.host) senden(netz.conn, { t: 'srziel', z }); else ereignis({ k: 'srziel', wer: ich.id, z }); } });
+KARTEN.speedrun = SR.karte;
+const srAn = () => spiel.modus === 'speedrun' && !karte.lobby;
+const srKarte = () => { SR.wuerfeln(); SR.L.stufe = +$('stufe').value; return 'speedrun'; };   // jedes Mal eine neue Strecke
 const KARTEN_IDS = Object.keys(KARTEN);
 let karte = null;
 function karteOk(id) { return KARTEN[id] ? id : 'urwald'; }
 function karteLaden(id) {
   platzKarte = '';   // 🧸 sichere Plätze neu suchen
   id = karteOk(id);
-  if (karte && karte.id === id) return;
+  if (karte && karte.id === id && (!karte.kennung || karte.kennung() === karte.gebaut)) return;
+  if (karte && karte.abbauen) karte.abbauen();
   for (const o of [...kartenGruppe.children]) { kartenGruppe.remove(o); o.traverse(x => { if (x.geometry) x.geometry.dispose(); }); }
   KOLL.length = 0; FASSBAR.length = 0;
   karte = KARTEN[id];
-  karte.bauen();
+  karte.bauen(); if (karte.kennung) karte.gebaut = karte.kennung();
   fotosFuerKarte(kartenGruppe);   // 🧱 Foto-Texturen laden
   if (karte.monsterMarkieren) karte.monsterMarkieren(meineWahl());
   stimmungSetzen(nachtAn);
@@ -503,6 +515,7 @@ let ac = null, hauptLaut = null;
 const MUSIK = { an: localStorage.getItem('affenfangen-musik') !== 'aus', lied: null, el: null, alt: [], darf: false };
 function musikWunsch() {
   if (!spiel.laeuft || karte.lobby) return 'menu';
+  if (karte.id === 'speedrun') return 'seeker_daecher';   // ⚡ schnelle Musik
   if (spiel.modus === 'seeker') return 'seeker_' + karte.id;   // 🤘 Seeker: jede Karte als harte Metal-Version
   if (spiel.modus === 'parasit') return 'monsterjagd';
   return karte.id === 'spukschloss' ? 'spukschloss_v1' : karte.id;   // 👻 es gibt v1–v4, hier steht der Favorit
@@ -1981,7 +1994,7 @@ function kosmetikSetzen(e, ko) {
   e.ko = koOk(ko);
   if (!e.modell) return;
   szene.remove(e.modell);
-  e.modell = loecherAnbauen(baueAffe(e.farbe, koVon(e), e.fehlt), e); szene.add(e.modell);
+  e.modell = loecherAnbauen(srAn() ? SR.baueZisch(e.farbe, e.fehlt) : baueAffe(e.farbe, koVon(e), e.fehlt), e); szene.add(e.modell);
   if (e === ich) ichArmeFarbe();
 }
 function affeEntfernen(id) {
@@ -2247,6 +2260,7 @@ function jagdZurueck(e, start = false) {
 const jagdMonster = () => +$('hunter').value || JAGD_MONSTER;
 // 🤖 Wie viele Bots kommen dazu? (menschen = so viele echte Spieler sind schon da)
 function botZahl(menschen, modus = spiel.modus) {
+  if (modus === 'speedrun') return 0;   // ⚡ hier läuft Zischs Geist mit
   if (modus === 'seeker') return Math.max(0, SEEKER_SPIELER - menschen);
   if (modus === 'jagd') return Math.max(0, +$('affenZahl').value + jagdMonster() - menschen);
   return +$('bots').value;
@@ -2442,9 +2456,10 @@ function ichArmeFarbe() {
   const monster = istMonster(ich);
   const farbe = monster ? MONSTER[monsterOk(ich.monsterTyp)].arm : null;
   const fm = fellMuster(ich.ko);
-  ichFell.color.set(monster ? farbe : (fm.farbe ?? ich.farbe));
-  if (ichFell.map !== (monster ? FELL_TEX : fm.map || FELL_TEX)) { ichFell.map = monster ? FELL_TEX : fm.map || FELL_TEX; ichFell.needsUpdate = true; }
-  ichHaut.color.set(monster ? new THREE.Color(farbe).multiplyScalar(0.8) : HAUT);
+  const zi = !monster && srAn();   // ⚡ Zisch
+  ichFell.color.set(monster ? farbe : zi ? '#12c9bd' : (fm.farbe ?? ich.farbe));
+  if (ichFell.map !== (monster || zi ? FELL_TEX : fm.map || FELL_TEX)) { ichFell.map = monster || zi ? FELL_TEX : fm.map || FELL_TEX; ichFell.needsUpdate = true; }
+  ichHaut.color.set(monster ? new THREE.Color(farbe).multiplyScalar(0.8) : zi ? 0x1c2230 : HAUT);
   const bohrArm = monster && armWaffe(ich);   // 🌀 Schrotti / 🦾 Cyborg: rechts keine Hand, nur die Waffe
   const cyb = monster && istCyborg(ich);
   ichArme[1].material = cyb ? ICH_STAHL : ichFell;   // 🦾 dünner Eisenstab-Arm
@@ -3208,6 +3223,7 @@ function spawnen() {
     e.letztePos.copy(e.pos);
   });
   if (ich) { gier = ich.ry; nick = -0.25; verlauf.length = 0; for (const h of hand) h.fest = false; }
+  if (srAn()) { for (const e of liste) { e.ry = 0; e.srZeit = null; } SR.neu(); }
 }
 function rundeVorbereiten() {
   spiel.phase = 'warten'; spiel.zeit = 0.1; spiel.letzterFaenger = null; spiel.knastPos = null; spiel.sbFrost = false; spiel.sbAufdeck = false; sbAllesWeg(); sbZu();
@@ -3224,8 +3240,9 @@ function rundeStarten() {
   if (spiel.modus === 'jagd' && zw === 'auto' && ['daecher', 'freizeitpark', 'spukschloss'].includes(karte.id)) spiel.zeit = 240;   // 🧸 große Karten: weitere Wege, eine Minute mehr
   const liste = [...affen.values()];
   if (spiel.modus === 'sandbox') spiel.zeit = ENDLOS;
+  if (spiel.modus === 'speedrun') spiel.zeit = SR_ZEIT;   // ⚡ immer höchstens 5 Minuten
   if (spiel.modus === 'seeker') spiel.zeit = SEEKER_ZEIT;   // 🔎 fest: 2 Minuten, kann man nicht ändern
-  if (spiel.modus !== 'frei' && spiel.modus !== 'sandbox') {
+  if (spiel.modus !== 'frei' && spiel.modus !== 'sandbox' && spiel.modus !== 'speedrun') {
     const anzahl = spiel.modus === 'seeker' ? 1 : spiel.modus === 'jagd' ? Math.max(1, Math.min(jagdMonster(), liste.length - 1)) : hw === 'auto' ? (spiel.modus === 'raeuber' ? Math.max(1, Math.min(liste.length - 1, Math.round(liste.length / 4))) : spiel.modus !== 'fangen' && liste.length > 7 ? 2 : 1) : Math.max(1, Math.min(+hw, liste.length - 1));
     const gemischt = liste.sort(() => Math.random() - 0.5);
     for (let i = 0; i < anzahl && i < gemischt.length; i++) lavaSetzen(gemischt[i], true);
@@ -3435,6 +3452,7 @@ function faulHalten(dt) {   // jedes Bild: ranziehen, wegdrücken, Kopf ab
 }
 const faulMund = (j, ziel) => ziel.copy(j.pos).addScaledVector(zW.set(-Math.sin(j === ich ? haltGier : j.ry), 0, -Math.cos(j === ich ? haltGier : j.ry)), 0.77).setY(j.pos.y + 0.5);   // hier hält er den Kopf fest
 function waffeAusloesen() {
+  if (srAn()) { if (ich && spiel.laeuft && spiel.phase === 'laeuft') SR.neustart(); return; }   // ⚡ R = nochmal von vorne
   if (ich && istMz(ich) && istMonster(ich) && spiel.laeuft) { mzUmschalten(ich); return; }   // 🦾 R = Mehrzweckhand umbauen
   if (ich && (istCyborg(ich) || istHammer(ich)) && ichPack) { cyborgSchlag(); return; }
   if (ich && istFaul(ich) && ichPack) { faulBeissen(); return; }
@@ -4037,6 +4055,12 @@ function regelnUpdate(dt) {
   if (spiel.phase === 'ende') { if (spiel.zeit <= 0) lobbyBetreten(); return; }   // 🏠 nach dem Match zurück in die Lobby
   const liste = [...affen.values()];
   for (const e of liste) e.schutzT -= e.art === 'bot' ? 0 : dt;   // Bots zählen selbst runter
+  if (spiel.modus === 'speedrun') {   // ⚡ Wer ist am schnellsten im Ziel?
+    const fertig = liste.filter(e => e.srZeit != null).sort((a, b) => a.srZeit - b.srZeit);
+    if (liste.length > 1 && fertig.length === liste.length && spiel.zeit > 30) spiel.zeit = 30;   // alle da: noch 30 Sekunden zum Verbessern
+    if (spiel.zeit <= 0) rundeEnde(fertig.length ? `⚡ Schnellster: ${fertig[0].name} mit ${SR.zeitText(fertig[0].srZeit)} ${SR.medaille(fertig[0].srZeit)}` : '⏳ Die 5 Minuten sind um – nächstes Mal klappt es!');
+    return;
+  }
   packUpdate(dt);
   spiessLebtUpdate(dt);   // 🦴
   hammerUpdate(dt, liste);   // 🔨 der Hammer in der Hand trifft, wer reinrennt
@@ -4738,6 +4762,11 @@ function ereignis(ev) {
 function ereignisZeigen(ev) {
   const name = id => escapen((affen.get(id) || { name: '?' }).name);
   const ichId = ich && ich.id;
+  if (ev.k === 'srziel') {   // ⚡ jemand ist im Ziel
+    const e = affen.get(ev.wer), neu = e && (e.srZeit == null || ev.z < e.srZeit); if (neu) e.srZeit = ev.z;
+    if (ev.wer !== ichId && neu) meldung(`🏁 ${name(ev.wer)}: ${SR.zeitText(ev.z)} ${SR.medaille(ev.z)}`, '#9fe8ff', 2);
+    return;
+  }
   if (ev.k === 'zahl') { meldung(String(ev.n), '#fff', 0.9); SFX.piep(); }
   else if (ev.k === 'los') {
     spiel.faenge = 0;
@@ -5119,6 +5148,7 @@ function hudUpdate(dt) {
     else if (spiel.zeit > 9000) zeit = '♾️';
     else { const s = Math.max(0, Math.ceil(spiel.zeit)); zeit = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; }
   }
+  if (srAn() && spiel.phase === 'laeuft') zeit = SR.hudZeit();
   $('hudZeit').textContent = zeit;
   const liste = [...affen.values()];
   let info = '';
@@ -5138,18 +5168,19 @@ function hudUpdate(dt) {
   if (spiel.modus === 'seeker') info = `🐒 ${liste.filter(e => !e.lava && !e.knast).length} frei · 👻 ${liste.filter(e => e.knast).length} gefangen` + (ich && ich.knast ? ' · Du bist ein Geist – schau zu!' : '');
   if (spiel.modus === 'fangen' && ich) info = `Du warst ${Math.round(ich.dranZeit)} s dran`;
   if (spiel.modus === 'sandbox') info = sbChef() ? `🧪 B = Sandbox-Menü${sb.bau ? ` · F = ${SB_BAU[sb.bau]} bauen` : ''}${sb.fliegen ? ' · 🕊️ WASD + Leertaste/Shift' : ''}${spiel.sbFrost ? ' · ❄️ Bots eingefroren' : ''}` : '🧪 Sandbox';
-  if (spiel.modus !== 'frei' && spiel.modus !== 'sandbox' && spiel.phase === 'laeuft') info += `${info ? ' · ' : ''}📡 ${spiel.aufZeigen > 0 ? 'AUFDECKUNG!' : 'Aufdeckung in ' + Math.max(0, Math.ceil(spiel.aufT)) + ' s'}`;
+  if (srAn()) info = SR.hudInfo(spiel.phase === 'laeuft' ? spiel.zeit : 0);
+  if (spiel.modus !== 'frei' && spiel.modus !== 'sandbox' && spiel.modus !== 'speedrun' && spiel.phase === 'laeuft') info += `${info ? ' · ' : ''}📡 ${spiel.aufZeigen > 0 ? 'AUFDECKUNG!' : 'Aufdeckung in ' + Math.max(0, Math.ceil(spiel.aufT)) + ' s'}`;
   if (ich && spiel.modus === 'parasit' && !ich.lava) info += ` · 👂 ${'▮'.repeat(Math.round(ich.laerm * 5)) || 'leise'}`;
   else if (ich) info += `${info ? ' · ' : ''}💨 ${Math.round(Math.hypot(ich.vel.x, ich.vel.z) * 3.6)} km/h`;
   const binMonster = !!(ich && istMonster(ich) && spiel.phase === 'laeuft');
-  window.affenHandy.monster = binMonster;
+  window.affenHandy.monster = binMonster; window.affenHandy.speedrun = srAn();
   if (binMonster && istFaul(ich)) info += ichPack ? (ichZupf ? ' · 🦷 Ruck mit der Maus oder R = Kopf ab!' : ichPack.zu ? ' · 🦷 R = Kopf beißen · Hand-Taste = Arm nach vorne, loslassen' : ' · Taste loslassen = ranziehen') : ' · Q / E = packen';
   else if (binMonster && istHunter(ich)) info += ' · ✊ Packen & Reißen – Kopf ab = gefangen!';
   else if (binMonster && istMz(ich)) info += ` · R = ${ich.waffeAus ? '🦾 Roboterhand' : WAFFEN[waffeOk(ich.waffe)].name + ' raus'}${ich.waffeAus ? ' · F = ' + (istSaege(ich) ? 'Turbo' : 'durch die Wand') + ' ' + (ich.waffeT > 0 ? Math.ceil(ich.waffeT) + ' s' : '✅') : ''}`;   // 🦾 Mehrzweckhand
   else if (binMonster && istKnochen(ich)) info += ich.spiess && ich.spiess.length ? ' · 🦴 R = auseinanderreißen!' : ich.waffeAus ? ' · 🦴 Q / E = aufspießen · R = Spieße rein' : ' · 🦴 R = Spieße raus';
   else if (binMonster) info += ` · R = ${WAFFEN[waffeOk(ich.waffe)].name.split(' ')[0]} ${WAFFEN[waffeOk(ich.waffe)].kraft} ${ich.waffeT > 0 ? Math.ceil(ich.waffeT) + ' s' : '✅'}`;
   $('hudInfo').textContent = info;
-  $('liste').innerHTML = liste.map(e => `${e.lava && spiel.modus !== 'frei' ? (spiel.modus === 'raeuber' ? '👮' : spiel.modus === 'seeker' ? '🔎' : '') + monsterEmoji(e.monsterTyp) : e.knast ? (spiel.modus === 'seeker' ? '👻' : '🔒') : e.schleim ? '🟢' : e.netzT > 0 ? '🕸️' : '🐒'} <span style="color:${e.farbe}">●</span> ${escapen(e.name)}${e === ich ? ' (du)' : ''}`).join('<br>');
+  $('liste').innerHTML = liste.map(e => `${e.lava && spiel.modus !== 'frei' ? (spiel.modus === 'raeuber' ? '👮' : spiel.modus === 'seeker' ? '🔎' : '') + monsterEmoji(e.monsterTyp) : e.knast ? (spiel.modus === 'seeker' ? '👻' : '🔒') : e.schleim ? '🟢' : e.netzT > 0 ? '🕸️' : '🐒'} <span style="color:${e.farbe}">●</span> ${escapen(e.name)}${e === ich ? ' (du)' : ''}${srAn() && e.srZeit != null ? ' ' + SR.medaille(e.srZeit) + ' ' + SR.zeitText(e.srZeit) : ''}`).join('<br>');
 }
 function escapen(t) { return String(t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
 
@@ -5202,6 +5233,10 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyE') hand[1].gedrueckt = true;
   if ((e.code === 'KeyQ' || e.code === 'KeyE') && !e.repeat && ich && ich.gepacktVon) packWunsch('zappeln');
   if (e.code === 'KeyR' && !e.repeat) waffeAusloesen();
+  if (srAn() && spiel.laeuft && !e.repeat && spiel.phase === 'laeuft') {   // ⚡
+    if (e.code === 'KeyT') SR.zumTor();
+    if (e.code === 'Enter' && (!netz.aktiv || netz.host)) { if (netz.aktiv) hostStarten(); else offlineStarten(); }
+  }
   if (e.code === 'KeyF' && !e.repeat && ich && istMz(ich) && istMonster(ich) && spiel.modus !== 'sandbox') waffeSpezial();   // 🦾 Spezial mit ausgefahrener Waffe
   if (e.code === 'KeyV' && !e.repeat) voiceMikroHolen();   // (beim ersten Mal fragt der Browser nach dem Mikro)
   if (e.code === 'KeyN' && !e.repeat && netz.aktiv) { voice.aus = !voice.aus; meldung(voice.aus ? '🔇 Sprachchat AUS<br><small>Du hörst niemanden, und keiner hört dich</small>' : '🎙️ Sprachchat AN<br><small>V gedrückt halten = sprechen</small>', '#c9c3ff', 1.8); }
@@ -5307,11 +5342,16 @@ try { $('karte').value = karteOk(localStorage.getItem('affenfangen-karte')); } c
 function seekerSperre() {   // 🔎 Seeker: Zeit, Monster-Zahl und Bots sind fest
   const sk = $('modus').value === 'seeker';
   for (const id of ['zeit', 'hunter', 'bots']) $(id).disabled = sk;
+  const srm = $('modus').value === 'speedrun';   // ⚡ Karte wird ausgewürfelt, keine Bots, 5 Minuten
+  if (srm) for (const id of ['zeit', 'hunter', 'bots']) $(id).disabled = true;
+  $('karte').disabled = srm; $('srInfo').hidden = !srm;
   const jg = $('modus').value === 'jagd';   // 🔁 Immer-Wieder-Fangen: man stellt die Affen ein, die Bots füllen auf
   if (jg) $('bots').disabled = true;
   $('affenZeile').hidden = !jg;
 }
 $('modus').addEventListener('change', seekerSperre); seekerSperre();
+function menuKarte() { if (spiel.laeuft) return; kamera.userData.sr = false; karteLaden($('modus').value === 'speedrun' ? srKarte() : $('karte').value); }   // im Menü sieht man die Strecke schon
+$('modus').addEventListener('change', menuKarte); $('stufe').addEventListener('change', () => { if ($('modus').value === 'speedrun') menuKarte(); });
 for (const id of ['zeit', 'hunter', 'affenZahl']) {   // Einstellungen merken
   try { const v = localStorage.getItem('affenfangen-' + id); if (v && [...$(id).options].some(o => o.value === v)) $(id).value = v; } catch (e) { /* egal */ }
   $(id).addEventListener('change', () => { try { localStorage.setItem('affenfangen-' + id, $(id).value); } catch (e) { /* egal */ } });
@@ -5344,7 +5384,7 @@ window.affenHandy = { imSpiel: false };
 function offlineStarten(lobby = false) {
   alleEntfernen();
   spiel.modus = lobby ? 'frei' : (MODUS_NAME[$('modus').value] ? $('modus').value : 'lava'); botStufe = +$('stufe').value;
-  karteLaden(lobby ? 'lobby' : $('karte').value);
+  SR.geistWeg(); karteLaden(lobby ? 'lobby' : spiel.modus === 'speedrun' ? srKarte() : $('karte').value);
   stimmungSetzen(spiel.modus === 'parasit');
   ich = neuerAffe('ich', meinName(), meineFarbe, 'ich');
   ich.monsterTyp = monsterZiehen(); ich.waffe = meineWaffe; ich.ko = koOk(laden.ko);
@@ -5355,6 +5395,7 @@ function offlineStarten(lobby = false) {
   $('raumcode').hidden = true;
   rundeVorbereiten();
   if (lobby) { lobbyTafel(); meldung('🏠 Willkommen in der Lobby!<br><small>📱 Links am Tablet: Monster + Anziehen · Rechts am Tablet: Spielmodus + Einstellungen · Tor = Karte · Roter Knopf = LOS!</small>', '#ffd23f', 4); }
+  else if (srAn()) meldung('⚡ SPEEDRUN!<br><small>Lauf durch den grünen Ring, dann läuft die Uhr. Fang Zischs Geist!<br>R = von vorne · T = zum letzten Tor · Enter = neue Strecke</small>', '#7ff5e8', 4.5);
   else if (spiel.modus === 'frei') meldung('🌴 Freies Klettern – probier alles aus!', '#b7f5c5', 3);
   if (!ladenOffen) sperren();
   audio();
@@ -5366,6 +5407,7 @@ const lobbyBetreten = () => { if (netz.aktiv && netz.host) hostStarten(true); el
 function lobbyZeilen() {
   const opt = id => $(id).options[$(id).selectedIndex].textContent;
   const sk = $('modus').value === 'seeker';
+  if ($('modus').value === 'speedrun') return ['Nächste Runde', 'Karte: 🎲 Zufalls-Strecke', 'Spiel: ⚡ Speedrun', `Schwierigkeit: ${opt('stufe')}`, 'Zeit: höchstens 5:00', '🔴 Roten Knopf drücken!'];
   return ['Nächste Runde', `Karte: ${opt('karte').split(' (')[0]}`, `Spiel: ${opt('modus').split(' (')[0]}`, sk ? `1 Seeker + 4 Affen · ${opt('stufe')}` : $('modus').value === 'jagd' ? `${$('affenZahl').value} Affen + ${jagdMonster()} Monster · ${opt('stufe')}` : `Bots: ${$('bots').value} · ${opt('stufe')}`, sk ? 'Zeit: 2:00 (fest)' : `Zeit: ${opt('zeit')} · Start-Monster: ${opt('hunter')}`, '🔴 Roten Knopf drücken!'];
 }
 function lobbyTafel() {
@@ -5439,7 +5481,7 @@ function tabletsMalen() {
   const opt = id => $(id).options[$(id).selectedIndex].textContent.split(' (')[0];
   const modus = $('modus').value, sk = modus === 'seeker';
   const k1 = [{ nurText: true, text: gast ? '🙋 Nur der Gastgeber kann hier etwas ändern' : '🎮 Spielmodus', x: 24, y: 76, b: 976, h: 40, farbe: '#6fd3ff', gr: 30 }];
-  const MODI = [['lava', '👹 Monster-Seuche'], ['fangen', '🖐️ Fangen'], ['raeuber', '👮 Räuber & Gendarm'], ['seeker', '🔎 Seeker'], ['jagd', '🔁 Immer-Wieder-Fangen'], ['sandbox', '🧪 Sandbox'], ['frei', '🌴 Freies Klettern']];
+  const MODI = [['lava', '👹 Monster-Seuche'], ['fangen', '🖐️ Fangen'], ['raeuber', '👮 Räuber & Gendarm'], ['seeker', '🔎 Seeker'], ['jagd', '🔁 Immer-Wieder-Fangen'], ['speedrun', '⚡ Speedrun'], ['sandbox', '🧪 Sandbox'], ['frei', '🌴 Freies Klettern']];
   MODI.forEach(([id, name], i) => k1.push({ id: 'modus:' + id, text: name, x: 24 + (i % 4) * 246, y: 122 + Math.floor(i / 4) * 80, b: 236, h: 68, gr: 24, an: modus === id, farbe: '#6fd3ff', aus: gast }));
   const zeile = (y, name, art, wert, fest) => {
     k1.push({ nurText: true, text: name, x: 30, y, b: 300, h: 60, links: true, farbe: '#cfe0f5', gr: 26 });
@@ -5662,7 +5704,7 @@ function hostEmpfangen(conn, d) {
     senden(conn, { t: 'willkommen', id: g.id, code: netz.code, v: VERSION });
     if (netz.gestartet) {
       const ne = neuerAffe(g.id, g.name, g.farbe, 'fremd'); ne.pid = g.conn.peer; zufallsSpawn(ne.pos); ne.monsterTyp = g.mt; kosmetikSetzen(ne, g.ko);
-      senden(conn, { t: 'start', m: spiel.modus, k: karte.id, liste: spielerListe() });
+      senden(conn, { t: 'start', m: spiel.modus, k: karte.id, sr: [SR.L.saat, SR.L.stufe], liste: spielerListe() });
       senden_alle({ t: 'liste', liste: spielerListe() });
       meldung(`👋 ${escapen(g.name)} ist da!`, '#b7f5c5', 2);
     } else hostLobbyAktualisieren();
@@ -5671,6 +5713,7 @@ function hostEmpfangen(conn, d) {
   }
   if (!g) return;
   if (d.t === 'tschuess') { gastWeg(conn.peer); return; }
+  if (d.t === 'srziel') { if (srAn() && spiel.phase === 'laeuft') ereignis({ k: 'srziel', wer: g.id, z: zahl(d.z, 3, SR_ZEIT) }); return; }
   if (d.t === 'kp') { const e = affen.get(g.id); if (e) KP.vomGast(e, d.d); return; }
   if (d.t === 'spiessab') { const e = affen.get(g.id); if (e && istKnochen(e)) spiessReissen(e); return; }
   if (d.t === 'waffe' && Array.isArray(d.d)) {
@@ -5710,7 +5753,7 @@ function gastWeg(pid) {
 }
 function hostStarten(lobby = false) {
   spiel.modus = lobby ? 'frei' : (MODUS_NAME[$('modus').value] ? $('modus').value : 'lava'); botStufe = +$('stufe').value;
-  karteLaden(lobby ? 'lobby' : $('karte').value);
+  SR.geistWeg(); karteLaden(lobby ? 'lobby' : spiel.modus === 'speedrun' ? srKarte() : $('karte').value);
   stimmungSetzen(spiel.modus === 'parasit');
   packAllesWeg();
   for (const id of [...affen.keys()]) if (!ich || id !== ich.id) affeEntfernen(id);   // neue Runde: alle neu
@@ -5719,7 +5762,7 @@ function hostStarten(lobby = false) {
   for (const g of netz.gaeste.values()) { const ne = neuerAffe(g.id, g.name, g.farbe, 'fremd'); ne.pid = g.conn.peer; zufallsSpawn(ne.pos); ne.monsterTyp = g.mt; kosmetikSetzen(ne, g.ko); }
   botsAnlegen(lobby ? Math.min(3, +$('bots').value) : botZahl(affen.size));
   netz.gestartet = true;
-  senden_alle({ t: 'start', m: spiel.modus, k: karte.id, liste: spielerListe() });
+  senden_alle({ t: 'start', m: spiel.modus, k: karte.id, sr: [SR.L.saat, SR.L.stufe], liste: spielerListe() });
   spielAnzeigeOnline();
   rundeVorbereiten();
   if (lobby) { lobbyTafel(); meldung('🏠 Lobby! Such aus und drück den roten Knopf.', '#ffd23f', 3); }
@@ -5771,15 +5814,16 @@ function gastEmpfangen(d) {
   if (d.t === 'start') {
     alleEntfernen(); sbAllesWeg();
     spiel.modus = MODUS_NAME[d.m] ? d.m : 'lava';
-    karteLaden(String(d.k || 'urwald'));
+    if (Array.isArray(d.sr)) { SR.L.saat = Math.round(zahl(d.sr[0], 1, 99999)); SR.L.stufe = zahl(d.sr[1], 0.5, 2); }   // ⚡ gleiche Zufalls-Strecke wie beim Gastgeber
+    SR.geistWeg(); karteLaden(String(d.k || 'urwald'));
     stimmungSetzen(spiel.modus === 'parasit');
     listeAnwenden(d.liste);
     if (monsterZufall && ich) { meinMonster = ich.monsterTyp; senden(netz.conn, { t: 'mt', mt: monsterZiehen(), n: 1 }); }   // 🎲 schon für die nächste Runde auslosen
-    spielAnzeigeOnline();
+    spielAnzeigeOnline(); if (srAn()) SR.neu();
     return;
   }
   if (d.t === 'liste') { listeAnwenden(d.liste); return; }
-  if (d.t === 'spawn' && ich) { zufallsSpawn(ich.pos); ich.vel.set(0, 0, 0); verlauf.length = 0; for (const h of hand) h.fest = false; return; }
+  if (d.t === 'spawn' && ich) { zufallsSpawn(ich.pos); ich.vel.set(0, 0, 0); verlauf.length = 0; for (const h of hand) h.fest = false; if (srAn()) { for (const e of affen.values()) e.srZeit = null; SR.neu(); } return; }
   if (d.t === 'ev' && d.ev) { ereignisZeigen(d.ev); return; }
   if (d.t === 'z' && Array.isArray(d.a)) {
     spiel.modus = MODUS_NAME[d.m] ? d.m : spiel.modus; spiel.phase = String(d.ph); spiel.zeit = zahl(d.z); spiel.sonarT = zahl(d.s); spiel.aufT = zahl(d.au); spiel.faenge = zahl(d.fg, 0, 999);
@@ -6187,13 +6231,15 @@ if ($('sandbox')) {
 //  🔁 Hauptschleife
 // ---------------------------------------------------------------------
 let alt = performance.now(), vogelT = 3, letzterRand = '';
-let drinnenT = 2;
+let drinnenT = 2, tempoBild = 0;
+const GRAFIK = kinoGrafik(renderer, szene, kamera);
+$('grafik').value = GRAFIK.wahl; $('grafik').onchange = () => GRAFIK.setzen($('grafik').value);
 const obenStrahl = new THREE.Raycaster();
 function schleife(jetzt) {
   if (vr.an) vrLesen();
   const dt = Math.min(0.05, (jetzt - alt) / 1000); alt = jetzt;
   if (spiel.laeuft && ich) {
-    ichBewegen(dt);
+    ichBewegen(dt); if (srAn()) SR.update(dt);
     const rechner = !netz.aktiv || netz.host;
     if (rechner) {
       // Bots auf Gast-Seite werden nur angezeigt; beim Gastgeber gesteuert
@@ -6264,7 +6310,9 @@ function schleife(jetzt) {
   musikUpdate(Math.min(dt, 0.1));
   if (spiel.laeuft) lobbyUpdate(Math.min(dt, 0.1));
   sonneFolgen();
-  renderer.render(szene, vr.an ? vrKamera : kamera);
+  const tempo = srAn() && ich && spiel.laeuft ? clamp((ich.vel.length() - 5) / 9, 0, 1) : 0; tempoBild += (tempo - tempoBild) * Math.min(1, dt * 5);
+  const sicht = 80 + tempoBild * 10; if (!vr.an && Math.abs(kamera.fov - sicht) > 0.05) { kamera.fov = sicht; kamera.updateProjectionMatrix(); }   // 💨 schnell = weiterer Blick
+  if (vr.an) renderer.render(szene, vrKamera); else GRAFIK.zeichnen({ tempo: tempoBild, leuchten: karte.id === 'speedrun' ? 0.42 : 0.18, satt: karte.id === 'speedrun' ? 1.12 : 1.06 });
   if (!vr.an && vorschau && vorschau.visible && (!spiel.laeuft || ladenOffen)) {
     // Vorschau obendrauf zeichnen
     renderer.autoClear = false; renderer.clearDepth();
@@ -6288,4 +6336,4 @@ if ($('vrTest')) {   // 🧪 Seite mit Emulator neu laden (oder wieder ohne)
 }
 
 // Für Tests von außen
-window.AFFEN = { voice, voiceAbspielen, stimmeBauen, stimmeSetzen, stimmeArt, waffeAusloesen, faulBeissen, fotoStand, kopfKippen, zustandPaket, musikWunsch, neuerAffe, sicherePlaetze, weitWeg, karteLaden, erwischen, inWand, get KP() { return KP; }, mzSetzen, mzUmschalten, schneiden, erwischtBild, halbieren, tabletKnopf, tabletsMalen, get karte() { return karte; }, aufspiessen, vr, vrKlettern, vrKameraSetzen, vrTafelUpdate, leichen, ritzZiel, packWunsch, faulMund, haltePunkt, lochSchnitt, monsterFrei, faenge, monsterWaehlen, sb, sbRolle, sbBot, sbBauen, sbAuf, sbZu, KOLL_N: () => KOLL.length, hammerKopfOrt, baueMuetze, MUETZE_ORT, MONSTER_TYPEN, lochMesh, bauchLoch, WR, tasten, MUSIK, spiel, affen, hand, lavaSetzen, get ich() { return ich; }, offlineStarten, KOLL, setzeBlick(g, n) { gier = g; nick = n; }, THREE, baueMonster, baueAffe, zerrupfen, szene, kamera, get ichZupf() { return ichZupf; }, get ichPack() { return ichPack; }, teilImGriff, lochZiel, kosmetikSetzen, baueWaffe, armSetzen, waffeAnimieren };
+window.AFFEN = { SR, GRAFIK, KOLL, tasten, ichBewegen, voice, voiceAbspielen, stimmeBauen, stimmeSetzen, stimmeArt, waffeAusloesen, faulBeissen, fotoStand, kopfKippen, zustandPaket, musikWunsch, neuerAffe, sicherePlaetze, weitWeg, karteLaden, erwischen, inWand, get KP() { return KP; }, mzSetzen, mzUmschalten, schneiden, erwischtBild, halbieren, tabletKnopf, tabletsMalen, get karte() { return karte; }, aufspiessen, vr, vrKlettern, vrKameraSetzen, vrTafelUpdate, leichen, ritzZiel, packWunsch, faulMund, haltePunkt, lochSchnitt, monsterFrei, faenge, monsterWaehlen, sb, sbRolle, sbBot, sbBauen, sbAuf, sbZu, KOLL_N: () => KOLL.length, hammerKopfOrt, baueMuetze, MUETZE_ORT, MONSTER_TYPEN, lochMesh, bauchLoch, WR, tasten, MUSIK, spiel, affen, hand, lavaSetzen, get ich() { return ich; }, offlineStarten, KOLL, setzeBlick(g, n) { gier = g; nick = n; }, THREE, baueMonster, baueAffe, zerrupfen, szene, kamera, get ichZupf() { return ichZupf; }, get ichPack() { return ichPack; }, teilImGriff, lochZiel, kosmetikSetzen, baueWaffe, armSetzen, waffeAnimieren };
