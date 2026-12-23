@@ -2,6 +2,7 @@
 <html lang="de">
 <head>
   <meta charset="utf-8">
+  <script src="../../sprache.js?v=1" data-spiel="kaempfer"></script>
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Kämpfer aus Stahl</title>
   <style>
@@ -93,7 +94,7 @@
     addEventListener('unhandledrejection', e => zeigeFehler(String(e.reason && e.reason.stack || e.reason).split('\n').slice(0, 2).join(' ')));
   </script>
   <!-- ?v=... ändern, damit der Browser sicher die neue Version lädt -->
-  <script type="module" src="spiel.js?v=16"></script>
+  <script type="module" src="spiel.js?v=17"></script>
   <!-- 📱 Handysteuerung: Joystick links, Wischen rechts zum Umschauen, Knöpfe zum Schießen -->
   <script src="../../handy.js?v=2"></script>
   <script>

@@ -2,6 +2,7 @@
 <html lang="de">
 <head>
 <meta charset="utf-8">
+  <script src="../../sprache.js?v=1" data-spiel="klecks"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Klecks-Krieg 3D</title>
 <style>
@@ -11818,6 +11819,7 @@ function fc3dZeichnen(f, dt) {
   fcR.render(fcSzene, fcKam);
 }
 function fcText(x, text, maxB) {   // Text in Zeilen umbrechen
+  if (window.Sprache) text = Sprache.T(text);   // 🌍 erst übersetzen, dann umbrechen
   const woerter = text.split(' '), zeilen = []; let z = '';
   for (const w of woerter) { const t = z ? z + ' ' + w : w; if (x.measureText(t).width > maxB && z) { zeilen.push(z); z = w; } else z = t; }
   if (z) zeilen.push(z); return zeilen;

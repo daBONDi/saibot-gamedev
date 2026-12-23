@@ -2,6 +2,7 @@
 <html lang="de">
 <head>
 <meta charset="utf-8">
+  <script src="../../sprache.js?v=1" data-spiel="farbversteck"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Farbversteck</title>
 <style>
@@ -917,6 +918,11 @@ function endeZeigen(d) {
     const z = document.createElement('p'); z.textContent = `${rolle === 'sucher' ? '👀' : gef ? '😵' : '🙈'} ${name}${ich && id === ich.id ? ' (Du)' : ''}: ${p} Punkte`; box.appendChild(z);
   }
   $('nochmal').classList.toggle('hidden', istGast()); $('zurLobby').classList.toggle('hidden', istGast());
+  if (ich) try {   // 🏆 für die Erfolge auf der Startseite
+    const st = JSON.parse(localStorage.getItem('farbversteck-stat')) || {}, meins = d.punkte.find(q => q[0] === ich.id); st.runden = (st.runden || 0) + 1;
+    if (d.sieger === ich.rolle && !(meins && ich.rolle === 'verstecker' && meins[4])) { const k = ich.rolle === 'sucher' ? 'gesucht' : 'versteckt'; st[k] = (st[k] || 0) + 1; }
+    if (meins) st.rekord = Math.max(st.rekord || 0, meins[2]); localStorage.setItem('farbversteck-stat', JSON.stringify(st));
+  } catch (e) { /* egal */ }
   zeigeNur('ende');
 }
 // Antippen: Hat der Sucher jemanden gefunden?

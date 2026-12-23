@@ -22,7 +22,7 @@ import { fotosFuerKarte, fotoMerken, fotoStand } from './texturen.js?v=2';
 import * as ANI from './animation.js?v=1';
 import { koerperSpiel } from './koerper.js?v=5';
 import { meshSchnitt } from './schnitt.js?v=2';
-import { speedrunBauen, SR_ZEIT } from './speedrun.js?v=11';
+import { speedrunBauen, SR_ZEIT } from './speedrun.js?v=12';
 import { kinoGrafik } from './grafik.js?v=4';
 import { kosmetikAnbauen, koOk, zufallsKo, laden, bananenDazu, ladenZeigen, KOSMETIK, SLOTS, koSichern } from './kosmetik.js?v=8';
 
@@ -2642,7 +2642,7 @@ function vrTafelUpdate() {
   const g = vrTafel.c.getContext('2d'), W = vrTafel.c.width, H = vrTafel.c.height;
   g.clearRect(0, 0, W, H);
   g.textAlign = 'center'; g.textBaseline = 'top';
-  const umbrechen = (t, font, max) => { g.font = font; const out = []; for (const absatz of t.split('\n')) { let z = ''; for (const w of absatz.split(' ')) { const v = z ? z + ' ' + w : w; if (g.measureText(v).width > max && z) { out.push(z); z = w; } else z = v; } if (z) out.push(z); } return out; };
+  const umbrechen = (t, font, max) => { g.font = font; if (window.Sprache) t = Sprache.T(t); const out = []; for (const absatz of t.split('\n')) { let z = ''; for (const w of absatz.split(' ')) { const v = z ? z + ' ' + w : w; if (g.measureText(v).width > max && z) { out.push(z); z = w; } else z = v; } if (z) out.push(z); } return out; };
   let y = 8;
   if (mt) {
     const zs = umbrechen(mt, 'bold 40px sans-serif', W - 60);

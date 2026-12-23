@@ -354,6 +354,7 @@ function umbrechen(t, x, y, maxB, zeilenH, groesse, farbe) {
   ctx.textBaseline = 'top';
   ctx.fillStyle = farbe;
   let zeile = '';
+  if (window.Sprache) t = Sprache.T(t);   // 🌍 erst übersetzen, dann umbrechen
   for (const wort of t.split(' ')) {
     const probe = zeile ? zeile + ' ' + wort : wort;
     if (ctx.measureText(probe).width > maxB && zeile) {

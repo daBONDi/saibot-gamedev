@@ -531,6 +531,7 @@ function text(t, x, y, groesse, farbe = '#fff', ausrichtung = 'center', rand = t
 function umbrechen(t, x, y, maxB, zeilenH, groesse, farbe) {
   ctx.font = `bold ${groesse}px system-ui, sans-serif`;
   let zeile = '';
+  if (window.Sprache) t = Sprache.T(t);   // 🌍 erst übersetzen, dann umbrechen
   for (const wort of t.split(' ')) {
     const probe = zeile ? zeile + ' ' + wort : wort;
     if (ctx.measureText(probe).width > maxB && zeile) {

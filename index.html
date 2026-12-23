@@ -3,6 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <script src="sprache.js?v=1" data-spiel="start"></script>
   <title>Spiele von Tobias</title>
   <style>
     body {
@@ -31,6 +32,23 @@
     }
     li a:hover { transform: scale(1.05); }
     .leer { color: #8f88c9; font-style: italic; }
+    li a small { display: block; font-size: 0.85rem; opacity: 0.8; margin-top: 0.2rem; }
+    .sprachen { display: flex; gap: 0.5rem; justify-content: center; flex-wrap: wrap; margin-top: 1rem; }
+    .sprachen button { font: inherit; font-weight: bold; color: #fff; background: #2c2550; border: 2px solid #6fe3ff; border-radius: 0.8rem; padding: 0.5rem 1rem; cursor: pointer; }
+    .sprachen button.an { background: #6fe3ff; color: #1b1f3a; }
+    #erfolge { margin-top: 3rem; }
+    #erfolge .gross { font-size: 1.4rem; color: #ffd166; }
+    .erfolg { background: #2c2550; border-radius: 1rem; margin-top: 0.7rem; text-align: left; padding: 0.8rem 1rem; }
+    .erfolg summary { cursor: pointer; display: flex; justify-content: space-between; gap: 1rem; font-size: 1.1rem; }
+    .erfolg summary span { color: #ffd166; white-space: nowrap; }
+    .erfolg > a { display: inline-block; margin-top: 0.8rem; color: #6fe3ff; font-weight: bold; }
+    .werte { display: grid; grid-template-columns: repeat(auto-fit, minmax(7rem, 1fr)); gap: 0.5rem; margin: 0.9rem 0; }
+    .werte div { background: #1b1f3a; border-radius: 0.7rem; padding: 0.6rem; text-align: center; }
+    .werte b, .werte small { display: block; } .werte b { font-size: 1.2rem; } .werte small { color: #c9c3ff; }
+    .pokal { display: flex; align-items: center; gap: 0.8rem; margin-top: 0.6rem; opacity: 0.75; } .pokal.ja { opacity: 1; color: #ffd166; }
+    .pokal i { font-style: normal; font-size: 1.5rem; } .pokal > div { flex: 1; }
+    .balken { height: 0.4rem; background: #1b1f3a; border-radius: 1rem; overflow: hidden; margin-top: 0.25rem; } .balken.dick { height: 0.8rem; background: #2c2550; }
+    .balken u { display: block; height: 100%; background: linear-gradient(90deg, #ffd166, #ff6fb5); }
     .logo { width: 100%; max-width: 22rem; height: auto; animation: schweben 3s ease-in-out infinite; }
     .auge { animation: blinzeln 4s infinite; transform-origin: center; transform-box: fill-box; }
     .antenne { animation: blinken 1s infinite alternate; }
@@ -90,6 +108,7 @@
     </svg>
     <h1>🎮 Spiele von Tobias</h1>
     <p>Willkommen! Such dir ein Spiel aus und leg los.</p>
+    <div class="sprachen" id="sprachen" data-nicht-uebersetzen></div>
     <ul>
       <!-- Hier kommen die Links zu den Spielen hin, z. B. <li><a href="spiele/weltraum/">🚀 Weltraum</a></li> -->
       <li><a href="spiele/schafspelz/">🐺 Wolf im Schafspelz 🐑</a></li>
@@ -103,7 +122,14 @@
       <li><a href="spiele/turbotor/">⚽ Turbo-Tor 🚗💨🌐</a></li>
       <li><a href="spiele/affenfangen/">🐒 Affen-Fangen 🔥🌴🌐</a></li>
     </ul>
+    <section id="erfolge"></section>
   </main>
+  <script>
+    // 🌍 Sprache aussuchen (gilt dann für alle Spiele)
+    document.getElementById('sprachen').innerHTML = Sprache.SPRACHEN.map(([id, f, n]) => `<button data-s="${id}" class="${id === Sprache.sprache ? 'an' : ''}">${f} ${n}</button>`).join('');
+    document.getElementById('sprachen').onclick = e => { const s = e.target.dataset.s; if (s && s !== Sprache.sprache) Sprache.waehlen(s); };
+  </script>
+  <script src="erfolge.js?v=1"></script>
   <!-- 🛠️ Werkzeuge: nur sichtbar, wenn die Seite lokal läuft (localhost) -->
   <div class="werkzeuge" id="werkzeuge" hidden>
     <button id="werkzeugKnopf">🛠️ Tools</button>

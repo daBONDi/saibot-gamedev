@@ -305,7 +305,7 @@ export function speedrunBauen(w) {
   }
   function ziel(e) {
     S.fertig = true; const t = S.uhr, rekord = S.beste == null || t < S.beste, m = medaille(t), erster = S.beste == null; S.letzte = t; if (rekord) { S.beste = t; S.geistSpur = S.spur; }
-    let st = {}; try { st = JSON.parse(localStorage.getItem('affenfangen-speedrun')) || {}; } catch (x) { /* egal */ } st.ziele = (st.ziele || 0) + 1; if (rekord) st[m] = (st[m] || 0) + 1; try { localStorage.setItem('affenfangen-speedrun', JSON.stringify(st)); } catch (x) { /* egal */ }
+    let st = {}; try { st = JSON.parse(localStorage.getItem('affenfangen-speedrun')) || {}; } catch (x) { /* egal */ } st.ziele = (st.ziele || 0) + 1; st.zeit = Math.min(st.zeit || 9999, Math.round(t * 100) / 100); if (rekord) st[m] = (st[m] || 0) + 1; try { localStorage.setItem('affenfangen-speedrun', JSON.stringify(st)); } catch (x) { /* egal */ }
     w.SFX.sieg(); if (rekord) w.bananen({ '🥇': 25, '🥈': 15, '🥉': 10, '🏁': 5 }[m], 'Speedrun ' + m);
     w.meldung(`${m} ZIEL! ${zeitText(t)}<br><small>${rekord ? (erster ? 'Geschafft!' : '✨ Neue Bestzeit!') : 'Deine Bestzeit: ' + zeitText(S.beste)} · R = nochmal${w.chef() ? ' · Enter = neue Strecke' : ''}</small>`, '#ffd23f', 6); w.geschafft(Math.round(t * 100) / 100);
   }

@@ -215,6 +215,7 @@ function zeichneVideo() {
 function umbrechenMitte(t, x, y, maxB, zeilenH, groesse, farbe) {   // Text in mehreren Zeilen, in der Mitte
   ctx.font = `bold ${groesse}px system-ui, sans-serif`;
   const zeilen = []; let zeile = '';
+  if (window.Sprache) t = Sprache.T(t);   // 🌍 erst übersetzen, dann umbrechen
   for (const wort of t.split(' ')) {
     const probe = zeile ? zeile + ' ' + wort : wort;
     if (ctx.measureText(probe).width > maxB && zeile) { zeilen.push(zeile); zeile = wort; } else zeile = probe;
