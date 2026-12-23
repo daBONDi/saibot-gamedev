@@ -22,7 +22,7 @@ import { fotosFuerKarte, fotoMerken, fotoStand } from './texturen.js?v=2';
 import * as ANI from './animation.js?v=1';
 import { koerperSpiel } from './koerper.js?v=5';
 import { meshSchnitt } from './schnitt.js?v=2';
-import { speedrunBauen, SR_ZEIT } from './speedrun.js?v=5';
+import { speedrunBauen, SR_ZEIT } from './speedrun.js?v=6';
 import { kinoGrafik } from './grafik.js?v=1';
 import { kosmetikAnbauen, koOk, zufallsKo, laden, bananenDazu, ladenZeigen, KOSMETIK, SLOTS, koSichern } from './kosmetik.js?v=8';
 
