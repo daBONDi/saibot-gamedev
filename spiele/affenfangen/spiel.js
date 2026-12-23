@@ -20,7 +20,8 @@ if (VR_TEST) {
 import { weitereKarten } from './karten.js?v=31';
 import { fotosFuerKarte, fotoMerken, fotoStand } from './texturen.js?v=2';
 import * as ANI from './animation.js?v=1';
-import { koerperSpiel } from './koerper.js?v=3';
+import { koerperSpiel } from './koerper.js?v=5';
+import { meshSchnitt } from './schnitt.js?v=2';
 import { kosmetikAnbauen, koOk, zufallsKo, laden, bananenDazu, ladenZeigen, KOSMETIK, SLOTS, koSichern } from './kosmetik.js?v=8';
 
 const VERSION = 35;
@@ -4614,51 +4615,16 @@ function schneiden(o, teil, P, N) {
   const bleib = [], fall = [];
   let flB = 0, flF = 0;
   const randP = new THREE.Vector3(), randPkte = []; let randN = 0, randR = 0;
-  const nm = new THREE.Matrix3();
   for (const m of meshes) {
     const rel = new THREE.Matrix4().multiplyMatrices(inv, m.matrixWorld);
-    if (m.userData.lochTeil || m.geometry === WATTE_GEO || m.material === SCHNITT_MAT || !m.geometry.attributes.position) {   // Kleinkram: ganz auf eine Seite
+    if (m.userData.lochTeil || m.geometry === WATTE_GEO || !m.geometry.attributes.position) {   // Kleinkram: ganz auf eine Seite
       const w = new THREE.Vector3().setFromMatrixPosition(rel);
       const k = m.clone(); k.matrixAutoUpdate = true; rel.decompose(k.position, k.quaternion, k.scale);
       (seite(w) ? bleib : fall).push(k); continue;
     }
-    const geo = m.geometry.index ? m.geometry.toNonIndexed() : m.geometry, pos = geo.attributes.position, nor = geo.attributes.normal, uv = geo.attributes.uv;
-    nm.getNormalMatrix(rel);
-    const seiten = [[[], [], []], [[], [], []]];   // [bleib, fall] × [pos, nor, uv]
-    const ecke = i => ({ p: new THREE.Vector3().fromBufferAttribute(pos, i).applyMatrix4(rel), n: nor ? new THREE.Vector3().fromBufferAttribute(nor, i).applyMatrix3(nm).normalize() : null, u: uv ? [uv.getX(i), uv.getY(i)] : null });
-    const misch = (x, y, t) => ({ p: x.p.clone().lerp(y.p, t), n: x.n ? x.n.clone().lerp(y.n, t).normalize() : null, u: x.u ? [x.u[0] + (y.u[0] - x.u[0]) * t, x.u[1] + (y.u[1] - x.u[1]) * t] : null });
-    const dreieck = (w, e1, e2, e3) => {
-      const S = seiten[w];
-      for (const e of [e1, e2, e3]) { S[0].push(e.p.x, e.p.y, e.p.z); if (e.n) S[1].push(e.n.x, e.n.y, e.n.z); if (e.u) S[2].push(...e.u); }
-      const fl = e2.p.clone().sub(e1.p).cross(e3.p.clone().sub(e1.p)).length() / 2;
-      if (w === 0) flB += fl; else flF += fl;
-    };
-    for (let i = 0; i < pos.count; i += 3) {
-      const E = [ecke(i), ecke(i + 1), ecke(i + 2)];
-      const D = E.map(e => e.p.clone().sub(p0).dot(n) * s);   // > 0 = bleibt
-      if (D.every(d => d >= 0)) { dreieck(0, ...E); continue; }
-      if (D.every(d => d <= 0)) { dreieck(1, ...E); continue; }
-      // ✂️ Dreieck genau an der Ebene zerschneiden
-      const poly = [[], []];
-      for (let k = 0; k < 3; k++) {
-        const e = E[k], f = E[(k + 1) % 3], de = D[k], df = D[(k + 1) % 3];
-        if (de >= 0) poly[0].push(e); else poly[1].push(e);
-        if ((de > 0 && df < 0) || (de < 0 && df > 0)) {
-          const x = misch(e, f, de / (de - df)); poly[0].push(x); poly[1].push(x);
-          randP.add(x.p); randN++; randPkte.push(x.p);
-        }
-      }
-      poly.forEach((pl, w) => { for (let k = 1; k + 1 < pl.length; k++) dreieck(w, pl[0], pl[k], pl[k + 1]); });
-    }
-    seiten.forEach((S, w) => {
-      if (!S[0].length) return;
-      const g2 = new THREE.BufferGeometry();
-      g2.setAttribute('position', new THREE.Float32BufferAttribute(S[0], 3));
-      if (S[1].length) g2.setAttribute('normal', new THREE.Float32BufferAttribute(S[1], 3)); else g2.computeVertexNormals();
-      if (S[2].length) g2.setAttribute('uv', new THREE.Float32BufferAttribute(S[2], 2));
-      const k = new THREE.Mesh(g2, m.material); k.castShadow = true; k.renderOrder = m.renderOrder;
-      (w === 0 ? bleib : fall).push(k);
-    });
+    const X = meshSchnitt(m, rel, p0, n, SCHNITT_MAT), b = s > 0 ? 0 : 1;   // b = diese Seite bleibt
+    bleib.push(...X.teile[b]); fall.push(...X.teile[1 - b]); flB += X.flaeche[b]; flF += X.flaeche[1 - b];
+    for (const q of X.rand) { randP.add(q); randN++; randPkte.push(q); }
   }
   if (!fall.length || flF < 1e-5) return { gefangen: false };
   // Teil neu zusammensetzen: nur was bleibt
@@ -4671,8 +4637,6 @@ function schneiden(o, teil, P, N) {
   if (randPkte.length) { const ds = randPkte.map(q => q.distanceTo(mitte)).sort((x, y) => x - y); randR = ds[Math.floor(ds.length * 0.6)]; }   // nicht die Ohren mitzählen
   const r = clamp((randN ? randR * 0.92 : 0.08), 0.03, 0.32);
   for (const [h, sg] of [[tp.g, -s], [fg, s]]) {
-    const d = new THREE.Mesh(new THREE.CircleGeometry(r, 18), SCHNITT_MAT);
-    d.position.copy(mitte).addScaledVector(n, sg * 0.004); d.quaternion.setFromUnitVectors(VORNE_Z, n.clone().multiplyScalar(sg)); h.add(d);
     for (let k = 0; k < 5; k++) { const w = new THREE.Mesh(WATTE_GEO, WATTE_MAT); w.position.copy(mitte).addScaledVector(n, sg * 0.02).add(new THREE.Vector3(rnd(-1, 1), rnd(-1, 1), rnd(-1, 1)).multiplyScalar(r * 0.5)); w.scale.setScalar(r * rnd(0.18, 0.32)); w.userData.lochTeil = true; h.add(w); }
   }
   // was am abgeschnittenen Stück dranhängt, fällt mit (Bauch durch → Schwanz/Arme/Kopf mit)
@@ -4702,27 +4666,6 @@ function fallenLassen(e) {   // 🪚 alles, was noch übrig ist, plumpst runter 
 }
 // 🪚 IN DER MITTE DURCHGESÄGT (Moderbart, Video 2): oben Kopf + Arme + Brust, unten Bauch + Schwanz.
 // Kuscheltier – an der Schnittstelle quillt nur Watte raus.
-function geoTeilen(m, schnittY) {   // ein Mesh in zwei Meshes zerschneiden (oberhalb / unterhalb von schnittY im Eltern-Raum)
-  m.updateMatrix();
-  const geo = m.geometry.index ? m.geometry.toNonIndexed() : m.geometry, pos = geo.attributes.position, n = pos.count;
-  const hoch = [], tief = [], v = new THREE.Vector3();
-  for (let i = 0; i < n; i += 3) {
-    let y = 0; for (let k = 0; k < 3; k++) y += v.fromBufferAttribute(pos, i + k).applyMatrix4(m.matrix).y;
-    (y / 3 >= schnittY ? hoch : tief).push(i);
-  }
-  const machen = liste => {
-    if (!liste.length) return null;
-    const g2 = new THREE.BufferGeometry();
-    for (const [name, att] of Object.entries(geo.attributes)) {
-      const arr = new Float32Array(liste.length * 3 * att.itemSize);
-      liste.forEach((i, j) => { for (let k = 0; k < 3 * att.itemSize; k++) arr[j * 3 * att.itemSize + k] = att.array[i * att.itemSize + k]; });
-      g2.setAttribute(name, new THREE.BufferAttribute(arr, att.itemSize));
-    }
-    const neu = new THREE.Mesh(g2, m.material); neu.position.copy(m.position); neu.quaternion.copy(m.quaternion); neu.scale.copy(m.scale); neu.castShadow = true;
-    return neu;
-  };
-  return [machen(hoch), machen(tief)];
-}
 const SCHNITT_MAT = new THREE.MeshStandardMaterial({ color: 0xf4efe6, roughness: 1, side: THREE.DoubleSide });
 function halbieren(e) {
   const z = e.zerrupft; if (!z || z.halb) return;
@@ -4735,18 +4678,20 @@ function halbieren(e) {
   const oben = new THREE.Group(), unten = new THREE.Group();
   for (const h of [oben, unten]) { h.position.copy(ru.g.position); h.quaternion.copy(ru.g.quaternion); szene.add(h); }
   const SY = -0.02;   // Schnitt-Höhe: mitten durch den Bauch
-  for (const c of [...ru.g.children]) {
-    if (!c.isMesh) { oben.add(c); continue; }
-    const [a, b] = geoTeilen(c, SY);
-    if (a) oben.add(a); if (b) unten.add(b);
+  ru.g.updateMatrixWorld(true);
+  const inv = ru.g.matrixWorld.clone().invert(), rel = new THREE.Matrix4(), S0 = new THREE.Vector3(0, SY, 0), ms = [];
+  ru.g.traverse(m => { if (m.isMesh) ms.push(m); });
+  for (const m of ms) {
+    rel.multiplyMatrices(inv, m.matrixWorld);
+    if (m.userData.lochTeil || m.geometry === WATTE_GEO) { const k = m.clone(); rel.decompose(k.position, k.quaternion, k.scale); (k.position.y >= SY ? oben : unten).add(k); continue; }
+    const X = meshSchnitt(m, rel, S0, OBEN, SCHNITT_MAT);
+    for (const k of X.teile[0]) oben.add(k); for (const k of X.teile[1]) unten.add(k);
   }
   szene.remove(ru.g);
   oben.updateMatrixWorld(true); unten.updateMatrixWorld(true);
   for (const p of z.teile) if (p !== ru) { p.g.updateMatrixWorld(true); (p.name === 'schwanz' ? unten : oben).attach(p.g); }
-  // Schnittfläche: weiße Watte-Scheibe + dicke Watte-Bäusche
+  // dicke Watte-Bäusche an der Schnittfläche
   for (const [h, s] of [[oben, -1], [unten, 1]]) {
-    const deckel = new THREE.Mesh(new THREE.CircleGeometry(1, 22), SCHNITT_MAT);
-    deckel.rotation.x = s > 0 ? -Math.PI / 2 : Math.PI / 2; deckel.position.y = SY; deckel.scale.set(0.3, 0.29, 1); h.add(deckel);
     for (let k = 0; k < 8; k++) { const a = k / 8 * Math.PI * 2; watteBausch(h, Math.cos(a) * 0.2, SY + s * 0.01, Math.sin(a) * 0.19, 0.04); }
     watteBausch(h, 0, SY + s * 0.03, 0, 0.07);
     h.traverse(o => { o.castShadow = true; });

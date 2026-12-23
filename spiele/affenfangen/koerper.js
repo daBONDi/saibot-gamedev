@@ -1,6 +1,7 @@
 // 🧸 Mit den liegenden Plüsch-Körpern spielen: nehmen, werfen, zerreißen, sägen, bohren, platt hauen, aufspießen …
 // Welches Monster was kann, hängt von seiner Waffe ab. Alles ist nur Stoff und Watte.
 // Online: jede Aktion ist ein Ereignis { k: 'kp', von, id, a, … } – der Host prüft es und schickt es an alle.
+import { meshSchnitt } from './schnitt.js?v=2';
 export function koerperSpiel(w) {
   const { THREE, szene, kamera, leichen, affen, WATTE_GEO, WATTE_MAT, SCHNITT_MAT, SFX, rnd, clamp, flocke, inWand, vorwaerts, kraterMesh, kraterGroesse } = w;
   const TEILE_MAX = 60, SPIESS_MAX = 3, SAEGE_ZEIT = 0.6;
@@ -38,42 +39,19 @@ export function koerperSpiel(w) {
   function zerteilen(p, P, N) {
     const g = p.g, n = N.clone().normalize();
     g.updateMatrixWorld(true);
-    const inv = g.matrixWorld.clone().invert(), nm = new THREE.Matrix3(), rel = new THREE.Matrix4();
+    const inv = g.matrixWorld.clone().invert(), rel = new THREE.Matrix4();
     const seiten = [[], []], mitten = [new THREE.Vector3(), new THREE.Vector3()], zahlen = [0, 0], rand = [];
     const meshes = []; g.traverse(m => { if (m.isMesh) meshes.push(m); });
     for (const m of meshes) {
       rel.multiplyMatrices(inv, m.matrixWorld);
       const pos0 = m.geometry.attributes.position;
-      if (m.userData.lochTeil || m.geometry === WATTE_GEO || m.material === SCHNITT_MAT || !pos0) {   // Kleinkram: ganz auf eine Seite
+      if (m.userData.lochTeil || m.geometry === WATTE_GEO || !pos0) {   // Kleinkram: ganz auf eine Seite
         const k = m.clone(); rel.decompose(k.position, k.quaternion, k.scale);
         seiten[v1.copy(k.position).sub(P).dot(n) >= 0 ? 0 : 1].push(k); continue;
       }
-      const geo = m.geometry.index ? m.geometry.toNonIndexed() : m.geometry, pos = geo.attributes.position, nor = geo.attributes.normal, uv = geo.attributes.uv;
-      nm.getNormalMatrix(rel);
-      const S = [[[], [], []], [[], [], []]];
-      const dazu = (s, e) => { S[s][0].push(e.p.x, e.p.y, e.p.z); if (e.n) S[s][1].push(e.n.x, e.n.y, e.n.z); if (e.u) S[s][2].push(e.u[0], e.u[1]); mitten[s].add(e.p); zahlen[s]++; };
-      const ecke = i => ({ p: new THREE.Vector3().fromBufferAttribute(pos, i).applyMatrix4(rel), n: nor ? new THREE.Vector3().fromBufferAttribute(nor, i).applyMatrix3(nm).normalize() : null, u: uv ? [uv.getX(i), uv.getY(i)] : null });
-      const misch = (a, b, t) => ({ p: a.p.clone().lerp(b.p, t), n: a.n ? a.n.clone().lerp(b.n, t).normalize() : null, u: a.u ? [a.u[0] + (b.u[0] - a.u[0]) * t, a.u[1] + (b.u[1] - a.u[1]) * t] : null });
-      for (let i = 0; i + 2 < pos.count; i += 3) {
-        const E = [ecke(i), ecke(i + 1), ecke(i + 2)], D = E.map(e => v1.copy(e.p).sub(P).dot(n));
-        const s = D.every(d => d >= 0) ? 0 : D.every(d => d <= 0) ? 1 : -1;
-        if (s >= 0) { for (const e of E) dazu(s, e); continue; }
-        const poly = [[], []];
-        for (let k = 0; k < 3; k++) {
-          const a = E[k], b = E[(k + 1) % 3], da = D[k], db = D[(k + 1) % 3];
-          poly[da >= 0 ? 0 : 1].push(a);
-          if ((da > 0 && db < 0) || (da < 0 && db > 0)) { const x = misch(a, b, da / (da - db)); poly[0].push(x); poly[1].push(x); rand.push(x.p); }
-        }
-        poly.forEach((pl, w2) => { for (let k = 1; k + 1 < pl.length; k++) for (const e of [pl[0], pl[k], pl[k + 1]]) dazu(w2, e); });
-      }
-      S.forEach((x, s) => {
-        if (!x[0].length) return;
-        const g2 = new THREE.BufferGeometry();
-        g2.setAttribute('position', new THREE.Float32BufferAttribute(x[0], 3));
-        if (x[1].length) g2.setAttribute('normal', new THREE.Float32BufferAttribute(x[1], 3)); else g2.computeVertexNormals();
-        if (x[2].length) g2.setAttribute('uv', new THREE.Float32BufferAttribute(x[2], 2));
-        const k = new THREE.Mesh(g2, m.material); k.castShadow = true; k.renderOrder = m.renderOrder; seiten[s].push(k);
-      });
+      const X = meshSchnitt(m, rel, P, n, SCHNITT_MAT);
+      for (const s of [0, 1]) { seiten[s].push(...X.teile[s]); mitten[s].add(X.summe[s]); zahlen[s] += X.zahl[s]; }
+      for (const x of X.rand) rand.push(x);
     }
     if (zahlen[0] < 30 || zahlen[1] < 30) return null;   // nichts Richtiges getroffen
     const mitte = new THREE.Vector3(); for (const x of rand) mitte.add(x); if (rand.length) mitte.divideScalar(rand.length); else mitte.copy(P);
@@ -82,8 +60,6 @@ export function koerperSpiel(w) {
     for (const c of [...g.children]) g.remove(c);
     [g, neuG].forEach((G, s) => {
       const sg = s ? 1 : -1;   // Schnittfläche schaut zur anderen Seite – dort quillt Watte raus
-      const d = new THREE.Mesh(new THREE.CircleGeometry(r, 18), SCHNITT_MAT);
-      d.position.copy(mitte).addScaledVector(n, sg * 0.004); d.quaternion.setFromUnitVectors(VORNE, v1.copy(n).multiplyScalar(sg)); seiten[s].push(d);
       for (let k = 0; k < 5; k++) { const x = new THREE.Mesh(WATTE_GEO, WATTE_MAT); x.position.copy(mitte).addScaledVector(n, sg * 0.02).add(v1.set(rnd(-1, 1), rnd(-1, 1), rnd(-1, 1)).multiplyScalar(r * 0.5)); x.scale.setScalar(r * rnd(0.18, 0.32)); x.userData.lochTeil = true; seiten[s].push(x); }
       const c = mitten[s].divideScalar(zahlen[s]);   // neue Mitte, damit es sich richtig dreht und liegt
       for (const k of seiten[s]) { k.position.sub(c); G.add(k); }
