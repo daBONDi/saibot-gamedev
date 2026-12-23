@@ -5894,6 +5894,27 @@ function fremdeGlaetten(dt) {
 // ---------------------------------------------------------------------
 const VOICE_WEITE = 25;
 const voice = { aus: false, spricht: false, mikro: null, mikroFehler: false, raus: null, mikroLaut: null, anrufe: new Map(), holt: false };
+// 👹🐒 Monster hören die Affen höher (piepsig), Affen hören die Monster tiefer, dumpf und dunkel. Im gleichen Team: ganz normal.
+const STIMMEN = { normal: { hoehe: 1, tief: 20000, bass: 0, laut: 1 }, piepsig: { hoehe: 1.4, tief: 20000, bass: 0, laut: 1 }, dunkel: { hoehe: 0.72, tief: 850, bass: 5, laut: 1.1 } };
+const stimmeArt = (hoerer, sprecher) => !hoerer || istMonster(hoerer) === istMonster(sprecher) ? 'normal' : istMonster(hoerer) ? 'piepsig' : 'dunkel';
+function stimmeBauen(a, quelle, ziel) {
+  const S = { art: '', tief: a.createBiquadFilter(), bass: a.createBiquadFilter(), laut: a.createGain(), ton: null };
+  S.tief.type = 'lowpass'; S.tief.frequency.value = 20000; S.tief.Q.value = 0.5; S.bass.type = 'lowshelf'; S.bass.frequency.value = 220; S.bass.gain.value = 0;
+  S.tief.connect(S.bass).connect(S.laut).connect(ziel);
+  if (!a.stimmeDa) a.stimmeDa = a.audioWorklet ? a.audioWorklet.addModule('stimme.js?v=1').then(() => true, () => false) : Promise.resolve(false);
+  S.fertig = a.stimmeDa.then(ok => {
+    if (S.weg) return;
+    if (ok) { S.ton = new AudioWorkletNode(a, 'stimme', { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [1], channelCount: 1, channelCountMode: 'explicit' }); quelle.connect(S.ton).connect(S.tief); const art = S.art; S.art = ''; stimmeSetzen(a, S, art || 'normal'); }
+    else quelle.connect(S.tief);   // alter Browser: nur dumpf, nicht tiefer
+  });
+  return S;
+}
+function stimmeSetzen(a, S, art) {
+  if (S.art === art) return;
+  S.art = art; const w = STIMMEN[art], t = a.currentTime;
+  S.tief.frequency.setTargetAtTime(Math.min(w.tief, a.sampleRate / 2 - 100), t, 0.05); S.bass.gain.setTargetAtTime(w.bass, t, 0.05); S.laut.gain.setTargetAtTime(w.laut, t, 0.05);
+  if (S.ton) S.ton.parameters.get('hoehe').setValueAtTime(w.hoehe, t);
+}
 function voiceRaus() {   // Das, was wir schicken: ein Strom aus dem Web-Audio (am Anfang still)
   const a = audio();
   if (voice.raus || !a || !a.createMediaStreamDestination) return voice.raus;
@@ -5946,12 +5967,12 @@ function voiceAbspielen(A, strom) {
   A.raum = a.createPanner(); Object.assign(A.raum, { panningModel: 'HRTF', distanceModel: 'linear', refDistance: 2, maxDistance: VOICE_WEITE, rolloffFactor: 1 });
   A.laut = a.createGain(); A.laut.gain.value = 1;
   A.quelle.connect(A.messer);
-  A.quelle.connect(A.raum).connect(A.laut).connect(a.destination);
+  A.stimme = stimmeBauen(a, A.quelle, A.raum); A.raum.connect(A.laut).connect(a.destination);
 }
 function voiceAuflegen(pid) {
   const A = voice.anrufe.get(pid);
   if (!A) return;
-  voice.anrufe.delete(pid);
+  voice.anrufe.delete(pid); if (A.stimme) { A.stimme.weg = true; if (A.stimme.ton) A.stimme.ton.disconnect(); }
   try { A.call.close(); } catch (e) { /* egal */ }
   try { if (A.laut) A.laut.disconnect(); if (A.quelle) A.quelle.disconnect(); } catch (e) { /* egal */ }
   if (A.el) A.el.srcObject = null;
@@ -5989,6 +6010,7 @@ function voiceUpdate() {
     if (!A.raum) continue;
     const e = andere.get(pid); if (!e) continue;
     setzePos(A.raum, e.pos.x, e.pos.y + 0.5, e.pos.z);
+    stimmeSetzen(ac, A.stimme, stimmeArt(ich, e));
     A.laut.gain.setTargetAtTime(voice.aus ? 0 : 1, ac.currentTime, 0.05);
     A.messer.getByteTimeDomainData(A.daten);
     let summe = 0; for (const x of A.daten) summe += (x - 128) * (x - 128);
@@ -6321,4 +6343,4 @@ if ($('vrTest')) {   // 🧪 Seite mit Emulator neu laden (oder wieder ohne)
 }
 
 // Für Tests von außen
-window.AFFEN = { waffeAusloesen, faulBeissen, fotoStand, kopfKippen, zustandPaket, musikWunsch, neuerAffe, sicherePlaetze, weitWeg, karteLaden, erwischen, inWand, get KP() { return KP; }, mzSetzen, mzUmschalten, schneiden, erwischtBild, halbieren, tabletKnopf, tabletsMalen, get karte() { return karte; }, aufspiessen, vr, vrKlettern, vrKameraSetzen, vrTafelUpdate, leichen, ritzZiel, packWunsch, faulMund, haltePunkt, lochSchnitt, monsterFrei, faenge, monsterWaehlen, sb, sbRolle, sbBot, sbBauen, sbAuf, sbZu, KOLL_N: () => KOLL.length, hammerKopfOrt, baueMuetze, MUETZE_ORT, MONSTER_TYPEN, lochMesh, bauchLoch, WR, tasten, MUSIK, spiel, affen, hand, lavaSetzen, get ich() { return ich; }, offlineStarten, KOLL, setzeBlick(g, n) { gier = g; nick = n; }, THREE, baueMonster, baueAffe, zerrupfen, szene, kamera, get ichZupf() { return ichZupf; }, get ichPack() { return ichPack; }, teilImGriff, lochZiel, kosmetikSetzen, baueWaffe, armSetzen, waffeAnimieren };
+window.AFFEN = { voice, voiceAbspielen, stimmeBauen, stimmeSetzen, stimmeArt, waffeAusloesen, faulBeissen, fotoStand, kopfKippen, zustandPaket, musikWunsch, neuerAffe, sicherePlaetze, weitWeg, karteLaden, erwischen, inWand, get KP() { return KP; }, mzSetzen, mzUmschalten, schneiden, erwischtBild, halbieren, tabletKnopf, tabletsMalen, get karte() { return karte; }, aufspiessen, vr, vrKlettern, vrKameraSetzen, vrTafelUpdate, leichen, ritzZiel, packWunsch, faulMund, haltePunkt, lochSchnitt, monsterFrei, faenge, monsterWaehlen, sb, sbRolle, sbBot, sbBauen, sbAuf, sbZu, KOLL_N: () => KOLL.length, hammerKopfOrt, baueMuetze, MUETZE_ORT, MONSTER_TYPEN, lochMesh, bauchLoch, WR, tasten, MUSIK, spiel, affen, hand, lavaSetzen, get ich() { return ich; }, offlineStarten, KOLL, setzeBlick(g, n) { gier = g; nick = n; }, THREE, baueMonster, baueAffe, zerrupfen, szene, kamera, get ichZupf() { return ichZupf; }, get ichPack() { return ichPack; }, teilImGriff, lochZiel, kosmetikSetzen, baueWaffe, armSetzen, waffeAnimieren };
