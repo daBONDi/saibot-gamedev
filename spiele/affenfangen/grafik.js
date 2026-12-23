@@ -38,7 +38,7 @@ export function kinoGrafik(renderer, szene, kamera, sonne) {
   function pixelSetzen(p) { if (renderer.getPixelRatio() !== p && !renderer.xr.isPresenting) { renderer.setPixelRatio(p); if (K) K.composer.setPixelRatio(p); } }
   function bauen() {
     renderer.getDrawingBufferSize(groesse);
-    const ziel = new THREE.WebGLRenderTarget(groesse.x, groesse.y, { type: THREE.HalfFloatType, samples: 2 });
+    const ziel = new THREE.WebGLRenderTarget(groesse.x, groesse.y, { type: THREE.HalfFloatType, samples: vollePixel > 1 ? 0 : 2 });
     const composer = new EffectComposer(renderer, ziel);
     composer.setPixelRatio(renderer.getPixelRatio()); composer.setSize(innerWidth, innerHeight);
     const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth / 2, innerHeight / 2), 0.35, 0.5, 1), gr = bloom.setSize.bind(bloom), kino = new ShaderPass(KINO);
@@ -58,7 +58,7 @@ export function kinoGrafik(renderer, szene, kamera, sonne) {
         ruhe -= d; mittel += (d - mittel) * Math.min(1, d * 4);
         if (ruhe < 0) { langsam = mittel > 1 / 48 ? langsam + d : 0; if (langsam > 1.2) { stufe++; langsam = 0; ruhe = 2; mittel = 1 / 60; merken(); } }
       }
-      pixelSetzen(Math.min(vollePixel, stufe === 0 ? 1.25 : stufe === 1 ? 1 : 0.8));
+      pixelSetzen(Math.min(vollePixel, stufe === 0 ? 1.1 : stufe === 1 ? 0.9 : 0.75));
       const schatten = stufe < 2; if (sonne.castShadow !== schatten) sonne.castShadow = schatten;
       renderer.shadowMap.autoUpdate = false; if (bild % (stufe ? 3 : 2) === 0) renderer.shadowMap.needsUpdate = true;   // Schatten nicht in jedem Bild neu
       if (stufe >= 1) { renderer.render(szene, kamera); return; }
