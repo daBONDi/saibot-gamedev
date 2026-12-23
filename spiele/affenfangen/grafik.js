@@ -30,11 +30,11 @@ export function kinoGrafik(renderer, szene, kamera, sonne) {
   const handy = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
   let wahl = 'auto'; try { wahl = localStorage.getItem('affenfangen-grafik') || 'auto'; } catch (e) { /* egal */ }
   if (!['auto', 'schoen', 'schnell'].includes(wahl)) wahl = 'auto';
-  let stufe = 0, K = null, langsam = 0, mittel = 1 / 60, alt = 0, ruhe = 2.5, bild = 0;   // stufe: 0 = alles, 1 = ohne Leuchten, 2 = auch ohne Schatten und mit weniger Bildpunkten
+  let stufe = 0, K = null, langsam = 0, mittel = 1 / 60, alt = 0, ruhe = 2.5, bild = 0, gut = 0, zuViel = false;   // stufe: 0 = alles, 1 = ohne Leuchten, 2 = auch ohne Schatten und mit weniger Bildpunkten
   const vollePixel = Math.min(devicePixelRatio, 2);
   const groesse = new THREE.Vector2();
-  const merken = () => { try { localStorage.setItem('affenfangen-grafikstufe', stufe); } catch (e) { /* egal */ } };
-  const start = (neu) => { let m = 0; if (!neu) try { m = +localStorage.getItem('affenfangen-grafikstufe') || 0; } catch (e) { /* egal */ } stufe = wahl === 'schnell' || (wahl === 'auto' && handy) ? 2 : wahl === 'auto' ? Math.min(2, m) : 0; ruhe = 2.5; langsam = 0; mittel = 1 / 60; };
+  const merken = () => { try { localStorage.setItem('affenfangen-grafikstufe2', stufe); } catch (e) { /* egal */ } };
+  const start = (neu) => { let m = 1; if (!neu) try { m = +(localStorage.getItem('affenfangen-grafikstufe2') ?? 1); } catch (e) { /* egal */ } if (neu) zuViel = false; gut = 0; stufe = wahl === 'schnell' || (wahl === 'auto' && handy) ? 2 : wahl === 'auto' ? Math.min(2, m) : 0; ruhe = 2.5; langsam = 0; mittel = 1 / 60; };
   function pixelSetzen(p) { if (renderer.getPixelRatio() !== p && !renderer.xr.isPresenting) { renderer.setPixelRatio(p); if (K) K.composer.setPixelRatio(p); } }
   function bauen() {
     renderer.getDrawingBufferSize(groesse);
@@ -56,8 +56,9 @@ export function kinoGrafik(renderer, szene, kamera, sonne) {
       const jetzt = performance.now() / 1000, d = alt ? Math.min(0.25, jetzt - alt) : 1 / 60; alt = jetzt; bild++;
       if (wahl === 'auto' && stufe < 2 && document.visibilityState === 'visible') {   // 🐢 gut eine Sekunde unter 48 Bildern → eine Stufe runter (und fürs nächste Mal merken)
         ruhe -= d; mittel += (d - mittel) * Math.min(1, d * 4);
-        if (ruhe < 0) { langsam = mittel > 1 / 48 ? langsam + d : 0; if (langsam > 1.2) { stufe++; langsam = 0; ruhe = 2; mittel = 1 / 60; merken(); } }
+        if (ruhe < 0) { langsam = mittel > 1 / 48 ? langsam + d : 0; if (langsam > 1.2) { if (stufe === 0) zuViel = true; stufe++; langsam = 0; ruhe = 2; mittel = 1 / 60; merken(); } }
       }
+      if (wahl === 'auto' && stufe === 1 && !zuViel && !handy) { gut = ruhe < 0 && mittel < 1 / 55 ? gut + d : 0; if (gut > 4) { stufe = 0; gut = 0; ruhe = 1.5; merken(); } }   // 🚀 läuft locker → Leuchten dazu (nur ein Versuch)
       pixelSetzen(Math.min(vollePixel, stufe === 0 ? 1.1 : stufe === 1 ? 0.9 : 0.75));
       const schatten = stufe < 2; if (sonne.castShadow !== schatten) sonne.castShadow = schatten;
       renderer.shadowMap.autoUpdate = false; if (bild % (stufe ? 3 : 2) === 0) renderer.shadowMap.needsUpdate = true;   // Schatten nicht in jedem Bild neu
