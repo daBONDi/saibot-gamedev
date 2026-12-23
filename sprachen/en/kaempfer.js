@@ -1,6 +1,7 @@
 // 🇬🇧 Wörterbuch Deutsch → Englisch für "kaempfer". {0} {1} = Platzhalter für Zahlen/Namen.
 window.SPRACH_TEXTE = {
  "hat": "has",
+ "hast": "have",
  "haben": "have",
  "gespielt:": ":",
  "war": "was",
