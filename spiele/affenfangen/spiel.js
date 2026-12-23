@@ -22,7 +22,7 @@ import { fotosFuerKarte, fotoMerken, fotoStand } from './texturen.js?v=2';
 import * as ANI from './animation.js?v=1';
 import { koerperSpiel } from './koerper.js?v=5';
 import { meshSchnitt } from './schnitt.js?v=2';
-import { speedrunBauen, SR_ZEIT } from './speedrun.js?v=4';
+import { speedrunBauen, SR_ZEIT } from './speedrun.js?v=5';
 import { kinoGrafik } from './grafik.js?v=1';
 import { kosmetikAnbauen, koOk, zufallsKo, laden, bananenDazu, ladenZeigen, KOSMETIK, SLOTS, koSichern } from './kosmetik.js?v=8';
 
@@ -6320,7 +6320,7 @@ function schleife(jetzt) {
   sonneFolgen();
   const tempo = srAn() && ich && spiel.laeuft ? clamp((ich.vel.length() - 5) / 9, 0, 1) : 0; tempoBild += (tempo - tempoBild) * Math.min(1, dt * 5);
   const sicht = 80 + tempoBild * 10; if (!vr.an && Math.abs(kamera.fov - sicht) > 0.05) { kamera.fov = sicht; kamera.updateProjectionMatrix(); }   // 💨 schnell = weiterer Blick
-  if (vr.an) renderer.render(szene, vrKamera); else GRAFIK.zeichnen({ tempo: tempoBild, leuchten: karte.id === 'speedrun' ? 0.42 : 0.18, satt: karte.id === 'speedrun' ? 1.12 : 1.06 });
+  if (vr.an) renderer.render(szene, vrKamera); else if (karte.id === 'speedrun') GRAFIK.zeichnen({ tempo: tempoBild, leuchten: 0.42, satt: 1.12 }); else renderer.render(szene, kamera);   // die anderen Karten bleiben, wie sie waren
   if (!vr.an && vorschau && vorschau.visible && (!spiel.laeuft || ladenOffen)) {
     // Vorschau obendrauf zeichnen
     renderer.autoClear = false; renderer.clearDepth();

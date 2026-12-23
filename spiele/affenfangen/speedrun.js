@@ -127,9 +127,9 @@ export function speedrunBauen(w) {
         const e = 2 * l - 0.8 + 1.2; platt(e, e + 3.2, -1.7, 1.7, -0.4); sprung(1.2, -0.4); punkt(e + 1, 0, -0.4, 'sprung'); vor(e + 3.2, -0.4); },
       trampolin() { const h = zw(3.2, 4.2) + schwer * 0.8, [x, zz] = ort(2.9, 0); saeule(x, zz, 1.5, c.y - 1.9, c.y - 0.7, huepfMat, 'pilz', { huepf: true }); const ring = deko(new THREE.TorusGeometry(1.36, 0.07, 8, 40), kanteMat, x, c.y - 0.7, zz, false); ring.rotation.x = Math.PI / 2; felsen.push([x, c.y - 1.9, zz, 1.4, 1.8, 1.4]); sprung(1.4, -0.7);
         platt(5.6, 9.4, -1.8, 1.8, h); punkt(2.9, 0, -0.7, 'sprung'); punkt(6.6, 0, h, 'sprung'); punkt(9, 0, h, 'lauf'); vor(9.4, h); },
-      hangeln() { const l = 8 + schwer * 5; for (const s of [-1, 1]) { K(-0.9, l + 0.9, s * 0.75 - 0.09, s * 0.75 + 0.09, 1.72, 1.9, holmMat, 'metall'); for (const f of [-0.75, l + 0.75]) K(f - 0.12, f + 0.12, s * 1.35 - 0.12, s * 1.35 + 0.12, 0, 2.1, holmMat, 'metall'); }
-        for (const f of [-0.75, l + 0.75]) K(f - 0.1, f + 0.1, -1.45, 1.45, 1.9, 2.08, holmMat, 'metall'); K(-0.9, l + 0.9, -0.3, 0.3, 1.72, 1.86, holmMat, 'metall'); for (let f = 0; f < l; f += 0.8) K(f - 0.11, f + 0.11, -0.95, 0.95, 1.74, 1.88, holmMat, 'metall');   // so tief, dass man vom Boden aus rankommt
-        platt(l, l + 3.2, -1.7, 1.7, 0); punkt(-0.3, 0, 0, 'lauf'); punkt(0.6, 0, 0.4, 'hangel'); punkt(l - 0.6, 0, 0.4, 'hangel'); punkt(l + 0.8, 0, 0, 'sprung'); punkt(l + 2.8, 0, 0, 'lauf'); vor(l + 3.2, 0); },
+      sprossen() { const n = 6 + Math.round(schwer * 3), d = 1.45 + schwer * 0.65; let f = 0;   // 🪜 Brücke aus einzelnen Balken: von einem zum nächsten ziehen und schwingen
+        for (let i = 0; i < n; i++) { f += d; const y = Math.sin(i / (n - 1) * Math.PI) * -0.7; K(f - 0.2, f + 0.2, -1.5, 1.5, y - 0.25, y, holmMat, 'metall'); for (const s of [-1, 1]) { const [x, zz] = ort(f, s * 1.52); kanten.push([x, c.y + y - 0.12, zz, c.n ? 0.44 : 0.06, 0.29, c.n ? 0.06 : 0.44, th.kante]); } sprung(d - 0.4, i ? 0.1 : -0.1); punkt(f, 0, y, 'sprung'); }
+        f += d - 0.2; platt(f, f + 3.2, -1.7, 1.7, 0); sprung(d - 0.4, 0); punkt(f + 0.8, 0, 0, 'sprung'); punkt(f + 2.8, 0, 0, 'lauf'); vor(f + 3.2, 0); },
       tunnel() { const l = 11; platt(1.6, 1.6 + l, -1.7, 1.7, 0); sprung(1.6, 0); K(1.6, 1.6 + l, -1.7, -1.4, 0, 2.7, th.seite); K(1.6, 1.6 + l, 1.4, 1.7, 0, 2.7, th.seite); K(1.6, 1.6 + l, -1.7, 1.7, 2.7, 3, th.seite);
         let s = z() < 0.5 ? 1 : -1; punkt(2.2, 0, 0, 'sprung'); for (let f = 4; f < l; f += 2.9) { K(f, f + 0.45, s > 0 ? 0 : -1.4, s > 0 ? 1.4 : 0, 0, 2.7, th.seite); punkt(f + 0.2, -s * 0.7, 0, 'lauf'); const [x, zz] = ort(f + 1.5, 0); kanten.push([x, c.y + 2.66, zz, c.n ? 0.08 : 2.6, 0.05, c.n ? 2.6 : 0.08, th.kante]); s = -s; } punkt(1.2 + l, 0, 0, 'lauf'); vor(1.6 + l, 0); },
       balken() { let s = 0; const b = 0.42 - schwer * 0.14; let f = 0; for (let i = 0; i < 3; i++) { const l = zw(3, 4); K(f, f + l, s - b, s + b, -0.35, 0, belag, flaeche); const n = clamp(s + (z() < 0.5 ? -1.6 : 1.6), -1.6, 1.6); if (i < 2) { K(f + l - 2 * b, f + l, Math.min(s, n) - b, Math.max(s, n) + b, -0.35, 0, belag, flaeche); punkt(f + l - b, s, 0, 'lauf'); punkt(f + l - b, n, 0, 'lauf'); s = n; } f += l; }
@@ -151,7 +151,7 @@ export function speedrunBauen(w) {
       }
     }
     // ⏱️ Medaillen-Zeiten aus der Länge der Strecke
-    const TEMPO = { lauf: 5, sprung: 6.5, kletter: 3, hangel: 4, wand: 7 }; let t = 0;
+    const TEMPO = { lauf: 5, sprung: 6.5, kletter: 3, wand: 7 }; let t = 0;
     L.weg.forEach((q, i) => { if (i) t += Math.max(0.12, q.p.distanceTo(L.weg[i - 1].p) / TEMPO[q.art]); q.t = t; });
     L.gold = Math.round(t * 1.25); L.silber = Math.round(Math.min(230, t * 1.9)); L.bronze = Math.round(Math.min(SR_ZEIT - 10, t * 3));
 
@@ -268,7 +268,7 @@ export function speedrunBauen(w) {
     geist.updateMatrixWorld();
     for (let i = 0; i < 2; i++) { const s = i ? 1 : -1, sch = w.schulter[i];
       if (o.h) zB.set(o.h[4 + i * 3], o.h[5 + i * 3], o.h[6 + i * 3]), geist.worldToLocal(zB);
-      else { const ph = t * (S.uhr == null ? 1.5 : 7) + i * Math.PI; if (o.art === 'hangel' || o.art === 'kletter') zB.set(s * 0.35, 1 + Math.sin(ph) * 0.35, 0.35 + Math.cos(ph) * 0.2); else if (S.uhr == null) zB.set(s * 0.45, -0.35 + Math.sin(ph) * 0.03, 0.25); else zB.set(s * 0.45, -0.1 + Math.sin(ph) * 0.4, 0.45 + Math.cos(ph) * 0.55); }
+      else { const ph = t * (S.uhr == null ? 1.5 : 7) + i * Math.PI; if (o.art === 'kletter') zB.set(s * 0.35, 1 + Math.sin(ph) * 0.35, 0.35 + Math.cos(ph) * 0.2); else if (S.uhr == null) zB.set(s * 0.45, -0.35 + Math.sin(ph) * 0.03, 0.25); else zB.set(s * 0.45, -0.1 + Math.sin(ph) * 0.4, 0.45 + Math.cos(ph) * 0.55); }
       w.armSetzen(G.arme[i], G.haende[i], sch, zB, 1.1); }
     G.zisch(t, tempo); geist.visible = !(w.ich().pos.distanceTo(geist.position) < 0.9);
   }
