@@ -72,7 +72,7 @@ const MONSTER = {
   faul: { ab: 8, name: '🧟 Faulzahn', waffe: 'gebiss', kraft: '🦷 Kopf abbeißen', abk: 1, arm: 0x39452c, reich: 2.5 },   // eigener Zombie-Plüschaffe (Idee: „Rot" aus GILLA): packen, ranziehen, Kopf abbeißen
   cyborg: { ab: 10, name: '🦾 Cyborg', waffe: 'robohand', kraft: '🦾 Robo-Faust', abk: 1, arm: 0x8a8a8e, reich: 2.2 },   // halb Affe, halb Roboter
   verschollen: { ab: 15, name: '🤍 Verschollener', waffe: 'dolch', kraft: '🗡️ Dolch in der Hand', abk: 1, arm: 0xe8e4dc, reich: 2.0 },   // weißer Kuschelaffe, Mund weggerissen
-  hammertimer: { ab: 20, name: '🔨 Hammertimer', waffe: 'hammer', kraft: '🔨 Druckwelle + Platthauen', abk: 1, arm: 0xc81e1e, reich: 2.0 },   // knallroter Affe, hohle Augenhöhlen
+  hammertimer: { ab: 20, name: '🔨 Hammertimer', waffe: 'hammer', kraft: '🔨 Druckwelle + Platthauen', abk: 1, arm: 0xc81e1e, reich: 2.5 },   // knallroter Affe, hohle Augenhöhlen
   knochen: { ab: 25, name: '🦴 Knochenspießer', waffe: 'zinken', kraft: '🦴 Aufspießen', abk: 1, arm: 0x24606e, reich: 2.3 },   // eigenes Monster (Idee: „The Skewer" aus GILLA): Knochen-Spieße fahren aus der Hand
   hunter: { ab: 30, name: '🦍 Hunter', waffe: 'keine', kraft: '✊ Packen & Reißen', abk: 1, arm: 0x3a3a40, reich: 2.6 },   // keine Waffe: kann nur packen und reißen
 };
@@ -104,7 +104,7 @@ const SPIESS_TEMPO = 0.65;   // 🐢 mit ausgefahrener Waffe (Spieße, Bohrer, S
 const spiessBremse = e => (istKnochen(e) || istMz(e)) && istMonster(e) && e.waffeAus && !(e.turboT > 0) ? SPIESS_TEMPO : istFaul(e) && istMonster(e) ? 1.06 : 1;   // 🧟 Faulzahn: ein kleines bisschen schneller
 function beideHaende(w) { return w === 'zinken'; }   // 🦴 Knochen-Spieße sitzen an BEIDEN Händen
 const waffenHand = e => istMz(e) && e.waffeAus;   // 🦾 Waffe draußen → mit der rechten Hand kann man nicht greifen, klettern oder sich abstoßen
-const armWaffe = e => istBohrer(e) || istCyborg(e) || istSaege(e);   // rechts sitzt die Waffe direkt am Arm (🤖 Schrotti + 🍄 Moderbart: in der Mehrzweckhand)           // Waffe sitzt direkt am rechten Arm (keine Hand)
+const armWaffe = e => istBohrer(e) || istCyborg(e) || istSaege(e) || istHammer(e);   // rechts sitzt die Waffe direkt am Arm (🤖 Schrotti + 🍄 Moderbart: in der Mehrzweckhand)           // Waffe sitzt direkt am rechten Arm (keine Hand)
 const kannPacken = e => istHunter(e) || istBohrer(e) || istCyborg(e) || istFaul(e);
 const istSaege = e => monsterOk(e.monsterTyp) === 'moder';         // 🪚 Moderbart
 const istMz = e => istBohrer(e) || istSaege(e);                      // 🦾 MEHRZWECKHAND: Roboterhand ↔ Waffe (Taste R)
@@ -1237,23 +1237,19 @@ function baueWaffeNackt(typ) {
   const holz = STD(0x8a5a2b), metall = STD(0xb8bcc4, { metalness: 0.8, roughness: 0.3 }), dunkel = STD(0x2a2c30, { metalness: 0.4 });
   let dreh = null;
   if (typ === 'hammer') {
-    // 🔨 Vorschlaghammer, steckt DURCH die Hand: heller Holzstiel, dunkelblauer Griff, dunkelgrauer Kopf (eine Seite flach, eine Seite wie ein Keil)
-    const stahl = STD(0x33363c, { metalness: 0.35, roughness: 0.6 }), kante = STD(0x5a5e66, { metalness: 0.5, roughness: 0.35 });
-    const hell = STD(0xe6bd8a, { roughness: 0.7 }), blau = STD(0x123a9a, { roughness: 0.45 });
-    teil(new THREE.CylinderGeometry(0.033, 0.03, 0.42, 12), blau, 0, 0, -0.1, Math.PI / 2);                  // dunkelblauer Griff (geht durch die Faust)
-    teil(new THREE.SphereGeometry(0.03, 10, 8), blau, 0, 0, -0.31);
-    teil(new THREE.CylinderGeometry(0.04, 0.033, 0.26, 12), hell, 0, 0, 0.24, Math.PI / 2);                  // Holzstiel: wird zur Mitte dicker …
-    teil(new THREE.CylinderGeometry(0.036, 0.04, 0.26, 12), hell, 0, 0, 0.5, Math.PI / 2);                   // … und zum Kopf wieder etwas dünner
-    teil(new THREE.CylinderGeometry(0.062, 0.062, 0.12, 14), stahl, 0, 0, 0.66, Math.PI / 2);                // runde Hülse, in der der Stiel steckt
-    const B = 0.15, T = 0.15;   // Kopf-Breite (x) und -Tiefe (z)
-    teil(new THREE.BoxGeometry(B, 0.16, T), stahl, 0, 0, 0.74);                                               // Mitte
-    teil(new THREE.BoxGeometry(B, 0.1, T), stahl, 0, -0.13, 0.74);                                            // flache Schlagseite
-    teil(new THREE.BoxGeometry(B * 0.9, 0.015, T * 0.9), kante, 0, -0.186, 0.74);                             // blanke Schlagfläche
-    const keilGeo = new THREE.BoxGeometry(B, 0.2, T), kp = keilGeo.attributes.position;                       // Keil-Seite: läuft schmal zu
+    // 🔨 NUR der Hammerkopf, direkt am Arm (kein Stiel, kein Griff, keine Hand): unten flache Schlagseite, oben ein Keil
+    const stahl = STD(0x5c616b, { metalness: 0.15, roughness: 0.55 }), kante = STD(0x9aa0aa, { metalness: 0.25, roughness: 0.35 });
+    const B = 0.27, T = 0.27, Z = 0.12;   // Breite (x), Tiefe (z), Abstand vom Arm-Ende
+    teil(new THREE.CylinderGeometry(0.115, 0.1, 0.1, 16), stahl, 0, 0, -0.04, Math.PI / 2);                    // Hülse: hier steckt der Arm drin
+    teil(new THREE.TorusGeometry(0.108, 0.014, 6, 18), kante, 0, 0, -0.08);
+    teil(new THREE.BoxGeometry(B, 0.29, T), stahl, 0, 0, Z);                                                   // Mitte
+    teil(new THREE.BoxGeometry(B, 0.18, T), stahl, 0, -0.23, Z);                                               // flache Schlagseite
+    teil(new THREE.BoxGeometry(B * 0.9, 0.025, T * 0.9), kante, 0, -0.33, Z);                                  // blanke Schlagfläche
+    const keilGeo = new THREE.BoxGeometry(B, 0.34, T), kp = keilGeo.attributes.position;                       // Keil-Seite: läuft schmal zu
     for (let i = 0; i < kp.count; i++) if (kp.getY(i) > 0) { kp.setZ(i, kp.getZ(i) * 0.22); kp.setX(i, kp.getX(i) * 0.9); }
     keilGeo.computeVertexNormals();
-    teil(keilGeo, stahl, 0, 0.18, 0.74);
-    teil(new THREE.BoxGeometry(B * 0.9, 0.012, T * 0.2), kante, 0, 0.283, 0.74);                              // blanke Keil-Kante
+    teil(keilGeo, stahl, 0, 0.315, Z);
+    teil(new THREE.BoxGeometry(B * 0.9, 0.02, T * 0.2), kante, 0, 0.49, Z);                                    // blanke Keil-Kante
   } else if (typ === 'zinken') {
     // 🦴 Knochen-Manschette ums Handgelenk, vorne EIN langer, dünner Knochen-Spieß
     const knochen = STD(0xeee4c8, { roughness: 0.55 }), gelenk = STD(0xc8b890, { roughness: 0.7 }), alt = STD(0x8a7650, { roughness: 0.9 });
@@ -1373,7 +1369,7 @@ function waffeAnimieren(w, schwungT, turbo, t) {
   const p = ANI.schlag(schwungT), dtW = clamp(t - (u.zeitAlt ?? t), 0, 0.05); u.zeitAlt = t;
   w.rotation.set(0, 0, 0); w.position.set(0, 0, 0);
   if (u.typ === 'hacke') w.rotation.x = -1.2 + p * 2.2;         // ausholen und zuschlagen
-  else if (u.typ === 'hammer') w.rotation.x = -0.75 + p * 1.9;   // 🔨 ausholen und draufhauen
+  else if (u.typ === 'hammer') w.rotation.x = -0.25 + p * 0.9;   // 🔨 Hammer-Arm: das Handgelenk knickt beim Draufhauen
   else if (u.typ === 'dolch') { w.position.z = p * 0.3; w.rotation.x = -p * 0.25; }
   // 🗡️ schnell zustechen
   else if (u.typ === 'robohand') { w.position.z = p * 0.4; if (u.finger) for (const f of u.finger) f.rotation.x = 0.35 + p * 0.9; }   // 🦾 Faust vorstoßen
@@ -1652,13 +1648,14 @@ function baueHammertimer() {
   // grimmiger Mund mit Zähnen
   const htMund = kt(new THREE.BoxGeometry(0.17, 0.045, 0.02), dunkel, 0, -0.14, 0.292);
   for (let k = 0; k < 6; k++) kt(new THREE.BoxGeometry(0.022, 0.028 + (k % 2) * 0.008, 0.012), zahn, -0.065 + k * 0.026, -0.135, 0.3);
-  // Hände: dunkelrot – rechts steckt der Hammer DURCH die Hand
+  // links eine dunkelrote Hand – rechts ist der Arm selbst der Hammer (der Hammerkopf kommt als Waffe)
   const { arme, haende } = armeBauen(fell, 0.085, (h, i) => {
+    if (i === 1) { h.userData.bohrHand = true; return; }
     teil(new THREE.SphereGeometry(0.11, 12, 10), haut, 0, 0, 0, 1.1, 0.78, 1.2, h);
     for (let k = 0; k < 3; k++) { const f = teil(new THREE.CapsuleGeometry(0.03, 0.06, 4, 8), haut, (k - 1) * 0.055, -0.01, 0.12, 1, 1, 1, h); f.rotation.x = Math.PI / 2 + 0.35; }
   });
   g.scale.setScalar(1.3);
-  g.userData = { fell, arme, haende, maxArm: 1.4, monster: true, schulter: [new THREE.Vector3(-0.3, 0.27, 0.03), new THREE.Vector3(0.3, 0.27, 0.03)],
+  g.userData = { fell, arme, haende, maxArm: 1.65, monster: true, schulter: [new THREE.Vector3(-0.3, 0.27, 0.03), new THREE.Vector3(0.3, 0.27, 0.03)],
     wackel(t, rede = 0) {
       kopf.rotation.y = Math.sin(t * 0.7) * 0.22; kopf.rotation.z = Math.sin(t * 0.5) * 0.06;
       htMund.scale.y = 1 + rede * 2.4; htMund.position.y = -0.14 - rede * 0.045;   // 🗣️
@@ -2454,7 +2451,7 @@ function ichArmeFarbe() {
   ichHaende.forEach((h, i) => { h.userData.krallen.visible = monster && !(bohrArm && i === 1); for (const f of h.userData.faust) f.visible = !(bohrArm && i === 1); });
   if (!ichWaffe || ichWaffe.userData.typ !== waffeOk(ich.waffe)) {
     if (ichWaffe) ichHaende[1].remove(ichWaffe);
-    ichWaffe = baueWaffe(waffeOk(ich.waffe)); ichWaffe.scale.setScalar(ich.waffe === 'robohand' ? 1.9 : ich.waffe === 'dolch' ? 1.1 : ich.waffe === 'hammer' ? 0.9 : 0.8);
+    ichWaffe = baueWaffe(waffeOk(ich.waffe)); ichWaffe.scale.setScalar(ich.waffe === 'robohand' ? 1.9 : ich.waffe === 'dolch' ? 1.1 : ich.waffe === 'hammer' ? 0.62 : 0.8);
     ichWaffe.traverse(o => { o.frustumCulled = false; });
     ichHaende[1].add(ichWaffe);
     if (ichWaffeL) { ichHaende[0].remove(ichWaffeL); ichWaffeL = null; }
@@ -2903,6 +2900,7 @@ function ichBewegen(dt) {
     }
     else if (h.gedrueckt && !festgehalten(e)) wo = tmpA.copy(kamera.position).addScaledVector(handRichtung(h.seite, tmpB), reich * 0.85);
     else if (i === 1 && monster && istCyborg(e) && ichPack && e.schwungT > 0) wo = tmpA.copy(kamera.position).addScaledVector(kamera.getWorldDirection(tmpB), 0.55 + Math.sin((1 - e.schwungT / 0.35) * Math.PI) * 0.45);   // 🦾 Faust schnellt zum Affen
+    else if (i === 1 && monster && istHammer(e)) wo = kamera.localToWorld(tmpA.set(0.5, -0.5 + Math.sin(jetzt * 2) * 0.012, -0.8));   // 🔨 Hammerkopf unten rechts, damit man noch was sieht
     else if (i === 1 && monster && istCyborg(e)) wo = kamera.localToWorld(tmpA.set(0.27, -0.24 + Math.sin(jetzt * 2 + i) * 0.01, -0.42));   // 🦾 Robo-Hand gut sichtbar
     else wo = kamera.localToWorld(ANI.ichRuhe(h.seite, i, tmpA));
     e.haende[i].copy(wo);
@@ -3300,7 +3298,7 @@ function hammerKopfOrt(e, ziel) {   // wo ist der Hammerkopf gerade? (null = Arm
   hamD.subVectors(e.haende[1], e.pos);
   const l = hamD.length();
   if (l < 1.0) return null;
-  return ziel.copy(e.haende[1]).addScaledVector(hamD, 0.6 / l);
+  return ziel.copy(e.haende[1]).addScaledVector(hamD, 0.12 / l);   // der Hammerkopf sitzt direkt am Arm-Ende
 }
 function hammerUpdate(dt, liste) {
   if (dt <= 0) return;
