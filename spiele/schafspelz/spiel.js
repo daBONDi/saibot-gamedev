@@ -11680,6 +11680,7 @@ function chatZeigeNachricht(n) {
   z.className = 'chat-zeile' + (n.geist ? ' geist' : '');
   if (n.system) { z.textContent = n.text; z.style.color = n.farbe; }
   else {
+    z.dataset.nichtUebersetzen = '';   // 🌍 was Freunde schreiben, bleibt genau so
     const name = document.createElement('b');
     name.textContent = (n.geist ? '👻 ' : '') + n.name + ': ';
     name.style.color = n.farbe;

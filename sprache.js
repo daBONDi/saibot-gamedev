@@ -45,6 +45,8 @@
         teile.forEach((t, i) => { if (i % 2) { nr.push(t); q += '([\\s\\S]*?)'; } else { q += t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); if (t.length > lang.length) lang = t; bst += (t.match(/[A-Za-zÄÖÜäöüß]/g) || []).length; } });
         if (bst >= 2) muster.push({ q: new RegExp('^' + q + '$'), nr, en: en.split(/\{(\d+)\}/), lang, bst });
       } else if (/\d/.test(de)) { const a = de.match(ZAHL), b = en.match(ZAHL) || []; if (a.join() === b.join()) mitZahl.set(de.replace(ZAHL, '#'), en.replace(ZAHL, '#')); } }
+    const nackt = t => t.replace(/^[^\p{L}]+|[^\p{L}]+$/gu, '');   // „🌀 Schrotti“ hilft auch bei „Schrotti“
+    for (const de in D) { const k = nackt(de), w = nackt(D[de]); if (/[{}\d]/.test(de) || k === de || k.length < 4 || !w) continue; if (!genau.has(k)) genau.set(k, w); if (!gross.has(k.toUpperCase())) gross.set(k.toUpperCase(), w.toUpperCase()); }
     muster.sort((a, b) => b.bst - a.bst);
     const w = [...genau.keys()].filter(k => !/\{\d+\}/.test(k) && k.length >= 3 && k.length < 90 && BUCHST.test(k)).sort((a, b) => b.length - a.length).map(k => k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
     if (w.length) phrasen = new RegExp(`(?<![\\p{L}\\d])(?:${w.join('|')})(?![\\p{L}\\d])`, 'gu');
