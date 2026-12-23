@@ -27,7 +27,7 @@ export function speedrunBauen(w) {
   fotoMerken({ tempel: [T.stein], wiese: [T.gras], platten: [T.metall], schnee: [T.schnee], eis: [T.eis], fels: [T.basalt] });
   const M = (map, o = {}) => new THREE.MeshStandardMaterial({ map, roughness: 0.85, ...o });
   const THEMEN = [
-    { name: '🌅 Wolken-Tempel', oben: M(T.gras), seite: M(T.stein), kante: 0xffc45a, kraft: 1.5, meer: 0, gras: [0x6f9a34, 0xb4c95a],
+    { name: '🌅 Wolken-Tempel', oben: M(T.gras), seite: M(T.stein), kante: 0xffc45a, kraft: 1.5, meer: 0, gras: [0x35601a, 0x7fa038],
       zenit: 0x2f6fc4, horizont: 0xffc795, tief: 0xffe0bd, sonne: 0xffd9a0, wolke: 0xfff0dc, dunkel: 0xd58f7c, weg: [40, 26, -60], licht: 3.0, hemi: 0.35, near: 60, far: 230, sterne: 0 },
     { name: '🌃 Neon-Nacht', oben: M(T.metall, { metalness: 0.75, roughness: 0.32 }), seite: M(T.metall, { metalness: 0.75, roughness: 0.45, color: 0x9aa4c0 }), kante: 0x22e0ff, kante2: 0xff2fb0, kraft: 3.2, meer: 2, gras: null,
       zenit: 0x060a24, horizont: 0x5a2478, tief: 0x1a1038, sonne: 0xb9c8ff, wolke: 0x4a2a78, dunkel: 0x120a30, weg: [-45, 38, -50], licht: 1.7, hemi: 0.75, near: 45, far: 200, sterne: 1 },
@@ -101,14 +101,14 @@ export function speedrunBauen(w) {
       const farbe = th.kante2 && kanten.length % 8 >= 4 ? th.kante2 : th.kante;
       for (const [x, zz, bx, bz] of [[px, pz - t / 2, b + 0.1, 0.06], [px, pz + t / 2, b + 0.1, 0.06], [px - b / 2, pz, 0.06, t], [px + b / 2, pz, 0.06, t]]) kanten.push([x, yo - 0.1, zz, bx, 0.07, bz, farbe]);
       if (natur && Math.min(b, t) > 1.4) felsen.push([px, yo - dick, pz, b * 0.52, zw(1.2, 2.6) + Math.min(b, t) * 0.3, t * 0.52]);
-      if (th.gras) for (let i = 0, n = Math.min(260, b * t * 13); i < n; i++) { const x = z() - 0.5, zz = z() - 0.5; if (Math.max(Math.abs(x), Math.abs(zz)) > 0.3 || z() < 0.25) halme.push([px + x * b * 0.96, yo, pz + zz * t * 0.96, z()]); }
+      if (th.gras) for (let i = 0, n = Math.min(900, b * t * 34); i < n; i++) { const x = z() - 0.5, zz = z() - 0.5; if (Math.max(Math.abs(x), Math.abs(zz)) > 0.3 || z() < 0.25) halme.push([px + x * b * 0.96, yo, pz + zz * t * 0.96, z()]); }
       return m;
     };
     const vor = (f, y, s = 0) => { const [x, zz] = ort(f, s); c.x = x; c.z = zz; c.y += y; };
     const sprung = (weite, hoch) => L.spruenge.push({ weite, hoch });
     const tor = (f, art) => {   // Leuchtring, durch den man durch muss
       const [x, zz] = ort(f, 0), g = new THREE.Group(); g.position.set(x, c.y + 1.75, zz); g.rotation.y = c.n ? Math.PI / 2 : 0;
-      const mat = new THREE.MeshStandardMaterial({ color: 0x111111, emissive: art === 'ziel' ? 0xffc93a : art === 'start' ? 0x4dff88 : th.kante, emissiveIntensity: 3 });
+      const mat = new THREE.MeshStandardMaterial({ color: 0x111111, emissive: art === 'ziel' ? 0xffc93a : art === 'start' ? 0x2fff78 : th.kante, emissiveIntensity: art === 'start' ? 1.6 : 3 });
       const ring = new THREE.Mesh(new THREE.TorusGeometry(2.0, 0.07, 12, 64), mat); g.add(ring);
       const rahmen = new THREE.Mesh(new THREE.TorusGeometry(2.17, 0.13, 10, 48), new THREE.MeshStandardMaterial({ color: 0x2a2e38, metalness: 0.85, roughness: 0.3 })); rahmen.castShadow = true; g.add(rahmen);
       const pm = portalMat.clone(); pm.uniforms.zeit = uni.zeit; pm.uniforms.farbe.value = mat.emissive; g.add(new THREE.Mesh(new THREE.CircleGeometry(1.95, 40), pm));
@@ -174,7 +174,7 @@ export function speedrunBauen(w) {
     const lichter = ferne.filter((q, i) => i % 3 === 0); if (th.kante2 || th.meer === 1) viele(KU, lm, lichter, ([x, y, zz, a], i, m) => { o.position.set(x, y + a * 0.7, zz); o.scale.set(0.35, a * 1.2, 0.35); m.setColorAt(i, farbe.set(i % 2 && th.kante2 ? th.kante2 : th.kante).multiplyScalar(2.5)); }, false);
     // 🌿 Gras, das im Wind weht
     if (halme.length) {
-      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([-0.022, 0, 0, 0.022, 0, 0, 0, 0.24, 0.05], 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute([0, 1, 0, 0, 1, 0, 0, 1, 0], 3));
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([-0.016, 0, 0, 0.016, 0, 0, 0, 0.17, 0.04], 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute([0, 1, 0, 0, 1, 0, 0, 1, 0], 3));
       const gm = new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, roughness: 0.9 }); gm.onBeforeCompile = s => { s.uniforms.zeit = uni.zeit; s.vertexShader = 'uniform float zeit;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n float wehen = position.y * position.y * 4.0; transformed.x += sin(zeit * 2.2 + instanceMatrix[3].x * 0.7 + instanceMatrix[3].z) * wehen * 0.35;'); };
       const a = Farbe(th.gras[0]), b = Farbe(th.gras[1]); viele(g, gm, halme, ([x, y, zz, q], i, m) => { o.position.set(x, y, zz); o.rotation.y = q * 40; o.scale.set(1 + q, 0.6 + q * 0.9, 1 + q); m.setColorAt(i, farbe.copy(a).lerp(b, q)); }, false);
     }
@@ -251,7 +251,9 @@ export function speedrunBauen(w) {
   }
   function neu() { S.beste = S.letzte = null; S.geistSpur = null; neustart(true); geistWeg(); w.blick(0, -0.12); }
   function geistWeg() { if (geist) { szene.remove(geist); geist.traverse(o => { if (o.isMesh) o.material.dispose(); }); geist = null; } }
-  function geistOrt(t, z) {   // eigene Bestzeit nachspielen – oder Zisch läuft die Gold-Zeit vor
+  function geistOrt(t, z) {
+    if (S.uhr == null) { z.set(L.start.x + 2.6, L.start.y + 0.45, L.tore[0].p.z + 1.3); const e = w.ich(); return { ry: Math.atan2(-(e.pos.x - z.x), -(e.pos.z - z.z)), art: 'wartet' }; }   // wartet neben dem Start und schaut dich an
+    // eigene Bestzeit nachspielen – oder Zisch läuft die Gold-Zeit vor
     if (S.geistSpur) { const i = Math.min(S.geistSpur.length - 2, Math.floor(t * 20)); if (i < 0) return null; const a = S.geistSpur[i], b = S.geistSpur[i + 1], q = clamp(t * 20 - i, 0, 1); z.set(a[0] + (b[0] - a[0]) * q, a[1] + (b[1] - a[1]) * q, a[2] + (b[2] - a[2]) * q); return { ry: a[3], art: 'spur', h: a }; }
     const W = L.weg, tt = t * W[W.length - 1].t / L.gold; let i = 1; while (i < W.length - 1 && W[i].t < tt) i++;
     const a = W[i - 1], b = W[i], q = clamp((tt - a.t) / Math.max(0.01, b.t - a.t), 0, 1); z.lerpVectors(a.p, b.p, q); if (b.art === 'sprung') z.y += Math.sin(q * Math.PI) * Math.min(1.4, a.p.distanceTo(b.p) * 0.22);

@@ -22,7 +22,7 @@ import { fotosFuerKarte, fotoMerken, fotoStand } from './texturen.js?v=2';
 import * as ANI from './animation.js?v=1';
 import { koerperSpiel } from './koerper.js?v=5';
 import { meshSchnitt } from './schnitt.js?v=2';
-import { speedrunBauen, SR_ZEIT } from './speedrun.js?v=1';
+import { speedrunBauen, SR_ZEIT } from './speedrun.js?v=2';
 import { kinoGrafik } from './grafik.js?v=1';
 import { kosmetikAnbauen, koOk, zufallsKo, laden, bananenDazu, ladenZeigen, KOSMETIK, SLOTS, koSichern } from './kosmetik.js?v=8';
 
@@ -2459,7 +2459,8 @@ function ichArmeFarbe() {
   const zi = !monster && srAn();   // ⚡ Zisch
   ichFell.color.set(monster ? farbe : zi ? '#12c9bd' : (fm.farbe ?? ich.farbe));
   if (ichFell.map !== (monster || zi ? FELL_TEX : fm.map || FELL_TEX)) { ichFell.map = monster || zi ? FELL_TEX : fm.map || FELL_TEX; ichFell.needsUpdate = true; }
-  ichHaut.color.set(monster ? new THREE.Color(farbe).multiplyScalar(0.8) : zi ? 0x1c2230 : HAUT);
+  ichHaut.color.set(monster ? new THREE.Color(farbe).multiplyScalar(0.8) : zi ? 0x36425e : HAUT);
+  ichHaende.forEach(h => { let b = h.userData.zischBand; if (zi && !b) { b = h.userData.zischBand = new THREE.Mesh(new THREE.TorusGeometry(0.075, 0.014, 8, 28), new THREE.MeshStandardMaterial({ color: 0x222222, emissive: 0xff8a1a, emissiveIntensity: 2.2 })); b.position.set(0, 0.01, 0.05); b.frustumCulled = false; h.add(b); } if (b) b.visible = zi; });   // ⚡ Leucht-Armband
   const bohrArm = monster && armWaffe(ich);   // 🌀 Schrotti / 🦾 Cyborg: rechts keine Hand, nur die Waffe
   const cyb = monster && istCyborg(ich);
   ichArme[1].material = cyb ? ICH_STAHL : ichFell;   // 🦾 dünner Eisenstab-Arm
