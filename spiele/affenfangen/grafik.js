@@ -26,36 +26,42 @@ const KINO = {
     }`,
 };
 
-export function kinoGrafik(renderer, szene, kamera) {
+export function kinoGrafik(renderer, szene, kamera, sonne) {
   const handy = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
   let wahl = 'auto'; try { wahl = localStorage.getItem('affenfangen-grafik') || 'auto'; } catch (e) { /* egal */ }
   if (!['auto', 'schoen', 'schnell'].includes(wahl)) wahl = 'auto';
-  let stufe = 0, K = null, langsam = 0, mittel = 1 / 60, alt = 0, ruhe = 4;   // stufe: 0 = alles, 1 = weniger Pixel, 2 = ohne Kino-Effekte
+  let stufe = 0, K = null, langsam = 0, mittel = 1 / 60, alt = 0, ruhe = 2.5, bild = 0;   // stufe: 0 = alles, 1 = ohne Leuchten, 2 = auch ohne Schatten und mit weniger Bildpunkten
   const vollePixel = Math.min(devicePixelRatio, 2);
   const groesse = new THREE.Vector2();
-  const start = () => { stufe = wahl === 'schnell' || (wahl === 'auto' && handy) ? 2 : 0; ruhe = 4; langsam = 0; pixel(); };
-  function pixel() { const p = stufe ? Math.min(1, vollePixel) : vollePixel; if (renderer.getPixelRatio() !== p && !renderer.xr.isPresenting) { renderer.setPixelRatio(p); if (K) K.composer.setPixelRatio(p); } }
+  const merken = () => { try { localStorage.setItem('affenfangen-grafikstufe', stufe); } catch (e) { /* egal */ } };
+  const start = (neu) => { let m = 0; if (!neu) try { m = +localStorage.getItem('affenfangen-grafikstufe') || 0; } catch (e) { /* egal */ } stufe = wahl === 'schnell' || (wahl === 'auto' && handy) ? 2 : wahl === 'auto' ? Math.min(2, m) : 0; ruhe = 2.5; langsam = 0; mittel = 1 / 60; };
+  function pixelSetzen(p) { if (renderer.getPixelRatio() !== p && !renderer.xr.isPresenting) { renderer.setPixelRatio(p); if (K) K.composer.setPixelRatio(p); } }
   function bauen() {
     renderer.getDrawingBufferSize(groesse);
-    const ziel = new THREE.WebGLRenderTarget(groesse.x, groesse.y, { type: THREE.HalfFloatType, samples: 4, stencilBuffer: true });   // stencil = für echte Bohrlöcher
+    const ziel = new THREE.WebGLRenderTarget(groesse.x, groesse.y, { type: THREE.HalfFloatType, samples: 2 });
     const composer = new EffectComposer(renderer, ziel);
     composer.setPixelRatio(renderer.getPixelRatio()); composer.setSize(innerWidth, innerHeight);
-    const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth / 2, innerHeight / 2), 0.35, 0.5, 1), kino = new ShaderPass(KINO);
+    const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth / 2, innerHeight / 2), 0.35, 0.5, 1), gr = bloom.setSize.bind(bloom), kino = new ShaderPass(KINO);
+    bloom.setSize = (b, h) => gr(b / 2, h / 2);   // Leuchten ist sowieso unscharf → halbe Auflösung reicht
     composer.addPass(new RenderPass(szene, kamera)); composer.addPass(bloom); composer.addPass(kino); composer.addPass(new OutputPass());
     K = { composer, bloom, kino };
   }
   start();
   addEventListener('resize', () => { if (K) K.composer.setSize(innerWidth, innerHeight); });
   return {
-    get wahl() { return wahl; }, get stufe() { return stufe; }, get an() { return stufe < 2; },
-    setzen(w) { wahl = w; try { localStorage.setItem('affenfangen-grafik', w); } catch (e) { /* egal */ } start(); },
+    get wahl() { return wahl; }, get stufe() { return stufe; }, get an() { return stufe < 1; },
+    setzen(w) { wahl = w; try { localStorage.setItem('affenfangen-grafik', w); } catch (e) { /* egal */ } start(true); merken(); },
+    aus() { pixelSetzen(vollePixel); renderer.shadowMap.autoUpdate = true; alt = 0; ruhe = 2.5; },   // andere Karten: alles wie immer
     zeichnen(o = {}) {
-      const jetzt = performance.now() / 1000, d = Math.min(0.2, jetzt - alt); alt = jetzt;
-      if (wahl === 'auto' && stufe < 2 && document.visibilityState === 'visible') {   // 🐢 länger unter 38 Bildern pro Sekunde → eine Stufe runter
-        ruhe -= d; mittel += (d - mittel) * 0.05;
-        if (ruhe < 0) { langsam = mittel > 1 / 38 ? langsam + d : 0; if (langsam > 3) { stufe++; langsam = 0; ruhe = 4; pixel(); } }
+      const jetzt = performance.now() / 1000, d = alt ? Math.min(0.25, jetzt - alt) : 1 / 60; alt = jetzt; bild++;
+      if (wahl === 'auto' && stufe < 2 && document.visibilityState === 'visible') {   // 🐢 gut eine Sekunde unter 48 Bildern → eine Stufe runter (und fürs nächste Mal merken)
+        ruhe -= d; mittel += (d - mittel) * Math.min(1, d * 4);
+        if (ruhe < 0) { langsam = mittel > 1 / 48 ? langsam + d : 0; if (langsam > 1.2) { stufe++; langsam = 0; ruhe = 2; mittel = 1 / 60; merken(); } }
       }
-      if (stufe >= 2) { renderer.render(szene, kamera); return; }
+      pixelSetzen(Math.min(vollePixel, stufe === 0 ? 1.25 : stufe === 1 ? 1 : 0.8));
+      const schatten = stufe < 2; if (sonne.castShadow !== schatten) sonne.castShadow = schatten;
+      renderer.shadowMap.autoUpdate = false; if (bild % (stufe ? 3 : 2) === 0) renderer.shadowMap.needsUpdate = true;   // Schatten nicht in jedem Bild neu
+      if (stufe >= 1) { renderer.render(szene, kamera); return; }
       if (!K) bauen();
       K.bloom.strength = o.leuchten ?? 0.22; K.bloom.threshold = o.schwelle ?? 1;
       K.kino.uniforms.tempo.value = o.tempo || 0; K.kino.uniforms.satt.value = o.satt ?? 1.08;

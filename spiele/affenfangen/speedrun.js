@@ -9,7 +9,19 @@ export const SR_ZEIT = 300;   // höchstens 5 Minuten
 const RAUSCH = `
   float hs(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
   float ns(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(hs(i), hs(i + vec2(1, 0)), f.x), mix(hs(i + vec2(0, 1)), hs(i + vec2(1, 1)), f.x), f.y); }
-  float fbm(vec2 p){ float a = 0.5, s = 0.0; for (int i = 0; i < 5; i++) { s += a * ns(p); p = mat2(1.6, 1.2, -1.2, 1.6) * p; a *= 0.5; } return s; }`;
+  uniform sampler2D rausch; float fbm(vec2 p){ return texture2D(rausch, p * 0.125).r; }`;
+
+// Das Rauschen für Wolken/Lava wird EINMAL ausgerechnet und als Bild benutzt (das ist viel schneller). Kachelt nahtlos.
+function rauschBild(THREE) {
+  const n = 512, d = new Uint8Array(n * n * 4), sum = new Float32Array(n * n); let z = 9; const zf = () => { z = (z * 16807) % 2147483647; return z / 2147483647; };
+  for (let o = 0, g = 8, a = 0.5; o < 5; o++, g *= 2, a *= 0.5) {
+    const t = Float32Array.from({ length: g * g }, zf), f = g / n;
+    for (let y = 0; y < n; y++) { const v = y * f, y0 = v | 0, y1 = (y0 + 1) % g; let b = v - y0; b = b * b * (3 - 2 * b);
+      for (let x = 0; x < n; x++) { const u = x * f, x0 = u | 0, x1 = (x0 + 1) % g; let c = u - x0; c = c * c * (3 - 2 * c); const p = t[y0 * g + x0], q = t[y1 * g + x0]; sum[y * n + x] += a * ((p + (t[y0 * g + x1] - p) * c) * (1 - b) + (q + (t[y1 * g + x1] - q) * c) * b); } }
+  }
+  for (let i = 0; i < n * n; i++) { d[i * 4] = d[i * 4 + 1] = d[i * 4 + 2] = sum[i] * 255; d[i * 4 + 3] = 255; }
+  const t = new THREE.DataTexture(d, n, n); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.needsUpdate = true; return t;
+}
 
 export function speedrunBauen(w) {
   const { THREE, kiste, saeule, deko, malTextur, flecken, zufall, gruppe, szene, renderer } = w;
@@ -38,7 +50,7 @@ export function speedrunBauen(w) {
   ];
 
   // ---------- Himmel + Wolkenmeer (eigene Shader) ----------
-  const uni = { zeit: { value: 0 }, zenit: { value: Farbe(0) }, horizont: { value: Farbe(0) }, tief: { value: Farbe(0) }, sonne: { value: Farbe(0) }, wolke: { value: Farbe(0) }, dunkel: { value: Farbe(0) }, kante: { value: Farbe(0) }, weg: { value: V(0, 1, 0) }, sterne: { value: 0 }, scheibe: { value: 1 }, art: { value: 0 } };
+  const uni = { rausch: { value: rauschBild(THREE) }, zeit: { value: 0 }, zenit: { value: Farbe(0) }, horizont: { value: Farbe(0) }, tief: { value: Farbe(0) }, sonne: { value: Farbe(0) }, wolke: { value: Farbe(0) }, dunkel: { value: Farbe(0) }, kante: { value: Farbe(0) }, weg: { value: V(0, 1, 0) }, sterne: { value: 0 }, scheibe: { value: 1 }, art: { value: 0 } };
   const ENDE = '\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n';
   const himmelMat = new THREE.ShaderMaterial({ uniforms: uni, side: THREE.BackSide, depthWrite: false, fog: false,
     vertexShader: 'varying vec3 r; void main(){ r = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
@@ -76,7 +88,7 @@ export function speedrunBauen(w) {
         }
         gl_FragColor = vec4(mix(c, horizont, weit), 1.0); ${ENDE}
       }` });
-  const portalMat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, uniforms: { zeit: uni.zeit, farbe: { value: Farbe(0) } },
+  const portalMat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, uniforms: { rausch: uni.rausch, zeit: uni.zeit, farbe: { value: Farbe(0) } },
     vertexShader: 'varying vec2 u; void main(){ u = uv - 0.5; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
     fragmentShader: `uniform float zeit; uniform vec3 farbe; varying vec2 u; ${RAUSCH}
       void main(){ float r = length(u) * 2.0, w = atan(u.y, u.x); float n = ns(vec2(w * 2.0 + r * 5.0 - zeit * 1.5, r * 5.0 - zeit)); gl_FragColor = vec4(farbe * (0.1 + n * 0.35) * smoothstep(1.0, 0.85, r) * (0.25 + r * r), 1.0); ${ENDE} }` });
@@ -101,7 +113,7 @@ export function speedrunBauen(w) {
       const farbe = th.kante2 && kanten.length % 8 >= 4 ? th.kante2 : th.kante;
       for (const [x, zz, bx, bz] of [[px, pz - t / 2, b + 0.1, 0.06], [px, pz + t / 2, b + 0.1, 0.06], [px - b / 2, pz, 0.06, t], [px + b / 2, pz, 0.06, t]]) kanten.push([x, yo - 0.1, zz, bx, 0.07, bz, farbe]);
       if (natur && Math.min(b, t) > 1.4) felsen.push([px, yo - dick, pz, b * 0.52, zw(1.2, 2.6) + Math.min(b, t) * 0.3, t * 0.52]);
-      if (th.gras) for (let i = 0, n = Math.min(900, b * t * 34); i < n; i++) { const x = z() - 0.5, zz = z() - 0.5; if (Math.max(Math.abs(x), Math.abs(zz)) > 0.3 || z() < 0.25) halme.push([px + x * b * 0.96, yo, pz + zz * t * 0.96, z()]); }
+      if (th.gras) for (let i = 0, n = Math.min(420, b * t * 17); i < n; i++) { const x = z() - 0.5, zz = z() - 0.5; if (Math.max(Math.abs(x), Math.abs(zz)) > 0.3 || z() < 0.25) halme.push([px + x * b * 0.96, yo, pz + zz * t * 0.96, z()]); }
       return m;
     };
     const vor = (f, y, s = 0) => { const [x, zz] = ort(f, s); c.x = x; c.z = zz; c.y += y; };
@@ -111,7 +123,7 @@ export function speedrunBauen(w) {
       const mat = new THREE.MeshStandardMaterial({ color: 0x111111, emissive: art === 'ziel' ? 0xffc93a : art === 'start' ? 0x2fff78 : th.kante, emissiveIntensity: art === 'start' ? 1.6 : 3 });
       const ring = new THREE.Mesh(new THREE.TorusGeometry(2.0, 0.07, 12, 64), mat); g.add(ring);
       const rahmen = new THREE.Mesh(new THREE.TorusGeometry(2.17, 0.13, 10, 48), new THREE.MeshStandardMaterial({ color: 0x2a2e38, metalness: 0.85, roughness: 0.3 })); rahmen.castShadow = true; g.add(rahmen);
-      const pm = portalMat.clone(); pm.uniforms.zeit = uni.zeit; pm.uniforms.farbe.value = mat.emissive; g.add(new THREE.Mesh(new THREE.CircleGeometry(1.95, 40), pm));
+      const pm = portalMat.clone(); pm.uniforms.zeit = uni.zeit; pm.uniforms.rausch = uni.rausch; pm.uniforms.farbe.value = mat.emissive; g.add(new THREE.Mesh(new THREE.CircleGeometry(1.95, 40), pm));
       gruppe.add(g); L.tore.push({ p: V(x, c.y + 0.4, zz), n: c.n, art, mat, ring, gr: 1, blick: c.n === 0 ? 0 : c.n === 1 ? -Math.PI / 2 : Math.PI / 2 });
     };
 
@@ -165,12 +177,12 @@ export function speedrunBauen(w) {
       for (let i = 0; i < p.count; i++) { const y = p.getY(i), k = Math.round(Math.atan2(p.getZ(i), p.getX(i)) * 20) + '|' + y.toFixed(3); stoss[k] ??= 0.75 + r() * 0.5; const rund = 1 - Math.pow(0.5 - y, 1.6) * 0.75, f = y > 0.49 ? 1 : stoss[k] * rund / Math.max(0.12, 1 - (0.5 - y) * 0.92); p.setX(i, p.getX(i) * f); p.setZ(i, p.getZ(i) * f); if (y < 0.49 && y > -0.49) p.setY(i, y + (stoss[k] - 1) * 0.12); uv.setXY(i, uv.getX(i) * 3, uv.getY(i) * 2); }
       g.translate(0, -0.5, 0); g.computeVertexNormals(); return g;
     };
-    const felsMat = th.seite; [0, 1, 2].forEach(k => viele(zapfen(k + 5), felsMat, felsen.filter((q, i) => i % 3 === k), ([x, y, zz, a, h, b], i) => { o.position.set(x, y + 0.02, zz); o.scale.set(a, h, b); o.rotation.y = (i * 1.7) % 6; if (Math.abs(a - b) > 0.4) o.rotation.y = 0; }));
+    const felsMat = th.seite; [0, 1, 2].forEach(k => viele(zapfen(k + 5), felsMat, felsen.filter((q, i) => i % 3 === k), ([x, y, zz, a, h, b], i) => { o.position.set(x, y + 0.02, zz); o.scale.set(a, h, b); o.rotation.y = (i * 1.7) % 6; if (Math.abs(a - b) > 0.4) o.rotation.y = 0; }, false));
     // 🏝️ schwebende Felsen und Türme in der Ferne (weit genug weg von der Strecke)
     const ferne = [], frei = (x, zz, r) => L.weg.every(q => Math.hypot(q.p.x - x, q.p.z - zz) > r + 11);
     for (let i = 0; i < 260 && ferne.length < 90; i++) { const q = L.weg[Math.floor(z() * L.weg.length)].p, wk = z() * 6.28, d = 18 + z() * z() * 110, r = 2 + z() * 5 + d * 0.06, x = q.x + Math.cos(wk) * d, zz = q.z + Math.sin(wk) * d; if (frei(x, zz, r)) ferne.push([x, q.y + zw(-10, 16), zz, r, r * zw(1.3, 2.8), r * zw(0.8, 1.2)]); }
-    [0, 1].forEach(k => { const li = ferne.filter((q, i) => i % 2 === k); viele(zapfen(k + 21, 5), th.seite, li, ([x, y, zz, a, h, b], i) => { o.position.set(x, y, zz); o.scale.set(a, h, b); o.rotation.y = i; }); });
-    const kuppe = new THREE.SphereGeometry(1, 20, 8, 0, 6.3, 0, 1.5708); viele(kuppe, th.oben, ferne, ([x, y, zz, a, h, b], i) => { o.position.set(x, y - 0.05, zz); o.scale.set(a * 1.02, a * 0.22, b * 1.02); o.rotation.y = i >> 1; });
+    [0, 1].forEach(k => { const li = ferne.filter((q, i) => i % 2 === k); viele(zapfen(k + 21, 5), th.seite, li, ([x, y, zz, a, h, b], i) => { o.position.set(x, y, zz); o.scale.set(a, h, b); o.rotation.y = i; }, false); });
+    const kuppe = new THREE.SphereGeometry(1, 20, 8, 0, 6.3, 0, 1.5708); viele(kuppe, th.oben, ferne, ([x, y, zz, a, h, b], i) => { o.position.set(x, y - 0.05, zz); o.scale.set(a * 1.02, a * 0.22, b * 1.02); o.rotation.y = i >> 1; }, false);
     const lichter = ferne.filter((q, i) => i % 3 === 0); if (th.kante2 || th.meer === 1) viele(KU, lm, lichter, ([x, y, zz, a], i, m) => { o.position.set(x, y + a * 0.7, zz); o.scale.set(0.35, a * 1.2, 0.35); m.setColorAt(i, farbe.set(i % 2 && th.kante2 ? th.kante2 : th.kante).multiplyScalar(2.5)); }, false);
     // 🌿 Gras, das im Wind weht
     if (halme.length) {
