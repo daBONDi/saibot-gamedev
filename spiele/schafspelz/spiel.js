@@ -327,6 +327,10 @@ function kw(t) {
   if (neu === undefined) {
     neu = t;
     for (const [alt, ersatz] of KARTE.woerter) neu = neu.split(alt).join(ersatz);
+    if (neu !== t && window.Sprache && Sprache.sprache !== 'de') {   // 🌍 andere Sprache: erst den Satz übersetzen, dann die übersetzten Wörter tauschen
+      neu = Sprache.T(t);
+      for (const [alt, ersatz] of KARTE.woerter) { const a = Sprache.T(alt), b = Sprache.T(ersatz), klein = w => w[0].toLowerCase() + w.slice(1); neu = neu.split(a).join(b).split(klein(a)).join(klein(b)); }
+    }
     if (kwSpeicher.size > 3000) kwSpeicher.clear();
     kwSpeicher.set(schluessel, neu);
   }

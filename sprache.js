@@ -51,7 +51,7 @@
   function nachschlagen(s, tiefe) {
     let e = genau.get(s); if (e !== undefined) return e;
     if (/\d/.test(s)) { e = mitZahl.get(s.replace(ZAHL, '#')); if (e !== undefined) { const z = s.match(ZAHL); let i = 0; return e.replace(/#/g, () => z[i++] ?? ''); } }
-    if (tiefe < 4) for (const m of muster) { if (!s.includes(m.lang)) continue; const g = m.q.exec(s); if (!g) continue; const w = {}; m.nr.forEach((n, i) => { w[n] = uebersetze(g[i + 1], tiefe + 1); }); return m.en.map((t, i) => i % 2 ? w[t] ?? '' : t).join(''); }
+    if (tiefe < 4) for (const m of muster) { if (!s.includes(m.lang)) continue; const g = m.q.exec(s); if (!g) continue; const w = {}; m.nr.forEach((n, i) => { w[n] = uebersetze(g[i + 1], tiefe + 1); }); return m.en.map((t, i) => { if (!(i % 2)) return t; const v = w[t] ?? ''; return /^(n|en|e|er|s)$/.test(v) && /[a-z]$/.test(m.en[i - 1]) ? 's' : v; }).join('');   /* Mehrzahl: „Stunde{n}“ → „hour{s}“ */ }
     return undefined;
   }
   function kern(s, tiefe) {
@@ -62,12 +62,13 @@
     if (phrasen) { let n = 0; const r = s.replace(phrasen, m => { n += m.length; return genau.get(m); }), bst = (s.match(/\p{L}/gu) || []).length; if (n && n >= bst * 0.5) return r; }
     return undefined;
   }
+  const heraus = new Set();   // was schon englisch ist, nicht nochmal anfassen
   function uebersetze(s, tiefe = 0) {
-    if (!s || !BUCHST.test(s)) return s;
+    if (!s || !BUCHST.test(s) || (!tiefe && heraus.has(s))) return s;
     const a = /^\s*/.exec(s)[0], z = s.length > a.length ? /\s*$/.exec(s)[0] : '', m = flach(s.slice(a.length, s.length - z.length)).replace(/­/g, '');
     let e = cache.get(m);
     if (e === undefined) { e = kern(m, tiefe); if (e === undefined) { e = null; if (!tiefe && S.fehlt.size < 3000) S.fehlt.add(m); } if (cache.size > 6000) cache.clear(); cache.set(m, e); }
-    return e === null ? s : a + e + z;
+    if (e === null) return s; const r = a + e + z; if (!tiefe) { if (heraus.size > 6000) heraus.clear(); heraus.add(r); } return r;
   }
   S.T = t => typeof t === 'string' && fertig ? uebersetze(t) : t;
 
