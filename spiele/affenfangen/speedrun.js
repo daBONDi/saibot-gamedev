@@ -214,7 +214,7 @@ export function speedrunBauen(w) {
   const blitzForm = new THREE.Shape([[0.02, 0.1], [-0.055, -0.01], [-0.008, -0.01], [-0.03, -0.1], [0.055, 0.025], [0.008, 0.025], [0.045, 0.1]].map(([x, y]) => new THREE.Vector2(x, y)));
   function baueZisch(farbe, fehlt, geist) {
     const g = w.baueAffe(TUERKIS, { hut: 'zisch' }, fehlt), U = g.userData, f = Farbe(farbe), sat = {}; f.getHSL(sat); if (sat.s < 0.25) f.set(0xff8a1a);   // graue Fellfarben → Orange, damit es leuchtet
-    const anzug = new THREE.MeshStandardMaterial({ color: 0x161a24, metalness: 0.35, roughness: 0.38 }), leucht = new THREE.MeshStandardMaterial({ color: 0x222222, emissive: f, emissiveIntensity: 2.2 }), stoff = new THREE.MeshStandardMaterial({ color: f, side: THREE.DoubleSide, roughness: 0.75 });
+    const anzug = new THREE.MeshStandardMaterial({ color: 0x161a24, metalness: 0.35, roughness: 0.38 }), leucht = new THREE.MeshStandardMaterial({ color: 0x222222, emissive: f, emissiveIntensity: 1.35 }), stoff = new THREE.MeshStandardMaterial({ color: f, side: THREE.DoubleSide, roughness: 0.75 });
     const visier = new THREE.MeshPhysicalMaterial({ color: 0xff9a2a, metalness: 0.2, roughness: 0.06, transparent: true, opacity: 0.38 });
     const dazu = (geo, mat, x, y, z, sx, sy, sz, t, eltern = g) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.scale.set(sx, sy, sz); m.castShadow = true; if (t) m.userData.t = t; eltern.add(m); return m; };
     const KG = new THREE.SphereGeometry(1, 24, 16);
