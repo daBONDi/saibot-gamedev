@@ -247,6 +247,7 @@ export function koerperSpiel(w) {
     if (typ === 'dolch' && (Z.p.stiche = (Z.p.stiche || 0) + 1) < 4) { tu(Z.p, 'loch', { s: 1, d: 1, p: r3(Z.lokal), n: r3(Z.n), v: stoss(1.2) }); return; }   // 🗡️ 3 Löcher, beim 4. Stich fällt es auseinander
     const rolle = rnd(-0.7, 0.7), N = new THREE.Vector3(Math.cos(rolle), Math.sin(rolle), 0).applyQuaternion(kamera.quaternion).applyQuaternion(Z.inv);
     if (typ === 'robohand') w.probe('robofaust', 0.8);
+    if (typ === 'gebiss') { e.beissT = 0.45; w.probe('faul_biss', 1); }   // 🧟 durchbeißen
     tu(Z.p, 'schnitt', { s: 1, p: r3(Z.lokal), n: r3(N), v: stoss(typ === 'robohand' ? 8 : 3) });
   }
   // Taste R. true = hat etwas mit einem Körper gemacht (dann nicht die normale Waffe)
@@ -332,7 +333,7 @@ export function koerperSpiel(w) {
     if (jetzt() < hudT) return hudText;
     hudT = jetzt() + 0.15;
     const typ = w.waffe(e), Z = leichen.length ? ziel() : null, haelt = inHand(e.id, 0) || inHand(e.id, 1), voll = typ === 'zinken' && amSpiess(e.id).length;
-    const kann = { keine: 'R = wegkicken', hacke: 'R = zerhacken', robohand: 'E / R = zerschlagen', dolch: 'R = reinstechen', hammer: 'R = platt hauen', saege: e.waffeAus ? 'E halten = zersägen' : 'R = Säge raus', bohrer: e.waffeAus ? 'E halten = Löcher bohren' : 'R = Bohrer raus', zinken: e.waffeAus ? 'Q / E = aufspießen' : 'R = Spieße raus' }[typ] || '';
+    const kann = { keine: 'R = wegkicken', hacke: 'R = zerhacken', gebiss: 'R = zerbeißen', robohand: 'E / R = zerschlagen', dolch: 'R = reinstechen', hammer: 'R = platt hauen', saege: e.waffeAus ? 'E halten = zersägen' : 'R = Säge raus', bohrer: e.waffeAus ? 'E halten = Löcher bohren' : 'R = Bohrer raus', zinken: e.waffeAus ? 'Q / E = aufspießen' : 'R = Spieße raus' }[typ] || '';
     if (voll) hudText = `🍢 ${voll} auf dem Spieß · R = zerreißen und wegschleudern`;
     else if (haelt) hudText = '🧸 loslassen = werfen' + (typ === 'keine' ? ' · R = weit werfen' : '') + (w.zweiHaende(e) ? ' · andere Hand = zerreißen' : kann ? ' · ' + kann : '');
     else hudText = Z ? '🧸 ' + (typ === 'zinken' && e.waffeAus ? '' : 'Q = nehmen · ') + kann : '';
