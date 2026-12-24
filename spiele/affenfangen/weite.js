@@ -39,6 +39,7 @@ export function weiteBauen(w) {
     e.teile.push(g); e.n += g.attributes.position.count;
   }
   function stoss(c) {
+    if (Math.abs(c.y0) < 0.3) c.y0 = -20;   // steht am Boden: nie nach unten rausschieben (sonst steckt man im Boden)
     const x0 = c.x0 ?? c.x - c.r, x1 = c.x1 ?? c.x + c.r, z0 = c.z0 ?? c.z - c.r, z1 = c.z1 ?? c.z + c.r;
     for (let i = Math.floor(x0 / ZELLE); i <= Math.floor(x1 / ZELLE); i++) for (let j = Math.floor(z0 / ZELLE); j <= Math.floor(z1 / ZELLE); j++) {
       const k = i * 10000 + j; let l = zellen.get(k); if (!l) zellen.set(k, l = []); l.push(c);
