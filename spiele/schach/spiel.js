@@ -53,13 +53,14 @@ FORM[5] = [dreh([...FUSS, [0.2, 0.36], [0.13, 0.9], [0.24, 0.96], [0.24, 1.0], [
 FORM[6] = [dreh([...FUSS, [0.21, 0.36], [0.15, 0.98], [0.26, 1.04], [0.26, 1.09], [0.16, 1.12], [0.2, 1.24], [0.25, 1.42], [0.2, 1.47], [0.08, 1.53], [0, 1.54]]), new THREE.BoxGeometry(0.07, 0.28, 0.07).translate(0, 1.66, 0), new THREE.BoxGeometry(0.2, 0.07, 0.07).translate(0, 1.7, 0)];
 { // 🐴 Springer: Pferdekopf aus einem Umriss, etwas dick gemacht. Er schaut nach +x, wird dann nach vorne gedreht.
   const s = new THREE.Shape(); s.moveTo(-0.22, 0); s.bezierCurveTo(-0.3, 0.3, -0.27, 0.62, -0.06, 0.82); s.lineTo(-0.05, 0.96); s.lineTo(0.05, 0.84); s.bezierCurveTo(0.16, 0.78, 0.24, 0.66, 0.35, 0.53); s.bezierCurveTo(0.4, 0.46, 0.36, 0.38, 0.27, 0.38); s.bezierCurveTo(0.2, 0.42, 0.12, 0.44, 0.05, 0.42); s.bezierCurveTo(0.1, 0.3, 0.24, 0.2, 0.22, 0); s.closePath();
-  const k = new THREE.ExtrudeGeometry(s, { depth: 0.14, bevelEnabled: true, bevelThickness: 0.06, bevelSize: 0.035, bevelSegments: 4, curveSegments: 14 }).translate(0, 0.21, -0.07).rotateY(Math.PI / 2);
-  const augen = [-1, 1].map(q => new THREE.SphereGeometry(0.03, 10, 8).translate(q * 0.13, 0.9, -0.1));
+  const k = new THREE.ExtrudeGeometry(s, { depth: 0.2, bevelEnabled: true, bevelThickness: 0.07, bevelSize: 0.035, bevelSegments: 4, curveSegments: 14 }).translate(0, 0.21, -0.1).rotateY(Math.PI / 2);
+  const augen = [-1, 1].map(q => new THREE.SphereGeometry(0.03, 10, 8).translate(q * 0.165, 0.86, -0.1));
   const maehne = [0, 1, 2, 3, 4].map(i => new THREE.SphereGeometry(0.06, 10, 8).scale(0.8, 1.2, 1).translate(0, 0.45 + i * 0.13, [0.27, 0.27, 0.23, 0.16, 0.07][i]));
   FORM[2] = [dreh([...FUSS, [0.24, 0.24], [0, 0.24]]), k, ...augen, ...maehne]; }
 function figurBauen(p) {
   const g = new THREE.Group(); for (const f of FORM[Math.abs(p)]) { const m = new THREE.Mesh(f, p > 0 ? stil.weiss : stil.schwarz); m.castShadow = m.receiveShadow = true; g.add(m); }
-  if (p < 0) g.rotation.y = Math.PI; g.userData.p = p; figuren.add(g); return g;
+  g.rotation.y = (p < 0 ? Math.PI : 0) + (Math.abs(p) === 2 ? 0.95 : 0);   // Springer etwas schräg, damit man den Pferdekopf sieht
+  g.userData.p = p; figuren.add(g); return g;
 }
 
 // ---------- Spiel ----------
@@ -164,8 +165,8 @@ function feldBei(x, y) {   // zuerst die Figur selbst, sonst das Feld auf dem Br
   const t = strahl.intersectObjects([...aufFeld.values()], true)[0]; if (t) for (const [f, g] of aufFeld) if (g === t.object.parent) return f;
   return boden;
 }
-let az = 0, hoehe = 0.95, abst = 13, zAz = 0, zHoehe = 0.95, oben = false; const finger = new Map(); let gezogen = 0, zwei = 0;
-function blickAuf(w) { zAz = w > 0 ? 0 : Math.PI; az = Math.atan2(Math.sin(az), Math.cos(az)); if (az < -1.5) az += Math.PI * 2; zHoehe = oben ? 1.565 : 0.95; }
+let az = 0, hoehe = 0.95, abst = 13.6, zAz = 0, zHoehe = 0.95, oben = false; const finger = new Map(); let gezogen = 0, zwei = 0;
+function blickAuf(w) { zAz = w > 0 ? 0 : Math.PI; az = Math.atan2(Math.sin(az), Math.cos(az)); if (az < -1.5) az += Math.PI * 2; zHoehe = oben ? 1.3 : 0.95; }
 const lw = $('brett');
 lw.addEventListener('pointerdown', e => { tonAn(); lw.setPointerCapture(e.pointerId); finger.set(e.pointerId, [e.clientX, e.clientY]); if (finger.size === 1) gezogen = 0; zwei = 0; });
 lw.addEventListener('pointermove', e => {
@@ -179,7 +180,7 @@ lw.addEventListener('wheel', e => { e.preventDefault(); abst = Math.min(20, Math
 for (const r of document.querySelectorAll('[data-wahl]')) r.onclick = e => { const w = e.target.dataset.w; if (!w) return; opt[r.dataset.wahl] = w; merken('schach-einstellungen', opt); wahlZeigen(); if (r.dataset.wahl === 'stil') { brettBauen(); } };
 $('los').onclick = $('nochmal').onclick = () => { tonAn(); neu(); }; $('weiter').onclick = () => { tonAn(); laden(); }; $('menue').onclick = $('zumMenue').onclick = menue;
 $('anschauen').onclick = () => { $('schluss').hidden = true; }; $('hilfeAuf').onclick = () => { $('hilfe').hidden = false; }; $('hilfeZu').onclick = () => { $('hilfe').hidden = true; };
-$('ansicht').onclick = () => { oben = !oben; zHoehe = oben ? 1.565 : 0.95; zeigen(); };
+$('ansicht').onclick = () => { oben = !oben; zHoehe = oben ? 1.3 : 0.95; zeigen(); };
 $('drehen').onclick = () => { if (kiSpiel()) { blickAuf(Math.cos(zAz) > 0 ? -1 : 1); return; } opt.mitdrehen = !opt.mitdrehen; merken('schach-einstellungen', opt); blickAuf(opt.mitdrehen ? spiel.dran : 1); zeigen(); };   // zu zweit: Brett dreht sich nach jedem Zug mit
 $('zurueck').onclick = () => {
   if (denkt || !spiel.stapel.length || !$('umwandeln').hidden) return; runde++; $('schluss').hidden = true;
@@ -198,7 +199,7 @@ function klang(a) { if (!ac) return; if (a === 'wahl') { klack(0, 0.25, 1500); r
 let vorher = performance.now(), breite = 0, hochB = 0;
 function schleife(jetzt) {
   const dt = Math.min(0.05, (jetzt - vorher) / 1000); vorher = jetzt;
-  if (breite !== innerWidth || hochB !== innerHeight) { breite = innerWidth; hochB = innerHeight; renderer.setSize(breite, hochB); kamera.aspect = breite / hochB; kamera.updateProjectionMatrix(); }
+  if (breite !== innerWidth || hochB !== innerHeight) { breite = innerWidth; hochB = innerHeight; renderer.setSize(breite, hochB); kamera.aspect = breite / hochB; kamera.setViewOffset(breite, hochB, 0, Math.round(hochB * 0.035), breite, hochB);   /* etwas höher, damit die Knöpfe nichts verdecken */ }
   for (let i = bewegungen.length - 1; i >= 0; i--) {
     const b = bewegungen[i]; b.t = Math.min(1, b.t + dt / b.dauer); const s = b.t * b.t * (3 - 2 * b.t); b.g.position.lerpVectors(b.a, b.b, s); b.g.position.y += Math.sin(b.t * Math.PI) * b.hoch; b.g.scale.setScalar(b.gr0 + (b.gr - b.gr0) * s);
     if (b.t >= 1) { bewegungen.splice(i, 1); if (b.wird) { figuren.remove(b.g); const n = figurBauen(b.wird[1]); n.position.copy(wo(b.wird[0])); aufFeld.set(b.wird[0], n); } }
