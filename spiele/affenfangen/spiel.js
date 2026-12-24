@@ -17,13 +17,13 @@ if (VR_TEST) {
     window.vrTestGeraet = geraet;
   } catch (e) { console.warn('VR-Emulator konnte nicht laden', e); }
 }
-import { weitereKarten } from './karten.js?v=33';
+import { weitereKarten } from './karten.js?v=34';
 import { fotosFuerKarte, fotoMerken, fotoStand } from './texturen.js?v=2';
 import * as ANI from './animation.js?v=1';
 import { koerperSpiel } from './koerper.js?v=5';
 import { meshSchnitt } from './schnitt.js?v=2';
 import { speedrunBauen, SR_ZEIT } from './speedrun.js?v=12';
-import { basisBauen, basisTyp, MINEN_ZAHL } from './basis.js?v=6';
+import { basisBauen, basisTyp, MINEN_ZAHL } from './basis.js?v=7';
 import { kinoGrafik } from './grafik.js?v=4';
 import { kosmetikAnbauen, koOk, zufallsKo, laden, bananenDazu, ladenZeigen, KOSMETIK, SLOTS, koSichern } from './kosmetik.js?v=8';
 
@@ -420,7 +420,7 @@ KARTEN.speedrun = SR.karte;
 const BA = basisBauen({ THREE, kiste, deko, malTextur, flecken, zufall, boden, kamera, gruppe: kartenGruppe, koll: KOLL, fassbar: FASSBAR, get spiel() { return spiel; }, get affen() { return affen; }, get SFX() { return SFX; }, get hand() { return hand; },
   ich: () => ich, chef: () => !netz.aktiv || netz.host, senden: d => senden(netz.conn, { t: 'ba', d }), ereignis: ev => ereignis(ev), meldung: (...a) => meldung(...a), laerm: (...a) => laermMachen(...a), probe: (...a) => probe(...a), ton: (...a) => ton(...a), flocke: (...a) => flocke(...a),
   beruehrt: (...a) => beruehrt(...a), festgehalten: e => festgehalten(e), armlos: e => armlos(e), erwischtBild: ev => erwischtBild(ev), rauschen: (...a) => rauschen(...a), welle: p => bildWelle(p), handRichtung: (...a) => handRichtung(...a), vrAn: () => vr.an,
-  inLobby: () => !!karte.lobby, inBasis: () => (karte.id === 'basis' || karte.lobby) && spiel.laeuft, heim: () => lobbyBetreten(),
+  inLobby: () => !!karte.lobby, spawn: i => karte.spawn(i, 24), inBasis: () => (karte.id === 'basis' || karte.lobby) && spiel.laeuft, heim: () => lobbyBetreten(),
   netzHin(e, p) { if (e.art === 'fremd') e.netzPos = new THREE.Vector3(...p); },
   beleuchten(h, lampe, spot) { himmel.intensity = h; kopflampe.intensity = lampe; kopfSpot.intensity = spot; } });
 KARTEN.basis = BA.karte;

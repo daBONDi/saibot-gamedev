@@ -1568,7 +1568,7 @@ export function weitereKarten(w) {
         kiste(x - 1.5, 3.4, z - 0.3, x + 1.5, 3.8, z + 0.3, stahl, 'metall');
         const glas = deko(new THREE.PlaneGeometry(2.4, 3.4), M({ color: hex, emissive: hex, emissiveIntensity: 0.9, transparent: true, opacity: 0.75, side: THREE.DoubleSide }), x, 1.7, z + 0.05, false);
         glas.userData.portal = true;
-        schild([name], x, 4.5, z + 0.35, 0, 2.9, farbe, 0.92);
+        schild([name], x, 4.9, z + 0.35, 0, 2.9, farbe, 0.92);
         K.push({ art: 'karte', wert: id, pos: ort(x, 0.9, z + 0.6), r: 1.3, koerper: true, mesh: glas });
       });
       // 📱 Zwei Tablets auf Ständern (statt der alten Wand-Knöpfe): links Anziehen + Monster, rechts Spielmodus + Einstellungen
@@ -1584,7 +1584,7 @@ export function weitereKarten(w) {
         saeule(x, z, 1.0, 0, 0.6, MAT.fels, 'stein');
         deko(new THREE.TorusGeometry(1.0, 0.06, 6, 28), M({ color: new THREE.Color(farbe), emissive: new THREE.Color(farbe), emissiveIntensity: 0.6 }), x, 0.62, z, false).rotation.x = Math.PI / 2;
         if (w.monsterBauen) { const m = w.monsterBauen(typ); m.position.set(x + LX, 1.15, z + LZ); m.scale.multiplyScalar(0.85); m.traverse(o => { o.castShadow = true; }); w.gruppe.add(m); galerie.push({ typ, m, x: x + LX, z: z + LZ }); }
-        schild([name, waffe], x, 3.6, z, 0, 2.7, farbe, 1.05);   // (aussuchen jetzt am 📱 Tablet)
+        schild([name, waffe], x, 3.3, z, 0, Math.min(2.7, 9.4 / Math.max(1, h - 1) - 0.12), farbe, 0.85);   // (aussuchen jetzt am 📱 Tablet)
       });
       wahlRing = deko(new THREE.TorusGeometry(1.25, 0.1, 8, 32), M({ color: 0xffd23f, emissive: 0xffd23f, emissiveIntensity: 1.2 }), 0, 0.7, -9.2, false);
       wahlRing.rotation.x = Math.PI / 2; wahlRing.visible = false;

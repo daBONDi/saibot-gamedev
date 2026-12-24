@@ -198,7 +198,7 @@ export function basisBauen(w) {
     boden(MAT.beton, 'stein', 240, 120);
     kiste(X0 - 1, 0, Z0 - 1, X0, HL, Z1 + 1, MAT.weiss); kiste(X1, 0, Z0 - 1, X1 + 1, HL, Z1 + 1, MAT.weiss); kiste(X0, 0, Z1, X1, HL, Z1 + 1, MAT.weiss);
     kiste(X0, 0, Z0 - 1, X - 1.5, HL, Z0, MAT.weiss); kiste(X + 1.5, 0, Z0 - 1, X1, HL, Z0, MAT.weiss); kiste(X - 1.5, 3, Z0 - 1, X + 1.5, HL, Z0, MAT.weiss);
-    kiste(X0 - 1, HL, Z0 - 1, X1 + 1, HL + 0.4, Z1 + 1, MAT.decke);
+    kiste(X0 - 1, HL, Z0 - 1, X1 + 1, HL + 0.4, Z1 + 1, MAT.weiss);
     for (const x of [-38, -28, -18]) for (const z of [0, 7, 14, 21]) deko(new THREE.BoxGeometry(2.4, 0.1, 0.5), MAT.lampe, x, HL - 0.06, z, false);
     for (const [w0, x, z, b, t] of [[0, X0 + 0.03, 10, 0.06, 30], [0, X1 - 0.03, 10, 0.06, 30], [0, X, Z1 - 0.03, 30, 0.06]]) deko(new THREE.BoxGeometry(b, 0.35, t), MAT.streif, x, 0.9, z, false);   // farbiger Streifen rundherum
     // Säulen mit Laufstegen zum Klettern, Rohre an der Decke
@@ -494,7 +494,7 @@ export function basisBauen(w) {
     }
     for (const [i, e] of liste.entries()) {
       if (e.lava) continue;
-      if (e.baTot) { e.baTot += dt; if (e.baTot > 8 || (e.baTot > 0.8 && !e.zerrupft && !(e.plattT > 0))) { e.baTot = 0; e.schutzT = 2; const p = karte.spawn(i); w.ereignis({ k: 'zurueck', wer: e.id, p, st: 1 }); w.netzHin(e, p); } }
+      if (e.baTot) { e.baTot += dt; if (e.baTot > 8 || (e.baTot > 0.8 && !e.zerrupft && !(e.plattT > 0))) { e.baTot = 0; e.schutzT = 2; const p = w.spawn(i); w.ereignis({ k: 'zurueck', wer: e.id, p, st: 1 }); w.netzHin(e, p); } }
       else if (w.armlos(e)) { e.baArmT = (e.baArmT || 0) + dt; if (e.baArmT > 6) { e.baArmT = 0; gefangen(null, e); } }   // ohne Arme kommt man nicht mehr weg
       else e.baArmT = 0;
     }
@@ -582,7 +582,7 @@ export function basisBauen(w) {
   let tabAn = false, tabEl = null, tabGrund = null, tabT = 0;
   function tabletUpdate(dt) {
     const an = tabAn && ich.t && !!wach(); if (!tabEl) { if (!an) return; tabEl = document.createElement('canvas'); tabEl.width = 230; tabEl.height = 385; tabEl.style.cssText = 'position:fixed;right:12px;top:50%;transform:translateY(-50%);height:min(56vh,385px);border:4px solid #23282c;border-radius:12px;pointer-events:none;z-index:5;opacity:.92'; document.body.appendChild(tabEl); }
-    tabEl.hidden = !an; if (!an || (tabT -= dt) > 0) return; tabT = 0.15;
+    tabEl.style.display = an ? 'block' : 'none'; if (!an || (tabT -= dt) > 0) return; tabT = 0.15;
     const g = tabEl.getContext('2d'), S = 2.5, X = x => (x + 46) * S, Z = z => (z + 112) * S;
     if (!tabGrund) { tabGrund = document.createElement('canvas'); tabGrund.width = 230; tabGrund.height = 385; const q = tabGrund.getContext('2d'); q.fillStyle = '#0c1418'; q.fillRect(0, 0, 230, 385); for (let x = -46; x < 46; x++) for (let z = -112; z < -6; z++) if (inHoehle(x + 0.5, z + 0.5)) { q.fillStyle = z < -82 ? '#7a3a26' : z < -46 ? '#2a6a5a' : '#5a4a6a'; q.fillRect(X(x), Z(z), S + 0.5, S + 0.5); } q.fillStyle = '#4a5a62'; q.fillRect(X(-42), Z(-6), 84 * S, 36 * S); q.fillStyle = '#a8862a'; q.fillRect(X(-7), Z(-18), 14 * S, 12 * S); q.fillStyle = '#2f8a4c'; q.fillRect(X(-8), Z(30), 16 * S, 12 * S); q.beginPath(); q.arc(X(LAGER.x), Z(LAGER.z), 3.2 * S, 0, 7); q.fill(); q.fillStyle = '#0c1418'; for (const [x0, z0, x1, z1] of [[-14, -6, -14, -1.2], [-14, 1.2, -14, 18.5], [-14, 21.5, -14, 30], [14, -6, 14, -1.2], [14, 1.2, 14, 18.5], [14, 21.5, 14, 30], [-28, 10, -28, 18.8], [-28, 21.2, -28, 30], [-42, 10, -36.2, 10], [-33.8, 10, -21.2, 10], [-18.8, 10, -14, 10], [14, 10, 19.8, 10], [22.2, 10, 34.8, 10], [37.2, 10, 42, 10], [-14, 6, -9.5, 6], [-6.5, 6, 6.5, 6], [9.5, 6, 14, 6]]) q.fillRect(X(x0) - 1, Z(z0) - 1, (x1 - x0) * S + 2, (z1 - z0) * S + 2); }
     g.drawImage(tabGrund, 0, 0);
@@ -617,7 +617,7 @@ export function basisBauen(w) {
     }
     zielT -= dt; if (zielT <= 0) { zielT = 0.1; const z = anvisiert(w.kamera.getWorldDirection(tC).clone()); zielText = z ? '✋ ' + z.text : ''; }
   }
-  function aus() { if (ansicht) ansicht.visible = false; if (tabEl) tabEl.hidden = true; }
+  function aus() { if (ansicht) ansicht.visible = false; if (tabEl) tabEl.style.display = 'none'; if (!w.spiel.laeuft) tabAn = false; }
   function heimbringen() {   // zurück in die Lobby: Beute wird verkauft, wenn man an einem sicheren Platz ist
     const e = w.ich(); if (!e || !w.inBasis() || e.baTot || !sicher(e.pos)) return 0;
     const l = tasche(e.id), g = l.reduce((q, d) => q + ART[d.art].wert, 0); for (const d of l) dingWeg(d.nr);
