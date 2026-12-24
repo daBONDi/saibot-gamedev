@@ -30,7 +30,7 @@ import { kinoGrafik } from './grafik.js?v=4';
 import { aufgabenBauen } from './aufgaben.js?v=1';
 import { kosmetikAnbauen, koOk, zufallsKo, laden, bananenDazu, ladenZeigen, KOSMETIK, SLOTS, koSichern } from './kosmetik.js?v=8';
 
-const VERSION = 47;
+const VERSION = 48;
 const VORSILBE = 'affenfangen-raum-';
 const PEERJS_URL = 'https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js';
 const MAX_SPIELER = 10;
@@ -6134,10 +6134,9 @@ function gastEmpfangen(d) {
       if (e === ich) continue;
       e.waffeAus = !!a[18];   // 🦾 Mehrzweckhand
       e.nick = zahl(a[19], -1.6, 1.6);
-      e.netzGr = zahl(a[20] ?? 1, 0.1, 1000) || 1;   // 📏 Sandbox-Größe
-      e.netzPos = new THREE.Vector3(zahl(a[1]), zahl(a[2]), zahl(a[3]));
-      e.netzRy = zahl(a[4]);
-      e.netzH = [new THREE.Vector3(zahl(a[5]), zahl(a[6]), zahl(a[7])), new THREE.Vector3(zahl(a[8]), zahl(a[9]), zahl(a[10]))];
+      e.netzGr = zahl(a[20] ?? 1, 0.1, SB_MAX) || 1;   // 📏 Sandbox-Größe
+      const ort = i => new THREE.Vector3(zahl(a[i], -1e6, 1e6), zahl(a[i + 1], -1e6, 1e6), zahl(a[i + 2], -1e6, 1e6));   // Riesen sind sehr hoch oben
+      e.netzPos = ort(1); e.netzRy = zahl(a[4]); e.netzH = [ort(5), ort(8)];
     }
   }
 }
@@ -6423,6 +6422,17 @@ const SB_REGLER = {
   zeit: ['⏱️ Zeit', 0.1, 3, 0.1, [0.1, 0.3, 0.5, 1, 2, 3]],
 };
 const SB_LIEDER = { '': '🎵 Automatisch', monster_metal_v1: '🤘 Metal 1', monster_metal_v2: '🤘 Metal 2', monster_metal_v3: '🤘 Metal 3', monster_metal_v4: '🤘 Metal 4' };
+// 📏 Das Maximum für die Größen kann man selbst eintippen (wird gemerkt)
+const SB_MAX = 100000, SB_STUFEN = [0.1, 0.3, 0.5, 1, 2, 3, 5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000, 10000, 20000, 50000, 100000];
+let sbMaximum = 1000;
+function sbMaxStellen(wert) {
+  const w = parseFloat(wert); if (!Number.isFinite(w)) return;
+  sbMaximum = Math.round(clamp(w, 1, SB_MAX));
+  for (const k of ['gross', 'botGross']) { const g = SB_REGLER[k]; g[2] = sbMaximum; g[4] = SB_STUFEN.filter(x => x < sbMaximum).concat(sbMaximum); if (sb[k] > sbMaximum) sbStellen(k, sbMaximum); }
+  for (const e of affen.values()) if (e.sbGr > sbMaximum) e.sbGr = sbMaximum;
+  try { localStorage.setItem('affenfangen-maxgroesse', sbMaximum); } catch (e) { /* egal */ }
+}
+try { sbMaxStellen(localStorage.getItem('affenfangen-maxgroesse') || 1000); } catch (e) { /* egal */ }
 function sbStellen(was, wert) {
   const g = SB_REGLER[was], w = parseFloat(wert); if (!g || !Number.isFinite(w)) return;
   sb[was] = Math.round(clamp(w, g[1], g[2]) * 10) / 10;
@@ -6577,6 +6587,7 @@ function sbZeichnen() {
     `<b>🤖 Bots holen:</b><div class="sbReihe">${kn('data-bot=""', '➕ 🐒 Affe')}${MONSTER_TYPEN.map(t => kn(`data-bot="${t}"`, '➕ ' + escapen(MONSTER[t].name))).join('')}</div>` +
     `<div class="sbReihe">${kn('data-tun="frost"', spiel.sbFrost ? '❄️ Bots sind eingefroren' : '❄️ Bots einfrieren', spiel.sbFrost)}${kn('data-tun="botsweg"', '🗑️ Alle Bots weg')}</div>` +
     `<b>🧱 Bauen</b> <small>(aussuchen, dann im Spiel mit <b>F</b> dort hinbauen, wo du hinschaust)</small><div class="sbReihe">${Object.entries(SB_BAU).map(([a, n]) => kn(`data-bau="${a}"`, n, sb.bau === a)).join('')}${kn('data-tun="bauweg"', `🗑️ Gebautes weg (${sb.objekte.length})`)}</div>` +
+    `<b>📏 Maximum</b> <small>(so groß kann man höchstens werden – tipp eine Zahl von 1 bis 100000)</small><div class="sbReihe sbMax"><input type="number" id="sbMax" min="1" max="${SB_MAX}" step="1" value="${sbMaximum}"></div>` +
     Object.entries(SB_REGLER).map(([k, [name, min, max, schritt, knoepfe]]) => `<b>${name}</b><div class="sbReihe sbRegler" data-regler="${k}"><input type="range" min="${min}" max="${max}" step="${schritt}" value="${sb[k]}"><input type="number" min="${min}" max="${max}" step="${schritt}" value="${sb[k]}">${knoepfe.map(w => kn(`data-setz="${k}" data-wert="${w}"`, '×' + String(w).replace('-', '−'), sb[k] === w)).join('')}</div>`).join('') +
     `<b>🎵 Musik:</b><div class="sbReihe">${Object.entries(SB_LIEDER).map(([l, n]) => kn(`data-lied="${l}"`, n, sb.lied === l)).join('')}</div>` +
     `<b>✨ Extras:</b><div class="sbReihe">${kn('data-tun="fliegen"', '🕊️ Fliegen', sb.fliegen)}${kn('data-tun="aussen"', '🎥 Von außen (C)', sb.aussen)}${kn('data-tun="mischen"', '🎲 Bots bunt gemischt')}${kn('data-tun="geist"', '👻 Durch Wände', sb.geist)}${kn('data-tun="schild"', '🛡️ Unfangbar', sb.schild)}${kn('data-tun="nacht"', '🌙 Nacht', sb.nacht)}${kn('data-tun="magnet"', '🧲 Bots zu mir')}${kn('data-tun="rakete"', '🚀 Bots hochschießen')}${kn('data-tun="normal"', '↩️ Alles normal')}${kn('data-tun="aufdeck"', '📡 Aufdeckung alle 30 s', spiel.sbAufdeck)}${kn('data-tun="heilen"', '✨ Alle heilen')}</div>`;
@@ -6622,7 +6633,7 @@ if ($('sandbox')) {
     sbStellen(z.dataset.regler, ev.target.value);
     for (const i of z.querySelectorAll('input')) if (i !== ev.target) i.value = sb[z.dataset.regler];
   });
-  $('sandbox').addEventListener('change', ev => { if (ev.target.closest('.sbRegler')) { ev.target.blur(); sbZeichnen(); } });
+  $('sandbox').addEventListener('change', ev => { if (ev.target.id === 'sbMax') { sbMaxStellen(ev.target.value); ev.target.blur(); sbZeichnen(); return; } if (ev.target.closest('.sbRegler')) { ev.target.blur(); sbZeichnen(); } });
   addEventListener('keydown', e => {
     if (e.repeat || !spiel.laeuft || (document.activeElement && document.activeElement.tagName === 'INPUT')) return;
     if (e.code === 'KeyB' && sbChef() && !ladenOffen) { if (sb.offen) sbZu(); else sbAuf(); }
@@ -6746,5 +6757,5 @@ if ($('vrTest')) {   // 🧪 Seite mit Emulator neu laden (oder wieder ohne)
 }
 
 // Für Tests von außen
-window.AFFEN = { WW, grVon, sbMischen, sbStellen, sbObjektBauen, AUFG, platzen, fetzen, SR, BA, gastEmpfangen, hostEmpfangen, netz, GRAFIK, KOLL, tasten, ichBewegen, voice, voiceAbspielen, stimmeBauen, stimmeSetzen, stimmeArt, waffeAusloesen, faulBeissen, fotoStand, kopfKippen, zustandPaket, musikWunsch, neuerAffe, sicherePlaetze, weitWeg, karteLaden, erwischen, inWand, get KP() { return KP; }, mzSetzen, mzUmschalten, schneiden, erwischtBild, halbieren, tabletKnopf, tabletsMalen, get karte() { return karte; }, aufspiessen, vr, vrKlettern, vrKameraSetzen, vrTafelUpdate, leichen, ritzZiel, packWunsch, faulMund, haltePunkt, lochSchnitt, monsterFrei, faenge, monsterWaehlen, sb, sbRolle, sbBot, sbBauen, sbAuf, sbZu, KOLL_N: () => KOLL.length, hammerKopfOrt, baueMuetze, MUETZE_ORT, MONSTER_TYPEN, lochMesh, bauchLoch, WR, tasten, MUSIK, spiel, affen, hand, lavaSetzen, get ich() { return ich; }, offlineStarten, KOLL, setzeBlick(g, n) { gier = g; nick = n; }, THREE, baueMonster, baueAffe, zerrupfen, szene, kamera, get ichZupf() { return ichZupf; }, get ichPack() { return ichPack; }, teilImGriff, lochZiel, kosmetikSetzen, baueWaffe, armSetzen, waffeAnimieren };
+window.AFFEN = { WW, sbMaxStellen, sbAuf, grVon, sbMischen, sbStellen, sbObjektBauen, AUFG, platzen, fetzen, SR, BA, gastEmpfangen, hostEmpfangen, netz, GRAFIK, KOLL, tasten, ichBewegen, voice, voiceAbspielen, stimmeBauen, stimmeSetzen, stimmeArt, waffeAusloesen, faulBeissen, fotoStand, kopfKippen, zustandPaket, musikWunsch, neuerAffe, sicherePlaetze, weitWeg, karteLaden, erwischen, inWand, get KP() { return KP; }, mzSetzen, mzUmschalten, schneiden, erwischtBild, halbieren, tabletKnopf, tabletsMalen, get karte() { return karte; }, aufspiessen, vr, vrKlettern, vrKameraSetzen, vrTafelUpdate, leichen, ritzZiel, packWunsch, faulMund, haltePunkt, lochSchnitt, monsterFrei, faenge, monsterWaehlen, sb, sbRolle, sbBot, sbBauen, sbAuf, sbZu, KOLL_N: () => KOLL.length, hammerKopfOrt, baueMuetze, MUETZE_ORT, MONSTER_TYPEN, lochMesh, bauchLoch, WR, tasten, MUSIK, spiel, affen, hand, lavaSetzen, get ich() { return ich; }, offlineStarten, KOLL, setzeBlick(g, n) { gier = g; nick = n; }, THREE, baueMonster, baueAffe, zerrupfen, szene, kamera, get ichZupf() { return ichZupf; }, get ichPack() { return ichPack; }, teilImGriff, lochZiel, kosmetikSetzen, baueWaffe, armSetzen, waffeAnimieren };
 Object.assign(window.AFFEN, { VW, schleife, hudUpdate, rundeEnde });   // 🎭
