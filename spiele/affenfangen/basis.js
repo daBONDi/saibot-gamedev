@@ -221,7 +221,7 @@ export function basisBauen(w) {
     bauen() {
       neuGeo(); for (const l of Object.values(PL)) l.length = 0;
       tueren.clear(); dinge.clear(); erze = []; kastenLicht = []; warenMesh = []; netz = null; sicherungen = 0; FERN.length = 0; fallen.clear(); bomben.length = 0;
-      boden(MAT.beton, 'stein', 110, 55);
+      boden(MAT.beton, 'stein', 240, 120);   // muss bis ganz hinten reichen (z −112), sonst greifen die Hände ins Leere
       // Wände
       wandX(30, -42, 42, [[0, 3]]); wandZ(-8, 30, 42); wandZ(8, 30, 42); wandX(42, -8, 8);
       wandX(10, -42, -14, [[-35, 2.4], [-20, 2.4]]); wandX(10, 14, 42, [[21, 2.4], [36, 2.4]], MAT.rot); wandX(6, -14, 14, [[-8, 3], [8, 3]]);
