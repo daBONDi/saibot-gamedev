@@ -5522,11 +5522,12 @@ function tabletsMalen() {
     k1.push({ nurText: true, text: wert, x: 414, y, b: 340, h: 60, farbe: fest ? '#7a8290' : '#fff', gr: 26 });
     k1.push({ id: `${art}:1`, text: '▶', x: 758, y, b: 80, h: 60, aus: gast || fest });
   };
-  zeile(290, '🗺️ Karte', 'karte', opt('karte'));
+  const bm = modus === 'basis';   // ⛏️ eigene Karte, ohne Zeitende, alle Bots sind Monster
+  zeile(290, '🗺️ Karte', 'karte', bm ? '⛏️ Basis + Mine' : opt('karte'), bm);
   if (modus === 'jagd') zeile(356, '🐒 Affen', 'affenZahl', $('affenZahl').value);
-  else zeile(356, '🤖 Bots', 'bots', sk ? '4 (fest)' : $('bots').value, sk);
+  else zeile(356, '🤖 Bots', 'bots', sk ? '4 (fest)' : bm ? 'nur Monster' : $('bots').value, sk || bm);
   zeile(422, '🧠 Bots sind', 'stufe', opt('stufe'));
-  zeile(488, '⏱️ Rundenzeit', 'zeit', sk ? '2:00 (fest)' : opt('zeit'), sk);
+  zeile(488, '⏱️ Rundenzeit', 'zeit', sk ? '2:00 (fest)' : bm ? 'ohne Ende' : opt('zeit'), sk || bm);
   zeile(554, '👹 Start-Monster', 'hunter', sk ? '1 (fest)' : modus === 'jagd' ? String(jagdMonster()) : opt('hunter'), sk);
   k1.push({ id: 'los', text: '🔴 LOS!', x: 852, y: 290, b: 150, h: 324, farbe: '#ff5a5a', an: !gast, aus: gast, gr: 40 });
   karte.tabletMalen(1, '🎮 Spielmodus & ⚙️ Einstellungen', k1);

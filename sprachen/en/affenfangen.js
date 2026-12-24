@@ -946,5 +946,7 @@ window.SPRACH_TEXTE = {
  "✋ ⛏️ Obsidian-Spitzhacke: {0} 🔩": "✋ ⛏️ Obsidian pickaxe: {0} 🔩",
  "✋ ⛏️ Obsidian-Spitzhacke ✅": "✋ ⛏️ Obsidian pickaxe ✅",
  "✋ 🎒 Rucksack (20 Sachen): {0} 🔩": "✋ 🎒 Backpack (20 items): {0} 🔩",
- "✋ 🎒 Rucksack (20 Sachen) ✅": "✋ 🎒 Backpack (20 items) ✅"
+ "✋ 🎒 Rucksack (20 Sachen) ✅": "✋ 🎒 Backpack (20 items) ✅",
+ "nur Monster": "monsters only",
+ "ohne Ende": "endless"
 };
