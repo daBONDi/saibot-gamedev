@@ -23,11 +23,11 @@ import * as ANI from './animation.js?v=1';
 import { koerperSpiel } from './koerper.js?v=5';
 import { meshSchnitt } from './schnitt.js?v=2';
 import { speedrunBauen, SR_ZEIT } from './speedrun.js?v=12';
-import { basisBauen, basisTyp, MINEN_ZAHL } from './basis.js?v=7';
+import { basisBauen, basisTyp, MINEN_ZAHL } from './basis.js?v=8';
 import { kinoGrafik } from './grafik.js?v=4';
 import { kosmetikAnbauen, koOk, zufallsKo, laden, bananenDazu, ladenZeigen, KOSMETIK, SLOTS, koSichern } from './kosmetik.js?v=8';
 
-const VERSION = 41;
+const VERSION = 42;
 const VORSILBE = 'affenfangen-raum-';
 const PEERJS_URL = 'https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js';
 const MAX_SPIELER = 10;
@@ -5496,12 +5496,12 @@ function offlineStarten(lobby = false) {
   ich = neuerAffe('ich', meinName(), meineFarbe, 'ich');
   ich.monsterTyp = monsterZiehen(); ich.waffe = meineWaffe; ich.ko = koOk(laden.ko);
   ichArmeFarbe();
-  botsAnlegen(lobby ? MINEN_ZAHL : botZahl(1));
+  botsAnlegen(lobby ? MINEN_ZAHL + 2 : botZahl(1));
   spiel.laeuft = true;
   anzeigenImSpiel(true);
   $('raumcode').hidden = true;
   rundeVorbereiten();
-  if (lobby) { lobbyTafel(); if (!heimMeldung(heim)) meldung('🏠 Willkommen in der Lobby!<br><small>📱 Links am Tablet: Monster + Anziehen · Rechts am Tablet: Spielmodus + Einstellungen · ⛏️ Geradeaus = Mine · Tor = Karte · Roter Knopf = LOS!</small>', '#ffd23f', 4); }
+  if (lobby) { lobbyTafel(); if (!heimMeldung(heim)) meldung('🏠 Willkommen in der Lobby!<br><small>📱 Links am Tablet: Monster + Anziehen · Rechts am Tablet: Spielmodus + Einstellungen · ⛏️ Geradeaus = Mine · 🚪 Rechts hinten = Bunker · Tor = Karte · Roter Knopf = LOS!</small>', '#ffd23f', 4); }
   else if (srAn()) meldung('⚡ SPEEDRUN!<br><small>Lauf durch den grünen Ring, dann läuft die Uhr. Fang Zischs Geist!<br>R = von vorne · T = zum letzten Tor · Enter = neue Strecke</small>', '#7ff5e8', 4.5);
   else if (spiel.modus === 'frei') meldung('🌴 Freies Klettern – probier alles aus!', '#b7f5c5', 3);
   if (!ladenOffen) sperren();
@@ -5872,7 +5872,7 @@ function hostStarten(lobby = false) {
   if (ich && monsterZufall) ich.monsterTyp = monsterZiehen();   // 🎲 neue Runde, neues Monster
   if (ich) { zufallsSpawn(ich.pos); ich.vel.set(0, 0, 0); lavaSetzen(ich, false); schleimSetzen(ich, false); }
   for (const g of netz.gaeste.values()) { const ne = neuerAffe(g.id, g.name, g.farbe, 'fremd'); ne.pid = g.conn.peer; zufallsSpawn(ne.pos); ne.monsterTyp = g.mt; kosmetikSetzen(ne, g.ko); }
-  botsAnlegen(lobby ? MINEN_ZAHL : botZahl(affen.size));
+  botsAnlegen(lobby ? MINEN_ZAHL + 2 : botZahl(affen.size));
   netz.gestartet = true;
   senden_alle({ t: 'start', m: spiel.modus, k: karte.id, sr: [SR.L.saat, SR.L.stufe], liste: spielerListe() });
   spielAnzeigeOnline();

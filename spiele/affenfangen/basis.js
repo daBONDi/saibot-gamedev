@@ -196,7 +196,7 @@ export function basisBauen(w) {
     tueren.clear(); dinge.clear(); erze = []; kastenLicht = []; leserLicht = null; netz = null; sicherungen = 2; FERN.length = 0; fallen.clear(); bomben.length = 0;
     const X0 = -43, X1 = -13, Z0 = -5, Z1 = 25, HL = 7, X = -28;
     boden(MAT.beton, 'stein', 240, 120);
-    kiste(X0 - 1, 0, Z0 - 1, X0, HL, Z1 + 1, MAT.weiss); kiste(X1, 0, Z0 - 1, X1 + 1, HL, Z1 + 1, MAT.weiss); kiste(X0, 0, Z1, X1, HL, Z1 + 1, MAT.weiss);
+    kiste(X0 - 1, 0, Z0 - 1, X0, HL, Z1 + 1, MAT.weiss); for (const [a, b, y] of [[Z0 - 1, 15.5, 0], [18.5, Z1 + 1, 0], [15.5, 18.5, TH]]) kiste(X1, y, a, X1 + 1, HL, b, MAT.weiss); kiste(X0, 0, Z1, X1, HL, Z1 + 1, MAT.weiss);
     kiste(X0, 0, Z0 - 1, X - 1.5, HL, Z0, MAT.weiss); kiste(X + 1.5, 0, Z0 - 1, X1, HL, Z0, MAT.weiss); kiste(X - 1.5, 3, Z0 - 1, X + 1.5, HL, Z0, MAT.weiss);
     kiste(X0 - 1, HL, Z0 - 1, X1 + 1, HL + 0.4, Z1 + 1, MAT.weiss);
     for (const x of [-38, -28, -18]) for (const z of [0, 7, 14, 21]) deko(new THREE.BoxGeometry(2.4, 0.1, 0.5), MAT.lampe, x, HL - 0.06, z, false);
@@ -217,8 +217,45 @@ export function basisBauen(w) {
     kiste(LX - 0.5, 0.35, LZ - 0.7, LX + 0.5, 1.15, LZ + 0.7, MAT.dunkel, 'metall'); for (const a of [-0.4, 0.4]) for (const d of [-0.42, 0.42]) { const m = deko(G.zyl, MAT.metall, LX + d, 0.25, LZ + a); m.scale.set(0.2, 0.1, 0.2); m.rotation.z = Math.PI / 2; }
     [['gold', -0.2, -0.3], ['lila', 0.2, 0.2], ['cyan', -0.25, 0.3], ['smaragd', 0.25, -0.3]].forEach(([m, a, d], k) => { const e = deko(G.okta, MAT[m], LX + a, 1.3, LZ + d); e.scale.set(0.2, 0.34, 0.2); e.rotation.set(k, k * 2, 0.4); });
     schild(['⛏️ MINE', 'Vorsicht, Monster!'], X, 4.6, Z0 + 0.1, 0, 3.4, 1.15, '#ffd23f', '#2a1c08');
-    kiste(-7.2, 0, -18.2, 7.2, H, -6.2, MAT.fels);   // wo in der Basis der Tresor ist, ist hier nur Fels
+    bunkerRaeume();
     mineAllesBauen();
+  }
+  // 🚪 Halle, Garagen, Büro und Tresor: gehören zur Basis UND hängen an der Lobby
+  function ostRaeume() {
+      wandZ(-7, -18, -6, [], MAT.metall); wandZ(7, -18, -6, [], MAT.metall); wandX(-18, -7, 7, [], MAT.metall);
+      kiste(-7.2, H, -18.2, 7.2, H + 0.3, -6.2, MAT.decke);
+      tuerBauen('o', 'tor', 13.88, 18.5, 14.12, 21.5, MAT.tor); knopf('o', 13.6, 22.2); knopf('o', 14.4, 22.2);
+      tuerBauen('nw', 'tor', -9.5, 5.88, -6.5, 6.12, MAT.tor); knopf('nw', -5.8, 5.6); knopf('nw', -5.8, 6.4);
+      tuerBauen('no', 'tor', 6.5, 5.88, 9.5, 6.12, MAT.tor); knopf('no', 5.8, 5.6); knopf('no', 5.8, 6.4);
+      tuerBauen('tresor', 'tresor', -1.5, -6.14, 1.5, -5.86, MAT.warn);
+      // Haupthalle
+      for (const x of [-7, 7]) for (const z of [13, 24]) kiste(x - 0.4, 0, z - 0.4, x + 0.4, H, z + 0.4, MAT.beton);
+      for (const [x, y, z, g] of [[-11.5, 0, 12, 1.2], [-11.5, 1.2, 12, 0.9], [-10.1, 0, 12.4, 0.9], [2, 0, 18, 1.1], [3.3, 0, 18.4, 0.8], [11.4, 0, 27.5, 1.2], [-3, 0, 9, 1]]) { kiste(x - g / 2, y, z - g / 2, x + g / 2, y + g, z + g / 2, MAT.karton, 'holz'); PL.beute.push([x, y + g + 0.16, z]); }
+      kiste(12.5, 0, 10.4, 13.7, 2.3, 11.8, MAT.blau, 'metall'); deko(new THREE.BoxGeometry(0.05, 1.3, 1), MAT.glas, 12.48, 1.35, 11.1, false); PL.sich1 = [13.1, 2.5, 11.1];
+      // Rotes Lager mit Garagen (auf dem Dach der letzten liegt Sicherung 2)
+      for (const x of [16, 24, 32]) { kiste(x, 0, 25, x + 6, 2.7, 29.8, MAT.beton); deko(new THREE.BoxGeometry(4.6, 2.2, 0.1), MAT.garage, x + 3, 1.15, 24.96, false); }
+      kiste(14.4, 0, 23, 15.9, 1.3, 24.6, MAT.karton, 'holz'); PL.sich2 = [36, 2.9, 28]; PL.beute.push([19, 2.86, 27.5], [27, 2.86, 28]);
+      for (const [x, z] of [[24, 14], [31, 18], [39, 13]]) { kiste(x - 0.8, 0, z - 0.8, x + 0.8, 1.2, z + 0.8, MAT.holz, 'holz'); PL.beute.push([x, 1.36, z]); }
+      schild(['🔴 GARAGEN'], 13.77, 3.3, 20, -Math.PI / 2, 2.6, 0.7, '#ffb0a0');
+      // Büro mit der Schlüsselkarte
+      for (const [x, z] of [[20, -2], [28, 4], [36, -2], [36.5, 6.5], [27, -3.5]]) { kiste(x - 1, 0.75, z - 0.5, x + 1, 0.85, z + 0.5, MAT.holz, 'holz'); for (const s of [-0.9, 0.9]) kiste(x + s - 0.05, 0, z - 0.45, x + s + 0.05, 0.75, z + 0.45, MAT.dunkel, 'metall'); deko(G.box, MAT.dunkel, x - 0.4, 1.12, z - 0.2).scale.set(0.7, 0.45, 0.06); deko(G.box, MAT.glas, x - 0.4, 1.12, z - 0.16, false).scale.set(0.62, 0.37, 0.03); PL.tische.push([x + 0.55, 0.95, z + 0.1]); }
+      // Tresor
+      deko(new THREE.BoxGeometry(0.4, 0.55, 0.15), MAT.dunkel, 2.3, 1.4, -5.72, false); leserLicht = deko(new THREE.BoxGeometry(0.22, 0.1, 0.05), MAT.rotAn, 2.3, 1.52, -5.62, false);
+      schild(['🔐 TRESOR', 'braucht die Schlüsselkarte 💳'], 0, 3.5, -5.76, 0, 3.4, 1, '#ffe07a', '#2a1c08');
+      for (const x of [-6.2, 5.2]) { kiste(x, 0, -16.5, x + 1, 0.9, -8, MAT.metall, 'metall'); for (let k = 0; k < 4; k++) PL.tresor.push([x + 0.5, 1.02, -15.6 + k * 2.2]); }
+  }
+  function bunkerRaeume() {   // die Wände dazu, wenn die Räume an der Lobby hängen (dort ist die Westwand schon da)
+    const L = -12;
+    wandX(30, L, 42); wandX(10, 14, 42, [[21, 2.4], [36, 2.4]], MAT.rot); wandX(6, L, 14, [[-8, 3], [8, 3]]); wandX(-6, L, 42, [[0, 3]]);
+    wandZ(L, 25, 30); wandZ(42, -6, 30, [], MAT.rot); wandZ(14, -6, 30, [[0, 2.4], [20, 3]], MAT.rot);
+    kiste(L, H, -6.2, 42.2, H + 0.3, 30.2, MAT.decke);
+    for (const [x, z, f] of [[-7, 10], [7, 10], [-7, 18], [7, 18, 1], [-7, 26], [7, 26], [-7, 0], [7, 0, 1], [21, 2], [35, 2], [21, 16, 1], [35, 16], [21, 23], [35, 23, 1], [0, -10], [0, -15]]) lampe(x, z, f);
+    tuerBauen('w', 'tor', -12.65, 15.5, -12.35, 18.5, MAT.tor); knopf('w', -13.2, 19.3); knopf('w', -11.8, 19.3);
+    schild(['🚪 BUNKER', 'Halle · Garagen · Büro · Tresor'], -13.08, 3.5, 17, -Math.PI / 2, 3.4, 1.1, '#ffb0a0'); schild(['🟢 LOBBY'], -11.92, 3.3, 17, Math.PI / 2, 2.4, 0.7, '#8dffa8');
+    for (const z of [15.4, 18.6]) deko(new THREE.BoxGeometry(0.12, TH, 0.12), MAT.sicher, -11.9, TH / 2, z, false);
+    ostRaeume();
+    PL.beute.push(PL.sich1, PL.sich2);   // hier braucht man keine Sicherungen → dort liegt normale Beute
+    for (const p of [[18, 0.16, 12], [39, 0.16, 21], [-10, 0.16, -4], [11, 0.16, 3], [24, 0.16, 0], [40, 0.16, 8]]) PL.beute.push(p);
   }
   function mineAllesBauen() {
     for (const [x, z] of [[-30.5, -18], [-39, -25], [-27, -31], [-24.5, -28.5], [-36.5, -38], [-12, -26], [2, -34], [16, -26]]) PL.beute.push([x, 0.16, z, 1]);
@@ -239,25 +276,18 @@ export function basisBauen(w) {
       wandX(10, -42, -14, [[-35, 2.4], [-20, 2.4]]); wandX(10, 14, 42, [[21, 2.4], [36, 2.4]], MAT.rot); wandX(6, -14, 14, [[-8, 3], [8, 3]]);
       wandX(-6, -42, 42, [[-28, 3], [0, 3]]); wandZ(-42, -6, 30); wandZ(42, -6, 30, [], MAT.rot);
       wandZ(-14, -6, 30, [[0, 2.4], [20, 3]]); wandZ(14, -6, 30, [[0, 2.4], [20, 3]], MAT.rot); wandZ(-28, 10, 30, [[20, 2.4]]);
-      wandZ(-7, -18, -6, [], MAT.metall); wandZ(7, -18, -6, [], MAT.metall); wandX(-18, -7, 7, [], MAT.metall);
-      kiste(-42.2, H, -6.2, 42.2, H + 0.3, 30.2, MAT.decke); kiste(-8.2, H, 30.2, 8.2, H + 0.3, 42.2, MAT.decke); kiste(-7.2, H, -18.2, 7.2, H + 0.3, -6.2, MAT.decke);
+      kiste(-42.2, H, -6.2, 42.2, H + 0.3, 30.2, MAT.decke); kiste(-8.2, H, 30.2, 8.2, H + 0.3, 42.2, MAT.decke);
       for (const [x, z, f] of [[0, 34], [0, 39], [-7, 10], [7, 10], [-7, 18], [7, 18, 1], [-7, 26], [7, 26], [-35, 14, 1], [-35, 26], [-21, 14], [-21, 26, 1], [-35, 2], [-21, 2, 1], [-7, 0], [7, 0, 1], [21, 2], [35, 2], [21, 16, 1], [35, 16], [21, 23], [35, 23, 1], [0, -10], [0, -15]]) lampe(x, z, f);
       // Tore zum Zumachen
       tuerBauen('w', 'tor', -14.12, 18.5, -13.88, 21.5, MAT.tor); knopf('w', -13.6, 22.2); knopf('w', -14.4, 22.2);
-      tuerBauen('o', 'tor', 13.88, 18.5, 14.12, 21.5, MAT.tor); knopf('o', 13.6, 22.2); knopf('o', 14.4, 22.2);
-      tuerBauen('nw', 'tor', -9.5, 5.88, -6.5, 6.12, MAT.tor); knopf('nw', -5.8, 5.6); knopf('nw', -5.8, 6.4);
-      tuerBauen('no', 'tor', 6.5, 5.88, 9.5, 6.12, MAT.tor); knopf('no', 5.8, 5.6); knopf('no', 5.8, 6.4);
-      tuerBauen('mine', 'mine', -29.5, -6.14, -26.5, -5.86, MAT.warn); tuerBauen('tresor', 'tresor', -1.5, -6.14, 1.5, -5.86, MAT.warn);
+      tuerBauen('mine', 'mine', -29.5, -6.14, -26.5, -5.86, MAT.warn);
       // 🟢 Startraum: Recycler + Laden (hier kommt kein Monster rein)
       kiste(-7.6, 0, 37, -5.6, 1.5, 40, MAT.gruen, 'metall'); deko(new THREE.CylinderGeometry(1, 0.6, 0.6, 4), MAT.gruen, -6.6, 1.8, 38.5).rotation.y = Math.PI / 4; deko(new THREE.BoxGeometry(0.06, 0.5, 1.6), MAT.sicher, -5.57, 0.9, 38.5, false);
       schild(['♻️ RECYCLER', 'Beute → 🔩 Schrauben'], -7.77, 3.1, 38.5, Math.PI / 2, 3, 1, '#8dffa8');
       warenMesh = []; ladenBauen(5.9, 32, -1);
       schild(['1. Beute sammeln', '2. Hier verkaufen', '3. Spitzhacke kaufen', '4. 🔋🔋 suchen → Mine auf!'], -2.6, 2.6, 41.76, Math.PI, 4.4, 2.4, '#cfe8ff', '#152433'); levelTafel = null; levelOrt = [3.2, 2, 41.75, Math.PI]; LEVEL.set(3.2, 1.9, 41.7); levelMalen();
       for (const x of [-1.62, 1.62]) deko(new THREE.BoxGeometry(0.12, TH, 0.12), MAT.sicher, x, TH / 2, 29.75, false); schild(['🟢 SICHER'], 0, 3.2, 29.76, Math.PI, 2.4, 0.6, '#8dffa8');
-      // Haupthalle
-      for (const x of [-7, 7]) for (const z of [13, 24]) kiste(x - 0.4, 0, z - 0.4, x + 0.4, H, z + 0.4, MAT.beton);
-      for (const [x, y, z, g] of [[-11.5, 0, 12, 1.2], [-11.5, 1.2, 12, 0.9], [-10.1, 0, 12.4, 0.9], [2, 0, 18, 1.1], [3.3, 0, 18.4, 0.8], [11.4, 0, 27.5, 1.2], [-3, 0, 9, 1]]) { kiste(x - g / 2, y, z - g / 2, x + g / 2, y + g, z + g / 2, MAT.karton, 'holz'); PL.beute.push([x, y + g + 0.16, z]); }
-      kiste(12.5, 0, 10.4, 13.7, 2.3, 11.8, MAT.blau, 'metall'); deko(new THREE.BoxGeometry(0.05, 1.3, 1), MAT.glas, 12.48, 1.35, 11.1, false); PL.sich1 = [13.1, 2.5, 11.1];
+      ostRaeume();
       // Lager mit Regalen
       for (const [x, z0, z1] of [[-38.5, 13, 17.5], [-32, 13, 17.5], [-38.5, 23, 28], [-32, 23, 28], [-24.5, 13, 17.5], [-18, 13, 17.5], [-24.5, 23, 28], [-18, 23, 28]]) regal(x - 0.5, z0, x + 0.5, z1);
       schild(['📦 LAGER'], -13.77, 3.3, 20, Math.PI / 2, 2.4, 0.7);
@@ -266,17 +296,6 @@ export function basisBauen(w) {
       for (const x of [-36, -21]) { kiste(x - 2, 0.4, 2, x + 2, 0.5, 2.6, MAT.holz, 'holz'); PL.beute.push([x, 0.66, 2.3]); } PL.beute.push([-41.3, 2.26, 1], [-14.7, 2.26, 5]);
       kiste(-25.9, 0.9, -5.8, -24.9, 1.9, -5.55, MAT.metall, 'metall'); for (const x of [-25.65, -25.15]) kastenLicht.push(deko(new THREE.BoxGeometry(0.2, 0.5, 0.08), MAT.rotAn, x, 1.4, -5.52, false));
       schild(['⛏️ MINE', 'braucht 2 Sicherungen 🔋🔋'], -28, 3.5, -5.76, 0, 3.4, 1, '#ffd23f', '#2a1c08');
-      // Rotes Lager mit Garagen (auf dem Dach der letzten liegt Sicherung 2)
-      for (const x of [16, 24, 32]) { kiste(x, 0, 25, x + 6, 2.7, 29.8, MAT.beton); deko(new THREE.BoxGeometry(4.6, 2.2, 0.1), MAT.garage, x + 3, 1.15, 24.96, false); }
-      kiste(14.4, 0, 23, 15.9, 1.3, 24.6, MAT.karton, 'holz'); PL.sich2 = [36, 2.9, 28]; PL.beute.push([19, 2.86, 27.5], [27, 2.86, 28]);
-      for (const [x, z] of [[24, 14], [31, 18], [39, 13]]) { kiste(x - 0.8, 0, z - 0.8, x + 0.8, 1.2, z + 0.8, MAT.holz, 'holz'); PL.beute.push([x, 1.36, z]); }
-      schild(['🔴 GARAGEN'], 13.77, 3.3, 20, -Math.PI / 2, 2.6, 0.7, '#ffb0a0');
-      // Büro mit der Schlüsselkarte
-      for (const [x, z] of [[20, -2], [28, 4], [36, -2], [36.5, 6.5], [27, -3.5]]) { kiste(x - 1, 0.75, z - 0.5, x + 1, 0.85, z + 0.5, MAT.holz, 'holz'); for (const s of [-0.9, 0.9]) kiste(x + s - 0.05, 0, z - 0.45, x + s + 0.05, 0.75, z + 0.45, MAT.dunkel, 'metall'); deko(G.box, MAT.dunkel, x - 0.4, 1.12, z - 0.2).scale.set(0.7, 0.45, 0.06); deko(G.box, MAT.glas, x - 0.4, 1.12, z - 0.16, false).scale.set(0.62, 0.37, 0.03); PL.tische.push([x + 0.55, 0.95, z + 0.1]); }
-      // Tresor
-      deko(new THREE.BoxGeometry(0.4, 0.55, 0.15), MAT.dunkel, 2.3, 1.4, -5.72, false); leserLicht = deko(new THREE.BoxGeometry(0.22, 0.1, 0.05), MAT.rotAn, 2.3, 1.52, -5.62, false);
-      schild(['🔐 TRESOR', 'braucht die Schlüsselkarte 💳'], 0, 3.5, -5.76, 0, 3.4, 1, '#ffe07a', '#2a1c08');
-      for (const x of [-6.2, 5.2]) { kiste(x, 0, -16.5, x + 1, 0.9, -8, MAT.metall, 'metall'); for (let k = 0; k < 4; k++) PL.tresor.push([x + 0.5, 1.02, -15.6 + k * 2.2]); }
       for (const [x, y, z] of [[-39, 0.16, 20], [-22, 0.16, 20], [18, 0.16, 12], [39, 0.16, 21], [-11, 0.16, -4], [11, 0.16, 3], [24, 0.16, 0], [40, 0.16, 8]]) PL.beute.push([x, y, z]);
       mineAllesBauen();
     },
@@ -309,7 +328,7 @@ export function basisBauen(w) {
   const nOrt = k => [NX0 + (k % NB + 0.5) * NZ, NZ0 + (Math.floor(k / NB) + 0.5) * NZ];
   function netzBauen() {
     const frei = new Uint8Array(NB * NH), rd = 0.38;
-    for (let k = 0; k < frei.length; k++) { const [x, z] = nOrt(k); frei[k] = w.inLobby() ? (inHoehle(x, z) && !imLager(x, z, 0.4) ? 1 : 0) : z < 29.4 && !imLager(x, z, 0.4) && ((z > -5.8 && Math.abs(x) < 41.6) || inHoehle(x, z) || (Math.abs(x) < 6.6 && z > -17.6 && z < -5) || (Math.abs(x + 28) < 1.5 && z > -9 && z < -5)) ? 1 : 0; }
+    for (let k = 0; k < frei.length; k++) { const [x, z] = nOrt(k); frei[k] = w.inLobby() ? ((inHoehle(x, z) && !imLager(x, z, 0.4)) || (z > -5.8 && z < 29.6 && x > -11.4 && x < 41.6) || (Math.abs(x) < 6.6 && z > -17.6 && z < -5) ? 1 : 0) : z < 29.4 && !imLager(x, z, 0.4) && ((z > -5.8 && Math.abs(x) < 41.6) || inHoehle(x, z) || (Math.abs(x) < 6.6 && z > -17.6 && z < -5) || (Math.abs(x + 28) < 1.5 && z > -9 && z < -5)) ? 1 : 0; }
     for (const c of koll) {
       if (c.typ !== 'box' || c.tuer === 'tor' || !(c.y1 > 0.45 && c.y0 < 1.5) || (c.tuer && !tueren.get(c.tuer).zu)) continue;   // Tore kann ein Monster aufbrechen
       for (let j = Math.max(0, Math.floor((c.z0 - rd - NZ0) / NZ)); j <= Math.min(NH - 1, Math.floor((c.z1 + rd - NZ0) / NZ)); j++) for (let i = Math.max(0, Math.floor((c.x0 - rd - NX0) / NZ)); i <= Math.min(NB - 1, Math.floor((c.x1 + rd - NX0) / NZ)); i++) {
@@ -343,7 +362,7 @@ export function basisBauen(w) {
   }
 
   // ---------- 👹 Monster: Nr. 1 hört, die anderen sehen ----------
-  const sicher = p => (w.inLobby() && p.z > -6) || (p.z > 29.9 && Math.abs(p.x) < 8.2) || imLager(p.x, p.z);
+  const sicher = p => (w.inLobby() && p.z > -6 && p.x < -12.2) || (!w.inLobby() && p.z > 29.9 && Math.abs(p.x) < 8.2) || imLager(p.x, p.z);
   const hoert = e => e.monsterTyp === 'hunter';
   function kennt(m, o) {
     if (o.baTot || o.schutzT > 0 || sicher(o.pos)) return false;
@@ -417,13 +436,13 @@ export function basisBauen(w) {
     naechste = 1; beuteT = 12; tresorT = 0;
     const mine = w.inLobby(), frei = [...PL.beute].sort(() => Math.random() - 0.5).sort((a, b) => (b[3] || 0) - (a[3] || 0));   // in der Mine liegt immer etwas
     for (const p of frei.slice(0, 26)) dingDazu(naechste, zufallsArt(), p);
-    if (!mine) { dingDazu(naechste, 'sicherung', PL.sich1); dingDazu(naechste, 'sicherung', PL.sich2); } if (!mine) dingDazu(naechste, 'karte', PL.tische[Math.floor(Math.random() * PL.tische.length)]);
+    if (!mine) { dingDazu(naechste, 'sicherung', PL.sich1); dingDazu(naechste, 'sicherung', PL.sich2); } dingDazu(naechste, 'karte', PL.tische[Math.floor(Math.random() * PL.tische.length)]);
     PL.tresor.forEach((p, i) => dingDazu(naechste, i % 4 === 3 ? 'diamant' : 'barren', p));
     const z = paket(); z.e = erze.map(() => ERZ_HP); z.t = [...tueren.values()].map(t => [t.id, t.typ === 'tor' ? 0 : 1]); z.s = mine ? 2 : 0;   // Lobby: die Mine ist immer offen
     z.f = [];
     w.ereignis({ k: 'ba', a: 'alles', z });
-    const orte = [[-35, 20], [35, 20], [-35, 0], [30, 1], [0, 0]];
-    liste.filter(e => e.lava).forEach((e, i, a) => { const q = MINEN_MONSTER[i - a.length + MINEN_ZAHL]; e.baFest = 0; e.baZone = q ? q[1] : 'oben'; const [x, zz] = q ? [q[2], q[3]] : orte[i % 5]; e.pos.set(x, 0.5, zz); e.letztePos.copy(e.pos); e.baSpur = e.ziel = null; });
+    const orte = mine ? [[35, 20], [30, 1], [0, 0]] : [[-35, 20], [35, 20], [-35, 0], [30, 1], [0, 0]];
+    liste.filter(e => e.lava).forEach((e, i, a) => { const q = MINEN_MONSTER[i - a.length + MINEN_ZAHL]; e.baFest = 0; e.baZone = q ? q[1] : 'oben'; const [x, zz] = q ? [q[2], q[3]] : orte[i % orte.length]; e.pos.set(x, 0.5, zz); e.letztePos.copy(e.pos); e.baSpur = e.ziel = null; });
     for (const e of liste) e.baTot = e.baArmT = 0;
   }
   const nahBei = (e, p, r) => e.pos.distanceTo(p) < r;
@@ -485,6 +504,7 @@ export function basisBauen(w) {
       m.baFest = Math.max(0, (m.baFest || 0) - dt);
       if (!m.baFest) for (const t of fallen.values()) if (!t.zuT && Math.hypot(m.pos.x - t.p.x, m.pos.z - t.p.z) < 0.95 && Math.abs(m.pos.y - t.p.y) < 1.1) { m.baFest = FALLE_HAELT; m.pos.x = t.p.x; m.pos.z = t.p.z; m.vel.set(0, 0, 0); m.klettern = null; w.ereignis({ k: 'ba', a: 'schnapp', n: t.n, wer: m.id }); break; }
       if (imLager(m.pos.x, m.pos.z, 0.3)) { const dx = m.pos.x - LAGER.x, dz = m.pos.z - LAGER.z, q = (LAGER.r + 0.3) / (Math.hypot(dx, dz) || 1); m.pos.x = LAGER.x + dx * q; m.pos.z = LAGER.z + dz * q; m.klettern = null; }   // 🟢 Lager in der Mine ist auch sicher
+      if (w.inLobby() && m.pos.z > -6 && m.pos.x < -11.4) { m.pos.x = -11.4; if (m.vel.x < 0) m.vel.x = 0; m.klettern = null; }   // 🏠 in die Lobby kommt keins rein
       if (m.pos.z > 29.2) { m.pos.z = 29.2; if (m.vel.z > 0) m.vel.z = 0; }   // 🟢 Startraum ist sicher
       for (const o of liste) if (!o.lava && !o.baTot && !(o.schutzT > 0) && !sicher(o.pos) && w.beruehrt(m, o)) gefangen(m, o);
       for (const t of tueren.values()) if (t.typ === 'tor' && t.zu && t.o < 0.1 && Math.hypot(m.pos.x - (t.k.x0 + t.k.x1) / 2, m.pos.z - (t.k.z0 + t.k.z1) / 2) < 2.3) {
@@ -586,7 +606,7 @@ export function basisBauen(w) {
     const g = tabEl.getContext('2d'), S = 2.5, X = x => (x + 46) * S, Z = z => (z + 112) * S;
     if (!tabGrund) { tabGrund = document.createElement('canvas'); tabGrund.width = 230; tabGrund.height = 385; const q = tabGrund.getContext('2d'); q.fillStyle = '#0c1418'; q.fillRect(0, 0, 230, 385); for (let x = -46; x < 46; x++) for (let z = -112; z < -6; z++) if (inHoehle(x + 0.5, z + 0.5)) { q.fillStyle = z < -82 ? '#7a3a26' : z < -46 ? '#2a6a5a' : '#5a4a6a'; q.fillRect(X(x), Z(z), S + 0.5, S + 0.5); } q.fillStyle = '#4a5a62'; q.fillRect(X(-42), Z(-6), 84 * S, 36 * S); q.fillStyle = '#a8862a'; q.fillRect(X(-7), Z(-18), 14 * S, 12 * S); q.fillStyle = '#2f8a4c'; q.fillRect(X(-8), Z(30), 16 * S, 12 * S); q.beginPath(); q.arc(X(LAGER.x), Z(LAGER.z), 3.2 * S, 0, 7); q.fill(); q.fillStyle = '#0c1418'; for (const [x0, z0, x1, z1] of [[-14, -6, -14, -1.2], [-14, 1.2, -14, 18.5], [-14, 21.5, -14, 30], [14, -6, 14, -1.2], [14, 1.2, 14, 18.5], [14, 21.5, 14, 30], [-28, 10, -28, 18.8], [-28, 21.2, -28, 30], [-42, 10, -36.2, 10], [-33.8, 10, -21.2, 10], [-18.8, 10, -14, 10], [14, 10, 19.8, 10], [22.2, 10, 34.8, 10], [37.2, 10, 42, 10], [-14, 6, -9.5, 6], [-6.5, 6, 6.5, 6], [9.5, 6, 14, 6]]) q.fillRect(X(x0) - 1, Z(z0) - 1, (x1 - x0) * S + 2, (z1 - z0) * S + 2); }
     g.drawImage(tabGrund, 0, 0);
-    if (w.inLobby()) { g.fillStyle = '#0c1418'; g.fillRect(X(-46), Z(-6), 230, 200); g.fillRect(X(-7), Z(-18), 14 * S, 12 * S); g.fillStyle = '#cfd6d2'; g.fillRect(X(-43), Z(-6), 30 * S, 31 * S); g.fillStyle = '#2f8a4c'; g.beginPath(); g.arc(X(LAGER.x), Z(LAGER.z), 3.2 * S, 0, 7); g.fill(); }
+    if (w.inLobby()) { g.fillStyle = '#0c1418'; g.fillRect(X(-46), Z(-6), 34 * S, 200); g.fillRect(X(-12), Z(30), 60 * S, 40); g.fillStyle = '#cfd6d2'; g.fillRect(X(-43), Z(-6), 30 * S, 31 * S); g.fillRect(X(-13), Z(15.5), 2 * S, 3 * S); g.fillStyle = '#2f8a4c'; g.beginPath(); g.arc(X(LAGER.x), Z(LAGER.z), 3.2 * S, 0, 7); g.fill(); }
     for (const e of w.affen.values()) { if (e === w.ich()) continue; g.fillStyle = e.lava ? '#ff3a2a' : '#4aa8ff'; g.beginPath(); g.arc(X(e.pos.x), Z(e.pos.z), e.lava ? 5.5 : 4.5, 0, 7); g.fill(); }
     const e = w.ich(); g.save(); g.translate(X(e.pos.x), Z(e.pos.z)); g.rotate(-e.ry); g.fillStyle = '#fff'; g.beginPath(); g.moveTo(0, -7); g.lineTo(5, 5); g.lineTo(-5, 5); g.fill(); g.restore();
   }
