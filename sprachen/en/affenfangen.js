@@ -948,5 +948,9 @@ window.SPRACH_TEXTE = {
  "✋ 🎒 Rucksack (20 Sachen): {0} 🔩": "✋ 🎒 Backpack (20 items): {0} 🔩",
  "✋ 🎒 Rucksack (20 Sachen) ✅": "✋ 🎒 Backpack (20 items) ✅",
  "nur Monster": "monsters only",
- "ohne Ende": "endless"
+ "ohne Ende": "endless",
+ "Berührung = PLATT · R = Druckwelle 💫": "touch = FLAT · R = shock wave 💫",
+ "Berührung = PLATT": "touch = FLAT",
+ "🔨 PLATT GEHAUEN!": "🔨 HAMMERED FLAT!",
+ "🔨 {0} ist PLATT!": "🔨 {0} is FLAT!"
 };

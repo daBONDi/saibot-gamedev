@@ -90,7 +90,7 @@ const WAFFEN = {
   bohrer: { name: '🌀 Bohr-Arm', kraft: 'Mehrzweckhand: R = Bohrer raus/rein · E = Löcher bohren · F = durch Wände', abk: 7 },
   saege: { name: '🪚 Kettensäge', kraft: 'Mehrzweckhand: R = Säge raus/rein · E = überall durchsägen (Watte!) · F = Turbo', abk: 7 },
   robohand: { name: '🦾 Robo-Faust', kraft: 'Schlägt Kopf, Arme, Beine & Schwanz ab', abk: 0.75 },
-  hammer: { name: '🔨 Hammer', kraft: 'E = ausstrecken & treffen · R = Druckwelle 💫', abk: 1.6 },
+  hammer: { name: '🔨 Hammer', kraft: 'Berührung = PLATT · R = Druckwelle 💫', abk: 1.6 },
   zinken: { name: '🦴 Knochen-Spieße', kraft: 'R = Spieße raus · Q / E = aufspießen · R = auseinanderreißen', abk: 0.7 },
   dolch: { name: '🗡️ Dolch', kraft: 'Sticht schnell zu – schlägt ab, worauf du zielst', abk: 0.5 },
   gebiss: { name: '🦷 Gebiss', kraft: 'Packen, ranziehen, Kopf abbeißen', abk: 1 },
@@ -3324,9 +3324,7 @@ const HAMMER_R = 5, BENOMMEN_ZEIT = 3.2;
 const ANGST_R = 5;     // 😱 so nah (m) muss ein Hunter sein, damit ein redender Affe Angst-Augen bekommt
 const PLATT_ZEIT = 1.8;   // 🥞 so lange liegt ein platt gehauener Affe flach wie ein Pfannkuchen da
 // 🔨 Der Hammer ist ein ECHTES Ding in der rechten Hand: Arm ausstrecken (rechte Hand-Taste) = Hammer raushalten.
-// Jeder Affe, der reinrennt (oder den der Hammer im Schwung trifft), bekommt eins ab. Wie schlimm, hängt ab von
-//   • dem SCHWUNG (wie schnell Hammer und Affe aufeinander zu fliegen) und  • der STELLE (Kopf, Arm, Schwanz, Bauch).
-const HAMMER_SOFORT = 9, HAMMER_FEST = 3.5, HAMMER_SACHT = 1.2;   // m/s: sofort platt · fester Treffer · nur ein Schubs
+// 🥞 Wer den Hammer auch nur BERÜHRT, ist sofort PLATT (Kind-Wunsch) – egal wie schnell und egal wo.
 const hamV = new THREE.Vector3(), hamD = new THREE.Vector3(), hamK = new THREE.Vector3();
 function hammerKopfOrt(e, ziel) {   // wo ist der Hammerkopf gerade? (null = Arm nicht ausgestreckt)
   hamD.subVectors(e.haende[1], e.pos);
@@ -3339,9 +3337,8 @@ function hammerUpdate(dt, liste) {
   for (const o of liste) o.hammerT = (o.hammerT || 0) - dt;
   for (const e of liste) {
     if (!istMonster(e) || waffeOk(e.waffe) !== 'hammer' || festgehalten(e)) { e.hamAlt = null; continue; }
-    const hp = hammerKopfOrt(e, hamK);
-    if (!hp) { e.hamAlt = null; continue; }
-    if (!e.hamAlt) { e.hamAlt = hp.clone(); e.hamVel = new THREE.Vector3(); continue; }
+    const hp = hamK.copy(e.haende[1]).addScaledVector(hamD.subVectors(e.haende[1], e.pos).normalize(), 0.12);   // zählt immer, auch wenn der Arm nicht ausgestreckt ist
+    if (!e.hamAlt) { e.hamAlt = hp.clone(); e.hamVel = new THREE.Vector3(); }
     // Tempo vom Hammerkopf (etwas geglättet, damit es online nicht ruckelt)
     hamV.subVectors(hp, e.hamAlt).divideScalar(dt); if (hamV.length() > 30) hamV.setLength(30);
     e.hamVel.lerp(hamV, 0.45); e.hamAlt.copy(hp);
@@ -3349,26 +3346,10 @@ function hammerUpdate(dt, liste) {
       if (o === e || istMonster(o) || o.knast || o.schleim || o.gepacktVon || o.zerrupft || o.schutzT > 0 || o.hammerT > 0) continue;
       const dK = Math.hypot(hp.x - o.pos.x, hp.y - (o.pos.y + 0.5), hp.z - o.pos.z);
       if (hp.distanceTo(o.pos) > 0.8 && dK > 0.6) continue;
-      const v = hamV.subVectors(e.hamVel, o.vel).length();
-      if (v < HAMMER_SACHT) continue;
-      // Wo wurde getroffen? (vom Affen aus gesehen)
-      const lok = rotY(hamD.subVectors(hp, o.pos), -(o.ry + Math.PI));
-      let teil = lok.y > 0.28 || dK < 0.42 ? 'kopf' : lok.z < -0.25 && Math.abs(lok.x) < 0.25 ? 'schwanz' : Math.abs(lok.x) > 0.2 ? (lok.x < 0 ? 'armL' : 'armR') : 'rumpf';
-      if (o.fehlt.has(teil)) teil = 'rumpf';
-      o.hammerT = 0.7;
-      const platt = v >= HAMMER_SOFORT || (v >= HAMMER_FEST && (teil === 'kopf' || o.benommenT > 0));
-      // wegfliegen in Schlag-Richtung
-      const sv = e.hamVel.lengthSq() > 1 ? hamD.copy(e.hamVel).normalize() : hamD.subVectors(o.pos, e.pos).normalize();
-      const kraft = clamp(v * 0.75, 2.5, 9);
-      const weg = [r2(sv.x * kraft), r2(Math.max(3, sv.y * kraft + 3.5)), r2(sv.z * kraft)];
-      spiel.letzterHieb = { teil, v: r2(v), platt, ly: r2(lok.y), dK: r2(dK), ben: r2(o.benommenT) };   // (nur zum Nachschauen beim Testen)
-      ereignis({ k: 'hammerhieb', wer: o.id, von: e.id, teil, v: r2(v), platt: platt ? 1 : 0, weg, p: [r2(hp.x), r2(hp.y), r2(hp.z)] });
-      if (platt) { erwischen(e, o); if (!istMonster(e)) return; continue; }
-      if (o.art === 'bot') { o.vel.set(weg[0], weg[1], weg[2]); o.kiT = 0.8; o.klettern = null; }
-      if (v >= HAMMER_FEST) {
-        o.benommenT = BENOMMEN_ZEIT; o.langsamT = BENOMMEN_ZEIT;
-        if (teil !== 'rumpf' && !o.fehlt.has(teil)) { o.fehlt.add(teil); ereignis({ k: 'abgerissen', wer: o.id, von: e.id, teil }); }   // Arm / Schwanz fliegt ab
-      } else { o.benommenT = 1.6; o.langsamT = 1.6; }   // nur ein Schubs
+      const v = Math.max(5, hamV.subVectors(e.hamVel, o.vel).length());   // (nur noch dafür, wie laut es kracht)
+      o.hammerT = 0.7; o.klettern = null;
+      ereignis({ k: 'hammerhieb', wer: o.id, von: e.id, v: r2(v), p: [r2(hp.x), r2(hp.y), r2(hp.z)] });
+      erwischen(e, o); if (!istMonster(e)) return;
     }
   }
 }
@@ -5074,23 +5055,15 @@ function ereignisZeigen(ev) {
     SFX.plopp(2);
   }
   else if (ev.k === 'sonar') { spiel.sonarZeigen = 2.5; SFX.sonar(); }
-  else if (ev.k === 'hammerhieb' && Array.isArray(ev.p) && Array.isArray(ev.weg)) {
-    const p = new THREE.Vector3(zahl(ev.p[0]), zahl(ev.p[1]), zahl(ev.p[2])), v = zahl(ev.v), fest = v >= HAMMER_FEST;
-    for (let k = 0; k < (ev.platt ? 14 : fest ? 8 : 3); k++) flocke(p, k % 2 === 0);
-    const nah = ich ? clamp(1 - ich.pos.distanceTo(p) / 40, 0.08, 1) : 0.3, laut = clamp(v / 9, 0.3, 1) * nah;
-    ton(ev.platt ? 60 : 110, 0.3, 0.45 * laut, 'sine', 30); rauschen(0.18, 500, 0.9, 0.45 * laut, 'lowpass'); SFX.tap('metall', 1.5 * laut);
-    if (ev.platt) { const o = affen.get(ev.wer); if (o) { o.plattT = PLATT_ZEIT; if (o.zerrupft) zerrupftWeg(o); } ton(320, 0.25, 0.25 * nah, 'sawtooth', 60); rauschen(0.3, 900, 1.5, 0.35 * nah); }   // 🥞 PLATSCH
-    const wo = { kopf: 'KOPF', armL: 'linken Arm', armR: 'rechten Arm', schwanz: 'Schwanz', rumpf: 'Bauch' }[ev.teil] || 'Bauch';
-    if (ev.wer === ichId) {
-      if (!ev.platt) {   // wegfliegen + loslassen
-        for (const h of hand) { h.fest = false; h.pauseT = 0.4; } ich.warFest = false; verlauf.length = 0; wallRunEnde(0.5);
-        ich.vel.set(zahl(ev.weg[0]), zahl(ev.weg[1]), zahl(ev.weg[2]));
-        meldung(fest ? `🔨 AUA – Hammer auf den ${wo}!<br><small>💫 Du bist benommen. Noch ein fester Treffer = PLATT!</small>` : '🔨 Angestupst! <small>Pass auf den Hammer auf!</small>', '#ffd166', fest ? 2.2 : 1.2);
-      } else meldung(v >= HAMMER_SOFORT ? '🔨 VOLLER SCHWUNG – PLATT!' : `🔨 Treffer auf den ${wo} – PLATT!`, '#ff7a3d', 2);
-    } else if (ev.von === ichId) {
-      meldung(ev.platt ? (v >= HAMMER_SOFORT ? `💥 VOLLER SCHWUNG! ${name(ev.wer)} ist PLATT!` : `🔨 ${wo}-Treffer! ${name(ev.wer)} ist PLATT!`)
-        : fest ? `🔨 ${wo} getroffen – ${name(ev.wer)} ist 💫 benommen! Nochmal!` : '🔨 Nur ein Schubs – mehr Schwung!', ev.platt ? '#ffb070' : '#ffd166', 1.5);
-    }
+  else if (ev.k === 'hammerhieb' && Array.isArray(ev.p)) {   // 🥞 berührt = PLATT
+    const p = new THREE.Vector3(zahl(ev.p[0]), zahl(ev.p[1]), zahl(ev.p[2])), v = zahl(ev.v), o = affen.get(ev.wer);
+    for (let k = 0; k < 14; k++) flocke(p, k % 2 === 0);
+    const nah = ich ? clamp(1 - ich.pos.distanceTo(p) / 40, 0.08, 1) : 0.3, laut = clamp(v / 9, 0.5, 1) * nah;
+    ton(60, 0.3, 0.45 * laut, 'sine', 30); rauschen(0.18, 500, 0.9, 0.45 * laut, 'lowpass'); SFX.tap('metall', 1.5 * laut);
+    ton(320, 0.25, 0.25 * nah, 'sawtooth', 60); rauschen(0.3, 900, 1.5, 0.35 * nah);   // PLATSCH
+    if (o) { o.plattT = PLATT_ZEIT; if (o.zerrupft) zerrupftWeg(o); }
+    if (o && o === ich) { for (const h of hand) { h.fest = false; h.pauseT = 0.4; } ich.warFest = false; verlauf.length = 0; wallRunEnde(0.5); ich.vel.set(0, 0, 0); meldung('🔨 PLATT GEHAUEN!', '#ff7a3d', 2); }
+    else if (ev.von === ichId) meldung(`🔨 ${name(ev.wer)} ist PLATT!`, '#ffb070', 1.5);
   }
   else if (ev.k === 'hammerwelle' && Array.isArray(ev.p)) {
     const p = new THREE.Vector3(zahl(ev.p[0]), zahl(ev.p[1]), zahl(ev.p[2])), wer = Array.isArray(ev.wer) ? ev.wer : [];
