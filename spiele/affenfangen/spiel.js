@@ -23,11 +23,11 @@ import * as ANI from './animation.js?v=1';
 import { koerperSpiel } from './koerper.js?v=5';
 import { meshSchnitt } from './schnitt.js?v=2';
 import { speedrunBauen, SR_ZEIT } from './speedrun.js?v=12';
-import { basisBauen, BASIS_MONSTER } from './basis.js?v=2';
+import { basisBauen, BASIS_MONSTER } from './basis.js?v=3';
 import { kinoGrafik } from './grafik.js?v=4';
 import { kosmetikAnbauen, koOk, zufallsKo, laden, bananenDazu, ladenZeigen, KOSMETIK, SLOTS, koSichern } from './kosmetik.js?v=8';
 
-const VERSION = 37;
+const VERSION = 38;
 const VORSILBE = 'affenfangen-raum-';
 const PEERJS_URL = 'https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js';
 const MAX_SPIELER = 10;
@@ -419,7 +419,7 @@ KARTEN.speedrun = SR.karte;
 // ⛏️ Basis + Mine: sammeln, verkaufen, Mine öffnen – die Monster steuert der Computer (basis.js)
 const BA = basisBauen({ THREE, kiste, deko, malTextur, flecken, zufall, boden, kamera, gruppe: kartenGruppe, koll: KOLL, fassbar: FASSBAR, get spiel() { return spiel; }, get affen() { return affen; }, get SFX() { return SFX; }, get hand() { return hand; },
   ich: () => ich, chef: () => !netz.aktiv || netz.host, senden: d => senden(netz.conn, { t: 'ba', d }), ereignis: ev => ereignis(ev), meldung: (...a) => meldung(...a), laerm: (...a) => laermMachen(...a), probe: (...a) => probe(...a), ton: (...a) => ton(...a), flocke: (...a) => flocke(...a),
-  beruehrt: (...a) => beruehrt(...a), festgehalten: e => festgehalten(e), armlos: e => armlos(e), erwischtBild: ev => erwischtBild(ev), handRichtung: (...a) => handRichtung(...a), vrAn: () => vr.an,
+  beruehrt: (...a) => beruehrt(...a), festgehalten: e => festgehalten(e), armlos: e => armlos(e), erwischtBild: ev => erwischtBild(ev), rauschen: (...a) => rauschen(...a), welle: p => bildWelle(p), handRichtung: (...a) => handRichtung(...a), vrAn: () => vr.an,
   netzHin(e, p) { if (e.art === 'fremd') e.netzPos = new THREE.Vector3(...p); },
   beleuchten(h, lampe, spot) { himmel.intensity = h; kopflampe.intensity = lampe; kopfSpot.intensity = spot; } });
 KARTEN.basis = BA.karte;
@@ -2272,7 +2272,7 @@ const jagdMonster = () => +$('hunter').value || JAGD_MONSTER;
 // 🤖 Wie viele Bots kommen dazu? (menschen = so viele echte Spieler sind schon da)
 function botZahl(menschen, modus = spiel.modus) {
   if (modus === 'speedrun') return 0;   // ⚡ hier läuft Zischs Geist mit
-  if (modus === 'basis') return $('hunter').value === 'auto' ? 2 : +$('hunter').value;   // ⛏️ alle Bots sind Monster
+  if (modus === 'basis') return ($('hunter').value === 'auto' ? 2 : +$('hunter').value) + 1;   // ⛏️ alle Bots sind Monster (+1 = der Wächter in der tiefen Mine)
   if (modus === 'seeker') return Math.max(0, SEEKER_SPIELER - menschen);
   if (modus === 'jagd') return Math.max(0, +$('affenZahl').value + jagdMonster() - menschen);
   return +$('bots').value;
@@ -2280,7 +2280,7 @@ function botZahl(menschen, modus = spiel.modus) {
 function istMonster(e) { return spiel.modus !== 'frei' && e.lava; }
 // 🧸 Beide Arme ab: Affen haben keine Beine, also kein Laufen, Springen, Klettern und Zappeln mehr
 function armlos(e) { return !istMonster(e) && e.fehlt.has('armL') && e.fehlt.has('armR'); }
-function festgehalten(e) { return e.schleim || e.netzT > 0 || e.zerrupftT > 0 || e.packT > 0 || !!e.gepacktVon || e.plattT > 0; }
+function festgehalten(e) { return e.schleim || e.netzT > 0 || e.zerrupftT > 0 || e.packT > 0 || !!e.gepacktVon || e.plattT > 0 || e.baFest > 0; }
 function rotY(v, w) { const c = Math.cos(w), s = Math.sin(w); return hilfV.set(v.x * c + v.z * s, v.y, -v.x * s + v.z * c); }
 
 // 👀 Kopf hoch/runter: p = Blick (+ = hoch). Beim Affen kommen alle Kopf-Teile (auch Hut und Brille) in eine Gruppe, die sich am Hals dreht
@@ -3243,7 +3243,7 @@ function spawnen() {
 }
 function rundeVorbereiten() {
   spiel.phase = 'warten'; spiel.zeit = 0.1; spiel.letzterFaenger = null; spiel.knastPos = null; spiel.sbFrost = false; spiel.sbAufdeck = false; sbAllesWeg(); sbZu();
-  for (const e of affen.values()) { lavaSetzen(e, false); schleimSetzen(e, false); knastSetzen(e, false); e.waechter = false; e.jagdTot = 0; e.rgFang = e.rgFrei = 0; e.durchT = 0; if (e.maske) { e.maske = false; if (e.modell) kosmetikSetzen(e, e.ko); } e.laerm = 0; e.netzT = e.langsamT = 0; e.faehigT = 3; e.waffeT = 1; e.turboT = 0; e.angriff = null; }
+  for (const e of affen.values()) { lavaSetzen(e, false); schleimSetzen(e, false); knastSetzen(e, false); e.waechter = false; e.jagdTot = 0; e.baFest = 0; e.rgFang = e.rgFrei = 0; e.durchT = 0; if (e.maske) { e.maske = false; if (e.modell) kosmetikSetzen(e, e.ko); } e.laerm = 0; e.netzT = e.langsamT = 0; e.faehigT = 3; e.waffeT = 1; e.turboT = 0; e.angriff = null; }
   bilderLeeren();
   spawnen();
   if (spiel.modus === 'jagd') sicherePlaetze();   // schon vor dem Start suchen, damit es nicht ruckelt
@@ -5229,6 +5229,7 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyE') hand[1].gedrueckt = true;
   if ((e.code === 'KeyQ' || e.code === 'KeyE') && !e.repeat && ich && ich.gepacktVon) packWunsch('zappeln');
   if (e.code === 'KeyR' && !e.repeat) waffeAusloesen();
+  if (basisAn() && spiel.laeuft && !e.repeat) BA.taste(e.code);   // ⛏️ G Dynamit · F Falle · T Tablet
   if (srAn() && spiel.laeuft && !e.repeat && spiel.phase === 'laeuft') {   // ⚡
     if (e.code === 'KeyT') SR.zumTor();
     if (e.code === 'Enter' && (!netz.aktiv || netz.host)) { if (netz.aktiv) hostStarten(); else offlineStarten(); }
@@ -5286,7 +5287,7 @@ vorschauSzene.add(new THREE.HemisphereLight(0xffffff, 0x445533, 1.3));
 const vorschauSonne = new THREE.DirectionalLight(0xfff1d0, 1.8); vorschauSonne.position.set(2, 4, 3); vorschauSzene.add(vorschauSonne);
 const vorschauKamera = new THREE.PerspectiveCamera(80, innerWidth / innerHeight, 0.05, 50);
 addEventListener('resize', () => { vorschauKamera.aspect = innerWidth / innerHeight; vorschauKamera.updateProjectionMatrix(); });
-function waffeText() { if (ich && istMz(ich)) return (istSaege(ich) ? '🪚 Kettensäge' : '🌀 Bohrer') + ' aus der 🦾 Mehrzweckhand fahren (nochmal R = Roboterhand) · ' + (istSaege(ich) ? 'E halten = an einer Stelle durchsägen · F = Turbo' : 'E halten = Löcher bohren · F = durch die Wand'); if (ich && istFaul(ich)) return '🧟 Q/E halten = packen · loslassen = zu dir ranziehen · R = Kopf beißen · Maus-Ruck = Kopf ab! Hand-Taste nochmal = Affen loslassen'; if (ich && istHunter(ich)) return '✊ Packen & Reißen – nur KOPF AB fängt!'; if (ich && istCyborg(ich)) return '🦾 Robo-Faust (R): schlägt ab, worauf du zielst · Q = packen, dann E/R hauen – Kopf ab = gefangen!'; if (ich && istBohrer(ich)) return '🌀 Links (Q) packen, rechts (E) Löcher bohren – wo du hinzielst! 3 Löcher = gefangen!'; if (ich && waffeOk(ich.waffe) === 'hammer') return '🔨 Hammer: E halten = ausstrecken. Wer reinrennt, kriegt eins drauf! Viel Schwung oder Kopf-Treffer = PLATT. R = Druckwelle (macht 💫 benommen).'; if (ich && waffeOk(ich.waffe) === 'zinken') return '🦴 Spieße raus! Dann Q = links, E = rechts aufspießen. Affe steckt drauf? Nochmal R = auseinanderreißen!'; if (ich && waffeOk(ich.waffe) === 'dolch') return '🗡️ Dolch (R): sticht ganz schnell zu – schlägt ab, worauf du zielst. Kopf ab = gefangen!'; if (ich && waffeOk(ich.waffe) === 'hacke') return '⛏️ Spitzhacke (R): schlägt Teile ab – Kopf ab = gefangen!'; const w = WAFFEN[waffeOk(ich && ich.waffe)]; return `${w.name} (${w.kraft})`; }
+function waffeText() { if (ich && istMz(ich)) return (istSaege(ich) ? '🪚 Kettensäge' : '🌀 Bohrer') + ' aus der 🦾 Mehrzweckhand fahren (nochmal R = Roboterhand) · ' + (istSaege(ich) ? 'E halten = an einer Stelle durchsägen · F = Turbo' : 'E halten = Löcher bohren · F = durch die Wand'); if (ich && istFaul(ich)) return '🧟 Q/E halten = packen · loslassen = zu dir ranziehen · R = Kopf beißen · Maus-Ruck = Kopf ab! Hand-Taste nochmal = Affen loslassen'; if (ich && istHunter(ich)) return '✊ Packen & Reißen – nur KOPF AB fängt!'; if (ich && istCyborg(ich)) return '🦾 Robo-Faust (R): schlägt ab, worauf du zielst · Q = packen, dann E/R hauen – Kopf ab = gefangen!'; if (ich && istBohrer(ich)) return '🌀 Links (Q) packen, rechts (E) Löcher bohren – wo du hinzielst! 3 Löcher = gefangen!'; if (ich && waffeOk(ich.waffe) === 'hammer') return '🔨 Hammer: E halten = ausstrecken. Wer ihn berührt, ist sofort PLATT! R = Druckwelle (macht 💫 benommen).'; if (ich && waffeOk(ich.waffe) === 'zinken') return '🦴 Spieße raus! Dann Q = links, E = rechts aufspießen. Affe steckt drauf? Nochmal R = auseinanderreißen!'; if (ich && waffeOk(ich.waffe) === 'dolch') return '🗡️ Dolch (R): sticht ganz schnell zu – schlägt ab, worauf du zielst. Kopf ab = gefangen!'; if (ich && waffeOk(ich.waffe) === 'hacke') return '⛏️ Spitzhacke (R): schlägt Teile ab – Kopf ab = gefangen!'; const w = WAFFEN[waffeOk(ich && ich.waffe)]; return `${w.name} (${w.kraft})`; }
 let ladenOffen = false;
 function vorschauZeigen() {
   if (vorschau) vorschauSzene.remove(vorschau);

@@ -4,18 +4,26 @@
 // =====================================================================
 import { fotoMerken } from './texturen.js?v=2';
 
-export const BASIS_MONSTER = ['hunter', 'parasit', 'cyborg', 'parasit', 'hunter'];   // Nr. 1 HÖRT, alle anderen SEHEN
+export const BASIS_MONSTER = ['hunter', 'parasit', 'cyborg', 'parasit', 'hunter', 'parasit'];   // Hunter HÖRT, alle anderen SEHEN · das letzte bewacht die tiefe Mine
 const ART = {
   dose: { name: '🥫 Dose', wert: 4 }, schluessel: { name: '🔧 Schraubenschlüssel', wert: 6 }, radio: { name: '📻 Altes Radio', wert: 12 },
   barren: { name: '🧈 Goldbarren', wert: 25 }, diamant: { name: '💎 Diamant', wert: 40 },
   lila: { name: '🟣 Lila Kristall', wert: 30 }, goldK: { name: '🟡 Kleines Gold', wert: 30 }, goldM: { name: '🟡 Gold', wert: 60 }, goldG: { name: '🟡 Riesen-Gold', wert: 100 },
+  cyanK: { name: '🔷 Kleiner Cyanit', wert: 140 }, cyanM: { name: '🔷 Cyanit', wert: 280 }, cyanG: { name: '🔷 Riesen-Cyanit', wert: 450 },
+  smaragdK: { name: '💚 Kleiner Smaragd', wert: 195 }, smaragdM: { name: '💚 Smaragd', wert: 390 }, smaragdG: { name: '💚 Riesen-Smaragd', wert: 670 },
+  rubinK: { name: '❤️ Kleiner Rubin', wert: 230 }, rubinM: { name: '❤️ Rubin', wert: 470 }, rubinG: { name: '❤️ Riesen-Rubin', wert: 800 },
+  sonneK: { name: '🧡 Kleiner Sonnenstein', wert: 420 }, sonneM: { name: '🧡 Sonnenstein', wert: 850 }, sonneG: { name: '🧡 Riesen-Sonnenstein', wert: 1450 },
   sicherung: { name: '🔋 Sicherung', wert: 0 }, karte: { name: '💳 Schlüsselkarte', wert: 0 },
 };
-const HACKEN = [null, { name: 'Holz-Spitzhacke', kraft: 1, farbe: 0x9a6a3a }, { name: 'Metall-Spitzhacke', kraft: 2, farbe: 0xb8c2cc }, { name: 'Obsidian-Spitzhacke', kraft: 4, farbe: 0x3a2458 }];
+const HACKEN = [null, { name: 'Holz-Spitzhacke', kraft: 1, farbe: 0x9a6a3a }, { name: 'Metall-Spitzhacke', kraft: 2, farbe: 0xb8c2cc }, { name: 'Obsidian-Spitzhacke', kraft: 4, farbe: 0x3a2458 }, { name: 'Glut-Spitzhacke', kraft: 4, farbe: 0xff6a1a }];
 const WAREN = [
-  { id: 'h1', text: '⛏️ Holz-Spitzhacke', preis: 50, stufe: 1 }, { id: 'h2', text: '⛏️ Metall-Spitzhacke', preis: 400, stufe: 2 },
-  { id: 'h3', text: '⛏️ Obsidian-Spitzhacke', preis: 800, stufe: 3 }, { id: 'ruck', text: '🎒 Rucksack (20 Sachen)', preis: 180 },
+  { id: 'h1', text: '⛏️ Holz-Spitzhacke', kurz: '⛏️ Holz', preis: 50, stufe: 1 }, { id: 'h2', text: '⛏️ Metall-Spitzhacke', kurz: '⛏️ Metall', preis: 400, stufe: 2 },
+  { id: 'h3', text: '⛏️ Obsidian-Spitzhacke', kurz: '⛏️ Obsidian', preis: 800, stufe: 3 }, { id: 'h4', text: '⛏️ Glut-Spitzhacke', kurz: '⛏️ Glut', preis: 5000, stufe: 4 },
+  { id: 'r', text: '🎒 Rucksack (20 Sachen)', kurz: '🎒 Rucksack', preis: 180 }, { id: 't', text: '📱 Karten-Tablet', kurz: '📱 Tablet', preis: 60 },
+  { id: 'd', text: '🧨 Dynamit', kurz: '🧨 Dynamit', preis: 40, viele: 5 }, { id: 'f', text: '🪤 Bärenfalle', kurz: '🪤 Falle', preis: 60, viele: 3 },
 ];
+const KAUF_TIPP = { h1: 'R = zuschlagen (in der Mine)', h2: 'R = zuschlagen (in der Mine)', h3: 'R = zuschlagen (in der Mine)', h4: 'Damit gehen auch Rubine und Sonnensteine kaputt!', r: 'Jetzt passen 20 Sachen rein', t: 'T = Karte zeigen: rot = Monster, blau = Freunde', d: 'G = werfen: sprengt Kristalle und haut Monster weg', f: 'F = hinlegen: hält ein Monster 8 Sekunden fest' };
+const TIEF_LEVEL = { tief: 5, glut: 10 }, LEVEL_PREIS = 100, FALLE_HAELT = 8, ZUENDER = 2.2;
 const ERZ_HP = 4, ERZ_WEG = 100, OHNE_RUCKSACK = 4, MIT_RUCKSACK = 20, TOR_HAELT = 4;
 
 export function basisBauen(w) {
@@ -40,6 +48,7 @@ export function basisBauen(w) {
     metall: M({ color: 0x7d8890, metalness: 0.25, roughness: 0.45 }), dunkel: M({ color: 0x3a4148 }), holz: M({ color: 0x8a6238 }), karton: M({ color: 0xb48a56 }), gruen: M({ color: 0x3f8a4c, metalness: 0.3, roughness: 0.5 }), blau: M({ color: 0x2f62c8, metalness: 0.3, roughness: 0.4 }),
     lampe: M({ color: 0xfff6dc, emissive: 0xfff0c8, emissiveIntensity: 1.5 }), flacker: M({ color: 0xfff6dc, emissive: 0xfff0c8, emissiveIntensity: 1.5 }), sicher: M({ color: 0x5fff9a, emissive: 0x2fe070, emissiveIntensity: 1.4 }), glas: M({ color: 0xbfe6ff, emissive: 0x3a78b0, emissiveIntensity: 0.7 }),
     gold: M({ color: 0xffc933, emissive: 0x7a4a00, emissiveIntensity: 0.6, metalness: 0.7, roughness: 0.3 }), diamant: M({ color: 0xbff4ff, emissive: 0x3ab8d8, emissiveIntensity: 0.6, roughness: 0.1 }), lila: M({ color: 0xb56bff, emissive: 0x7a22d8, emissiveIntensity: 0.9, roughness: 0.2 }),
+    glut: M({ map: TEX.fels, color: 0xff9a80, roughness: 1 }), cyan: M({ color: 0x4ae0ff, emissive: 0x0a90c0, emissiveIntensity: 0.9, roughness: 0.15 }), smaragd: M({ color: 0x3aff8a, emissive: 0x0a9a40, emissiveIntensity: 0.8, roughness: 0.15 }), rubin: M({ color: 0xff3a5a, emissive: 0xb00828, emissiveIntensity: 0.9, roughness: 0.15 }), sonne: M({ color: 0xffa030, emissive: 0xd05800, emissiveIntensity: 1, roughness: 0.15 }),
     rotAn: M({ color: 0xff4a3a, emissive: 0xd81808, emissiveIntensity: 1 }), gruenAn: M({ color: 0x5aff7a, emissive: 0x10c038, emissiveIntensity: 1 }), schwarz: M({ color: 0x1c1420, roughness: 0.2, metalness: 0.4 }),
   };
   const G = { kugel: new THREE.IcosahedronGeometry(1, 0), kegel: new THREE.ConeGeometry(1, 1, 5), box: new THREE.BoxGeometry(1, 1, 1), zyl: new THREE.CylinderGeometry(1, 1, 1, 12), okta: new THREE.OctahedronGeometry(1) };
@@ -68,6 +77,8 @@ export function basisBauen(w) {
     for (const y of [0.85, 1.85, 2.85]) { kiste(x0, y, z0, x1, y + 0.08, z1, MAT.metall, 'metall'); for (const f of [0.2, 0.75]) PL.beute.push([(x0 + x1) / 2, y + 0.24, z0 + (z1 - z0) * f]); }
     for (const z of [z0, z1 - 0.1]) kiste(x0, 0, z, x1, 2.85, z + 0.1, MAT.metall, 'metall');
   };
+  let levelTafel = null;
+  const levelMalen = () => { if (levelTafel) { gruppe.remove(levelTafel); levelTafel.geometry.dispose(); levelTafel.material.map.dispose(); } levelTafel = schild(['⭐ Level ' + ich.l, 'Level ' + (ich.l + 1) + ' = ' + ich.l * LEVEL_PREIS + ' 🔩', '💚 ab 5 · 🔥 ab 10'], 3.2, 2, 41.75, Math.PI, 2.8, 1.5, '#ffe07a', '#2c1a3c'); };
   const lampe = (x, z, flackert) => deko(new THREE.BoxGeometry(1.8, 0.08, 0.35), flackert ? MAT.flacker : MAT.lampe, x, H - 0.06, z, false);
 
   // ---------- Zustand ----------
@@ -75,8 +86,8 @@ export function basisBauen(w) {
   const tueren = new Map();                                          // Tore, Minentür, Tresortür
   const dinge = new Map();                                           // Beute: nr → { nr, art, p, von, mesh }
   let erze = [], sicherungen = 0, naechste = 1, beuteT = 0, tresorT = 0, licht = null, kastenLicht = [], leserLicht = null, warenMesh = [];
-  const ich = { g: 0, h: 0, r: 0 };                                  // 🔩 Schrauben, Spitzhacke, Rucksack
-  try { const s = JSON.parse(localStorage.getItem('affenfangen-basis')) || {}; ich.g = Math.max(0, Math.floor(+s.g || 0)); ich.h = Math.max(0, Math.min(3, Math.floor(+s.h || 0))); ich.r = s.r ? 1 : 0; } catch (e) { /* egal */ }
+  const ich = { g: 0, h: 0, r: 0, t: 0, d: 0, f: 0, l: 1 };          // 🔩 Schrauben, Spitzhacke, Rucksack, Tablet, Dynamit, Fallen, Level
+  try { const s = JSON.parse(localStorage.getItem('affenfangen-basis')) || {}; ich.g = Math.max(0, Math.floor(+s.g || 0)); ich.h = Math.max(0, Math.min(4, Math.floor(+s.h || 0))); ich.r = s.r ? 1 : 0; ich.t = s.t ? 1 : 0; for (const [k, a, b] of [['d', 0, 5], ['f', 0, 3], ['l', 1, 99]]) ich[k] = Math.max(a, Math.min(b, Math.floor(+s[k] || a))); } catch (e) { /* egal */ }
   const merken = () => { try { localStorage.setItem('affenfangen-basis', JSON.stringify(ich)); } catch (e) { /* egal */ } };
 
   const tuerBauen = (id, typ, x0, z0, x1, z1, mat) => {
@@ -86,30 +97,34 @@ export function basisBauen(w) {
   const knopf = (t, x, z) => { const m = deko(new THREE.BoxGeometry(0.28, 0.28, 0.28), MAT.gruenAn, x, 1.35, z, false); tueren.get(t).knoepfe.push(m); };
 
   // ---------- 🕳️ Mine: Höhlen (Kreise) + Gänge, der Rest ist Fels ----------
-  const HOEHLEN = [[-28, -10, 3.4], [-31, -17, 4.6], [-39, -26, 4], [-26, -30, 5.6], [-37, -39, 4], [-12, -27, 3.6], [1, -33, 6], [16, -25, 4.2], [26, -13, 5], [32, -29, 6], [15, -40, 4], [40, -17, 3.4]];
-  const GAENGE = [[0, 1], [1, 2], [1, 3], [2, 4], [4, 3], [3, 5], [5, 6], [6, 7], [7, 8], [7, 9], [6, 10], [10, 9], [8, 11], [11, 9]];
+  const NORD = -112, NJ = 53;   // ganz hinten, so viele Fels-Reihen
+  const HOEHLEN = [[-28, -10, 3.4], [-31, -17, 4.6], [-39, -26, 4], [-26, -30, 5.6], [-37, -39, 4], [-12, -27, 3.6], [1, -33, 6], [16, -25, 4.2], [26, -13, 5], [32, -29, 6], [15, -40, 4], [40, -17, 3.4],
+    [15, -53, 4.5], [2, -60, 6], [28, -62, 5.5], [-14, -56, 4.5], [-26, -68, 6], [14, -73, 5], [38, -72, 4.5], [-12, -74, 4.4],          // 💚 tiefe Mine (ab Nr. 12)
+    [-15, -90, 5.5], [4, -95, 6.5], [24, -92, 5.5], [-32, -98, 5.5], [14, -105, 4.5], [36, -102, 5]];                                       // 🔥 Glutmine (ab Nr. 20)
+  const GAENGE = [[0, 1], [1, 2], [1, 3], [2, 4], [4, 3], [3, 5], [5, 6], [6, 7], [7, 8], [7, 9], [6, 10], [10, 9], [8, 11], [11, 9], [10, 12], [12, 13], [12, 14], [13, 15], [15, 16], [13, 17], [14, 17], [14, 18], [13, 19], [16, 19], [19, 20], [20, 21], [21, 22], [20, 23], [21, 24], [22, 25], [24, 25]];
   const inHoehle = (x, z) => {
-    if (z > -6.2 || Math.abs(x) > 45 || z < -45 || (Math.abs(x) < 8.5 && z > -19.5)) return false;
+    if (z > -6.2 || Math.abs(x) > 45 || z < NORD + 1 || (Math.abs(x) < 8.5 && z > -19.5)) return false;
+    if (z < -44 && z > -49.9) return Math.abs(x - 15) < 1; if (z < -78.5 && z > -84) return Math.abs(x + 15) < 1;   // enge Stellen mit Türen
     if (HOEHLEN.some(([a, b, r]) => Math.hypot(x - a, z - b) < r)) return true;
     return GAENGE.some(([p, q]) => { const [ax, az] = HOEHLEN[p], [bx, bz] = HOEHLEN[q], dx = bx - ax, dz = bz - az, t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz))); return Math.hypot(x - ax - dx * t, z - az - dz * t) < 1.9; });
   };
   function mineBauen() {
-    const z = zufall(4711), C = 2, offen = (i, j) => inHoehle(-46 + (i + 0.5) * C, -46 + (j + 0.5) * C), rand = [];
-    for (let j = 0; j < 20; j++) {
+    const z = zufall(4711), C = 2, offen = (i, j) => inHoehle(-46 + (i + 0.5) * C, NORD + (j + 0.5) * C), rand = [];
+    for (let j = 0; j < NJ; j++) {
       let i = 0;
       while (i < 46) {
-        const x = -46 + (i + 0.5) * C, zz = -46 + (j + 0.5) * C, tresor = Math.abs(x) < 7 && zz > -18;
-        if (offen(i, j) || tresor) { if (offen(i, j)) for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (!offen(i + a, j + b) && j + b < 20) rand.push([x, zz, a, b]); i++; continue; }
+        const x = -46 + (i + 0.5) * C, zz = NORD + (j + 0.5) * C, tresor = Math.abs(x) < 7 && zz > -18;
+        if (offen(i, j) || tresor) { if (offen(i, j)) for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (!offen(i + a, j + b) && j + b < NJ) rand.push([x, zz, a, b]); i++; continue; }
         let e = i + 1; while (e < 46 && !offen(e, j) && !(Math.abs(-46 + (e + 0.5) * C) < 7 && zz > -18)) e++;
         // nur Fels bauen, den man sehen kann (neben einem offenen Feld)
         let sichtbar = false; for (let k = i; k < e && !sichtbar; k++) sichtbar = offen(k, j - 1) || offen(k, j + 1) || offen(k - 1, j) || offen(k + 1, j);
-        if (sichtbar) kiste(-46 + i * C, 0, -46 + j * C, -46 + e * C, H, -46 + (j + 1) * C, MAT.fels);
+        if (sichtbar) FERN.push(kiste(-46 + i * C, 0, NORD + j * C, -46 + e * C, H, NORD + (j + 1) * C, zz < -82 ? MAT.glut : MAT.fels));
         i = e;
       }
     }
-    kiste(-46, H - 0.4, -46, 46, H + 0.4, -19, MAT.fels); kiste(-46, H - 0.4, -19, -7.2, H + 0.4, -6.2, MAT.fels); kiste(7.2, H - 0.4, -19, 46, H + 0.4, -6.2, MAT.fels);
-    const f = deko(new THREE.PlaneGeometry(92, 40), M({ map: TEX.fels, color: 0xb8a8a0 }), 0, 0.012, -26.2, false); f.rotation.x = -Math.PI / 2;
-    f.geometry.attributes.uv.array.forEach((v, i, a) => { a[i] = v * (i % 2 ? 20 : 46); });
+    kiste(-46, H - 0.4, -46, 46, H + 0.4, -19, MAT.fels); kiste(-46, H - 0.4, -82, 46, H + 0.4, -46, MAT.fels); kiste(-46, H - 0.4, NORD, 46, H + 0.4, -82, MAT.glut); kiste(-46, H - 0.4, -19, -7.2, H + 0.4, -6.2, MAT.fels); kiste(7.2, H - 0.4, -19, 46, H + 0.4, -6.2, MAT.fels);
+    const f = deko(new THREE.PlaneGeometry(92, 106), M({ map: TEX.fels, color: 0xb8a8a0 }), 0, 0.012, -59.2, false); f.rotation.x = -Math.PI / 2;
+    f.geometry.attributes.uv.array.forEach((v, i, a) => { a[i] = v * (i % 2 ? 53 : 46); });
     // Felsbrocken an den Wänden + Tropfsteine, damit es nicht eckig aussieht
     const steine = new THREE.InstancedMesh(G.kugel, MAT.fels, rand.length * 2), zapfen = new THREE.InstancedMesh(G.kegel, MAT.fels, rand.length), o = new THREE.Object3D();
     rand.forEach(([x, zz, a, b], k) => {
@@ -117,29 +132,40 @@ export function basisBauen(w) {
       const l = 0.5 + z() * 1.1; o.position.set(x + (z() - 0.5) * 1.6, H - 0.4 - l / 2, zz + (z() - 0.5) * 1.6); o.rotation.set(Math.PI, 0, 0); o.scale.set(0.16 + z() * 0.12, l, 0.16 + z() * 0.12); o.updateMatrix(); zapfen.setMatrixAt(k, o.matrix);
     });
     gruppe.add(steine, zapfen);
-    // 💎 Erz: am Rand der Höhlen, tiefer drin gibt es mehr Gold
-    for (const r of [...rand].map(r => [z(), r]).sort((a, b) => a[0] - b[0]).map(r => r[1])) {
-      if (PL.erz.length >= 34) break;
-      const [x, zz, a, b] = r, p = [x + a * 0.45, 0, zz + b * 0.45];
-      if (zz > -13 && x < 0 || PL.erz.some(e => Math.hypot(e.p[0] - p[0], e.p[2] - p[2]) < 3)) continue;
-      PL.erz.push({ p, art: z() < (x > -8 ? 0.55 : 0.18) ? 'gold' : 'lila', dreh: z() * 6 });
+    // 💎 Erz: am Rand der Höhlen, je tiefer desto wertvoller
+    const gemischt = rand.map(r => [z(), r]).sort((a, b) => a[0] - b[0]).map(r => r[1]);
+    for (const [von, bis, wieviel, arten] of [[-44, -6, 34, x => z() < (x > -8 ? 0.55 : 0.18) ? 'gold' : 'lila'], [-78.5, -50, 24, () => z() < 0.6 ? 'cyan' : 'smaragd'], [NORD, -84, 16, () => z() < 0.65 ? 'rubin' : 'sonne']]) {
+      let n = 0;
+      for (const [x, zz, a, b] of gemischt) {
+        if (n >= wieviel) break; if (zz < von || zz > bis) continue;
+        const p = [x + a * 0.45, 0, zz + b * 0.45];
+        if (zz > -13 && x < 0 || PL.erz.some(e => Math.hypot(e.p[0] - p[0], e.p[2] - p[2]) < 3)) continue;
+        PL.erz.push({ p, art: arten(x), dreh: z() * 6 }); n++;
+      }
     }
-    for (const [x, y, zz, farbe] of [[-31, 3.4, -17, 0xffb870], [-26, 3.4, -30, 0xb080ff], [1, 3.6, -33, 0xffc060], [32, 3.6, -28, 0xb080ff]]) { const l = new THREE.PointLight(farbe, 14, 17, 1.4); l.position.set(x, y, zz); gruppe.add(l); }
+    LAMPEN.length = 0; LAMPEN.push([-31, -17, 0xffb870], [-26, -30, 0xb080ff], [1, -33, 0xffc060], [32, -28, 0xb080ff], [15, -53, 0x60ffd0], [2, -60, 0x50c8ff], [28, -62, 0x60ff90], [-26, -68, 0x50c8ff], [14, -73, 0x60ff90], [-15, -90, 0xff7030], [4, -95, 0xff5020], [24, -92, 0xff7030], [-32, -98, 0xff5020], [36, -102, 0xff9040]);
+    lichter4 = [0, 1, 2, 3].map(k => { const l = new THREE.PointLight(LAMPEN[k][2], 14, 17, 1.4); l.position.set(LAMPEN[k][0], 3.5, LAMPEN[k][1]); gruppe.add(l); return l; });   // nur 4 echte Lichter, sie wandern dorthin, wo du bist
+    // 🔒 Türen in die Tiefe + 🛗 Aufzüge zurück nach oben
+    for (const [id, x, zz, t] of [['tief', 15, -47, '💚 TIEFE MINE'], ['glut', -15, -81, '🔥 GLUTMINE']]) { kiste(x - 1, TH, zz - 0.3, x + 1, H, zz + 0.3, MAT.metall, 'metall'); tuerBauen(id, id, x - 1, zz - 0.2, x + 1, zz + 0.2, MAT.warn); schild([t, 'ab Level ' + TIEF_LEVEL[id]], x, 3.4, zz + 0.32, 0, 1.9, 0.8, '#ffd23f', '#2a1c08'); }
+    LIFTE.length = 0; for (const [x, zz] of [[28, -62], [24, -92]]) { deko(new THREE.CylinderGeometry(1.1, 1.1, 0.12, 24), MAT.warn, x, 0.07, zz, false); deko(new THREE.BoxGeometry(0.3, 1.3, 0.3), MAT.metall, x, 0.65, zz); deko(new THREE.BoxGeometry(0.34, 0.3, 0.34), MAT.gruenAn, x, 1.3, zz, false); LIFTE.push(V(x, 1.3, zz)); }
   }
+  const FERN = [], LAMPEN = [], LIFTE = []; let lichter4 = [], fernT = 0;
+  const STEIN = { cyan: 'cyan', smaragd: 'smaragd', rubin: 'rubin', sonne: 'sonne' };   // Erz-Art → Material
   const erzMesh = e => {
     const g = new THREE.Group(), z = zufall(Math.round(e.p[0] * 13 + e.p[2] * 7));
-    if (e.art === 'lila') for (let k = 0; k < 6; k++) { const m = teil(g, G.kegel, MAT.lila, (z() - 0.5) * 0.8, 0.35 + z() * 0.2, (z() - 0.5) * 0.8, 0.13 + z() * 0.1, 0.8 + z() * 0.7, 0.13 + z() * 0.1); m.rotation.set((z() - 0.5) * 0.9, z() * 6, (z() - 0.5) * 0.9); }
+    if (STEIN[e.art]) for (let k = 0; k < 6; k++) { const a = z() * 6.28, q = z() * 0.4, m = teil(g, G.okta, MAT[STEIN[e.art]], Math.cos(a) * q, 0.3 + z() * 0.35, Math.sin(a) * q, 0.16 + z() * 0.1, 0.35 + z() * 0.35, 0.16 + z() * 0.1); m.rotation.set((z() - 0.5) * 1.1, z() * 6, (z() - 0.5) * 1.1); }
+    else if (e.art === 'lila') for (let k = 0; k < 6; k++) { const m = teil(g, G.kegel, MAT.lila, (z() - 0.5) * 0.8, 0.35 + z() * 0.2, (z() - 0.5) * 0.8, 0.13 + z() * 0.1, 0.8 + z() * 0.7, 0.13 + z() * 0.1); m.rotation.set((z() - 0.5) * 0.9, z() * 6, (z() - 0.5) * 0.9); }
     else { teil(g, G.kugel, MAT.fels, 0, 0.4, 0, 0.6, 0.6, 0.6); for (let k = 0; k < 8; k++) { const a = z() * 6.28, h = 0.15 + z() * 0.75, r = Math.sqrt(Math.max(0.05, 0.36 - (h - 0.4) ** 2)); teil(g, G.kugel, MAT.gold, Math.cos(a) * r, h, Math.sin(a) * r, 0.15, 0.13, 0.15); } }
     g.position.set(...e.p); g.rotation.y = e.dreh; gruppe.add(g); return g;
   };
 
   // ---------- 🏭 Die Karte ----------
   const karte = {
-    id: 'basis', name: '⛏️ Basis + Mine', rand: 54, hopser: true,
+    id: 'basis', name: '⛏️ Basis + Mine', rand: 118, hopser: true,
     stimmung: { himmel: 0x05070a, nebel: 0x0b0f12, near: 12, far: 60, hemi: 0xdfe9ff, boden: 0xa49c90, hemiI: 2.6, sonne: 0, sonneFarbe: 0xffffff },
     bauen() {
       neuGeo(); for (const l of Object.values(PL)) l.length = 0;
-      tueren.clear(); dinge.clear(); erze = []; kastenLicht = []; warenMesh = []; netz = null; sicherungen = 0;
+      tueren.clear(); dinge.clear(); erze = []; kastenLicht = []; warenMesh = []; netz = null; sicherungen = 0; FERN.length = 0; fallen.clear(); bomben.length = 0;
       boden(MAT.beton, 'stein', 110, 55);
       // Wände
       wandX(30, -42, 42, [[0, 3]]); wandZ(-8, 30, 42); wandZ(8, 30, 42); wandX(42, -8, 8);
@@ -159,8 +185,12 @@ export function basisBauen(w) {
       kiste(-7.6, 0, 37, -5.6, 1.5, 40, MAT.gruen, 'metall'); deko(new THREE.CylinderGeometry(1, 0.6, 0.6, 4), MAT.gruen, -6.6, 1.8, 38.5).rotation.y = Math.PI / 4; deko(new THREE.BoxGeometry(0.06, 0.5, 1.6), MAT.sicher, -5.57, 0.9, 38.5, false);
       schild(['♻️ RECYCLER', 'Beute → 🔩 Schrauben'], -7.77, 3.1, 38.5, Math.PI / 2, 3, 1, '#8dffa8');
       kiste(5.9, 0, 32, 7.4, 1, 41, MAT.holz, 'holz'); schild(['🛒 LADEN', 'Hand drauf = kaufen'], 7.77, 3.4, 36.5, -Math.PI / 2, 3.4, 1, '#ffd23f', '#3a2410');
-      WAREN.forEach((a, i) => { const z = 33.1 + i * 2.25; schild([a.text.replace(' (20 Sachen)', ''), a.preis + ' 🔩'], 5.87, 0.55, z, -Math.PI / 2, 1.9, 0.7, '#fff', '#5a3a1c'); const g = a.stufe ? hackeMesh(a.stufe) : rucksackMesh(); g.position.set(6.6, a.stufe ? 1.5 : 1.35, z); if (a.stufe) g.rotation.set(0, Math.PI / 2, 0.35); gruppe.add(g); warenMesh.push({ ware: a, p: V(6.4, 1.4, z) }); });
-      schild(['1. Beute sammeln', '2. Hier verkaufen', '3. Spitzhacke kaufen', '4. 🔋🔋 suchen → Mine auf!'], 0, 2.6, 41.76, Math.PI, 4.4, 2.4, '#cfe8ff', '#152433');
+      WAREN.forEach((a, i) => {
+        const z = 32.6 + i * 1.12, g = a.stufe ? hackeMesh(a.stufe) : a.id === 'r' ? rucksackMesh() : a.id === 'd' ? dynMesh() : a.id === 'f' ? fallenMesh() : tabletMesh();
+        schild([a.kurz, a.preis + ' 🔩'], 5.87, 0.55, z, -Math.PI / 2, 1.06, 0.7, '#fff', '#5a3a1c');
+        g.position.set(6.6, a.stufe ? 1.5 : a.id === 'f' ? 1.1 : 1.35, z); if (a.stufe) g.rotation.set(0, Math.PI / 2, 0.35); if (a.id === 'f') g.scale.setScalar(0.7); gruppe.add(g); warenMesh.push({ ware: a, p: V(6.4, 1.4, z) });
+      });
+      schild(['1. Beute sammeln', '2. Hier verkaufen', '3. Spitzhacke kaufen', '4. 🔋🔋 suchen → Mine auf!'], -2.6, 2.6, 41.76, Math.PI, 4.4, 2.4, '#cfe8ff', '#152433'); levelTafel = null; levelMalen();
       for (const x of [-1.62, 1.62]) deko(new THREE.BoxGeometry(0.12, TH, 0.12), MAT.sicher, x, TH / 2, 29.75, false); schild(['🟢 SICHER'], 0, 3.2, 29.76, Math.PI, 2.4, 0.6, '#8dffa8');
       // Haupthalle
       for (const x of [-7, 7]) for (const z of [13, 24]) kiste(x - 0.4, 0, z - 0.4, x + 0.4, H, z + 0.4, MAT.beton);
@@ -199,13 +229,19 @@ export function basisBauen(w) {
       MAT.lila.emissiveIntensity = 0.8 + Math.sin(zeit * 2) * 0.25;
       const ziel = w.kamera.position.z < -6 && Math.abs(w.kamera.position.x) > 7 || w.kamera.position.z < -18 ? 1 : 0;   // in der Mine ist es dunkel → Stirnlampe
       licht = licht == null ? ziel : licht + (ziel - licht) * Math.min(1, dt * 2.5);
+      fernT -= dt; if (fernT <= 0) {
+        fernT = 0.4; const c = w.kamera.position;
+        for (const m of FERN) { const b = m.geometry.parameters, dx = Math.max(0, Math.abs(m.position.x - c.x) - b.width / 2), dz = Math.max(0, Math.abs(m.position.z - c.z) - b.depth / 2); m.visible = dx * dx + dz * dz < 3700; }   // weiter weg ist nur Nebel
+        const nah4 = [...LAMPEN].sort((a, b) => Math.hypot(a[0] - c.x, a[1] - c.z) - Math.hypot(b[0] - c.x, b[1] - c.z)).slice(0, 4), frei = lichter4.filter(l => !nah4.includes(l.userData.wo));
+        for (const n of nah4) if (!lichter4.some(l => l.userData.wo === n)) { const l = frei.pop(); l.userData.wo = n; l.position.set(n[0], 3.5, n[1]); l.color.set(n[2]); }
+      }
       w.beleuchten(2.6 - licht * 2.15, 0.7 + licht * 0.9, licht * 16);
     },
     klang(s) { if (licht > 0.5) s.ton(900 + Math.random() * 500, 0.12, 0.05, 'sine', 400); else s.ton(100, 1.6, 0.018, 'sawtooth'); },
   };
 
   // ---------- 🧭 Wegsuche für die Monster ----------
-  const NZ = 0.8, NX0 = -46, NZ0 = -46, NB = 115, NH = 95;
+  const NZ = 0.8, NX0 = -46, NZ0 = -112, NB = 115, NH = 178;
   let netz = null;
   const nIdx = (x, z) => { const i = Math.floor((x - NX0) / NZ), j = Math.floor((z - NZ0) / NZ); return i < 0 || j < 0 || i >= NB || j >= NH ? -1 : j * NB + i; };
   const nOrt = k => [NX0 + (k % NB + 0.5) * NZ, NZ0 + (Math.floor(k / NB) + 0.5) * NZ];
@@ -263,15 +299,19 @@ export function basisBauen(w) {
   function patrouille(e) {
     const n = N(), a = nah(e.pos.x, e.pos.z); if (a < 0) return V(0, 0, 20);
     const f = fluten(a), affen = [...w.affen.values()].filter(o => !o.lava && !sicher(o.pos)), o = affen.length && Math.random() < 0.3 ? affen[Math.floor(Math.random() * affen.length)] : null;
-    for (let t = 0; t < 60; t++) { const k = Math.floor(Math.random() * n.frei.length); if (f[k] < 6) continue; const [x, z] = nOrt(k); if (o && t < 45 && Math.hypot(x - o.pos.x, z - o.pos.z) > 13) continue; return V(x, 0, z); }
-    return V(0, 0, 20);
+    for (let t = 0; t < 90; t++) { const k = Math.floor(Math.random() * n.frei.length); if (f[k] < 6) continue; const [x, z] = nOrt(k); if (e.baTief && z > -50) continue; if (o && !e.baTief && t < 45 && Math.hypot(x - o.pos.x, z - o.pos.z) > 13) continue; return V(x, 0, z); }
+    return e.baTief ? V(2, 0, -60) : V(0, 0, 20);
   }
 
   // ---------- 🎁 Beute: Modelle ----------
   function hackeMesh(st) { const g = new THREE.Group(), kopf = M({ color: HACKEN[st].farbe, metalness: st > 1 ? 0.6 : 0, roughness: st === 3 ? 0.15 : 0.6 }); teil(g, G.zyl, MAT.holz, 0, 0, 0, 0.035, 0.9, 0.035); for (const s of [-1, 1]) { const m = teil(g, G.kegel, kopf, s * 0.2, 0.4, 0, 0.07, 0.42, 0.06); m.rotation.z = -s * 1.8; } return g; }
   function rucksackMesh() { const g = new THREE.Group(), r = M({ color: 0xc8502e }); teil(g, G.box, r, 0, 0, 0, 0.35, 0.65, 0.5); teil(g, G.box, MAT.dunkel, -0.2, -0.1, 0, 0.12, 0.3, 0.36); return g; }
+  function dynMesh() { const g = new THREE.Group(); for (const [x, y] of [[-0.07, 0], [0.07, 0], [0, 0.12]]) teil(g, G.zyl, MAT.rotAn, x, y, 0, 0.065, 0.42, 0.065); teil(g, G.box, MAT.dunkel, 0, 0.04, 0, 0.3, 0.07, 0.2); teil(g, G.zyl, MAT.lampe, 0, 0.32, 0, 0.012, 0.2, 0.012); return g; }
+  function fallenMesh() { const g = new THREE.Group(); teil(g, G.zyl, MAT.metall, 0, 0.03, 0, 0.18, 0.05, 0.18); g.userData.b = [-1, 1].map(s => { const b = new THREE.Group(); for (let k = 0; k <= 6; k++) { const a = k / 6 * Math.PI; teil(b, G.box, MAT.metall, Math.cos(a) * 0.55, 0.04, s * Math.sin(a) * 0.55, 0.3, 0.07, 0.07).rotation.y = -s * a + Math.PI / 2; teil(b, G.kegel, MAT.tor, Math.cos(a) * 0.55, 0.17, s * Math.sin(a) * 0.55, 0.05, 0.22, 0.05); } b.userData.s = s; g.add(b); return b; }); return g; }
+  function tabletMesh() { const g = new THREE.Group(); teil(g, G.box, MAT.dunkel, 0, 0, 0, 0.05, 0.5, 0.7); teil(g, G.box, MAT.glas, -0.03, 0, 0, 0.02, 0.42, 0.6); return g; }
   function dingMesh(art) {
-    const g = new THREE.Group();
+    const g = new THREE.Group(), edel = /^(cyan|smaragd|rubin|sonne)([KMG])$/.exec(art);
+    if (edel) { const q = { K: 0.1, M: 0.15, G: 0.22 }[edel[2]]; teil(g, G.okta, MAT[edel[1]], 0, 0, 0, q, q * 1.3, q); return g; }
     if (art === 'dose') { teil(g, G.zyl, MAT.rotAn, 0, 0, 0, 0.09, 0.2, 0.09); teil(g, G.zyl, MAT.metall, 0, 0.1, 0, 0.092, 0.03, 0.092); }
     else if (art === 'schluessel') { teil(g, G.box, MAT.tor, 0, -0.1, 0, 0.42, 0.05, 0.08); teil(g, G.box, MAT.tor, 0.22, -0.1, 0.06, 0.1, 0.05, 0.06); teil(g, G.box, MAT.tor, 0.22, -0.1, -0.06, 0.1, 0.05, 0.06); }
     else if (art === 'radio') { teil(g, G.box, MAT.holz, 0, 0, 0, 0.42, 0.28, 0.16); teil(g, G.zyl, MAT.dunkel, -0.09, 0, 0.08, 0.09, 0.03, 0.09).rotation.x = Math.PI / 2; teil(g, G.zyl, MAT.metall, 0.18, 0.26, 0, 0.01, 0.3, 0.01); }
@@ -298,7 +338,7 @@ export function basisBauen(w) {
   const neu = (art, p) => w.ereignis({ k: 'ba', a: 'neu', n: naechste, art, p: p.map(r2) });
   function beuteNeu() { const frei = PL.beute.filter(p => ![...dinge.values()].some(d => !d.von && Math.hypot(d.p.x - p[0], d.p.y - p[1], d.p.z - p[2]) < 0.4)); if (frei.length) neu(zufallsArt(), frei[Math.floor(Math.random() * frei.length)]); }
   const tresorFuellen = () => PL.tresor.forEach((p, i) => { if (![...dinge.values()].some(d => !d.von && Math.hypot(d.p.x - p[0], d.p.z - p[2]) < 0.4)) neu(i % 4 === 3 ? 'diamant' : 'barren', p); });
-  const paket = () => ({ d: [...dinge.values()].map(d => [d.nr, d.art, ...p3(d.p), d.von || '']), e: erze.map(e => e.hp), t: [...tueren.values()].map(t => [t.id, t.zu ? 1 : 0]), s: sicherungen });
+  const paket = () => ({ d: [...dinge.values()].map(d => [d.nr, d.art, ...p3(d.p), d.von || '']), e: erze.map(e => e.hp), t: [...tueren.values()].map(t => [t.id, t.zu ? 1 : 0]), s: sicherungen, f: [...fallen.values()].map(t => [t.n, ...p3(t.p), t.zuT > 0 ? 1 : 0]) });
   function anwenden(z) {   // kompletter Zustand (Rundenstart oder wenn jemand später dazukommt)
     if (!z || !Array.isArray(z.d)) return;
     for (const nr of [...dinge.keys()]) dingWeg(nr);
@@ -306,6 +346,8 @@ export function basisBauen(w) {
     (z.e || []).forEach((hp, i) => { if (erze[i]) erzSetzen(erze[i], +hp || 0); });
     for (const [id, zu] of z.t || []) { const t = tueren.get(String(id)); if (t) { t.zu = !!zu; t.o = zu ? 0 : 1; } }
     sicherungen = Math.max(0, Math.min(2, +z.s || 0)); lichter(); netz = null;
+    for (const n of [...fallen.keys()]) falleWeg(n); for (const t of z.f || []) falleDazu(+t[0], [+t[1] || 0, +t[2] || 0, +t[3] || 0], t[4]);
+    for (const b of bomben) gruppe.remove(b.mesh); bomben.length = 0;
   }
   function rundeNeu(liste) {   // (nur Gastgeber)
     for (const nr of [...dinge.keys()]) dingWeg(nr);
@@ -314,14 +356,14 @@ export function basisBauen(w) {
     for (const p of frei.slice(0, 26)) dingDazu(naechste, zufallsArt(), p);
     dingDazu(naechste, 'sicherung', PL.sich1); dingDazu(naechste, 'sicherung', PL.sich2); dingDazu(naechste, 'karte', PL.tische[Math.floor(Math.random() * PL.tische.length)]);
     PL.tresor.forEach((p, i) => dingDazu(naechste, i % 4 === 3 ? 'diamant' : 'barren', p));
-    const z = paket(); z.e = erze.map(() => ERZ_HP); z.t = [...tueren.values()].map(t => [t.id, t.typ === 'tor' ? 0 : 1]); z.s = 0;
+    const z = paket(); z.e = erze.map(() => ERZ_HP); z.t = [...tueren.values()].map(t => [t.id, t.typ === 'tor' ? 0 : 1]); z.s = 0; z.f = [];
     w.ereignis({ k: 'ba', a: 'alles', z });
     const orte = [[-35, 20], [35, 20], [-35, 0], [30, 1], [0, 0]];
-    liste.filter(e => e.lava).forEach((e, i) => { e.pos.set(orte[i % 5][0], 0.5, orte[i % 5][1]); e.letztePos.copy(e.pos); e.baSpur = e.ziel = null; });
+    liste.filter(e => e.lava).forEach((e, i, a) => { e.baFest = 0; e.baTief = i === a.length - 1; if (e.baTief) e.pos.set(2, 0.5, -60); else e.pos.set(orte[i % 5][0], 0.5, orte[i % 5][1]); e.letztePos.copy(e.pos); e.baSpur = e.ziel = null; });
     for (const e of liste) e.baTot = e.baArmT = 0;
   }
   const nahBei = (e, p, r) => e.pos.distanceTo(p) < r;
-  const LESER = V(2.3, 1.4, -5.6), KASTEN = V(-25.4, 1.4, -5.5), RECYCLER = V(-6.2, 1.4, 38.5);
+  const LESER = V(2.3, 1.4, -5.6), KASTEN = V(-25.4, 1.4, -5.5), RECYCLER = V(-6.2, 1.4, 38.5), LEVEL = V(3.2, 1.9, 41.7);
   function wunsch(e, d) {   // (nur Gastgeber) ein Affe möchte etwas tun
     if (!e || e.lava || e.baTot || !d) return;
     if (d.a === 'nimm') { const x = dinge.get(+d.n); if (x && !x.von && nahBei(e, x.p, 4) && (!ART[x.art].wert || voll(tasche(e.id)) < MIT_RUCKSACK)) w.ereignis({ k: 'ba', a: 'nimm', n: x.nr, wer: e.id }); }
@@ -330,9 +372,38 @@ export function basisBauen(w) {
     else if (d.a === 'sich') { const x = tasche(e.id).find(y => y.art === 'sicherung'); if (x && sicherungen < 2 && nahBei(e, KASTEN, 4)) { w.ereignis({ k: 'ba', a: 'sich', n: x.nr, s: sicherungen + 1, wer: e.id }); if (sicherungen >= 2) w.ereignis({ k: 'ba', a: 'tuer', t: 'mine', zu: 0 }); } }
     else if (d.a === 'karte') { const x = tasche(e.id).find(y => y.art === 'karte'); if (x && nahBei(e, LESER, 4)) { w.ereignis({ k: 'ba', a: 'kartedrin', n: x.nr, wer: e.id }); w.ereignis({ k: 'ba', a: 'tuer', t: 'tresor', zu: 0 }); } }
     else if (d.a === 'hack') {
-      const i = Math.floor(+d.i), z = erze[i]; if (!z || z.hp <= 0 || !nahBei(e, tC.set(...z.p), 4)) return;
-      w.laerm(e, 0.55); const hp = Math.max(0, z.hp - ([1, 2, 4].includes(+d.k) ? +d.k : 1)); w.ereignis({ k: 'ba', a: 'erz', i, hp });
-      if (!hp) { z.wegT = ERZ_WEG; const r = Math.random(), x = z.p[0], y = z.p[2], l = Math.hypot(e.pos.x - x, e.pos.z - y) || 1; neu(z.art === 'lila' ? 'lila' : r < 0.55 ? 'goldK' : r < 0.87 ? 'goldM' : 'goldG', [x + (e.pos.x - x) / l * 0.5, 0.25, y + (e.pos.z - y) / l * 0.5]); }
+      const i = Math.floor(+d.i), z = erze[i], st = HACKEN[Math.max(1, Math.min(4, Math.floor(+d.s) || 1))]; if (!z || z.hp <= 0 || !nahBei(e, tC.set(...z.p), 4) || (glut(z) && !(+d.s >= 4))) return;
+      w.laerm(e, 0.55); const hp = Math.max(0, z.hp - st.kraft); w.ereignis({ k: 'ba', a: 'erz', i, hp }); if (!hp) erzBruch(z, e.pos);
+    }
+    else if (d.a === 'tief') { const t = tueren.get(String(d.t)); if (t && TIEF_LEVEL[t.id] && t.zu && +d.l >= TIEF_LEVEL[t.id] && nahBei(e, tC.set((t.k.x0 + t.k.x1) / 2, 1.3, t.k.z1), 4)) w.ereignis({ k: 'ba', a: 'tuer', t: t.id, zu: 0 }); }
+    else if (d.a === 'dyn' && Array.isArray(d.v) && bomben.length < 12) { const v = tC.set(+d.v[0] || 0, +d.v[1] || 0, +d.v[2] || 0).clampLength(0, 14); w.ereignis({ k: 'ba', a: 'dyn', p: [r2(e.pos.x), r2(e.pos.y + 0.4), r2(e.pos.z)], v: p3(v) }); }
+    else if (d.a === 'falle' && fallen.size < 12) { strahl.set(tA.copy(e.pos), tB.set(0, -1, 0)); strahl.far = 9; const t = strahl.intersectObjects(fassbar, false)[0]; w.ereignis({ k: 'ba', a: 'falle', n: naechsteFalle, p: [r2(e.pos.x), r2((t ? t.point.y : 0) + 0.02), r2(e.pos.z)] }); }
+  }
+  const glut = z => z.art === 'rubin' || z.art === 'sonne';   // geht nur mit der Glut-Spitzhacke
+  function erzBruch(z, zu) {   // Kristall kaputt → ein Stück fällt raus (zu dem, der gehauen hat)
+    z.wegT = glut(z) ? 45 : ERZ_WEG; const q = Math.random(), gr = q < 0.55 ? 'K' : q < 0.87 ? 'M' : 'G', x = z.p[0], y = z.p[2], l = Math.hypot(zu.x - x, zu.z - y) || 1;
+    neu(z.art === 'lila' ? 'lila' : z.art + gr, [x + (zu.x - x) / l * 0.5, 0.25, y + (zu.z - y) / l * 0.5]);
+  }
+  // 🧨 Dynamit + 🪤 Bärenfallen
+  const bomben = [], fallen = new Map(); let naechsteFalle = 1;
+  function falleDazu(n, p, art = 0) { if (fallen.has(n) || !gruppe) return; const m = fallenMesh(); m.position.set(p[0], p[1], p[2]); gruppe.add(m); fallen.set(n, { n, mesh: m, p: m.position, zuT: art ? FALLE_HAELT : 0 }); naechsteFalle = Math.max(naechsteFalle, n + 1); }
+  const falleWeg = n => { const t = fallen.get(n); if (t) { gruppe.remove(t.mesh); fallen.delete(n); } };
+  function bombenUpdate(dt) {
+    for (const b of [...bomben]) {
+      b.t -= dt; b.v.y -= 14 * dt;
+      const l = b.v.length() * dt; if (l > 1e-5) { strahl.set(b.mesh.position, tA.copy(b.v).normalize()); strahl.far = l + 0.15; const t = strahl.intersectObjects(fassbar, false)[0]; if (t && t.face) { const n = tB.copy(t.face.normal), vn = b.v.dot(n); if (vn < 0) b.v.addScaledVector(n, -1.35 * vn).multiplyScalar(0.7); } else b.mesh.position.addScaledVector(b.v, dt); }
+      if (b.mesh.position.y < 0.12) { b.mesh.position.y = 0.12; if (b.v.y < 0) b.v.y *= -0.3; b.v.x *= 0.85; b.v.z *= 0.85; }
+      b.mesh.rotation.x += dt * b.v.length(); b.mesh.scale.setScalar(1 + Math.max(0, Math.sin(b.t * 16)) * 0.15);
+      if (b.t <= 0) { gruppe.remove(b.mesh); bomben.splice(bomben.indexOf(b), 1); if (w.chef()) w.ereignis({ k: 'ba', a: 'knall', p: p3(b.mesh.position) }); }
+    }
+    for (const t of [...fallen.values()]) { const zu = t.zuT > 0; for (const b of t.mesh.userData.b) b.rotation.x += ((zu ? b.userData.s * -1.25 : 0) - b.rotation.x) * Math.min(1, dt * 22); if (zu && (t.zuT -= dt) <= 0) falleWeg(t.n); }
+  }
+  function knallHost(p) {   // (nur Gastgeber) was die Explosion anrichtet
+    erze.forEach((z, i) => { if (z.hp > 0 && !glut(z) && Math.hypot(z.p[0] - p.x, z.p[2] - p.z) < 4) { w.ereignis({ k: 'ba', a: 'erz', i, hp: 0 }); erzBruch(z, p); } });
+    for (const m of w.affen.values()) if (m.lava) {
+      const d = m.pos.distanceTo(p);
+      if (d < 6) { tA.subVectors(m.pos, p); tA.y = 0; if (tA.lengthSq() < 0.01) tA.set(1, 0, 0); tA.normalize(); m.klettern = null; m.vel.set(tA.x * 11, 6, tA.z * 11); m.kiT = 1.6; m.langsamT = 2; m.boden = false; m.ziel2 = null; m.baSpur = null; }
+      else if (hoert(m) && d < 45 && weit(m.pos, p) >= 0) m.baSpur = p.clone();   // 👂 so ein Knall ist laut!
     }
   }
   function fallenLassen(e) {   // erwischt: alles aus der Tasche bleibt da liegen
@@ -347,6 +418,8 @@ export function basisBauen(w) {
   function regeln(dt, liste) {   // (nur Gastgeber)
     for (const m of liste) {
       if (!m.lava) continue;
+      m.baFest = Math.max(0, (m.baFest || 0) - dt);
+      if (!m.baFest) for (const t of fallen.values()) if (!t.zuT && Math.hypot(m.pos.x - t.p.x, m.pos.z - t.p.z) < 0.95 && Math.abs(m.pos.y - t.p.y) < 1.1) { m.baFest = FALLE_HAELT; m.pos.x = t.p.x; m.pos.z = t.p.z; m.vel.set(0, 0, 0); m.klettern = null; w.ereignis({ k: 'ba', a: 'schnapp', n: t.n, wer: m.id }); break; }
       if (m.pos.z > 29.2) { m.pos.z = 29.2; if (m.vel.z > 0) m.vel.z = 0; }   // 🟢 Startraum ist sicher
       for (const o of liste) if (!o.lava && !o.baTot && !(o.schutzT > 0) && !sicher(o.pos) && w.beruehrt(m, o)) gefangen(m, o);
       for (const t of tueren.values()) if (t.typ === 'tor' && t.zu && t.o < 0.1 && Math.hypot(m.pos.x - (t.k.x0 + t.k.x1) / 2, m.pos.z - (t.k.z0 + t.k.z1) / 2) < 2.3) {
@@ -376,11 +449,15 @@ export function basisBauen(w) {
     else if (ev.a === 'neu') dingDazu(+ev.n, String(ev.art), ev.p || [0, 0, 0]);
     else if (ev.a === 'nimm') { const d = dinge.get(ev.n); if (!d) return; d.von = ev.wer; d.mesh.visible = false; if (mein) { w.SFX.plopp(2); const q = d.art === 'sicherung' ? '<br><small>Bring sie zum Kasten neben der Mine (Umkleide)</small>' : d.art === 'karte' ? '<br><small>Damit geht der Tresor auf!</small>' : ''; w.meldung(`${ART[d.art].name}${ART[d.art].wert ? ` (${ART[d.art].wert} 🔩)` : '!'}${q}`, '#ffe9a0', q ? 3 : 1); } }
     else if (ev.a === 'legen') hinlegen(ev.l);
-    else if (ev.a === 'verkauft') { for (const n of ev.l || []) dingWeg(n); w.probe('reissen', 0.4); if (mein) { ich.g += Math.max(0, Math.min(5000, +ev.g || 0)); merken(); w.SFX.befreit(); w.meldung(`♻️ +${+ev.g} 🔩<br><small>Du hast jetzt ${ich.g} Schrauben</small>`, '#8dffa8', 2); } }
+    else if (ev.a === 'verkauft') { for (const n of ev.l || []) dingWeg(n); w.probe('reissen', 0.4); if (mein) { ich.g += Math.max(0, Math.min(30000, +ev.g || 0)); merken(); w.SFX.befreit(); w.meldung(`♻️ +${+ev.g} 🔩<br><small>Du hast jetzt ${ich.g} Schrauben</small>`, '#8dffa8', 2); } }
     else if (ev.a === 'erz') { const e = erze[ev.i]; if (!e) return; const p = tC.set(e.p[0], 0.6, e.p[2]); erzSetzen(e, +ev.hp); e.wackel = 0.25; if (ev.hp < ERZ_HP) { const l = laut(p); if (l > 0.1) { w.SFX.tap('stein', l * 6); w.ton(ev.hp ? 900 : 1500, 0.25, 0.12 * l, 'triangle', ev.hp ? 700 : 2200); } if (!ev.hp) for (let k = 0; k < 6; k++) w.flocke(p, true); } }
-    else if (ev.a === 'tuer') { const t = tueren.get(ev.t); if (!t) return; t.zu = !!ev.zu; if (t.typ !== 'tor') netz = null; lichter(); if (laut(t.mesh.position) > 0.1 || t.typ !== 'tor') w.SFX.zellentuer(); if (ev.br) w.meldung('💥 Ein Monster hat ein Tor aufgebrochen!', '#ff9a7a', 1.8); else if (t.typ === 'mine') { w.SFX.sieg(); w.meldung('⛏️ DIE MINE IST OFFEN!<br><small>Hau mit der Spitzhacke (R) auf Kristalle und Gold</small>', '#d8a8ff', 4); } else if (t.typ === 'tresor') { w.SFX.sieg(); w.meldung('🔐 DER TRESOR IST OFFEN!<br><small>Schnell, hol das Gold!</small>', '#ffe07a', 3.5); } }
+    else if (ev.a === 'tuer') { const t = tueren.get(ev.t); if (!t) return; t.zu = !!ev.zu; if (t.typ !== 'tor') netz = null; lichter(); if (laut(t.mesh.position) > 0.1 || t.typ !== 'tor') w.SFX.zellentuer(); if (ev.br) w.meldung('💥 Ein Monster hat ein Tor aufgebrochen!', '#ff9a7a', 1.8); else if (t.typ === 'mine') { w.SFX.sieg(); w.meldung('⛏️ DIE MINE IST OFFEN!<br><small>Hau mit der Spitzhacke (R) auf Kristalle und Gold</small>', '#d8a8ff', 4); } else if (TIEF_LEVEL[t.typ]) { w.SFX.sieg(); w.meldung(t.typ === 'tief' ? '💚 DIE TIEFE MINE IST OFFEN!<br><small>Hier gibt es Cyanit und Smaragde – aber ein Monster bewacht sie!</small>' : '🔥 DIE GLUTMINE IST OFFEN!<br><small>Rubine und Sonnensteine! Dafür brauchst du die Glut-Spitzhacke</small>', '#ffd23f', 4); } else if (t.typ === 'tresor') { w.SFX.sieg(); w.meldung('🔐 DER TRESOR IST OFFEN!<br><small>Schnell, hol das Gold!</small>', '#ffe07a', 3.5); } }
     else if (ev.a === 'sich') { dingWeg(ev.n); sicherungen = Math.max(0, Math.min(2, +ev.s || 0)); lichter(); if (sicherungen < 2) w.meldung('🔋 Eine Sicherung ist drin – noch eine fehlt!', '#bff4ff', 2.5); w.SFX.piep(); }
     else if (ev.a === 'kartedrin') dingWeg(ev.n);
+    else if (ev.a === 'dyn') { const m = dynMesh(); m.position.set(...ev.p); gruppe.add(m); bomben.push({ mesh: m, v: V(...ev.v), t: ZUENDER }); const l = laut(m.position); for (let k = 0; k < 5; k++) w.ton(1300, 0.05, 0.06 * l, 'square', null, k * 0.4); }
+    else if (ev.a === 'knall') { const p = V(...ev.p), l = laut(p); w.ton(60, 0.7, 0.6 * l, 'sine', 25); w.rauschen(0.7, 350, 0.6, 0.7 * l, 'lowpass'); for (let k = 0; k < 26; k++) w.flocke(tA.set(p.x + (Math.random() - 0.5) * 2.4, p.y + Math.random() * 1.6, p.z + (Math.random() - 0.5) * 2.4), k % 2 === 0); w.welle(p); if (w.chef()) knallHost(p); }
+    else if (ev.a === 'falle') { falleDazu(+ev.n, ev.p); w.SFX.tap('metall', 1.5); }
+    else if (ev.a === 'schnapp') { const t = fallen.get(ev.n); if (t) { t.zuT = FALLE_HAELT; w.SFX.tap('metall', 6 * laut(t.p)); w.SFX.knurren(); w.meldung('🪤 SCHNAPP! Ein Monster sitzt in der Falle!<br><small>Schnell weg – es hält nur 8 Sekunden</small>', '#8dffa8', 2.2); } }
     else if (ev.a === 'bumm') { const t = tueren.get(ev.t); if (t) { const l = laut(t.mesh.position); w.ton(75, 0.35, 0.5 * l, 'sine', 40); t.wackel = 0.3; } }
     else if (ev.a === 'spur') { if (mein) { w.SFX.knurren(); w.meldung(ev.h ? '👂 Der Hunter hat dich GEHÖRT!<br><small>Lauf weg und sei leise</small>' : '👀 Ein Monster hat dich GESEHEN!<br><small>Versteck dich hinter einer Wand</small>', '#ff9a7a', 1.8); } }
     else if (ev.a === 'gefangen') { hinlegen(ev.l); w.erwischtBild(ev); w.SFX.gefangen(); if (mein) w.meldung(`🧸 Erwischt!<br><small>${(ev.l || []).length ? 'Deine Sachen liegen noch da – hol sie dir zurück!' : 'Deine Schrauben sind sicher'}</small>`, '#ff7a3d', 3); }
@@ -392,9 +469,12 @@ export function basisBauen(w) {
   function ziele() {
     const l = [];
     for (const d of dinge.values()) if (!d.von) l.push({ p: d.p, r: 0.42, text: ART[d.art].name + (ART[d.art].wert ? ` (${ART[d.art].wert} 🔩)` : ''), tu() { const t = tasche(w.ich().id); if (ART[d.art].wert && voll(t) >= platz()) { w.meldung(`🎒 Voll! (${platz()} Sachen)<br><small>${ich.r ? 'Bring alles zum Recycler' : 'Verkauf alles – oder kauf dir einen Rucksack'}</small>`, '#ffd23f', 1.8); return; } bitte({ a: 'nimm', n: d.nr }); } });
-    for (const m of warenMesh) { const a = m.ware, hab = a.stufe ? ich.h >= a.stufe : ich.r; l.push({ p: m.p, r: 0.75, text: hab ? `${a.text} ✅` : `${a.text}: ${a.preis} 🔩`, tu() { kaufen(a, hab); } }); }
+    for (const m of warenMesh) { const a = m.ware, hab = a.stufe ? ich.h >= a.stufe : ich[a.id] >= (a.viele || 1); l.push({ p: m.p, r: 0.5, text: a.viele ? `${a.text}: ${a.preis} 🔩 (${ich[a.id]}/${a.viele})` : hab ? `${a.text} ✅` : `${a.text}: ${a.preis} 🔩`, tu() { kaufen(a, hab); } }); }
     for (const t of tueren.values()) for (const k of t.knoepfe) l.push({ p: k.position, r: 0.45, text: t.zu ? '🟢 Tor AUF' : '🔴 Tor ZU', tu() { w.SFX.knopf(); bitte({ a: 'tor', t: t.id }); } });
     l.push({ p: RECYCLER, r: 1.2, text: '♻️ Alles verkaufen', tu() { if (voll(tasche(w.ich().id))) bitte({ a: 'verkauf' }); else w.meldung('♻️ Du hast nichts zum Verkaufen dabei', '#8dffa8', 1.5); } });
+    l.push({ p: LEVEL, r: 1.1, text: `⭐ Level ${ich.l + 1} kaufen: ${ich.l * LEVEL_PREIS} 🔩`, tu() { const p = ich.l * LEVEL_PREIS; if (ich.g < p) { w.meldung(`🔩 Dir fehlen noch ${p - ich.g} Schrauben`, '#ff9a7a', 1.8); return; } ich.g -= p; ich.l++; merken(); levelMalen(); w.SFX.sieg(); w.meldung(`⭐ LEVEL ${ich.l}!` + (ich.l === 5 ? '<br><small>Du darfst jetzt in die tiefe Mine!</small>' : ich.l === 10 ? '<br><small>Du darfst jetzt in die Glutmine!</small>' : ''), '#ffe07a', 2.5); } });
+    for (const id in TIEF_LEVEL) { const t = tueren.get(id); if (t.zu) l.push({ p: V((t.k.x0 + t.k.x1) / 2, 1.3, t.k.z1), r: 0.9, text: `🔒 Tür öffnen (Level ${TIEF_LEVEL[id]})`, tu() { if (ich.l >= TIEF_LEVEL[id]) bitte({ a: 'tief', t: id, l: ich.l }); else w.meldung(`🔒 Dafür brauchst du Level ${TIEF_LEVEL[id]}!<br><small>Du bist Level ${ich.l}. Level kaufst du an der ⭐ Tafel im Startraum</small>`, '#ffd23f', 3); } }); }
+    for (const p of LIFTE) l.push({ p, r: 0.7, text: '🛗 Nach oben fahren', tu() { const e = w.ich(); e.pos.set(-28, 0.5, -9.5); e.vel.set(0, 0, 0); w.SFX.piep(); w.meldung('🛗 Du bist wieder am Eingang der Mine', '#bff4ff', 1.8); } });
     if (sicherungen < 2) l.push({ p: KASTEN, r: 0.7, text: `🔋 Sicherung einsetzen (${sicherungen}/2)`, tu() { if (tasche(w.ich().id).some(d => d.art === 'sicherung')) bitte({ a: 'sich' }); else w.meldung('🔋 Hier fehlen Sicherungen!<br><small>Tipp: Schau auf den blauen Automaten und auf die Garagen-Dächer</small>', '#bff4ff', 3.5); } });
     if (tueren.get('tresor').zu) l.push({ p: LESER, r: 0.6, text: '💳 Karte benutzen', tu() { if (tasche(w.ich().id).some(d => d.art === 'karte')) bitte({ a: 'karte' }); else w.meldung('💳 Du brauchst die Schlüsselkarte!<br><small>Tipp: Sie liegt auf einem Schreibtisch im Büro</small>', '#ffe07a', 3); } });
     return l;
@@ -407,10 +487,10 @@ export function basisBauen(w) {
     return null;
   }
   function kaufen(a, hab) {
-    if (hab) { w.meldung('✅ Das hast du schon!', '#8dffa8', 1.2); return; }
+    if (hab) { w.meldung(a.viele ? '✅ Mehr kannst du nicht tragen!' : '✅ Das hast du schon!', '#8dffa8', 1.2); return; }
     if (ich.g < a.preis) { w.meldung(`🔩 Dir fehlen noch ${a.preis - ich.g} Schrauben`, '#ff9a7a', 1.8); return; }
-    ich.g -= a.preis; if (a.stufe) ich.h = a.stufe; else ich.r = 1; merken(); w.SFX.sieg();
-    w.meldung(`🛒 Gekauft: ${a.text}!<br><small>${a.stufe ? 'R = zuschlagen (in der Mine)' : 'Jetzt passen 20 Sachen rein'}</small>`, '#ffd23f', 3);
+    ich.g -= a.preis; if (a.stufe) ich.h = a.stufe; else ich[a.id]++; merken(); w.SFX.sieg();
+    w.meldung(`🛒 Gekauft: ${a.text}!<br><small>${KAUF_TIPP[a.id]}</small>`, '#ffd23f', 3);
   }
   let hieb = 0, hackT = 0, ansicht = null, ansichtSt = 0, zielText = '', zielT = 0;
   const alt = [false, false];
@@ -421,7 +501,28 @@ export function basisBauen(w) {
     hackT = 0.55; hieb = 0.35; w.SFX.hieb();
     const c = w.kamera.position, dir = w.kamera.getWorldDirection(tA); let best = -1, bd = 1e9;
     erze.forEach((e, i) => { if (e.hp <= 0) return; tB.set(e.p[0], 0.5, e.p[2]).sub(c); const d = tB.length(), t = tB.dot(dir), q = Math.sqrt(Math.max(0, d * d - t * t)); if (d < 3 && t > 0 && q < 0.95 && q < bd) { bd = q; best = i; } });
-    if (best >= 0) bitte({ a: 'hack', i: best, k: HACKEN[ich.h].kraft });
+    if (best < 0) return;
+    if (glut(erze[best]) && ich.h < 4) { w.SFX.tap('metall', 3); w.meldung('🔥 Zu hart! Dafür brauchst du die Glut-Spitzhacke', '#ff9a7a', 1.8); return; }
+    bitte({ a: 'hack', i: best, s: ich.h });
+  }
+  function taste(code) {   // G = Dynamit · F = Falle · T = Tablet
+    if (code === 'KeyT') { if (!ich.t) w.meldung('📱 Du hast noch kein Tablet!<br><small>Im Laden kostet es 60 🔩</small>', '#ffd23f', 2); else { tabAn = !tabAn; w.SFX.piep(); } return; }
+    const was = { KeyG: 'd', KeyF: 'f' }[code]; if (!was || !wach()) return;
+    if (!ich[was]) { w.meldung(was === 'd' ? '🧨 Du hast kein Dynamit!<br><small>Im Laden kostet es 40 🔩</small>' : '🪤 Du hast keine Bärenfalle!<br><small>Im Laden kostet sie 60 🔩</small>', '#ffd23f', 2); return; }
+    if (sicher(w.ich().pos)) { w.meldung('🟢 Nicht hier im sicheren Raum!', '#8dffa8', 1.4); return; }
+    ich[was]--; merken();
+    if (was === 'd') { const v = w.kamera.getWorldDirection(V()).multiplyScalar(10); v.y += 2.5; w.SFX.hieb(); bitte({ a: 'dyn', v: p3(v) }); } else bitte({ a: 'falle' });
+  }
+  // 📱 Tablet: Karte von oben, rot = Monster, blau = Freunde
+  let tabAn = false, tabEl = null, tabGrund = null, tabT = 0;
+  function tabletUpdate(dt) {
+    const an = tabAn && ich.t && !!wach(); if (!tabEl) { if (!an) return; tabEl = document.createElement('canvas'); tabEl.width = 230; tabEl.height = 385; tabEl.style.cssText = 'position:fixed;right:12px;top:50%;transform:translateY(-50%);height:min(56vh,385px);border:4px solid #23282c;border-radius:12px;pointer-events:none;z-index:5;opacity:.92'; document.body.appendChild(tabEl); }
+    tabEl.hidden = !an; if (!an || (tabT -= dt) > 0) return; tabT = 0.15;
+    const g = tabEl.getContext('2d'), S = 2.5, X = x => (x + 46) * S, Z = z => (z + 112) * S;
+    if (!tabGrund) { tabGrund = document.createElement('canvas'); tabGrund.width = 230; tabGrund.height = 385; const q = tabGrund.getContext('2d'); q.fillStyle = '#0c1418'; q.fillRect(0, 0, 230, 385); for (let x = -46; x < 46; x++) for (let z = -112; z < -6; z++) if (inHoehle(x + 0.5, z + 0.5)) { q.fillStyle = z < -82 ? '#7a3a26' : z < -46 ? '#2a6a5a' : '#5a4a6a'; q.fillRect(X(x), Z(z), S + 0.5, S + 0.5); } q.fillStyle = '#4a5a62'; q.fillRect(X(-42), Z(-6), 84 * S, 36 * S); q.fillStyle = '#a8862a'; q.fillRect(X(-7), Z(-18), 14 * S, 12 * S); q.fillStyle = '#2f8a4c'; q.fillRect(X(-8), Z(30), 16 * S, 12 * S); q.fillStyle = '#0c1418'; for (const [x0, z0, x1, z1] of [[-14, -6, -14, -1.2], [-14, 1.2, -14, 18.5], [-14, 21.5, -14, 30], [14, -6, 14, -1.2], [14, 1.2, 14, 18.5], [14, 21.5, 14, 30], [-28, 10, -28, 18.8], [-28, 21.2, -28, 30], [-42, 10, -36.2, 10], [-33.8, 10, -21.2, 10], [-18.8, 10, -14, 10], [14, 10, 19.8, 10], [22.2, 10, 34.8, 10], [37.2, 10, 42, 10], [-14, 6, -9.5, 6], [-6.5, 6, 6.5, 6], [9.5, 6, 14, 6]]) q.fillRect(X(x0) - 1, Z(z0) - 1, (x1 - x0) * S + 2, (z1 - z0) * S + 2); }
+    g.drawImage(tabGrund, 0, 0);
+    for (const e of w.affen.values()) { if (e === w.ich()) continue; g.fillStyle = e.lava ? '#ff3a2a' : '#4aa8ff'; g.beginPath(); g.arc(X(e.pos.x), Z(e.pos.z), e.lava ? 5.5 : 4.5, 0, 7); g.fill(); }
+    const e = w.ich(); g.save(); g.translate(X(e.pos.x), Z(e.pos.z)); g.rotate(-e.ry); g.fillStyle = '#fff'; g.beginPath(); g.moveTo(0, -7); g.lineTo(5, 5); g.lineTo(-5, 5); g.fill(); g.restore();
   }
   function update(dt) {   // vor ichBewegen, damit die Hand nicht zuerst die Wand greift
     for (const t of tueren.values()) {
@@ -430,6 +531,7 @@ export function basisBauen(w) {
       for (const k of t.knoepfe) k.material = t.zu ? MAT.rotAn : MAT.gruenAn;
     }
     for (const e of erze) if (e.wackel > 0) { e.wackel -= dt; e.mesh.rotation.z = Math.sin(e.wackel * 50) * 0.1 * Math.max(0, e.wackel) * 4; }
+    bombenUpdate(dt); tabletUpdate(dt);
     hackT -= dt; hieb = Math.max(0, hieb - dt);
     if (ansichtSt !== ich.h) { if (ansicht) w.kamera.remove(ansicht); ansicht = ich.h ? hackeMesh(ich.h) : null; if (ansicht) { ansicht.scale.setScalar(0.62); w.kamera.add(ansicht); } ansichtSt = ich.h; }
     if (ansicht) { const s = Math.sin(Math.min(1, (0.35 - hieb) / 0.35) * Math.PI) * (hieb > 0 ? 1 : 0); ansicht.visible = !w.vrAn() && !!wach(); ansicht.position.set(0.52 - s * 0.25, -0.38 + s * 0.12, -0.8 - s * 0.25); ansicht.rotation.set(-0.25 - s * 1.5, 1.2, 0.1); }
@@ -441,10 +543,10 @@ export function basisBauen(w) {
     }
     zielT -= dt; if (zielT <= 0) { zielT = 0.1; const z = anvisiert(w.kamera.getWorldDirection(tC).clone()); zielText = z ? '✋ ' + z.text : ''; }
   }
-  function aus() { if (ansicht) ansicht.visible = false; }
+  function aus() { if (ansicht) ansicht.visible = false; if (tabEl) tabEl.hidden = true; }
   function hud() {
     const t = w.ich() ? tasche(w.ich().id) : [], extra = t.filter(d => !ART[d.art].wert).map(d => ART[d.art].name.split(' ')[0]).join('');
-    return `🔩 ${ich.g} · 🎒 ${voll(t)}/${platz()} (${t.reduce((s, d) => s + ART[d.art].wert, 0)} 🔩)${extra ? ' ' + extra : ''}${ich.h ? ' · R = ⛏️' : ''}${w.ich() && sicher(w.ich().pos) ? ' · 🟢 sicher' : ''}`;
+    return `🔩 ${ich.g} · 🎒 ${voll(t)}/${platz()} (${t.reduce((s, d) => s + ART[d.art].wert, 0)} 🔩)${extra ? ' ' + extra : ''}${ich.h ? ' · R = ⛏️' : ''}${ich.d ? ` · G = 🧨${ich.d}` : ''}${ich.f ? ` · F = 🪤${ich.f}` : ''}${ich.t ? ' · T = 📱' : ''} · ⭐ ${ich.l}${w.ich() && sicher(w.ich().pos) ? ' · 🟢 sicher' : ''}`;
   }
-  return { karte, wunsch, zeigen, regeln, rundeNeu, paket, anwenden, kennt, spur, gefangen, hacken, update, aus, hud, ziel: () => zielText, sicher, test: { PL, dinge, tueren, ich, weit, navi, erze: () => erze, sicherungen: () => sicherungen, ziele, anvisiert, tasche, patrouille } };
+  return { karte, wunsch, zeigen, regeln, rundeNeu, paket, anwenden, kennt, spur, gefangen, hacken, taste, update, aus, hud, ziel: () => zielText, sicher, test: { PL, dinge, tueren, ich, weit, navi, erze: () => erze, sicherungen: () => sicherungen, ziele, anvisiert, bomben, fallen, inHoehle, tasche, patrouille } };
 }
