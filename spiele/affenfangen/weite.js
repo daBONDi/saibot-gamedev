@@ -60,7 +60,7 @@ export function weiteBauen(w) {
   }
   function ball(x, y, z, r, mat, art = 'gras', platt = 0.85, hart = false) {
     const g = new THREE.IcosahedronGeometry(r, 1); g.scale(1, platt, 1); g.translate(x, y, z); dazu(g, mat, art, x, z);
-    if (hart) stoss({ typ: 'zyl', x, z, r: r * 0.75, y0: y - r * platt * 0.8, y1: y + r * platt * 0.8 });
+    if (hart) stoss({ typ: 'zyl', x, z, r: r * 0.75, y0: y - r * platt * 0.8 < 0.5 && y < 5 ? -4 : y - r * platt * 0.8, y1: y + r * platt * 0.8 });
   }
   const wahl = (z, l) => l[Math.floor(z() * l.length)];
   const mz = (z, a, b) => a + z() * (b - a);
