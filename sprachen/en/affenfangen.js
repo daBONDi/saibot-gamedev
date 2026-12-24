@@ -244,7 +244,7 @@ window.SPRACH_TEXTE = {
  "Am Anfang hast du nur den Grubengrimm. Jedes Mal, wenn du als Monster jemanden fängst, zählt das als Fang: 3 = Schrotti, 6 = Moderbart, 8 = Faulzahn, 10 = Cyborg, 15 = Verschollener, 20 = Hammertimer, 25 = Knochenspießer, 30 = Hunter. (Sandbox zählt nicht.)": "At the start you only have the Pit Grim. Every time you catch someone as a monster, it counts as a catch: 3 = Scrappy, 6 = Moldbeard, 8 = Rottooth, 10 = Cyborg, 15 = Lost One, 20 = Hammertimer, 25 = Bone Spiker, 30 = Hunter. (Sandbox doesn't count.)",
  "kann mit rechts nicht klettern – da ist statt der Hand der Hammerkopf.": "can't climb with the right – there's a hammer head instead of a hand.",
  "Kein Gewinnen, kein Verlieren.": "No winning, no losing.",
- "= Sandbox-Menü (Monster werden, Bots holen, einfrieren, bauen, fliegen).": "= sandbox menu (become a monster, add bots, freeze, build, fly, speed from −1000 to 1000, gravity, slow motion, pick music).",
+ "= Sandbox-Menü (Monster werden, Bots holen, einfrieren, bauen, fliegen, Größe, Tempo von −1000 bis 1000, Schwerkraft, Zeitlupe, Musik aussuchen).": "= sandbox menu (become a monster, add bots, freeze, build, fly, size, speed from −1000 to 1000, gravity, slow motion, pick music).",
  "= das ausgesuchte Ding dort bauen, wo du hinschaust. Erwischte Affen sind nach ein paar Sekunden wieder ganz.": "= build the chosen thing where you're looking. Caught monkeys are whole again after a few seconds.",
  "📡 Aufdeckung:": "📡 Reveal:",
  "Alle 30 Sekunden sieht jeder jeden 5 Sekunden lang als Drahtgitter – auch durch Wände! 🔴 Rot = Jäger, 🔵 Blau = Läufer.": "Every 30 seconds everyone sees everyone as a wireframe for 5 seconds – even through walls! 🔴 Red = hunters, 🔵 Blue = runners.",
@@ -1172,5 +1172,14 @@ window.SPRACH_TEXTE = {
  "🤘 Metal 3": "🤘 Metal 3",
  "🤘 Metal 4": "🤘 Metal 4",
  "Sandbox-Menü": "Sandbox menu",
- "Bauen": "Build"
+ "Bauen": "Build",
+ "📏 Meine Größe": "📏 My size",
+ "🤖 Größe der Bots": "🤖 Bot size",
+ "🎈 Kopfgröße": "🎈 Head size",
+ "🧱 Größe beim Bauen": "🧱 Build size",
+ "🎥 Von außen (C)": "🎥 See yourself (C)",
+ "Von außen": "See yourself",
+ "🎲 Bots bunt gemischt": "🎲 Mix bot sizes",
+ "= das ausgesuchte Ding dort bauen, wo du hinschaust.": "= build the chosen thing where you are looking.",
+ "= dich von außen sehen. Erwischte Affen sind nach ein paar Sekunden wieder ganz.": "= see yourself from outside. Caught monkeys are whole again after a few seconds."
 };

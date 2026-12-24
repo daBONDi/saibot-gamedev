@@ -2,7 +2,7 @@
 <html lang="de">
 <head>
   <meta charset="utf-8">
-  <script src="../../sprache.js?v=6" data-spiel="affenfangen"></script>
+  <script src="../../sprache.js?v=7" data-spiel="affenfangen"></script>
   <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
   <title>🐒 Affen-Fangen</title>
   <style>
@@ -145,7 +145,7 @@
         <b>🔓 Monster freispielen:</b> Am Anfang hast du nur den Grubengrimm. Jedes Mal, wenn du als Monster jemanden fängst, zählt das als Fang: 3 = Schrotti, 6 = Moderbart, 8 = Faulzahn, 10 = Cyborg, 15 = Verschollener, 20 = Hammertimer, 25 = Knochenspießer, 30 = Hunter. (Sandbox zählt nicht.)<br>
         <b>🔨 Hammertimer</b> kann mit rechts nicht klettern – da ist statt der Hand der Hammerkopf.<br>
         <b>📋 Tagesaufgaben:</b> Jeden Tag gibt es 3 neue Aufgaben. Du siehst sie hier im Menü und rechts an der Wand in der Lobby. Für jede bekommst du Bananen, für alle 3 noch etwas extra. Schaffst du sie mehrere Tage hintereinander, wächst deine 🔥 Serie. Nur was du selbst machst, zählt (Sandbox zählt nicht).<br>
-        <b>🧪 Sandbox:</b> Kein Gewinnen, kein Verlieren. <b>B</b> = Sandbox-Menü (Monster werden, Bots holen, einfrieren, bauen, fliegen, Tempo von −1000 bis 1000, Schwerkraft, Zeitlupe, Musik aussuchen). <b>F</b> = das ausgesuchte Ding dort bauen, wo du hinschaust. Erwischte Affen sind nach ein paar Sekunden wieder ganz.<br>
+        <b>🧪 Sandbox:</b> Kein Gewinnen, kein Verlieren. <b>B</b> = Sandbox-Menü (Monster werden, Bots holen, einfrieren, bauen, fliegen, Größe, Tempo von −1000 bis 1000, Schwerkraft, Zeitlupe, Musik aussuchen). <b>F</b> = das ausgesuchte Ding dort bauen, wo du hinschaust. <b>C</b> = dich von außen sehen. Erwischte Affen sind nach ein paar Sekunden wieder ganz.<br>
         <b>📡 Aufdeckung:</b> Alle 30 Sekunden sieht jeder jeden 5 Sekunden lang als Drahtgitter – auch durch Wände! 🔴 Rot = Jäger, 🔵 Blau = Läufer.<br>
         <b>🎵 M</b> = Musik an/aus. <b>🎙️ V</b> halten = sprechen (nur online mit Raum-Code, Mikro ist sonst aus), <b>N</b> = Sprachchat ganz aus. Monster hören die Affen ganz hoch und piepsig, Affen hören die Monster tief, dumpf und dunkel!<br>
         <b>🦍 Hunter:</b> hat keine Waffe – er <b>packt und reißt</b>! Hand-Taste halten, wenn ein Affe nah ist = packen. Mit dem Fadenkreuz auf Kopf, Arm, Fuß oder Schwanz zielen (neben dem Fadenkreuz steht, was du triffst – für einen Arm die Maus etwas zur Seite drehen), andere Hand-Taste halten und die Maus <b>kräftig rucken</b> – RATSCH! Arm/Fuß/Schwanz ab = der Affe lebt weiter (ohne Arm kann er mit der Hand nicht greifen). <b>Nur Kopf ab = gefangen!</b> Gepackt? Schnell <b>Q</b> und <b>E</b> drücken zum Losstrampeln.<br>
@@ -195,7 +195,7 @@
   <script type="importmap">
   { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/", "iwer": "https://cdn.jsdelivr.net/npm/iwer@2.9.2/build/iwer.module.js", "@iwer/devui": "https://cdn.jsdelivr.net/npm/@iwer/devui@2.9.2/build/iwer-devui.module.js" } }
   </script>
-  <script type="module" src="spiel.js?v=148"></script>
+  <script type="module" src="spiel.js?v=149"></script>
   <script src="../../handy.js?v=2"></script>
   <script>
     Handy.start({
@@ -215,6 +215,7 @@
         { text: '🪤', name: 'Falle', taste: 'f', wenn: () => !!(window.affenHandy && window.affenHandy.basis) },
         { text: '📱', name: 'Tablet', taste: 't', wenn: () => !!(window.affenHandy && window.affenHandy.basis) },
         { text: '🧪', name: 'Sandbox-Menü', taste: 'b', wenn: () => !!(window.affenHandy && window.affenHandy.sandbox) },
+        { text: '🎥', name: 'Von außen', taste: 'c', wenn: () => !!(window.affenHandy && window.affenHandy.sandbox) },
         { text: '🧱', name: 'Bauen', taste: 'f', wenn: () => !!(window.affenHandy && window.affenHandy.sandbox) },
         { text: '🔄', name: 'Von vorne', taste: 'r', wenn: () => !!(window.affenHandy && window.affenHandy.speedrun) },
       ],

@@ -48,14 +48,14 @@ export function finger(h, g, dt) {
   if (h.children[5]) h.children[5].rotation.z = 0.9 - u.greif * 0.7;
 }
 // 🐒 Bot-Hände beim Hüpfen: aufstützen → abstoßen → nach vorne schwingen → landen (eine Hand etwas früher, wie ein Galopp)
-export function hopsHand(e, i, monster, R, ziel) {
-  const s = i ? 1 : -1, gr = monster ? 1.25 : 1, A = e.aHop || (e.aHop = { nr: 0, boden: true, stuetz: [null, null] });
+export function hopsHand(e, i, monster, R, ziel, g = 1) {
+  const s = i ? 1 : -1, gr = (monster ? 1.25 : 1) * g, A = e.aHop || (e.aHop = { nr: 0, boden: true, stuetz: [null, null] });
   if (e.boden !== A.boden) { A.boden = e.boden; if (e.boden) { A.nr ^= 1; A.stuetz[0] = A.stuetz[1] = null; } else A.dauer = klemm(2 * Math.max(1, e.vel.y) / (A.g || 14), 0.3, 2.2); }
   const lokal = (x, y, z) => { const w = e.ry + Math.PI, c = Math.cos(w), n = Math.sin(w); return ziel.set(e.pos.x + x * c + z * n, e.pos.y + y, e.pos.z - x * n + z * c); };
   const tempo = Math.hypot(e.vel.x, e.vel.z), erste = i === A.nr;
   if (e.boden) {
-    if (!A.stuetz[i]) A.stuetz[i] = lokal(s * 0.46 * gr, -R + 0.07, (erste ? 0.62 : 0.4) * gr * Math.min(1, 0.35 + tempo / 5)).clone();
-    if (Math.hypot(A.stuetz[i].x - e.pos.x, A.stuetz[i].z - e.pos.z) > 0.85 * gr) A.stuetz[i] = lokal(s * 0.46 * gr, -R + 0.07, 0.35 * gr).clone();
+    if (!A.stuetz[i]) A.stuetz[i] = lokal(s * 0.46 * gr, -R + 0.07 * g, (erste ? 0.62 : 0.4) * gr * Math.min(1, 0.35 + tempo / 5)).clone();
+    if (Math.hypot(A.stuetz[i].x - e.pos.x, A.stuetz[i].z - e.pos.z) > 0.85 * gr) A.stuetz[i] = lokal(s * 0.46 * gr, -R + 0.07 * g, 0.35 * gr).clone();
     return ziel.copy(A.stuetz[i]);
   }
   const q = klemm(e.sprungT / (A.dauer || 0.7) - (erste ? 0 : 0.1), 0, 1);

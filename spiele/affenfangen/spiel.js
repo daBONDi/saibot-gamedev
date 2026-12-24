@@ -19,7 +19,7 @@ if (VR_TEST) {
 }
 import { weitereKarten } from './karten.js?v=35';
 import { fotosFuerKarte, fotoMerken, fotoStand } from './texturen.js?v=2';
-import * as ANI from './animation.js?v=1';
+import * as ANI from './animation.js?v=2';
 import { koerperSpiel } from './koerper.js?v=5';
 import { meshSchnitt } from './schnitt.js?v=2';
 import { speedrunBauen, SR_ZEIT } from './speedrun.js?v=12';
@@ -29,7 +29,7 @@ import { kinoGrafik } from './grafik.js?v=4';
 import { aufgabenBauen } from './aufgaben.js?v=1';
 import { kosmetikAnbauen, koOk, zufallsKo, laden, bananenDazu, ladenZeigen, KOSMETIK, SLOTS, koSichern } from './kosmetik.js?v=8';
 
-const VERSION = 44;
+const VERSION = 45;
 const VORSILBE = 'affenfangen-raum-';
 const PEERJS_URL = 'https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js';
 const MAX_SPIELER = 10;
@@ -39,7 +39,9 @@ const R = 0.4;            // Körper-Radius
 const AUGE = 0.3;         // Augen über Körpermitte
 const AUGE_MONSTER = 0.7;  // 👹 Hunter sind größer → sie schauen von weiter oben
 let augeH = AUGE;         // meine Augenhöhe gerade (gleitet weich um)
-const augeVon = e => e === ich ? augeH : e.art !== 'bot' && e.lava && spiel.modus !== 'frei' ? AUGE_MONSTER : AUGE;
+const augeVon = e => e === ich ? augeH : e.art !== 'bot' && e.lava && spiel.modus !== 'frei' ? AUGE_MONSTER : AUGE * grVon(e);
+const grVon = e => e.gr || 1;   // 📏 Größe (nur in der Sandbox anders als 1)
+let rad = R;             // Körper-Radius für die Wand-Prüfung gerade
 const REICH = 1.6;        // so weit reicht eine Hand
 const SCHWERKRAFT = 14;
 const MAX_FLUG = 12.5;    // schnellster Schwung
@@ -472,34 +474,34 @@ function mitfahren(p, c) {
 }
 function aufloesen(p, v) {
   KONTAKT.boden = KONTAKT.wand = KONTAKT.huepf = KONTAKT.decke = false;
-  if (p.y < R) { p.y = R; if (v.y < 0) v.y = 0; KONTAKT.boden = true; }
+  if (p.y < rad) { p.y = rad; if (v.y < 0) v.y = 0; KONTAKT.boden = true; }
   for (const c of KOLL) {
     let qx, qy, qz, innen = false, nx = 0, ny = 0, nz = 0, tief = 0;
     if (c.typ === 'box') {
-      if (p.x < c.x0 - R || p.x > c.x1 + R || p.y < c.y0 - R || p.y > c.y1 + R || p.z < c.z0 - R || p.z > c.z1 + R) continue;
+      if (p.x < c.x0 - rad || p.x > c.x1 + rad || p.y < c.y0 - rad || p.y > c.y1 + rad || p.z < c.z0 - rad || p.z > c.z1 + rad) continue;
       qx = clamp(p.x, c.x0, c.x1); qy = clamp(p.y, c.y0, c.y1); qz = clamp(p.z, c.z0, c.z1);
       const dx = p.x - qx, dy = p.y - qy, dz = p.z - qz, d2 = dx * dx + dy * dy + dz * dz;
-      if (d2 >= R * R) continue;
-      if (d2 > 1e-8) { const d = Math.sqrt(d2); nx = dx / d; ny = dy / d; nz = dz / d; tief = R - d; }
+      if (d2 >= rad * rad) continue;
+      if (d2 > 1e-8) { const d = Math.sqrt(d2); nx = dx / d; ny = dy / d; nz = dz / d; tief = rad - d; }
       else innen = true;
       if (innen) {
         const w = [[p.x - c.x0, -1, 0, 0], [c.x1 - p.x, 1, 0, 0], [p.y - c.y0, 0, -1, 0], [c.y1 - p.y, 0, 1, 0], [p.z - c.z0, 0, 0, -1], [c.z1 - p.z, 0, 0, 1]];
         w.sort((a, b) => a[0] - b[0]);
-        [tief, nx, ny, nz] = w[0]; tief += R;
+        [tief, nx, ny, nz] = w[0]; tief += rad;
       }
     } else {
-      if (p.y < c.y0 - R || p.y > c.y1 + R) continue;
+      if (p.y < c.y0 - rad || p.y > c.y1 + rad) continue;
       const dx = p.x - c.x, dz = p.z - c.z, dh = Math.hypot(dx, dz);
-      if (dh > c.r + R) continue;
+      if (dh > c.r + rad) continue;
       qy = clamp(p.y, c.y0, c.y1);
       if (dh > c.r) { qx = c.x + dx / dh * c.r; qz = c.z + dz / dh * c.r; } else { qx = p.x; qz = p.z; }
       const ex = p.x - qx, ey = p.y - qy, ez = p.z - qz, d2 = ex * ex + ey * ey + ez * ez;
-      if (d2 >= R * R) continue;
-      if (d2 > 1e-8) { const d = Math.sqrt(d2); nx = ex / d; ny = ey / d; nz = ez / d; tief = R - d; }
+      if (d2 >= rad * rad) continue;
+      if (d2 > 1e-8) { const d = Math.sqrt(d2); nx = ex / d; ny = ey / d; nz = ez / d; tief = rad - d; }
       else {
         const seite = c.r - dh, oben = c.y1 - p.y, unten = p.y - c.y0;
-        if (seite <= oben && seite <= unten && dh > 1e-4) { nx = dx / dh; nz = dz / dh; tief = seite + R; }
-        else if (oben <= unten) { ny = 1; tief = oben + R; } else { ny = -1; tief = unten + R; }
+        if (seite <= oben && seite <= unten && dh > 1e-4) { nx = dx / dh; nz = dz / dh; tief = seite + rad; }
+        else if (oben <= unten) { ny = 1; tief = oben + rad; } else { ny = -1; tief = unten + rad; }
       }
     }
     p.x += nx * tief; p.y += ny * tief; p.z += nz * tief;
@@ -515,8 +517,9 @@ function aufloesen(p, v) {
   return KONTAKT;
 }
 // In kleinen Schritten bewegen, damit man nicht durch Wände flutscht
-function schieben(p, v, dx, dy, dz) {
-  const l = Math.hypot(dx, dy, dz), n = Math.max(1, Math.ceil(l / 0.18));
+function schieben(p, v, dx, dy, dz, radius = R) {
+  rad = radius;
+  const l = Math.hypot(dx, dy, dz), n = Math.max(1, Math.ceil(l / Math.min(0.18, Math.max(0.05, radius * 0.6))));
   const erg = { boden: false, wand: false, huepf: false, wasser: false, decke: false, wnx: 0, wnz: 0, deckeY: 0 };
   let klemmt = 0;
   for (let i = 0; i < n; i++) {
@@ -528,6 +531,7 @@ function schieben(p, v, dx, dy, dz) {
     if (k.wand) { erg.wand = true; erg.wnx = k.wnx; erg.wnz = k.wnz; }
     if (k.decke) { erg.decke = true; erg.deckeY = k.deckeY; }
   }
+  rad = R;
   return erg;
 }
 
@@ -2488,14 +2492,14 @@ function modellUpdate(e, dt) {
   if (hauP) m.rotation.y -= hauP * 0.35;   // 🪓 der ganze Körper dreht sich beim Schlag mit
   const leanZ = m.rotation.z;
   if (m.userData.basisScale === undefined) m.userData.basisScale = m.scale.x;
-  const b = m.userData.basisScale;
+  const b = m.userData.basisScale * grVon(e);
   const luft = e.zerrupft ? 0 : ANI.atem(A, dt), sq = e.sq + luft;   // 🌬️ atmen
   m.scale.set(b * (1 - sq * 0.5), b * (1 + sq), b * (1 - sq * 0.5));
   const plattK = e.plattT > 0 ? clamp((PLATT_ZEIT - e.plattT) / 0.07, 0, 1) * clamp(e.plattT / 0.2, 0, 1) : 0;
   if (plattK > 0) {   // 🥞 platt gehauen: ganz flach und breit, liegt auf dem Boden
     const sy = 1 - plattK * 0.9, sb = 1 + plattK * 0.8;
     m.scale.set(b * sb, b * sy, b * sb);
-    m.position.y = e.pos.y + plattK * (-R + 0.49 * sy) + Math.sin(performance.now() / 60) * 0.004;
+    m.position.y = e.pos.y + plattK * (-R + 0.49 * sy) * grVon(e) + Math.sin(performance.now() / 60) * 0.004;
   }
   m.updateMatrixWorld();
   const u = m.userData;
@@ -2570,6 +2574,7 @@ function modellUpdate(e, dt) {
   if (u.kopfGruppe) {   // 👀 Kopf dreht sich mit und gleicht das Neigen vom Körper aus
     const w = ANI.blick(e, m, A, dt, affen.values(), dreh, e.art === 'bot' && !gehalten), k = u.kopfGruppe;
     k.rotation.y = (u.monster ? k.rotation.y * (1 - Math.min(1, Math.abs(w) * 2)) : 0) + w * 0.8;
+    if (istSandbox() || k.userData.gr0) { k.userData.gr0 ??= k.scale.x; k.scale.setScalar(k.userData.gr0 * (istSandbox() ? sb.kopf : 1)); }   // 🎈 Kopfgröße
     k.rotation.x -= A.n * 0.7; if (!u.monster) k.rotation.z = -leanZ * 0.6 + Math.sin(A.uhr * 0.9) * 0.05 * A.ruhe;
   }
 }
@@ -2824,13 +2829,13 @@ function wallRunStart(e, nx, nz) {
 }
 function wallRunEnde(cool = 0.35) { WR.an = null; WR.cool = cool; }
 function ichBewegen(dt) {
-  const e = ich; e.nick = nick;
+  const e = ich, G = grVon(e); e.nick = nick;
   // Kamera kippt beim Wall-Run leicht von der Wand weg
   WR.roll += (wrRollZiel - WR.roll) * (1 - Math.exp(-dt * 8));
   // 👹 Als Hunter sitzt die Kamera höher (im Kopf vom großen Monster) – außer die Decke ist zu niedrig
-  let augeZiel = istMonster(e) ? AUGE_MONSTER : AUGE;
-  while (augeZiel > AUGE && inWand(tmpC.set(e.pos.x, e.pos.y + augeZiel + 0.12, e.pos.z))) augeZiel -= 0.1;
-  augeH += ((e.plattT > 0 ? -0.22 : Math.max(AUGE, augeZiel)) - augeH) * (1 - Math.exp(-dt * (e.plattT > 0 ? 22 : 10)));   // 🥞 platt: ich schaue vom Boden aus
+  let augeZiel = (istMonster(e) ? AUGE_MONSTER : AUGE) * G;
+  while (augeZiel > AUGE * G && inWand(tmpC.set(e.pos.x, e.pos.y + augeZiel + 0.12, e.pos.z))) augeZiel -= 0.1;
+  augeH += ((e.plattT > 0 ? -0.22 * G : Math.max(AUGE * G, augeZiel)) - augeH) * (1 - Math.exp(-dt * (e.plattT > 0 ? 22 : 10)));   // 🥞 platt: ich schaue vom Boden aus
   if (vr.an) vrKopf(e);
   else {
     kamera.rotation.set(nick, gier, WR.roll, 'YXZ');
@@ -2843,7 +2848,7 @@ function ichBewegen(dt) {
   let festAnzahl = 0;
   const ziel = tmpC.set(0, 0, 0);
   const monster = istMonster(e);
-  const reich = monster ? MONSTER[monsterOk(e.monsterTyp)].reich : REICH;
+  const reich = (monster ? MONSTER[monsterOk(e.monsterTyp)].reich : REICH) * G;
   const turbo = monster && e.turboT > 0;
   const langsam = e.langsamT > 0, bremse = spiessBremse(e);
   for (const h of hand) {
@@ -2892,7 +2897,7 @@ function ichBewegen(dt) {
       strahl.set(kamera.position, dir); strahl.far = reich + (monster && h.seite > 0 && istSchlag(e.waffe) ? 0.6 : 0);
       const t = strahl.intersectObjects(FASSBAR, false)[0];
       if (t) {
-        h.fest = true; h.anker.copy(t.point); h.d = Math.max(0.45, t.distance);
+        h.fest = true; h.anker.copy(t.point); h.d = Math.max(0.45 * G, t.distance);
         h.art = t.object.userData.art || 'gras';
         SFX.tap(h.art, e.vel.length() / 3);
         laermMachen(e, 0.08 + e.vel.length() / 25);
@@ -2901,7 +2906,7 @@ function ichBewegen(dt) {
     if (h.fest) {
       // Wo müsste mein Kopf sein, damit die Hand am Griff bleibt?
       const auge = tmpB.copy(h.anker).addScaledVector(dir, -h.d);
-      if (kamera.position.distanceTo(h.anker) > h.d + 0.6) { h.fest = false; h.pauseT = 0.15; continue; }
+      if (kamera.position.distanceTo(h.anker) > h.d + 0.6 * Math.max(1, G)) { h.fest = false; h.pauseT = 0.15; continue; }
       ziel.add(auge); festAnzahl++;
     }
   }
@@ -2912,8 +2917,8 @@ function ichBewegen(dt) {
     ziel.multiplyScalar(1 / festAnzahl);
     ziel.y -= augeH;
     const d = ziel.sub(e.pos);
-    if (d.length() > 0.9) d.setLength(0.9);
-    k = schieben(e.pos, e.vel, d.x, d.y, d.z);
+    if (d.length() > 0.9 * Math.max(1, G)) d.setLength(0.9 * Math.max(1, G));
+    k = schieben(e.pos, e.vel, d.x, d.y, d.z, R * G);
     e.vel.copy(schwung());
   } else {
     if (warFest) {
@@ -2959,7 +2964,8 @@ function ichBewegen(dt) {
       } else {
         const r = Math.exp(-dt * 5); e.vel.x *= r; e.vel.z *= r;
       }
-      if (tasten.has('Space')) { e.vel.y = 4.2 * (istSandbox() ? sb.sprung : 1); tasten.delete('Space'); }
+      if (tasten.has('Space')) { e.vel.y = 4.2 * (istSandbox() ? sb.sprung * Math.sqrt(G) : 1);   // Riesen springen höher, Mini-Affen niedriger
+      tasten.delete('Space'); }
     }
     if (istSandbox() && sb.fliegen && !festgehalten(e)) {
       // 🕊️ Sandbox-Fliegen: WASD = dahin, wo du hinschaust · Leertaste hoch · Shift runter
@@ -3067,20 +3073,20 @@ function ichBewegen(dt) {
     }
     else if (h.gedrueckt && !festgehalten(e)) wo = tmpA.copy(kamera.position).addScaledVector(handRichtung(h.seite, tmpB), reich * 0.85);
     else if (i === 1 && monster && istCyborg(e) && ichPack && e.schwungT > 0) wo = tmpA.copy(kamera.position).addScaledVector(kamera.getWorldDirection(tmpB), 0.55 + Math.sin((1 - e.schwungT / 0.35) * Math.PI) * 0.45);   // 🦾 Faust schnellt zum Affen
-    else if (i === 1 && monster && istHammer(e)) wo = kamera.localToWorld(tmpA.set(0.5, -0.5 + Math.sin(jetzt * 2) * 0.012, -0.8));   // 🔨 Hammerkopf unten rechts, damit man noch was sieht
-    else if (i === 1 && monster && istCyborg(e)) wo = kamera.localToWorld(tmpA.set(0.27, -0.24 + Math.sin(jetzt * 2 + i) * 0.01, -0.42));   // 🦾 Robo-Hand gut sichtbar
-    else wo = kamera.localToWorld(ANI.ichRuhe(h.seite, i, tmpA));
+    else if (i === 1 && monster && istHammer(e)) wo = kamera.localToWorld(tmpA.set(0.5, -0.5 + Math.sin(jetzt * 2) * 0.012, -0.8).multiplyScalar(G));   // 🔨 Hammerkopf unten rechts, damit man noch was sieht
+    else if (i === 1 && monster && istCyborg(e)) wo = kamera.localToWorld(tmpA.set(0.27, -0.24 + Math.sin(jetzt * 2 + i) * 0.01, -0.42).multiplyScalar(G));   // 🦾 Robo-Hand gut sichtbar
+    else wo = kamera.localToWorld(ANI.ichRuhe(h.seite, i, tmpA).multiplyScalar(G));
     e.haende[i].copy(wo);
-    if (!vr.an) { wo = ANI.ichHand(i, wo, kamera, dt, tmpA); ANI.ichFinger(ichHaende[i], h.fest || (ichPack && i === ichPack.h) || ichZupf && i === ichZupf.h ? 1 : h.gedrueckt ? 0 : 0.35, dt); }
-    ichHaende[i].position.copy(wo);
+    if (!vr.an) { if (G === 1) wo = ANI.ichHand(i, wo, kamera, dt, tmpA); ANI.ichFinger(ichHaende[i], h.fest || (ichPack && i === ichPack.h) || ichZupf && i === ichZupf.h ? 1 : h.gedrueckt ? 0 : 0.35, dt); }
+    ichHaende[i].position.copy(wo); ichHaende[i].scale.setScalar(G);
     ichHaende[i].quaternion.copy(vr.an ? vr.handQ[i] : kamera.quaternion);
     if (vr.an) (vr.handAlt[i] ||= new THREE.Vector3()).copy(wo);
-    const schulter = kamera.localToWorld(tmpB.set(h.seite * 0.26, -0.42, 0.12));
+    const schulter = kamera.localToWorld(tmpB.set(h.seite * 0.26, -0.42, 0.12).multiplyScalar(G));
     const d = tmpC.subVectors(wo, schulter);
     const l = d.length();
     ichArme[i].position.copy(schulter);
-    const duenn = i === 1 && monster && istCyborg(e) ? 0.35 : 1;
-    ichArme[i].scale.set(duenn, Math.max(0.05, l - 0.06), duenn);
+    const duenn = i === 1 && monster && istCyborg(e) ? 0.35 * G : G;
+    ichArme[i].scale.set(duenn, Math.max(0.05 * G, l - 0.06 * G), duenn);
     ichArme[i].quaternion.setFromUnitVectors(OBEN, d.normalize());
     ANI.biegen(ichArme[i], l, reich * 0.95, armPol.set(h.seite * 0.8, -0.7, 0).applyQuaternion(kamera.quaternion), i === 1 && monster && armWaffe(e) ? 0.2 : 0.55);
     if (i === 1 && monster && armWaffe(e)) ichHaende[1].quaternion.setFromUnitVectors(HINTEN_Z, d);   // 🌀 Bohrer zeigt vom Arm weg
@@ -3250,7 +3256,7 @@ function botDenken(e) {
     else if (e.waffeAus && dd > (robo ? 8 : 20) && !(robo && e.steckT > 0.6)) e.waffeAus = false;
   }
   if (opfer && e.waffeT <= 0 && waffeBereit(e)) {
-    const d = opfer.pos.distanceTo(e.pos), wf = waffeOk(e.waffe);
+    const d = Math.max(0, opfer.pos.distanceTo(e.pos) - R * grVon(opfer)) / grVon(e) + R, wf = waffeOk(e.waffe);   // 📏 Abstand passend zur Größe
     const dir = new THREE.Vector3().subVectors(opfer.pos, e.pos).normalize();
     if ((istSchlag(wf) && d < (wf === 'hammer' ? 3.6 : wf === 'zinken' ? STICH_WEIT - 0.1 : 2.4)) || (wf === 'saege' && d < 14)) waffeHost(e, dir);
     else if (wf === 'bohrer' && (e.steckT > 0.6 || (opfer.pos.y - e.pos.y > 2.5 && d < 9))) { durchbohren(e, dir); waffeHost(e, dir); }
@@ -3343,7 +3349,7 @@ function botUpdate(e, dt) {
   if (k.huepf) e.vel.y = 13;
   // 🧗 An Wänden und Stämmen festhalten und hochklettern
   if (k.wand && e.kletterT <= 0 && !festgehalten(e) && !armlos(e) && -(vx * k.wnx + vz * k.wnz) > 0.8) {
-    if (Math.random() < (e.kletterLust ?? 0.55)) kletterStart(e, k.wnx, k.wnz);
+    if (Math.random() < (grVon(e) > 1.6 || grVon(e) < 0.5 ? 0 : e.kletterLust ?? 0.55)) kletterStart(e, k.wnx, k.wnz);
     else {
       // lieber außen herum: an der Wand entlang abdrehen
       const s = Math.random() < 0.5 ? 1 : -1, t = rnd(3.5, 5);
@@ -3361,8 +3367,8 @@ function botUpdate(e, dt) {
   if (e.aHop) e.aHop.g = SCHWERKRAFT * (karte.schwer ? karte.schwer(e.pos) : 1);
   const hf = 1 - Math.exp(-dt * 24);
   for (let i = 0; i < 2; i++) {
-    ANI.hopsHand(e, i, istMonster(e), R, tmpHand);
-    if (e.haende[i].distanceToSquared(tmpHand) > 9) e.haende[i].copy(tmpHand); else e.haende[i].lerp(tmpHand, hf);
+    ANI.hopsHand(e, i, istMonster(e), R * grVon(e), tmpHand, grVon(e));
+    if (e.haende[i].distanceToSquared(tmpHand) > 9 * grVon(e) * grVon(e)) e.haende[i].copy(tmpHand); else e.haende[i].lerp(tmpHand, hf);
   }
 }
 
@@ -3532,7 +3538,7 @@ function waffeHost(e, dir, stichHand = null) {
   e.waffeT = WAFFEN[wf].abk;
   const p1 = e.pos.clone();
   if (wf === 'hammer') { hammerSchlag(e, dir); return; }   // 🔨 ganz eigene Waffe: Druckwelle
-  if (istSchlag(wf)) e.angriff = { t: 0.3, p1, p2: p1.clone().addScaledVector(dir, wf === 'zinken' ? STICH_WEIT : 2.0), r: wf === 'zinken' ? 0.6 : 0.8, hacke: wf !== 'zinken', stich: wf === 'zinken', getroffen: new Set(), auge: p1.clone().setY(p1.y + augeVon(e)), dir: dir.clone().normalize() };
+  if (istSchlag(wf)) e.angriff = { t: 0.3, p1, p2: p1.clone().addScaledVector(dir, (wf === 'zinken' ? STICH_WEIT : 2.0) * grVon(e)), r: wf === 'zinken' ? 0.6 : 0.8, hacke: wf !== 'zinken', stich: wf === 'zinken', getroffen: new Set(), auge: p1.clone().setY(p1.y + augeVon(e)), dir: dir.clone().normalize() };
   else if (wf === 'saege') e.turboT = 4;
   else if (wf === 'keine') return;
   laermMachen(e, wf === 'saege' || wf === 'bohrer' ? 1 : 0.4);
@@ -3678,7 +3684,8 @@ function waffeSpezial() {
 }
 
 function beruehrt(a, b) {
-  if (a.angriff && a.angriff.t > 0 && !b.gepacktVon && abstandStrecke(b.pos, a.angriff.p1, a.angriff.p2) < a.angriff.r) {
+  const ga = grVon(a), gb = grVon(b);   // 📏 bei Größe 1 kommt überall genau das Alte raus
+  if (a.angriff && a.angriff.t > 0 && !b.gepacktVon && abstandStrecke(b.pos, a.angriff.p1, a.angriff.p2) < (a.angriff.r - R) * ga + R * gb) {
     if (a.angriff.stich) { if (spiessHost(a, b)) a.angriff = null; return false; }   // 🦴 aufgespießt – aber er LEBT noch! (ein Affe pro Stich)
     if (!a.angriff.hacke) return true;                     // Motorsäge: gefangen
     return hackenTreffer(a, b);                            // Spitzhacke: ein Teil ab – nur der Kopf fängt
@@ -3686,9 +3693,9 @@ function beruehrt(a, b) {
   if (b.gepacktVon) return false;
   if (istMonster(a) && (!kannPacken(a) || istCyborg(a))) return false;   // Monster mit Waffe fangen NUR mit der Waffe
   if (a.art !== 'bot' && istMonster(a)) return false;      // Spieler-Hunter/-Schrotti müssen selbst packen (Kopf ab!)
-  if (a.pos.distanceTo(b.pos) < 0.9) return true;
-  for (const h of a.haende) if (h.distanceTo(b.pos) < 0.55) return true;
-  for (const h of b.haende) if (h.distanceTo(a.pos) < 0.55) return true;
+  if (a.pos.distanceTo(b.pos) < 0.5 * ga + 0.4 * gb) return true;
+  for (const h of a.haende) if (h.distanceTo(b.pos) < 0.15 * ga + 0.4 * gb) return true;
+  for (const h of b.haende) if (h.distanceTo(a.pos) < 0.15 * gb + 0.4 * ga) return true;
   return false;
 }
 // ⛏️ Spitzhacke trifft: welches Teil? (Spieler: wohin er zielt, Bots: zufällig)
@@ -3705,7 +3712,7 @@ function hackenTreffer(a, b) {
     let ziel = null;
     if (b.modell && b.modell.visible) {
       b.modell.updateMatrixWorld(true);
-      strahl.set(ang.auge, ang.dir); strahl.far = 3.5;
+      strahl.set(ang.auge, ang.dir); strahl.far = 3.5 * grVon(a);
       const hit = strahl.intersectObject(b.modell, true).find(h => !h.object.isSprite);
       if (hit) {
         const u = b.modell.userData;
@@ -3768,7 +3775,7 @@ function packHost(j, art, d = {}) {
     const o = affen.get(d.wer);
     if (j.packOpfer || !o || o === j || istMonster(o) || o.schleim || o.knast || o.gepacktVon || o.zerrupft || o.schutzT > 0) return;
     if (spiel.modus === 'fangen' && o.id === spiel.letzterFaenger && o.schutzT > 0) return;
-    if (j.pos.distanceTo(o.pos) > 3.6) return;
+    if (j.pos.distanceTo(o.pos) > 3.6 * Math.max(1, grVon(j), grVon(o) * 0.6)) return;
     j.packOpfer = o.id; o.gepacktVon = j.id; o.packZeit = PACK_MAX;
     ereignis({ k: 'gepackt', wer: o.id, von: j.id, h: d.h ? 1 : 0 });
   } else if (art === 'zupf') {
@@ -3867,8 +3874,9 @@ function affeImGriff(dir, reich) {
     if (o === ich || istMonster(o) || o.schleim || o.knast || o.gepacktVon || o.zerrupft) continue;
     zV.set(o.pos.x - kamera.position.x, o.pos.y + 0.1 - kamera.position.y, o.pos.z - kamera.position.z);
     const t = zV.dot(dir);
-    if (t < 0 || t > reich + 0.5) continue;
-    if (zV.addScaledVector(dir, -t).length() < 0.75 && t < bt) { bt = t; best = o; }
+    const go = grVon(o), gi = grVon(ich);
+    if (t < 0 || t > reich + 0.5 * go) continue;
+    if (zV.addScaledVector(dir, -t).length() < 0.55 * go + 0.2 * Math.max(1, gi) && t < bt) { bt = t; best = o; }
   }
   return best;
 }
@@ -4167,7 +4175,7 @@ function haltGierUpdate() {
   const MAX = 0.6;
   if (d > MAX) haltGier = gier - MAX; else if (d < -MAX) haltGier = gier + MAX;
 }
-const haltePunkt = (e, ziel) => { const n = e === ich && ichPack ? ichPack.nah || 0 : 0, w = 1.25 - n * 0.5; return ziel.set(e.pos.x - Math.sin(haltGier) * w, e.pos.y + AUGE - 0.75 + n * 0.4, e.pos.z - Math.cos(haltGier) * w); };   // nah = 🧟 zu mir rangezogen
+const haltePunkt = (e, ziel) => { const n = e === ich && ichPack ? ichPack.nah || 0 : 0, w = (1.25 - n * 0.5) * grVon(e); return ziel.set(e.pos.x - Math.sin(haltGier) * w, e.pos.y + (AUGE - 0.75 + n * 0.4) * grVon(e), e.pos.z - Math.cos(haltGier) * w); };   // nah = 🧟 zu mir rangezogen
 const TEIL_NAME = { rumpf: '🎯 BAUCH', kopf: '💀 KOPF', armL: '💪 Arm', armR: '💪 Arm', fussL: '🦶 Fuß', fussR: '🦶 Fuß', schwanz: '🐒 Schwanz' };
 function teilImGriff(dir) {
   const halt = haltePunkt(ich, new THREE.Vector3());
@@ -5081,7 +5089,7 @@ function ereignisZeigen(ev) {
     if (o === ich) meldung('✨ Wieder ganz!', '#b7f5c5', 1.2);
     SFX.plopp(1.5);
   }
-  else if (ev.k === 'sbobj' && Array.isArray(ev.p)) { sbObjektBauen(String(ev.a), zahl(ev.p[0]), zahl(ev.p[1]), zahl(ev.p[2]), !!ev.q); SFX.plopp(1); }
+  else if (ev.k === 'sbobj' && Array.isArray(ev.p)) { sbObjektBauen(String(ev.a), zahl(ev.p[0]), zahl(ev.p[1]), zahl(ev.p[2]), !!ev.q, zahl(ev.g ?? 1, 0.3, 5) || 1); SFX.plopp(1); }
   else if (ev.k === 'sbweg') { sbAllesWeg(); SFX.plopp(2); }
   else if (ev.k === 'knast') {
     erwischtBild(ev);
@@ -5414,7 +5422,7 @@ function hudUpdate(dt) {
   if (spiel.modus === 'seeker') info = `🐒 ${liste.filter(e => !e.lava && !e.knast).length} frei · 👻 ${liste.filter(e => e.knast).length} gefangen` + (ich && ich.knast ? ' · Du bist ein Geist – schau zu!' : '');
   if (VW.an()) info = VW.hud();
   if (spiel.modus === 'fangen' && ich) info = `Du warst ${Math.round(ich.dranZeit)} s dran`;
-  if (spiel.modus === 'sandbox') info = sbChef() ? `🧪 B = Sandbox-Menü${sb.bau ? ` · F = ${SB_BAU[sb.bau]} bauen` : ''}${sb.tempo !== 1 ? ` · ⚡ ×${sb.tempo}` : ''}${sb.fliegen ? ' · 🕊️ WASD + Leertaste/Shift' : ''}${spiel.sbFrost ? ' · ❄️ Bots eingefroren' : ''}` : '🧪 Sandbox';
+  if (spiel.modus === 'sandbox') info = sbChef() ? `🧪 B = Sandbox-Menü${sb.bau ? ` · F = ${SB_BAU[sb.bau]} bauen` : ''}${sb.gross !== 1 ? ` · 📏 ×${sb.gross}` : ''}${sb.tempo !== 1 ? ` · ⚡ ×${sb.tempo}` : ''}${sb.fliegen ? ' · 🕊️ WASD + Leertaste/Shift' : ''}${spiel.sbFrost ? ' · ❄️ Bots eingefroren' : ''}` : '🧪 Sandbox';
   if (basisAn()) info = BA.hud();
   if (srAn()) info = SR.hudInfo(spiel.phase === 'laeuft' ? spiel.zeit : 0);
   if (spiel.modus !== 'frei' && spiel.modus !== 'sandbox' && spiel.modus !== 'speedrun' && spiel.modus !== 'basis' && spiel.phase === 'laeuft') info += `${info ? ' · ' : ''}📡 ${spiel.aufZeigen > 0 ? 'AUFDECKUNG!' : 'Aufdeckung in ' + Math.max(0, Math.ceil(spiel.aufT)) + ' s'}`;
@@ -6047,7 +6055,7 @@ function spielAnzeigeOnline() {
 function zustandPaket() {
   const a = [];
   for (const e of affen.values()) a.push([e.id, r2(e.pos.x), r2(e.pos.y), r2(e.pos.z), r2(e.ry),
-    r2(e.haende[0].x), r2(e.haende[0].y), r2(e.haende[0].z), r2(e.haende[1].x), r2(e.haende[1].y), r2(e.haende[1].z), e.lava ? 1 : 0, Math.round(e.dranZeit), e.schleim ? 1 : 0, r2(e.laerm), e.netzT > 0 ? 1 : 0, e.langsamT > 0 ? 1 : 0, e.knast ? 1 : 0, e.waffeAus ? 1 : 0, r2(e.nick || 0)]);
+    r2(e.haende[0].x), r2(e.haende[0].y), r2(e.haende[0].z), r2(e.haende[1].x), r2(e.haende[1].y), r2(e.haende[1].z), e.lava ? 1 : 0, Math.round(e.dranZeit), e.schleim ? 1 : 0, r2(e.laerm), e.netzT > 0 ? 1 : 0, e.langsamT > 0 ? 1 : 0, e.knast ? 1 : 0, e.waffeAus ? 1 : 0, r2(e.nick || 0), r2(grVon(e))]);
   const kp = spiel.knastPos;
   return { t: 'z', a, m: spiel.modus, ph: spiel.phase, z: r2(spiel.zeit), s: r2(spiel.sonarT), au: r2(spiel.aufT), fg: spiel.faenge || 0, kp: kp ? [r2(kp.x), r2(kp.y), r2(kp.z)] : null };
 }
@@ -6110,6 +6118,7 @@ function gastEmpfangen(d) {
       if (e === ich) continue;
       e.waffeAus = !!a[18];   // 🦾 Mehrzweckhand
       e.nick = zahl(a[19], -1.6, 1.6);
+      e.netzGr = zahl(a[20] ?? 1, 0.1, 10) || 1;   // 📏 Sandbox-Größe
       e.netzPos = new THREE.Vector3(zahl(a[1]), zahl(a[2]), zahl(a[3]));
       e.netzRy = zahl(a[4]);
       e.netzH = [new THREE.Vector3(zahl(a[5]), zahl(a[6]), zahl(a[7])), new THREE.Vector3(zahl(a[8]), zahl(a[9]), zahl(a[10]))];
@@ -6382,39 +6391,76 @@ function gruselUpdate(dt) {
 // ---------------------------------------------------------------------
 //  🧪 SANDBOX: ausprobieren ohne Regeln – verwandeln, Bots holen, bauen, fliegen
 // ---------------------------------------------------------------------
-const SB_NORMAL = { tempo: 1, botTempo: 1, sprung: 1, schwerkraft: 1, zeit: 1 };
-const sb = { offen: false, bau: null, fliegen: false, geist: false, schild: false, nacht: false, lied: '', objekte: [], nr: 0, ...SB_NORMAL };
+const SB_NORMAL = { tempo: 1, botTempo: 1, sprung: 1, schwerkraft: 1, zeit: 1, gross: 1, botGross: 1, kopf: 1, bauGr: 1 };
+const sb = { offen: false, bau: null, fliegen: false, geist: false, schild: false, nacht: false, lied: '', aussen: false, objekte: [], nr: 0, ...SB_NORMAL };
 const SB_HOCH = 120;   // unsichtbare Decke, damit niemand im Himmel verschwindet
 // 🎚️ Regler: [Name, kleinster, größter Wert, Schritt, Knöpfe]
 const SB_REGLER = {
+  gross: ['📏 Meine Größe', 0.1, 10, 0.1, [0.1, 0.3, 0.5, 1, 2, 3, 5, 10]],
+  botGross: ['🤖 Größe der Bots', 0.1, 10, 0.1, [0.1, 0.3, 0.5, 1, 2, 3, 5, 10]],
+  kopf: ['🎈 Kopfgröße', 0.3, 4, 0.1, [0.3, 0.5, 1, 1.5, 2, 3, 4]],
   tempo: ['⚡ Mein Tempo', -1000, 1000, 1, [-1000, -100, -10, -1, 0, 1, 2, 5, 10, 100, 1000]],
   botTempo: ['🤖 Tempo der Bots', -1000, 1000, 1, [-1000, -100, -10, -1, 0, 1, 2, 5, 10, 100, 1000]],
   sprung: ['🦘 Sprungkraft', 0, 20, 0.5, [0, 1, 2, 3, 5, 10, 20]],
   schwerkraft: ['🪶 Schwerkraft', -3, 10, 0.1, [-1, 0, 0.3, 1, 3, 10]],
+  bauGr: ['🧱 Größe beim Bauen', 0.3, 5, 0.1, [0.3, 0.5, 1, 2, 3, 5]],
   zeit: ['⏱️ Zeit', 0.1, 3, 0.1, [0.1, 0.3, 0.5, 1, 2, 3]],
 };
 const SB_LIEDER = { '': '🎵 Automatisch', monster_metal_v1: '🤘 Metal 1', monster_metal_v2: '🤘 Metal 2', monster_metal_v3: '🤘 Metal 3', monster_metal_v4: '🤘 Metal 4' };
 function sbStellen(was, wert) {
   const g = SB_REGLER[was], w = parseFloat(wert); if (!g || !Number.isFinite(w)) return;
   sb[was] = Math.round(clamp(w, g[1], g[2]) * 10) / 10;
+  if (was === 'botGross') for (const e of affen.values()) e.sbGr = null;
 }
-function sbNormal() { Object.assign(sb, SB_NORMAL); sb.geist = sb.schild = false; sb.lied = ''; if (sb.nacht) { sb.nacht = false; stimmungSetzen(false); } }
+function sbMischen() { for (const e of affen.values()) if (e.art === 'bot') e.sbGr = [0.2, 0.4, 0.7, 1.5, 2.5, 4, 6][Math.floor(Math.random() * 7)]; SFX.plopp(1); }   // 🎲 jeder Bot anders groß
+// 📏 Jeder wächst oder schrumpft weich zu seiner Größe
+function sbGroessen(dt) {
+  const an = istSandbox(), chef = sbChef();
+  for (const e of affen.values()) {
+    const alt = grVon(e), ziel = !an ? 1 : !chef ? (e === ich ? 1 : e.netzGr || 1) : e === ich ? sb.gross : e.art === 'bot' ? e.sbGr || sb.botGross : 1;
+    if (alt === ziel) continue;
+    e.gr = !an || Math.abs(ziel - alt) < 0.01 ? ziel : alt + (ziel - alt) * (1 - Math.exp(-dt * 5));
+    if (an && (e === ich || chef)) { e.pos.y += R * (e.gr - alt); if (e.klettern && (e.gr > 1.6 || e.gr < 0.5)) e.klettern = null; }   // die Füße bleiben am Boden
+  }
+  const nah = 0.05 * Math.min(1, ich ? grVon(ich) : 1); if (Math.abs(kamera.near - nah) > 1e-4) { kamera.near = nah; kamera.updateProjectionMatrix(); }
+}
+// 🎥 Von außen: nur fürs Bild geht die Kamera nach hinten, gezielt wird weiter aus den Augen
+const aussenPos = new THREE.Vector3();
+function sbAussenAn(an) {
+  if (!ich || an === !!ich.modell) return;
+  if (an) { ich.modell = baueAffe(ich.farbe, ich.ko, ich.fehlt); szene.add(ich.modell); ich.schild = namensSchild(ich.name, ich.lava); ich.modell.add(ich.schild); kosmetikSetzen(ich, ich.ko); }
+  else { szene.remove(ich.modell); ich.modell = null; ich.schild = null; if (ich.monster) { szene.remove(ich.monster); ich.monster = null; } }
+}
+function sbAussenBild(malen) {
+  const an = istSandbox() && sb.aussen && !vr.an && spiel.laeuft; sbAussenAn(an);
+  if (!an) return malen();
+  aussenPos.copy(kamera.position); const G = grVon(ich), dir = kamera.getWorldDirection(new THREE.Vector3()).negate();
+  strahl.set(kamera.position, dir); strahl.far = 4.5 * G; const t = strahl.intersectObjects(FASSBAR, false)[0];
+  kamera.position.addScaledVector(dir, t ? Math.max(0.5 * G, t.distance - 0.3) : 4.5 * G); kamera.position.y += 0.5 * G; if (kamera.position.y < 0.15) kamera.position.y = 0.15; kamera.updateMatrixWorld();
+  for (const o of [...ichArme, ...ichHaende]) o.visible = false;
+  malen(); kamera.position.copy(aussenPos); kamera.updateMatrixWorld();
+}
+function sbNormal() { Object.assign(sb, SB_NORMAL); sb.aussen = false; for (const e of affen.values()) e.sbGr = null; sb.geist = sb.schild = false; sb.lied = ''; if (sb.nacht) { sb.nacht = false; stimmungSetzen(false); } }
 // ⚡ Bewegen mit Tempo-Regler: der WEG wird malgenommen, nicht der Schwung. Minus = rückwärts. Am Kartenrand ist Schluss.
 function sbSchieben(e, dt, tempo, hochAuch = false, geist = false) {
-  const p = e.pos, v = e.vel, g = karte.rand - 0.5;
+  const p = e.pos, v = e.vel, g = karte.rand - 0.5, r0 = R * grVon(e); tempo *= Math.sqrt(grVon(e));   // Riesen machen größere Schritte
   const rand = (o, d) => Math.abs(o) <= g ? clamp(o + d, -g, g) - o : d;
   const dx = rand(p.x, v.x * dt * tempo), dz = rand(p.z, v.z * dt * tempo);
   let dy = v.y * dt * (hochAuch ? tempo : 1);
   if (p.y + dy > SB_HOCH) { dy = Math.min(0, SB_HOCH - p.y); if (v.y > 0) v.y = 0; }
-  if (!geist) return schieben(p, v, dx, Math.max(dy, -SB_HOCH * 2), dz);
+  if (!geist) return schieben(p, v, dx, Math.max(dy, -SB_HOCH * 2), dz, r0);
   p.x += dx; p.z += dz; p.y += dy;   // 👻 durch Wände: nur der Boden hält
-  const boden = p.y <= R; if (boden) { p.y = R; if (v.y < 0) v.y = 0; }
+  const boden = p.y <= r0; if (boden) { p.y = r0; if (v.y < 0) v.y = 0; }
   return { boden, wand: false, huepf: false, wasser: false, decke: false, wnx: 0, wnz: 0, deckeY: 0 };
 }
 const SB_BAU = { kiste: '📦 Kiste', wand: '🧱 Wand', turm: '🗼 Kletterturm', pilz: '🍄 Hüpfpilz', platte: '⬜ Schwebe-Plattform', treppe: '🪜 Treppe', haus: '🏠 Haus', bruecke: '🌉 Brücke', trampolin: '🤸 Trampolin', tunnel: '🚇 Tunnel', riese: '🏰 Riesenturm' };
 function istSandbox() { return spiel.modus === 'sandbox' && !karte.lobby; }
 function sbChef() { return istSandbox() && (!netz.aktiv || netz.host); }   // online baut nur der Gastgeber
-function sbObjektBauen(art, x, y, z, quer) {
+// 🧱 Baut dasselbe Ding g-mal so groß (rund um den Punkt x, y, z)
+const gKiste = (x, y, z, g) => (x0, y0, z0, x1, y1, z1, ...rest) => kiste(x + (x0 - x) * g, y + (y0 - y) * g, z + (z0 - z) * g, x + (x1 - x) * g, y + (y1 - y) * g, z + (z1 - z) * g, ...rest);
+const gSaeule = (x, y, z, g) => (sx, sz, r, y0, y1, ...rest) => saeule(x + (sx - x) * g, z + (sz - z) * g, r * g, y + (y0 - y) * g, y + (y1 - y) * g, ...rest);
+function sbObjektBauen(art, x, y, z, quer, g = 1) {
+  const kiste = gKiste(x, y, z, g), saeule = gSaeule(x, y, z, g);
   if (!SB_BAU[art] || sb.objekte.length >= 80) return;
   const k0 = KOLL.length, f0 = FASSBAR.length, c0 = kartenGruppe.children.length;
   if (art === 'kiste') kiste(x - 0.6, y, z - 0.6, x + 0.6, y + 1.2, z + 0.6, MAT.holz, 'holz');
@@ -6437,8 +6483,8 @@ function sbObjektBauen(art, x, y, z, quer) {
   } else if (art === 'riese') { saeule(x, z, 1, y, y + 24, MAT.rinde, 'holz'); for (const [h, b] of [[8, 2.4], [16, 2.2], [24, 3]]) kiste(x - b, y + h, z - b, x + b, y + h + 0.3, z + b, MAT.holz, 'holz'); }
   else if (art === 'pilz') {
     saeule(x, z, 0.35, y, y + 1.2, MAT.pilzStiel, 'pilz');
-    KOLL.push({ typ: 'zyl', x, z, r: 1.6, y0: y + 1.2, y1: y + 1.95, huepf: true });
-    const hut = deko(new THREE.SphereGeometry(1.65, 18, 10, 0, Math.PI * 2, 0, Math.PI / 2), MAT.pilzHut, x, y + 1.15, z);
+    KOLL.push({ typ: 'zyl', x, z, r: 1.6 * g, y0: y + 1.2 * g, y1: y + 1.95 * g, huepf: true });
+    const hut = deko(new THREE.SphereGeometry(1.65 * g, 18, 10, 0, Math.PI * 2, 0, Math.PI / 2), MAT.pilzHut, x, y + 1.15 * g, z);
     hut.scale.y = 0.55; hut.userData.art = 'pilz'; FASSBAR.push(hut);
   }
   sb.objekte.push({ koll: KOLL.slice(k0), fass: FASSBAR.slice(f0), mesh: kartenGruppe.children.slice(c0) });
@@ -6456,14 +6502,14 @@ function sbBauen() {
   if (!sbChef() || !sb.bau || !ich) return;
   if (sb.objekte.length >= 80) { meldung('🧱 Mehr geht nicht – erst „Gebautes weg“!', '#ffd166', 1.5); return; }
   const dir = kamera.getWorldDirection(new THREE.Vector3());
-  strahl.set(kamera.position, dir); strahl.far = 16;
+  strahl.set(kamera.position, dir); strahl.far = 16 * Math.max(1, grVon(ich));
   const t = strahl.intersectObjects(FASSBAR, false)[0];
-  const p = t ? t.point.clone() : kamera.position.clone().addScaledVector(dir, 6);
-  let y = Math.max(0, ich.pos.y - R);
+  const p = t ? t.point.clone() : kamera.position.clone().addScaledVector(dir, 6 * Math.max(1, sb.bauGr, grVon(ich)));
+  let y = Math.max(0, ich.pos.y - R * grVon(ich));
   if (t && t.face && t.face.normal.clone().transformDirection(t.object.matrixWorld).y > 0.5) y = t.point.y;   // auf einer Fläche: genau dort drauf
   else if (t) { p.x -= dir.x * 1.0; p.z -= dir.z * 1.0; }                                                       // an einer Wand: ein Stück davor
   if (Math.hypot(p.x - ich.pos.x, p.z - ich.pos.z) < 1.3 && sb.bau !== 'platte') { p.x += dir.x * 1.5; p.z += dir.z * 1.5; }   // nicht auf mich selbst bauen
-  ereignis({ k: 'sbobj', a: sb.bau, p: [r2(p.x), r2(y), r2(p.z)], q: Math.abs(dir.x) > Math.abs(dir.z) ? 1 : 0 });
+  ereignis({ k: 'sbobj', a: sb.bau, p: [r2(p.x), r2(y), r2(p.z)], q: Math.abs(dir.x) > Math.abs(dir.z) ? 1 : 0, g: sb.bauGr });
 }
 function sbListeSenden() { if (netz.aktiv && netz.host) senden_alle({ t: 'liste', liste: spielerListe() }); }
 function sbRolle(typ) {   // null = Affe, sonst Monster-Typ
@@ -6493,7 +6539,7 @@ function sbBot(typ) {     // null = Affen-Bot, sonst Monster-Bot
 }
 function sbMagnet() {   // 🧲 alle Bots im Kreis um mich herum
   const b = [...affen.values()].filter(e => e.art === 'bot' && !e.gepacktVon);
-  b.forEach((e, i) => { const w = i / b.length * Math.PI * 2; e.klettern = null; e.vel.set(0, 0, 0); e.pos.set(ich.pos.x + Math.sin(w) * 3, ich.pos.y + 0.3, ich.pos.z + Math.cos(w) * 3); if (kollidiert(e.pos)) e.pos.copy(ich.pos).y += 1.2; e.letztePos.copy(e.pos); if (istMonster(e)) e.waffeT = 1.5; });
+  b.forEach((e, i) => { const w = i / b.length * Math.PI * 2, wr = 1.6 + 0.7 * (grVon(ich) + grVon(e)); e.klettern = null; e.vel.set(0, 0, 0); e.pos.set(ich.pos.x + Math.sin(w) * wr, ich.pos.y + 0.3 + R * (grVon(e) - grVon(ich)), ich.pos.z + Math.cos(w) * wr); if (kollidiert(e.pos)) e.pos.copy(ich.pos).y += 1.2; e.letztePos.copy(e.pos); if (istMonster(e)) e.waffeT = 1.5; });
 }
 function sbRakete() { for (const e of affen.values()) if (e.art === 'bot' && !e.gepacktVon) { e.klettern = null; e.boden = false; e.vel.y = rnd(16, 24); } SFX.boing(); }   // 🚀 alle Bots fliegen hoch
 function sbBotsWeg() {
@@ -6513,7 +6559,7 @@ function sbZeichnen() {
     `<b>🧱 Bauen</b> <small>(aussuchen, dann im Spiel mit <b>F</b> dort hinbauen, wo du hinschaust)</small><div class="sbReihe">${Object.entries(SB_BAU).map(([a, n]) => kn(`data-bau="${a}"`, n, sb.bau === a)).join('')}${kn('data-tun="bauweg"', `🗑️ Gebautes weg (${sb.objekte.length})`)}</div>` +
     Object.entries(SB_REGLER).map(([k, [name, min, max, schritt, knoepfe]]) => `<b>${name}</b><div class="sbReihe sbRegler" data-regler="${k}"><input type="range" min="${min}" max="${max}" step="${schritt}" value="${sb[k]}"><input type="number" min="${min}" max="${max}" step="${schritt}" value="${sb[k]}">${knoepfe.map(w => kn(`data-setz="${k}" data-wert="${w}"`, '×' + String(w).replace('-', '−'), sb[k] === w)).join('')}</div>`).join('') +
     `<b>🎵 Musik:</b><div class="sbReihe">${Object.entries(SB_LIEDER).map(([l, n]) => kn(`data-lied="${l}"`, n, sb.lied === l)).join('')}</div>` +
-    `<b>✨ Extras:</b><div class="sbReihe">${kn('data-tun="fliegen"', '🕊️ Fliegen', sb.fliegen)}${kn('data-tun="geist"', '👻 Durch Wände', sb.geist)}${kn('data-tun="schild"', '🛡️ Unfangbar', sb.schild)}${kn('data-tun="nacht"', '🌙 Nacht', sb.nacht)}${kn('data-tun="magnet"', '🧲 Bots zu mir')}${kn('data-tun="rakete"', '🚀 Bots hochschießen')}${kn('data-tun="normal"', '↩️ Alles normal')}${kn('data-tun="aufdeck"', '📡 Aufdeckung alle 30 s', spiel.sbAufdeck)}${kn('data-tun="heilen"', '✨ Alle heilen')}</div>`;
+    `<b>✨ Extras:</b><div class="sbReihe">${kn('data-tun="fliegen"', '🕊️ Fliegen', sb.fliegen)}${kn('data-tun="aussen"', '🎥 Von außen (C)', sb.aussen)}${kn('data-tun="mischen"', '🎲 Bots bunt gemischt')}${kn('data-tun="geist"', '👻 Durch Wände', sb.geist)}${kn('data-tun="schild"', '🛡️ Unfangbar', sb.schild)}${kn('data-tun="nacht"', '🌙 Nacht', sb.nacht)}${kn('data-tun="magnet"', '🧲 Bots zu mir')}${kn('data-tun="rakete"', '🚀 Bots hochschießen')}${kn('data-tun="normal"', '↩️ Alles normal')}${kn('data-tun="aufdeck"', '📡 Aufdeckung alle 30 s', spiel.sbAufdeck)}${kn('data-tun="heilen"', '✨ Alle heilen')}</div>`;
 }
 function sbAuf() {
   if (!sbChef() || sb.offen) return;
@@ -6538,6 +6584,8 @@ if ($('sandbox')) {
     else if (d.tun === 'bauweg') { if (sb.objekte.length) ereignis({ k: 'sbweg' }); }
     else if ('setz' in d) sbStellen(d.setz, d.wert);
     else if ('lied' in d) { sb.lied = d.lied; if (d.lied && !MUSIK.an) musikUmschalten(); }
+    else if (d.tun === 'aussen') sb.aussen = !sb.aussen;
+    else if (d.tun === 'mischen') sbMischen();
     else if (d.tun === 'geist') sb.geist = !sb.geist;
     else if (d.tun === 'schild') { sb.schild = !sb.schild; if (!sb.schild) ich.schutzT = 0; }
     else if (d.tun === 'nacht') { sb.nacht = !sb.nacht; stimmungSetzen(sb.nacht); }
@@ -6558,6 +6606,7 @@ if ($('sandbox')) {
   addEventListener('keydown', e => {
     if (e.repeat || !spiel.laeuft || (document.activeElement && document.activeElement.tagName === 'INPUT')) return;
     if (e.code === 'KeyB' && sbChef() && !ladenOffen) { if (sb.offen) sbZu(); else sbAuf(); }
+    if (e.code === 'KeyC' && sbChef() && !sb.offen) sb.aussen = !sb.aussen;   // 🎥
     if (e.code === 'KeyF' && gesperrt) sbBauen();
   });
 }
@@ -6576,6 +6625,7 @@ function schleife(jetzt) {
   if (ich && sb.schild && sbChef() && !istMonster(ich)) ich.schutzT = 1;   // 🛡️
   if (!spiel.laeuft || !basisAn()) BA.aus();
   if (spiel.laeuft && ich) {
+    sbGroessen(dt);   // 📏
     if (basisAn()) BA.update(dt);   // ⛏️ zuerst nach Beute greifen, dann klettern
     ichBewegen(dt); if (srAn()) SR.update(dt);
     const rechner = !netz.aktiv || netz.host;
@@ -6652,7 +6702,7 @@ function schleife(jetzt) {
   sonneFolgen();
   const tempo = srAn() && ich && spiel.laeuft ? clamp((ich.vel.length() - 5) / 9, 0, 1) : 0; tempoBild += (tempo - tempoBild) * Math.min(1, dt * 5);
   const sicht = 80 + tempoBild * 10; if (!vr.an && Math.abs(kamera.fov - sicht) > 0.05) { kamera.fov = sicht; kamera.updateProjectionMatrix(); }   // 💨 schnell = weiterer Blick
-  if (vr.an) { renderer.shadowMap.autoUpdate = true; renderer.render(szene, vrKamera); } else if (karte.id === 'speedrun') GRAFIK.zeichnen({ tempo: tempoBild, leuchten: 0.42, satt: 1.12 }); else { GRAFIK.aus(); renderer.render(szene, kamera); }   // die anderen Karten bleiben, wie sie waren
+  if (vr.an) { renderer.shadowMap.autoUpdate = true; renderer.render(szene, vrKamera); } else if (karte.id === 'speedrun') GRAFIK.zeichnen({ tempo: tempoBild, leuchten: 0.42, satt: 1.12 }); else { GRAFIK.aus(); sbAussenBild(() => renderer.render(szene, kamera)); }   // die anderen Karten bleiben, wie sie waren
   if (!vr.an && vorschau && vorschau.visible && (!spiel.laeuft || ladenOffen)) {
     // Vorschau obendrauf zeichnen
     renderer.autoClear = false; renderer.clearDepth();
@@ -6676,5 +6726,5 @@ if ($('vrTest')) {   // 🧪 Seite mit Emulator neu laden (oder wieder ohne)
 }
 
 // Für Tests von außen
-window.AFFEN = { sbStellen, sbObjektBauen, AUFG, platzen, fetzen, SR, BA, gastEmpfangen, hostEmpfangen, netz, GRAFIK, KOLL, tasten, ichBewegen, voice, voiceAbspielen, stimmeBauen, stimmeSetzen, stimmeArt, waffeAusloesen, faulBeissen, fotoStand, kopfKippen, zustandPaket, musikWunsch, neuerAffe, sicherePlaetze, weitWeg, karteLaden, erwischen, inWand, get KP() { return KP; }, mzSetzen, mzUmschalten, schneiden, erwischtBild, halbieren, tabletKnopf, tabletsMalen, get karte() { return karte; }, aufspiessen, vr, vrKlettern, vrKameraSetzen, vrTafelUpdate, leichen, ritzZiel, packWunsch, faulMund, haltePunkt, lochSchnitt, monsterFrei, faenge, monsterWaehlen, sb, sbRolle, sbBot, sbBauen, sbAuf, sbZu, KOLL_N: () => KOLL.length, hammerKopfOrt, baueMuetze, MUETZE_ORT, MONSTER_TYPEN, lochMesh, bauchLoch, WR, tasten, MUSIK, spiel, affen, hand, lavaSetzen, get ich() { return ich; }, offlineStarten, KOLL, setzeBlick(g, n) { gier = g; nick = n; }, THREE, baueMonster, baueAffe, zerrupfen, szene, kamera, get ichZupf() { return ichZupf; }, get ichPack() { return ichPack; }, teilImGriff, lochZiel, kosmetikSetzen, baueWaffe, armSetzen, waffeAnimieren };
+window.AFFEN = { grVon, sbMischen, sbStellen, sbObjektBauen, AUFG, platzen, fetzen, SR, BA, gastEmpfangen, hostEmpfangen, netz, GRAFIK, KOLL, tasten, ichBewegen, voice, voiceAbspielen, stimmeBauen, stimmeSetzen, stimmeArt, waffeAusloesen, faulBeissen, fotoStand, kopfKippen, zustandPaket, musikWunsch, neuerAffe, sicherePlaetze, weitWeg, karteLaden, erwischen, inWand, get KP() { return KP; }, mzSetzen, mzUmschalten, schneiden, erwischtBild, halbieren, tabletKnopf, tabletsMalen, get karte() { return karte; }, aufspiessen, vr, vrKlettern, vrKameraSetzen, vrTafelUpdate, leichen, ritzZiel, packWunsch, faulMund, haltePunkt, lochSchnitt, monsterFrei, faenge, monsterWaehlen, sb, sbRolle, sbBot, sbBauen, sbAuf, sbZu, KOLL_N: () => KOLL.length, hammerKopfOrt, baueMuetze, MUETZE_ORT, MONSTER_TYPEN, lochMesh, bauchLoch, WR, tasten, MUSIK, spiel, affen, hand, lavaSetzen, get ich() { return ich; }, offlineStarten, KOLL, setzeBlick(g, n) { gier = g; nick = n; }, THREE, baueMonster, baueAffe, zerrupfen, szene, kamera, get ichZupf() { return ichZupf; }, get ichPack() { return ichPack; }, teilImGriff, lochZiel, kosmetikSetzen, baueWaffe, armSetzen, waffeAnimieren };
 Object.assign(window.AFFEN, { VW, schleife, hudUpdate, rundeEnde });   // 🎭
