@@ -23,7 +23,7 @@ import * as ANI from './animation.js?v=1';
 import { koerperSpiel } from './koerper.js?v=5';
 import { meshSchnitt } from './schnitt.js?v=2';
 import { speedrunBauen, SR_ZEIT } from './speedrun.js?v=12';
-import { basisBauen, BASIS_MONSTER } from './basis.js?v=1';
+import { basisBauen, BASIS_MONSTER } from './basis.js?v=2';
 import { kinoGrafik } from './grafik.js?v=4';
 import { kosmetikAnbauen, koOk, zufallsKo, laden, bananenDazu, ladenZeigen, KOSMETIK, SLOTS, koSichern } from './kosmetik.js?v=8';
 

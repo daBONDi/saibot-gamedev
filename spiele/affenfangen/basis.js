@@ -36,8 +36,8 @@ export function basisBauen(w) {
   const M = o => new THREE.MeshStandardMaterial({ roughness: 0.85, ...o });
   const MAT = {
     beton: M({ map: TEX.beton }), wand: M({ map: TEX.wand }), rot: M({ map: TEX.wand, color: 0xd06a58 }), decke: M({ map: TEX.beton, color: 0x9a9c9e }), fels: M({ map: TEX.fels, roughness: 1 }),
-    spind: M({ map: TEX.spind, metalness: 0.3, roughness: 0.6 }), warn: M({ map: TEX.warn }), tor: M({ map: TEX.tor, color: 0x9aa6ae, metalness: 0.5, roughness: 0.5 }), garage: M({ map: TEX.tor, color: 0xe8842a }),
-    metall: M({ color: 0x59636b, metalness: 0.6, roughness: 0.45 }), dunkel: M({ color: 0x23282c }), holz: M({ color: 0x8a6238 }), karton: M({ color: 0xb48a56 }), gruen: M({ color: 0x3f8a4c, metalness: 0.3, roughness: 0.5 }), blau: M({ color: 0x2f62c8, metalness: 0.3, roughness: 0.4 }),
+    spind: M({ map: TEX.spind, metalness: 0.3, roughness: 0.6 }), warn: M({ map: TEX.warn }), tor: M({ map: TEX.tor, color: 0xaab6be, metalness: 0.2, roughness: 0.5 }), garage: M({ map: TEX.tor, color: 0xe8842a }),
+    metall: M({ color: 0x7d8890, metalness: 0.25, roughness: 0.45 }), dunkel: M({ color: 0x3a4148 }), holz: M({ color: 0x8a6238 }), karton: M({ color: 0xb48a56 }), gruen: M({ color: 0x3f8a4c, metalness: 0.3, roughness: 0.5 }), blau: M({ color: 0x2f62c8, metalness: 0.3, roughness: 0.4 }),
     lampe: M({ color: 0xfff6dc, emissive: 0xfff0c8, emissiveIntensity: 1.5 }), flacker: M({ color: 0xfff6dc, emissive: 0xfff0c8, emissiveIntensity: 1.5 }), sicher: M({ color: 0x5fff9a, emissive: 0x2fe070, emissiveIntensity: 1.4 }), glas: M({ color: 0xbfe6ff, emissive: 0x3a78b0, emissiveIntensity: 0.7 }),
     gold: M({ color: 0xffc933, emissive: 0x7a4a00, emissiveIntensity: 0.6, metalness: 0.7, roughness: 0.3 }), diamant: M({ color: 0xbff4ff, emissive: 0x3ab8d8, emissiveIntensity: 0.6, roughness: 0.1 }), lila: M({ color: 0xb56bff, emissive: 0x7a22d8, emissiveIntensity: 0.9, roughness: 0.2 }),
     rotAn: M({ color: 0xff4a3a, emissive: 0xd81808, emissiveIntensity: 1 }), gruenAn: M({ color: 0x5aff7a, emissive: 0x10c038, emissiveIntensity: 1 }), schwarz: M({ color: 0x1c1420, roughness: 0.2, metalness: 0.4 }),
@@ -136,7 +136,7 @@ export function basisBauen(w) {
   // ---------- 🏭 Die Karte ----------
   const karte = {
     id: 'basis', name: '⛏️ Basis + Mine', rand: 54, hopser: true,
-    stimmung: { himmel: 0x05070a, nebel: 0x0b0f12, near: 9, far: 46, hemi: 0xdfe9ff, boden: 0x4a4640, hemiI: 1.15, sonne: 0, sonneFarbe: 0xffffff },
+    stimmung: { himmel: 0x05070a, nebel: 0x0b0f12, near: 12, far: 60, hemi: 0xdfe9ff, boden: 0xa49c90, hemiI: 2.6, sonne: 0, sonneFarbe: 0xffffff },
     bauen() {
       neuGeo(); for (const l of Object.values(PL)) l.length = 0;
       tueren.clear(); dinge.clear(); erze = []; kastenLicht = []; warenMesh = []; netz = null; sicherungen = 0;
@@ -159,7 +159,7 @@ export function basisBauen(w) {
       kiste(-7.6, 0, 37, -5.6, 1.5, 40, MAT.gruen, 'metall'); deko(new THREE.CylinderGeometry(1, 0.6, 0.6, 4), MAT.gruen, -6.6, 1.8, 38.5).rotation.y = Math.PI / 4; deko(new THREE.BoxGeometry(0.06, 0.5, 1.6), MAT.sicher, -5.57, 0.9, 38.5, false);
       schild(['♻️ RECYCLER', 'Beute → 🔩 Schrauben'], -7.77, 3.1, 38.5, Math.PI / 2, 3, 1, '#8dffa8');
       kiste(5.9, 0, 32, 7.4, 1, 41, MAT.holz, 'holz'); schild(['🛒 LADEN', 'Hand drauf = kaufen'], 7.77, 3.4, 36.5, -Math.PI / 2, 3.4, 1, '#ffd23f', '#3a2410');
-      WAREN.forEach((a, i) => { const z = 33.1 + i * 2.25; schild([a.text.replace(' (20 Sachen)', ''), a.preis + ' 🔩'], 5.87, 0.55, z, -Math.PI / 2, 1.9, 0.7, '#fff', '#5a3a1c'); const g = a.stufe ? hackeMesh(a.stufe) : rucksackMesh(); g.position.set(6.5, a.stufe ? 1.2 : 1.35, z); if (a.stufe) g.rotation.set(Math.PI / 2, 0, 0.5); gruppe.add(g); warenMesh.push({ ware: a, p: V(6.4, 1.3, z) }); });
+      WAREN.forEach((a, i) => { const z = 33.1 + i * 2.25; schild([a.text.replace(' (20 Sachen)', ''), a.preis + ' 🔩'], 5.87, 0.55, z, -Math.PI / 2, 1.9, 0.7, '#fff', '#5a3a1c'); const g = a.stufe ? hackeMesh(a.stufe) : rucksackMesh(); g.position.set(6.6, a.stufe ? 1.5 : 1.35, z); if (a.stufe) g.rotation.set(0, Math.PI / 2, 0.35); gruppe.add(g); warenMesh.push({ ware: a, p: V(6.4, 1.4, z) }); });
       schild(['1. Beute sammeln', '2. Hier verkaufen', '3. Spitzhacke kaufen', '4. 🔋🔋 suchen → Mine auf!'], 0, 2.6, 41.76, Math.PI, 4.4, 2.4, '#cfe8ff', '#152433');
       for (const x of [-1.62, 1.62]) deko(new THREE.BoxGeometry(0.12, TH, 0.12), MAT.sicher, x, TH / 2, 29.75, false); schild(['🟢 SICHER'], 0, 3.2, 29.76, Math.PI, 2.4, 0.6, '#8dffa8');
       // Haupthalle
@@ -199,7 +199,7 @@ export function basisBauen(w) {
       MAT.lila.emissiveIntensity = 0.8 + Math.sin(zeit * 2) * 0.25;
       const ziel = w.kamera.position.z < -6 && Math.abs(w.kamera.position.x) > 7 || w.kamera.position.z < -18 ? 1 : 0;   // in der Mine ist es dunkel → Stirnlampe
       licht = licht == null ? ziel : licht + (ziel - licht) * Math.min(1, dt * 2.5);
-      w.beleuchten(1.15 - licht * 0.8, licht * 1.6, licht * 16);
+      w.beleuchten(2.6 - licht * 2.15, 0.7 + licht * 0.9, licht * 16);
     },
     klang(s) { if (licht > 0.5) s.ton(900 + Math.random() * 500, 0.12, 0.05, 'sine', 400); else s.ton(100, 1.6, 0.018, 'sawtooth'); },
   };
