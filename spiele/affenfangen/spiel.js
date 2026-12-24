@@ -17,17 +17,17 @@ if (VR_TEST) {
     window.vrTestGeraet = geraet;
   } catch (e) { console.warn('VR-Emulator konnte nicht laden', e); }
 }
-import { weitereKarten } from './karten.js?v=31';
+import { weitereKarten } from './karten.js?v=32';
 import { fotosFuerKarte, fotoMerken, fotoStand } from './texturen.js?v=2';
 import * as ANI from './animation.js?v=1';
 import { koerperSpiel } from './koerper.js?v=5';
 import { meshSchnitt } from './schnitt.js?v=2';
 import { speedrunBauen, SR_ZEIT } from './speedrun.js?v=12';
-import { basisBauen, BASIS_MONSTER } from './basis.js?v=3';
+import { basisBauen, basisTyp, MINEN_ZAHL } from './basis.js?v=4';
 import { kinoGrafik } from './grafik.js?v=4';
 import { kosmetikAnbauen, koOk, zufallsKo, laden, bananenDazu, ladenZeigen, KOSMETIK, SLOTS, koSichern } from './kosmetik.js?v=8';
 
-const VERSION = 39;
+const VERSION = 40;
 const VORSILBE = 'affenfangen-raum-';
 const PEERJS_URL = 'https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js';
 const MAX_SPIELER = 10;
@@ -386,7 +386,7 @@ function bauUrwald() {
 // ---------------------------------------------------------------------
 const WK = weitereKarten({ THREE, kiste, saeule, deko, boden, malTextur, flecken, zufall, gruppe: kartenGruppe, koll: KOLL, fassbar: FASSBAR,
   ich: () => ich, klang: () => (ac ? { ton, rauschen } : null), probe: (n, l) => probe(n, l, 0.5), meldung: (h, f, d) => meldung(h, f, d),
-  monsterListe: () => MONSTER_TYPEN.map(t => [t, MONSTER[t].name, monsterFrei(t) ? WAFFEN[MONSTER[t].waffe].name : `🔒 noch ${monsterFehlt(t)} Fänge`]), monsterBauen: t => lobbyMonster(t) });
+  monsterListe: () => MONSTER_TYPEN.map(t => [t, MONSTER[t].name, monsterFrei(t) ? WAFFEN[MONSTER[t].waffe].name : `🔒 noch ${monsterFehlt(t)} Fänge`]), monsterBauen: t => lobbyMonster(t), minenEingang: () => BA.lobbyBauen() });
 // 👹 Monster für die Lobby-Galerie: mit Waffe und Armen in Pose
 function lobbyMonster(typ) {
   const m = baueMonster(typ), u = m.userData;
@@ -420,6 +420,7 @@ KARTEN.speedrun = SR.karte;
 const BA = basisBauen({ THREE, kiste, deko, malTextur, flecken, zufall, boden, kamera, gruppe: kartenGruppe, koll: KOLL, fassbar: FASSBAR, get spiel() { return spiel; }, get affen() { return affen; }, get SFX() { return SFX; }, get hand() { return hand; },
   ich: () => ich, chef: () => !netz.aktiv || netz.host, senden: d => senden(netz.conn, { t: 'ba', d }), ereignis: ev => ereignis(ev), meldung: (...a) => meldung(...a), laerm: (...a) => laermMachen(...a), probe: (...a) => probe(...a), ton: (...a) => ton(...a), flocke: (...a) => flocke(...a),
   beruehrt: (...a) => beruehrt(...a), festgehalten: e => festgehalten(e), armlos: e => armlos(e), erwischtBild: ev => erwischtBild(ev), rauschen: (...a) => rauschen(...a), welle: p => bildWelle(p), handRichtung: (...a) => handRichtung(...a), vrAn: () => vr.an,
+  inLobby: () => !!karte.lobby, inBasis: () => karte.id === 'basis' && spiel.laeuft, heim: () => lobbyBetreten(),
   netzHin(e, p) { if (e.art === 'fremd') e.netzPos = new THREE.Vector3(...p); },
   beleuchten(h, lampe, spot) { himmel.intensity = h; kopflampe.intensity = lampe; kopfSpot.intensity = spot; } });
 KARTEN.basis = BA.karte;
@@ -2272,7 +2273,7 @@ const jagdMonster = () => +$('hunter').value || JAGD_MONSTER;
 // 🤖 Wie viele Bots kommen dazu? (menschen = so viele echte Spieler sind schon da)
 function botZahl(menschen, modus = spiel.modus) {
   if (modus === 'speedrun') return 0;   // ⚡ hier läuft Zischs Geist mit
-  if (modus === 'basis') return ($('hunter').value === 'auto' ? 2 : +$('hunter').value) + 1;   // ⛏️ alle Bots sind Monster (+1 = der Wächter in der tiefen Mine)
+  if (modus === 'basis') return ($('hunter').value === 'auto' ? 2 : +$('hunter').value) + MINEN_ZAHL;   // ⛏️ alle Bots sind Monster (dazu kommen die, die immer in der Mine herumlaufen)
   if (modus === 'seeker') return Math.max(0, SEEKER_SPIELER - menschen);
   if (modus === 'jagd') return Math.max(0, +$('affenZahl').value + jagdMonster() - menschen);
   return +$('bots').value;
@@ -3238,6 +3239,7 @@ function spawnen() {
     e.dranZeit = 0; e.schutzT = 0;
     e.letztePos.copy(e.pos);
   });
+  if (ich && karte.startRy != null) ich.ry = karte.startRy;
   if (ich) { gier = ich.ry; nick = -0.25; verlauf.length = 0; for (const h of hand) h.fest = false; }
   if (srAn()) { for (const e of liste) { e.ry = 0; e.srZeit = null; } SR.neu(); }
 }
@@ -5227,7 +5229,7 @@ function hudUpdate(dt) {
   else if (ichPack && !ichZupf) zielTeil = TEIL_NAME[teilImGriff(kamera.getWorldDirection(tmpB))] || '';
   else if (ichZupf && istBohrer(ich)) { const n = Math.min(10, Math.round(ichZupf.bohr / bohrZeit(ichZupf.teil) * 10)); zielTeil = '🌀 ' + (TEIL_NAME[ichZupf.teil] || '') + ' ' + '▮'.repeat(n) + '▯'.repeat(10 - n); }
   else if (ichZupf) zielTeil = '↔️ ' + (TEIL_NAME[ichZupf.teil] || '') + ' – RUCK!';
-  if (basisAn()) zielTeil = BA.ziel();
+  if (basisAn() || karte.lobby) zielTeil = BA.ziel();
   if (!zielTeil && !ichPack) zielTeil = KP.hud();   // 🧸
   const zt = $('zielTeil'); if (zt.textContent !== zielTeil) zt.textContent = zielTeil;
   meldungT -= dt; if (meldungT <= 0) $('meldung').style.opacity = 0;
@@ -5259,7 +5261,7 @@ function hudUpdate(dt) {
   if (spiel.modus === 'seeker') info = `🐒 ${liste.filter(e => !e.lava && !e.knast).length} frei · 👻 ${liste.filter(e => e.knast).length} gefangen` + (ich && ich.knast ? ' · Du bist ein Geist – schau zu!' : '');
   if (spiel.modus === 'fangen' && ich) info = `Du warst ${Math.round(ich.dranZeit)} s dran`;
   if (spiel.modus === 'sandbox') info = sbChef() ? `🧪 B = Sandbox-Menü${sb.bau ? ` · F = ${SB_BAU[sb.bau]} bauen` : ''}${sb.fliegen ? ' · 🕊️ WASD + Leertaste/Shift' : ''}${spiel.sbFrost ? ' · ❄️ Bots eingefroren' : ''}` : '🧪 Sandbox';
-  if (basisAn()) info = BA.hud();
+  if (basisAn()) info = BA.hud(); else if (karte.lobby) info = BA.gutes();
   if (srAn()) info = SR.hudInfo(spiel.phase === 'laeuft' ? spiel.zeit : 0);
   if (spiel.modus !== 'frei' && spiel.modus !== 'sandbox' && spiel.modus !== 'speedrun' && spiel.modus !== 'basis' && spiel.phase === 'laeuft') info += `${info ? ' · ' : ''}📡 ${spiel.aufZeigen > 0 ? 'AUFDECKUNG!' : 'Aufdeckung in ' + Math.max(0, Math.ceil(spiel.aufT)) + ' s'}`;
   if (ich && (spiel.modus === 'parasit' || basisAn()) && !ich.lava) info += ` · 👂 ${'▮'.repeat(Math.round(ich.laerm * 5)) || 'leise'}`;
@@ -5470,7 +5472,7 @@ function botsAnlegen(anzahl) {
   const namen = [...BOT_NAMEN].sort(() => Math.random() - 0.5);
   for (let i = 0; i < anzahl; i++) {
     const b = neuerAffe('b' + i, namen[i % namen.length] + ' 🤖', FARBEN[(i * 5 + 3) % FARBEN.length], 'bot');
-    b.monsterTyp = spiel.modus === 'basis' ? BASIS_MONSTER[i % BASIS_MONSTER.length] : MONSTER_TYPEN[Math.floor(Math.random() * MONSTER_TYPEN.length)];
+    b.monsterTyp = spiel.modus === 'basis' ? basisTyp(i, anzahl) : MONSTER_TYPEN[Math.floor(Math.random() * MONSTER_TYPEN.length)];
     kosmetikSetzen(b, zufallsKo());
   }
 }
@@ -5484,6 +5486,7 @@ function anzeigenImSpiel(an) {
 window.affenHandy = { imSpiel: false };
 
 function offlineStarten(lobby = false) {
+  const heim = lobby ? BA.heimbringen() : 0, ausMine = lobby && spiel.laeuft && karte.id === 'basis' && BA.ort === 'mine'; if (lobby) BA.ort = 'raum';
   alleEntfernen();
   spiel.modus = lobby ? 'frei' : (MODUS_NAME[$('modus').value] ? $('modus').value : 'lava'); botStufe = +$('stufe').value;
   SR.geistWeg(); karteLaden(lobby ? 'lobby' : karteWahl(spiel.modus));
@@ -5496,7 +5499,7 @@ function offlineStarten(lobby = false) {
   anzeigenImSpiel(true);
   $('raumcode').hidden = true;
   rundeVorbereiten();
-  if (lobby) { lobbyTafel(); meldung('🏠 Willkommen in der Lobby!<br><small>📱 Links am Tablet: Monster + Anziehen · Rechts am Tablet: Spielmodus + Einstellungen · Tor = Karte · Roter Knopf = LOS!</small>', '#ffd23f', 4); }
+  if (lobby) { lobbyTafel(); if (ausMine) vorDenTunnel(); if (!heimMeldung(heim) && !ausMine) meldung('🏠 Willkommen in der Lobby!<br><small>📱 Links am Tablet: Monster + Anziehen · Rechts am Tablet: Spielmodus + Einstellungen · ⛏️ Tunnel = Mine · Tor = Karte · Roter Knopf = LOS!</small>', '#ffd23f', 4); }
   else if (srAn()) meldung('⚡ SPEEDRUN!<br><small>Lauf durch den grünen Ring, dann läuft die Uhr. Fang Zischs Geist!<br>R = von vorne · T = zum letzten Tor · Enter = neue Strecke</small>', '#7ff5e8', 4.5);
   else if (spiel.modus === 'frei') meldung('🌴 Freies Klettern – probier alles aus!', '#b7f5c5', 3);
   if (!ladenOffen) sperren();
@@ -5505,6 +5508,15 @@ function offlineStarten(lobby = false) {
 // ---------------------------------------------------------------------
 //  🏠 3D-Lobby: Tore und Knöpfe mit dem Körper/den Händen berühren
 // ---------------------------------------------------------------------
+// ⛏️ Durch den Tunnel in die Mine (und wieder zurück). Der ausgesuchte Spielmodus für den roten Knopf bleibt dabei gleich
+function mineBetreten() {
+  const m = $('modus').value; $('modus').value = 'basis'; BA.ort = 'mine';
+  if (netz.aktiv) hostStarten(false); else offlineStarten(false);
+  $('modus').value = m; SFX.zellentuer();
+  meldung('⛏️ DIE MINE!<br><small>Sammle Beute und hau Kristalle kaputt (R). Aber leise: Hier laufen Monster herum! 🟢 Der grüne Kreis ist sicher</small>', '#ffd23f', 4.5);
+}
+function vorDenTunnel() { ich.pos.set(-7.4, 0.6, 5.7); ich.vel.set(0, 0, 0); ich.letztePos.copy(ich.pos); gier = ich.ry = -Math.PI / 2; verlauf.length = 0; }
+function heimMeldung(g) { if (g > 0) { meldung(`♻️ Beute verkauft: +${g} 🔩<br><small>Kauf dir etwas im Laden neben dem Tunnel!</small>`, '#8dffa8', 3.5); SFX.befreit(); } return g > 0; }
 const lobbyBetreten = () => { if (netz.aktiv && netz.host) hostStarten(true); else if (!netz.aktiv) offlineStarten(true); };
 function lobbyZeilen() {
   const opt = id => $(id).options[$(id).selectedIndex].textContent;
@@ -5544,6 +5556,7 @@ function lobbyKnopf(k) {
   if (k.art === 'monster') { monsterWaehlen(k.wert); return; }   // 👹 jeder sucht sein eigenes Monster aus – auch Gäste
   if (gast) { meldung('🙋 Nur der Gastgeber kann das aussuchen.', '#ccc', 1.5); return; }
   if ((k.art === 'zeit' || k.art === 'hunter' || k.art === 'bots') && $('modus').value === 'seeker') { SFX.knopf(); meldung('🔎 Im Seeker-Modus ist alles fest:<br><small>1 Seeker, 4 Affen, 2 Minuten</small>', '#ffd23f', 1.8); return; }
+  if (k.art === 'mine') { mineBetreten(); return; }
   if (k.art === 'karte') { $('karte').value = k.wert; try { localStorage.setItem('affenfangen-karte', k.wert); } catch (e) { /* egal */ } probe('portal_weich', 0.8, 0.5) || SFX.sonar(); }
   else if (k.art === 'modus') { $('modus').value = k.wert; seekerSperre(); SFX.knopf(); }
   else if (k.art === 'bots') { selectWeiter('bots', k.wert, false); SFX.knopf(); }
@@ -5682,7 +5695,7 @@ function lobbyUpdate(dt) {
     if (k.mesh && !k.koerper) { k.drueckT = (k.drueckT || 0) - dt; if (k.y0 === undefined) k.y0 = k.mesh.position.y; k.mesh.position.y = k.y0 - (k.drueckT > 0 ? 0.1 : 0); }
   }
   // Durch ein Tor gelaufen? Ein Stück zurückschubsen, damit man nicht drin stecken bleibt
-  for (const k of karte.knoepfe) if (k.koerper && k.war && k.cool > 0.5) { ich.vel.z = Math.max(ich.vel.z, 5); ich.vel.y = Math.max(ich.vel.y, 3); }
+  for (const k of karte.knoepfe) if (k.koerper && k.war && k.cool > 0.5) { if (k.art === 'mine') ich.vel.x = Math.max(ich.vel.x, 5); else ich.vel.z = Math.max(ich.vel.z, 5); ich.vel.y = Math.max(ich.vel.y, 3); }
 }
 function zumMenue() {
   moderSicht = false; leinwand.style.filter = '';
@@ -5808,7 +5821,7 @@ function hostEmpfangen(conn, d) {
     senden(conn, { t: 'willkommen', id: g.id, code: netz.code, v: VERSION });
     if (netz.gestartet) {
       const ne = neuerAffe(g.id, g.name, g.farbe, 'fremd'); ne.pid = g.conn.peer; zufallsSpawn(ne.pos); ne.monsterTyp = g.mt; kosmetikSetzen(ne, g.ko);
-      senden(conn, { t: 'start', m: spiel.modus, k: karte.id, sr: [SR.L.saat, SR.L.stufe], ba: basisAn() ? BA.paket() : undefined, liste: spielerListe() });
+      senden(conn, { t: 'start', m: spiel.modus, k: karte.id, sr: [SR.L.saat, SR.L.stufe], bo: BA.ort, ba: basisAn() ? BA.paket() : undefined, liste: spielerListe() });
       senden_alle({ t: 'liste', liste: spielerListe() });
       meldung(`👋 ${escapen(g.name)} ist da!`, '#b7f5c5', 2);
     } else hostLobbyAktualisieren();
@@ -5857,6 +5870,7 @@ function gastWeg(pid) {
   else hostLobbyAktualisieren();
 }
 function hostStarten(lobby = false) {
+  const heim = lobby ? BA.heimbringen() : 0, ausMine = lobby && spiel.laeuft && karte.id === 'basis' && BA.ort === 'mine'; if (lobby) BA.ort = 'raum';
   spiel.modus = lobby ? 'frei' : (MODUS_NAME[$('modus').value] ? $('modus').value : 'lava'); botStufe = +$('stufe').value;
   SR.geistWeg(); karteLaden(lobby ? 'lobby' : karteWahl(spiel.modus));
   stimmungSetzen(spiel.modus === 'parasit');
@@ -5867,10 +5881,10 @@ function hostStarten(lobby = false) {
   for (const g of netz.gaeste.values()) { const ne = neuerAffe(g.id, g.name, g.farbe, 'fremd'); ne.pid = g.conn.peer; zufallsSpawn(ne.pos); ne.monsterTyp = g.mt; kosmetikSetzen(ne, g.ko); }
   botsAnlegen(lobby ? Math.min(3, +$('bots').value) : botZahl(affen.size));
   netz.gestartet = true;
-  senden_alle({ t: 'start', m: spiel.modus, k: karte.id, sr: [SR.L.saat, SR.L.stufe], liste: spielerListe() });
+  senden_alle({ t: 'start', m: spiel.modus, k: karte.id, sr: [SR.L.saat, SR.L.stufe], bo: BA.ort, liste: spielerListe() });
   spielAnzeigeOnline();
   rundeVorbereiten();
-  if (lobby) { lobbyTafel(); meldung('🏠 Lobby! Such aus und drück den roten Knopf.', '#ffd23f', 3); }
+  if (lobby) { lobbyTafel(); if (ausMine) vorDenTunnel(); if (!heimMeldung(heim)) meldung('🏠 Lobby! Such aus und drück den roten Knopf.', '#ffd23f', 3); }
 }
 function spielAnzeigeOnline() {
   spiel.laeuft = true; ichArmeFarbe();
@@ -5917,6 +5931,7 @@ function gastEmpfangen(d) {
   }
   if (d.t === 'lobby' && Array.isArray(d.s)) { lobbyListe(d.s); return; }
   if (d.t === 'start') {
+    const heim = String(d.k) === 'lobby' ? BA.heimbringen() : 0; BA.ort = d.bo;
     alleEntfernen(); sbAllesWeg();
     spiel.modus = MODUS_NAME[d.m] ? d.m : 'lava';
     if (Array.isArray(d.sr)) { SR.L.saat = Math.round(zahl(d.sr[0], 1, 99999)); SR.L.stufe = zahl(d.sr[1], 0.5, 2); }   // ⚡ gleiche Zufalls-Strecke wie beim Gastgeber
@@ -5925,6 +5940,7 @@ function gastEmpfangen(d) {
     listeAnwenden(d.liste);
     if (monsterZufall && ich) { meinMonster = ich.monsterTyp; senden(netz.conn, { t: 'mt', mt: monsterZiehen(), n: 1 }); }   // 🎲 schon für die nächste Runde auslosen
     spielAnzeigeOnline(); if (srAn()) SR.neu(); if (d.ba && basisAn()) BA.anwenden(d.ba);
+    heimMeldung(heim);
     return;
   }
   if (d.t === 'liste') { listeAnwenden(d.liste); return; }
@@ -6345,6 +6361,7 @@ function schleife(jetzt) {
   const dt = Math.min(0.05, (jetzt - alt) / 1000); alt = jetzt;
   if (!spiel.laeuft || !basisAn()) BA.aus();
   if (spiel.laeuft && ich) {
+    if (karte.lobby) BA.greifen(dt);   // 🛒 Werkzeug-Laden in der Lobby
     if (basisAn()) BA.update(dt);   // ⛏️ zuerst nach Beute greifen, dann klettern
     ichBewegen(dt); if (srAn()) SR.update(dt);
     const rechner = !netz.aktiv || netz.host;
@@ -6443,4 +6460,4 @@ if ($('vrTest')) {   // 🧪 Seite mit Emulator neu laden (oder wieder ohne)
 }
 
 // Für Tests von außen
-window.AFFEN = { platzen, fetzen, SR, BA, gastEmpfangen, hostEmpfangen, netz, GRAFIK, KOLL, tasten, ichBewegen, voice, voiceAbspielen, stimmeBauen, stimmeSetzen, stimmeArt, waffeAusloesen, faulBeissen, fotoStand, kopfKippen, zustandPaket, musikWunsch, neuerAffe, sicherePlaetze, weitWeg, karteLaden, erwischen, inWand, get KP() { return KP; }, mzSetzen, mzUmschalten, schneiden, erwischtBild, halbieren, tabletKnopf, tabletsMalen, get karte() { return karte; }, aufspiessen, vr, vrKlettern, vrKameraSetzen, vrTafelUpdate, leichen, ritzZiel, packWunsch, faulMund, haltePunkt, lochSchnitt, monsterFrei, faenge, monsterWaehlen, sb, sbRolle, sbBot, sbBauen, sbAuf, sbZu, KOLL_N: () => KOLL.length, hammerKopfOrt, baueMuetze, MUETZE_ORT, MONSTER_TYPEN, lochMesh, bauchLoch, WR, tasten, MUSIK, spiel, affen, hand, lavaSetzen, get ich() { return ich; }, offlineStarten, KOLL, setzeBlick(g, n) { gier = g; nick = n; }, THREE, baueMonster, baueAffe, zerrupfen, szene, kamera, get ichZupf() { return ichZupf; }, get ichPack() { return ichPack; }, teilImGriff, lochZiel, kosmetikSetzen, baueWaffe, armSetzen, waffeAnimieren };
+window.AFFEN = { mineBetreten, platzen, fetzen, SR, BA, gastEmpfangen, hostEmpfangen, netz, GRAFIK, KOLL, tasten, ichBewegen, voice, voiceAbspielen, stimmeBauen, stimmeSetzen, stimmeArt, waffeAusloesen, faulBeissen, fotoStand, kopfKippen, zustandPaket, musikWunsch, neuerAffe, sicherePlaetze, weitWeg, karteLaden, erwischen, inWand, get KP() { return KP; }, mzSetzen, mzUmschalten, schneiden, erwischtBild, halbieren, tabletKnopf, tabletsMalen, get karte() { return karte; }, aufspiessen, vr, vrKlettern, vrKameraSetzen, vrTafelUpdate, leichen, ritzZiel, packWunsch, faulMund, haltePunkt, lochSchnitt, monsterFrei, faenge, monsterWaehlen, sb, sbRolle, sbBot, sbBauen, sbAuf, sbZu, KOLL_N: () => KOLL.length, hammerKopfOrt, baueMuetze, MUETZE_ORT, MONSTER_TYPEN, lochMesh, bauchLoch, WR, tasten, MUSIK, spiel, affen, hand, lavaSetzen, get ich() { return ich; }, offlineStarten, KOLL, setzeBlick(g, n) { gier = g; nick = n; }, THREE, baueMonster, baueAffe, zerrupfen, szene, kamera, get ichZupf() { return ichZupf; }, get ichPack() { return ichPack; }, teilImGriff, lochZiel, kosmetikSetzen, baueWaffe, armSetzen, waffeAnimieren };

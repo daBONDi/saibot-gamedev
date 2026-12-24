@@ -1601,6 +1601,8 @@ export function weitereKarten(w) {
       const tm = deko(new THREE.PlaneGeometry(8, 4), M({ map: tafel.t, roughness: 0.9, emissive: 0xffffff, emissiveMap: tafel.t, emissiveIntensity: 0.45 }), 0, 3.6, 14.9, false);
       tm.rotation.y = Math.PI;
       kiste(-4.3, 1.4, 14.95, 4.3, 5.8, 15, MAT.holzBrett, 'holz');
+      // ⛏️ Tunnel in die Mine + Werkzeug-Laden + Level-Tafel (gebaut in basis.js)
+      if (w.minenEingang) K.push({ art: 'mine', koerper: true, ...w.minenEingang() });
       // 🛍️ Laden-Stand in der Ecke
       kiste(9, 0, 10, 13, 0.6, 11, MAT.holzBrett, 'holz');
       for (const [x, z] of [[9.1, 10.1], [12.9, 10.1], [9.1, 13.9], [12.9, 13.9]]) saeule(x, z, 0.12, 0, 3.2, MAT.rinde, 'holz');
