@@ -54,7 +54,7 @@ export function basisBauen(w) {
   fotoMerken({ beton: [TEX.beton], putz: [TEX.wand], fels: [TEX.fels] });
   const M = o => new THREE.MeshStandardMaterial({ roughness: 0.85, ...o });
   const MAT = {
-    beton: M({ map: TEX.beton }), wand: M({ map: TEX.wand }), rot: M({ map: TEX.wand, color: 0xd06a58 }), decke: M({ map: TEX.beton, color: 0x9a9c9e }), fels: M({ map: TEX.fels, roughness: 1 }),
+    beton: M({ map: TEX.beton }), wand: M({ map: TEX.wand }), weiss: M({ map: TEX.wand, color: new THREE.Color(1.75, 1.72, 1.8) }), streif: M({ color: 0x2f8ac8, roughness: 0.5 }), rot: M({ map: TEX.wand, color: 0xd06a58 }), decke: M({ map: TEX.beton, color: 0x9a9c9e }), fels: M({ map: TEX.fels, roughness: 1 }),
     spind: M({ map: TEX.spind, metalness: 0.3, roughness: 0.6 }), warn: M({ map: TEX.warn }), tor: M({ map: TEX.tor, color: 0xaab6be, metalness: 0.2, roughness: 0.5 }), garage: M({ map: TEX.tor, color: 0xe8842a }),
     metall: M({ color: 0x7d8890, metalness: 0.25, roughness: 0.45 }), dunkel: M({ color: 0x3a4148 }), holz: M({ color: 0x8a6238 }), karton: M({ color: 0xb48a56 }), gruen: M({ color: 0x3f8a4c, metalness: 0.3, roughness: 0.5 }), blau: M({ color: 0x2f62c8, metalness: 0.3, roughness: 0.4 }),
     lampe: M({ color: 0xfff6dc, emissive: 0xfff0c8, emissiveIntensity: 1.5 }), flacker: M({ color: 0xfff6dc, emissive: 0xfff0c8, emissiveIntensity: 1.5 }), sicher: M({ color: 0x5fff9a, emissive: 0x2fe070, emissiveIntensity: 1.4 }), glas: M({ color: 0xbfe6ff, emissive: 0x3a78b0, emissiveIntensity: 0.7 }),
@@ -95,7 +95,7 @@ export function basisBauen(w) {
   // ---------- Zustand ----------
   const LAGER = { x: -28, z: -10, r: 4.2 };                          // 🟢 sicherer Platz am Minen-Eingang
   const imLager = (x, z, rand = 0) => z < -5.9 && Math.hypot(x - LAGER.x, z - LAGER.z) < LAGER.r + rand;
-  let ort = 'raum', heimWar = false;                                 // wo fängt man an: 'raum' (Startraum) oder 'mine' (durch den Tunnel in der Lobby)
+  let heimWar = false, warDrin = false, drinT = -1e9;
   const PL = { beute: [], tische: [], tresor: [], erz: [] };         // Plätze (bei allen gleich)
   const tueren = new Map();                                          // Tore, Minentür, Tresortür
   const dinge = new Map();                                           // Beute: nr → { nr, art, p, von, mesh }
@@ -163,8 +163,10 @@ export function basisBauen(w) {
     for (const [id, x, zz, t] of [['tief', 15, -47, '💚 TIEFE MINE'], ['glut', -15, -81, '🔥 GLUTMINE']]) { kiste(x - 1, TH, zz - 0.3, x + 1, H, zz + 0.3, MAT.metall, 'metall'); tuerBauen(id, id, x - 1, zz - 0.2, x + 1, zz + 0.2, MAT.warn); schild([t, 'ab Level ' + TIEF_LEVEL[id]], x, 3.4, zz + 0.32, 0, 1.9, 0.8, '#ffd23f', '#2a1c08'); }
     // 🟢 Lager am Minen-Eingang: sicherer Platz, Recycler und der Ausgang zur Lobby
     kiste(-31.9, 0, -10.9, -30.7, 1.4, -9.1, MAT.gruen, 'metall'); deko(new THREE.BoxGeometry(0.06, 0.5, 1.2), MAT.sicher, -30.66, 0.9, -10, false); schild(['♻️ RECYCLER', 'Beute → 🔩 Schrauben'], -30.7, 2.2, -10, Math.PI / 2, 2.2, 0.8, '#8dffa8');
-    for (const d of [-1.3, 1.3]) kiste(-25.2, 0, -10 + d - 0.15, -24.7, 2.9, -10 + d + 0.15, MAT.holz, 'holz'); kiste(-25.2, 2.75, -11.45, -24.7, 3.05, -8.55, MAT.holz, 'holz');
-    const hell = deko(new THREE.PlaneGeometry(2.4, 2.75), new THREE.MeshBasicMaterial({ map: TEX.draussen }), -24.75, 1.4, -10, false); hell.rotation.y = -Math.PI / 2; schild(['🏠 ZUR LOBBY', 'Beute wird verkauft'], -25.25, 3.5, -10, -Math.PI / 2, 2.6, 0.8, '#8dffa8');
+    if (!w.inLobby()) {   // Ausgang zur Lobby (in der Lobby selbst geht man einfach durchs Tor)
+      for (const d of [-1.3, 1.3]) kiste(-25.2, 0, -10 + d - 0.15, -24.7, 2.9, -10 + d + 0.15, MAT.holz, 'holz'); kiste(-25.2, 2.75, -11.45, -24.7, 3.05, -8.55, MAT.holz, 'holz');
+      const hell = deko(new THREE.PlaneGeometry(2.4, 2.75), new THREE.MeshBasicMaterial({ map: TEX.draussen }), -24.75, 1.4, -10, false); hell.rotation.y = -Math.PI / 2; schild(['🏠 ZUR LOBBY', 'Beute wird verkauft'], -25.25, 3.5, -10, -Math.PI / 2, 2.6, 0.8, '#8dffa8');
+    }
     const ring = deko(new THREE.TorusGeometry(LAGER.r, 0.06, 6, 60), MAT.sicher, LAGER.x, 0.05, LAGER.z, false); ring.rotation.x = Math.PI / 2;
     LIFTE.length = 0; for (const [x, zz] of [[28, -62], [24, -92]]) { deko(new THREE.CylinderGeometry(1.1, 1.1, 0.12, 24), MAT.warn, x, 0.07, zz, false); deko(new THREE.BoxGeometry(0.3, 1.3, 0.3), MAT.metall, x, 0.65, zz); deko(new THREE.BoxGeometry(0.34, 0.3, 0.34), MAT.gruenAn, x, 1.3, zz, false); LIFTE.push(V(x, 1.3, zz)); }
   }
@@ -188,30 +190,40 @@ export function basisBauen(w) {
       g.position.set(xf - s * 0.7, a.stufe ? 1.5 : a.id === 'f' ? 1.1 : 1.35, z); if (a.stufe) g.rotation.set(0, Math.PI / 2, 0.35); else if (s > 0) g.rotation.y = Math.PI; if (a.id === 'f') g.scale.setScalar(0.7); gruppe.add(g); warenMesh.push({ ware: a, p: V(xf - s * 0.5, 1.4, z) });
     });
   }
-  // 🏠 In der LOBBY: Laden + Level-Tafel an der Westwand und der Tunnel in die Mine. Gibt zurück, wo man reinlaufen muss
+  // 🏠 Die LOBBY ist ein weißer Bunker, und die Mine liegt gleich daneben (Südwand, offenes Tor). Hier: Wände, Laden, Recycler, Level-Tafel + ganze Mine
   function lobbyBauen() {
     neuGeo(); warenMesh = []; for (const l of Object.values(PL)) l.length = 0;
-    ladenBauen(-13.4, -7.2, 1);
-    levelTafel = null; levelOrt = [-14.9, 2.1, 10.3, Math.PI / 2]; LEVEL.set(-14.8, 2, 10.3); levelMalen();
-    const X = -15, Z = 5.7;
-    kiste(X, 0, Z - 2.4, X + 2.5, 3.2, Z - 1.4, MAT.fels); kiste(X, 0, Z + 1.4, X + 2.5, 3.2, Z + 2.4, MAT.fels); kiste(X, 2.9, Z - 2.4, X + 2.5, 4.4, Z + 2.4, MAT.fels);
+    tueren.clear(); dinge.clear(); erze = []; kastenLicht = []; leserLicht = null; netz = null; sicherungen = 2; FERN.length = 0; fallen.clear(); bomben.length = 0;
+    const X0 = -43, X1 = -13, Z0 = -5, Z1 = 25, HL = 7, X = -28;
+    boden(MAT.beton, 'stein', 240, 120);
+    kiste(X0 - 1, 0, Z0 - 1, X0, HL, Z1 + 1, MAT.weiss); kiste(X1, 0, Z0 - 1, X1 + 1, HL, Z1 + 1, MAT.weiss); kiste(X0, 0, Z1, X1, HL, Z1 + 1, MAT.weiss);
+    kiste(X0, 0, Z0 - 1, X - 1.5, HL, Z0, MAT.weiss); kiste(X + 1.5, 0, Z0 - 1, X1, HL, Z0, MAT.weiss); kiste(X - 1.5, 3, Z0 - 1, X + 1.5, HL, Z0, MAT.weiss);
+    kiste(X0 - 1, HL, Z0 - 1, X1 + 1, HL + 0.4, Z1 + 1, MAT.decke);
+    for (const x of [-38, -28, -18]) for (const z of [0, 7, 14, 21]) deko(new THREE.BoxGeometry(2.4, 0.1, 0.5), MAT.lampe, x, HL - 0.06, z, false);
+    for (const [w0, x, z, b, t] of [[0, X0 + 0.03, 10, 0.06, 30], [0, X1 - 0.03, 10, 0.06, 30], [0, X, Z1 - 0.03, 30, 0.06]]) deko(new THREE.BoxGeometry(b, 0.35, t), MAT.streif, x, 0.9, z, false);   // farbiger Streifen rundherum
+    // Säulen mit Laufstegen zum Klettern, Rohre an der Decke
+    for (const x of [X - 6.4, X + 6.4]) { for (const z of [4.2, 17]) kiste(x - 0.4, 0, z - 0.4, x + 0.4, HL, z + 0.4, MAT.weiss); kiste(x - 0.9, 4.2, 3.2, x + 0.9, 4.4, 18, MAT.metall, 'metall'); for (const d of [-0.85, 0.85]) kiste(x + d - 0.04, 5, 3.2, x + d + 0.04, 5.1, 18, MAT.warn, 'metall'); }
+    for (const x of [-41.8, -14.2]) { const m = deko(G.zyl, MAT.metall, x, 6.4, 10, false); m.scale.set(0.16, 30, 0.16); m.rotation.x = Math.PI / 2; }
+    // 🛒 Laden, ⭐ Level, ♻️ Recycler an der Westwand
+    ladenBauen(X0 + 1.6, 2.6, 1);
+    levelTafel = null; levelOrt = [X0 + 0.08, 2.1, 14, Math.PI / 2]; LEVEL.set(X0 + 0.2, 2, 14); levelMalen();
+    kiste(X0 + 0.1, 0, 16.5, X0 + 2, 1.5, 19.5, MAT.gruen, 'metall'); deko(new THREE.BoxGeometry(0.06, 0.5, 1.6), MAT.sicher, X0 + 2.03, 0.9, 18, false); schild(['♻️ RECYCLER', 'Beute → 🔩 Schrauben'], X0 + 0.08, 3.1, 18, Math.PI / 2, 3, 1, '#8dffa8');
+    // ⛏️ Das Minen-Tor: Felsen, Holzbalken, Schienen und eine Lore
     const z = zufall(88);
-    for (let k = 0; k < 26; k++) { const a = k / 25 * Math.PI, m = deko(G.kugel, MAT.fels, X + 2.3 + z() * 0.35, 0.3 + Math.sin(a) * 3.7, Z - Math.cos(a) * 2.35); m.scale.setScalar(0.45 + z() * 0.4); m.rotation.set(z() * 6, z() * 6, z() * 6); }
-    // schwarzer Schacht mit Lampe und Augen, die im Dunkeln leuchten
-    const c = document.createElement('canvas'); c.width = 256; c.height = 256; const g = c.getContext('2d'); g.fillStyle = '#2a2026'; g.fillRect(0, 0, 256, 256);
-    for (let k = 0; k < 7; k++) { const q = k / 7 * 100; g.fillStyle = `rgb(${38 - k * 5},${30 - k * 4},${34 - k * 4})`; g.fillRect(q, q * 1.05, 256 - q * 2, 256 - q * 1.05 - q * 0.45); g.strokeStyle = `rgb(${120 - k * 15},${80 - k * 10},${44 - k * 5})`; g.lineWidth = 9 - k; g.strokeRect(q + 4, q * 1.05 + 4, 248 - q * 2, 256 - q * 1.05 - q * 0.45); }
-    const li = g.createRadialGradient(128, 95, 2, 128, 95, 70); li.addColorStop(0, 'rgba(255,200,110,.75)'); li.addColorStop(1, 'rgba(255,170,60,0)'); g.fillStyle = li; g.fillRect(40, 20, 180, 150);
-    g.fillStyle = '#ff4a2a'; for (const [x, y, q] of [[112, 168, 5], [130, 168, 5], [160, 150, 3], [170, 150, 3]]) { g.beginPath(); g.arc(x, y, q, 0, 7); g.fill(); }
-    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
-    const loch = deko(new THREE.PlaneGeometry(2.8, 2.9), new THREE.MeshBasicMaterial({ map: t }), X + 0.06, 1.45, Z, false); loch.rotation.y = Math.PI / 2;
-    // Holzbalken, Schienen, Lore mit Kristallen
-    for (const d of [-1.3, 1.3]) deko(new THREE.BoxGeometry(0.3, 2.9, 0.3), MAT.holz, X + 2.6, 1.45, Z + d); deko(new THREE.BoxGeometry(0.34, 0.34, 3.2), MAT.holz, X + 2.62, 2.95, Z);
-    for (const d of [-0.5, 0.5]) deko(new THREE.BoxGeometry(6.4, 0.08, 0.09), MAT.metall, X + 3.3, 0.1, Z + d, false); for (let k = 0; k < 10; k++) deko(new THREE.BoxGeometry(0.2, 0.05, 1.5), MAT.holz, X + 0.4 + k * 0.65, 0.04, Z, false);
-    const L = Z - 2.7;   // Lore steht neben den Schienen, damit der Weg frei ist
-    kiste(X + 4.2, 0.35, L - 0.5, X + 5.6, 1.15, L + 0.5, MAT.dunkel, 'metall'); for (const a of [4.5, 5.3]) for (const d of [-0.42, 0.42]) { const m = deko(G.zyl, MAT.metall, X + a, 0.25, L + d); m.scale.set(0.2, 0.1, 0.2); m.rotation.x = Math.PI / 2; }
-    [['gold', 4.6, -0.2], ['lila', 5.1, 0.2], ['cyan', 5.2, -0.25], ['smaragd', 4.6, 0.25]].forEach(([m, a, d], k) => { const e = deko(G.okta, MAT[m], X + a, 1.3, L + d); e.scale.set(0.2, 0.34, 0.2); e.rotation.set(k, k * 2, 0.4); });
-    schild(['⛏️ MINE', 'Reinlaufen!'], X + 2.7, 3.75, Z, Math.PI / 2, 3, 1.05, '#ffd23f', '#2a1c08');
-    return { pos: V(X + 1, 0.9, Z), r: 1.15 };
+    for (let k = 0; k < 22; k++) { const a = k / 21 * Math.PI, m = deko(G.kugel, MAT.fels, X - Math.cos(a) * 1.95, 0.3 + Math.sin(a) * 3.1, Z0 + 0.1 + z() * 0.2); m.scale.setScalar(0.35 + z() * 0.25); m.rotation.set(z() * 6, z() * 6, z() * 6); }
+    for (const d of [-1.4, 1.4]) deko(new THREE.BoxGeometry(0.24, 2.9, 0.3), MAT.holz, X + d, 1.45, Z0 + 0.35); deko(new THREE.BoxGeometry(3.2, 0.3, 0.34), MAT.holz, X, 2.9, Z0 + 0.37);
+    for (const d of [-0.5, 0.5]) deko(new THREE.BoxGeometry(0.09, 0.08, 14), MAT.metall, X + d, 0.1, -5, false); for (let k = 0; k < 20; k++) deko(new THREE.BoxGeometry(1.5, 0.05, 0.2), MAT.holz, X, 0.04, 1.7 - k * 0.7, false);
+    const LX = X + 2.3, LZ = 3.4;
+    kiste(LX - 0.5, 0.35, LZ - 0.7, LX + 0.5, 1.15, LZ + 0.7, MAT.dunkel, 'metall'); for (const a of [-0.4, 0.4]) for (const d of [-0.42, 0.42]) { const m = deko(G.zyl, MAT.metall, LX + d, 0.25, LZ + a); m.scale.set(0.2, 0.1, 0.2); m.rotation.z = Math.PI / 2; }
+    [['gold', -0.2, -0.3], ['lila', 0.2, 0.2], ['cyan', -0.25, 0.3], ['smaragd', 0.25, -0.3]].forEach(([m, a, d], k) => { const e = deko(G.okta, MAT[m], LX + a, 1.3, LZ + d); e.scale.set(0.2, 0.34, 0.2); e.rotation.set(k, k * 2, 0.4); });
+    schild(['⛏️ MINE', 'Vorsicht, Monster!'], X, 4.6, Z0 + 0.1, 0, 3.4, 1.15, '#ffd23f', '#2a1c08');
+    kiste(-7.2, 0, -18.2, 7.2, H, -6.2, MAT.fels);   // wo in der Basis der Tresor ist, ist hier nur Fels
+    mineAllesBauen();
+  }
+  function mineAllesBauen() {
+    for (const [x, z] of [[-30.5, -18], [-39, -25], [-27, -31], [-24.5, -28.5], [-36.5, -38], [-12, -26], [2, -34], [16, -26]]) PL.beute.push([x, 0.16, z, 1]);
+    mineBauen();
+    erze = PL.erz.map(e => ({ ...e, hp: ERZ_HP, wegT: 0, wackel: 0, mesh: erzMesh(e) }));
   }
 
   // ---------- 🏭 Die Karte ----------
@@ -266,12 +278,9 @@ export function basisBauen(w) {
       schild(['🔐 TRESOR', 'braucht die Schlüsselkarte 💳'], 0, 3.5, -5.76, 0, 3.4, 1, '#ffe07a', '#2a1c08');
       for (const x of [-6.2, 5.2]) { kiste(x, 0, -16.5, x + 1, 0.9, -8, MAT.metall, 'metall'); for (let k = 0; k < 4; k++) PL.tresor.push([x + 0.5, 1.02, -15.6 + k * 2.2]); }
       for (const [x, y, z] of [[-39, 0.16, 20], [-22, 0.16, 20], [18, 0.16, 12], [39, 0.16, 21], [-11, 0.16, -4], [11, 0.16, 3], [24, 0.16, 0], [40, 0.16, 8]]) PL.beute.push([x, y, z]);
-      for (const [x, z] of [[-30.5, -18], [-39, -25], [-27, -31], [-24.5, -28.5], [-36.5, -38], [-12, -26], [2, -34], [16, -26]]) PL.beute.push([x, 0.16, z, 1]);
-      mineBauen();
-      erze = PL.erz.map(e => ({ ...e, hp: ERZ_HP, wegT: 0, wackel: 0, mesh: erzMesh(e) }));
+      mineAllesBauen();
     },
-    spawn: i => ort === 'mine' ? [-29.2 + (i % 3) * 1.1, 0.5, -11 + (Math.floor(i / 3) % 3) * 1.1] : [-3 + (i % 4) * 2, 0.5, 33 + (Math.floor(i / 4) % 3) * 2.2],
-    get startRy() { return ort === 'mine' ? 0.4 : null; },
+    spawn: i => [-3 + (i % 4) * 2, 0.5, 33 + (Math.floor(i / 4) % 3) * 2.2],
     wander: () => V(0, 0, 20),
     patrouille,
     navi,
@@ -284,6 +293,7 @@ export function basisBauen(w) {
       fernT -= dt; if (fernT <= 0) {
         fernT = 0.4; const c = w.kamera.position;
         for (const m of FERN) { const b = m.geometry.parameters, dx = Math.max(0, Math.abs(m.position.x - c.x) - b.width / 2), dz = Math.max(0, Math.abs(m.position.z - c.z) - b.depth / 2); m.visible = dx * dx + dz * dz < 3700; }   // weiter weg ist nur Nebel
+        for (const e of erze) e.mesh.visible = e.hp > 0 && Math.hypot(e.p[0] - c.x, e.p[2] - c.z) < 48;
         const nah4 = [...LAMPEN].sort((a, b) => Math.hypot(a[0] - c.x, a[1] - c.z) - Math.hypot(b[0] - c.x, b[1] - c.z)).slice(0, 4), frei = lichter4.filter(l => !nah4.includes(l.userData.wo));
         for (const n of nah4) if (!lichter4.some(l => l.userData.wo === n)) { const l = frei.pop(); l.userData.wo = n; l.position.set(n[0], 3.5, n[1]); l.color.set(n[2]); }
       }
@@ -299,7 +309,7 @@ export function basisBauen(w) {
   const nOrt = k => [NX0 + (k % NB + 0.5) * NZ, NZ0 + (Math.floor(k / NB) + 0.5) * NZ];
   function netzBauen() {
     const frei = new Uint8Array(NB * NH), rd = 0.38;
-    for (let k = 0; k < frei.length; k++) { const [x, z] = nOrt(k); frei[k] = z < 29.4 && !imLager(x, z, 0.4) && ((z > -5.8 && Math.abs(x) < 41.6) || inHoehle(x, z) || (Math.abs(x) < 6.6 && z > -17.6 && z < -5) || (Math.abs(x + 28) < 1.5 && z > -9 && z < -5)) ? 1 : 0; }
+    for (let k = 0; k < frei.length; k++) { const [x, z] = nOrt(k); frei[k] = w.inLobby() ? (inHoehle(x, z) && !imLager(x, z, 0.4) ? 1 : 0) : z < 29.4 && !imLager(x, z, 0.4) && ((z > -5.8 && Math.abs(x) < 41.6) || inHoehle(x, z) || (Math.abs(x) < 6.6 && z > -17.6 && z < -5) || (Math.abs(x + 28) < 1.5 && z > -9 && z < -5)) ? 1 : 0; }
     for (const c of koll) {
       if (c.typ !== 'box' || c.tuer === 'tor' || !(c.y1 > 0.45 && c.y0 < 1.5) || (c.tuer && !tueren.get(c.tuer).zu)) continue;   // Tore kann ein Monster aufbrechen
       for (let j = Math.max(0, Math.floor((c.z0 - rd - NZ0) / NZ)); j <= Math.min(NH - 1, Math.floor((c.z1 + rd - NZ0) / NZ)); j++) for (let i = Math.max(0, Math.floor((c.x0 - rd - NX0) / NZ)); i <= Math.min(NB - 1, Math.floor((c.x1 + rd - NX0) / NZ)); i++) {
@@ -333,7 +343,7 @@ export function basisBauen(w) {
   }
 
   // ---------- 👹 Monster: Nr. 1 hört, die anderen sehen ----------
-  const sicher = p => (p.z > 29.9 && Math.abs(p.x) < 8.2) || imLager(p.x, p.z);
+  const sicher = p => (w.inLobby() && p.z > -6) || (p.z > 29.9 && Math.abs(p.x) < 8.2) || imLager(p.x, p.z);
   const hoert = e => e.monsterTyp === 'hunter';
   function kennt(m, o) {
     if (o.baTot || o.schutzT > 0 || sicher(o.pos)) return false;
@@ -405,11 +415,11 @@ export function basisBauen(w) {
   function rundeNeu(liste) {   // (nur Gastgeber)
     for (const nr of [...dinge.keys()]) dingWeg(nr);
     naechste = 1; beuteT = 12; tresorT = 0;
-    const mine = ort === 'mine', frei = [...PL.beute].sort(() => Math.random() - 0.5).sort((a, b) => (b[3] || 0) - (a[3] || 0));   // in der Mine liegt immer etwas
+    const mine = w.inLobby(), frei = [...PL.beute].sort(() => Math.random() - 0.5).sort((a, b) => (b[3] || 0) - (a[3] || 0));   // in der Mine liegt immer etwas
     for (const p of frei.slice(0, 26)) dingDazu(naechste, zufallsArt(), p);
-    if (!mine) { dingDazu(naechste, 'sicherung', PL.sich1); dingDazu(naechste, 'sicherung', PL.sich2); } dingDazu(naechste, 'karte', PL.tische[Math.floor(Math.random() * PL.tische.length)]);
+    if (!mine) { dingDazu(naechste, 'sicherung', PL.sich1); dingDazu(naechste, 'sicherung', PL.sich2); } if (!mine) dingDazu(naechste, 'karte', PL.tische[Math.floor(Math.random() * PL.tische.length)]);
     PL.tresor.forEach((p, i) => dingDazu(naechste, i % 4 === 3 ? 'diamant' : 'barren', p));
-    const z = paket(); z.e = erze.map(() => ERZ_HP); z.t = [...tueren.values()].map(t => [t.id, t.typ === 'tor' || (mine && t.id === 'mine') ? 0 : 1]); z.s = mine ? 2 : 0;   // durch den Tunnel: die Mine ist schon offen
+    const z = paket(); z.e = erze.map(() => ERZ_HP); z.t = [...tueren.values()].map(t => [t.id, t.typ === 'tor' ? 0 : 1]); z.s = mine ? 2 : 0;   // Lobby: die Mine ist immer offen
     z.f = [];
     w.ereignis({ k: 'ba', a: 'alles', z });
     const orte = [[-35, 20], [35, 20], [-35, 0], [30, 1], [0, 0]];
@@ -417,7 +427,7 @@ export function basisBauen(w) {
     for (const e of liste) e.baTot = e.baArmT = 0;
   }
   const nahBei = (e, p, r) => e.pos.distanceTo(p) < r;
-  const LESER = V(2.3, 1.4, -5.6), KASTEN = V(-25.4, 1.4, -5.5), RECYCLER = [V(-6.2, 1.4, 38.5), V(-30.6, 1.3, -10)], LEVEL = V(3.2, 1.9, 41.7), HEIM = V(-25, 1, -10);
+  const LESER = V(2.3, 1.4, -5.6), KASTEN = V(-25.4, 1.4, -5.5), RECYCLER = [V(-6.2, 1.4, 38.5), V(-30.6, 1.3, -10), V(-41, 1.3, 18)], LEVEL = V(3.2, 1.9, 41.7), HEIM = V(-25, 1, -10);
   function wunsch(e, d) {   // (nur Gastgeber) ein Affe möchte etwas tun
     if (!e || e.lava || e.baTot || !d) return;
     if (d.a === 'nimm') { const x = dinge.get(+d.n); if (x && !x.von && nahBei(e, x.p, 4) && (!ART[x.art].wert || voll(tasche(e.id)) < MIT_RUCKSACK)) w.ereignis({ k: 'ba', a: 'nimm', n: x.nr, wer: e.id }); }
@@ -490,7 +500,7 @@ export function basisBauen(w) {
     }
     for (const d of [...dinge.values()]) if (d.von && !w.affen.has(d.von)) w.ereignis({ k: 'ba', a: 'legen', l: [[d.nr, r2(d.p.x), r2(d.p.y), r2(d.p.z)]] });   // Mitspieler ist gegangen
     beuteT -= dt; if (beuteT <= 0) { beuteT = 9; if ([...dinge.values()].filter(d => !d.von).length < 34) beuteNeu(); }
-    if (!tueren.get('tresor').zu) { tresorT += dt; if (tresorT > 240) { tresorT = 0; tresorFuellen(); } }
+    if (tueren.has('tresor') && !tueren.get('tresor').zu) { tresorT += dt; if (tresorT > 240) { tresorT = 0; tresorFuellen(); } }
     erze.forEach((e, i) => { if (e.hp <= 0 && (e.wegT -= dt) <= 0) w.ereignis({ k: 'ba', a: 'erz', i, hp: ERZ_HP }); });
   }
 
@@ -522,17 +532,16 @@ export function basisBauen(w) {
   // ---------- Ich: zielen, greifen, hacken ----------
   const bitte = d => { if (w.chef()) wunsch(w.ich(), d); else w.senden(d); };
   function ziele() {
-    const l = [], lobby = w.inLobby();   // 🏠 in der Lobby gibt es nur Laden + Level
-    if (!lobby) for (const d of dinge.values()) if (!d.von) l.push({ p: d.p, r: 0.42, text: ART[d.art].name + (ART[d.art].wert ? ` (${ART[d.art].wert} 🔩)` : ''), tu() { const t = tasche(w.ich().id); if (ART[d.art].wert && voll(t) >= platz()) { w.meldung(`🎒 Voll! (${platz()} Sachen)<br><small>${ich.r ? 'Bring alles zum Recycler' : 'Verkauf alles – oder kauf dir einen Rucksack'}</small>`, '#ffd23f', 1.8); return; } bitte({ a: 'nimm', n: d.nr }); } });
+    const l = [];
+    for (const d of dinge.values()) if (!d.von) l.push({ p: d.p, r: 0.42, text: ART[d.art].name + (ART[d.art].wert ? ` (${ART[d.art].wert} 🔩)` : ''), tu() { const t = tasche(w.ich().id); if (ART[d.art].wert && voll(t) >= platz()) { w.meldung(`🎒 Voll! (${platz()} Sachen)<br><small>${ich.r ? 'Bring alles zum Recycler' : 'Verkauf alles – oder kauf dir einen Rucksack'}</small>`, '#ffd23f', 1.8); return; } bitte({ a: 'nimm', n: d.nr }); } });
     for (const m of warenMesh) { const a = m.ware, hab = a.stufe ? ich.h >= a.stufe : ich[a.id] >= (a.viele || 1); l.push({ p: m.p, r: 0.5, text: a.viele ? `${a.text}: ${a.preis} 🔩 (${ich[a.id]}/${a.viele})` : hab ? `${a.text} ✅` : `${a.text}: ${a.preis} 🔩`, tu() { kaufen(a, hab); } }); }
     l.push({ p: LEVEL, r: 1.1, text: `⭐ Level ${ich.l + 1} kaufen: ${ich.l * LEVEL_PREIS} 🔩`, tu() { const p = ich.l * LEVEL_PREIS; if (ich.g < p) { w.meldung(`🔩 Dir fehlen noch ${p - ich.g} Schrauben`, '#ff9a7a', 1.8); return; } ich.g -= p; ich.l++; merken(); levelMalen(); w.SFX.sieg(); w.meldung(`⭐ LEVEL ${ich.l}!` + (ich.l === 5 ? '<br><small>Du darfst jetzt in die tiefe Mine!</small>' : ich.l === 10 ? '<br><small>Du darfst jetzt in die Glutmine!</small>' : ''), '#ffe07a', 2.5); } });
-    if (lobby) return l;
     for (const t of tueren.values()) for (const k of t.knoepfe) l.push({ p: k.position, r: 0.45, text: t.zu ? '🟢 Tor AUF' : '🔴 Tor ZU', tu() { w.SFX.knopf(); bitte({ a: 'tor', t: t.id }); } });
     for (const p of RECYCLER) l.push({ p, r: 1.1, text: '♻️ Alles verkaufen', tu() { if (voll(tasche(w.ich().id))) bitte({ a: 'verkauf' }); else w.meldung('♻️ Du hast nichts zum Verkaufen dabei', '#8dffa8', 1.5); } });
     for (const id in TIEF_LEVEL) { const t = tueren.get(id); if (t.zu) l.push({ p: V((t.k.x0 + t.k.x1) / 2, 1.3, t.k.z1), r: 0.9, text: `🔒 Tür öffnen (Level ${TIEF_LEVEL[id]})`, tu() { if (ich.l >= TIEF_LEVEL[id]) bitte({ a: 'tief', t: id, l: ich.l }); else w.meldung(`🔒 Dafür brauchst du Level ${TIEF_LEVEL[id]}!<br><small>Du bist Level ${ich.l}. Level kaufst du an der ⭐ Tafel in der Lobby oder im Startraum</small>`, '#ffd23f', 3); } }); }
-    for (const p of LIFTE) l.push({ p, r: 0.7, text: '🛗 Nach oben fahren', tu() { const e = w.ich(); e.pos.set(-28, 0.5, -9.5); e.vel.set(0, 0, 0); w.SFX.piep(); w.meldung('🛗 Du bist wieder am Eingang der Mine', '#bff4ff', 1.8); } });
+    for (const p of LIFTE) l.push({ p, r: 0.7, text: '🛗 Nach oben fahren', tu() { const e = w.ich(); e.pos.set(-28, 0.5, -10); e.vel.set(0, 0, 0); w.SFX.piep(); w.meldung('🛗 Du bist wieder am Eingang der Mine', '#bff4ff', 1.8); } });
     if (sicherungen < 2) l.push({ p: KASTEN, r: 0.7, text: `🔋 Sicherung einsetzen (${sicherungen}/2)`, tu() { if (tasche(w.ich().id).some(d => d.art === 'sicherung')) bitte({ a: 'sich' }); else w.meldung('🔋 Hier fehlen Sicherungen!<br><small>Tipp: Schau auf den blauen Automaten und auf die Garagen-Dächer</small>', '#bff4ff', 3.5); } });
-    if (tueren.get('tresor').zu) l.push({ p: LESER, r: 0.6, text: '💳 Karte benutzen', tu() { if (tasche(w.ich().id).some(d => d.art === 'karte')) bitte({ a: 'karte' }); else w.meldung('💳 Du brauchst die Schlüsselkarte!<br><small>Tipp: Sie liegt auf einem Schreibtisch im Büro</small>', '#ffe07a', 3); } });
+    if (tueren.has('tresor') && tueren.get('tresor').zu) l.push({ p: LESER, r: 0.6, text: '💳 Karte benutzen', tu() { if (tasche(w.ich().id).some(d => d.art === 'karte')) bitte({ a: 'karte' }); else w.meldung('💳 Du brauchst die Schlüsselkarte!<br><small>Tipp: Sie liegt auf einem Schreibtisch im Büro</small>', '#ffe07a', 3); } });
     return l;
   }
   function anvisiert(dir) {
@@ -577,6 +586,7 @@ export function basisBauen(w) {
     const g = tabEl.getContext('2d'), S = 2.5, X = x => (x + 46) * S, Z = z => (z + 112) * S;
     if (!tabGrund) { tabGrund = document.createElement('canvas'); tabGrund.width = 230; tabGrund.height = 385; const q = tabGrund.getContext('2d'); q.fillStyle = '#0c1418'; q.fillRect(0, 0, 230, 385); for (let x = -46; x < 46; x++) for (let z = -112; z < -6; z++) if (inHoehle(x + 0.5, z + 0.5)) { q.fillStyle = z < -82 ? '#7a3a26' : z < -46 ? '#2a6a5a' : '#5a4a6a'; q.fillRect(X(x), Z(z), S + 0.5, S + 0.5); } q.fillStyle = '#4a5a62'; q.fillRect(X(-42), Z(-6), 84 * S, 36 * S); q.fillStyle = '#a8862a'; q.fillRect(X(-7), Z(-18), 14 * S, 12 * S); q.fillStyle = '#2f8a4c'; q.fillRect(X(-8), Z(30), 16 * S, 12 * S); q.beginPath(); q.arc(X(LAGER.x), Z(LAGER.z), 3.2 * S, 0, 7); q.fill(); q.fillStyle = '#0c1418'; for (const [x0, z0, x1, z1] of [[-14, -6, -14, -1.2], [-14, 1.2, -14, 18.5], [-14, 21.5, -14, 30], [14, -6, 14, -1.2], [14, 1.2, 14, 18.5], [14, 21.5, 14, 30], [-28, 10, -28, 18.8], [-28, 21.2, -28, 30], [-42, 10, -36.2, 10], [-33.8, 10, -21.2, 10], [-18.8, 10, -14, 10], [14, 10, 19.8, 10], [22.2, 10, 34.8, 10], [37.2, 10, 42, 10], [-14, 6, -9.5, 6], [-6.5, 6, 6.5, 6], [9.5, 6, 14, 6]]) q.fillRect(X(x0) - 1, Z(z0) - 1, (x1 - x0) * S + 2, (z1 - z0) * S + 2); }
     g.drawImage(tabGrund, 0, 0);
+    if (w.inLobby()) { g.fillStyle = '#0c1418'; g.fillRect(X(-46), Z(-6), 230, 200); g.fillRect(X(-7), Z(-18), 14 * S, 12 * S); g.fillStyle = '#cfd6d2'; g.fillRect(X(-43), Z(-6), 30 * S, 31 * S); g.fillStyle = '#2f8a4c'; g.beginPath(); g.arc(X(LAGER.x), Z(LAGER.z), 3.2 * S, 0, 7); g.fill(); }
     for (const e of w.affen.values()) { if (e === w.ich()) continue; g.fillStyle = e.lava ? '#ff3a2a' : '#4aa8ff'; g.beginPath(); g.arc(X(e.pos.x), Z(e.pos.z), e.lava ? 5.5 : 4.5, 0, 7); g.fill(); }
     const e = w.ich(); g.save(); g.translate(X(e.pos.x), Z(e.pos.z)); g.rotate(-e.ry); g.fillStyle = '#fff'; g.beginPath(); g.moveTo(0, -7); g.lineTo(5, 5); g.lineTo(-5, 5); g.fill(); g.restore();
   }
@@ -592,8 +602,9 @@ export function basisBauen(w) {
     if (ansichtSt !== ich.h) { if (ansicht) w.kamera.remove(ansicht); ansicht = ich.h ? hackeMesh(ich.h) : null; if (ansicht) { ansicht.scale.setScalar(0.62); w.kamera.add(ansicht); } ansichtSt = ich.h; }
     if (ansicht) { const s = Math.sin(Math.min(1, (0.35 - hieb) / 0.35) * Math.PI) * (hieb > 0 ? 1 : 0); ansicht.visible = !w.vrAn() && !!wach(); ansicht.position.set(0.52 - s * 0.25, -0.38 + s * 0.12, -0.8 - s * 0.25); ansicht.rotation.set(-0.25 - s * 1.5, 1.2, 0.1); }
     greifen(dt);
+    const drin = w.inLobby() && w.ich() && w.ich().pos.z < -6; if (drin && !warDrin && performance.now() - drinT > 60000) { drinT = performance.now(); w.meldung('⛏️ DIE MINE!<br><small>Sammle Beute und hau Kristalle kaputt (R). Aber leise: Hier laufen Monster herum! 🟢 Der grüne Kreis ist sicher</small>', '#ffd23f', 4); } warDrin = drin;
     // 🏠 Ausgang: reinlaufen = zurück in die Lobby
-    const e = w.ich(), da = wach() && Math.hypot(e.pos.x - HEIM.x, e.pos.z - HEIM.z) < 1.0 && e.pos.y < 3;
+    const e = w.ich(), da = !w.inLobby() && wach() && Math.hypot(e.pos.x - HEIM.x, e.pos.z - HEIM.z) < 1.0 && e.pos.y < 3;
     if (da && !heimWar) { heimWar = true; if (w.chef()) { w.heim(); return; } w.meldung('🙋 Nur der Gastgeber kann alle zur Lobby bringen', '#ccc', 1.8); }
     heimWar = !!da;
   }
@@ -612,10 +623,9 @@ export function basisBauen(w) {
     const l = tasche(e.id), g = l.reduce((q, d) => q + ART[d.art].wert, 0); for (const d of l) dingWeg(d.nr);
     if (g) { ich.g += g; merken(); } return g;
   }
-  const gutes = () => `🔩 ${ich.g} · ⭐ ${ich.l}`;
   function hud() {
     const t = w.ich() ? tasche(w.ich().id) : [], extra = t.filter(d => !ART[d.art].wert).map(d => ART[d.art].name.split(' ')[0]).join('');
     return `🔩 ${ich.g} · 🎒 ${voll(t)}/${platz()} (${t.reduce((s, d) => s + ART[d.art].wert, 0)} 🔩)${extra ? ' ' + extra : ''}${ich.h ? ' · R = ⛏️' : ''}${ich.d ? ` · G = 🧨${ich.d}` : ''}${ich.f ? ` · F = 🪤${ich.f}` : ''}${ich.t ? ' · T = 📱' : ''} · ⭐ ${ich.l}${w.ich() && sicher(w.ich().pos) ? ' · 🟢 sicher' : ''}`;
   }
-  return { lobbyBauen, greifen, heimbringen, gutes, get ort() { return ort; }, set ort(o) { ort = o === 'mine' ? 'mine' : 'raum'; }, karte, wunsch, zeigen, regeln, rundeNeu, paket, anwenden, kennt, spur, gefangen, hacken, taste, update, aus, hud, ziel: () => zielText, sicher, test: { HEIM, LAGER, imLager, PL, dinge, tueren, ich, weit, navi, erze: () => erze, sicherungen: () => sicherungen, ziele, anvisiert, bomben, fallen, inHoehle, tasche, patrouille } };
+  return { lobbyBauen, heimbringen, karte, wunsch, zeigen, regeln, rundeNeu, paket, anwenden, kennt, spur, gefangen, hacken, taste, update, aus, hud, ziel: () => zielText, sicher, test: { HEIM, LAGER, imLager, PL, dinge, tueren, ich, weit, navi, erze: () => erze, sicherungen: () => sicherungen, ziele, anvisiert, bomben, fallen, inHoehle, tasche, patrouille } };
 }

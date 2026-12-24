@@ -1546,73 +1546,67 @@ export function weitereKarten(w) {
     g.updateMatrixWorld(true);
     return { mesh: schirm, c, g: c.getContext('2d'), t, rects: [], b: TAB_B, h: TAB_H, px: TAB_PX, farbe, mitte: schirm.getWorldPosition(new THREE.Vector3()), war: [null, null] };
   };
+  const LX = -28, LZ = 10, schildWelt = schild;   // Mittelpunkt vom Lobby-Bunker
   const galerie = [];   // 👹 Monster auf Sockeln
   let wahlRing = null;
   const lobby = {
-    id: 'lobby', name: '🏠 Lobby', rand: 14.5, lobby: true,
-    stimmung: { himmel: 0x9fdcff, nebel: 0xbfe6cf, near: 30, far: 90, hemi: 0xdff4ff, boden: 0x3a5a26, hemiI: 1.1, sonne: 2.0, sonneFarbe: 0xfff1d0 },
+    id: 'lobby', name: '🏠 Lobby', rand: 118, lobby: true, hopser: true, startRy: 0,
+    get navi() { return w.mine().navi; }, get patrouille() { return w.mine().patrouille; },   // 👹 die Monster in der Mine nebenan
+    stimmung: { himmel: 0x05070a, nebel: 0x0b0f12, near: 24, far: 64, hemi: 0xeaf2ff, boden: 0xb4b0a8, hemiI: 2.6, sonne: 0, sonneFarbe: 0xffffff },
     knoepfe: [],
     bauen() {
       const K = this.knoepfe; K.length = 0;
-      boden(M({ map: TEX.erde, color: 0x9ac070, roughness: 1 }), 'gras', 200, 60);
-      // Palisade rundherum (zum Hochklettern)
-      kiste(-16, 0, -16, -15, 6, 16, MAT.holzwand, 'holz'); kiste(15, 0, -16, 16, 6, 16, MAT.holzwand, 'holz');
-      kiste(-15, 0, -16, 15, 6, -15, MAT.holzwand, 'holz'); kiste(-15, 0, 15, 15, 6, 16, MAT.holzwand, 'holz');
-      // 🌳 Riesen-Baumstumpf in der Mitte mit Aussichts-Plattform
-      saeule(0, 0, 2.2, 0, 4.5, MAT.rinde, 'holz');
-      kiste(-3.4, 4.5, -3.4, 3.4, 4.8, 3.4, MAT.holzBrett, 'holz');
-      saeule(0, 0, 0.5, 4.8, 9, MAT.rinde, 'holz');
-      kiste(-2, 9, -2, 2, 9.3, 2, MAT.holzBrett, 'holz');
-      for (let k = 0; k < 6; k++) { const wk = k / 6 * Math.PI * 2; deko(new THREE.SphereGeometry(2.6, 12, 9), M({ color: k % 2 ? 0x4f9a3a : 0x3f8a2e, roughness: 0.9 }), Math.cos(wk) * 2.8, 12.9, Math.sin(wk) * 2.8); }
-      // 🌀 Karten-Tore an der Nordwand: reinlaufen = Karte aussuchen
+      // 🏢 Weißer Bunker mit der Mine nebenan (gebaut in basis.js). Alles hier unten ist vom Raum-Mittelpunkt aus gerechnet
+      w.mine().bauen();
+      const stahl = M({ color: 0x4a545c, metalness: 0.3, roughness: 0.5 });
+      const kiste = (a, b, c, d, e, f, ...r) => w.kiste(a + LX, b, c + LZ, d + LX, e, f + LZ, ...r), saeule = (x, z, ...r) => w.saeule(x + LX, z + LZ, ...r), deko = (g, m, x, y, z, ...r) => w.deko(g, m, x + LX, y, z + LZ, ...r);
+      const schild = (t, x, y, z, ...r) => schildWelt(t, x + LX, y, z + LZ, ...r), ort = (x, y, z) => new THREE.Vector3(x + LX, y, z + LZ);
+      // 🌀 Karten-Tore links und rechts vom Minen-Tor: reinlaufen = Karte aussuchen
       LOBBY_KARTEN.forEach(([id, name, farbe, hex], i) => {
-        const x = (i - (LOBBY_KARTEN.length - 1) / 2) * Math.min(5, 25 / (LOBBY_KARTEN.length - 1)), z = -14.6;
-        kiste(x - 1.7, 0, z - 0.3, x - 1.3, 3.4, z + 0.3, MAT.holzBrett, 'holz'); kiste(x + 1.3, 0, z - 0.3, x + 1.7, 3.4, z + 0.3, MAT.holzBrett, 'holz');
-        kiste(x - 1.7, 3.4, z - 0.3, x + 1.7, 3.8, z + 0.3, MAT.holzBrett, 'holz');
-        const glas = deko(new THREE.PlaneGeometry(2.6, 3.4), M({ color: hex, emissive: hex, emissiveIntensity: 0.9, transparent: true, opacity: 0.75, side: THREE.DoubleSide }), x, 1.7, z + 0.05, false);
+        const h = LOBBY_KARTEN.length / 2, k = i < h ? i - h : i - h + 1, x = Math.sign(k) * (4 + (Math.abs(k) - 1) * 3.1), z = -14.6;   // die Mitte bleibt frei für die Mine
+        kiste(x - 1.5, 0, z - 0.3, x - 1.2, 3.4, z + 0.3, stahl, 'metall'); kiste(x + 1.2, 0, z - 0.3, x + 1.5, 3.4, z + 0.3, stahl, 'metall');
+        kiste(x - 1.5, 3.4, z - 0.3, x + 1.5, 3.8, z + 0.3, stahl, 'metall');
+        const glas = deko(new THREE.PlaneGeometry(2.4, 3.4), M({ color: hex, emissive: hex, emissiveIntensity: 0.9, transparent: true, opacity: 0.75, side: THREE.DoubleSide }), x, 1.7, z + 0.05, false);
         glas.userData.portal = true;
-        schild([name], x, 4.5, z + 0.35, 0, 3.0, farbe, 0.95);
-        K.push({ art: 'karte', wert: id, pos: new THREE.Vector3(x, 0.9, z + 0.6), r: 1.4, koerper: true, mesh: glas });
+        schild([name], x, 4.5, z + 0.35, 0, 2.9, farbe, 0.92);
+        K.push({ art: 'karte', wert: id, pos: ort(x, 0.9, z + 0.6), r: 1.3, koerper: true, mesh: glas });
       });
       // 📱 Zwei Tablets auf Ständern (statt der alten Wand-Knöpfe): links Anziehen + Monster, rechts Spielmodus + Einstellungen
       tablets.length = 0;
-      tablets.push(tabletBauen(-9.6, 0.5, Math.PI / 2, '#ffb070'), tabletBauen(9.6, 0.5, -Math.PI / 2, '#6fd3ff'));
+      tablets.push(tabletBauen(-9.6 + LX, 0.5 + LZ, Math.PI / 2, '#ffb070'), tabletBauen(9.6 + LX, 0.5 + LZ, -Math.PI / 2, '#6fd3ff'));
       K.push({ art: 'tablet', nr: 0, pos: tablets[0].mitte, r: 2.2 }, { art: 'tablet', nr: 1, pos: tablets[1].mitte, r: 2.2 });
       // 👹 Monster-Galerie: jedes Monster dreht sich auf seinem Sockel, davor ein Knopf zum Aussuchen
       galerie.length = 0;
       const liste = w.monsterListe ? w.monsterListe() : [];
       const MFARBEN = ['#9dff6a', '#c8ccd2', '#b8d070', '#ff5a5a', '#8a8aff', '#ffb070'];
       liste.forEach(([typ, name, waffe], i) => {
-        const x = (i - (liste.length - 1) / 2) * Math.min(4.4, 24 / Math.max(1, liste.length - 1)), z = -9.2, farbe = MFARBEN[i % MFARBEN.length];
+        const h = Math.ceil(liste.length / 2), k = i < h ? i : i - h, x = (i < h ? -1 : 1) * (4.1 + k * Math.min(3, 9.4 / Math.max(1, h - 1))), z = -9.2, farbe = MFARBEN[i % MFARBEN.length];
         saeule(x, z, 1.0, 0, 0.6, MAT.fels, 'stein');
         deko(new THREE.TorusGeometry(1.0, 0.06, 6, 28), M({ color: new THREE.Color(farbe), emissive: new THREE.Color(farbe), emissiveIntensity: 0.6 }), x, 0.62, z, false).rotation.x = Math.PI / 2;
-        if (w.monsterBauen) { const m = w.monsterBauen(typ); m.position.set(x, 1.15, z); m.scale.multiplyScalar(0.85); m.traverse(o => { o.castShadow = true; }); w.gruppe.add(m); galerie.push({ typ, m, x, z }); }
-        schild([name, waffe], x, 3.6, z, 0, 3.4, farbe, 1.3);   // (aussuchen jetzt am 📱 Tablet)
+        if (w.monsterBauen) { const m = w.monsterBauen(typ); m.position.set(x + LX, 1.15, z + LZ); m.scale.multiplyScalar(0.85); m.traverse(o => { o.castShadow = true; }); w.gruppe.add(m); galerie.push({ typ, m, x: x + LX, z: z + LZ }); }
+        schild([name, waffe], x, 3.6, z, 0, 2.7, farbe, 1.05);   // (aussuchen jetzt am 📱 Tablet)
       });
       wahlRing = deko(new THREE.TorusGeometry(1.25, 0.1, 8, 32), M({ color: 0xffd23f, emissive: 0xffd23f, emissiveIntensity: 1.2 }), 0, 0.7, -9.2, false);
       wahlRing.rotation.x = Math.PI / 2; wahlRing.visible = false;
       // 🔴 Der große rote LOS-Knopf auf dem Podest
-      kiste(-1.6, 0, 9.4, 1.6, 0.3, 12.2, MAT.holzBrett, 'holz');
+      kiste(-1.6, 0, 9.4, 1.6, 0.3, 12.2, stahl, 'metall');
       saeule(0, 10.5, 0.9, 0.3, 0.55, M({ color: 0x444444, roughness: 0.6 }), 'stein');
       const los = saeule(0, 10.5, 0.7, 0.55, 0.8, M({ color: 0xe02020, emissive: 0xff2020, emissiveIntensity: 0.45, roughness: 0.3 }), 'stein');
-      K.push({ art: 'los', pos: new THREE.Vector3(0, 0.8, 10.5), r: 1.1, mesh: los });
+      K.push({ art: 'los', pos: ort(0, 0.8, 10.5), r: 1.1, mesh: los });
       // 📋 Tafel: was ist ausgesucht?
       tafel = schildTex(['…'], '#ffd23f', '#1f3a1a', 1024, 512);
       const tm = deko(new THREE.PlaneGeometry(8, 4), M({ map: tafel.t, roughness: 0.9, emissive: 0xffffff, emissiveMap: tafel.t, emissiveIntensity: 0.45 }), 0, 3.6, 14.9, false);
       tm.rotation.y = Math.PI;
-      kiste(-4.3, 1.4, 14.95, 4.3, 5.8, 15, MAT.holzBrett, 'holz');
-      // ⛏️ Tunnel in die Mine + Werkzeug-Laden + Level-Tafel (gebaut in basis.js)
-      if (w.minenEingang) K.push({ art: 'mine', koerper: true, ...w.minenEingang() });
+      kiste(-4.3, 1.4, 14.95, 4.3, 5.8, 15, stahl, 'metall');
       // 🛍️ Laden-Stand in der Ecke
-      kiste(9, 0, 10, 13, 0.6, 11, MAT.holzBrett, 'holz');
-      for (const [x, z] of [[9.1, 10.1], [12.9, 10.1], [9.1, 13.9], [12.9, 13.9]]) saeule(x, z, 0.12, 0, 3.2, MAT.rinde, 'holz');
-      kiste(8.6, 3.2, 9.6, 13.4, 3.45, 14.4, M({ color: 0xe0503a, roughness: 0.8 }), 'holz');
+      kiste(9, 0, 10, 13, 0.6, 11, stahl, 'metall');
+      for (const [x, z] of [[9.1, 10.1], [12.9, 10.1], [9.1, 13.9], [12.9, 13.9]]) saeule(x, z, 0.12, 0, 3.2, stahl, 'metall');
+      kiste(8.6, 3.2, 9.6, 13.4, 3.45, 14.4, M({ color: 0xe0503a, roughness: 0.8 }), 'metall');
       const ladenK = kiste(10.5, 0.6, 10.1, 11.5, 0.9, 10.9, M({ color: 0x5ac8f0, emissive: 0x5ac8f0, emissiveIntensity: 0.3 }), 'stein');
       schild(['🛍️ Affen-Laden', 'Knopf drücken!'], 11, 2.4, 9.85, Math.PI, 3.6, '#5ac8f0', 1.4);
-      K.push({ art: 'laden', pos: new THREE.Vector3(11, 0.9, 10.5), r: 1.0, mesh: ladenK });
+      K.push({ art: 'laden', pos: ort(11, 0.9, 10.5), r: 1.0, mesh: ladenK });
       // Ein paar Kisten und Pilze zum Rumklettern
-      kiste(-11, 0, 9, -8.5, 1.5, 11.5, MAT.holzBrett, 'holz'); kiste(-10.5, 1.5, 9.5, -9, 2.6, 11, MAT.holzBrett, 'holz');
-      kiste(-12, 0, -12, -10, 2.2, -10, MAT.fels, 'stein'); kiste(10, 0, -12, 12, 1.4, -10, MAT.fels, 'stein');
+      kiste(-11, 0, 9, -8.5, 1.5, 11.5, stahl, 'metall'); kiste(-10.5, 1.5, 9.5, -9, 2.6, 11, stahl, 'metall');
       kiste(-1, 0, 4.5, 1, 0.6, 6.5, M({ color: 0x3a7bd5, roughness: 0.5 }), 'pilz', { huepf: true });
     },
     // 👹 Welches Monster habe ich? Goldener Ring drum
@@ -1654,10 +1648,12 @@ export function weitereKarten(w) {
       zeilen.forEach((z, i) => { let gr = i === 0 ? 74 : 58; g.font = `bold ${gr}px sans-serif`; while (gr > 12 && g.measureText(z).width > b - 80) { gr -= 4; g.font = `bold ${gr}px sans-serif`; } g.fillStyle = i === 0 ? '#ffd23f' : i === zeilen.length - 1 ? '#ff7a6a' : '#ffffff'; g.fillText(z, b / 2, 80 + i * ((h - 140) / Math.max(1, zeilen.length - 1))); });
       t.needsUpdate = true;
     },
-    spawn(i, n) { const wk = i / n * Math.PI * 2 + 0.3; return [Math.cos(wk) * 6, 1, Math.sin(wk) * 6]; },
-    wander() { return new THREE.Vector3((Math.random() - 0.5) * 24, 0, (Math.random() - 0.5) * 24); },
-    menuKamera: kreisen(13, 7, 3),
+    spawn: i => [LX - 3 + (i % 4) * 2, 0.5, LZ - 0.5 + (Math.floor(i / 4) % 3) * 1.4],
+    wander: () => new THREE.Vector3(LX, 0, LZ),
+    menuKamera(t, k) { k.position.set(LX + Math.cos(t) * 10, 5, LZ + Math.sin(t) * 10); k.lookAt(LX, 2, LZ); },
     update(dt, zeit) {
+      w.mine().karte.update(dt, zeit);
+      const inMine = w.kamera.position.z < -14; for (const g of galerie) g.m.visible = !inMine;
       for (const k of this.knoepfe) if (k.mesh && k.mesh.userData.portal) k.mesh.material.emissiveIntensity = 0.7 + Math.sin(zeit * 3 + k.pos.x) * 0.25;
       for (const g of galerie) {
         const meins = g.typ === this.gewaehlt;
@@ -1668,7 +1664,7 @@ export function weitereKarten(w) {
       }
       if (wahlRing) wahlRing.rotation.z = zeit;
     },
-    klang(s) { const f = 1800 + Math.random() * 1400; s.ton(f, 0.12, 0.04, 'sine', f * 1.4); s.ton(f * 1.1, 0.1, 0.035, 'sine', f * 0.8, 0.16); },   // 🐦 Vögel
+    klang(s) { w.mine().karte.klang(s); },
   };
 
   // =====================================================================
@@ -3101,12 +3097,6 @@ export function weitereKarten(w) {
         }
       }
       RS_ROHR.length = 0;
-    },
-    lobby() {
-      const zz = zufall(9909);
-      for (const [x, z] of [[-13, -13], [13, -13], [-13, 13], [13, 13]]) PRE.laterne(x, z);
-      plaetze.length = 0;
-      for (let k = 0; k < 4; k++) { const p = platz(zz, 14.5, { r: 1.2, abstand: 3, wo: (x, z) => Math.abs(z) > 4 && Math.abs(x) < 12 && z > 1 && !(x < -4 && z < 9) }); if (p) PRE.bank(p[0], p[1], zz, false); }
     },
   };
   // Nach dem Bauen jeder Karte: Häuser einrichten + Deko dazu
