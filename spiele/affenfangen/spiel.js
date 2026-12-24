@@ -19,7 +19,7 @@ if (VR_TEST) {
 }
 import { weitereKarten } from './karten.js?v=35';
 import { fotosFuerKarte, fotoMerken, fotoStand } from './texturen.js?v=2';
-import { weiteBauen, WEIT, THEMEN as WEIT_THEMEN } from './weite.js?v=1';   // 🌍 riesige Welt um jede Karte
+import { weiteBauen, WEIT, THEMEN as WEIT_THEMEN } from './weite.js?v=2';   // 🌍 riesige Welt um jede Karte
 import * as ANI from './animation.js?v=2';
 import { koerperSpiel } from './koerper.js?v=5';
 import { meshSchnitt } from './schnitt.js?v=2';
