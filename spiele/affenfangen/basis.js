@@ -43,6 +43,12 @@ export function basisBauen(w) {
     fels: malTextur(256, (g, n, z) => { g.fillStyle = '#5a5058'; g.fillRect(0, 0, n, n); flecken(g, n, z, ['#483f48', '#6c6068', '#3a333c'], 320, 3, 18); }),
     spind: malTextur(128, (g, n) => { g.fillStyle = '#4a6f8c'; g.fillRect(0, 0, n, n); for (let x = 0; x < n; x += 32) { g.fillStyle = '#2c475c'; g.fillRect(x, 0, 3, n); for (let k = 0; k < 4; k++) g.fillRect(x + 10, 12 + k * 6, 14, 2); g.fillStyle = '#c8d2d8'; g.fillRect(x + 25, 62, 3, 10); } }),
     warn: malTextur(64, (g, n) => { g.fillStyle = '#e8b820'; g.fillRect(0, 0, n, n); g.fillStyle = '#1c1c1c'; for (let i = -n; i < n * 2; i += 32) { g.beginPath(); g.moveTo(i, 0); g.lineTo(i + 16, 0); g.lineTo(i + 16 + n, n); g.lineTo(i + n, n); g.fill(); } }),
+    draussen: malTextur(256, (g, n) => {   // Blick nach draußen auf die Lobby-Lichtung
+      const h = g.createLinearGradient(0, 0, 0, n * 0.65); h.addColorStop(0, '#6fc0f5'); h.addColorStop(1, '#dff6ff'); g.fillStyle = h; g.fillRect(0, 0, n, n);
+      g.fillStyle = '#fff6c0'; g.beginPath(); g.arc(190, 50, 22, 0, 7); g.fill(); g.fillStyle = '#7a5230'; g.fillRect(0, 120, n, 48); g.fillStyle = '#5f3f24'; for (let x = 0; x < n; x += 20) g.fillRect(x, 120, 3, 48);
+      g.fillStyle = '#6fae48'; g.fillRect(0, 166, n, n); g.fillStyle = '#8a5a32'; g.fillRect(70, 60, 22, 118); g.fillStyle = '#3f8a2e'; for (const [x, y, q] of [[50, 60, 30], [82, 40, 36], [114, 62, 30]]) { g.beginPath(); g.arc(x, y, q, 0, 7); g.fill(); }
+      g.fillStyle = '#c9a878'; g.beginPath(); g.moveTo(108, 168); g.lineTo(150, 168); g.lineTo(200, n); g.lineTo(56, n); g.fill();
+    }),
     tor: malTextur(64, (g, n) => { g.fillStyle = '#fff'; g.fillRect(0, 0, n, n); g.fillStyle = '#b5b5b5'; for (let y = 0; y < n; y += 16) g.fillRect(0, y, n, 5); }),
   };
   fotoMerken({ beton: [TEX.beton], putz: [TEX.wand], fels: [TEX.fels] });
@@ -158,7 +164,7 @@ export function basisBauen(w) {
     // 🟢 Lager am Minen-Eingang: sicherer Platz, Recycler und der Ausgang zur Lobby
     kiste(-31.9, 0, -10.9, -30.7, 1.4, -9.1, MAT.gruen, 'metall'); deko(new THREE.BoxGeometry(0.06, 0.5, 1.2), MAT.sicher, -30.66, 0.9, -10, false); schild(['♻️ RECYCLER', 'Beute → 🔩 Schrauben'], -30.7, 2.2, -10, Math.PI / 2, 2.2, 0.8, '#8dffa8');
     for (const d of [-1.3, 1.3]) kiste(-25.2, 0, -10 + d - 0.15, -24.7, 2.9, -10 + d + 0.15, MAT.holz, 'holz'); kiste(-25.2, 2.75, -11.45, -24.7, 3.05, -8.55, MAT.holz, 'holz');
-    const hell = deko(new THREE.PlaneGeometry(2.4, 2.75), new THREE.MeshBasicMaterial({ color: 0xcdf5c0 }), -24.75, 1.4, -10, false); hell.rotation.y = -Math.PI / 2; schild(['🏠 ZUR LOBBY', 'Beute wird verkauft'], -25.25, 3.5, -10, -Math.PI / 2, 2.6, 0.8, '#8dffa8');
+    const hell = deko(new THREE.PlaneGeometry(2.4, 2.75), new THREE.MeshBasicMaterial({ map: TEX.draussen }), -24.75, 1.4, -10, false); hell.rotation.y = -Math.PI / 2; schild(['🏠 ZUR LOBBY', 'Beute wird verkauft'], -25.25, 3.5, -10, -Math.PI / 2, 2.6, 0.8, '#8dffa8');
     const ring = deko(new THREE.TorusGeometry(LAGER.r, 0.06, 6, 60), MAT.sicher, LAGER.x, 0.05, LAGER.z, false); ring.rotation.x = Math.PI / 2;
     LIFTE.length = 0; for (const [x, zz] of [[28, -62], [24, -92]]) { deko(new THREE.CylinderGeometry(1.1, 1.1, 0.12, 24), MAT.warn, x, 0.07, zz, false); deko(new THREE.BoxGeometry(0.3, 1.3, 0.3), MAT.metall, x, 0.65, zz); deko(new THREE.BoxGeometry(0.34, 0.3, 0.34), MAT.gruenAn, x, 1.3, zz, false); LIFTE.push(V(x, 1.3, zz)); }
   }
@@ -201,8 +207,9 @@ export function basisBauen(w) {
     // Holzbalken, Schienen, Lore mit Kristallen
     for (const d of [-1.3, 1.3]) deko(new THREE.BoxGeometry(0.3, 2.9, 0.3), MAT.holz, X + 2.6, 1.45, Z + d); deko(new THREE.BoxGeometry(0.34, 0.34, 3.2), MAT.holz, X + 2.62, 2.95, Z);
     for (const d of [-0.5, 0.5]) deko(new THREE.BoxGeometry(6.4, 0.08, 0.09), MAT.metall, X + 3.3, 0.1, Z + d, false); for (let k = 0; k < 10; k++) deko(new THREE.BoxGeometry(0.2, 0.05, 1.5), MAT.holz, X + 0.4 + k * 0.65, 0.04, Z, false);
-    kiste(X + 5.2, 0.35, Z - 0.6, X + 6.6, 1.15, Z + 0.6, MAT.dunkel, 'metall'); for (const a of [5.5, 6.3]) for (const d of [-0.5, 0.5]) { const m = deko(G.zyl, MAT.metall, X + a, 0.25, Z + d); m.scale.set(0.2, 0.1, 0.2); m.rotation.x = Math.PI / 2; }
-    [['gold', 5.6, -0.2], ['lila', 6.1, 0.25], ['cyan', 6.2, -0.3], ['smaragd', 5.6, 0.3]].forEach(([m, a, d], k) => { const e = deko(G.okta, MAT[m], X + a, 1.3, Z + d); e.scale.set(0.2, 0.34, 0.2); e.rotation.set(k, k * 2, 0.4); });
+    const L = Z - 2.7;   // Lore steht neben den Schienen, damit der Weg frei ist
+    kiste(X + 4.2, 0.35, L - 0.5, X + 5.6, 1.15, L + 0.5, MAT.dunkel, 'metall'); for (const a of [4.5, 5.3]) for (const d of [-0.42, 0.42]) { const m = deko(G.zyl, MAT.metall, X + a, 0.25, L + d); m.scale.set(0.2, 0.1, 0.2); m.rotation.x = Math.PI / 2; }
+    [['gold', 4.6, -0.2], ['lila', 5.1, 0.2], ['cyan', 5.2, -0.25], ['smaragd', 4.6, 0.25]].forEach(([m, a, d], k) => { const e = deko(G.okta, MAT[m], X + a, 1.3, L + d); e.scale.set(0.2, 0.34, 0.2); e.rotation.set(k, k * 2, 0.4); });
     schild(['⛏️ MINE', 'Reinlaufen!'], X + 2.7, 3.75, Z, Math.PI / 2, 3, 1.05, '#ffd23f', '#2a1c08');
     return { pos: V(X + 1, 0.9, Z), r: 1.15 };
   }

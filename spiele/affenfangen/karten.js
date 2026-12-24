@@ -3106,7 +3106,7 @@ export function weitereKarten(w) {
       const zz = zufall(9909);
       for (const [x, z] of [[-13, -13], [13, -13], [-13, 13], [13, 13]]) PRE.laterne(x, z);
       plaetze.length = 0;
-      for (let k = 0; k < 4; k++) { const p = platz(zz, 14.5, { r: 1.2, abstand: 3, wo: (x, z) => Math.abs(z) > 4 && Math.abs(x) < 12 && z > 1 }); if (p) PRE.bank(p[0], p[1], zz, false); }
+      for (let k = 0; k < 4; k++) { const p = platz(zz, 14.5, { r: 1.2, abstand: 3, wo: (x, z) => Math.abs(z) > 4 && Math.abs(x) < 12 && z > 1 && !(x < -4 && z < 9) }); if (p) PRE.bank(p[0], p[1], zz, false); }
     },
   };
   // Nach dem Bauen jeder Karte: Häuser einrichten + Deko dazu

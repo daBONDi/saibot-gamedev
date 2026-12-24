@@ -4883,7 +4883,7 @@ function ereignisZeigen(ev) {
         const tipp = { jagd: `Erwischt zusammen ${JAGD_ZIEL} Mal jemanden, bevor die Zeit um ist!`, seeker: 'Fang in 2 Minuten alle 4 Affen!', raeuber: '👮 Gendarm: Fang die Räuber und bewach das 🔒 Gefängnis!', fangen: 'Fang jemanden, dann ist der dran!' }[m] || 'Fang alle!';
         meldung(`${monsterEmoji(ich.monsterTyp)} DU BIST ${viele ? 'EIN' : 'DAS'} MONSTER!<br><small>${tipp} R = ${waffeText()}</small>`, '#ff7a3d', 3.5); SFX.knurren();
       } else {
-        const tipp = { jagd: `Die Monster brauchen ${JAGD_ZIEL} Fänge. Wer erwischt wird, kommt weit weg wieder!`, seeker: 'Der Seeker will dich fangen – halte 2 Minuten durch!', raeuber: '🦹 Räuber: Lauf weg! Käfig berühren = Freunde frei 🔓', parasit: 'Sei LEISE und versteck dich!', basis: '✋ Hand auf Beute = einsammeln · Bring sie hierher zum ♻️ Recycler · Sei leise, ein Monster HÖRT dich!' }[m] || 'Lauf weg!';
+        const tipp = { jagd: `Die Monster brauchen ${JAGD_ZIEL} Fänge. Wer erwischt wird, kommt weit weg wieder!`, seeker: 'Der Seeker will dich fangen – halte 2 Minuten durch!', raeuber: '🦹 Räuber: Lauf weg! Käfig berühren = Freunde frei 🔓', parasit: 'Sei LEISE und versteck dich!', basis: BA.ort === 'mine' ? '⛏️ DIE MINE!<br>Sammle Beute und hau Kristalle kaputt (R). Aber leise: Hier laufen Monster herum! 🟢 Der grüne Kreis ist sicher' : '✋ Hand auf Beute = einsammeln · Bring sie hierher zum ♻️ Recycler · Sei leise, ein Monster HÖRT dich!' }[m] || 'Lauf weg!';
         meldung(`🐒 DU BIST EIN AFFE!<br><small>${tipp}</small>`, '#b7f5c5', 3.5);
       }
     }
@@ -5513,7 +5513,6 @@ function mineBetreten() {
   const m = $('modus').value; $('modus').value = 'basis'; BA.ort = 'mine';
   if (netz.aktiv) hostStarten(false); else offlineStarten(false);
   $('modus').value = m; SFX.zellentuer();
-  meldung('⛏️ DIE MINE!<br><small>Sammle Beute und hau Kristalle kaputt (R). Aber leise: Hier laufen Monster herum! 🟢 Der grüne Kreis ist sicher</small>', '#ffd23f', 4.5);
 }
 function vorDenTunnel() { ich.pos.set(-7.4, 0.6, 5.7); ich.vel.set(0, 0, 0); ich.letztePos.copy(ich.pos); gier = ich.ry = -Math.PI / 2; verlauf.length = 0; }
 function heimMeldung(g) { if (g > 0) { meldung(`♻️ Beute verkauft: +${g} 🔩<br><small>Kauf dir etwas im Laden neben dem Tunnel!</small>`, '#8dffa8', 3.5); SFX.befreit(); } return g > 0; }
