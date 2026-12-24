@@ -74,11 +74,13 @@
           <option value="seeker">🔎 Seeker (1 Seeker, 4 Affen, 2 Minuten – wer gefangen ist, ist raus)</option>
           <option value="jagd">🔁 Immer-Wieder-Fangen (Monster brauchen 15 Fänge – erwischte Affen kommen weit weg wieder)</option>
           <option value="speedrun">⚡ Speedrun (Zufalls-Strecke auf Zeit, höchstens 5 Minuten)</option>
+          <option value="basis">⛏️ Basis + Mine (Beute sammeln, Spitzhacke kaufen, Mine öffnen – Monster suchen dich)</option>
           <option value="sandbox">🧪 Sandbox (alles ausprobieren: verwandeln, Bots holen, bauen, fliegen)</option>
           <option value="frei">🌴 Freies Klettern (üben)</option>
         </select>
       </div>
       <div id="srInfo" hidden style="font-size:.85rem;background:rgba(18,201,189,.16);border-radius:10px;padding:.45rem .7rem;margin:.2rem 0 .5rem">⚡ Du bist <b>Zisch</b>, der Speedrun-Affe. Die Strecke wird jedes Mal neu gewürfelt! „Bots sind“ stellt ein, wie schwer sie wird. <b>R</b> = von vorne · <b>T</b> = zum letzten Tor · <b>Enter</b> = neue Strecke</div>
+      <div id="baInfo" hidden style="font-size:.85rem;background:rgba(181,107,255,.18);border-radius:10px;padding:.45rem .7rem;margin:.2rem 0 .5rem">⛏️ Alle Affen arbeiten zusammen! Ziel auf Beute und drück eine <b>Hand</b> = einsammeln. Im Startraum verkaufst du alles für 🔩 Schrauben. <b>R</b> = Spitzhacke. Der Hunter <b>hört</b> dich, die anderen Monster <b>sehen</b> dich.</div>
       <div class="zeile"><b>Karte:</b>
         <select id="karte">
           <option value="urwald">🌴 Urwald-Tempel</option>
@@ -185,7 +187,7 @@
   <script type="importmap">
   { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/", "iwer": "https://cdn.jsdelivr.net/npm/iwer@2.9.2/build/iwer.module.js", "@iwer/devui": "https://cdn.jsdelivr.net/npm/@iwer/devui@2.9.2/build/iwer-devui.module.js" } }
   </script>
-  <script type="module" src="spiel.js?v=135"></script>
+  <script type="module" src="spiel.js?v=136"></script>
   <script src="../../handy.js?v=2"></script>
   <script>
     Handy.start({
@@ -199,6 +201,7 @@
         { text: '✋', name: 'Rechte Hand', taste: 'e', groesse: 'gross', zielen: true },
         { text: '⤴', name: 'Hüpfer', taste: ' ' },
         { text: '🪓', name: 'Waffe', taste: 'r', wenn: () => !!(window.affenHandy && window.affenHandy.monster) },
+        { text: '⛏️', name: 'Spitzhacke', taste: 'r', wenn: () => !!(window.affenHandy && window.affenHandy.basis) },
         { text: '🔄', name: 'Von vorne', taste: 'r', wenn: () => !!(window.affenHandy && window.affenHandy.speedrun) },
       ],
       oben: [ { text: '⏸', tippen: 'Escape' } ]
