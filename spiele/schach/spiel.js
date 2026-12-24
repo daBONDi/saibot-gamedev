@@ -196,7 +196,7 @@ function klack(wann, laut, hoch = 900) { const n = ac.sampleRate * 0.06 | 0, b =
 function klang(a) { if (!ac) return; if (a === 'wahl') { klack(0, 0.25, 1500); return; } klack(0.38, 0.9); if (a === 'schlag') klack(0.46, 0.8, 600); if (a === 'schach') { ton(660, 0.45, 0.2, 0.12); ton(880, 0.58, 0.3, 0.12); } if (a === 'ende') [523, 659, 784, 1047].forEach((f, i) => ton(f, 0.6 + i * 0.14, 0.5, 0.12)); }
 
 // ---------- Bild für Bild ----------
-let vorher = performance.now(), breite = 0, hochB = 0;
+let weiter_ = 1, vorher = performance.now(), breite = 0, hochB = 0;
 function schleife(jetzt) {
   const dt = Math.min(0.05, (jetzt - vorher) / 1000); vorher = jetzt;
   if (breite !== innerWidth || hochB !== innerHeight) { breite = innerWidth; hochB = innerHeight; renderer.setSize(breite, hochB); kamera.aspect = breite / hochB; kamera.setViewOffset(breite, hochB, 0, Math.round(hochB * 0.035), breite, hochB);   /* etwas höher, damit die Knöpfe nichts verdecken */ }
@@ -206,7 +206,7 @@ function schleife(jetzt) {
   }
   if (!laeuft && !$('start').hidden) zAz = az += dt * 0.12;
   az += (zAz - az) * (1 - Math.exp(-dt * 6)); hoehe += (zHoehe - hoehe) * (1 - Math.exp(-dt * 6));
-  const e = abst * Math.max(1, 1.12 / kamera.aspect); kamera.position.set(Math.sin(az) * Math.cos(hoehe) * e, Math.sin(hoehe) * e, Math.cos(az) * Math.cos(hoehe) * e); kamera.lookAt(0, 0, 0);
+  weiter_ += ((oben ? 1.22 : 1) - weiter_) * (1 - Math.exp(-dt * 6)); const e = abst * Math.max(weiter_, 1.12 / kamera.aspect); kamera.position.set(Math.sin(az) * Math.cos(hoehe) * e, Math.sin(hoehe) * e, Math.cos(az) * Math.cos(hoehe) * e); kamera.lookAt(0, 0, 0);
   szene.fog.near = e + 9; szene.fog.far = e + 32; renderer.render(szene, kamera); requestAnimationFrame(schleife);
 }
 brettBauen(); figurenStellen(); wahlZeigen(); menue(); requestAnimationFrame(schleife);
