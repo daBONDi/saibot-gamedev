@@ -172,7 +172,9 @@ export function weiteBauen(w) {
   function bauen(id, R, hoehe) {
     const m = materialien(), r = zufall(7100 + id.length * 31 + id.charCodeAt(1)), t = { H: 3.2, Y: hoehe, wand: null }; eimer = new Map();
     const decke = id === 'backrooms' && fassbar.find(o => o.geometry && o.geometry.type === 'BoxGeometry' && o.geometry.parameters.width > 70 && o.geometry.parameters.height < 1);
-    if (id !== 'raumstation') { bodenStrecken(); t.wand = toreBrechen(R, id) || MAT.stein; if (Array.isArray(t.wand)) t.wand = m.h1; }
+    if (id !== 'raumstation') { bodenStrecken(); t.wand = toreBrechen(R, id) || MAT.stein;
+      if (id === 'daecher') for (const o of [...gruppe.children]) if (o.isMesh && !o.isInstancedMesh && !fassbar.includes(o) && Math.max(Math.abs(o.position.x), Math.abs(o.position.z)) > R + 4) { gruppe.remove(o); o.geometry.dispose(); }   // gemalte Hochhaus-Kulisse: hier stehen jetzt echte
+      if (Array.isArray(t.wand)) t.wand = m.h1; }
     const f = FELD[id], n = Math.ceil(WEIT / RASTER), aussen = R + (id === 'backrooms' ? 7 : id === 'raumstation' ? 2 : 11);
     for (let i = -n; i <= n; i++) for (let j = -n; j <= n; j++) {
       const wackel = id === 'daecher' || id === 'backrooms' ? 0 : 3.5, x = i * RASTER + (r() - 0.5) * 2 * wackel, z = j * RASTER + (r() - 0.5) * 2 * wackel;
