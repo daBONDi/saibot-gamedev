@@ -29,7 +29,7 @@ import { kinoGrafik } from './grafik.js?v=4';
 import { aufgabenBauen } from './aufgaben.js?v=1';
 import { kosmetikAnbauen, koOk, zufallsKo, laden, bananenDazu, ladenZeigen, KOSMETIK, SLOTS, koSichern } from './kosmetik.js?v=8';
 
-const VERSION = 45;
+const VERSION = 46;
 const VORSILBE = 'affenfangen-raum-';
 const PEERJS_URL = 'https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js';
 const MAX_SPIELER = 10;
@@ -161,13 +161,13 @@ const kopflampe = new THREE.PointLight(0xfff0c8, 0, 16, 1.4);
 kamera.add(kopflampe); kopflampe.position.set(0, 0.1, 0);
 const kopfSpot = new THREE.SpotLight(0xfff0c8, 0, 30, 0.55, 0.5, 1.2);
 kamera.add(kopfSpot); kamera.add(kopfSpot.target); kopfSpot.target.position.set(0, 0, -1);
-let nachtAn = false;
+let nachtAn = false, sichtWeite = 1;   // 📏 Riesen sehen weiter durch den Nebel
 function stimmungSetzen(nacht) {
   nachtAn = nacht;
   const s = karte ? karte.stimmung : { himmel: 0x9fdcff, nebel: 0xa8dcc0, near: 28, far: 95, hemi: 0xcff0ff, boden: 0x2d4a1e, hemiI: 1.0, sonne: 2.0, sonneFarbe: 0xfff1d0 };
   szene.background.set(nacht ? 0x070b14 : s.himmel);
   szene.fog.color.set(nacht ? 0x070b14 : s.nebel);
-  szene.fog.near = nacht ? 4 : s.near; szene.fog.far = nacht ? 34 : s.far;
+  szene.fog.near = (nacht ? 4 : s.near) * sichtWeite; szene.fog.far = (nacht ? 34 : s.far) * sichtWeite;
   himmel.color.set(s.hemi); himmel.groundColor.set(s.boden);
   himmel.intensity = nacht ? 0.22 : s.hemiI;
   sonne.intensity = nacht ? (s.sonne ? 0.25 : 0) : s.sonne; sonne.color.set(nacht ? 0x8fa8ff : s.sonneFarbe);
@@ -2918,7 +2918,8 @@ function ichBewegen(dt) {
     ziel.y -= augeH;
     const d = ziel.sub(e.pos);
     if (d.length() > 0.9 * Math.max(1, G)) d.setLength(0.9 * Math.max(1, G));
-    k = schieben(e.pos, e.vel, d.x, d.y, d.z, R * G);
+    if (G > SB_STAMPF) { e.pos.add(d); e.pos.y = Math.max(R * G, e.pos.y); k = { boden: e.pos.y <= R * G }; }   // 🦍 Riese zieht sich durch alles durch
+    else k = schieben(e.pos, e.vel, d.x, d.y, d.z, R * G);
     e.vel.copy(schwung());
   } else {
     if (warFest) {
@@ -5089,7 +5090,7 @@ function ereignisZeigen(ev) {
     if (o === ich) meldung('✨ Wieder ganz!', '#b7f5c5', 1.2);
     SFX.plopp(1.5);
   }
-  else if (ev.k === 'sbobj' && Array.isArray(ev.p)) { sbObjektBauen(String(ev.a), zahl(ev.p[0]), zahl(ev.p[1]), zahl(ev.p[2]), !!ev.q, zahl(ev.g ?? 1, 0.3, 5) || 1); SFX.plopp(1); }
+  else if (ev.k === 'sbobj' && Array.isArray(ev.p)) { sbObjektBauen(String(ev.a), zahl(ev.p[0]), zahl(ev.p[1]), zahl(ev.p[2]), !!ev.q, zahl(ev.g ?? 1, 0.3, 20) || 1); SFX.plopp(1); }
   else if (ev.k === 'sbweg') { sbAllesWeg(); SFX.plopp(2); }
   else if (ev.k === 'knast') {
     erwischtBild(ev);
@@ -6118,7 +6119,7 @@ function gastEmpfangen(d) {
       if (e === ich) continue;
       e.waffeAus = !!a[18];   // 🦾 Mehrzweckhand
       e.nick = zahl(a[19], -1.6, 1.6);
-      e.netzGr = zahl(a[20] ?? 1, 0.1, 10) || 1;   // 📏 Sandbox-Größe
+      e.netzGr = zahl(a[20] ?? 1, 0.1, 100) || 1;   // 📏 Sandbox-Größe
       e.netzPos = new THREE.Vector3(zahl(a[1]), zahl(a[2]), zahl(a[3]));
       e.netzRy = zahl(a[4]);
       e.netzH = [new THREE.Vector3(zahl(a[5]), zahl(a[6]), zahl(a[7])), new THREE.Vector3(zahl(a[8]), zahl(a[9]), zahl(a[10]))];
@@ -6396,14 +6397,14 @@ const sb = { offen: false, bau: null, fliegen: false, geist: false, schild: fals
 const SB_HOCH = 120;   // unsichtbare Decke, damit niemand im Himmel verschwindet
 // 🎚️ Regler: [Name, kleinster, größter Wert, Schritt, Knöpfe]
 const SB_REGLER = {
-  gross: ['📏 Meine Größe', 0.1, 10, 0.1, [0.1, 0.3, 0.5, 1, 2, 3, 5, 10]],
-  botGross: ['🤖 Größe der Bots', 0.1, 10, 0.1, [0.1, 0.3, 0.5, 1, 2, 3, 5, 10]],
-  kopf: ['🎈 Kopfgröße', 0.3, 4, 0.1, [0.3, 0.5, 1, 1.5, 2, 3, 4]],
+  gross: ['📏 Meine Größe', 0.1, 100, 0.1, [0.1, 0.3, 0.5, 1, 2, 3, 5, 10, 20, 50, 100]],
+  botGross: ['🤖 Größe der Bots', 0.1, 100, 0.1, [0.1, 0.3, 0.5, 1, 2, 3, 5, 10, 20, 50, 100]],
+  kopf: ['🎈 Kopfgröße', 0.3, 10, 0.1, [0.3, 0.5, 1, 1.5, 2, 3, 5, 10]],
   tempo: ['⚡ Mein Tempo', -1000, 1000, 1, [-1000, -100, -10, -1, 0, 1, 2, 5, 10, 100, 1000]],
   botTempo: ['🤖 Tempo der Bots', -1000, 1000, 1, [-1000, -100, -10, -1, 0, 1, 2, 5, 10, 100, 1000]],
   sprung: ['🦘 Sprungkraft', 0, 20, 0.5, [0, 1, 2, 3, 5, 10, 20]],
   schwerkraft: ['🪶 Schwerkraft', -3, 10, 0.1, [-1, 0, 0.3, 1, 3, 10]],
-  bauGr: ['🧱 Größe beim Bauen', 0.3, 5, 0.1, [0.3, 0.5, 1, 2, 3, 5]],
+  bauGr: ['🧱 Größe beim Bauen', 0.3, 20, 0.1, [0.3, 0.5, 1, 2, 3, 5, 10, 20]],
   zeit: ['⏱️ Zeit', 0.1, 3, 0.1, [0.1, 0.3, 0.5, 1, 2, 3]],
 };
 const SB_LIEDER = { '': '🎵 Automatisch', monster_metal_v1: '🤘 Metal 1', monster_metal_v2: '🤘 Metal 2', monster_metal_v3: '🤘 Metal 3', monster_metal_v4: '🤘 Metal 4' };
@@ -6422,7 +6423,9 @@ function sbGroessen(dt) {
     e.gr = !an || Math.abs(ziel - alt) < 0.01 ? ziel : alt + (ziel - alt) * (1 - Math.exp(-dt * 5));
     if (an && (e === ich || chef)) { e.pos.y += R * (e.gr - alt); if (e.klettern && (e.gr > 1.6 || e.gr < 0.5)) e.klettern = null; }   // die Füße bleiben am Boden
   }
-  const nah = 0.05 * Math.min(1, ich ? grVon(ich) : 1); if (Math.abs(kamera.near - nah) > 1e-4) { kamera.near = nah; kamera.updateProjectionMatrix(); }
+  const G = ich ? grVon(ich) : 1, nah = 0.05 * (G < 1 ? G : Math.max(1, G / 5)), weit = Math.max(300, G * 16), nebel = Math.max(1, G / 6);
+  if (Math.abs(kamera.near - nah) > 1e-4 || kamera.far !== weit) { kamera.near = nah; kamera.far = weit; kamera.updateProjectionMatrix(); }
+  if (nebel !== sichtWeite) { sichtWeite = nebel; stimmungSetzen(nachtAn); }
 }
 // 🎥 Von außen: nur fürs Bild geht die Kamera nach hinten, gezielt wird weiter aus den Augen
 const aussenPos = new THREE.Vector3();
@@ -6441,14 +6444,16 @@ function sbAussenBild(malen) {
   malen(); kamera.position.copy(aussenPos); kamera.updateMatrixWorld();
 }
 function sbNormal() { Object.assign(sb, SB_NORMAL); sb.aussen = false; for (const e of affen.values()) e.sbGr = null; sb.geist = sb.schild = false; sb.lied = ''; if (sb.nacht) { sb.nacht = false; stimmungSetzen(false); } }
+const SB_STAMPF = 10;   // 🦍 größer als ×10: stapft einfach durch Bäume und Häuser, nur der Boden hält
 // ⚡ Bewegen mit Tempo-Regler: der WEG wird malgenommen, nicht der Schwung. Minus = rückwärts. Am Kartenrand ist Schluss.
 function sbSchieben(e, dt, tempo, hochAuch = false, geist = false) {
   const p = e.pos, v = e.vel, g = karte.rand - 0.5, r0 = R * grVon(e); tempo *= Math.sqrt(grVon(e));   // Riesen machen größere Schritte
   const rand = (o, d) => Math.abs(o) <= g ? clamp(o + d, -g, g) - o : d;
   const dx = rand(p.x, v.x * dt * tempo), dz = rand(p.z, v.z * dt * tempo);
+  const hoch = Math.max(SB_HOCH, r0 * 4);
   let dy = v.y * dt * (hochAuch ? tempo : 1);
-  if (p.y + dy > SB_HOCH) { dy = Math.min(0, SB_HOCH - p.y); if (v.y > 0) v.y = 0; }
-  if (!geist) return schieben(p, v, dx, Math.max(dy, -SB_HOCH * 2), dz, r0);
+  if (p.y + dy > hoch) { dy = Math.min(0, hoch - p.y); if (v.y > 0) v.y = 0; }
+  if (!geist && grVon(e) <= SB_STAMPF) return schieben(p, v, dx, Math.max(dy, -SB_HOCH * 2), dz, r0);
   p.x += dx; p.z += dz; p.y += dy;   // 👻 durch Wände: nur der Boden hält
   const boden = p.y <= r0; if (boden) { p.y = r0; if (v.y < 0) v.y = 0; }
   return { boden, wand: false, huepf: false, wasser: false, decke: false, wnx: 0, wnz: 0, deckeY: 0 };
