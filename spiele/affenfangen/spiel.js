@@ -27,7 +27,7 @@ import { basisBauen, BASIS_MONSTER } from './basis.js?v=3';
 import { kinoGrafik } from './grafik.js?v=4';
 import { kosmetikAnbauen, koOk, zufallsKo, laden, bananenDazu, ladenZeigen, KOSMETIK, SLOTS, koSichern } from './kosmetik.js?v=8';
 
-const VERSION = 38;
+const VERSION = 39;
 const VORSILBE = 'affenfangen-raum-';
 const PEERJS_URL = 'https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js';
 const MAX_SPIELER = 10;
@@ -90,7 +90,7 @@ const WAFFEN = {
   bohrer: { name: '🌀 Bohr-Arm', kraft: 'Mehrzweckhand: R = Bohrer raus/rein · E = Löcher bohren · F = durch Wände', abk: 7 },
   saege: { name: '🪚 Kettensäge', kraft: 'Mehrzweckhand: R = Säge raus/rein · E = überall durchsägen (Watte!) · F = Turbo', abk: 7 },
   robohand: { name: '🦾 Robo-Faust', kraft: 'Schlägt Kopf, Arme, Beine & Schwanz ab', abk: 0.75 },
-  hammer: { name: '🔨 Hammer', kraft: 'Berührung = PLATT · R = Druckwelle 💫', abk: 1.6 },
+  hammer: { name: '🔨 Hammer', kraft: 'Berührung = ZERPLATZT · R = Druckwelle 💫', abk: 1.6 },
   zinken: { name: '🦴 Knochen-Spieße', kraft: 'R = Spieße raus · Q / E = aufspießen · R = auseinanderreißen', abk: 0.7 },
   dolch: { name: '🗡️ Dolch', kraft: 'Sticht schnell zu – schlägt ab, worauf du zielst', abk: 0.5 },
   gebiss: { name: '🦷 Gebiss', kraft: 'Packen, ranziehen, Kopf abbeißen', abk: 1 },
@@ -3319,12 +3319,12 @@ function bilderLeeren() { for (const b of bilder) szene.remove(b.g); bilder.leng
 
 // ---------- Waffen ----------
 // 🔨 Hammer: haut auf den Boden → DRUCKWELLE. Alle Affen im Umkreis fliegen weg und sind 💫 benommen.
-// PLATT hauen geht nur mit dem echten Hammer in der Hand (siehe hammerUpdate).
+// ZERPLATZEN geht nur mit dem echten Hammer in der Hand (siehe hammerUpdate).
 const HAMMER_R = 5, BENOMMEN_ZEIT = 3.2;
 const ANGST_R = 5;     // 😱 so nah (m) muss ein Hunter sein, damit ein redender Affe Angst-Augen bekommt
 const PLATT_ZEIT = 1.8;   // 🥞 so lange liegt ein platt gehauener Affe flach wie ein Pfannkuchen da
 // 🔨 Der Hammer ist ein ECHTES Ding in der rechten Hand: Arm ausstrecken (rechte Hand-Taste) = Hammer raushalten.
-// 🥞 Wer den Hammer auch nur BERÜHRT, ist sofort PLATT (Kind-Wunsch) – egal wie schnell und egal wo.
+// 💥 Wer den Hammer auch nur BERÜHRT, ZERPLATZT sofort (Kind-Wunsch) – egal wie schnell und egal wo.
 const hamV = new THREE.Vector3(), hamD = new THREE.Vector3(), hamK = new THREE.Vector3();
 function hammerKopfOrt(e, ziel) {   // wo ist der Hammerkopf gerade? (null = Arm nicht ausgestreckt)
   hamD.subVectors(e.haende[1], e.pos);
@@ -4206,7 +4206,7 @@ function leicheMachen(e) {
   z.teile = [];
 }
 function leicheWeg(L) { for (const p of L.teile) { szene.remove(p.g); p.g.traverse(o => { if (o.geometry && o.geometry !== WATTE_GEO && o.geometry !== LOCH_SCHEIBE && o.geometry !== LOCH_TUNNEL && o.geometry !== RITZ_GEO) o.geometry.dispose(); }); } }
-function leichenWeg() { while (leichen.length) leicheWeg(leichen.pop()); for (const e of affen.values()) e.leichenNr = 0; }
+function leichenWeg() { while (leichen.length) leicheWeg(leichen.pop()); for (const e of affen.values()) e.leichenNr = 0; fetzenWeg(); }
 function leichenUpdate(dt) { if (KP) KP.update(dt); }   // fallen, liegen, getragen werden → koerper.js
 let KP = null;   // 🧸 Spielen mit den Körpern (wird unten gebaut)
 const WATTE_MAT = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1 });
@@ -4304,6 +4304,101 @@ function reissen(e, teil = 'kopf') {
   const d = ich ? ich.pos.distanceTo(wo) : 0;
   SFX.reissen(clamp(1 - d / 40, 0.1, 1));
   if (z.jaeger) { z.jaeger.packT = 0; if (z.jaeger === ich) ichHandZiel = [null, null]; }
+}
+// 💥 ZERPLATZT (Hammertimer): Stoff-Fetzen fliegen in alle Richtungen, der Kopf mit Hut saust hoch,
+//    der Körper sackt flach zusammen und auf dem Boden bleibt ein Watte-Klecks. Nur Stoff und Watte!
+const FETZEN_MAX = 130, KLECKS_MAX = 260, FETZEN_MAT = new THREE.MeshStandardMaterial({ vertexColors: true, map: FELL_TEX, roughness: 1, side: THREE.DoubleSide });
+const fetzen = [], fetzenGeos = new Map(), fzV = new THREE.Vector3(), fzM = new THREE.Matrix4(), fzQ = new THREE.Quaternion(), fzS = new THREE.Vector3();
+let klecks = null, klecksNr = 0;
+// Gewölbtes Stück Fell mit zackigem Rand: außen Fellfarbe, innen weiße Watte
+function fetzenGeo(farbe) {
+  if (fetzenGeos.has(farbe)) return fetzenGeos.get(farbe);
+  const c = new THREE.Color(farbe), liste = [];
+  for (let art = 0; art < 5; art++) {
+    const pos = [], col = [], uv = [], idx = [], N = 11, weit = 0.55 + art * 0.09, zack = Array.from({ length: N }, () => rnd(0.55, 1.15));
+    for (const innen of [0, 1]) {
+      const start = pos.length / 3, rr = innen ? 0.86 : 1;
+      for (let ring = 0; ring <= 3; ring++) for (let k = 0; k < N; k++) {
+        const w = k / N * Math.PI * 2, a = ring / 3 * weit * (0.4 + 0.6 * zack[k]) * (innen ? 0.97 : 1), q = ring === 3 ? 0.95 : 1;
+        const x = Math.sin(a) * Math.cos(w) * rr, z = Math.sin(a) * Math.sin(w) * rr, y = (Math.cos(a) * rr - 0.85) * q;
+        pos.push(x, y, z); uv.push(x + 0.5, z + 0.5);
+        if (innen) col.push(1, 0.98, 0.94); else col.push(c.r, c.g, c.b);
+      }
+      for (let ring = 0; ring < 3; ring++) for (let k = 0; k < N; k++) {
+        const a = start + ring * N + k, b = start + ring * N + (k + 1) % N, d = a + N, f = b + N;
+        if (innen) idx.push(a, d, b, b, d, f); else idx.push(a, b, d, b, f, d);
+      }
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    g.setIndex(idx); g.computeVertexNormals(); liste.push(g);
+  }
+  fetzenGeos.set(farbe, liste); return liste;
+}
+function klecksBauen() {   // flache Watte-Flecken auf dem Boden (alle zusammen nur 1 Zeichen-Aufruf)
+  const N = 14, pos = [0, 0, 0], idx = [];
+  for (let k = 0; k < N; k++) { const w = k / N * Math.PI * 2, l = k % 2 ? 0.72 : 1; pos.push(Math.cos(w) * l, 0, Math.sin(w) * l); idx.push(0, 1 + (k + 1) % N, 1 + k); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
+  klecks = new THREE.InstancedMesh(g, new THREE.MeshStandardMaterial({ color: 0xfff8ee, roughness: 1, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), KLECKS_MAX);
+  klecks.count = 0; klecks.frustumCulled = false; klecks.receiveShadow = true;
+}
+function bodenUnter(x, y, z) {   // wie hoch ist der Boden hier? (null = kein Boden in der Nähe)
+  fzV.set(x, y, z); if (inWand(fzV)) return null;
+  for (let k = 0; k < 60; k++) { fzV.y -= 0.05; if (inWand(fzV)) { let y0 = fzV.y; for (let n = 0; n < 5; n++) { fzV.y += 0.01; if (!inWand(fzV)) return fzV.y; } return y0 + 0.05; } }
+  return null;
+}
+function klecksHin(x, y, z, gr, lang, w) {
+  const b = bodenUnter(x, y, z); if (b === null) return;
+  if (!klecks) klecksBauen();
+  if (klecks.parent !== szene) szene.add(klecks);
+  fzM.compose(fzV.set(x, Math.max(0, b < 0.07 ? 0 : b) + 0.012 + (klecksNr % 20) * 0.0006, z), fzQ.setFromAxisAngle(OBEN, w), fzS.set(gr * lang, 1, gr));
+  klecks.setMatrixAt(klecksNr % KLECKS_MAX, fzM); klecksNr++; klecks.count = Math.min(klecksNr, KLECKS_MAX); klecks.instanceMatrix.needsUpdate = true;
+}
+function fetzenWeg() { while (fetzen.length) szene.remove(fetzen.pop().m); klecksNr = 0; if (klecks) klecks.count = 0; }
+function platzen(o, p, von) {
+  if (o.zerrupft) zerrupftWeg(o);
+  zerrupfen(o, null);   // Kopf, Arme, Schwanz und Körper einzeln
+  const z = o.zerrupft; if (!z) return;
+  const weg = new THREE.Vector3(); if (von) { weg.subVectors(o.pos, von.pos).setY(0); if (weg.lengthSq() > 0.01) weg.normalize(); }
+  for (const t of z.teile) {
+    if (t.name === 'rumpf') {   // Körper: sackt flach zusammen wie eine leere Hülle
+      t.platt = true; t.dreh.set(0, 0, 0); t.v.set(weg.x * 0.6, 0, weg.z * 0.6); t.g.scale.set(1.5, 0.22, 1.5);
+    } else if (t.name === 'kopf') { t.v.set(weg.x * 1.2, 7.2, weg.z * 1.2); t.dreh.set(rnd(-5, 5), rnd(-2, 2), rnd(-5, 5)); }   // Kopf mit Hut saust hoch
+    else { t.v.x = t.v.x * 1.5 + weg.x * 2; t.v.z = t.v.z * 1.5 + weg.z * 2; }
+  }
+  const geos = fetzenGeo(o.modell?.userData.grundFarbe?.getHex() ?? o.farbe), mitte = o.pos;
+  for (let k = 0; k < 26; k++) {
+    const watte = k % 4 === 3, gross = k < 7, w = rnd(0, Math.PI * 2), h = rnd(-0.25, 0.7), weit = rnd(1.5, gross ? 4 : 6.5);
+    const m = new THREE.Mesh(watte ? WATTE_GEO : geos[k % 5], watte ? WATTE_MAT : FETZEN_MAT), gr = watte ? rnd(0.05, 0.11) : gross ? rnd(0.24, 0.36) : rnd(0.1, 0.2);
+    m.position.set(mitte.x + Math.cos(w) * 0.15, mitte.y + h, mitte.z + Math.sin(w) * 0.15); m.scale.set(gr, watte ? gr * 0.7 : gr, gr);
+    if (inWand(m.position)) m.position.copy(mitte);
+    m.castShadow = gross; szene.add(m);
+    fetzen.push({ m, gr, v: new THREE.Vector3(Math.cos(w) * weit + weg.x * 2, rnd(1.5, 6), Math.sin(w) * weit + weg.z * 2), d: new THREE.Vector3(rnd(-12, 12), rnd(-6, 6), rnd(-12, 12)), ruht: false, t: 0 });
+  }
+  while (fetzen.length > FETZEN_MAX) szene.remove(fetzen.shift().m);
+  for (let k = 0; k < 24; k++) flocke(k % 2 ? p : mitte, k % 6 === 0);
+  // Watte-Klecks: in der Mitte dick, außen Spritzer, die nach außen zeigen
+  const y = mitte.y + 0.1;
+  for (let k = 0; k < 7; k++) klecksHin(mitte.x + rnd(-0.3, 0.3), y, mitte.z + rnd(-0.3, 0.3), rnd(0.16, 0.34), 1, rnd(0, 6));
+  for (let k = 0; k < 24; k++) { const w = rnd(0, Math.PI * 2), d = 0.5 + rnd(0, 1) * rnd(0.4, 1.7); klecksHin(mitte.x + Math.cos(w) * d + weg.x * 0.3, y, mitte.z + Math.sin(w) * d + weg.z * 0.3, rnd(0.03, 0.1), rnd(1.2, 3), -w); }
+}
+function fetzenUpdate(dt) {
+  for (const f of fetzen) {
+    if (f.ruht) continue;
+    const q = f.m.position; f.t += dt; f.v.y -= SCHWERKRAFT * dt;
+    q.y += f.v.y * dt;
+    if (inWand(q)) {
+      q.y -= f.v.y * dt;
+      if (f.v.y < 0) {   // gelandet: ein kleiner Hüpfer, dann flach liegen bleiben
+        if (f.v.y < -3) { f.v.y *= -0.25; f.v.x *= 0.5; f.v.z *= 0.5; }
+        else { f.ruht = true; f.m.rotation.set(Math.random() < 0.5 ? 0 : Math.PI, f.m.rotation.y, 0); q.y = (bodenUnter(q.x, q.y + 0.02, q.z) ?? q.y) + f.gr * 0.16; continue; }
+      } else f.v.y = 0;
+    }
+    q.x += f.v.x * dt; q.z += f.v.z * dt;
+    if (inWand(q)) { q.x -= f.v.x * dt; q.z -= f.v.z * dt; f.v.x *= -0.3; f.v.z *= -0.3; }
+    f.m.rotation.x += f.d.x * dt; f.m.rotation.y += f.d.y * dt; f.m.rotation.z += f.d.z * dt;
+    if (f.t > 8) f.ruht = true;
+  }
 }
 // 🌀 Durchgebohrt: ein Loch im Bauch, aus dem Watte quillt (Kuscheltier – kein Blut!)
 const LOCH_MAT = new THREE.MeshStandardMaterial({ color: 0x2a1a10, roughness: 1, side: THREE.DoubleSide });
@@ -4519,6 +4614,7 @@ function zerrupfUpdate(dt) {
       for (let k = 0; k < 8; k++) flocke(e.pos, true);
     }
   }
+  fetzenUpdate(dt);
   for (let i = flocken.length - 1; i >= 0; i--) {
     const f = flocken[i];
     f.t -= dt; f.v.y -= dt * (f.stern ? 7 : 2.5); f.v.multiplyScalar(Math.exp(-dt * (f.stern ? 0.5 : 1.8)));
@@ -5055,15 +5151,15 @@ function ereignisZeigen(ev) {
     SFX.plopp(2);
   }
   else if (ev.k === 'sonar') { spiel.sonarZeigen = 2.5; SFX.sonar(); }
-  else if (ev.k === 'hammerhieb' && Array.isArray(ev.p)) {   // 🥞 berührt = PLATT
+  else if (ev.k === 'hammerhieb' && Array.isArray(ev.p)) {   // 💥 berührt = ZERPLATZT
     const p = new THREE.Vector3(zahl(ev.p[0]), zahl(ev.p[1]), zahl(ev.p[2])), v = zahl(ev.v), o = affen.get(ev.wer);
     for (let k = 0; k < 14; k++) flocke(p, k % 2 === 0);
     const nah = ich ? clamp(1 - ich.pos.distanceTo(p) / 40, 0.08, 1) : 0.3, laut = clamp(v / 9, 0.5, 1) * nah;
     ton(60, 0.3, 0.45 * laut, 'sine', 30); rauschen(0.18, 500, 0.9, 0.45 * laut, 'lowpass'); SFX.tap('metall', 1.5 * laut);
-    ton(320, 0.25, 0.25 * nah, 'sawtooth', 60); rauschen(0.3, 900, 1.5, 0.35 * nah);   // PLATSCH
-    if (o) { o.plattT = PLATT_ZEIT; if (o.zerrupft) zerrupftWeg(o); }
-    if (o && o === ich) { for (const h of hand) { h.fest = false; h.pauseT = 0.4; } ich.warFest = false; verlauf.length = 0; wallRunEnde(0.5); ich.vel.set(0, 0, 0); meldung('🔨 PLATT GEHAUEN!', '#ff7a3d', 2); }
-    else if (ev.von === ichId) meldung(`🔨 ${name(ev.wer)} ist PLATT!`, '#ffb070', 1.5);
+    ton(320, 0.25, 0.25 * nah, 'sawtooth', 60); rauschen(0.3, 900, 1.5, 0.35 * nah);   // PUFF!
+    if (o) platzen(o, p, affen.get(ev.von));
+    if (o && o === ich) { for (const h of hand) { h.fest = false; h.pauseT = 0.4; } ich.warFest = false; verlauf.length = 0; wallRunEnde(0.5); ich.vel.set(0, 0, 0); meldung('💥 DU BIST ZERPLATZT!', '#ff7a3d', 2); }
+    else if (ev.von === ichId) meldung(`💥 ${name(ev.wer)} ist ZERPLATZT!`, '#ffb070', 1.5);
   }
   else if (ev.k === 'hammerwelle' && Array.isArray(ev.p)) {
     const p = new THREE.Vector3(zahl(ev.p[0]), zahl(ev.p[1]), zahl(ev.p[2])), wer = Array.isArray(ev.wer) ? ev.wer : [];
@@ -5075,7 +5171,7 @@ function ereignisZeigen(ev) {
       const l = Math.hypot(ich.pos.x - p.x, ich.pos.z - p.z) || 1;
       for (const h of hand) { h.fest = false; h.pauseT = 0.45; } ich.warFest = false; verlauf.length = 0; wallRunEnde(0.5);
       ich.vel.set((ich.pos.x - p.x) / l * 6.5, 6.5, (ich.pos.z - p.z) / l * 6.5);
-      meldung('💫 BENOMMEN!<br><small>Jetzt reicht ein fester Hammer-Treffer = PLATT – weg hier!</small>', '#ffd166', 2);
+      meldung('💫 BENOMMEN!<br><small>Weg hier – wenn dich der Hammer berührt, zerplatzt du!</small>', '#ffd166', 2);
     }
     else if (ev.von === ichId && wer.length) meldung(`💫 ${wer.length === 1 ? name(wer[0]) + ' ist' : wer.length + ' Affen sind'} benommen – Hammer ausstrecken (E) und DRAUF!`, '#ffb070', 1.6);
   }
@@ -5287,7 +5383,7 @@ vorschauSzene.add(new THREE.HemisphereLight(0xffffff, 0x445533, 1.3));
 const vorschauSonne = new THREE.DirectionalLight(0xfff1d0, 1.8); vorschauSonne.position.set(2, 4, 3); vorschauSzene.add(vorschauSonne);
 const vorschauKamera = new THREE.PerspectiveCamera(80, innerWidth / innerHeight, 0.05, 50);
 addEventListener('resize', () => { vorschauKamera.aspect = innerWidth / innerHeight; vorschauKamera.updateProjectionMatrix(); });
-function waffeText() { if (ich && istMz(ich)) return (istSaege(ich) ? '🪚 Kettensäge' : '🌀 Bohrer') + ' aus der 🦾 Mehrzweckhand fahren (nochmal R = Roboterhand) · ' + (istSaege(ich) ? 'E halten = an einer Stelle durchsägen · F = Turbo' : 'E halten = Löcher bohren · F = durch die Wand'); if (ich && istFaul(ich)) return '🧟 Q/E halten = packen · loslassen = zu dir ranziehen · R = Kopf beißen · Maus-Ruck = Kopf ab! Hand-Taste nochmal = Affen loslassen'; if (ich && istHunter(ich)) return '✊ Packen & Reißen – nur KOPF AB fängt!'; if (ich && istCyborg(ich)) return '🦾 Robo-Faust (R): schlägt ab, worauf du zielst · Q = packen, dann E/R hauen – Kopf ab = gefangen!'; if (ich && istBohrer(ich)) return '🌀 Links (Q) packen, rechts (E) Löcher bohren – wo du hinzielst! 3 Löcher = gefangen!'; if (ich && waffeOk(ich.waffe) === 'hammer') return '🔨 Hammer: E halten = ausstrecken. Wer ihn berührt, ist sofort PLATT! R = Druckwelle (macht 💫 benommen).'; if (ich && waffeOk(ich.waffe) === 'zinken') return '🦴 Spieße raus! Dann Q = links, E = rechts aufspießen. Affe steckt drauf? Nochmal R = auseinanderreißen!'; if (ich && waffeOk(ich.waffe) === 'dolch') return '🗡️ Dolch (R): sticht ganz schnell zu – schlägt ab, worauf du zielst. Kopf ab = gefangen!'; if (ich && waffeOk(ich.waffe) === 'hacke') return '⛏️ Spitzhacke (R): schlägt Teile ab – Kopf ab = gefangen!'; const w = WAFFEN[waffeOk(ich && ich.waffe)]; return `${w.name} (${w.kraft})`; }
+function waffeText() { if (ich && istMz(ich)) return (istSaege(ich) ? '🪚 Kettensäge' : '🌀 Bohrer') + ' aus der 🦾 Mehrzweckhand fahren (nochmal R = Roboterhand) · ' + (istSaege(ich) ? 'E halten = an einer Stelle durchsägen · F = Turbo' : 'E halten = Löcher bohren · F = durch die Wand'); if (ich && istFaul(ich)) return '🧟 Q/E halten = packen · loslassen = zu dir ranziehen · R = Kopf beißen · Maus-Ruck = Kopf ab! Hand-Taste nochmal = Affen loslassen'; if (ich && istHunter(ich)) return '✊ Packen & Reißen – nur KOPF AB fängt!'; if (ich && istCyborg(ich)) return '🦾 Robo-Faust (R): schlägt ab, worauf du zielst · Q = packen, dann E/R hauen – Kopf ab = gefangen!'; if (ich && istBohrer(ich)) return '🌀 Links (Q) packen, rechts (E) Löcher bohren – wo du hinzielst! 3 Löcher = gefangen!'; if (ich && waffeOk(ich.waffe) === 'hammer') return '🔨 Hammer: E halten = ausstrecken. Wer ihn berührt, ZERPLATZT! R = Druckwelle (macht 💫 benommen).'; if (ich && waffeOk(ich.waffe) === 'zinken') return '🦴 Spieße raus! Dann Q = links, E = rechts aufspießen. Affe steckt drauf? Nochmal R = auseinanderreißen!'; if (ich && waffeOk(ich.waffe) === 'dolch') return '🗡️ Dolch (R): sticht ganz schnell zu – schlägt ab, worauf du zielst. Kopf ab = gefangen!'; if (ich && waffeOk(ich.waffe) === 'hacke') return '⛏️ Spitzhacke (R): schlägt Teile ab – Kopf ab = gefangen!'; const w = WAFFEN[waffeOk(ich && ich.waffe)]; return `${w.name} (${w.kraft})`; }
 let ladenOffen = false;
 function vorschauZeigen() {
   if (vorschau) vorschauSzene.remove(vorschau);
@@ -6347,4 +6443,4 @@ if ($('vrTest')) {   // 🧪 Seite mit Emulator neu laden (oder wieder ohne)
 }
 
 // Für Tests von außen
-window.AFFEN = { SR, BA, gastEmpfangen, hostEmpfangen, netz, GRAFIK, KOLL, tasten, ichBewegen, voice, voiceAbspielen, stimmeBauen, stimmeSetzen, stimmeArt, waffeAusloesen, faulBeissen, fotoStand, kopfKippen, zustandPaket, musikWunsch, neuerAffe, sicherePlaetze, weitWeg, karteLaden, erwischen, inWand, get KP() { return KP; }, mzSetzen, mzUmschalten, schneiden, erwischtBild, halbieren, tabletKnopf, tabletsMalen, get karte() { return karte; }, aufspiessen, vr, vrKlettern, vrKameraSetzen, vrTafelUpdate, leichen, ritzZiel, packWunsch, faulMund, haltePunkt, lochSchnitt, monsterFrei, faenge, monsterWaehlen, sb, sbRolle, sbBot, sbBauen, sbAuf, sbZu, KOLL_N: () => KOLL.length, hammerKopfOrt, baueMuetze, MUETZE_ORT, MONSTER_TYPEN, lochMesh, bauchLoch, WR, tasten, MUSIK, spiel, affen, hand, lavaSetzen, get ich() { return ich; }, offlineStarten, KOLL, setzeBlick(g, n) { gier = g; nick = n; }, THREE, baueMonster, baueAffe, zerrupfen, szene, kamera, get ichZupf() { return ichZupf; }, get ichPack() { return ichPack; }, teilImGriff, lochZiel, kosmetikSetzen, baueWaffe, armSetzen, waffeAnimieren };
+window.AFFEN = { platzen, fetzen, SR, BA, gastEmpfangen, hostEmpfangen, netz, GRAFIK, KOLL, tasten, ichBewegen, voice, voiceAbspielen, stimmeBauen, stimmeSetzen, stimmeArt, waffeAusloesen, faulBeissen, fotoStand, kopfKippen, zustandPaket, musikWunsch, neuerAffe, sicherePlaetze, weitWeg, karteLaden, erwischen, inWand, get KP() { return KP; }, mzSetzen, mzUmschalten, schneiden, erwischtBild, halbieren, tabletKnopf, tabletsMalen, get karte() { return karte; }, aufspiessen, vr, vrKlettern, vrKameraSetzen, vrTafelUpdate, leichen, ritzZiel, packWunsch, faulMund, haltePunkt, lochSchnitt, monsterFrei, faenge, monsterWaehlen, sb, sbRolle, sbBot, sbBauen, sbAuf, sbZu, KOLL_N: () => KOLL.length, hammerKopfOrt, baueMuetze, MUETZE_ORT, MONSTER_TYPEN, lochMesh, bauchLoch, WR, tasten, MUSIK, spiel, affen, hand, lavaSetzen, get ich() { return ich; }, offlineStarten, KOLL, setzeBlick(g, n) { gier = g; nick = n; }, THREE, baueMonster, baueAffe, zerrupfen, szene, kamera, get ichZupf() { return ichZupf; }, get ichPack() { return ichPack; }, teilImGriff, lochZiel, kosmetikSetzen, baueWaffe, armSetzen, waffeAnimieren };
