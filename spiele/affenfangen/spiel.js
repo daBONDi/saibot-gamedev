@@ -19,6 +19,7 @@ if (VR_TEST) {
 }
 import { weitereKarten } from './karten.js?v=35';
 import { fotosFuerKarte, fotoMerken, fotoStand } from './texturen.js?v=2';
+import { weiteBauen, WEIT, THEMEN as WEIT_THEMEN } from './weite.js?v=1';   // 🌍 riesige Welt um jede Karte
 import * as ANI from './animation.js?v=2';
 import { koerperSpiel } from './koerper.js?v=5';
 import { meshSchnitt } from './schnitt.js?v=2';
@@ -29,7 +30,7 @@ import { kinoGrafik } from './grafik.js?v=4';
 import { aufgabenBauen } from './aufgaben.js?v=1';
 import { kosmetikAnbauen, koOk, zufallsKo, laden, bananenDazu, ladenZeigen, KOSMETIK, SLOTS, koSichern } from './kosmetik.js?v=8';
 
-const VERSION = 46;
+const VERSION = 47;
 const VORSILBE = 'affenfangen-raum-';
 const PEERJS_URL = 'https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js';
 const MAX_SPIELER = 10;
@@ -440,18 +441,32 @@ const basisAn = () => spiel.modus === 'basis';   // auch in der Lobby: die Mine 
 const karteWahl = m => m === 'speedrun' ? srKarte() : m === 'basis' ? 'basis' : $('karte').value;   // diese Modi haben eine eigene Karte
 const srAn = () => spiel.modus === 'speedrun' && !karte.lobby;
 const srKarte = () => { SR.wuerfeln(); SR.L.stufe = +$('stufe').value; return 'speedrun'; };   // jedes Mal eine neue Strecke
+// 🌍 In der Sandbox und beim Freien Klettern ist jede Karte riesig (600 × 600 m). Fang-Spiele behalten die normale Größe, sonst findet man sich nie.
+const WW = weiteBauen({ THREE, MAT, gruppe: kartenGruppe, koll: KOLL, fassbar: FASSBAR, kiste, malTextur, zufall });
+const weitModus = () => spiel.modus === 'sandbox' || spiel.modus === 'frei';
+const nurKoll = [KOLL];
+function weiteKarte(k) {   // dieselbe Karte, nur mit neuem Rand – das Original bleibt, wie es ist
+  const R0 = k.rand, drin = p => Math.max(Math.abs(p.x), Math.abs(p.z)) < R0 + 1;
+  const o = Object.create(k, { rand: { value: WEIT, writable: true }, weit: { value: true } });
+  if (k.wasser) o.wasser = p => drin(p) && k.wasser(p);
+  if (k.navi) o.navi = (a, b) => drin(a) && drin(b) ? k.navi(a, b) : null;
+  if (k.schwer) o.schwer = p => k.schwer(p);
+  o.wander = () => Math.random() < 0.6 ? k.wander() : new THREE.Vector3(rnd(-130, 130), 0, rnd(-130, 130));
+  return o;
+}
 const KARTEN_IDS = Object.keys(KARTEN);
 let karte = null;
 function karteOk(id) { return KARTEN[id] ? id : 'urwald'; }
-function karteLaden(id) {
+function karteLaden(id, weit = false) {
   platzKarte = '';   // 🧸 sichere Plätze neu suchen
-  id = karteOk(id);
-  if (karte && karte.id === id && (!karte.kennung || karte.kennung() === karte.gebaut)) return;
+  id = karteOk(id); weit = weit && WEIT_THEMEN.includes(id);
+  if (karte && karte.id === id && !!karte.weit === weit && (!karte.kennung || karte.kennung() === karte.gebaut)) return;
   if (karte && karte.abbauen) karte.abbauen();
   for (const o of [...kartenGruppe.children]) { kartenGruppe.remove(o); o.traverse(x => { if (x.geometry) x.geometry.dispose(); }); }
-  KOLL.length = 0; FASSBAR.length = 0;
-  karte = KARTEN[id];
-  karte.bauen(); if (karte.kennung) karte.gebaut = karte.kennung();
+  KOLL.length = 0; FASSBAR.length = 0; WW.weg();
+  karte = weit ? weiteKarte(KARTEN[id]) : KARTEN[id];
+  karte.bauen(); if (weit) WW.bauen(id, KARTEN[id].rand, (KARTEN[id].absturz ?? 0) + 26);
+  if (karte.kennung) karte.gebaut = karte.kennung();
   fotosFuerKarte(kartenGruppe);   // 🧱 Foto-Texturen laden
   if (karte.monsterMarkieren) karte.monsterMarkieren(meineWahl());
   stimmungSetzen(nachtAn);
@@ -475,7 +490,7 @@ function mitfahren(p, c) {
 function aufloesen(p, v) {
   KONTAKT.boden = KONTAKT.wand = KONTAKT.huepf = KONTAKT.decke = false;
   if (p.y < rad) { p.y = rad; if (v.y < 0) v.y = 0; KONTAKT.boden = true; }
-  for (const c of KOLL) {
+  for (const l of WW.stand.an ? WW.nahe(p, rad) : nurKoll) for (const c of l) {
     let qx, qy, qz, innen = false, nx = 0, ny = 0, nz = 0, tief = 0;
     if (c.typ === 'box') {
       if (p.x < c.x0 - rad || p.x > c.x1 + rad || p.y < c.y0 - rad || p.y > c.y1 + rad || p.z < c.z0 - rad || p.z > c.z1 + rad) continue;
@@ -519,7 +534,7 @@ function aufloesen(p, v) {
 // In kleinen Schritten bewegen, damit man nicht durch Wände flutscht
 function schieben(p, v, dx, dy, dz, radius = R) {
   rad = radius;
-  const l = Math.hypot(dx, dy, dz), n = Math.max(1, Math.ceil(l / Math.min(0.18, Math.max(0.05, radius * 0.6))));
+  const l = Math.hypot(dx, dy, dz), n = Math.min(700, Math.max(1, Math.ceil(l / Math.min(0.18, Math.max(0.05, radius * 0.6)))));
   const erg = { boden: false, wand: false, huepf: false, wasser: false, decke: false, wnx: 0, wnz: 0, deckeY: 0 };
   let klemmt = 0;
   for (let i = 0; i < n; i++) {
@@ -3432,7 +3447,7 @@ function rundeEnde(text) {
 }
 function inWand(p) {
   if (p.y < 0.05) return true;
-  for (const c of KOLL) {
+  for (const l of WW.stand.an ? WW.nahe(p, 0.01) : nurKoll) for (const c of l) {
     if (c.typ === 'box') { if (p.x > c.x0 && p.x < c.x1 && p.y > c.y0 && p.y < c.y1 && p.z > c.z0 && p.z < c.z1) return true; }
     else if (p.y > c.y0 && p.y < c.y1 && Math.hypot(p.x - c.x, p.z - c.z) < c.r) return true;
   }
@@ -5656,7 +5671,7 @@ function offlineStarten(lobby = false) {
   const heim = BA.heimbringen();   // ♻️ Beute, die man noch dabei hat, wird verkauft
   alleEntfernen();
   spiel.modus = lobby ? 'basis' : (MODUS_NAME[$('modus').value] ? $('modus').value : 'lava'); botStufe = +$('stufe').value;
-  SR.geistWeg(); karteLaden(lobby ? 'lobby' : karteWahl(spiel.modus));
+  SR.geistWeg(); karteLaden(lobby ? 'lobby' : karteWahl(spiel.modus), !lobby && weitModus());
   stimmungSetzen(spiel.modus === 'parasit');
   ich = neuerAffe('ich', meinName(), meineFarbe, 'ich');
   ich.monsterTyp = monsterZiehen(); ich.waffe = meineWaffe; ich.ko = koOk(laden.ko);
@@ -6033,7 +6048,7 @@ function gastWeg(pid) {
 function hostStarten(lobby = false) {
   const heim = BA.heimbringen();   // ♻️ Beute, die man noch dabei hat, wird verkauft
   spiel.modus = lobby ? 'basis' : (MODUS_NAME[$('modus').value] ? $('modus').value : 'lava'); botStufe = +$('stufe').value;
-  SR.geistWeg(); karteLaden(lobby ? 'lobby' : karteWahl(spiel.modus));
+  SR.geistWeg(); karteLaden(lobby ? 'lobby' : karteWahl(spiel.modus), !lobby && weitModus());
   stimmungSetzen(spiel.modus === 'parasit');
   packAllesWeg();
   for (const id of [...affen.keys()]) if (!ich || id !== ich.id) affeEntfernen(id);   // neue Runde: alle neu
@@ -6096,7 +6111,7 @@ function gastEmpfangen(d) {
     alleEntfernen(); sbAllesWeg();
     spiel.modus = MODUS_NAME[d.m] ? d.m : 'lava';
     if (Array.isArray(d.sr)) { SR.L.saat = Math.round(zahl(d.sr[0], 1, 99999)); SR.L.stufe = zahl(d.sr[1], 0.5, 2); }   // ⚡ gleiche Zufalls-Strecke wie beim Gastgeber
-    SR.geistWeg(); karteLaden(String(d.k || 'urwald'));
+    SR.geistWeg(); karteLaden(String(d.k || 'urwald'), weitModus());
     stimmungSetzen(spiel.modus === 'parasit');
     listeAnwenden(d.liste);
     if (monsterZufall && ich) { meinMonster = ich.monsterTyp; senden(netz.conn, { t: 'mt', mt: monsterZiehen(), n: 1 }); }   // 🎲 schon für die nächste Runde auslosen
@@ -6119,7 +6134,7 @@ function gastEmpfangen(d) {
       if (e === ich) continue;
       e.waffeAus = !!a[18];   // 🦾 Mehrzweckhand
       e.nick = zahl(a[19], -1.6, 1.6);
-      e.netzGr = zahl(a[20] ?? 1, 0.1, 100) || 1;   // 📏 Sandbox-Größe
+      e.netzGr = zahl(a[20] ?? 1, 0.1, 1000) || 1;   // 📏 Sandbox-Größe
       e.netzPos = new THREE.Vector3(zahl(a[1]), zahl(a[2]), zahl(a[3]));
       e.netzRy = zahl(a[4]);
       e.netzH = [new THREE.Vector3(zahl(a[5]), zahl(a[6]), zahl(a[7])), new THREE.Vector3(zahl(a[8]), zahl(a[9]), zahl(a[10]))];
@@ -6397,8 +6412,8 @@ const sb = { offen: false, bau: null, fliegen: false, geist: false, schild: fals
 const SB_HOCH = 120;   // unsichtbare Decke, damit niemand im Himmel verschwindet
 // 🎚️ Regler: [Name, kleinster, größter Wert, Schritt, Knöpfe]
 const SB_REGLER = {
-  gross: ['📏 Meine Größe', 0.1, 100, 0.1, [0.1, 0.3, 0.5, 1, 2, 3, 5, 10, 20, 50, 100]],
-  botGross: ['🤖 Größe der Bots', 0.1, 100, 0.1, [0.1, 0.3, 0.5, 1, 2, 3, 5, 10, 20, 50, 100]],
+  gross: ['📏 Meine Größe', 0.1, 1000, 0.1, [0.1, 0.3, 0.5, 1, 2, 3, 5, 10, 20, 50, 100, 200, 500, 1000]],
+  botGross: ['🤖 Größe der Bots', 0.1, 1000, 0.1, [0.1, 0.3, 0.5, 1, 2, 3, 5, 10, 20, 50, 100, 200, 500, 1000]],
   kopf: ['🎈 Kopfgröße', 0.3, 10, 0.1, [0.3, 0.5, 1, 1.5, 2, 3, 5, 10]],
   tempo: ['⚡ Mein Tempo', -1000, 1000, 1, [-1000, -100, -10, -1, 0, 1, 2, 5, 10, 100, 1000]],
   botTempo: ['🤖 Tempo der Bots', -1000, 1000, 1, [-1000, -100, -10, -1, 0, 1, 2, 5, 10, 100, 1000]],
@@ -6423,7 +6438,7 @@ function sbGroessen(dt) {
     e.gr = !an || Math.abs(ziel - alt) < 0.01 ? ziel : alt + (ziel - alt) * (1 - Math.exp(-dt * 5));
     if (an && (e === ich || chef)) { e.pos.y += R * (e.gr - alt); if (e.klettern && (e.gr > 1.6 || e.gr < 0.5)) e.klettern = null; }   // die Füße bleiben am Boden
   }
-  const G = ich ? grVon(ich) : 1, nah = 0.05 * (G < 1 ? G : Math.max(1, G / 5)), weit = Math.max(300, G * 16), nebel = Math.max(1, G / 6);
+  const G = ich ? grVon(ich) : 1, nah = 0.05 * (G < 1 ? G : Math.max(1, G / 5)), weit = Math.max(300, G * 16), nebel = Math.max(karte.weit && karte.id !== 'backrooms' ? 1.7 : 1, G / 6);
   if (Math.abs(kamera.near - nah) > 1e-4 || kamera.far !== weit) { kamera.near = nah; kamera.far = weit; kamera.updateProjectionMatrix(); }
   if (nebel !== sichtWeite) { sichtWeite = nebel; stimmungSetzen(nachtAn); }
 }
@@ -6731,5 +6746,5 @@ if ($('vrTest')) {   // 🧪 Seite mit Emulator neu laden (oder wieder ohne)
 }
 
 // Für Tests von außen
-window.AFFEN = { grVon, sbMischen, sbStellen, sbObjektBauen, AUFG, platzen, fetzen, SR, BA, gastEmpfangen, hostEmpfangen, netz, GRAFIK, KOLL, tasten, ichBewegen, voice, voiceAbspielen, stimmeBauen, stimmeSetzen, stimmeArt, waffeAusloesen, faulBeissen, fotoStand, kopfKippen, zustandPaket, musikWunsch, neuerAffe, sicherePlaetze, weitWeg, karteLaden, erwischen, inWand, get KP() { return KP; }, mzSetzen, mzUmschalten, schneiden, erwischtBild, halbieren, tabletKnopf, tabletsMalen, get karte() { return karte; }, aufspiessen, vr, vrKlettern, vrKameraSetzen, vrTafelUpdate, leichen, ritzZiel, packWunsch, faulMund, haltePunkt, lochSchnitt, monsterFrei, faenge, monsterWaehlen, sb, sbRolle, sbBot, sbBauen, sbAuf, sbZu, KOLL_N: () => KOLL.length, hammerKopfOrt, baueMuetze, MUETZE_ORT, MONSTER_TYPEN, lochMesh, bauchLoch, WR, tasten, MUSIK, spiel, affen, hand, lavaSetzen, get ich() { return ich; }, offlineStarten, KOLL, setzeBlick(g, n) { gier = g; nick = n; }, THREE, baueMonster, baueAffe, zerrupfen, szene, kamera, get ichZupf() { return ichZupf; }, get ichPack() { return ichPack; }, teilImGriff, lochZiel, kosmetikSetzen, baueWaffe, armSetzen, waffeAnimieren };
+window.AFFEN = { WW, grVon, sbMischen, sbStellen, sbObjektBauen, AUFG, platzen, fetzen, SR, BA, gastEmpfangen, hostEmpfangen, netz, GRAFIK, KOLL, tasten, ichBewegen, voice, voiceAbspielen, stimmeBauen, stimmeSetzen, stimmeArt, waffeAusloesen, faulBeissen, fotoStand, kopfKippen, zustandPaket, musikWunsch, neuerAffe, sicherePlaetze, weitWeg, karteLaden, erwischen, inWand, get KP() { return KP; }, mzSetzen, mzUmschalten, schneiden, erwischtBild, halbieren, tabletKnopf, tabletsMalen, get karte() { return karte; }, aufspiessen, vr, vrKlettern, vrKameraSetzen, vrTafelUpdate, leichen, ritzZiel, packWunsch, faulMund, haltePunkt, lochSchnitt, monsterFrei, faenge, monsterWaehlen, sb, sbRolle, sbBot, sbBauen, sbAuf, sbZu, KOLL_N: () => KOLL.length, hammerKopfOrt, baueMuetze, MUETZE_ORT, MONSTER_TYPEN, lochMesh, bauchLoch, WR, tasten, MUSIK, spiel, affen, hand, lavaSetzen, get ich() { return ich; }, offlineStarten, KOLL, setzeBlick(g, n) { gier = g; nick = n; }, THREE, baueMonster, baueAffe, zerrupfen, szene, kamera, get ichZupf() { return ichZupf; }, get ichPack() { return ichPack; }, teilImGriff, lochZiel, kosmetikSetzen, baueWaffe, armSetzen, waffeAnimieren };
 Object.assign(window.AFFEN, { VW, schleife, hudUpdate, rundeEnde });   // 🎭
