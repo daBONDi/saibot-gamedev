@@ -2,7 +2,7 @@
 <html lang="de">
 <head>
   <meta charset="utf-8">
-  <script src="../../sprache.js?v=4" data-spiel="affenfangen"></script>
+  <script src="../../sprache.js?v=5" data-spiel="affenfangen"></script>
   <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
   <title>🐒 Affen-Fangen</title>
   <style>
@@ -73,6 +73,7 @@
           <option value="raeuber">👮 Räuber und Gendarm (Gefangene kommen ins Gefängnis – Freunde befreien sie)</option>
           <option value="seeker">🔎 Seeker (1 Seeker, 4 Affen, 2 Minuten – wer gefangen ist, ist raus)</option>
           <option value="jagd">🔁 Immer-Wieder-Fangen (Monster brauchen 15 Fänge – erwischte Affen kommen weit weg wieder)</option>
+          <option value="verwandlung">🎭 Verwandlung (einer ist heimlich das Monster – nur seine Augen verraten ihn)</option>
           <option value="speedrun">⚡ Speedrun (Zufalls-Strecke auf Zeit, höchstens 5 Minuten)</option>
           <option value="basis">⛏️ Basis + Mine (Beute sammeln, Spitzhacke kaufen, Mine öffnen – Monster suchen dich)</option>
           <option value="sandbox">🧪 Sandbox (alles ausprobieren: verwandeln, Bots holen, bauen, fliegen)</option>
@@ -80,6 +81,7 @@
         </select>
       </div>
       <div id="srInfo" hidden style="font-size:.85rem;background:rgba(18,201,189,.16);border-radius:10px;padding:.45rem .7rem;margin:.2rem 0 .5rem">⚡ Du bist <b>Zisch</b>, der Speedrun-Affe. Die Strecke wird jedes Mal neu gewürfelt! „Bots sind“ stellt ein, wie schwer sie wird. <b>R</b> = von vorne · <b>T</b> = zum letzten Tor · <b>Enter</b> = neue Strecke</div>
+      <div id="vwInfo" hidden style="font-size:.85rem;background:rgba(200,120,255,.18);border-radius:10px;padding:.45rem .7rem;margin:.2rem 0 .5rem">🎭 Einer ist <b>heimlich das Monster</b> und sieht aus wie ein Affe. Nur er selbst weiß es! Manchmal leuchten seine Augen kurz rot. <b>T</b> = als Verwandler: Monster werden und zurück · als Affe: jemanden ganz nah enttarnen.</div>
       <div id="baInfo" hidden style="font-size:.85rem;background:rgba(181,107,255,.18);border-radius:10px;padding:.45rem .7rem;margin:.2rem 0 .5rem">⛏️ Alle Affen arbeiten zusammen! Ziel auf Beute und drück eine <b>Hand</b> = einsammeln. Am ♻️ Recycler verkaufst du alles für 🔩 Schrauben. In die Mine kommst du auch direkt: durch das Tor in der Lobby! <b>R</b> = Spitzhacke, <b>G</b> = Dynamit, <b>F</b> = Bärenfalle, <b>T</b> = Karten-Tablet. Der Hunter <b>hört</b> dich, die anderen Monster <b>sehen</b> dich.</div>
       <div class="zeile"><b>Karte:</b>
         <select id="karte">
@@ -108,6 +110,7 @@
         <select id="hunter"><option value="auto" selected>👹 normal</option><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option></select>
       </div>
       <button class="gross" id="los">▶ Spielen</button>
+      <div class="hilfe" id="aufgaben"></div>
       <button class="gross" id="vrLos" hidden style="background:#7b3fe4">🥽 In VR spielen</button>
       <button class="blau" id="vrTest" style="margin:4px 0">🧪 VR testen ohne Brille</button>
       <button class="gross blau" id="ladenAuf">🛍️ Affen-Laden</button>
@@ -129,14 +132,16 @@
         Lass los, während du schwingst → du fliegst! 🚀<br>
         Abwechselnd links + rechts = richtig schnell rennen.
         Wände: festhalten und nach unten schauen = hochklettern.<br>
-        <b>👹 Monster:</b> Wer fängt, ist ein Monster! Such dir oben dein Monster aus. <b>Gefangen ist nur, wem der KOPF abgeht</b> (oder wer zersägt wird)! 🦠 Parasit ⛏️ Spitzhacke (<b>R</b>): jeder Treffer schlägt das Teil ab, auf das du zielst. 🦾 Cyborg: halb Affe, halb Roboter – mit seiner Robo-Faust (<b>R</b>) haut er ab, worauf du zielst: Kopf, Arme, Beine, Schwanz. 🤍 Verschollener: ein alter, weißer Kuschelaffe ohne Mund – in seiner Hand steckt ein 🗡️ Dolch (<b>R</b>). Er sticht ganz schnell zu und sticht ab, worauf du zielst. 🤖 Schrotti hat eine 🦾 <b>Mehrzweckhand</b>: <b>R</b> = Bohrer raus, nochmal <b>R</b> = wieder Roboterhand. Mit Bohrer: mit <b>links (Q)</b> packen, mit <b>rechts (E)</b> in ein Teil reinbohren und halten – <b>E halten und mit der Maus über den Affen fahren = überall ritzen!</b> Ist ein Teil ganz zerritzt: Kopf/Bauch = gefangen, Arm/Schwanz fällt ab. <b>Still an einer Stelle halten = ganz durchbohren</b> (man kann durchschauen)! <b>F</b> = durch Wände bohren. 🍄 Moderbart hat auch eine 🦾 Mehrzweckhand: <b>R</b> = 🪚 Kettensäge raus oder rein. Mit Säge: mit <b>links (Q)</b> packen, dann <b>E halten</b> und an EINER Stelle hin und her sägen. <b>F</b> = lauter Turbo. <b>Achtung:</b> Ist die Waffe draußen, bist du langsamer und kannst mit dieser Hand nicht klettern oder hüpfen – nur mit links! Als Roboterhand können beide mit <b>Q oder E</b> packen und mit der anderen Hand reißen. 🦴 Knochenspießer: <b>R</b> = die langen Knochen-Spieße fahren aus den Händen (damit bist du langsamer – zum Hinterherjagen lieber einfahren!). Geh nah ran und stich zu: <b>Q</b> = links, <b>E</b> = rechts. Der Affe steckt drauf, <b>lebt aber noch</b> und kann sich mit Q und E losstrampeln! Mit <b>R</b> reißt du ihn auseinander – erst dann ist er gefangen. 🧟 Faulzahn: ein leiser Zombie-Plüschaffe, er kann nur beißen. <b>Q oder E halten</b> = Arm raus und packen, <b>loslassen</b> = zu dir ranziehen (der Affe bleibt in der Hand!). <b>R</b> = in den Kopf beißen, dann mit einem <b>Maus-Ruck</b> (oder nochmal R) zurückziehen = Kopf ab! Dieselbe <b>Hand-Taste nochmal drücken</b> = Arm nach vorne, Affe ist wieder frei. 🔨 Hammertimer: auch mit <b>Q</b> packen und mit <b>E</b> draufhauen. 🦍 Hunter: keine Waffe, packt und reißt.<br>
+        <b>👹 Monster:</b> Wer fängt, ist ein Monster! Such dir oben dein Monster aus. <b>Gefangen ist nur, wem der KOPF abgeht</b> (oder wer zersägt wird)! 🪨 Grubengrimm: halb Affe, halb Maulwurf, mit alter ⛏️ Spitzhacke (<b>R</b>): jeder Treffer schlägt das Teil ab, auf das du zielst. 🦾 Cyborg: halb Affe, halb Roboter – mit seiner Robo-Faust (<b>R</b>) haut er ab, worauf du zielst: Kopf, Arme, Beine, Schwanz. 🤍 Verschollener: ein alter, weißer Kuschelaffe ohne Mund – in seiner Hand steckt ein 🗡️ Dolch (<b>R</b>). Er sticht ganz schnell zu und sticht ab, worauf du zielst. 🤖 Schrotti hat eine 🦾 <b>Mehrzweckhand</b>: <b>R</b> = Bohrer raus, nochmal <b>R</b> = wieder Roboterhand. Mit Bohrer: mit <b>links (Q)</b> packen, mit <b>rechts (E)</b> in ein Teil reinbohren und halten – <b>E halten und mit der Maus über den Affen fahren = überall ritzen!</b> Ist ein Teil ganz zerritzt: Kopf/Bauch = gefangen, Arm/Schwanz fällt ab. <b>Still an einer Stelle halten = ganz durchbohren</b> (man kann durchschauen)! <b>F</b> = durch Wände bohren. 🍄 Moderbart hat auch eine 🦾 Mehrzweckhand: <b>R</b> = 🪚 Kettensäge raus oder rein. Mit Säge: mit <b>links (Q)</b> packen, dann <b>E halten</b> und an EINER Stelle hin und her sägen. <b>F</b> = lauter Turbo. <b>Achtung:</b> Ist die Waffe draußen, bist du langsamer und kannst mit dieser Hand nicht klettern oder hüpfen – nur mit links! Als Roboterhand können beide mit <b>Q oder E</b> packen und mit der anderen Hand reißen. 🦴 Knochenspießer: <b>R</b> = die langen Knochen-Spieße fahren aus den Händen (damit bist du langsamer – zum Hinterherjagen lieber einfahren!). Geh nah ran und stich zu: <b>Q</b> = links, <b>E</b> = rechts. Der Affe steckt drauf, <b>lebt aber noch</b> und kann sich mit Q und E losstrampeln! Mit <b>R</b> reißt du ihn auseinander – erst dann ist er gefangen. 🧟 Faulzahn: ein leiser Zombie-Plüschaffe, er kann nur beißen. <b>Q oder E halten</b> = Arm raus und packen, <b>loslassen</b> = zu dir ranziehen (der Affe bleibt in der Hand!). <b>R</b> = in den Kopf beißen, dann mit einem <b>Maus-Ruck</b> (oder nochmal R) zurückziehen = Kopf ab! Dieselbe <b>Hand-Taste nochmal drücken</b> = Arm nach vorne, Affe ist wieder frei. 🔨 Hammertimer: auch mit <b>Q</b> packen und mit <b>E</b> draufhauen. 🦍 Hunter: keine Waffe, packt und reißt.<br>
         <b>🏃 Wall-Run:</b> Schwing dich schnell und schräg an eine Wand – dann läufst du an ihr entlang! <b>W</b> = schneller, <b>Leertaste</b> = Wandsprung (zur nächsten Wand!).<br>
         <b>🔨 Hammertimer:</b> Sein rechter Arm IST der Hammer: vorne sitzt direkt der Hammerkopf. <b>E / rechte Maustaste halten</b> = Hammer-Arm ausstrecken. Wer den Hammer auch nur berührt, ZERPLATZT wie ein Kuscheltier! <b>R</b> = Druckwelle, macht alle in der Nähe benommen.<br>
         <b>🔁 Immer-Wieder-Fangen:</b> 2 Monster gegen 6 Affen (kann man ändern). Die Monster müssen zusammen <b>15 Mal</b> jemanden erwischen, bevor die Zeit um ist – sonst gewinnen die Affen! Wer erwischt wird, kommt ganz weit weg von den Monstern wieder und ist 3 Sekunden geschützt.<br>
+        <b>🎭 Verwandlung:</b> Einer ist heimlich das Monster, sieht aber aus wie ein Affe. Er drückt <b>T</b>, wird zum Monster und fängt. Nochmal T = wieder Affe. Wer gefangen ist, ist raus und schaut als Geist zu. Die Affen passen auf die Augen auf: Leuchten sie kurz rot, ist er es! Geh ganz nah ran, schau ihn an und drück <b>T</b> = enttarnen. Stimmt es, sehen ihn alle 10 Sekunden lang als Monster, sogar durch Wände, und 3 Sekunden kann er keinen fangen. War es falsch, bist du kurz langsam. Der Verwandler gewinnt, wenn er alle gefangen hat. Die Affen gewinnen, wenn die Zeit um ist.<br>
         <b>🧸 Arme ab:</b> Wem <b>beide Arme</b> fehlen, der kann nicht mehr laufen, springen, klettern oder zappeln. Mit einem Arm geht es noch, nur langsamer.<br>
-        <b>🧸 Mit den Körpern spielen:</b> Als Monster kannst du mit den Plüsch-Körpern spielen, die liegen bleiben. Ziel mit dem Fadenkreuz drauf: <b>Q</b> = nehmen und tragen, <b>loslassen</b> = werfen, mit der <b>anderen Hand</b> draufgreifen = zerreißen. Dazu kann jedes Monster etwas Eigenes: 🦠 Parasit zerhackt (R), 🧟 Faulzahn zerbeißt (R), 🤍 Verschollener sticht Löcher (R), 🦾 Cyborg zerschlägt (E oder R), 🔨 Hammertimer haut platt (R), 🌀 Schrotti bohrt Löcher und 🪚 Moderbart sägt Stücke ab (Waffe raus mit R, dann E halten), 🦴 Knochenspießer steckt bis zu 3 Stücke auf jeden Spieß (Q / E, dann R = wegschleudern), 🦍 Hunter wirft ganz weit oder kickt (R).<br>
-        <b>🔓 Monster freispielen:</b> Am Anfang hast du nur den Parasit. Jedes Mal, wenn du als Monster jemanden fängst, zählt das als Fang: 3 = Schrotti, 6 = Moderbart, 8 = Faulzahn, 10 = Cyborg, 15 = Verschollener, 20 = Hammertimer, 25 = Knochenspießer, 30 = Hunter. (Sandbox zählt nicht.)<br>
+        <b>🧸 Mit den Körpern spielen:</b> Als Monster kannst du mit den Plüsch-Körpern spielen, die liegen bleiben. Ziel mit dem Fadenkreuz drauf: <b>Q</b> = nehmen und tragen, <b>loslassen</b> = werfen, mit der <b>anderen Hand</b> draufgreifen = zerreißen. Dazu kann jedes Monster etwas Eigenes: 🪨 Grubengrimm zerhackt (R), 🧟 Faulzahn zerbeißt (R), 🤍 Verschollener sticht Löcher (R), 🦾 Cyborg zerschlägt (E oder R), 🔨 Hammertimer haut platt (R), 🌀 Schrotti bohrt Löcher und 🪚 Moderbart sägt Stücke ab (Waffe raus mit R, dann E halten), 🦴 Knochenspießer steckt bis zu 3 Stücke auf jeden Spieß (Q / E, dann R = wegschleudern), 🦍 Hunter wirft ganz weit oder kickt (R).<br>
+        <b>🔓 Monster freispielen:</b> Am Anfang hast du nur den Grubengrimm. Jedes Mal, wenn du als Monster jemanden fängst, zählt das als Fang: 3 = Schrotti, 6 = Moderbart, 8 = Faulzahn, 10 = Cyborg, 15 = Verschollener, 20 = Hammertimer, 25 = Knochenspießer, 30 = Hunter. (Sandbox zählt nicht.)<br>
         <b>🔨 Hammertimer</b> kann mit rechts nicht klettern – da ist statt der Hand der Hammerkopf.<br>
+        <b>📋 Tagesaufgaben:</b> Jeden Tag gibt es 3 neue Aufgaben. Du siehst sie hier im Menü und rechts an der Wand in der Lobby. Für jede bekommst du Bananen, für alle 3 noch etwas extra. Schaffst du sie mehrere Tage hintereinander, wächst deine 🔥 Serie. Nur was du selbst machst, zählt (Sandbox zählt nicht).<br>
         <b>🧪 Sandbox:</b> Kein Gewinnen, kein Verlieren. <b>B</b> = Sandbox-Menü (Monster werden, Bots holen, einfrieren, bauen, fliegen). <b>F</b> = das ausgesuchte Ding dort bauen, wo du hinschaust. Erwischte Affen sind nach ein paar Sekunden wieder ganz.<br>
         <b>📡 Aufdeckung:</b> Alle 30 Sekunden sieht jeder jeden 5 Sekunden lang als Drahtgitter – auch durch Wände! 🔴 Rot = Jäger, 🔵 Blau = Läufer.<br>
         <b>🎵 M</b> = Musik an/aus. <b>🎙️ V</b> halten = sprechen (nur online mit Raum-Code, Mikro ist sonst aus), <b>N</b> = Sprachchat ganz aus. Monster hören die Affen ganz hoch und piepsig, Affen hören die Monster tief, dumpf und dunkel!<br>
@@ -187,7 +192,7 @@
   <script type="importmap">
   { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/", "iwer": "https://cdn.jsdelivr.net/npm/iwer@2.9.2/build/iwer.module.js", "@iwer/devui": "https://cdn.jsdelivr.net/npm/@iwer/devui@2.9.2/build/iwer-devui.module.js" } }
   </script>
-  <script type="module" src="spiel.js?v=146"></script>
+  <script type="module" src="spiel.js?v=147"></script>
   <script src="../../handy.js?v=2"></script>
   <script>
     Handy.start({
@@ -201,6 +206,7 @@
         { text: '✋', name: 'Rechte Hand', taste: 'e', groesse: 'gross', zielen: true },
         { text: '⤴', name: 'Hüpfer', taste: ' ' },
         { text: '🪓', name: 'Waffe', taste: 'r', wenn: () => !!(window.affenHandy && window.affenHandy.monster) },
+        { text: '🎭', name: 'Verwandeln / Enttarnen', taste: 't', wenn: () => !!(window.affenHandy && window.affenHandy.verwandlung) },
         { text: '⛏️', name: 'Spitzhacke', taste: 'r', wenn: () => !!(window.affenHandy && window.affenHandy.basis) },
         { text: '🧨', name: 'Dynamit', taste: 'g', wenn: () => !!(window.affenHandy && window.affenHandy.basis) },
         { text: '🪤', name: 'Falle', taste: 'f', wenn: () => !!(window.affenHandy && window.affenHandy.basis) },

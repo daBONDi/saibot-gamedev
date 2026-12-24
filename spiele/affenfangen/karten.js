@@ -1583,7 +1583,7 @@ export function weitereKarten(w) {
         const h = Math.ceil(liste.length / 2), k = i < h ? i : i - h, x = (i < h ? -1 : 1) * (4.1 + k * Math.min(3, 9.4 / Math.max(1, h - 1))), z = -9.2, farbe = MFARBEN[i % MFARBEN.length];
         saeule(x, z, 1.0, 0, 0.6, MAT.fels, 'stein');
         deko(new THREE.TorusGeometry(1.0, 0.06, 6, 28), M({ color: new THREE.Color(farbe), emissive: new THREE.Color(farbe), emissiveIntensity: 0.6 }), x, 0.62, z, false).rotation.x = Math.PI / 2;
-        if (w.monsterBauen) { const m = w.monsterBauen(typ); m.position.set(x + LX, 1.15, z + LZ); m.scale.multiplyScalar(0.85); m.traverse(o => { o.castShadow = true; }); w.gruppe.add(m); galerie.push({ typ, m, x: x + LX, z: z + LZ }); }
+        if (w.monsterBauen) { const m = w.monsterBauen(typ); m.position.set(x + LX, 1.15 + (m.userData.sockel || 0), z + LZ); m.scale.multiplyScalar(0.85); m.traverse(o => { o.castShadow = true; }); w.gruppe.add(m); galerie.push({ typ, m, x: x + LX, z: z + LZ }); }
         schild([name, waffe], x, 3.3, z, 0, Math.min(2.7, 9.4 / Math.max(1, h - 1) - 0.12), farbe, 0.85);   // (aussuchen jetzt am 📱 Tablet)
       });
       wahlRing = deko(new THREE.TorusGeometry(1.25, 0.1, 8, 32), M({ color: 0xffd23f, emissive: 0xffd23f, emissiveIntensity: 1.2 }), 0, 0.7, -9.2, false);
@@ -1658,7 +1658,7 @@ export function weitereKarten(w) {
       for (const g of galerie) {
         const meins = g.typ === this.gewaehlt;
         g.m.rotation.y = meins ? Math.sin(zeit * 1.5) * 0.4 : zeit * 0.6 + g.x;   // meins schaut nach vorne und wackelt
-        g.m.position.y = 1.15 + (meins ? Math.abs(Math.sin(zeit * 4)) * 0.15 : 0);
+        g.m.position.y = 1.15 + (g.m.userData.sockel || 0) + (meins ? Math.abs(Math.sin(zeit * 4)) * 0.15 : 0);
         if (g.m.userData.wackel) g.m.userData.wackel(zeit + g.x);
         if (g.m.userData.pose) g.m.userData.pose(zeit + g.x);
       }

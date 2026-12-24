@@ -17,17 +17,19 @@ if (VR_TEST) {
     window.vrTestGeraet = geraet;
   } catch (e) { console.warn('VR-Emulator konnte nicht laden', e); }
 }
-import { weitereKarten } from './karten.js?v=34';
+import { weitereKarten } from './karten.js?v=35';
 import { fotosFuerKarte, fotoMerken, fotoStand } from './texturen.js?v=2';
 import * as ANI from './animation.js?v=1';
 import { koerperSpiel } from './koerper.js?v=5';
 import { meshSchnitt } from './schnitt.js?v=2';
 import { speedrunBauen, SR_ZEIT } from './speedrun.js?v=12';
-import { basisBauen, basisTyp, MINEN_ZAHL } from './basis.js?v=9';
+import { basisBauen, basisTyp, MINEN_ZAHL } from './basis.js?v=10';
+import { verwandlungBauen, VW_ZEIT } from './verwandlung.js?v=1';
 import { kinoGrafik } from './grafik.js?v=4';
+import { aufgabenBauen } from './aufgaben.js?v=1';
 import { kosmetikAnbauen, koOk, zufallsKo, laden, bananenDazu, ladenZeigen, KOSMETIK, SLOTS, koSichern } from './kosmetik.js?v=8';
 
-const VERSION = 42;
+const VERSION = 43;
 const VORSILBE = 'affenfangen-raum-';
 const PEERJS_URL = 'https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js';
 const MAX_SPIELER = 10;
@@ -59,17 +61,17 @@ const r2 = x => Math.round(x * 100) / 100;
 
 const FARBEN = ['#8a5a32', '#d98a3d', '#f2d16b', '#8d8d8d', '#3b3b3b', '#e86f9a', '#6fb3ff', '#62c46b', '#a67cff', '#ffffff', '#ff5a5a', '#2fd1c4'];
 const BOT_NAMEN = ['Kokos', 'Mango', 'Flitzi', 'Wuschel', 'Bambus', 'Kiwi', 'Zappel', 'Pfirsich', 'Brummi', 'Lulu'];
-const MODUS_NAME = { lava: '👹 Monster-Seuche', fangen: '🖐️ Klassisch Fangen', raeuber: '👮 Räuber und Gendarm', seeker: '🔎 Seeker', jagd: '🔁 Immer-Wieder-Fangen', speedrun: '⚡ Speedrun', basis: '⛏️ Basis + Mine', sandbox: '🧪 Sandbox', frei: '🌴 Freies Klettern' };
+const MODUS_NAME = { lava: '👹 Monster-Seuche', fangen: '🖐️ Klassisch Fangen', raeuber: '👮 Räuber und Gendarm', seeker: '🔎 Seeker', jagd: '🔁 Immer-Wieder-Fangen', verwandlung: '🎭 Verwandlung', speedrun: '⚡ Speedrun', basis: '⛏️ Basis + Mine', sandbox: '🧪 Sandbox', frei: '🌴 Freies Klettern' };
 const START_SCHUTZ = 3;   // so viele Sekunden kann am Rundenanfang keiner gefangen werden
 const JAGD_ZIEL = 15, JAGD_MONSTER = 2, JAGD_SCHUTZ = 3;   // 🔁 Immer-Wieder-Fangen: so oft müssen die Monster jemanden erwischen
 const SEEKER_SPIELER = 5, SEEKER_ZEIT = 120;   // 🔎 Seeker-Modus: fest, kann man nicht bearbeiten
-const RUNDEN_ZEIT = { seeker: 120, jagd: 180, speedrun: 300, basis: 99999, sandbox: 99999, raeuber: 180, lava: 150, parasit: 150, fangen: 120, frei: 0 };
+const RUNDEN_ZEIT = { verwandlung: VW_ZEIT, seeker: 120, jagd: 180, speedrun: 300, basis: 99999, sandbox: 99999, raeuber: 180, lava: 150, parasit: 150, fangen: 120, frei: 0 };
 const ENDLOS = 99999;   // ♾️ Runde ohne Zeitlimit
 const SONAR_ZEIT = 45;
 const AUFDECK_ZEIT = 30, AUFDECK_DAUER = 5;   // 📡 alle 30 s sieht jeder jeden für 5 s als Drahtgitter
 // 👹 Die Monster – jedes hat seine eigene, feste Waffe (Taste R), keine Spezialkräfte
 const MONSTER = {
-  parasit: { ab: 0, name: '🦠 Parasit', waffe: 'hacke', kraft: '🦘 Riesensprung', abk: 7, arm: 0x7f9a86, reich: 2.4 },
+  grimm: { ab: 0, name: '🪨 Grubengrimm', waffe: 'hacke', kraft: '⛏️ Spitzhacke', abk: 7, arm: 0xb07c2a, reich: 2.4 },   // halb Affe, halb Maulwurf: verschollener Plüsch-Bergmann (Idee: „Pickaxe“ aus GILLA)
   robo: { ab: 3, name: '🤖 Schrotti', waffe: 'bohrer', kraft: '📡 Radar', abk: 18, arm: 0x8a8f96, reich: 2.0 },
   moder: { ab: 6, name: '🍄 Moderbart', waffe: 'saege', kraft: '💨 Stinkwolke', abk: 12, arm: 0x7c838c, reich: 2.0 },
   faul: { ab: 8, name: '🧟 Faulzahn', waffe: 'gebiss', kraft: '🦷 Kopf abbeißen', abk: 1, arm: 0x39452c, reich: 2.5 },   // eigener Zombie-Plüschaffe (Idee: „Rot" aus GILLA): packen, ranziehen, Kopf abbeißen
@@ -116,7 +118,7 @@ const istHammer = e => monsterOk(e.monsterTyp) === 'hammertimer';  // 🔨 Hamme
 const kannGreifen = e => kannPacken(e) || istSaege(e) || istHammer(e);   // Spieler dürfen damit Affen packen
 const nurLinks = e => istCyborg(e) || istHammer(e) || (istMz(e) && e.waffeAus);   // 🦾 Mehrzweckhand eingefahren = Roboterhand: kann auch rechts packen       // rechts steckt die Waffe → packen nur mit LINKS   // 🦍 Hunter reißt, 🤖 Schrotti packt links und bohrt rechts
 const waffeOk = t => WAFFEN[t] ? t : 'hacke';
-const monsterOk = t => MONSTER[t] ? t : 'parasit';
+const monsterOk = t => Object.hasOwn(MONSTER, t) ? t : 'grimm';   // auch das alte, gespeicherte 'parasit' wird zum Grubengrimm
 const monsterEmoji = t => MONSTER[monsterOk(t)].name.split(' ')[0];
 
 // ---------------------------------------------------------------------
@@ -390,7 +392,7 @@ const WK = weitereKarten({ THREE, kiste, saeule, deko, boden, malTextur, flecken
 // 👹 Monster für die Lobby-Galerie: mit Waffe und Armen in Pose
 function lobbyMonster(typ) {
   const m = baueMonster(typ), u = m.userData;
-  const w = baueWaffe(MONSTER[typ].waffe); u.haende[1].add(w);
+  const w = baueWaffe(MONSTER[typ].waffe); u.haende[1].add(w); if (w.userData.typ === 'hacke') w.rotation.x = -1.2;   // ⛏️ Spitzhacke hochhalten
   if (beideHaende(MONSTER[typ].waffe)) u.haende[0].add(baueWaffe(MONSTER[typ].waffe));
   const ziel = [new THREE.Vector3(-0.55, -0.05, 0.5), new THREE.Vector3(0.5, 0.2, 0.7)];
   for (let i = 0; i < 2; i++) armSetzen(u.arme[i], u.haende[i], u.schulter[i], ziel[i], u.maxArm || 1.1);
@@ -420,10 +422,18 @@ KARTEN.speedrun = SR.karte;
 const BA = basisBauen({ THREE, kiste, deko, malTextur, flecken, zufall, boden, kamera, gruppe: kartenGruppe, koll: KOLL, fassbar: FASSBAR, get spiel() { return spiel; }, get affen() { return affen; }, get SFX() { return SFX; }, get hand() { return hand; },
   ich: () => ich, chef: () => !netz.aktiv || netz.host, senden: d => senden(netz.conn, { t: 'ba', d }), ereignis: ev => ereignis(ev), meldung: (...a) => meldung(...a), laerm: (...a) => laermMachen(...a), probe: (...a) => probe(...a), ton: (...a) => ton(...a), flocke: (...a) => flocke(...a),
   beruehrt: (...a) => beruehrt(...a), festgehalten: e => festgehalten(e), armlos: e => armlos(e), erwischtBild: ev => erwischtBild(ev), rauschen: (...a) => rauschen(...a), welle: p => bildWelle(p), handRichtung: (...a) => handRichtung(...a), vrAn: () => vr.an,
-  inLobby: () => !!karte.lobby, spawn: i => karte.spawn(i, 24), inBasis: () => (karte.id === 'basis' || karte.lobby) && spiel.laeuft, heim: () => lobbyBetreten(),
+  inLobby: () => !!karte.lobby, spawn: i => karte.spawn(i, 24), inBasis: () => (karte.id === 'basis' || karte.lobby) && spiel.laeuft, verkauft: g => AUFG.tat('schrauben', g), heim: () => lobbyBetreten(),
   netzHin(e, p) { if (e.art === 'fremd') e.netzPos = new THREE.Vector3(...p); },
   beleuchten(h, lampe, spot) { himmel.intensity = h; kopflampe.intensity = lampe; kopfSpot.intensity = spot; } });
 KARTEN.basis = BA.karte;
+// 📋 Tagesaufgaben: 3 am Tag, für alle gleich (aufgaben.js)
+const AUFG = aufgabenBauen({ THREE, gruppe: kartenGruppe, jagdZiel: JAGD_ZIEL, get spiel() { return spiel; }, get SFX() { return SFX; }, ich: () => ich, karte: () => karte, bananen: (...a) => bananenDazu(...a), dingArt: n => (BA.test.dinge.get(n) || {}).art });
+// 🎭 Verwandlung: einer ist heimlich das Monster (verwandlung.js)
+const VW = verwandlungBauen({ THREE, rnd, clamp, kamera, get spiel() { return spiel; }, get affen() { return affen; }, get SFX() { return SFX; }, get karte() { return karte || {}; }, get netz() { return netz; }, get ich() { return ich; }, get ichPack() { return ichPack; },
+  stufe: () => botStufe, inWand: p => inWand(p), festgehalten: e => festgehalten(e), beruehrt: (...a) => beruehrt(...a), erwischen: (...a) => erwischen(...a), lavaSetzen: (...a) => lavaSetzen(...a), knastSetzen: (...a) => knastSetzen(...a), rundeEnde: t => rundeEnde(t),
+  ereignis: ev => ereignis(ev), senden: (...a) => senden(...a), meldung: (...a) => meldung(...a), escapen: t => escapen(t), probe: (...a) => probe(...a), flocke: (...a) => flocke(...a), waffeText: () => waffeText(), bananen: (...a) => bananenDazu(...a), statistik: f => statistik(f),
+  schildSetzen(e) { if (e.schild.parent) e.schild.parent.remove(e.schild); e.schild = namensSchild(VW.schildText(e, e.lava), e.lava); e.modell.add(e.schild); } });
+const geistModus = () => spiel.modus === 'seeker' || VW.an();   // 👻 wer gefangen ist, wird ein Geist
 const basisAn = () => spiel.modus === 'basis';   // auch in der Lobby: die Mine ist gleich nebenan
 const karteWahl = m => m === 'speedrun' ? srKarte() : m === 'basis' ? 'basis' : $('karte').value;   // diese Modi haben eine eigene Karte
 const srAn = () => spiel.modus === 'speedrun' && !karte.lobby;
@@ -530,7 +540,7 @@ function musikWunsch() {
   if (karte.id === 'speedrun') return 'seeker_daecher';   // ⚡ schnelle Musik
   if (karte.id === 'basis') return 'backrooms';
   if (spiel.modus === 'seeker') return 'seeker_' + karte.id;   // 🤘 Seeker: jede Karte als harte Metal-Version
-  if (spiel.modus === 'parasit' || (ich && istMonster(ich))) return 'monsterjagd';   // 👹 wer jagt, hört die Jagd-Musik
+  if (spiel.modus === 'parasit' || (ich && istMonster(ich))) return 'monster_metal_v1';   // 👹 wer jagt, hört Metal (es gibt v1–v4, hier steht der Favorit)
   return karte.id === 'spukschloss' ? 'spukschloss_v1' : karte.id;   // 👻 es gibt v1–v4, hier steht der Favorit
 }
 function musikUpdate(dt) {
@@ -839,107 +849,209 @@ function kringel(c, z, x, y, schritte, len, breite) {
   for (let k = 0; k < schritte; k++) { w += (z() - 0.5) * 1.3; x += Math.cos(w) * len; y += Math.sin(w) * len; c.lineTo(x, y); }
   c.stroke();
 }
-// 🦠 Der Parasit-Affe: keine Beine, lange Krallenarme, Ranken auf dem Rücken, Schleim und Adern
-function baueParasit() {
-  const { g, teil } = monsterGrund();
-  const hautT = monTex('parasit', () => { const t = malTextur(256, (c, n, z) => {
-    c.fillStyle = '#93b29c'; c.fillRect(0, 0, n, n);
-    for (let i = 0; i < 70; i++) { c.fillStyle = z() < 0.5 ? '#7c9c86' : '#abc8b0'; c.globalAlpha = 0.45; c.beginPath(); c.arc(z() * n, z() * n, 4 + z() * 16, 0, 7); c.fill(); }
-    c.strokeStyle = '#3d5a3e'; c.globalAlpha = 0.75;
-    for (let i = 0; i < 16; i++) kringel(c, z, z() * n, z() * n, 14, 7, 1 + z() * 2);
-    c.strokeStyle = '#a8ff6a'; c.globalAlpha = 0.35;
-    for (let i = 0; i < 6; i++) kringel(c, z, z() * n, z() * n, 10, 6, 1);
+// ⚡ Teile, die sich in einer Gruppe nie einzeln bewegen, pro Material zu EINEM Teil verschmelzen (viel weniger Zeichen-Befehle)
+function verschmelzen(gruppe) {
+  const nach = new Map();
+  for (const m of gruppe.children) if (m.isMesh && !m.isInstancedMesh && !m.children.length && !m.userData.beweglich && m.geometry.attributes.uv && !m.geometry.attributes.color) { if (nach.has(m.material)) nach.get(m.material).push(m); else nach.set(m.material, [m]); }
+  for (const [mat, liste] of nach) {
+    if (liste.length < 2) continue;
+    const teile = liste.map(m => { m.updateMatrix(); return (m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone()).applyMatrix4(m.matrix); }), geo = new THREE.BufferGeometry();
+    for (const [n, k] of [['position', 3], ['normal', 3], ['uv', 2]]) { const a = new Float32Array(teile.reduce((x, t) => x + t.attributes[n].array.length, 0)); let p = 0; for (const t of teile) { a.set(t.attributes[n].array, p); p += t.attributes[n].array.length; } geo.setAttribute(n, new THREE.BufferAttribute(a, k)); }
+    gruppe.remove(...liste); const neu = new THREE.Mesh(geo, mat); neu.castShadow = true; gruppe.add(neu);
+  }
+}
+// 🪨 Der Grubengrimm: halb Affe, halb Maulwurf – ein verschollener Plüsch-Bergmann auf zwei Beinen.
+// Zotteliges Senf-Fell voller Ruß, zerbeulter Helm mit Flacker-Lampe, geflickte Latzhose, Grabeklauen, aus dem Rücken wachsen Kristalle
+function baueGrimm() {
+  const { g, teil, armeBauen } = monsterGrund();
+  const fellT = monTex('grimm', () => { const t = malTextur(256, (c, n, z) => {
+    c.fillStyle = '#b9852c'; c.fillRect(0, 0, n, n);
+    for (let i = 0; i < 5; i++) { const x = 60 + z() * 136, y = 60 + z() * 136, r = 40 + z() * 20, gr = c.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, 'rgba(34,26,20,0.42)'); gr.addColorStop(1, 'rgba(34,26,20,0)'); c.fillStyle = gr; c.fillRect(x - r, y - r, r * 2, r * 2); }   // Ruß-Flecken
+    for (let i = 0; i < 2600; i++) {
+      const x = z() * n, y = z() * n, l = 4 + z() * 9, w = (z() - 0.5) * 0.9;
+      c.strokeStyle = ['#dba945', '#8a5d1c', '#c9953a', '#5a3c16'][i & 3]; c.globalAlpha = 0.35 + z() * 0.4; c.lineWidth = 1 + z() * 1.2;
+      c.beginPath(); c.moveTo(x, y); c.lineTo(x + Math.sin(w) * l, y + Math.cos(w) * l); c.stroke();
+    }
     c.globalAlpha = 1;
-    for (let i = 0; i < 40; i++) { c.fillStyle = '#56704f'; c.beginPath(); c.arc(z() * n, z() * n, 1 + z() * 1.5, 0, 7); c.fill(); }
   }); t.repeat.set(2, 2); return t; });
-  const haut = randLicht(STD(0xffffff, { map: hautT, roughness: 0.32, metalness: 0.05 }), 0xb6ff5a, 0.4);
-  const dunkel = STD(0x1c2620, { roughness: 0.6 }), mund = STD(0x5a1a24, { roughness: 0.5 });
-  const fleck = STD(0x4f7a3a, { roughness: 0.3 }), zahn = STD(0xe8e4c0, { roughness: 0.35 }), kralle = STD(0x2a2420, { roughness: 0.3, metalness: 0.2 });
-  const auge = LEUCHT(0xb6ff5a);
-  const beule = new THREE.MeshStandardMaterial({ color: 0xc4ff7a, emissive: 0x7dff2a, emissiveIntensity: 1, roughness: 0.15 });
-  const schleim = new THREE.MeshStandardMaterial({ color: 0x9dff5a, emissive: 0x3a8a10, emissiveIntensity: 0.6, transparent: true, opacity: 0.7, roughness: 0.05 });
-  // Rumpf: vorgebeugt, mit Rippen und Rückenstacheln
-  const rumpf = teil(new THREE.CapsuleGeometry(0.34, 0.5, 8, 16), haut, 0, 0.05, 0.05, 1.15, 1, 0.85); rumpf.rotation.x = 0.55;
-  for (let k = 0; k < 3; k++) { const r = teil(new THREE.TorusGeometry(0.3 - k * 0.02, 0.012, 6, 16, Math.PI * 0.7), fleck, 0, 0.32 - k * 0.12, 0.17 + k * 0.03, 1.1, 1, 0.9); r.rotation.set(-1.0, 0, Math.PI * 0.05 + Math.PI); }
-  for (let k = 0; k < 7; k++) { const s = teil(new THREE.ConeGeometry(0.045 - k * 0.003, 0.2 - k * 0.012, 6), kralle, 0, 0.6 - k * 0.13, -0.2 - k * 0.04); s.rotation.x = -0.9 - k * 0.08; }
-  // leuchtende Eiter-Beulen (pulsieren)
-  const beulen = [];
-  for (const [x, y, z, r] of [[0.28, 0.2, 0.15, 0.06], [-0.3, 0.05, 0.1, 0.075], [0.22, -0.2, 0.22, 0.05], [-0.18, 0.35, -0.12, 0.05], [0.32, 0.35, -0.05, 0.04], [-0.05, -0.25, 0.3, 0.045]]) beulen.push(teil(new THREE.SphereGeometry(r, 10, 8), beule, x, y, z));
-  // Zerfranste Unterseite: Tentakel aus 3 Gliedern (wackeln)
-  const tentakel = [];
-  for (let k = 0; k < 8; k++) {
-    const w = k / 8 * Math.PI * 2, tg = new THREE.Group(); tg.position.set(Math.cos(w) * 0.26, -0.32, Math.sin(w) * 0.2 - 0.05); g.add(tg);
-    let el = tg;
-    for (let j = 0; j < 3; j++) {
-      const s = teil(new THREE.CapsuleGeometry(0.06 - j * 0.015, 0.12, 4, 8), j === 2 ? fleck : haut, 0, -0.1, 0, 1, 1, 1, el);
-      const n = new THREE.Group(); n.position.y = -0.18; el.add(n); el = n;
-      if (j === 2) s.position.y = -0.08;
+  const jeansT = monTex('grimmHose', () => { const t = malTextur(128, (c, n, z) => {
+    c.fillStyle = '#3b557c'; c.fillRect(0, 0, n, n);
+    for (let i = 0; i < n; i += 2) { c.globalAlpha = 0.25 + z() * 0.3; c.strokeStyle = z() < 0.5 ? '#5a78a2' : '#26395a'; c.beginPath(); c.moveTo(i, 0); c.lineTo(i, n); c.moveTo(0, i); c.lineTo(n, i); c.stroke(); }   // Webmuster
+    for (let i = 0; i < 9; i++) { c.globalAlpha = 0.35; c.fillStyle = z() < 0.6 ? '#1c1a1c' : '#8a7a5c'; c.beginPath(); c.ellipse(z() * n, z() * n, 5 + z() * 14, 3 + z() * 8, z() * 3, 0, 7); c.fill(); }   // Dreck
+    c.globalAlpha = 1;
+  }); t.repeat.set(2, 2); return t; });
+  const helmT = monTex('grimmHelm', () => malTextur(256, (c, n, z) => {
+    c.fillStyle = '#e08a1e'; c.fillRect(0, 0, n, n);
+    for (let i = 0; i < 26; i++) { c.globalAlpha = 0.25 + z() * 0.3; c.fillStyle = z() < 0.6 ? '#5a3212' : '#f2ae4a'; c.beginPath(); c.ellipse(z() * n, z() * n, 4 + z() * 18, 3 + z() * 9, z() * 3, 0, 7); c.fill(); }
+    c.globalAlpha = 0.8; c.strokeStyle = '#f8d9a0'; for (let i = 0; i < 30; i++) { const x = z() * n, y = z() * n; c.lineWidth = 0.6 + z(); c.beginPath(); c.moveTo(x, y); c.lineTo(x + (z() - 0.5) * 40, y + (z() - 0.5) * 18); c.stroke(); }
+    c.globalAlpha = 1; c.strokeStyle = '#2a1608'; for (let i = 0; i < 4; i++) kringel(c, z, z() * n, z() * n * 0.6, 7, 9, 2.4);   // Risse
+  }));
+  const fell = randLicht(STD(0xffffff, { map: fellT, roughness: 0.95 }), 0xffd890, 0.35), hose = STD(0xffffff, { map: jeansT, roughness: 0.95 });
+  const russ = STD(0x2a221e, { roughness: 1 }), haut = STD(0xd9a583, { roughness: 0.8 }), rosa = STD(0xe0707a, { roughness: 0.45 }), dunkel = STD(0x120c0a, { roughness: 0.9 });
+  const kralle = STD(0xcdbb96, { roughness: 0.5 }), leder = STD(0x4a2e1c, { roughness: 0.85 }), sohle = STD(0x1e1814), faden = STD(0xe8d8b0), flicken = STD(0xa8432e, { roughness: 0.95 });
+  const helmM = STD(0xffffff, { map: helmT, roughness: 0.5, side: THREE.DoubleSide }), messing = STD(0xd8a63a, { metalness: 0.3, roughness: 0.35 }), eisen = STD(0x4a4d54, { metalness: 0.25, roughness: 0.5 });
+  const zahn = STD(0xe6dab4, { roughness: 0.6 }), gold = STD(0xffc832, { emissive: 0x8a5a00, emissiveIntensity: 0.6, roughness: 0.25 }), watte = STD(0xf6f1e6, { roughness: 1, emissive: 0xf6f1e6, emissiveIntensity: 0.18 });
+  const augeM = new THREE.MeshStandardMaterial({ color: 0xffd25a, emissive: 0xffa51e, emissiveIntensity: 1.3, roughness: 0.25 });
+  const kristall = new THREE.MeshStandardMaterial({ color: 0xb06aff, emissive: 0x7a2af0, emissiveIntensity: 0.75, roughness: 0.15, flatShading: true });
+  const lampM = new THREE.MeshStandardMaterial({ color: 0xfff2c0, emissive: 0xffe08a, emissiveIntensity: 2.2 });
+  const K = AFFE_GEO.kugel, KK = AFFE_GEO.kugelK, zufall2 = (s => () => (s = (s * 16807) % 2147483647) / 2147483647)(4711);
+  // 🧶 Zotteln: viele kleine Fell-Büschel auf einer Kugel (ein einziges Zeichen-Objekt, also schnell)
+  const zottelGeo = new THREE.ConeGeometry(0.036, 0.11, 5); zottelGeo.translate(0, 0.035, 0);
+  const zotteln = (eltern, anzahl, x, y, z, rx, ry, rz, ok, gr = 1) => {
+    const im = new THREE.InstancedMesh(zottelGeo, fell, anzahl), M4 = new THREE.Matrix4(), q = new THREE.Quaternion(), n = new THREE.Vector3(), p = new THREE.Vector3(), s = new THREE.Vector3(), c = new THREE.Color();
+    for (let i = 0, versuch = 0; i < anzahl; versuch++) {
+      const h = zufall2() * 2 - 1, w = zufall2() * Math.PI * 2, r = Math.sqrt(1 - h * h); n.set(r * Math.cos(w), h, r * Math.sin(w));
+      if (versuch < 4000 && !ok(n)) continue;
+      p.set(x + n.x * rx, y + n.y * ry, z + n.z * rz); n.y -= 1.1; n.x += (zufall2() - 0.5) * 0.5; n.normalize();   // Büschel hängen nach unten
+      s.set(1, 0.8 + zufall2() * 0.7, 0.7).multiplyScalar(gr);
+      im.setMatrixAt(i, M4.compose(p, q.setFromUnitVectors(OBEN, n), s)); im.setColorAt(i, c.setScalar(0.62 + zufall2() * 0.5)); i++;
     }
-    tentakel.push({ tg, w });
+    im.castShadow = true; eltern.add(im); return im;
+  };
+  // Rumpf: krummer Rücken, dicker Bauch, Latzhose
+  const rumpf = new THREE.Group(); rumpf.position.set(0, 0.36, 0); rumpf.rotation.x = 0.16; g.add(rumpf);
+  const rt = (geo, mat, x, y, z, sx = 1, sy = 1, sz = 1) => teil(geo, mat, x, y, z, sx, sy, sz, rumpf);
+  rt(K, fell, 0, 0.02, 0, 0.31, 0.36, 0.27);
+  rt(K, fell, 0, 0.17, -0.07, 0.33, 0.2, 0.23);   // Buckel
+  zotteln(rumpf, 260, 0, 0.1, -0.03, 0.31, 0.25, 0.25, n => n.y > -0.1 && !(n.z > 0.45 && Math.abs(n.x) < 0.6));
+  for (const sx of [-1, 1]) { rt(K, fell, sx * 0.3, 0.14, 0.04, 0.125, 0.12, 0.125); zotteln(rumpf, 34, sx * 0.31, 0.14, 0.04, 0.12, 0.11, 0.12, n => n.x * sx > -0.2); }   // zottelige Schultern
+  rt(new THREE.SphereGeometry(1, 24, 12, 0, Math.PI * 2, Math.PI * 0.53, Math.PI * 0.47), hose, 0, 0.03, 0, 0.335, 0.39, 0.295);   // Hose
+  const bund = rt(new THREE.TorusGeometry(1, 0.07, 6, 28), leder, 0, -0.02, 0, 0.328, 0.288, 0.35); bund.rotation.x = Math.PI / 2;
+  rt(new THREE.BoxGeometry(0.075, 0.06, 0.02), messing, 0, -0.02, 0.305);   // Gürtel-Schnalle
+  rt(new THREE.BoxGeometry(0.04, 0.03, 0.024), leder, 0, -0.02, 0.306);
+  // Latz: gebogenes Stück Stoff vorne auf der Brust, mit Naht und Tasche
+  rt(new THREE.SphereGeometry(1, 14, 8, Math.PI * 0.5 - 0.62, 1.24, Math.PI * 0.3, Math.PI * 0.24), hose, 0, 0.02, 0.0, 0.335, 0.385, 0.297);
+  for (let k = 0; k < 7; k++) rt(new THREE.BoxGeometry(0.03, 0.007, 0.008), faden, -0.13 + k * 0.043, 0.215, 0.243 - Math.abs(k - 3) * 0.008).rotation.x = -0.5;
+  const tasche = rt(new THREE.BoxGeometry(0.13, 0.1, 0.02), hose, 0.02, 0.09, 0.3); tasche.rotation.x = -0.25;
+  for (const [x, h, dr] of [[-0.02, 0.1, 0.25], [0.035, 0.08, -0.3]]) { const s = rt(new THREE.CylinderGeometry(0.004, 0.02, h, 5), kristall, 0.02 + x, 0.165, 0.29); s.rotation.z = dr; }   // geklaute Kristalle in der Tasche
+  // Träger: rechts heil, links abgerissen (baumelt vorne runter)
+  rumpf.add(roehre([[0.15, 0.2, 0.225], [0.19, 0.33, 0.12], [0.18, 0.36, -0.06], [0.13, 0.22, -0.29], [0.1, 0, -0.3]], 0.022, hose));
+  rt(new THREE.CylinderGeometry(0.03, 0.03, 0.02, 12), messing, 0.15, 0.195, 0.25).rotation.x = 1.1;
+  rt(new THREE.CylinderGeometry(0.03, 0.03, 0.02, 12), messing, -0.15, 0.195, 0.25).rotation.x = 1.1;
+  const traeger = new THREE.Group(); traeger.position.set(-0.15, 0.19, 0.265); rumpf.add(traeger);
+  traeger.add(roehre([[0, 0, 0], [-0.03, -0.09, 0.035], [-0.02, -0.17, 0.02], [-0.045, -0.25, 0.035]], 0.02, hose));
+  // Flicken auf dem Bauch mit Stichen
+  const fl = new THREE.Group(); fl.position.set(-0.15, -0.14, 0.235); fl.rotation.set(0.42, -0.55, 0.2); rumpf.add(fl);
+  teil(new THREE.BoxGeometry(0.12, 0.11, 0.016), flicken, 0, 0, 0, 1, 1, 1, fl);
+  for (let k = 0; k < 8; k++) { const w = k < 4, i = (k % 4 - 1.5) * 0.035, st = teil(new THREE.BoxGeometry(0.007, 0.03, 0.006), faden, w ? i : (k & 1 ? 0.06 : -0.06), w ? (k & 1 ? 0.055 : -0.055) : i, 0.01, 1, 1, 1, fl); if (!w) st.rotation.z = Math.PI / 2; }
+  // 💎 Kristalle brechen durch die Rücken-Naht, drumherum quillt Watte raus
+  for (const [x, y, z, l, r, kx, kz] of [[0, 0.3, -0.2, 0.34, 0.06, -0.75, 0.05], [-0.14, 0.27, -0.18, 0.25, 0.048, -0.7, 0.5], [0.13, 0.24, -0.21, 0.22, 0.045, -0.95, -0.45], [0.02, 0.12, -0.27, 0.24, 0.045, -1.3, -0.1], [-0.13, 0.08, -0.26, 0.17, 0.036, -1.45, 0.35], [-0.24, 0.32, -0.02, 0.17, 0.036, -0.1, 0.75]]) {
+    const kg = new THREE.Group(); kg.position.set(x, y, z); kg.rotation.set(kx, 0, kz); rumpf.add(kg);
+    teil(new THREE.CylinderGeometry(r, r * 0.75, l, 6), kristall, 0, l * 0.35, 0, 1, 1, 1, kg); teil(new THREE.ConeGeometry(r, r * 1.7, 6), kristall, 0, l * 0.85 + r * 0.85, 0, 1, 1, 1, kg);
+    for (let k = 0; k < 7; k++) { const w = k * 0.9 + x * 9, q = 0.024 + zufall2() * 0.014; teil(KK, watte, Math.cos(w) * r * 0.95, 0.035 + zufall2() * 0.02, Math.sin(w) * r * 0.95, q * 1.3, q, q * 1.3, kg); }
   }
-  // Kopf mit Riesen-Grinsen und Klapp-Kiefer
-  const kopf = new THREE.Group(); kopf.position.set(0, 0.62, 0.3); g.add(kopf); kopf.userData.istKopf = true;
-  const kt = (geo, mat, x, y, z, sx = 1, sy = 1, sz = 1) => teil(geo, mat, x, y, z, sx, sy, sz, kopf);
-  kt(new THREE.SphereGeometry(0.3, 20, 16), haut, 0, 0.05, 0, 0.95, 1.2, 0.95);
-  kt(new THREE.SphereGeometry(0.2, 14, 10), mund, 0, -0.05, 0.16, 1.15, 0.55, 0.6);
-  for (let k = 0; k < 9; k++) kt(new THREE.ConeGeometry(0.025, 0.08 + (k % 3 === 1 ? 0.03 : 0), 4), zahn, -0.17 + k * 0.042, 0.01, 0.27 - Math.abs(k - 4) * 0.012).rotation.x = Math.PI;
-  const kiefer = new THREE.Group(); kiefer.position.set(0, -0.06, 0.05); kopf.add(kiefer);
-  teil(new THREE.SphereGeometry(0.19, 14, 10), haut, 0, -0.07, 0.07, 1.1, 0.45, 0.85, kiefer);
-  for (let k = 0; k < 8; k++) teil(new THREE.ConeGeometry(0.022, 0.065, 4), zahn, -0.15 + k * 0.043, -0.03, 0.21 - Math.abs(k - 3.5) * 0.012, 1, 1, 1, kiefer);
-  const zunge = teil(new THREE.CapsuleGeometry(0.045, 0.12, 4, 8), STD(0xc84a6a, { roughness: 0.3 }), 0.03, -0.05, 0.16, 1.2, 1, 0.5, kiefer); zunge.rotation.x = Math.PI / 2 - 0.3;
-  // Sabberfäden
-  const sabber = [];
-  for (const sx of [-0.1, 0.07]) { const f = new THREE.Group(); f.position.set(sx, -0.12, 0.26); kopf.add(f); teil(new THREE.CylinderGeometry(0.008, 0.014, 0.22, 5), schleim, 0, -0.11, 0, 1, 1, 1, f); teil(new THREE.SphereGeometry(0.022, 8, 6), schleim, 0, -0.23, 0, 1, 1.3, 1, f); sabber.push(f); }
+  // 🏮 Gruben-Laterne am Gürtel (schaukelt)
+  const laterne = new THREE.Group(); laterne.position.set(0.31, -0.03, 0.08); rumpf.add(laterne);
+  teil(new THREE.TorusGeometry(0.035, 0.007, 5, 12), eisen, 0, -0.03, 0, 1, 1, 1, laterne);
+  teil(new THREE.ConeGeometry(0.05, 0.045, 8), eisen, 0, -0.08, 0, 1, 1, 1, laterne); teil(new THREE.CylinderGeometry(0.035, 0.035, 0.08, 10), lampM, 0, -0.14, 0, 1, 1, 1, laterne); teil(new THREE.CylinderGeometry(0.05, 0.05, 0.02, 8), eisen, 0, -0.19, 0, 1, 1, 1, laterne);
+  for (let k = 0; k < 4; k++) teil(new THREE.BoxGeometry(0.007, 0.09, 0.007), eisen, Math.cos(k * 1.57 + 0.8) * 0.043, -0.14, Math.sin(k * 1.57 + 0.8) * 0.043, 1, 1, 1, laterne);
+  // 🥾 Zwei Beine mit Hosenbein und schweren Stiefeln (Sohle auf Bodenhöhe −0,31)
+  const beine = [];
   for (const sx of [-1, 1]) {
-    kt(new THREE.SphereGeometry(0.08, 12, 10), dunkel, sx * 0.11, 0.17, 0.21);
-    kt(new THREE.SphereGeometry(0.045, 10, 8), auge, sx * 0.11, 0.17, 0.27);
-    kt(new THREE.BoxGeometry(0.012, 0.06, 0.01), dunkel, sx * 0.11, 0.17, 0.315);   // Schlitz-Pupille
+    const b = new THREE.Group(); b.position.set(sx * 0.15, 0.14, 0); g.add(b);
+    const knie = new THREE.Group(); knie.position.set(sx * 0.02, -0.19, 0.03); b.add(knie);
+    teil(new THREE.CapsuleGeometry(0.105, 0.12, 4, 12), hose, sx * 0.01, -0.08, 0.01, 1, 1, 1, b);
+    teil(new THREE.CylinderGeometry(0.1, 0.125, 0.13, 12), hose, 0, -0.045, 0, 1, 1, 1, knie);
+    const saum = teil(new THREE.TorusGeometry(0.118, 0.02, 6, 16), hose, 0, -0.105, 0, 1, 1, 1, knie); saum.rotation.x = Math.PI / 2;   // Umschlag
+    if (sx > 0) { const f = teil(new THREE.BoxGeometry(0.09, 0.09, 0.015), flicken, 0.0, 0.0, 0.112, 1, 1, 1, knie); f.rotation.z = 0.25; }
+    teil(new THREE.CylinderGeometry(0.085, 0.09, 0.12, 12), leder, 0, -0.15, 0, 1, 1, 1, knie);
+    teil(K, leder, 0, -0.205, 0.075, 0.1, 0.065, 0.165, knie); teil(K, eisen, 0, -0.205, 0.17, 0.088, 0.055, 0.075, knie);   // Stahlkappe
+    teil(new THREE.BoxGeometry(0.18, 0.03, 0.3), sohle, 0, -0.245, 0.07, 1, 1, 1, knie);
+    for (let k = 0; k < 2; k++) teil(new THREE.CapsuleGeometry(0.007, 0.08, 2, 5), faden, 0, -0.15 + k * -0.022, 0.09 + k * 0.03, 1, 1, 1, knie).rotation.z = Math.PI / 2;
+    beine.push({ b, knie, sx });
   }
-  // 3 kleine Extra-Augen auf der Stirn
-  const miniAugen = [];
-  for (const [x, y] of [[-0.06, 0.33], [0.07, 0.35], [0.0, 0.42]]) { kt(new THREE.SphereGeometry(0.03, 8, 6), dunkel, x, y, 0.2); miniAugen.push(kt(new THREE.SphereGeometry(0.018, 8, 6), auge, x, y, 0.225)); }
-  affenGesicht(kt, { r: 0.3, haut, fell: haut, dunkel, innen: fleck, nase: [0, 0.07, 0.27], braue: [0.27, 0.17], ohrX: 0.95, ohrY: 0.12 });
-  // Wackel-Ranken auf dem Rücken mit leuchtender Spitze und Saugnäpfen
-  const ranken = [];
-  for (let k = 0; k < 3; k++) {
-    const r = new THREE.Group(); r.position.set((k - 1) * 0.2, 0.35, -0.25); g.add(r);
-    let y = 0;
-    for (let j = 0; j < 7; j++) {
-      const s = new THREE.Mesh(new THREE.SphereGeometry(0.07 - j * 0.007, 10, 8), j === 6 ? beule : haut); s.position.set(0, y, -j * 0.09); s.castShadow = true; r.add(s);
-      if (j > 0 && j < 6) { const n = new THREE.Mesh(new THREE.TorusGeometry(0.018, 0.007, 4, 8), dunkel); n.position.set(0, y + 0.06 - j * 0.006, -j * 0.09); n.rotation.x = Math.PI / 2; r.add(n); }
-      y += 0.08;
-    }
-    ranken.push(r);
+  // Kopf: vorgestreckt, rußige Augen-Maske, Maulwurf-Schnauze, Riesen-Unterkiefer
+  const kopf = new THREE.Group(); kopf.position.set(0, 0.76, 0.16); g.add(kopf); kopf.userData.istKopf = true;
+  const kt = (geo, mat, x, y, z, sx = 1, sy = 1, sz = 1) => teil(geo, mat, x, y, z, sx, sy, sz, kopf);
+  kt(K, fell, 0, 0, 0, 0.275, 0.265, 0.26);
+  zotteln(kopf, 150, 0, 0, 0, 0.265, 0.25, 0.25, n => n.y < 0.25 && n.y > -0.75 && n.z < 0.35, 1);
+  for (const sx of [-1, 1]) {
+    kt(K, russ, sx * 0.1, 0.045, 0.165, 0.125, 0.12, 0.09);
+    for (let k = 0; k < 4; k++) { const b = kt(zottelGeo, fell, sx * (0.215 + (k & 1) * 0.02), -0.02 - k * 0.045, 0.13 - k * 0.01, 1.3, 1.25, 1); b.rotation.set(0.5, 0, sx * -(2.1 + k * 0.18)); }   // Backenbart
   }
-  // Lange Arme mit 4 gegliederten Krallenfingern
-  const armGeo = new THREE.CylinderGeometry(0.06, 0.1, 1, 10); armGeo.translate(0, 0.5, 0);
-  const arme = [], haende = [];
-  for (let i = 0; i < 2; i++) {
-    const a = new THREE.Mesh(armGeo, haut); a.castShadow = true; g.add(a); arme.push(a);
-    const h = new THREE.Group(); g.add(h); haende.push(h);
-    teil(new THREE.SphereGeometry(0.13, 12, 10), haut, 0, 0, 0, 1.1, 0.7, 1.3, h);
+  affenGesicht(kt, { r: 0.275, haut, fell, dunkel, innen: haut, ohrX: 1.04, ohrY: 0.0 });
+  // Ein Auge riesig, eins zugekniffen
+  const augen = [];
+  for (const [x, y, r] of [[-0.098, 0.052, 0.082], [0.105, 0.038, 0.056]]) {
+    const a = new THREE.Group(); a.position.set(x, y, 0.232); kopf.add(a);
+    teil(K, dunkel, 0, 0, -0.012, r * 1.14, r * 1.14, r * 0.6, a); teil(K, augeM, 0, 0, 0, r, r, r * 0.62, a);
+    const pu = teil(KK, dunkel, 0, 0, r * 0.58, r * 0.3, r * 0.3, r * 0.14, a); teil(KK, watte, r * 0.35, r * 0.38, r * 0.55, r * 0.13, r * 0.13, r * 0.08, a);
+    augen.push({ a, pu, r });
+  }
+  const lid = kt(new THREE.SphereGeometry(0.064, 14, 8, 0, Math.PI * 2, 0, Math.PI * 0.5), russ, 0.105, 0.042, 0.236, 1, 1, 0.8); lid.rotation.set(0.35, 0, -0.35);   // hängendes Lid
+  for (const [x, y, dr] of [[-0.1, 0.128, -0.25], [0.105, 0.088, 0.35]]) for (let k = 0; k < 6; k++) { const u = (k - 2.5) * 0.026, b = kt(zottelGeo, fell, x + u * Math.cos(dr), y + u * Math.sin(dr), 0.262, 0.75, 0.5, 0.8); b.rotation.set(1.3, 0, dr - (x < 0 ? -1 : 1) * 1.2 + (k & 1) * 0.3); }   // buschige Brauen: eine hoch, eine tief
+  // Schnauze mit rosa Maulwurf-Nase und Schnurrhaaren
+  const schn = kt(new THREE.CapsuleGeometry(0.085, 0.08, 6, 14), haut, 0, -0.065, 0.265, 1.25, 1, 0.9); schn.rotation.x = Math.PI / 2 + 0.1;
+  const nase = kt(K, rosa, 0, -0.045, 0.385, 0.056, 0.044, 0.04); nase.userData.beweglich = true;
+  for (const sx of [-1, 1]) {
+    teil(KK, dunkel, sx * 0.36, -0.1, 0.86, 0.17, 0.24, 0.2, nase);
+    for (let k = 0; k < 3; k++) { const h = kt(new THREE.CylinderGeometry(0.0015, 0.004, 0.17, 4), russ, sx * 0.165, -0.06 - k * 0.022, 0.3); h.rotation.set(0, sx * 0.3, sx * (-1.35 - k * 0.22)); }
+  }
+  // Mundhöhle + klappernder Unterkiefer mit krummen Bruchstein-Zähnen, einer ist aus Gold
+  kt(K, dunkel, 0, -0.135, 0.19, 0.155, 0.075, 0.13);
+  for (let k = 0; k < 4; k++) { const z = kt(new THREE.BoxGeometry(0.034, 0.045, 0.022), zahn, -0.066 + k * 0.044, -0.148, 0.3 - Math.abs(k - 1.5) * 0.014); z.rotation.z = (k % 2 ? 1 : -1) * 0.09; }
+  const kiefer = new THREE.Group(); kiefer.position.set(0, -0.14, 0.05); kopf.add(kiefer);
+  const ki = (geo, mat, x, y, z, sx = 1, sy = 1, sz = 1) => teil(geo, mat, x, y, z, sx, sy, sz, kiefer);
+  ki(K, haut, 0, -0.075, 0.14, 0.175, 0.062, 0.165); ki(K, fell, 0, -0.095, 0.08, 0.185, 0.06, 0.15);
+  ki(K, dunkel, 0, -0.045, 0.13, 0.148, 0.04, 0.135); ki(K, rosa, 0, -0.022, 0.15, 0.085, 0.026, 0.1);   // Mund innen + Zunge
+  for (let k = 0; k < 6; k++) { const s = Math.abs(k - 2.5), z = ki(new THREE.BoxGeometry(0.04, [0.085, 0.05, 0.062, 0.045, 0.07, 0.095][k], 0.032), k === 4 ? gold : zahn, -0.125 + k * 0.05, -0.02 + (k % 5 ? 0 : 0.014), 0.275 - s * s * 0.014); z.rotation.set(-0.12, (k - 2.5) * 0.18, [0.16, -0.12, 0.07, -0.05, 0.1, -0.18][k]); }
+  for (let k = 0; k < 5; k++) { const b = ki(zottelGeo, fell, (k - 2) * 0.05, -0.12, 0.2 - Math.abs(k - 2) * 0.02, 1.1, 0.9 + (k === 2 ? 0.4 : 0), 1); b.rotation.set(Math.PI - 0.35, 0, (k - 2) * -0.12); }   // Kinn-Büschel
+  // ⛑️ Zerbeulter Helm (verschwindet, wenn eine andere Mütze draufkommt)
+  const helm = new THREE.Group(); helm.position.set(0, 0.07, -0.005); helm.rotation.set(-0.1, 0, 0.09); kopf.add(helm);
+  const he = (geo, mat, x, y, z, sx = 1, sy = 1, sz = 1) => teil(geo, mat, x, y, z, sx, sy, sz, helm);
+  const schale = new THREE.SphereGeometry(0.3, 26, 14, 0, Math.PI * 2, 0, Math.PI / 2), sp = schale.attributes.position;
+  for (let i = 0; i < sp.count; i++) { const d = Math.hypot(sp.getX(i) - 0.17, sp.getY(i) - 0.2, sp.getZ(i) - 0.1); if (d < 0.13) { const f = 1 - (1 - d / 0.13) * 0.2; sp.setXYZ(i, sp.getX(i) * f, sp.getY(i) * f, sp.getZ(i) * f); } }   // Beule
+  schale.computeVertexNormals(); he(schale, helmM, 0, 0.055, 0, 1, 0.88, 1);
+  he(new THREE.CylinderGeometry(0.33, 0.35, 0.028, 28), helmM, 0, 0.055, 0.015, 1, 1, 1.08);   // Krempe
+  const kamm = he(new THREE.TorusGeometry(0.29, 0.022, 6, 20, Math.PI), helmM, 0, 0.055, 0, 1, 0.94, 1.6); kamm.rotation.y = Math.PI / 2;
+  const band = he(new THREE.TorusGeometry(0.302, 0.013, 5, 28), leder, 0, 0.09, 0); band.rotation.x = Math.PI / 2;
+  const lampe = new THREE.Group(); lampe.position.set(0, 0.15, 0.285); lampe.rotation.x = 0.12; helm.add(lampe);
+  teil(new THREE.CylinderGeometry(0.07, 0.05, 0.07, 14), eisen, 0, 0, 0, 1, 1, 1, lampe).rotation.x = Math.PI / 2;
+  teil(new THREE.TorusGeometry(0.068, 0.012, 6, 18), messing, 0, 0, 0.036, 1, 1, 1, lampe); teil(K, lampM, 0, 0, 0.03, 0.06, 0.06, 0.025, lampe);
+  const scheinM = new THREE.MeshBasicMaterial({ color: 0xffd98a, transparent: true, opacity: 0.08, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false });
+  const scheinGeo = new THREE.CylinderGeometry(0.05, 0.34, 1.1, 18, 1, true); scheinGeo.rotateX(-Math.PI / 2); scheinGeo.translate(0, 0, 0.59);   // Lichtkegel nach vorne
+  const farben = new Float32Array(scheinGeo.attributes.position.count * 3); for (let i = 0; i < farben.length / 3; i++) farben.fill(scheinGeo.attributes.position.getZ(i) < 0.5 ? 1 : 0, i * 3, i * 3 + 3);
+  scheinGeo.setAttribute('color', new THREE.BufferAttribute(farben, 3)); scheinM.vertexColors = true;   // vorne ausgeblendet
+  const schein = new THREE.Mesh(scheinGeo, scheinM); schein.raycast = () => {}; lampe.add(schein);
+  // Arme mit Zotteln, Hände = breite Grabe-Pranken mit dicken Klauen
+  const { arme, haende } = armeBauen(fell, 0.105, (h, i) => {
+    teil(K, russ, 0, 0, 0, 0.125, 0.085, 0.13, h); teil(K, haut, 0, -0.03, 0.03, 0.095, 0.06, 0.1, h);
+    for (let k = 0; k < 8; k++) { const w = k / 8 * Math.PI * 2, b = teil(zottelGeo, fell, Math.cos(w) * 0.09, Math.sin(w) * 0.065, -0.05, 1, 0.9, 1, h); b.rotation.set(Math.PI / 2, 0, 0); b.rotation.y = 0; }   // Fell-Manschette
     for (let k = 0; k < 4; k++) {
-      const x = (k - 1.5) * 0.055;
-      teil(new THREE.SphereGeometry(0.03, 8, 6), fleck, x, 0.03, 0.1, 1, 1, 1, h);   // Knöchel
-      const f = teil(new THREE.CapsuleGeometry(0.025, 0.1, 4, 6), haut, x, -0.02, 0.17, 1, 1, 1, h); f.rotation.x = Math.PI / 2 + 0.3;
-      const kr = teil(new THREE.ConeGeometry(0.025, 0.17, 5), kralle, x, -0.08, 0.26, 1, 1, 1, h); kr.rotation.x = Math.PI / 2 + 0.7;
+      const x = (k - 1.5) * 0.06, griff = i === 1;   // rechts hält er die Spitzhacke fest
+      const f = teil(new THREE.CapsuleGeometry(0.03, 0.045, 4, 8), russ, x, griff ? 0.035 : 0, griff ? 0.1 : 0.125, 1, 1, 1, h); f.rotation.x = Math.PI / 2 + (griff ? 0.9 : 0.2);
+      const kr = teil(new THREE.ConeGeometry(0.028, 0.15, 6), kralle, x, griff ? -0.02 : -0.035, griff ? 0.135 : 0.215, 0.9, griff ? 0.55 : 1, 0.65, h); kr.rotation.x = Math.PI / 2 + (griff ? 2.1 : 0.35);
     }
-    const d = teil(new THREE.ConeGeometry(0.03, 0.16, 5), kralle, 0.12, -0.02, 0.08, 1, 1, 1, h); d.rotation.set(Math.PI / 2, 0, -0.6);
-  }
+    const s = i ? -1 : 1, d = teil(new THREE.ConeGeometry(0.027, 0.13, 6), kralle, s * 0.13, -0.02, 0.06, 1, 1, 0.7, h); d.rotation.set(Math.PI / 2, 0, -s * 0.6);
+  });
+  const gruppen = []; g.traverse(o => { if (o.isGroup && o !== g && !augen.some(a => a.a === o)) gruppen.push(o); }); gruppen.forEach(verschmelzen);
   g.scale.setScalar(1.3);
-  g.userData = { fell: haut, arme, haende, maxArm: 1.75, monster: true, schulter: SCHULTER_P,
+  let tAlt = null, phase = 0, gang = 0, hoch = 0; const pAlt = new THREE.Vector3();
+  g.userData = { fell, arme, haende, maxArm: 1.75, monster: true, schulter: [new THREE.Vector3(-0.33, 0.5, 0.04), new THREE.Vector3(0.33, 0.5, 0.04)], schildY: 1.32, sockel: -0.21,
     wackel(t, rede = 0) {
-      ranken.forEach((r, k) => { r.rotation.x = Math.sin(t * 3 + k) * 0.35; r.rotation.z = Math.sin(t * 2.3 + k * 2) * 0.3; });
-      kopf.rotation.z = Math.sin(t * 1.7) * 0.15;
-      kiefer.rotation.x = 0.12 + Math.max(0, Math.sin(t * 2.2)) * 0.28 * (1 - rede) + rede * 0.75;   // 🗣️ Kiefer klappt beim Reden
-      sabber.forEach((f, k) => { f.rotation.z = Math.sin(t * 2.5 + k) * 0.3; f.scale.y = 1 + Math.sin(t * 1.3 + k * 2) * 0.3; });
-      tentakel.forEach(({ tg, w }, k) => { let el = tg; for (let j = 0; el; j++) { el.rotation.x = Math.sin(t * 3 + k + j) * 0.25 * Math.sin(w); el.rotation.z = Math.cos(t * 2.6 + k * 1.7 + j) * 0.3; el = el.children.find(c => c.isGroup); } });
-      beule.emissiveIntensity = 0.7 + Math.sin(t * 4) * 0.5;
-      miniAugen.forEach((m, k) => { m.scale.y = Math.sin(t * 0.7 + k * 2.1) > 0.95 ? 0.1 : 1; });
+      // 🥾 Schritte: so schnell, wie er sich wirklich bewegt · in der Luft zieht er die Beine an
+      const dt = tAlt === null ? 0 : clamp(t - tAlt, 0, 0.1); tAlt = t;
+      if (dt > 0) {
+        const v = Math.min(8, Math.hypot(g.position.x - pAlt.x, g.position.z - pAlt.z) / dt), vy = Math.abs(g.position.y - pAlt.y) / dt, q = 1 - Math.exp(-dt * 8);
+        gang += (clamp(v / 3, 0, 1) - gang) * q; hoch += (clamp((vy - 0.8) / 2, 0, 1) - hoch) * q; phase += dt * (3 + v * 1.6) * Math.min(1, gang * 3);
+      }
+      pAlt.copy(g.position);
+      for (const { b, knie, sx } of beine) { const s = Math.sin(phase + (sx > 0 ? Math.PI : 0)), c = Math.cos(phase + (sx > 0 ? Math.PI : 0)); b.rotation.x = -s * 0.65 * gang * (1 - hoch) - hoch * (0.7 + sx * 0.2); knie.rotation.x = Math.max(0, c) * 0.8 * gang * (1 - hoch) + hoch * 1.1; }
+      const atem = Math.sin(t * 1.7); rumpf.scale.set(1 + atem * 0.015, 1 + atem * 0.02, 1); rumpf.rotation.z = Math.sin(phase) * 0.05 * gang;
+      kopf.rotation.z = Math.sin(t * 0.9) * 0.09 + (Math.sin(t * 0.43) > 0.97 ? Math.sin(t * 40) * 0.05 : 0);
+      kopf.rotation.y = Math.sin(t * 0.6) * 0.14;
+      kiefer.rotation.x = 0.1 + Math.max(0, Math.sin(t * 1.1)) * 0.07 + rede * 0.6; kiefer.position.x = Math.sin(t * 2.2) * 0.008 * (1 - rede);   // 🗣️ mahlt mit den Zähnen
+      nase.scale.set(0.056 + Math.sin(t * 7) * 0.003, 0.044, 0.04); nase.position.y = -0.045 + Math.max(0, Math.sin(t * 0.8)) * Math.sin(t * 13) * 0.004;   // schnüffelt
+      const gx = Math.sin(t * 0.7) * 0.25, blinzel = Math.sin(t * 0.83) > 0.985 ? 0.12 : 1;
+      for (const { a, pu, r } of augen) { pu.position.x = gx * r; a.scale.y = blinzel; }
+      const flacker = Math.sin(t * 1.3) > 0.93 ? (Math.sin(t * 47) > 0 ? 1 : 0.15) : 0.92 + Math.sin(t * 9) * 0.08;   // die alte Lampe flackert manchmal
+      lampM.emissiveIntensity = 2.2 * flacker; scheinM.opacity = 0.1 * flacker;
+      kristall.emissiveIntensity = 0.7 + Math.sin(t * 1.9) * 0.25;
+      laterne.rotation.z = Math.sin(t * 2.1) * 0.12 + Math.sin(phase) * 0.35 * gang; laterne.rotation.x = Math.cos(t * 1.7) * 0.1; traeger.rotation.z = Math.sin(t * 2 + 1) * 0.14 + Math.sin(phase) * 0.2 * gang;
+      const mu = g.userData.muetze; helm.visible = !(mu && mu.visible);   // 👮 Gendarmen-Mütze statt Helm
     } };
   return g;
 }
-const SCHULTER_P = [new THREE.Vector3(-0.38, 0.4, 0.25), new THREE.Vector3(0.38, 0.4, 0.25)];
 const STD = (color, extra = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.8, ...extra });
 const LEUCHT = c => new THREE.MeshStandardMaterial({ color: c, emissive: c, emissiveIntensity: 2.2 });
 function monsterGrund() {
@@ -1301,10 +1413,24 @@ function baueWaffeNackt(typ) {
     for (let k = 0; k < 4; k++) teil(new THREE.TorusGeometry(0.024, 0.005, 4, 10), STD(0x1a1210), 0, 0, -0.12 + k * 0.035);
     teil(new THREE.SphereGeometry(0.03, 8, 6), STD(0x8a7a50, { metalness: 0.4, roughness: 0.4 }), 0, 0, -0.16);
   } else if (typ === 'hacke') {
-    teil(new THREE.CylinderGeometry(0.03, 0.035, 0.9), holz, 0, 0, 0.35, Math.PI / 2);
-    const kopf = new THREE.Group(); kopf.position.set(0, 0, 0.78); g.add(kopf);
-    for (const s of [-1, 1]) { const k = new THREE.Mesh(new THREE.ConeGeometry(0.045, 0.38, 6), metall); k.position.set(0, s * 0.18, 0); k.rotation.x = s > 0 ? 0.25 : Math.PI - 0.25; kopf.add(k); }
-    kopf.add(new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.1, 0.08), dunkel));
+    // ⛏️ Alte Gruben-Hacke: krummer Ast als Stiel, Leder-Griff, geschmiedeter Bogen (−y = lange Spitze, damit wird zugeschlagen · +y = breiter Meißel)
+    const eisen = STD(0x70757e, { metalness: 0.2, roughness: 0.5 }), schneide = STD(0xd4d8de, { metalness: 0.2, roughness: 0.25 }), rost = STD(0x8a4a22, { roughness: 1 }), leder = STD(0x4a2e1c, { roughness: 0.9 }), schnur = STD(0xd8c08a, { roughness: 1 });
+    const stiel = roehre([[0, 0, -0.14], [0.012, 0.008, 0.1], [-0.01, -0.006, 0.35], [0.008, 0.004, 0.6], [0, 0, 0.84]], 0.032, holz, 24); g.add(stiel);
+    teil(new THREE.SphereGeometry(0.045, 10, 8), holz, 0, 0, -0.14); teil(new THREE.SphereGeometry(0.02, 6, 5), STD(0x5a3818), 0.028, 0.012, 0.42);   // Knauf + Astloch
+    teil(new THREE.CylinderGeometry(0.041, 0.041, 0.2, 10), leder, 0.004, 0.002, 0.0, Math.PI / 2);
+    for (let k = 0; k < 5; k++) teil(new THREE.TorusGeometry(0.042, 0.006, 4, 12), schnur, 0.004, 0.002, -0.08 + k * 0.04).rotation.y = 0.25;
+    for (let k = 0; k < 6; k++) teil(new THREE.TorusGeometry(0.037, 0.008, 4, 12), schnur, 0, 0, 0.62 + k * 0.015).rotation.y = k % 2 ? 0.3 : -0.3;   // Wickel unterm Eisen
+    const bogen = (pkt, mat, dick, x = 0) => {   // Umriss in der y-z-Ebene, dick nach x
+      const s = new THREE.Shape(pkt.map(([y, z]) => new THREE.Vector2(z, y))), geo = new THREE.ExtrudeGeometry(s, { depth: dick, bevelEnabled: true, bevelSize: 0.008, bevelThickness: 0.012, bevelSegments: 1 });
+      geo.translate(0, 0, -dick / 2); geo.rotateY(-Math.PI / 2); const m = new THREE.Mesh(geo, mat); m.position.set(x, 0, 0); m.castShadow = true; g.add(m); return m;
+    };
+    bogen([[-0.4, 0.62], [-0.3, 0.72], [-0.18, 0.79], [-0.06, 0.825], [0.06, 0.825], [0.18, 0.8], [0.32, 0.735], [0.35, 0.69], [0.2, 0.72], [0.06, 0.735], [-0.06, 0.735], [-0.17, 0.715], [-0.29, 0.665]], eisen, 0.034);
+    bogen([[-0.455, 0.545], [-0.395, 0.632], [-0.33, 0.7], [-0.31, 0.66]], schneide, 0.014);   // blanke Spitze
+    const mei = teil(new THREE.BoxGeometry(0.1, 0.05, 0.022), schneide, 0, 0.355, 0.7); mei.rotation.x = 0.55;   // blanker Meißel
+    teil(new THREE.BoxGeometry(0.085, 0.13, 0.12), eisen, 0, 0, 0.785); teil(new THREE.BoxGeometry(0.09, 0.025, 0.125), rost, 0, 0.045, 0.785); teil(new THREE.BoxGeometry(0.09, 0.02, 0.125), rost, 0, -0.05, 0.785);
+    for (const sx of [-1, 1]) { teil(new THREE.SphereGeometry(0.014, 6, 5), schneide, sx * 0.045, 0, 0.785); teil(new THREE.SphereGeometry(0.03, 7, 5), rost, sx * 0.018, -0.2 + sx * 0.03, 0.745).scale.set(0.35, 1.2, 0.6); }
+    const splitter = teil(new THREE.OctahedronGeometry(0.035), new THREE.MeshStandardMaterial({ color: 0xb06aff, emissive: 0x7a2af0, emissiveIntensity: 0.8, roughness: 0.15, flatShading: true }), 0.02, 0.19, 0.79); splitter.scale.set(0.7, 0.8, 1.5); splitter.rotation.set(0.5, 0.4, 0.3);   // ein Kristall-Splitter steckt noch drin
+    for (let k = 0; k < 3; k++) teil(new THREE.SphereGeometry(0.02 - k * 0.003, 7, 5), STD(0xf6f1e6, { roughness: 1 }), (k - 1) * 0.014, -0.36 + k * 0.018, 0.67 + k * 0.014);   // 🧸 ein bisschen Watte hängt an der Spitze
   } else if (typ === 'bohrer') {
     // 🌀 Bohr-Arm: Motor sitzt direkt auf dem Handgelenk, Spitze zeigt nach vorne (kein Griff!)
     const gelb = STD(0xf2c230, { roughness: 0.5 });
@@ -1941,7 +2067,7 @@ function baueFaul() {
 }
 function baueMonster(typ) {
   const g = { robo: baueRobo, moder: baueModer, hunter: baueHunter, cyborg: baueCyborg, verschollen: baueVerschollener, hammertimer: baueHammertimer, knochen: baueKnochen, faul: baueFaul }[typ];
-  const m = g ? g() : baueParasit();
+  const m = g ? g() : baueGrimm();
   m.userData.typ = monsterOk(typ);
   return m;
 }
@@ -1986,7 +2112,7 @@ function neuerAffe(id, name, farbe, art) {
     pos: new THREE.Vector3(0, R, 0), vel: new THREE.Vector3(), ry: 0,
     haende: [new THREE.Vector3(), new THREE.Vector3()],
     lava: false, schutzT: 0, dranZeit: 0, boden: false, schleim: false, knast: false, laerm: 0, monster: null, kokon: null, marker: null,
-    monsterTyp: 'parasit', faehigT: 3, netzT: 0, langsamT: 0, radarT: 0, netzMesh: null,
+    monsterTyp: 'grimm', faehigT: 3, netzT: 0, langsamT: 0, radarT: 0, netzMesh: null,
     waffeT: 1, schwungT: 0, turboT: 0, angriff: null, waffeAus: false, mzA: 0,
     ziel: null, kiT: rnd(0, 0.5), sprungT: 0, steckT: 0, letztePos: new THREE.Vector3(), kletterT: 0,
     netzPos: null, netzRy: 0, netzH: null, zerrupft: null, zerrupftT: 0, packT: 0, fehlt: new Set(), loecher: [], ritze: [], ritzN: {}, schaden: {}, gepacktVon: null, packOpfer: null, packHand: 0, zupfTeil: null, packZeit: 0,
@@ -2025,7 +2151,7 @@ function alleEntfernen() { for (const id of [...affen.keys()]) affeEntfernen(id)
 // 👻 Seeker-Modus: wer gefangen ist, wird durchsichtig (das Modell wird manchmal neu gebaut → jedes Bild prüfen)
 function geistAussehen(e) {
   const m = e.modell; if (!m) return;
-  const geist = !!(e.knast && spiel.modus === 'seeker');
+  const geist = !!(e.knast && geistModus());
   if (!!m.userData.geist === geist) return;
   m.userData.geist = geist;
   m.traverse(o => {
@@ -2049,7 +2175,7 @@ function lavaSetzen(e, lava) {
   const parasit = spiel.modus === 'parasit';
   if (e.modell) {
     if (e.schild.parent) e.schild.parent.remove(e.schild);
-    e.schild = namensSchild((lava && spiel.modus !== 'frei' ? (spiel.modus === 'raeuber' ? '👮' : '') + monsterEmoji(e.monsterTyp) + ' ' : '') + e.name, lava); e.modell.add(e.schild);
+    e.schild = VW.an() ? namensSchild(VW.schildText(e, lava), lava) : namensSchild((lava && spiel.modus !== 'frei' ? (spiel.modus === 'raeuber' ? '👮' : '') + monsterEmoji(e.monsterTyp) + ' ' : '') + e.name, lava); e.modell.add(e.schild);
   }
   if (e === ich) { lavaRand(); ichArmeFarbe(); }
 }
@@ -2075,7 +2201,7 @@ function knastSetzen(e, an) {
   if (e === ich) { lavaRand(); if (an) for (const h of hand) h.fest = false; }
 }
 // Wo sitzt die Mütze bei welchem Monster? [x, y, z] vom Körper-Mittelpunkt aus
-const MUETZE_ORT = { parasit: [0, 0.98, 0.2], robo: [0, 0.69, 0.04], moder: [0, 0.6, 0.18], cyborg: [0, 0.88, 0], verschollen: [0, 0.84, 0], hammertimer: [0, 0.87, 0.03], knochen: [0, 0.9, 0.03], faul: [0, 0.86, 0.08], hunter: [0, 0.81, 0.24] };
+const MUETZE_ORT = { grimm: [0, 0.96, 0.14], robo: [0, 0.69, 0.04], moder: [0, 0.6, 0.18], cyborg: [0, 0.88, 0], verschollen: [0, 0.84, 0], hammertimer: [0, 0.87, 0.03], knochen: [0, 0.9, 0.03], faul: [0, 0.86, 0.08], hunter: [0, 0.81, 0.24] };
 function baueMuetze() {
   const g = new THREE.Group();
   const blau = new THREE.MeshStandardMaterial({ color: 0x1d3a8a, roughness: 0.6 }), schwarz = new THREE.MeshStandardMaterial({ color: 0x111418, roughness: 0.35 });
@@ -2276,6 +2402,7 @@ function botZahl(menschen, modus = spiel.modus) {
   if (modus === 'speedrun') return 0;   // ⚡ hier läuft Zischs Geist mit
   if (modus === 'basis') return ($('hunter').value === 'auto' ? 2 : +$('hunter').value) + MINEN_ZAHL;   // ⛏️ alle Bots sind Monster (dazu kommen die, die immer in der Mine herumlaufen)
   if (modus === 'seeker') return Math.max(0, SEEKER_SPIELER - menschen);
+  if (modus === 'verwandlung') return VW.botZahl(menschen, +$('bots').value);
   if (modus === 'jagd') return Math.max(0, +$('affenZahl').value + jagdMonster() - menschen);
   return +$('bots').value;
 }
@@ -2306,7 +2433,7 @@ function kopfKippen(m, p) {
 const u0 = m => m.userData;
 function modellUpdate(e, dt) {
   if (!e.modell) return;
-  // Parasit? Dann den Parasit-Körper statt des Affen zeigen (🥞 solange er platt daliegt, bleibt er noch ein Affe)
+  // Monster? Dann den Monster-Körper statt des Affen zeigen (🥞 solange er platt daliegt, bleibt er noch ein Affe)
   const monster = istMonster(e) && !(e.plattT > 0);
   if (monster && e.monster && e.monster.userData.typ !== monsterOk(e.monsterTyp)) { szene.remove(e.monster); e.monster = null; }
   if (monster && !e.monster) { e.monster = baueMonster(e.monsterTyp); szene.add(e.monster); }
@@ -2320,7 +2447,7 @@ function modellUpdate(e, dt) {
   }
   e.modell.visible = !monster && !e.zerrupft && !e.spiessVon;
   const m = monster ? e.monster : e.modell;
-  if (e.schild.parent !== m) { if (e.schild.parent) e.schild.parent.remove(e.schild); m.add(e.schild); e.schild.position.y = monster ? 1.2 : 1.15; }
+  if (e.schild.parent !== m) { if (e.schild.parent) e.schild.parent.remove(e.schild); m.add(e.schild); e.schild.position.y = monster ? m.userData.schildY || 1.2 : 1.15; }
   // Eingeschleimt: grüner Kokon
   if (e.schleim && !e.kokon) { e.kokon = new THREE.Mesh(KOKON_GEO, KOKON_MAT); szene.add(e.kokon); }
   if (e.netzT > 0 && !e.netzMesh) { e.netzMesh = new THREE.Mesh(KOKON_GEO, NETZ_MAT); szene.add(e.netzMesh); }
@@ -2555,12 +2682,13 @@ function vrLesen() {
     if (gp) { const t = gp.transform; c.p.set(t.position.x, t.position.y, t.position.z); c.q.set(t.orientation.x, t.orientation.y, t.orientation.z, t.orientation.w); c.da = true; }
     const pad = src.gamepad; if (!pad) continue;
     const b = k => !!(pad.buttons[k] && pad.buttons[k].pressed);
-    const neu = { trigger: b(0), grip: b(1), a: b(4), b: b(5) }, alt = c.knopf;
+    const neu = { trigger: b(0), grip: b(1), a: b(4), b: b(5), stick: b(3) }, alt = c.knopf;
     hand[i].gedrueckt = neu.grip;   // ✊ Grip = packen (Monster) – geklettert wird durch Berühren
     if (((neu.grip && !alt.grip) || (neu.trigger && !alt.trigger)) && ich && ich.gepacktVon) packWunsch('zappeln');
     if (i === 1 && neu.trigger && !alt.trigger) waffeAusloesen();
     if (i === 0 && neu.trigger && !alt.trigger && ich && istMz(ich) && istMonster(ich)) waffeSpezial();   // 🥽 linker Trigger = F               // 🪓 rechter Trigger = R
     if (i === 1 && neu.a !== !!alt.a) { if (neu.a) tasten.add('Space'); else tasten.delete('Space'); }   // A = hüpfen / Wandsprung
+    if (neu.stick && !alt.stick && VW.an()) VW.taste();   // 🎭 Stick reindrücken = T
     if (i === 0 && neu.a && !alt.a) voiceMikroHolen();                          // X halten = sprechen
     if (i === 0 && neu.a !== !!alt.a) vrTaste('KeyV', neu.a);
     if (i === 0 && neu.b && !alt.b) { musikUmschalten(); meldung(MUSIK.an ? '🎵 Musik an' : '🔇 Musik aus', '#fff', 1); }   // Y = Musik
@@ -2681,7 +2809,7 @@ function wallRunStart(e, nx, nz) {
   if (tl < WR.MIN_TEMPO || e.geworfenT > 0) return false;   // 🤾 geworfen: kein Wall-Run, sondern KLATSCH an die Wand
   WR.an = { nx, nz, tx: tx / tl, tz: tz / tl, t: 0, weg: 0, tempo: Math.max(tl, 6) };
   e.vel.y = Math.max(e.vel.y, 2.2);
-  SFX.tap('holz', 2);
+  SFX.tap('holz', 2); if (e === ich) AUFG.tat('wandlauf');
   if (!WR.tipp) { WR.tipp = true; meldung('🏃 WALL-RUN!<br><small>Leertaste = Wandsprung · W = schneller</small>', '#8fe0ff', 2); }
   return true;
 }
@@ -2802,7 +2930,7 @@ function ichBewegen(dt) {
         // 🦘 Wandsprung: weg von der Wand und hoch – zur nächsten Wand!
         tasten.delete('Space');
         e.vel.set(wr.nx * 6.5 + wr.tx * wr.tempo * 0.8, 6.8, wr.nz * 6.5 + wr.tz * wr.tempo * 0.8);
-        wallRunEnde(0.25); SFX.sprung();
+        wallRunEnde(0.25); SFX.sprung(); AUFG.tat('wandsprung');
       } else if (wr.t > WR.MAX) wallRunEnde(0.6);
     } else {
       wrRollZiel = 0;
@@ -2980,6 +3108,7 @@ function ichWaffeUpdate() {
   if (ich && ichWaffe && ichWaffe.userData.mz) mzSetzen(ichWaffe, istMonster(ich) ? ich.mzA : 0);
   if (ichWaffe && ichWaffe.visible) waffeAnimieren(ichWaffe, ich.schwungT, ich.turboT > 0, performance.now() / 1000);
   if (ichWaffe && ichWaffe.userData.typ === 'hammer') ichWaffe.rotation.x = Math.max(-0.2, -ichWaffe.rotation.x);   // 🔨 sonst hält man ihn in der Ich-Sicht verkehrt herum (Kopf unten)
+  if (ichWaffe && ichWaffe.userData.typ === 'hacke') { const x = ichWaffe.rotation.x; ichWaffe.rotation.x = x < 0 ? -x * 0.85 : -x * 0.35; }   // ⛏️ genauso: hochgehalten, beim Schlag nach vorne unten
   if (ichWaffeL && ich) { zinkenSetzen(ichWaffe, ich.mzA ?? 0); zinkenSetzen(ichWaffeL, ich.mzA ?? 0); }
   if (ichWaffeL && ichWaffeL.visible) { waffeAnimieren(ichWaffeL, ich.schwungT, false, performance.now() / 1000); ichWaffeL.rotation.y += Math.PI; }
   if (ichWaffe) ichWaffe.rotation.y += Math.PI;   // in der Ich-Sicht zeigt -z nach vorne
@@ -3045,15 +3174,17 @@ function botDenken(e) {
     } else {
       const sicht = spiel.modus === 'parasit' ? 12 : botSchlau(e) ? 26 : 16;
       for (const o of affen.values()) {
-        if (o === e || !o.lava) continue;
+        if (o === e || !(VW.an() ? VW.gefahr(e, o) : o.lava)) continue;
         const dx = e.pos.x - o.pos.x, dz = e.pos.z - o.pos.z, d2 = dx * dx + dz * dz + 0.5;
         if (d2 < sicht * sicht) { zx += dx / d2; zz += dz / d2; }
       }
       if (zx || zz) { const l = Math.hypot(zx, zz); zx /= l; zz /= l; }
       if ((zx || zz) && karte.fluchtZiel) {   // 🚀 auf Karten mit Türen und Rand: einen richtigen Fluchtweg suchen
-        if (!e.fluchtP || (e.fluchtN = (e.fluchtN || 0) - 1) < 0 || Math.hypot(e.pos.x - e.fluchtP.x, e.pos.z - e.fluchtP.z) < 2) { e.fluchtP = karte.fluchtZiel(e.pos, [...affen.values()].filter(o => o.lava && o !== e && o.pos.distanceTo(e.pos) < sicht).map(o => o.pos)); e.fluchtN = 6; }
+        if (!e.fluchtP || (e.fluchtN = (e.fluchtN || 0) - 1) < 0 || Math.hypot(e.pos.x - e.fluchtP.x, e.pos.z - e.fluchtP.z) < 2) { e.fluchtP = karte.fluchtZiel(e.pos, [...affen.values()].filter(o => (VW.an() ? VW.gefahr(e, o) : o.lava) && o !== e && o.pos.distanceTo(e.pos) < sicht).map(o => o.pos)); e.fluchtN = 6; }
         if (e.fluchtP) { zielPunkt = e.fluchtP; zx = e.fluchtP.x - e.pos.x; zz = e.fluchtP.z - e.pos.z; }
       }
+      const vz = VW.botZiel(e);   // 🎭 getarnter Bot schleicht sich an
+      if (vz) { zielPunkt = vz; zx = vz.x - e.pos.x; zz = vz.z - e.pos.z; hoch = vz.y - e.pos.y; }
       // 🦹 Freunde aus dem Gefängnis holen – wenn gerade kein Gendarm ganz nah ist
       if (spiel.modus === 'raeuber' && spiel.knastPos && !e.knast) {
         let sitzt = false, nah = 1e9;
@@ -3086,7 +3217,7 @@ function botDenken(e) {
   if (Math.abs(e.pos.z) > karte.rand - 5) zz -= Math.sign(e.pos.z) * 1.2;
   const l = Math.hypot(zx, zz) || 1;
   let w = Math.atan2(zx / l, zz / l) + (hopW ? rnd(-0.08, 0.08) : botSchlau(e) ? rnd(-0.12, 0.12) : rnd(-0.35, 0.35));
-  if (botSchlau(e) && !jaeger && spiel.phase === 'laeuft' && !hopW && [...affen.values()].some(o => o.lava && o !== e && o.pos.distanceTo(e.pos) < 6)) w += (Math.random() < 0.5 ? -1 : 1) * rnd(0.4, 0.9);   // 💀 Haken schlagen
+  if (botSchlau(e) && !jaeger && spiel.phase === 'laeuft' && !hopW && [...affen.values()].some(o => (VW.an() ? VW.gefahr(e, o) : o.lava) && o !== e && o.pos.distanceTo(e.pos) < 6)) w += (Math.random() < 0.5 ? -1 : 1) * rnd(0.4, 0.9);   // 💀 Haken schlagen
   if (e.steckT > 1.5) { w += rnd(-2, 2); e.steckT = 0; }
   let tempo = rnd(4.6, 6.4) * stufeVon(e) * (jaeger ? 1.05 : 1) * (spiel.modus === 'frei' ? 0.6 : spiel.modus === 'basis' && !e.ziel2 ? 0.65 : 1);
   if (spiel.modus === 'parasit') tempo *= jaeger ? 1.12 : (e.leise ? 0.55 : 1);
@@ -3190,7 +3321,7 @@ function botUpdate(e, dt) {
     e.steckT = 0; e.letztePos.copy(e.pos);
     if (e.klettern) return;
   }
-  if (festgehalten(e) || (e.knast && spiel.modus !== 'seeker')) { e.vel.x = e.vel.z = 0; e.kiT = 0.5; }   // 👻 Seeker-Geister dürfen weiter herumlaufen
+  if (festgehalten(e) || (e.knast && !geistModus())) { e.vel.x = e.vel.z = 0; e.kiT = 0.5; }   // 👻 Seeker-Geister dürfen weiter herumlaufen
   else if (e.boden) {
     const r = Math.exp(-dt * 8); e.vel.x *= r; e.vel.z *= r;
     e.kiT -= dt;
@@ -3247,6 +3378,7 @@ function spawnen() {
 function rundeVorbereiten() {
   spiel.phase = 'warten'; spiel.zeit = 0.1; spiel.letzterFaenger = null; spiel.knastPos = null; spiel.sbFrost = false; spiel.sbAufdeck = false; sbAllesWeg(); sbZu();
   for (const e of affen.values()) { lavaSetzen(e, false); schleimSetzen(e, false); knastSetzen(e, false); e.waechter = false; e.jagdTot = 0; e.baFest = 0; e.rgFang = e.rgFrei = 0; e.durchT = 0; if (e.maske) { e.maske = false; if (e.modell) kosmetikSetzen(e, e.ko); } e.laerm = 0; e.netzT = e.langsamT = 0; e.faehigT = 3; e.waffeT = 1; e.turboT = 0; e.angriff = null; }
+  VW.neu();
   bilderLeeren();
   spawnen();
   if (spiel.modus === 'jagd') sicherePlaetze();   // schon vor dem Start suchen, damit es nicht ruckelt
@@ -3261,7 +3393,7 @@ function rundeStarten() {
   if (spiel.modus === 'sandbox') spiel.zeit = ENDLOS;
   if (spiel.modus === 'speedrun') spiel.zeit = SR_ZEIT;   // ⚡ immer höchstens 5 Minuten
   if (spiel.modus === 'seeker') spiel.zeit = SEEKER_ZEIT;   // 🔎 fest: 2 Minuten, kann man nicht ändern
-  if (spiel.modus !== 'frei' && spiel.modus !== 'sandbox' && spiel.modus !== 'speedrun' && spiel.modus !== 'basis') {
+  if (spiel.modus !== 'frei' && spiel.modus !== 'sandbox' && spiel.modus !== 'speedrun' && spiel.modus !== 'basis' && spiel.modus !== 'verwandlung') {
     const anzahl = spiel.modus === 'seeker' ? 1 : spiel.modus === 'jagd' ? Math.max(1, Math.min(jagdMonster(), liste.length - 1)) : hw === 'auto' ? (spiel.modus === 'raeuber' ? Math.max(1, Math.min(liste.length - 1, Math.round(liste.length / 4))) : spiel.modus !== 'fangen' && liste.length > 7 ? 2 : 1) : Math.max(1, Math.min(+hw, liste.length - 1));
     const gemischt = liste.sort(() => Math.random() - 0.5);
     for (let i = 0; i < anzahl && i < gemischt.length; i++) lavaSetzen(gemischt[i], true);
@@ -3274,6 +3406,7 @@ function rundeStarten() {
     if (liste.filter(e => e.lava).length > 1 && botG.length) botG[0].waechter = true;   // ein Bot bewacht das Gefängnis
   }
   ereignis({ k: 'los', lava: liste.filter(e => e.lava).map(e => e.id), kp });
+  if (VW.an()) VW.start(liste);   // 🎭 heimlich auslosen (nach dem Startsignal)
   if (spiel.modus !== 'sandbox') for (const e of liste) if (!e.lava) e.schutzT = START_SCHUTZ;   // ohne Countdown: kurz weglaufen dürfen
   if (spiel.modus === 'jagd') for (const e of liste) if (!e.lava) jagdZurueck(e, true);   // schon am Anfang weit weg von den Monstern
 }
@@ -3604,6 +3737,7 @@ function erwischen(a, b, teil) {
   else if (spiel.modus === 'sandbox') { b.schutzT = 7; b.sbHeilT = 4.5; ereignis({ k: 'sbfang', wer: b.id, von: a.id, teil }); }   // 🧪 nach kurzer Zeit wieder ganz
   else if (spiel.modus === 'raeuber') { a.rgFang = (a.rgFang || 0) + 1; knastSetzen(b, true); ereignis({ k: 'knast', wer: b.id, von: a.id, teil }); }
   else if (spiel.modus === 'seeker') { knastSetzen(b, true); ereignis({ k: 'plattgemacht', wer: b.id, von: a.id, teil }); }   // 🔎 gefangen = raus
+  else if (spiel.modus === 'verwandlung') VW.fang(a, b, teil);   // 🎭 gefangen = raus
   else if (spiel.modus === 'fangen') {
     lavaSetzen(a, false); lavaSetzen(b, true);
     spiel.letzterFaenger = a.id; a.schutzT = 2.5; b.kiT = 0.8;
@@ -4145,6 +4279,8 @@ function regelnUpdate(dt) {
     if (spiel.zeit <= 30 && spiel.zeit + dt > 30) ereignis({ k: 'rgwarn' });
     if (frei.length === 0) rundeEnde('🔎 Der Seeker hat ALLE Affen gefangen!');
     else if (spiel.zeit <= 0) rundeEnde(`🐒 Die Affen gewinnen! Nicht gefangen: ${frei.map(e => e.name).join(', ')}`);
+  } else if (spiel.modus === 'verwandlung') {
+    VW.regeln(dt, liste);   // 🎭
   } else if (spiel.modus === 'raeuber') {
     for (const a of liste) {
       if (!a.lava) continue;
@@ -4860,9 +4996,11 @@ function ereignis(ev) {
   if (netz.aktiv && netz.host) senden_alle({ t: 'ev', ev });
 }
 function ereignisZeigen(ev) {
-  const name = id => escapen((affen.get(id) || { name: '?' }).name);
+  const name = id => escapen(affen.has(id) ? VW.name(affen.get(id)) : '?');
   const ichId = ich && ich.id;
+  AUFG.ereignis(ev);   // 📋 Tagesaufgaben (muss vor dem Anzeigen kommen)
   if (ev.k === 'ba') { BA.zeigen(ev); return; }   // ⛏️
+  if (String(ev.k).startsWith('vw')) { VW.ereignisZeigen(ev); return; }   // 🎭
   if (ev.k === 'srziel') {   // ⚡ jemand ist im Ziel
     const e = affen.get(ev.wer), neu = e && (e.srZeit == null || ev.z < e.srZeit); if (neu) e.srZeit = ev.z;
     if (ev.wer !== ichId && neu) meldung(`🏁 ${name(ev.wer)}: ${SR.zeitText(ev.z)} ${SR.medaille(ev.z)}`, '#9fe8ff', 2);
@@ -4877,8 +5015,10 @@ function ereignisZeigen(ev) {
     for (const e of affen.values()) { const m = spiel.modus === 'raeuber' && !e.lava; if (m !== !!e.maske) { e.maske = m; if (e.modell) kosmetikSetzen(e, e.ko); } }   // 🦹 Augenmasken
     spiel.knastPos = Array.isArray(ev.kp) ? new THREE.Vector3(zahl(ev.kp[0]), zahl(ev.kp[1]), zahl(ev.kp[2])) : null;
     if (!karte.lobby) SFX.los();
+    if (netz.aktiv && !netz.host) VW.neu();   // 🎭 (die Rolle kommt gleich danach, nur zu dem, der es ist)
     if (karte.lobby) { /* 🏠 hier fängt keine Runde an, die Mine nebenan läuft einfach */ }
     else if (spiel.modus === 'sandbox') meldung(sbChef() ? '🧪 SANDBOX!<br><small>Drück <b>B</b> für das Sandbox-Menü: Monster werden, Bots holen, Sachen bauen …</small>' : '🧪 SANDBOX!<br><small>Der Gastgeber kann hier alles bauen und verwandeln</small>', '#b7f5c5', 4);
+    else if (VW.an()) VW.losText();
     else if (ich) {   // 👹🐒 groß und klar: Was bin ich?
       const m = spiel.modus, viele = [...affen.values()].filter(e => e.lava).length > 1;
       if (ich.lava) {
@@ -5067,7 +5207,7 @@ function ereignisZeigen(ev) {
     if (ev.g) {
       if (o === ich) meldung('🦷 ZAHNARZT-CHECK!<br><small>Dein ganzes Gesicht ist weg …</small>', '#ff7a3d', 2);
       else if (j === ich) meldung('🦷 ZAHNARZT-CHECK! 😱<br><small>Mitten ins Gesicht!</small>', '#ffb070', 1.6);
-      else meldung(`🦷 ${escapen((j || { name: '?' }).name)} macht den Zahnarzt-Check bei ${escapen(o.name)}!`, '#ffb070', 1.4);
+      else meldung(`🦷 ${escapen(j ? VW.name(j) : '?')} macht den Zahnarzt-Check bei ${escapen(o.name)}!`, '#ffb070', 1.4);
       return;
     }
     if (o === ich) meldung(kopfBauch ? `😱 DURCHGEBOHRT!<br><small>Man kann durch dich durchschauen …</small>` : '😱 Durchgebohrt – das Teil fällt ab!', '#ff7a3d', 1.6);
@@ -5189,7 +5329,8 @@ function ereignisZeigen(ev) {
   else if (ev.k === 'ende') {
     packAllesWeg();
     meldung(escapen(ev.text) + '<br><small>🏠 Gleich geht\'s zurück in die Lobby …</small>', '#ffd166', 5); SFX.sieg();
-    if (spiel.modus === 'seeker' && ich) {
+    if (VW.an()) VW.belohnung();
+    else if (spiel.modus === 'seeker' && ich) {
       const frei = [...affen.values()].some(e => !e.lava && !e.knast);
       if (ich.lava ? !frei : !ich.knast) { bananenDazu(20, ich.lava ? 'Alle gefangen!' : 'Überlebt!'); if (!ich.lava) statistik(s => s.ueberlebt++); }
       else bananenDazu(5, 'Runde geschafft');
@@ -5233,6 +5374,7 @@ function hudUpdate(dt) {
   else if (ichZupf) zielTeil = '↔️ ' + (TEIL_NAME[ichZupf.teil] || '') + ' – RUCK!';
   if (basisAn()) zielTeil = BA.ziel();
   if (!zielTeil && !ichPack) zielTeil = KP.hud();   // 🧸
+  if (!zielTeil && VW.an()) zielTeil = VW.zielText();   // 🎭
   const zt = $('zielTeil'); if (zt.textContent !== zielTeil) zt.textContent = zielTeil;
   meldungT -= dt; if (meldungT <= 0) $('meldung').style.opacity = 0;
   $('hudModus').textContent = karte.lobby ? '🏠 Lobby – such aus und drück den roten Knopf!' : MODUS_NAME[spiel.modus];
@@ -5261,6 +5403,7 @@ function hudUpdate(dt) {
   }
   if (spiel.modus === 'jagd') info = `👹 ${spiel.faenge || 0} / ${JAGD_ZIEL} erwischt · 🐒 ${liste.filter(e => !e.lava).length} Affen · 👹 ${liste.filter(e => e.lava).length} Monster`;
   if (spiel.modus === 'seeker') info = `🐒 ${liste.filter(e => !e.lava && !e.knast).length} frei · 👻 ${liste.filter(e => e.knast).length} gefangen` + (ich && ich.knast ? ' · Du bist ein Geist – schau zu!' : '');
+  if (VW.an()) info = VW.hud();
   if (spiel.modus === 'fangen' && ich) info = `Du warst ${Math.round(ich.dranZeit)} s dran`;
   if (spiel.modus === 'sandbox') info = sbChef() ? `🧪 B = Sandbox-Menü${sb.bau ? ` · F = ${SB_BAU[sb.bau]} bauen` : ''}${sb.fliegen ? ' · 🕊️ WASD + Leertaste/Shift' : ''}${spiel.sbFrost ? ' · ❄️ Bots eingefroren' : ''}` : '🧪 Sandbox';
   if (basisAn()) info = BA.hud();
@@ -5269,14 +5412,14 @@ function hudUpdate(dt) {
   if (ich && (spiel.modus === 'parasit' || basisAn()) && !ich.lava) info += ` · 👂 ${'▮'.repeat(Math.round(ich.laerm * 5)) || 'leise'}`;
   else if (ich) info += `${info ? ' · ' : ''}💨 ${Math.round(Math.hypot(ich.vel.x, ich.vel.z) * 3.6)} km/h`;
   const binMonster = !!(ich && istMonster(ich) && spiel.phase === 'laeuft');
-  window.affenHandy.monster = binMonster; window.affenHandy.speedrun = srAn(); window.affenHandy.basis = basisAn();
+  window.affenHandy.monster = binMonster; window.affenHandy.speedrun = srAn(); window.affenHandy.basis = basisAn(); window.affenHandy.verwandlung = VW.an() && spiel.phase === 'laeuft' && !!ich && !ich.knast;
   if (binMonster && istFaul(ich)) info += ichPack ? (ichZupf ? ' · 🦷 Ruck mit der Maus oder R = Kopf ab!' : ichPack.zu ? ' · 🦷 R = Kopf beißen · Hand-Taste = Arm nach vorne, loslassen' : ' · Taste loslassen = ranziehen') : ' · Q / E = packen';
   else if (binMonster && istHunter(ich)) info += ' · ✊ Packen & Reißen – Kopf ab = gefangen!';
   else if (binMonster && istMz(ich)) info += ` · R = ${ich.waffeAus ? '🦾 Roboterhand' : WAFFEN[waffeOk(ich.waffe)].name + ' raus'}${ich.waffeAus ? ' · F = ' + (istSaege(ich) ? 'Turbo' : 'durch die Wand') + ' ' + (ich.waffeT > 0 ? Math.ceil(ich.waffeT) + ' s' : '✅') : ''}`;   // 🦾 Mehrzweckhand
   else if (binMonster && istKnochen(ich)) info += ich.spiess && ich.spiess.length ? ' · 🦴 R = auseinanderreißen!' : ich.waffeAus ? ' · 🦴 Q / E = aufspießen · R = Spieße rein' : ' · 🦴 R = Spieße raus';
   else if (binMonster) info += ` · R = ${WAFFEN[waffeOk(ich.waffe)].name.split(' ')[0]} ${WAFFEN[waffeOk(ich.waffe)].kraft} ${ich.waffeT > 0 ? Math.ceil(ich.waffeT) + ' s' : '✅'}`;
   $('hudInfo').textContent = info;
-  $('liste').innerHTML = liste.map(e => `${e.lava && spiel.modus !== 'frei' ? (spiel.modus === 'raeuber' ? '👮' : spiel.modus === 'seeker' ? '🔎' : '') + monsterEmoji(e.monsterTyp) : e.knast ? (spiel.modus === 'seeker' ? '👻' : '🔒') : e.schleim ? '🟢' : e.netzT > 0 ? '🕸️' : '🐒'} <span style="color:${e.farbe}">●</span> ${escapen(e.name)}${e === ich ? ' (du)' : ''}${srAn() && e.srZeit != null ? ' ' + SR.medaille(e.srZeit) + ' ' + SR.zeitText(e.srZeit) : ''}`).join('<br>');
+  $('liste').innerHTML = liste.map(e => `${VW.an() ? VW.zeichen(e) : e.lava && spiel.modus !== 'frei' ? (spiel.modus === 'raeuber' ? '👮' : spiel.modus === 'seeker' ? '🔎' : '') + monsterEmoji(e.monsterTyp) : e.knast ? (spiel.modus === 'seeker' ? '👻' : '🔒') : e.schleim ? '🟢' : e.netzT > 0 ? '🕸️' : '🐒'} <span style="color:${e.farbe}">●</span> ${escapen(e.name)}${e === ich ? ' (du)' : ''}${srAn() && e.srZeit != null ? ' ' + SR.medaille(e.srZeit) + ' ' + SR.zeitText(e.srZeit) : ''}`).join('<br>');
 }
 function escapen(t) { return String(t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
 
@@ -5335,6 +5478,7 @@ addEventListener('keydown', e => {
     if (e.code === 'Enter' && (!netz.aktiv || netz.host)) { if (netz.aktiv) hostStarten(); else offlineStarten(); }
   }
   if (e.code === 'KeyF' && !e.repeat && ich && istMz(ich) && istMonster(ich) && spiel.modus !== 'sandbox') waffeSpezial();   // 🦾 Spezial mit ausgefahrener Waffe
+  if (e.code === VW.TASTE && !e.repeat && VW.an()) VW.taste();   // 🎭 T = verwandeln / enttarnen
   if (e.code === 'KeyV' && !e.repeat) voiceMikroHolen();   // (beim ersten Mal fragt der Browser nach dem Mikro)
   if (e.code === 'KeyN' && !e.repeat && netz.aktiv) { voice.aus = !voice.aus; meldung(voice.aus ? '🔇 Sprachchat AUS<br><small>Du hörst niemanden, und keiner hört dich</small>' : '🎙️ Sprachchat AN<br><small>V gedrückt halten = sprechen</small>', '#c9c3ff', 1.8); }
   if (e.code === 'KeyM' && !e.repeat) { musikUmschalten(); meldung(MUSIK.an ? '🎵 Musik an' : '🔇 Musik aus', '#fff', 1); }
@@ -5357,10 +5501,10 @@ for (const f of FARBEN) {
   s.onclick = () => { meineFarbe = f; for (const x of $('farben').children) x.className = ''; s.className = 'an'; try { localStorage.setItem('affenfangen-farbe', f); } catch (e) { /* egal */ } };
   $('farben').appendChild(s);
 }
-let meinMonster = 'parasit';
+let meinMonster = 'grimm';
 let monsterZufall = false;   // 🎲 jede Runde ein anderes (freigespieltes) Monster
 try { const m = localStorage.getItem('affenfangen-monster'); monsterZufall = m === 'zufall'; meinMonster = monsterOk(m); } catch (e) { /* egal */ }
-if (!monsterFrei(meinMonster)) meinMonster = 'parasit';
+if (!monsterFrei(meinMonster)) meinMonster = 'grimm';
 const meineWahl = () => monsterZufall ? 'zufall' : meinMonster;
 function monsterZiehen() {   // 🎲 auslosen – nie zweimal hintereinander dasselbe
   if (monsterZufall) { const l = MONSTER_TYPEN.filter(t => monsterFrei(t)), a = l.length > 1 ? l.filter(t => t !== meinMonster) : l; meinMonster = a[Math.floor(Math.random() * a.length)]; }
@@ -5412,6 +5556,7 @@ function vorschauZeigen() {
   }
   vorschau = baueMonster(meinMonster);
   vorschau.userData.haende[1].add(baueWaffe(MONSTER[monsterOk(meinMonster)].waffe));
+  if (meinMonster === 'grimm') vorschau.userData.haende[1].children.at(-1).rotation.x = -1.2;   // ⛏️ Spitzhacke hochhalten
   if (beideHaende(MONSTER[monsterOk(meinMonster)].waffe)) vorschau.userData.haende[0].add(baueWaffe(MONSTER[monsterOk(meinMonster)].waffe));
   vorschau.userData.haende[1].position.set(0.45, 0.1, 0.45); vorschau.userData.haende[0].position.set(-0.45, 0.1, 0.4);
   vorschau.position.set(innerWidth > 900 ? 4.6 : 0, -1.3, -5);
@@ -5450,6 +5595,8 @@ function seekerSperre() {   // 🔎 Seeker: Zeit, Monster-Zahl und Bots sind fes
   if (srm) for (const id of ['zeit', 'hunter', 'bots']) $(id).disabled = true;
   const bam = $('modus').value === 'basis';   // ⛏️ eigene Karte, ohne Zeit, alle Bots sind Monster
   if (bam) for (const id of ['zeit', 'bots']) $(id).disabled = true;
+  if ($('modus').value === 'verwandlung') $('hunter').disabled = true;   // 🎭 immer genau einer
+  $('vwInfo').hidden = $('modus').value !== 'verwandlung';
   $('karte').disabled = srm || bam; $('srInfo').hidden = !srm; $('baInfo').hidden = !bam;
   const jg = $('modus').value === 'jagd';   // 🔁 Immer-Wieder-Fangen: man stellt die Affen ein, die Bots füllen auf
   if (jg) $('bots').disabled = true;
@@ -5517,6 +5664,7 @@ function lobbyZeilen() {
   const sk = $('modus').value === 'seeker';
   if ($('modus').value === 'basis') return ['Nächste Runde', 'Karte: ⛏️ Basis + Mine', 'Spiel: ⛏️ Basis + Mine', `${botZahl(1, 'basis')} Monster · ${opt('stufe')}`, 'Zeit: ohne Ende', '🔴 Roten Knopf drücken = LOS!'];
   if ($('modus').value === 'speedrun') return ['Nächste Runde', 'Karte: 🎲 Zufalls-Strecke', 'Spiel: ⚡ Speedrun', `Schwierigkeit: ${opt('stufe')}`, 'Zeit: höchstens 5:00', '🔴 Roten Knopf drücken!'];
+  if ($('modus').value === 'verwandlung') return ['Nächste Runde', `Karte: ${opt('karte').split(' (')[0]}`, 'Spiel: 🎭 Verwandlung', `Bots: ${botZahl(1, 'verwandlung')} · ${opt('stufe')}`, `Zeit: ${opt('zeit')} · 1 Verwandler`, '🔴 Roten Knopf drücken!'];
   return ['Nächste Runde', `Karte: ${opt('karte').split(' (')[0]}`, `Spiel: ${opt('modus').split(' (')[0]}`, sk ? `1 Seeker + 4 Affen · ${opt('stufe')}` : $('modus').value === 'jagd' ? `${$('affenZahl').value} Affen + ${jagdMonster()} Monster · ${opt('stufe')}` : `Bots: ${$('bots').value} · ${opt('stufe')}`, sk ? 'Zeit: 2:00 (fest)' : `Zeit: ${opt('zeit')} · Start-Monster: ${opt('hunter')}`, '🔴 Roten Knopf drücken!'];
 }
 function lobbyTafel() {
@@ -5550,6 +5698,7 @@ function lobbyKnopf(k) {
   if (k.art === 'monster') { monsterWaehlen(k.wert); return; }   // 👹 jeder sucht sein eigenes Monster aus – auch Gäste
   if (gast) { meldung('🙋 Nur der Gastgeber kann das aussuchen.', '#ccc', 1.5); return; }
   if ((k.art === 'zeit' || k.art === 'hunter' || k.art === 'bots') && $('modus').value === 'seeker') { SFX.knopf(); meldung('🔎 Im Seeker-Modus ist alles fest:<br><small>1 Seeker, 4 Affen, 2 Minuten</small>', '#ffd23f', 1.8); return; }
+  if (k.art === 'hunter' && $('modus').value === 'verwandlung') { SFX.knopf(); meldung('🎭 Hier gibt es immer genau einen Verwandler', '#ffd23f', 1.8); return; }
   if (k.art === 'karte') { $('karte').value = k.wert; try { localStorage.setItem('affenfangen-karte', k.wert); } catch (e) { /* egal */ } probe('portal_weich', 0.8, 0.5) || SFX.sonar(); }
   else if (k.art === 'modus') { $('modus').value = k.wert; seekerSperre(); SFX.knopf(); }
   else if (k.art === 'bots') { selectWeiter('bots', k.wert, false); SFX.knopf(); }
@@ -5590,7 +5739,7 @@ function tabletsMalen() {
   const opt = id => $(id).options[$(id).selectedIndex].textContent.split(' (')[0];
   const modus = $('modus').value, sk = modus === 'seeker';
   const k1 = [{ nurText: true, text: gast ? '🙋 Nur der Gastgeber kann hier etwas ändern' : '🎮 Spielmodus', x: 24, y: 76, b: 976, h: 40, farbe: '#6fd3ff', gr: 30 }];
-  const MODI = [['lava', '👹 Monster-Seuche'], ['fangen', '🖐️ Fangen'], ['raeuber', '👮 Räuber & Gendarm'], ['seeker', '🔎 Seeker'], ['jagd', '🔁 Immer-Wieder-Fangen'], ['speedrun', '⚡ Speedrun'], ['basis', '⛏️ Basis + Mine'], ['sandbox', '🧪 Sandbox'], ['frei', '🌴 Freies Klettern']];
+  const MODI = [['lava', '👹 Monster-Seuche'], ['fangen', '🖐️ Fangen'], ['raeuber', '👮 Räuber & Gendarm'], ['seeker', '🔎 Seeker'], ['jagd', '🔁 Immer-Wieder-Fangen'], ['verwandlung', '🎭 Verwandlung'], ['speedrun', '⚡ Speedrun'], ['basis', '⛏️ Basis + Mine'], ['sandbox', '🧪 Sandbox'], ['frei', '🌴 Freies Klettern']];
   MODI.forEach(([id, name], i) => k1.push({ id: 'modus:' + id, text: name, x: 24 + (i % 5) * 197, y: 122 + Math.floor(i / 5) * 80, b: 188, h: 68, gr: 19, an: modus === id, farbe: '#6fd3ff', aus: gast }));
   const zeile = (y, name, art, wert, fest) => {
     k1.push({ nurText: true, text: name, x: 30, y, b: 300, h: 60, links: true, farbe: '#cfe0f5', gr: 26 });
@@ -5604,7 +5753,7 @@ function tabletsMalen() {
   else zeile(356, '🤖 Bots', 'bots', sk ? '4 (fest)' : bm ? 'nur Monster' : $('bots').value, sk || bm);
   zeile(422, '🧠 Bots sind', 'stufe', opt('stufe'));
   zeile(488, '⏱️ Rundenzeit', 'zeit', sk ? '2:00 (fest)' : bm ? 'ohne Ende' : opt('zeit'), sk || bm);
-  zeile(554, '👹 Start-Monster', 'hunter', sk ? '1 (fest)' : modus === 'jagd' ? String(jagdMonster()) : opt('hunter'), sk);
+  zeile(554, '👹 Start-Monster', 'hunter', sk || modus === 'verwandlung' ? '1 (fest)' : modus === 'jagd' ? String(jagdMonster()) : opt('hunter'), sk || modus === 'verwandlung');
   k1.push({ id: 'los', text: '🔴 LOS!', x: 852, y: 290, b: 150, h: 324, farbe: '#ff5a5a', an: !gast, aus: gast, gr: 40 });
   karte.tabletMalen(1, '🎮 Spielmodus & ⚙️ Einstellungen', k1);
   spiegelBauen();
@@ -5825,6 +5974,7 @@ function hostEmpfangen(conn, d) {
   if (d.t === 'tschuess') { gastWeg(conn.peer); return; }
   if (d.t === 'srziel') { if (srAn() && spiel.phase === 'laeuft') ereignis({ k: 'srziel', wer: g.id, z: zahl(d.z, 3, SR_ZEIT) }); return; }
   if (d.t === 'ba') { const e = affen.get(g.id); if (e && basisAn() && spiel.phase === 'laeuft') BA.wunsch(e, d.d); return; }
+  if (d.t === 'vw') { const e = affen.get(g.id); if (e && VW.an()) VW.vomGast(e, d); return; }   // 🎭
   if (d.t === 'kp') { const e = affen.get(g.id); if (e) KP.vomGast(e, d.d); return; }
   if (d.t === 'spiessab') { const e = affen.get(g.id); if (e && istKnochen(e)) spiessReissen(e); return; }
   if (d.t === 'waffe' && Array.isArray(d.d)) {
@@ -5938,6 +6088,7 @@ function gastEmpfangen(d) {
   }
   if (d.t === 'liste') { listeAnwenden(d.liste); return; }
   if (d.t === 'spawn' && ich) { zufallsSpawn(ich.pos); ich.vel.set(0, 0, 0); verlauf.length = 0; for (const h of hand) h.fest = false; if (srAn()) { for (const e of affen.values()) e.srZeit = null; SR.neu(); } return; }
+  if (d.t === 'vw') { VW.empfangen(d); return; }   // 🎭 geheime Nachricht nur für mich
   if (d.t === 'ev' && d.ev) { ereignisZeigen(d.ev); return; }
   if (d.t === 'z' && Array.isArray(d.a)) {
     spiel.modus = MODUS_NAME[d.m] ? d.m : spiel.modus; spiel.phase = String(d.ph); spiel.zeit = zahl(d.z); spiel.sonarT = zahl(d.s); spiel.aufT = zahl(d.au); spiel.faenge = zahl(d.fg, 0, 999);
@@ -6114,11 +6265,11 @@ function voiceUpdate() {
     const e = andere.get(pid); if (!e) continue;
     setzePos(A.raum, e.pos.x, e.pos.y + 0.5, e.pos.z);
     stimmeSetzen(ac, A.stimme, stimmeArt(ich, e));
-    A.laut.gain.setTargetAtTime(voice.aus ? 0 : 1, ac.currentTime, 0.05);
+    A.laut.gain.setTargetAtTime(voice.aus || VW.stumm(e) ? 0 : 1, ac.currentTime, 0.05);
     A.messer.getByteTimeDomainData(A.daten);
     let summe = 0; for (const x of A.daten) summe += (x - 128) * (x - 128);
     A.pegel = Math.max(Math.sqrt(summe / A.daten.length), A.pegel * 0.9);
-    if (A.pegel > 4 && !voice.aus) sprecher.push(e.name);
+    if (A.pegel > 4 && !voice.aus && !VW.stumm(e)) sprecher.push(VW.name(e));
     if (!voice.aus) e.redeP = Math.max(e.redeP || 0, clamp((A.pegel - 3) / 18, 0, 1));   // 🗣️ Mund bewegen
   }
   if (hud) {
@@ -6170,7 +6321,7 @@ function aufdeckUpdate(dt) {
   const blink = spiel.aufZeigen < 1 ? spiel.aufZeigen : 1;   // letzte Sekunde: ausblenden
   for (const k of ['rot', 'blau']) { DRAHT[k].opacity = 0.9 * Math.max(0, blink); DRAHT[k + 'L'].opacity = Math.max(0, blink); }
   for (const e of affen.values()) {
-    if (!an || e === ich) { if (e.draht) e.draht.visible = false; continue; }
+    if (!an || e === ich || VW.unsichtbar(e)) { if (e.draht) e.draht.visible = false; continue; }
     if (!e.draht) { e.draht = baueDraht(); szene.add(e.draht); }
     const g = e.draht, u = g.userData, jaeger = istMonster(e), gr = jaeger ? 1.3 : 1;
     g.visible = true; g.position.copy(e.pos);
@@ -6193,7 +6344,7 @@ function gruselUpdate(dt) {
   for (const e of affen.values()) {
     if (e === ich) continue;
     let art = null;
-    if (spiel.sonarZeigen > 0 && !e.lava) art = 'sonar';
+    if ((spiel.sonarZeigen > 0 && !e.lava) || VW.zeigt(e)) art = 'sonar';
     else if (ichMonster && spiel.modus === 'parasit' && !e.lava && !e.schleim && e.laerm > 0.25) art = 'laerm';
     if (art && !e.marker) { e.marker = new THREE.Sprite(MARKER_MAT.sonar); e.marker.renderOrder = 999; szene.add(e.marker); }
     if (e.marker) {
@@ -6382,6 +6533,7 @@ function schleife(jetzt) {
     knastUpdate();
     loseTeileUpdate(dt);
     for (const e of affen.values()) modellUpdate(e, dt);
+    VW.bild(dt);   // 🎭
     // Online senden (15× pro Sekunde)
     if (netz.aktiv) {
       netz.sendeT -= dt;
@@ -6425,6 +6577,7 @@ function schleife(jetzt) {
   if (karte.update) karte.update(dt, jetzt / 1000, nachtAn);
   musikUpdate(Math.min(dt, 0.1));
   if (spiel.laeuft) lobbyUpdate(Math.min(dt, 0.1));
+  AUFG.update();
   sonneFolgen();
   const tempo = srAn() && ich && spiel.laeuft ? clamp((ich.vel.length() - 5) / 9, 0, 1) : 0; tempoBild += (tempo - tempoBild) * Math.min(1, dt * 5);
   const sicht = 80 + tempoBild * 10; if (!vr.an && Math.abs(kamera.fov - sicht) > 0.05) { kamera.fov = sicht; kamera.updateProjectionMatrix(); }   // 💨 schnell = weiterer Blick
@@ -6452,4 +6605,5 @@ if ($('vrTest')) {   // 🧪 Seite mit Emulator neu laden (oder wieder ohne)
 }
 
 // Für Tests von außen
-window.AFFEN = { platzen, fetzen, SR, BA, gastEmpfangen, hostEmpfangen, netz, GRAFIK, KOLL, tasten, ichBewegen, voice, voiceAbspielen, stimmeBauen, stimmeSetzen, stimmeArt, waffeAusloesen, faulBeissen, fotoStand, kopfKippen, zustandPaket, musikWunsch, neuerAffe, sicherePlaetze, weitWeg, karteLaden, erwischen, inWand, get KP() { return KP; }, mzSetzen, mzUmschalten, schneiden, erwischtBild, halbieren, tabletKnopf, tabletsMalen, get karte() { return karte; }, aufspiessen, vr, vrKlettern, vrKameraSetzen, vrTafelUpdate, leichen, ritzZiel, packWunsch, faulMund, haltePunkt, lochSchnitt, monsterFrei, faenge, monsterWaehlen, sb, sbRolle, sbBot, sbBauen, sbAuf, sbZu, KOLL_N: () => KOLL.length, hammerKopfOrt, baueMuetze, MUETZE_ORT, MONSTER_TYPEN, lochMesh, bauchLoch, WR, tasten, MUSIK, spiel, affen, hand, lavaSetzen, get ich() { return ich; }, offlineStarten, KOLL, setzeBlick(g, n) { gier = g; nick = n; }, THREE, baueMonster, baueAffe, zerrupfen, szene, kamera, get ichZupf() { return ichZupf; }, get ichPack() { return ichPack; }, teilImGriff, lochZiel, kosmetikSetzen, baueWaffe, armSetzen, waffeAnimieren };
+window.AFFEN = { AUFG, platzen, fetzen, SR, BA, gastEmpfangen, hostEmpfangen, netz, GRAFIK, KOLL, tasten, ichBewegen, voice, voiceAbspielen, stimmeBauen, stimmeSetzen, stimmeArt, waffeAusloesen, faulBeissen, fotoStand, kopfKippen, zustandPaket, musikWunsch, neuerAffe, sicherePlaetze, weitWeg, karteLaden, erwischen, inWand, get KP() { return KP; }, mzSetzen, mzUmschalten, schneiden, erwischtBild, halbieren, tabletKnopf, tabletsMalen, get karte() { return karte; }, aufspiessen, vr, vrKlettern, vrKameraSetzen, vrTafelUpdate, leichen, ritzZiel, packWunsch, faulMund, haltePunkt, lochSchnitt, monsterFrei, faenge, monsterWaehlen, sb, sbRolle, sbBot, sbBauen, sbAuf, sbZu, KOLL_N: () => KOLL.length, hammerKopfOrt, baueMuetze, MUETZE_ORT, MONSTER_TYPEN, lochMesh, bauchLoch, WR, tasten, MUSIK, spiel, affen, hand, lavaSetzen, get ich() { return ich; }, offlineStarten, KOLL, setzeBlick(g, n) { gier = g; nick = n; }, THREE, baueMonster, baueAffe, zerrupfen, szene, kamera, get ichZupf() { return ichZupf; }, get ichPack() { return ichPack; }, teilImGriff, lochZiel, kosmetikSetzen, baueWaffe, armSetzen, waffeAnimieren };
+Object.assign(window.AFFEN, { VW, schleife, hudUpdate, rundeEnde });   // 🎭

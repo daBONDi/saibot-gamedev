@@ -4,9 +4,9 @@
 // =====================================================================
 import { fotoMerken } from './texturen.js?v=2';
 
-const OBEN_MONSTER = ['hunter', 'parasit', 'cyborg', 'parasit', 'hunter'];   // laufen in der Basis herum. Hunter HÖRT, alle anderen SEHEN
+const OBEN_MONSTER = ['hunter', 'grimm', 'cyborg', 'grimm', 'hunter'];   // laufen in der Basis herum. Hunter HÖRT, alle anderen SEHEN
 // ⛏️ Diese Monster laufen IMMER in der Mine herum: 3 vorne, 1 in der tiefen Mine, 1 in der Glutmine
-const MINEN_MONSTER = [['parasit', 'mine', -26, -30], ['hunter', 'mine', 1, -33], ['cyborg', 'mine', 32, -29], ['parasit', 'tief', 2, -60], ['hunter', 'glut', 4, -95]];
+const MINEN_MONSTER = [['grimm', 'mine', -26, -30], ['hunter', 'mine', 1, -33], ['cyborg', 'mine', 32, -29], ['grimm', 'tief', 2, -60], ['hunter', 'glut', 4, -95]];
 export const MINEN_ZAHL = MINEN_MONSTER.length;
 export const basisTyp = (i, n) => i >= n - MINEN_ZAHL ? MINEN_MONSTER[i - n + MINEN_ZAHL][0] : OBEN_MONSTER[i % OBEN_MONSTER.length];
 const ZONEN = { oben: [-6, 30], mine: [-44, -14], tief: [-78, -50], glut: [-112, -84] };   // in diesem Stück (z) läuft es seine Runden
@@ -459,11 +459,11 @@ export function basisBauen(w) {
     else if (d.a === 'karte') { const x = tasche(e.id).find(y => y.art === 'karte'); if (x && nahBei(e, LESER, 4)) { w.ereignis({ k: 'ba', a: 'kartedrin', n: x.nr, wer: e.id }); w.ereignis({ k: 'ba', a: 'tuer', t: 'tresor', zu: 0 }); } }
     else if (d.a === 'hack') {
       const i = Math.floor(+d.i), z = erze[i], st = HACKEN[Math.max(1, Math.min(4, Math.floor(+d.s) || 1))]; if (!z || z.hp <= 0 || !nahBei(e, tC.set(...z.p), 4) || (glut(z) && !(+d.s >= 4))) return;
-      w.laerm(e, 0.55); const hp = Math.max(0, z.hp - st.kraft); w.ereignis({ k: 'ba', a: 'erz', i, hp }); if (!hp) erzBruch(z, e.pos);
+      w.laerm(e, 0.55); const hp = Math.max(0, z.hp - st.kraft); w.ereignis({ k: 'ba', a: 'erz', i, hp, wer: e.id }); if (!hp) erzBruch(z, e.pos);
     }
     else if (d.a === 'tief') { const t = tueren.get(String(d.t)); if (t && TIEF_LEVEL[t.id] && t.zu && +d.l >= TIEF_LEVEL[t.id] && nahBei(e, tC.set((t.k.x0 + t.k.x1) / 2, 1.3, t.k.z1), 4)) w.ereignis({ k: 'ba', a: 'tuer', t: t.id, zu: 0 }); }
-    else if (d.a === 'dyn' && Array.isArray(d.v) && bomben.length < 12) { const v = tC.set(+d.v[0] || 0, +d.v[1] || 0, +d.v[2] || 0).clampLength(0, 14); w.ereignis({ k: 'ba', a: 'dyn', p: [r2(e.pos.x), r2(e.pos.y + 0.4), r2(e.pos.z)], v: p3(v) }); }
-    else if (d.a === 'falle' && fallen.size < 12) { strahl.set(tA.copy(e.pos), tB.set(0, -1, 0)); strahl.far = 9; const t = strahl.intersectObjects(fassbar, false)[0]; w.ereignis({ k: 'ba', a: 'falle', n: naechsteFalle, p: [r2(e.pos.x), r2((t ? t.point.y : 0) + 0.02), r2(e.pos.z)] }); }
+    else if (d.a === 'dyn' && Array.isArray(d.v) && bomben.length < 12) { const v = tC.set(+d.v[0] || 0, +d.v[1] || 0, +d.v[2] || 0).clampLength(0, 14); w.ereignis({ k: 'ba', a: 'dyn', p: [r2(e.pos.x), r2(e.pos.y + 0.4), r2(e.pos.z)], v: p3(v), wer: e.id }); }
+    else if (d.a === 'falle' && fallen.size < 12) { strahl.set(tA.copy(e.pos), tB.set(0, -1, 0)); strahl.far = 9; const t = strahl.intersectObjects(fassbar, false)[0]; w.ereignis({ k: 'ba', a: 'falle', n: naechsteFalle, p: [r2(e.pos.x), r2((t ? t.point.y : 0) + 0.02), r2(e.pos.z)], wer: e.id }); }
   }
   const glut = z => z.art === 'rubin' || z.art === 'sonne';   // geht nur mit der Glut-Spitzhacke
   function erzBruch(z, zu) {   // Kristall kaputt → ein Stück fällt raus (zu dem, der gehauen hat)
@@ -644,7 +644,7 @@ export function basisBauen(w) {
   function heimbringen() {   // zurück in die Lobby: Beute wird verkauft, wenn man an einem sicheren Platz ist
     const e = w.ich(); if (!e || !w.inBasis() || e.baTot || !sicher(e.pos)) return 0;
     const l = tasche(e.id), g = l.reduce((q, d) => q + ART[d.art].wert, 0); for (const d of l) dingWeg(d.nr);
-    if (g) { ich.g += g; merken(); } return g;
+    if (g) { ich.g += g; merken(); w.verkauft(g); } return g;
   }
   function hud() {
     const t = w.ich() ? tasche(w.ich().id) : [], extra = t.filter(d => !ART[d.art].wert).map(d => ART[d.art].name.split(' ')[0]).join('');
