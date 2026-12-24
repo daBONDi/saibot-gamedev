@@ -202,7 +202,7 @@ export function basisBauen(w) {
     for (const x of [-38, -28, -18]) for (const z of [0, 7, 14, 21]) deko(new THREE.BoxGeometry(2.4, 0.1, 0.5), MAT.lampe, x, HL - 0.06, z, false);
     for (const [w0, x, z, b, t] of [[0, X0 + 0.03, 10, 0.06, 30], [0, X1 - 0.03, 10, 0.06, 30], [0, X, Z1 - 0.03, 30, 0.06]]) deko(new THREE.BoxGeometry(b, 0.35, t), MAT.streif, x, 0.9, z, false);   // farbiger Streifen rundherum
     // Säulen mit Laufstegen zum Klettern, Rohre an der Decke
-    for (const x of [X - 6.4, X + 6.4]) { for (const z of [4.2, 17]) kiste(x - 0.4, 0, z - 0.4, x + 0.4, HL, z + 0.4, MAT.weiss); kiste(x - 0.9, 4.2, 3.2, x + 0.9, 4.4, 18, MAT.metall, 'metall'); for (const d of [-0.85, 0.85]) kiste(x + d - 0.04, 5, 3.2, x + d + 0.04, 5.1, 18, MAT.warn, 'metall'); }
+    for (const x of [X - 6.4, X + 6.4]) { for (const z of [4.2, 20.6]) kiste(x - 0.4, 0, z - 0.4, x + 0.4, HL, z + 0.4, MAT.weiss); kiste(x - 0.9, 4.2, 3.2, x + 0.9, 4.4, 21.6, MAT.metall, 'metall'); for (const d of [-0.85, 0.85]) kiste(x + d - 0.04, 5, 3.2, x + d + 0.04, 5.1, 21.6, MAT.warn, 'metall'); }
     for (const x of [-41.8, -14.2]) { const m = deko(G.zyl, MAT.metall, x, 6.4, 10, false); m.scale.set(0.16, 30, 0.16); m.rotation.x = Math.PI / 2; }
     // 🛒 Laden, ⭐ Level, ♻️ Recycler an der Westwand
     ladenBauen(X0 + 1.6, 2.6, 1);
@@ -246,9 +246,9 @@ export function basisBauen(w) {
   }
   function bunkerRaeume() {   // die Wände dazu, wenn die Räume an der Lobby hängen (dort ist die Westwand schon da)
     const L = -12;
-    wandX(30, L, 42); wandX(10, 14, 42, [[21, 2.4], [36, 2.4]], MAT.rot); wandX(6, L, 14, [[-8, 3], [8, 3]]); wandX(-6, L, 42, [[0, 3]]);
-    wandZ(L, 25, 30); wandZ(42, -6, 30, [], MAT.rot); wandZ(14, -6, 30, [[0, 2.4], [20, 3]], MAT.rot);
-    kiste(L, H, -6.2, 42.2, H + 0.3, 30.2, MAT.decke);
+    wandX(30, L, 42, [], MAT.weiss); wandX(10, 14, 42, [[21, 2.4], [36, 2.4]], MAT.rot); wandX(6, L, 14, [[-8, 3], [8, 3]], MAT.weiss); wandX(-6, L, 42, [[0, 3]], MAT.weiss);
+    wandZ(L, 25, 30, [], MAT.weiss); wandZ(42, -6, 30, [], MAT.rot); wandZ(14, -6, 30, [[0, 2.4], [20, 3]], MAT.rot);
+    kiste(L, H, -6.2, 42.2, H + 0.3, 30.2, MAT.weiss);
     for (const [x, z, f] of [[-7, 10], [7, 10], [-7, 18], [7, 18, 1], [-7, 26], [7, 26], [-7, 0], [7, 0, 1], [21, 2], [35, 2], [21, 16, 1], [35, 16], [21, 23], [35, 23, 1], [0, -10], [0, -15]]) lampe(x, z, f);
     tuerBauen('w', 'tor', -12.65, 15.5, -12.35, 18.5, MAT.tor); knopf('w', -13.2, 19.3); knopf('w', -11.8, 19.3);
     schild(['🚪 BUNKER', 'Halle · Garagen · Büro · Tresor'], -13.08, 3.5, 17, -Math.PI / 2, 3.4, 1.1, '#ffb0a0'); schild(['🟢 LOBBY'], -11.92, 3.3, 17, Math.PI / 2, 2.4, 0.7, '#8dffa8');
@@ -376,7 +376,10 @@ export function basisBauen(w) {
     tA.subVectors(o.pos, m.pos).normalize(); if (-Math.sin(m.ry) * tA.x - Math.cos(m.ry) * tA.z < 0.35) return false;
     tB.copy(m.pos); tB.y += 0.5; strahl.set(tB, tA.subVectors(o.pos, tB).normalize()); strahl.far = d - 0.4; return !strahl.intersectObjects(fassbar, false).length;
   }
-  function spur(m) { if (m.baSpur && Math.hypot(m.baSpur.x - m.pos.x, m.baSpur.z - m.pos.z) < 2) m.baSpur = null; return m.baSpur || null; }   // dahin laufen, wo er zuletzt jemanden bemerkt hat
+  function spur(m) {   // dahin laufen, wo er zuletzt jemanden bemerkt hat (nach 12 s gibt er auf, sonst bleibt er vor einer Wand stehen)
+    const t = performance.now(); if (m.baSpur !== m.baSpurAlt) { m.baSpurAlt = m.baSpur; m.baSpurT = t; }
+    if (m.baSpur && (t - m.baSpurT > 12000 || Math.hypot(m.baSpur.x - m.pos.x, m.baSpur.z - m.pos.z) < 2)) m.baSpur = null; return m.baSpur || null;
+  }
   function patrouille(e) {
     const n = N(), a = nah(e.pos.x, e.pos.z); if (a < 0) return V(0, 0, 20);
     const f = fluten(a), affen = [...w.affen.values()].filter(o => !o.lava && !sicher(o.pos)), o = affen.length && Math.random() < 0.3 ? affen[Math.floor(Math.random() * affen.length)] : null;
