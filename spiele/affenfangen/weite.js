@@ -145,18 +145,18 @@ export function weiteBauen(w) {
   };
 
   // ---------- Tore in die Randmauer ----------
-  function toreBrechen(R) {
+  const TORE = { freizeitpark: [0.62, 0.05] };   // wo die Tore sind (Nord/Süd, Ost/West), damit keine Bude davor steht
+  function toreBrechen(R, id) {
     const rand = koll.filter(c => c.typ === 'box' && c.y0 < 1 && c.y1 > 2.5 && (c.x1 <= -R + 0.01 || c.x0 >= R - 0.01 || c.z1 <= -R + 0.01 || c.z0 >= R - 0.01));
     let wand = null;
     for (const c of rand) {
       const quer = c.x1 - c.x0 > c.z1 - c.z0, a0 = quer ? c.x0 : c.z0, a1 = quer ? c.x1 : c.z1, lang = a1 - a0;
       const mesh = fassbar.find(m => m.geometry && m.geometry.type === 'BoxGeometry' && Math.abs(m.position.x - (c.x0 + c.x1) / 2) < 0.02 && Math.abs(m.position.z - (c.z0 + c.z1) / 2) < 0.02 && Math.abs(m.position.y - (c.y0 + c.y1) / 2) < 0.02);
       if (!mesh) continue;
-      if (lang < 30 && !(a0 < 0.5 && a1 > -0.5)) continue;        // einzelne Randhäuser (Stadt): nur die an der großen Straße weg
       wand ||= mesh.material;
       koll.splice(koll.indexOf(c), 1); fassbar.splice(fassbar.indexOf(mesh), 1); gruppe.remove(mesh); mesh.geometry.dispose();
-      if (lang < 30) continue;
-      const tor = R * 0.62, b = 5;                                  // zwei Tore pro Seite, 10 m breit
+      if (lang < 30) continue;                                       // einzelne Randhäuser (Stadt): ganz weg, da kommt eine Ringstraße hin
+      const tor = R * (TORE[id] || [0.62, 0.62])[quer ? 0 : 1], b = tor < 10 ? 2.6 : 5;                                  // zwei Tore pro Seite, 10 m breit
       for (const [p, q] of [[a0, -tor - b], [-tor + b, tor - b], [tor + b, a1]]) quer ? kiste(p, c.y0, c.z0, q, c.y1, c.z1, mesh.material, mesh.userData.art) : kiste(c.x0, c.y0, p, c.x1, c.y1, q, mesh.material, mesh.userData.art);
     }
     return wand;
@@ -172,7 +172,7 @@ export function weiteBauen(w) {
   function bauen(id, R, hoehe) {
     const m = materialien(), r = zufall(7100 + id.length * 31 + id.charCodeAt(1)), t = { H: 3.2, Y: hoehe, wand: null }; eimer = new Map();
     const decke = id === 'backrooms' && fassbar.find(o => o.geometry && o.geometry.type === 'BoxGeometry' && o.geometry.parameters.width > 70 && o.geometry.parameters.height < 1);
-    if (id !== 'raumstation') { bodenStrecken(); t.wand = toreBrechen(R) || MAT.stein; if (Array.isArray(t.wand)) t.wand = m.h1; }
+    if (id !== 'raumstation') { bodenStrecken(); t.wand = toreBrechen(R, id) || MAT.stein; if (Array.isArray(t.wand)) t.wand = m.h1; }
     const f = FELD[id], n = Math.ceil(WEIT / RASTER), aussen = R + (id === 'backrooms' ? 7 : id === 'raumstation' ? 2 : 11);
     for (let i = -n; i <= n; i++) for (let j = -n; j <= n; j++) {
       const wackel = id === 'daecher' || id === 'backrooms' ? 0 : 3.5, x = i * RASTER + (r() - 0.5) * 2 * wackel, z = j * RASTER + (r() - 0.5) * 2 * wackel;

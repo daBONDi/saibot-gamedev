@@ -2388,7 +2388,7 @@ function sicherePlaetze() {
     }
     return false;
   };
-  const S = 2, p = new THREE.Vector3(), innen = karte.rand - 4, da = new Set(), offen = [], gut = [];
+  const S = 2, p = new THREE.Vector3(), innen = (karte.weit ? WW.stand.innen : karte.rand) - 4, da = new Set(), offen = [], gut = [];
   const frei = (x, y, z) => { for (const [a, b, c] of [[0, 0, 0], [0.4, 0, 0], [-0.4, 0, 0], [0, 0, 0.4], [0, 0, -0.4], [0, 0.6, 0]]) if (wand(p.set(x + a, y + b, z + c))) return false; return true; };
   const boden = (x, z, y0) => {   // von y0 nach unten: wo steht man dort?
     if (wand(p.set(x, y0, z))) return null;
