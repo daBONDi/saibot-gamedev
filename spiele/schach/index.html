@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <script src="../../sprache.js?v=10" data-spiel="schach"></script>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Schach</title>
+  <style>
+    * { box-sizing: border-box; }
+    html, body { margin: 0; height: 100%; overflow: hidden; background: #1c1613; font-family: 'Segoe UI', system-ui, sans-serif; color: #fff3df; user-select: none; -webkit-user-select: none; }
+    canvas#brett { position: fixed; inset: 0; display: block; touch-action: none; }
+    [hidden] { display: none !important; }
+    button { font: bold 16px 'Segoe UI', system-ui, sans-serif; padding: 10px 14px; border: 2px solid #a8783c; border-radius: 10px; background: #4a3222; color: #fff3df; cursor: pointer; }
+    button:hover { background: #65442d; } button:disabled { opacity: .4; cursor: default; }
+    button.an { background: #e2a94c; color: #2a1a0e; border-color: #ffdf9e; }
+    button.gross { font-size: 24px; padding: 14px 40px; background: #e2a94c; color: #2a1a0e; border-color: #ffdf9e; }
+    .overlay { position: fixed; inset: 0; z-index: 10; display: flex; overflow: auto; background: rgba(20,14,10,.72); padding: 16px; }
+    .karte { margin: auto; background: #2d2019; border: 2px solid #a8783c; border-radius: 18px; padding: 20px 26px; max-width: 640px; width: 100%; text-align: center; }
+    h1 { font-size: 52px; margin: 0; } h2 { margin: 0 0 10px; font-size: 32px; }
+    .wahl { margin: 14px 0 6px; font-weight: bold; } .reihe { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
+    #oben { position: fixed; top: 10px; left: 50%; transform: translateX(-50%); z-index: 5; text-align: center; background: rgba(35,24,18,.85); border-radius: 14px; padding: 8px 20px; font-size: 20px; font-weight: bold; pointer-events: none; white-space: nowrap; }
+    #oben.alarm { background: #a8281e; } #oben small { display: block; font-weight: normal; font-size: 14px; color: #e8cfa8; }
+    #knoepfe { position: fixed; bottom: 12px; left: 50%; transform: translateX(-50%); z-index: 5; display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; width: max-content; max-width: calc(100vw - 130px); }
+    #zuege { position: fixed; right: 12px; top: 12px; z-index: 4; width: 190px; max-height: 60vh; overflow-y: auto; background: rgba(35,24,18,.8); border-radius: 12px; padding: 8px 12px; font-size: 16px; line-height: 1.6; }
+    #zuege div { display: grid; grid-template-columns: 30px 1fr 1fr; } #zuege span:first-child { color: #b89468; }
+    .hilfe { text-align: left; line-height: 1.55; } .hilfe b { color: #ffd98a; }
+    @media (max-width: 760px) { #zuege { display: none; } h1 { font-size: 38px; } .karte { padding: 14px; } button { font-size: 14px; padding: 9px 10px; } #oben { font-size: 16px; } #knoepfe { bottom: 52px; max-width: 98vw; } }
+  </style>
+</head>
+<body>
+<canvas id="brett"></canvas>
+<div id="oben" hidden><span id="wer"></span><small id="info"></small></div>
+<div id="zuege" hidden></div>
+<div id="knoepfe" hidden>
+  <button id="zurueck">↩️ Zug zurück</button><button id="tipp">💡 Tipp</button><button id="ansicht">👁️ Von oben</button><button id="drehen">🔄 Brett drehen</button><button id="menue">☰ Menü</button>
+</div>
+
+<div id="start" class="overlay"><div class="karte">
+  <h1>♟️ Schach</h1>
+  <div class="wahl">Gegen wen spielst du?</div>
+  <div class="reihe" data-wahl="gegner"><button data-w="ki">🤖 Computer</button><button data-w="zwei">👫 Zu zweit an einem Gerät</button></div>
+  <div id="nurKi">
+    <div class="wahl">Wie stark ist der Computer?</div>
+    <div class="reihe" data-wahl="stufe"><button data-w="1">🐣 Küken</button><button data-w="2">🐰 Hase</button><button data-w="3">🦊 Fuchs</button><button data-w="4">🦉 Eule</button><button data-w="5">🐉 Drache</button></div>
+    <div class="wahl">Deine Farbe</div>
+    <div class="reihe" data-wahl="farbe"><button data-w="1">⚪ Weiß</button><button data-w="-1">⚫ Schwarz</button><button data-w="0">🎲 Zufall</button></div>
+  </div>
+  <div class="wahl">Brett</div>
+  <div class="reihe" data-wahl="stil"><button data-w="holz">🪵 Holz</button><button data-w="marmor">🏛️ Marmor</button><button data-w="neon">🌌 Neon</button></div>
+  <p><button id="los" class="gross">▶️ Neues Spiel</button></p>
+  <div class="reihe"><button id="weiter" hidden>⏯️ Weiterspielen</button><button id="hilfeAuf">📖 So geht Schach</button></div>
+  <p id="statistik"></p>
+</div></div>
+
+<div id="hilfe" class="overlay" hidden><div class="karte hilfe">
+  <h2>📖 So geht Schach</h2>
+  <p>Tippe auf eine deiner Figuren. Grüne Punkte zeigen, wohin sie darf. Rote Ringe heißen: Hier schlägst du eine Figur.</p>
+  <p><b>♟ Bauer:</b> geht 1 Feld vor, beim ersten Mal auch 2. Er schlägt schräg. Kommt er ganz hinten an, wird er zu einer neuen Figur.</p>
+  <p><b>♞ Springer:</b> springt wie ein L: 2 Felder gerade und 1 zur Seite. Er darf über andere Figuren springen.</p>
+  <p><b>♝ Läufer:</b> geht schräg, so weit er will.</p>
+  <p><b>♜ Turm:</b> geht gerade, so weit er will.</p>
+  <p><b>♛ Dame:</b> geht gerade und schräg, so weit sie will. Sie ist die stärkste Figur.</p>
+  <p><b>♚ König:</b> geht nur 1 Feld weit. Pass gut auf ihn auf!</p>
+  <p><b>Schach:</b> Der König wird angegriffen und muss gerettet werden. <b>Matt:</b> Er kann nicht mehr gerettet werden. Dann ist das Spiel vorbei.</p>
+  <p><b>Rochade:</b> Haben sich König und Turm noch nicht bewegt und ist dazwischen frei, darf der König 2 Felder zum Turm gehen. Der Turm springt über ihn.</p>
+  <p><b>Kamera:</b> Ziehen = drehen, Mausrad oder zwei Finger = näher ran.</p>
+  <p style="text-align:center"><button id="hilfeZu" class="gross">Alles klar!</button></p>
+</div></div>
+
+<div id="umwandeln" class="overlay" hidden><div class="karte"><h2>👑 Dein Bauer ist am Ziel!</h2><p>Was soll er werden?</p>
+  <div class="reihe"><button data-u="5">♛ Dame</button><button data-u="4">♜ Turm</button><button data-u="3">♝ Läufer</button><button data-u="2">♞ Springer</button></div></div></div>
+
+<div id="schluss" class="overlay" hidden style="background:rgba(20,14,10,.35)"><div class="karte" style="max-width:460px"><h2 id="schlussTitel"></h2><p id="schlussText"></p>
+  <div class="reihe"><button id="nochmal" class="gross">🔁 Nochmal</button><button id="anschauen">👁️ Brett anschauen</button><button id="zumMenue">☰ Menü</button></div></div></div>
+
+<script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/" } }</script>
+<script type="module" src="spiel.js?v=1"></script>
+</body>
+</html>

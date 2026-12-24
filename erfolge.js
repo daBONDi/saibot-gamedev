@@ -18,6 +18,8 @@
       return { werte: [['Spiele', z(p.spiele)], ['Siege', z(p.siege)], ['Beste Serie', z(p.besteSerie)], ['Erfolge', `${e} / 27`]], pokale: [['🛡️', 'Held: 10 Siege', n(p.siege), 10], ['🔥', 'Serie von 5', n(p.besteSerie), 5], ['🏅', 'Alle 27 Erfolge im Spiel', e, 27]] }; } },
     { ort: 'turbotor', name: '⚽ Turbo-Tor', lesen() { const s = lies('turbotor-statistik'), p = lies('turbotor-profil'), e = viele(p.erfolge);
       return { werte: [['Spiele', z(s.spiele)], ['Siege', z(s.siege)], ['Eigene Tore', z(s.tore)], ['Erfolge', `${e} / 25`]], pokale: [['⚽', 'Torjäger: 25 Tore', n(s.tore), 25], ['👑', 'Turbo-Champion: 1200 Rang-Punkte', n(p.rang), 1200], ['🏅', 'Alle 25 Erfolge im Spiel', e, 25]] }; } },
+    { ort: 'schach', name: '♟️ Schach', lesen() { const s = lies('schach-statistik'), b = s.besiegt || {}; const st = [1, 2, 3, 4, 5].filter(i => b[i]).length;
+      return { werte: [['Spiele', z(s.spiele)], ['Siege', z(s.siege)], ['Unentschieden', z(s.remis)], ['Gegner besiegt', `${st} / 5`]], pokale: [['♟️', 'Erstes Matt: 1 Sieg', n(s.siege), 1], ['🦊', 'Schlauer als der Fuchs', n(b[3]), 1], ['🐉', 'Drachen-Bezwinger: Stufe Drache besiegt', n(b[5]), 1]] }; } },
     { ort: 'oberwelt', name: '🛗 Oberwelt', lesen() { const o = lies('oberwelt-v1'), s = o.stats || {};
       return { werte: [['Stufe', z(o.stufe || 1)], ['Ausflüge', z(s.raids)], ['Heil zurück', z(s.erfolg)], ['Roboter besiegt', z(s.robos)]], pokale: [['🎒', 'Sammler: 10-mal heil zurück', n(s.erfolg), 10], ['🤖', 'Roboter-Schreck: 100 Roboter', n(s.robos), 100], ['⭐', 'Stufe 10 erreichen', n(o.stufe), 10]] }; } },
     { ort: 'kaempfer', name: '🤖 Kämpfer aus Stahl', lesen() { const k = lies('kaempfer-karriere'), st = zahl('kaempfer-story'), r = n(k.fortschritt);

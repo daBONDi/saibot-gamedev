@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <script src="sprache.js?v=9" data-spiel="start"></script>
+  <script src="sprache.js?v=10" data-spiel="start"></script>
   <title>Spiele von Tobias</title>
   <style>
     body {
@@ -120,6 +120,7 @@
       <li><a href="spiele/oberwelt/">🛗 Oberwelt 🤖🎒</a></li>
       <li><a href="spiele/heldensturm/">⚡ Heldensturm 🛡️🌿🦉🦭🪼🌐</a></li>
       <li><a href="spiele/turbotor/">⚽ Turbo-Tor 🚗💨🌐</a></li>
+      <li><a href="spiele/schach/">♟️ Schach 👑</a></li>
       <li><a href="spiele/affenfangen/">🐒 Affen-Fangen 🔥🌴🌐</a></li>
     </ul>
     <section id="erfolge"></section>
@@ -129,7 +130,7 @@
     document.getElementById('sprachen').innerHTML = Sprache.SPRACHEN.map(([id, f, n]) => `<button data-s="${id}" class="${id === Sprache.sprache ? 'an' : ''}">${f} ${n}</button>`).join('');
     document.getElementById('sprachen').onclick = e => { const s = e.target.dataset.s; if (s && s !== Sprache.sprache) Sprache.waehlen(s); };
   </script>
-  <script src="erfolge.js?v=1"></script>
+  <script src="erfolge.js?v=2"></script>
   <!-- 🛠️ Werkzeuge: nur sichtbar, wenn die Seite lokal läuft (localhost) -->
   <div class="werkzeuge" id="werkzeuge" hidden>
     <button id="werkzeugKnopf">🛠️ Tools</button>

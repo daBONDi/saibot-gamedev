@@ -142,7 +142,7 @@ export function denken(g, stufe, rnd = Math.random) {
   if (alle.length === 1 || rnd() < st.zufall) return alle[Math.floor(rnd() * alle.length)];
   const u = { n: 0, bis: Date.now() + st.zeit, killer: [] }, oft = new Set(g.stellungen), tief = g.stapel.length;
   let liste = sortiert(g, alle), best = liste[0];
-  const laerm = new Map(alle.map(z => [z, st.streu ? (rnd() - 0.5) * 2 * st.streu : rnd() * 6]));   // damit nicht jede Partie gleich läuft
+  const laerm = new Map(alle.map(z => [z, Math.round(st.streu ? (rnd() - 0.5) * 2 * st.streu : rnd() * 6)]));   // damit nicht jede Partie gleich läuft (ganze Zahlen, sonst gibt es Rundungsfehler)
   try {
     for (let t = 1; t <= st.tiefe; t++) {
       let a = -Infinity, b1 = null; const punkte = new Map();
