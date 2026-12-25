@@ -9,7 +9,11 @@ K('lobbyBetreten()'); K('update(0.1)'); K('neueRunde()'); lauf(8);
 ok(K('zustand') === 'spiel' && K('startCountdown') <= 0, 'Match läuft');
 // Spieler an eine freie Stelle, Gegner still
 K('window.__ki = ki; ki = () => {}; for (const e of kleckse) { e.inBox = null; e.superSprung = null; e.z = 0; }');
-const frei = () => K('(() => { const p = spieler, f = freieStelle(W / 2, H / 2, 20, 0); Object.assign(p, { x: f.x, y: f.y, z: 0, vx: 0, vy: 0, vz: 0, tot: false, hp: 100, tinte: 100, inBox: null, superSprung: null, pitch: 0.15 }, NEUE_ULTIS_AUS); for (const e of kleckse) if (e !== p) { e.x = BASIS[e.team].x; e.y = BASIS[e.team].y; } })()');
+// ebene Stelle am Boden: rundherum Platz, aber eine Wand in Haken-Reichweite
+K(`window.ebeneStelle = () => { for (let x = 400; x < W - 400; x += 40) for (let y = 200; y < H - 200; y += 40) {
+  let gut = !inLava(x, y); for (let dx = -160; dx <= 160 && gut; dx += 20) for (let dy = -160; dy <= 160; dy += 20) if (bodenHoehe(x + dx, y + dy) > 0 || istWand(x + dx, y + dy)) { gut = false; break; }
+  if (gut) return { x, y }; } throw new Error('keine ebene Stelle'); }`);
+const frei = () => K('(() => { const p = spieler, f = ebeneStelle(); Object.assign(p, { x: f.x, y: f.y, z: 0, vx: 0, vy: 0, vz: 0, tot: false, hp: 100, tinte: 100, inBox: null, superSprung: null, pitch: 0.15 }, NEUE_ULTIS_AUS); for (const e of kleckse) if (e !== p) { e.x = BASIS[e.team].x; e.y = BASIS[e.team].y; } })()');
 const ulti = art => K(`spieler.ultiArt = '${art}'; spieler.ulti = 1; ultiWunsch = true`);
 const rechts = an => K(`maus.rechts = ${an}`), links = an => K(`maus.links = ${an}`);
 
