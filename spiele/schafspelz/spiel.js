@@ -1763,7 +1763,7 @@ function fressen(opfer, w) {
     funken(opfer.x, opfer.y, 30, BLAU, 160, 5, 0.9);
     if (w.istSpieler) zeigeNachricht(`🛡️ ${opfer.name} war beschützt! Das hat nicht geklappt.`, 3);
     else if (opfer.istSpieler) zeigeNachricht('🛡️ Puh! Ein Schutzschild hat dich gerettet!', 3);
-    if (w.istSpieler || dist(opfer, spieler) < sicht + 20) sound.schild();
+    if (w.istSpieler || dist(opfer, spieler) < sicht + 20) koennen('abprallen', 'schild');
     return;
   }
   opfer.lebt = false;
@@ -1790,10 +1790,10 @@ function fressen(opfer, w) {
   if (w.istSpieler || dist(opfer, spieler) < sicht + 20) sound.haps();
 
   // Computer-Wölfe benutzen auch ihre Fähigkeiten
-  if (w.rolle === 'turbo') funken(opfer.x, opfer.y, 20, GOLD, 170, 3, 0.6);
+  if (w.rolle === 'turbo') { funken(opfer.x, opfer.y, 20, GOLD, 170, 3, 0.6); if (w.istSpieler || dist(opfer, spieler) < sicht + 20) koennen('turbo'); }
   if (schlange) {   // 🐍 Grüne Säure spritzt!
     funken(opfer.x, opfer.y, 30, ['#4ade80', '#9be89b', '#c8ffb0'], 150, 5, 0.8, 60);
-    if (w.istSpieler || dist(opfer, spieler) < sicht + 20) fressTon.zischen(1.2);
+    if ((w.istSpieler || dist(opfer, spieler) < sicht + 20) && !koennen('saeure')) fressTon.zischen(1.2);
   }
   // Wen sehen die anderen? Den Wolf ... oder seine Verkleidung!
   const taeter = w.verkleidet ? w.verkleidet.als : w;
@@ -1841,7 +1841,7 @@ function fressen(opfer, w) {
 // 😱 Der Angsthase schreit ganz laut, und alle wissen, wo er ist!
 function angsthaseSchreit(opfer, haufen) {
   haufen.angst = true;
-  sound.angst();
+  koennen('schrei', 'angst');
   zeigeNachricht(`😱 MÄÄÄH! ${opfer.istSpieler ? 'Du warst' : opfer.name + ' war'} ein Angsthase und hat ganz laut geschrien!`, 3.5);
   // Die zwei nächsten Schafe rennen hin
   schafe.filter(s => s.lebt && !s.istSpieler && !s.mensch && !s.istWolf)
@@ -1903,7 +1903,7 @@ function beweisSchicken(art) {
   spieler.beweisPause = zeit + BEWEIS_PAUSE;
   if (mp.rolle === 'gast') mpSende({ t: 'beweisItem', art, an: schafe.indexOf(an) });
   else geschenkMachen(spieler, an, art);
-  sound.beweis();
+  koennen('geschenk', 'beweis');
   zeigeNachricht(`📦 Heimlich verschickt! Nur ${an.name} weiß jetzt davon. 🤫 In ${BEWEIS_PAUSE} s kannst du den nächsten schicken!`, 4);
 }
 // Was DU als Beweiser-Geist gerade tun kannst
@@ -2055,7 +2055,7 @@ function traegerAufheben(s, w) {
   wolle = wolle.filter(x => x !== w);
   s.traegt = w; w.getragenSeit = zeit;
   effektAn(s, 'icon', 1.2, { text: '🧶' });
-  if (s === spieler || dist(s, spieler) < sicht + 20) sound.plopp();
+  if (s === spieler || dist(s, spieler) < sicht + 20) koennen('tragen', 'plopp');
   if (s === spieler) zeigeNachricht('🧶 Du trägst die Wolle! Schnell weg – und lass dich nicht erwischen! (Q = ablegen)', 3);
 }
 function traegerAblegen(s) {
@@ -2064,6 +2064,7 @@ function traegerAblegen(s) {
   w.x = begrenzt(s.x + (s.richtung || 1) * 22, 50, WELT_B - 50); w.y = begrenzt(s.y + 10, 60, WELT_H - 50);
   w.ort = naechsterOrt(w); w.seit = zeit; w.plumps = false;
   wolle.push(w);
+  if (s === spieler) koennen('tragen');
   if (s === spieler) zeigeNachricht('🧶 Abgelegt. Hoffentlich findet sie hier keiner ...', 2.5);
 }
 // Wer den Totenträger mit der Wolle sieht, weiß Bescheid!
@@ -2184,7 +2185,7 @@ function grubenAnimation(w, g, rein) {
   funken(g.x, g.y + 10, 18, ['#8a6a44', '#a88a5c', '#5e4630'], 110, 5, 0.7, 120);   // Staub und Erde fliegen
   const hoerbar = w.istSpieler || dist(g, spieler) < sicht + 20;
   if (!hoerbar) return;
-  if (rein) { ton(900, 0, 0.35, 'sine', 0.13, 180); setTimeout(() => sound.plumps(), 330); }   // Fiiiuuu – PLUMPS!
+  if (rein) { ton(900, 0, 0.35, 'sine', 0.13, 180); setTimeout(() => sound.plumps(), 330); if (w.istSpieler && w.rolle === 'maehneur') koennen('schacht'); }   // (Den Schacht-Ton hört nur der Mäh-genieur selbst – sonst wäre er verraten!) Fiiiuuu – PLUMPS!
   else { ton(250, 0, 0.18, 'sine', 0.2, 900); ton(700, 0.12, 0.1, 'triangle', 0.1, 1200); }   // Boing!
 }
 
@@ -2683,7 +2684,7 @@ function lassoWerfen(von) {
   t.lassoBot = null;
   t.raus = null;   // Keiner fliegt raus!
   lassoErgebnis(t);
-  sound.lasso();
+  koennen('lasso', 'lasso');
   if (mp.rolle === 'host') { mp.ergebnisZeit = zeit + LASSO_DAUER; mpTreffenSenden(); chatSystem(`🤠 ${von.name} hat ${wer.name} mit dem Lasso zurückgeholt!`); }
 }
 // Was passiert, wenn man sieht, was im Lasso hängt?
@@ -2719,7 +2720,7 @@ function lassoUpdate() {
 // Klick auf "Vote stoppen". true = Klick wurde benutzt
 function lassoKlick(p) {
   if (!kannLasso(spieler) || !imRechteck(p, LASSO_KNOPF)) return false;
-  if (mp.rolle === 'gast') { treffen.lassoGesendet = true; mpSende({ t: 'lasso' }); sound.lasso(); }
+  if (mp.rolle === 'gast') { treffen.lassoGesendet = true; mpSende({ t: 'lasso' }); koennen('lasso', 'lasso'); }
   else lassoWerfen(spieler);
   return true;
 }
@@ -2815,7 +2816,7 @@ function schlachten(von, wer, rolle) {
   t.schlacht = { von, wer, rolle, richtig, t0: zeit, nr: t.schlachtNr };
   t.schlachtBot = null;
   schlachtWahl = null;
-  sound.trommel();
+  sound.trommel(); koennen('schlachten');
   if (mp.rolle === 'host') mpTreffenSenden();
   return true;
 }
@@ -2938,7 +2939,7 @@ function wiederbeleben(t, w) {
   if (o === spieler) beweisWahl = null;
   funken(w.x, w.y, 35, ['#ffffff', '#ff6b6b', '#9be89b'], 160, 6, 1, -60);
   effektAn(o, 'icon', 2, { text: '💖' }); effektAn(t, 'icon', 1.5, { text: '🩺' });
-  if (dist(w, spieler) < sicht + 40 || t.istSpieler || o.istSpieler) sound.geschafft();
+  if (dist(w, spieler) < sicht + 40 || t.istSpieler || o.istSpieler) koennen('beleben', 'geschafft');
   const wolf = w.wolf, wn = wolf ? (wolf.istSpieler && !mp.aktiv ? 'DU' : wolf.name) : '?';
   if (wolf && !o.istSpieler && !o.mensch) o.verdacht = { wer: wolf, ort: naechsterOrt(o), nase: true };   // Ich weiß, wer's war!
   const anO = wolf ? `🩺 Der Tierarzt hat dich wiederbelebt! 💖 Du weißt: ${wn} hat dich gefressen – ${wn} ist ein WOLF! 🐺` : '🩺 Der Tierarzt hat dich wiederbelebt! 💖';
@@ -2960,7 +2961,7 @@ function gluecksRettung(opfer, w) {
   if (KARTE.waende && inWand(opfer.x, opfer.y)) { opfer.x = w.x; opfer.y = w.y; }
   funken(opfer.x, opfer.y, 30, ['#4ade80', '#9be89b', '#ffd166'], 150, 6, 0.9, -40);
   effektAn(opfer, 'icon', 1.8, { text: '🍀' });
-  if (w.istSpieler || opfer.istSpieler || dist(opfer, spieler) < sicht + 20) sound.boing();
+  if (w.istSpieler || opfer.istSpieler || dist(opfer, spieler) < sicht + 20) koennen('glueck', 'boing');
   const wn = w.istSpieler && !mp.aktiv ? 'DU' : w.name;
   if (opfer.istSpieler) { zeigeNachricht(`🍀 GLÜCK GEHABT! ${wn} hat daneben gebissen – ${wn} ist der WOLF! 🐺`, 5); spieler.kenntWolf = w; }
   else if (opfer.mensch) { mpNachrichtAn(opfer, `🍀 GLÜCK GEHABT! ${w.name} hat daneben gebissen – ${w.name} ist der WOLF! 🐺`); mpSendeAn(mpGastVon(opfer), { t: 'kenntWolf', z: schafe.indexOf(w) }); }
@@ -2980,7 +2981,7 @@ function alarmPruefen(haufen) {
 }
 function alarmAusloesen(x, y, ort) {
   alarmMeldung = { x, y, t: zeit, ort };
-  sound.alarm();
+  koennen('alarm', 'alarm');
   zeigeNachricht(`🚨 ALARM! ${ort ? 'Bei ' + ort.name : 'Irgendwo'} hat ein Wolf zugeschlagen!`, 4);
   for (const s of schafe) {   // Die Computer-Schafe rennen hin!
     if (s.istSpieler || s.mensch || !s.lebt || s.istWolf || s.rolle === 'geier') continue;
@@ -3038,7 +3039,7 @@ function spurAufnehmen(s, w) {
   s.spur = neueAkte(s, w, null);
   effektAn(s, 'icon', 1.5, { text: '🔎' });
   const nachricht = `🔎 Spur aufgenommen: Wer hat ${w.opfer.istSpieler && s.istSpieler ? 'dich' : w.opfer.name} gefressen? 📒 N = Notizbuch · Geh zu einem Schaf → Q = Verhör!`;
-  if (s.istSpieler) { zeigeNachricht(nachricht, 3.5); sound.schnuppern(); }
+  if (s.istSpieler) { zeigeNachricht(nachricht, 3.5); koennen('schnuppern2', 'schnuppern'); }
   else if (s.mensch) mpNachrichtAn(s, nachricht);
 }
 // 📒 Wie in Among Us (Detektiv): Jeder Fall bekommt einen Eintrag im Notizbuch – mit allem, was man weiß
@@ -3092,7 +3093,7 @@ function verhoeren(s, z) {
   sp.verhoert.push(z);
   (sp.verhoere ||= []).push(erg);   // 📒 Ins Notizbuch!
   effektAn(z, 'icon', 2, { text: erg.nah ? '😰' : '🗣️' });
-  if (s.istSpieler) { verhoerAnzeige = erg; sound.klack(); sound.pling(); }   // (v70: Ob das nah am Tatort war, musst du SELBST rausfinden!)
+  if (s.istSpieler) { verhoerAnzeige = erg; koennen('verhoer2', 'pling'); }   // (v70: Ob das nah am Tatort war, musst du SELBST rausfinden!)
   else if (s.mensch) mpSendeAn(mpGastVon(s), { t: 'verhoer', ...erg, z: schafe.indexOf(z) });
   else if (erg.nah && z.lebt) s.verdacht = { wer: z, ort: naechsterOrt(z), nase: true };   // Computer-Mordschaf merkt sich das!
   return erg;
@@ -3155,7 +3156,7 @@ function kopieMachen(w, als) {
   kopien.push(k);
   funken(w.x, w.y, 30, ['#c9a0ff', '#ffffff', '#8fd3ff'], 120, 7, 0.9, -40);
   effektAn(w, 'icon', 1.5, { text: '👥' });
-  if (w.istSpieler || dist(w, spieler) < sicht + 20) sound.plopp();
+  if (w.istSpieler || dist(w, spieler) < sicht + 20) koennen('kopie', 'plopp');
   const t = als === w ? '👥 Deine Kopie läuft zu den Schafen – die denken jetzt, DU bist bei ihnen! Alibi! 😈' : `👥 Eine Kopie von ${als.name} läuft zu den Schafen – ${als.name} hat jetzt ein Alibi! 😈`;
   if (w.istSpieler) zeigeNachricht(t, 3.5); else if (w.mensch) mpNachrichtAn(w, t);
   // 👀 Hat das jemand gesehen? Dann ist es kein Alibi, sondern ein Beweis!
@@ -3167,7 +3168,7 @@ function kopieMachen(w, als) {
 function kopieWahl(als) {   // Du hast ausgesucht, wen du kopierst
   verkleidWahl = false;
   if (!spieler.lebt || spieler.rolle !== 'doppelwolf' || spieler.faehigkeit > 0) return;
-  if (mp.rolle === 'gast') { mpSende({ t: 'faehigkeit', z: schafe.indexOf(als) }); spieler.faehigkeitZeit = zeit; zeigeNachricht('👥 PUFF! Kopie gemacht!', 2); sound.plopp(); }
+  if (mp.rolle === 'gast') { mpSende({ t: 'faehigkeit', z: schafe.indexOf(als) }); spieler.faehigkeitZeit = zeit; zeigeNachricht('👥 PUFF! Kopie gemacht!', 2); koennen('kopie', 'plopp'); }
   else kopieMachen(spieler, als);
   spieler.faehigkeit = faehigkeitsPause();
 }
@@ -3231,7 +3232,7 @@ function fotoAnalyse(s) {
 function fotoMachen(s) {
   s.foto = { fang: mp.rolle === 'gast' ? null : fotoAnalyse(s), t: zeit, bild: null };
   if (s.istSpieler) { fotoAnfrage = true; zeigeNachricht('📸 KLICK! Foto gemacht. Zeig es beim nächsten Herden-Treffen!', 2.5); }
-  if (s.istSpieler || dist(s, spieler) < sicht) sound.foto();
+  if (s.istSpieler || dist(s, spieler) < sicht) koennen('foto', 'foto');
   effektAn(s, 'icon', 1, { text: '📸' });
 }
 function fotoAufnehmen() {   // Das echte Bild: die Mitte vom Bildschirm (ohne die Ränder mit den Anzeigen)
@@ -3318,7 +3319,7 @@ function geierFrisst(g, w) {
   g.geierWolle = (g.geierWolle || 0) + 1;
   funken(w.x, w.y, 26, [w.opfer ? w.opfer.farbe : '#fff', '#ffffff', '#8a5a2b'], 140, 6, 0.8, -40);
   effektAn(g, 'icon', 1.2, { text: '🦅' });
-  if (g.istSpieler || dist(g, spieler) < sicht + 20) fressTon.mampf ? fressTon.mampf() : sound.haps();
+  if (g.istSpieler || dist(g, spieler) < sicht + 20) { if (!koennen('geier')) { fressTon.mampf ? fressTon.mampf() : sound.haps(); } }
   // Wer hat es gesehen?
   const zeugen = [];
   for (const s of schafe) {
@@ -3424,7 +3425,7 @@ function zeichneHammerShow() {
   const zeigen = w >= SCHLACHT_ZEIGEN;
   if (zeigen && !s.tonGespielt) {
     s.tonGespielt = true;
-    ton(90, 0, 0.35, 'square', 0.25, 40); rauschen(0.25, 200, 1500, 0.4);   // BONK!
+    if (!koennen('hammer')) { ton(90, 0, 0.35, 'square', 0.25, 40); rauschen(0.25, 200, 1500, 0.4); }   // BONK!
     setTimeout(() => { sound.boing(); if (!s.richtig) sound.traurig(); }, 350);
   }
   if (kw) {   // Der Hammer
@@ -3903,7 +3904,7 @@ function luegeKlick(p) {
     if (!imRechteck(p, k)) continue;
     if (k.s.istSpieler || k.s.istWolf) { ton(200, 0, 0.15, 'square', 0.06); return true; }   // (Nicht dich selbst und keinen Wolf!)
     luegeWahl = false;
-    sound.hmm();
+    koennen('luegen', 'hmm');
     if (mp.rolle === 'gast') { mpSende({ t: 'luege', z: schafe.indexOf(k.s) }); treffen.luege = { von: spieler, wer: k.s, satz: '' }; }
     else { luegen(spieler, k.s, false); if (mp.rolle === 'host') mpTreffenSenden(); }
     return true;
@@ -3953,12 +3954,12 @@ function rollenAktion() {
         z.geruch = z.istWolf ? 'wolf' : 'schaf';
         effektAn(z, 'schnuppern', 1.8, { wolf: z.istWolf });
         zeigeNachricht(z.istWolf ? `👃 ${z.name} riecht nach WOLF! 🐺` : `👃 ${z.name} riecht nach Schaf. 🐑`, 3);
-        sound.schnuppern();
+        koennen('schnuppern2', 'schnuppern');
       } };
     case 'flitzer': return {
       text: 'Sprinten', moeglich: true,
       tun() {
-        spieler.sprint = E.sprint; sound.sprint(); zeigeNachricht('💨 Wuuusch!', 1.5);
+        spieler.sprint = E.sprint; koennen('sprint', 'sprint'); zeigeNachricht('💨 Wuuusch!', 1.5);
         funken(spieler.x, spieler.y + 15, 18, RAUCH, 140, 7, 0.6);
         effektAn(spieler, 'icon', 1, { text: '💨' });
       } };
@@ -3970,7 +3971,7 @@ function rollenAktion() {
         effektAn(z, 'schildAuf', 1);
         funken(z.x, z.y, 20, BLAU, 110, 4, 0.8);
         zeigeNachricht(`🛡️ Du beschützt jetzt ${z.name}!`, 3);
-        sound.schild();
+        koennen('beschuetzen', 'schild');
       } };
     case 'bastler': return {
       text: 'Reparieren', moeglich: !!sabotage, hinweis: 'Gerade ist nichts kaputt.',
@@ -3979,7 +3980,7 @@ function rollenAktion() {
         funken(p.x, p.y - 50, 30, GOLD, 170, 4, 0.9, 200);
         effektAn(spieler, 'werkzeug', 1.3);
         funken(spieler.x, spieler.y - 55, 15, GOLD, 120, 3, 0.6, 150);
-        repariert(spieler);
+        repariert(spieler); koennen('reparieren');
       } };
     case 'ziege': {
       const hoerer = schafe.filter(s => s.lebt && !s.istSpieler && !s.istWolf && dist(s, spieler) < 220);
@@ -3991,7 +3992,7 @@ function rollenAktion() {
             effektAn(h, 'icon', 1.6, { text: '🤨', warte: 0.3 });
           }
           effektAn(spieler, 'meckern', 1.3);
-          sound.meckern();
+          koennen('meckern', 'meckern');
           zeigeNachricht(`🐐 Määäck! ${hoerer.map(h => h.name).join(', ')} findet dich jetzt verdächtig!`, 3);
         } };
     }
@@ -4003,7 +4004,7 @@ function rollenAktion() {
       tun() {   // 👻 Erst aufladen: Du wirst langsam durchsichtig (laufen darfst du dabei)
         spieler.laden = SCHLEICH_LADEN; spieler.ladenDauer = 0;
         zeigeNachricht('👻 Du machst dich unsichtbar ...', SCHLEICH_LADEN);
-        sound.plopp();
+        koennen('unsichtbar', 'plopp');
       } };
     case 'tierarzt': {   // 🩺
       const w = wolle.find(w => dist(spieler, w) < 80 && w.opfer && !w.opfer.lebt);
@@ -4058,7 +4059,7 @@ function hirtenstab(sch, ziel) {
   sch.verraten = true;   // 🔪 (Jetzt weiß jeder: Das ist der Schäfer!)
   sch.faehigkeit = sch.istSpieler ? faehigkeitsPause() : sch.mensch ? Math.max(1, Math.round(rollenPause('schaefer') * STUFEN[E.faehigkeitPause].w)) : 30;
   if (sch.istSpieler) zielModus = false;
-  sound.bonk();
+  koennen('hirtenstab', 'bonk');
   if (mp.rolle === 'gast') { mpSende({ t: 'stab', z: schafe.indexOf(ziel) }); return; }   // 🌐 Ob's der Wolf war, weiß nur der Gastgeber!
   if (ziel.istWolf) {
     // Erwischt! Cutscene: Der Schäfer wirft den Wolf raus
@@ -4114,7 +4115,7 @@ function nutzeFaehigkeit() {
   if (mp.rolle === 'gast') {   // 🌐 Mitspieler: Der Gastgeber rechnet die Fähigkeit aus – hier zeigen wir schon mal, was passiert
     mpSende({ t: 'faehigkeit', z: a.ziel ? schafe.indexOf(a.ziel) : -1 });
     spieler.faehigkeitZeit = zeit;
-    if (spieler.rolle === 'bastler') { effektAn(spieler, 'werkzeug', 1.3); funken(spieler.x, spieler.y - 55, 15, GOLD, 120, 3, 0.6, 150); zeigeNachricht('🔧 Repariert!', 2); }
+    if (spieler.rolle === 'bastler') { effektAn(spieler, 'werkzeug', 1.3); funken(spieler.x, spieler.y - 55, 15, GOLD, 120, 3, 0.6, 150); zeigeNachricht('🔧 Repariert!', 2); koennen('reparieren'); }
     else if (spieler.rolle !== 'spuernase' && spieler.rolle !== 'traeger') a.tun();   // (Was die Spürnase riecht, sagt uns der Gastgeber)
     if (!a.keinePause) spieler.faehigkeit = faehigkeitsPause();
     return;
@@ -4150,7 +4151,7 @@ function gastFaehigkeit(s, z) {
     case 'ziege':
       for (const h of schafe) if (h.lebt && !h.istSpieler && !h.mensch && !h.istWolf && h !== s && !h.verdacht && dist(h, s) < 220) h.verdacht = { wer: s, ort: naechsterOrt(s), komisch: true };
       effektAn(s, 'meckern', 1.3);
-      if (dist(s, spieler) < sicht + 20) sound.meckern();
+      if (dist(s, spieler) < sicht + 20) koennen('meckern', 'meckern');
       break;
     case 'traeger': if (!s.istWolf) return; if (s.traegt) traegerAblegen(s); else traegerAufheben(s, traegerWolle(s, 130)); break;   // 🧶
     case 'doppelwolf': if (!s.istWolf) return; kopieMachen(s, z && z.istWolf && z.lebt ? z : s); break;   // 👥
@@ -4204,7 +4205,7 @@ function updateFaehigkeiten(dt) {
       if (s.schnupperZeit <= 0) {
         s.schnupperZeit = 35;
         effektAn(s, 'meckern', 1.3);
-        if (dist(s, spieler) < sicht + 20) sound.meckern();
+        if (dist(s, spieler) < sicht + 20) koennen('meckern', 'meckern');
         for (const o of schafe) {
           if (o.lebt && !o.istSpieler && !o.istWolf && o !== s && !o.verdacht && dist(o, s) < 200) o.verdacht = { wer: s, ort: naechsterOrt(s), komisch: true };
         }
@@ -6824,7 +6825,7 @@ function snitchMeldung(s, stufe) {   // Was sieht DER Spieler an diesem Bildschi
     else if (ich) { zeigeNachricht('🔍 Nur noch 1 Aufgabe! Aber jetzt WISSEN die Wölfe, dass du der Snitch bist – beeil dich! 😰', 4.5); sound.alarm(); }
   } else {
     zeigeNachricht(ich ? '🔍 GESCHAFFT! Jetzt sieht JEDER, wer die Wölfe sind – sie leuchten ROT! 🐺🔴' : spielerIstWolf ? `🔍 ${nm} war der Snitch und hat alles verraten! Jetzt sehen ALLE, dass du ein Wolf bist! 😱` : `🔍 ${nm} ist der SNITCH und hat alle Aufgaben geschafft! Die Wölfe leuchten jetzt ROT! 🐺🔴`, 5);
-    sound.geschafft();
+    koennen('verraten', 'geschafft');
   }
 }
 
@@ -8923,7 +8924,7 @@ function verkleidenAls(v) {
   const vorher = spieler.verkleidet ? spieler.verkleidet.als : spieler;
   spieler.verkleidet = { als: v, t: E.verkleidung }; zeigeNachricht(`🎭 Du siehst jetzt aus wie ${v.name}!`, 2.5);
   if (mp.rolle !== 'gast') verwandlungsZeugen(spieler, 'wechsel', vorher, v);   // 👀 Hat dich wer gesehen? (Beim Gast macht das der Gastgeber)
-  effektAn(spieler, 'maske', 1.2);
+  effektAn(spieler, 'maske', 1.2); koennen('verkleiden');
   spieler.faehigkeit = faehigkeitsPause();
 }
 function zeichneVerkleidWahl() {
@@ -11400,7 +11401,7 @@ function mpVomHost(d) {
     case 'verhoer': {   // 🕵️ Ergebnis vom Verhör
       { const a = (spieler.akten || []).find(x => x.opferName === d.opferName); if (a) (a.verhoere ||= []).push({ name: String(d.name || '?'), ort: d.ort, x: Number(d.x) || 0, y: Number(d.y) || 0, nah: !!d.nah, opfer: !!d.opfer, weg: !!d.weg }); }   // 📒
       verhoerAnzeige = { name: String(d.name || '?'), opferName: String(d.opferName || '?'), ort: String(d.ort || '?'), x: Number(d.x) || 0, y: Number(d.y) || 0, tx: Number(d.tx) || 0, ty: Number(d.ty) || 0, nah: !!d.nah, opfer: !!d.opfer, weg: !!d.weg, t: zeit };
-      sound.klack(); sound.pling();   // (v70: selbst rausfinden!)
+      koennen('verhoer2', 'pling');   // (v70: selbst rausfinden!)
       return;
     }
     case 'snitch': {   // 🔍 v79
@@ -11409,7 +11410,7 @@ function mpVomHost(d) {
       else { sn.snitchVerraten = sn.snitchFertig = true; for (const k of d.w || []) if (schafe[k]) { schafe[k].entlarvt = true; schafe[k].gesnitcht = true; } snitchMeldung(sn, 2); }
       break;
     }
-    case 'alarm': alarmMeldung = { x: Number(d.x) || 0, y: Number(d.y) || 0, t: zeit, ort: ORTE[d.ort] || null }; sound.alarm(); zeigeNachricht(`🚨 ALARM! ${ORTE[d.ort] ? 'Bei ' + ORTE[d.ort].name : 'Irgendwo'} hat ein Wolf zugeschlagen!`, 4); return;   // 🦅 So viel Wolle hast du gefressen
+    case 'alarm': alarmMeldung = { x: Number(d.x) || 0, y: Number(d.y) || 0, t: zeit, ort: ORTE[d.ort] || null }; koennen('alarm', 'alarm'); zeigeNachricht(`🚨 ALARM! ${ORTE[d.ort] ? 'Bei ' + ORTE[d.ort].name : 'Irgendwo'} hat ein Wolf zugeschlagen!`, 4); return;   // 🦅 So viel Wolle hast du gefressen
   }
   if (!schafe.length || !spieler) return;
   switch (d.t) {
@@ -11421,7 +11422,7 @@ function mpVomHost(d) {
       z.geruch = d.wolf ? 'wolf' : 'schaf';
       effektAn(z, 'schnuppern', 1.8, { wolf: d.wolf });
       zeigeNachricht(d.wolf ? `👃 ${z.name} riecht nach WOLF! 🐺` : `👃 ${z.name} riecht nach Schaf. 🐑`, 3);
-      sound.schnuppern();
+      koennen('schnuppern2', 'schnuppern');
       break;
     }
     case 'hirte': {   // 🧑‍🌾 Der Schäfer hat zugeschlagen – und es WAR ein Wolf!
@@ -11480,13 +11481,13 @@ function mpVomHost(d) {
           if (treffen.schlacht.art === 'hammer' && treffen.schlacht.von === spieler) spieler.hammerBenutzt = true;   // 🔨
           if (treffen.schlacht.von === spieler) { treffen.schlachtGesendet = undefined; if (treffen.schlacht.richtig && !treffen.schlacht.art) kosmetikPunkt('geraten'); }
           schlachtWahl = null; hammerWahl = false;
-          if (zeit - treffen.schlacht.t0 < SCHLACHT_ZEIGEN) sound.trommel();
+          if (zeit - treffen.schlacht.t0 < SCHLACHT_ZEIGEN) { sound.trommel(); if (!treffen.schlacht.art) koennen('schlachten'); }
           else treffen.schlacht.tonGespielt = true;
         }
       }
       if (d.ls && schafe[d.ls[0]] && schafe[d.ls[1]]) {   // 🤠 Jemand hat das Lasso geworfen!
         treffen.lasso = altLasso || { von: schafe[d.ls[0]], wer: schafe[d.ls[1]], wolf: !!d.ls[2], ziege: !!d.ls[3], t0: zeit - (d.ls[4] || 0) };
-        if (!altLasso) { sound.lasso(); if (treffen.lasso.von === spieler) { spieler.lassoBenutzt = (spieler.lassoBenutzt || 0) + 1; if (treffen.lasso.wolf) kosmetikPunkt('lassoWolf'); } }
+        if (!altLasso) { koennen('lasso', 'lasso'); if (treffen.lasso.von === spieler) { spieler.lassoBenutzt = (spieler.lassoBenutzt || 0) + 1; if (treffen.lasso.wolf) kosmetikPunkt('lassoWolf'); } }
         if (treffen.lasso.wolf) treffen.lasso.wer.entlarvt = true;
       }
       if (neu) {

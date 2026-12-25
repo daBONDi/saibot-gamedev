@@ -97,7 +97,7 @@
       .observe(document.documentElement, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ATTR });
   }
   window.SPRACHE_LOS = los;
-  const q = `${basis}sprachen/${sprache}/${spiel}.js?v=15`;
+  const q = `${basis}sprachen/${sprache}/${spiel}.js?v=16`;
   if (document.readyState === 'loading') document.write(`<script src="${q}"><\/script><script>SPRACHE_LOS()<\/script>`);
 
   // ---------- Gemalte Schrift (Schilder, Namensschilder, Tafeln) ----------

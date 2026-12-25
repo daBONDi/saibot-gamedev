@@ -1099,6 +1099,8 @@ window.SPRACH_TEXTE = {
  "🔊 Schritte, Mäh, Wolfsgeheul und Glocke klingen jetzt echt! Jede Karte hat ihren eigenen Klang: Grillen, Wind, Wellen, Lava und sogar Walgesang. 🧱 Und auf allen 7 Karten stehen viele neue Wände und Ecken – perfekt zum Verstecken. (Idee von Tobias)": "🔊 Footsteps, baas, wolf howls and the bell sound real now! Every map has its own sound: crickets, wind, waves, lava and even whale song. 🧱 And all 7 maps have lots of new walls and corners – perfect for hiding. (Tobias's idea)",
  "Jede Rolle hat ihr eigenes Geräusch": "Every role has its own sound",
  "Bekommst du eine Rolle, hörst du sie jetzt auch! Die Spürnase schnuppert, der Hammerschwinger macht RUMMS und der Schlangenwolf zischt. 29 Rollen, 29 Geräusche – und nur du hörst deins. 🤫 (Idee von Tobias)": "When you get a role, you can hear it now! The sniffer sniffs, the hammer sheep goes BOOM and the snake wolf hisses. 29 roles, 29 sounds – and only you can hear yours. 🤫 (Tobias's idea)",
+ "Fähigkeiten zum Hören": "Abilities you can hear",
+ "Jede Fähigkeit hat jetzt ihr eigenes Geräusch! Der Schlangenwolf spuckt zischende Säure, der Fotograf macht KLICK, der Hirtenstab macht BONK und der Geier kreischt beim Fressen. (Idee von Tobias)": "Every ability has its own sound now! The snake wolf spits hissing acid, the photographer goes CLICK, the shepherd's staff goes BONK and the vulture screeches while eating. (Tobias's idea)",
  "Bienenfühler": "Bee Antennas",
  "Eis auf dem Kopf": "Ice Cream Head",
  "Sombrero": "Sombrero",

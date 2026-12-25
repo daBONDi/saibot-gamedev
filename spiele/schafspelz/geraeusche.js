@@ -12,6 +12,7 @@ const GERAEUSCH_LAUT = {   // Wie laut ist was?
 const VERSIONEN = [1, 2, 3, 4];   // Von jedem Geräusch gibt es 4 Versionen – jedes Mal kommt eine andere
 const NUR_VERSIONEN = {   // 👂 Von Tobias angehört: nur die guten bleiben!
   moewe: [3], papagei: [2, 3], poff: [2, 3, 4], tuerknarren: [1, 3, 4], umgebung_vulkan: [2, 3, 4], walgesang: [1, 2, 3], wolfsheulen: [1, 4], eule2: [1, 2, 4],
+  kann_alarm: [1, 3], kann_beleben: [1, 2, 3],   // (die anderen haben geknistert)
 };
 // Was hört man auf welcher Karte? (extra = kommt ab und zu von irgendwo her)
 const KARTEN_KLANG = {
@@ -33,7 +34,7 @@ function geraeuschLaden(name) {
       const d = p.getChannelData(0);   // Stille am Anfang überspringen, damit es sofort losgeht
       let i = 0; while (i < d.length && Math.abs(d[i]) < 0.03) i++;
       let gleich = 1;
-      if (name.startsWith('rolle_')) {   // Rollen-Geräusche alle ungefähr gleich laut machen
+      if (/^(rolle|kann)_/.test(name)) {   // Rollen- und Fähigkeits-Geräusche alle ungefähr gleich laut machen
         let s = 0; for (let k = 0; k < d.length; k += 4) s += d[k] * d[k];
         gleich = Math.max(0.35, Math.min(1.1, 0.1 / Math.sqrt(s * 4 / d.length + 1e-9)));
       }
@@ -51,7 +52,7 @@ function geraeusch(name, laut = 1, seite = 0, tempo = 0.94 + Math.random() * 0.1
   const k = liste[Math.floor(Math.random() * liste.length)];
   const q = audio.createBufferSource(), g = audio.createGain();
   q.buffer = k.p; q.playbackRate.value = tempo;
-  g.gain.value = laut * k.gleich * (GERAEUSCH_LAUT[name] || (name.startsWith('rolle_') ? 0.9 : 0.5));
+  g.gain.value = laut * k.gleich * (GERAEUSCH_LAUT[name] || (/^(rolle|kann)_/.test(name) ? 0.9 : 0.5));
   q.connect(g);
   if (seite && audio.createStereoPanner) { const s = audio.createStereoPanner(); s.pan.value = Math.max(-0.8, Math.min(0.8, seite)); g.connect(s).connect(audio.destination); }
   else g.connect(audio.destination);
@@ -84,6 +85,15 @@ for (const [ton1, datei] of [['haps', 'haps'], ['glocke', 'glocke'], ['plumps', 
 const rollenDatei = r => r === 'snitch' ? 'rolle_snitch2' : 'rolle_' + r;   // (Beim Snitch hat der erste Versuch geknistert)
 function rollenGeraeuschLaden() { if (audio && spieler) geraeuschLaden(rollenDatei(spieler.rolle)); }
 function rollenGeraeusch() { return geraeusch(rollenDatei(spieler.rolle), 1, 0, 1); }
+
+// ----- ✨ v91: Jede Fähigkeit hat ihr eigenes Geräusch (Idee von Tobias) -----
+const KANN_TOENE = ['abprallen', 'alarm', 'beleben', 'beschuetzen', 'foto', 'geier', 'geschenk', 'glueck', 'hammer', 'hirtenstab', 'kopie', 'lasso', 'luegen', 'meckern', 'reparieren', 'saeure', 'schacht', 'schlachten', 'schnuppern2', 'schrei', 'sprint', 'tragen', 'turbo', 'unsichtbar', 'verhoer2', 'verkleiden', 'verraten'];
+// Spielt das Geräusch zur Fähigkeit – oder den alten Ton (alt), wenn es noch nicht geladen ist
+function koennen(was, alt) {
+  if (geraeusch('kann_' + was)) return true;
+  if (alt) { sound[alt](); return true; }
+  return false;
+}
 
 // ----- 🌬️ Umgebung: läuft leise im Kreis, solange du spielst -----
 let umgebung = null;   // { name, g, naechste, teile }
@@ -129,6 +139,7 @@ function geraeuscheUpdate(dt) {
   const k = KARTEN_KLANG[KARTE.name];
   if (!k) return;
   geraeuschLaden(k.schritt);
+  for (const n of KANN_TOENE) geraeuschLaden('kann_' + n);   // (lädt nur beim ersten Mal)
   for (const s of schafe) {
     if (!s.laeuft || !s.lebt || s.inGrube != null) continue;   // 👻 Geister machen keine Schritte
     const ich = s === spieler, d = ich ? 0 : dist(s, spieler);
