@@ -14,7 +14,7 @@ const NEUIGKEITEN = [
   { v: 86, emoji: '🚀', titel: 'Match-Trailer: Spaceship Mäh', text: '👥 Doppelwolf, 🔍 Snitch und 🕵️ Mordschaf: Ein Krimi im Weltall – wie kann Socke an ZWEI Orten gleichzeitig sein? (Idee von Tobias)', trailer: 'matchRaumschiff' },
   { v: 86, emoji: '🌊', titel: 'Match-Trailer: Tiefsee-Station', text: '🧶 Totenträger, 📦 Beweiser und 🔨 Hammerschwinger: Die Wolle verschwindet – aber der Geist schickt eine Pfotenspur … BONK! (Idee von Tobias)', trailer: 'matchTiefsee' },
   { v: 86, emoji: '🌾', titel: 'Match-Trailer: Herbst auf dem Bauernhof', text: '🔪 Schlachter, 🍀 Glücksschaf und 🧑‍🌾 Schäfer: Der Schlachter rät richtig … aber das Glücksschaf hat Glück! (Idee von Tobias)', trailer: 'matchHof' },
-  { v: 86, emoji: '🌕', titel: 'Match-Trailer: Vollmond-Nacht', text: '🌕 Werwolf, 🪛 Mäh-negeur und 🔧 Bastler: Zähl bis 15 – AUUUH! – und dann überleben bis zum Sonnenaufgang! (Idee von Tobias)', trailer: 'matchVollmond' },
+  { v: 86, emoji: '🌕', titel: 'Match-Trailer: Vollmond-Nacht', text: '🌕 Werwolf, 🪛 Mäh-genieur und 🔧 Bastler: Zähl bis 15 – AUUUH! – und dann überleben bis zum Sonnenaufgang! (Idee von Tobias)', trailer: 'matchVollmond' },
   { v: 84, emoji: '🎥', titel: 'Großer Trailer: 3 Rollen auf einmal!', text: 'Ein ganzes Match als Zeichentrick: 📸 Bolle knipst, 🎭 Krümel verkleidet sich als Lotte, 😱 Wolke schreit – und beim Herden-Treffen zeigt das FOTO, wer es war! (Idee von Tobias)', trailer: 'matchTrailer' },
   { v: 83, emoji: '🎬', titel: 'Neue Rollen-Trailer für ALLE Rollen', text: 'Alle Rollen-Trailer laufen jetzt gleich ab: kleine Geschichte → großes Namens-Banner → „Deine Rolle ist …“ → Stück aus dem Spiel → NEUE ROLLE – JETZT SPIELEN! Und JEDE Rolle hat jetzt einen Trailer! Im Rollen-Menü: Rolle antippen → 🎬 Trailer.', trailer: 'spuernaseTrailer' },
   { v: 81, emoji: '🧶', titel: 'Neue Rolle: Totenträger', text: 'Wolf-Rolle (Idee von Tobias): Drück Q bei der Wolle – du TRÄGST sie vom Tatort weg! Versteck sie in einer einsamen Ecke! Aber wer dich mit der Wolle sieht, verpetzt dich beim Treffen!', video: 'traeger', trailer: 'traegerTrailer' },
@@ -51,7 +51,7 @@ const NEUIGKEITEN = [
   { v: 56, emoji: '⏭️', titel: 'Überspringen mit Animation', text: 'Keiner wird rausgeworfen? Die Rauswurf-Show kommt trotzdem – nur fliegt keiner!' },
   { v: 55, emoji: '🏰', titel: 'Neue Karte: Schafsburg (RIESIG!)', text: '9 Bereiche, Steinmauern mit Toren, Thronsaal, Burgturm, Schmiede – 8 Aufgaben-Orte & 6 Geheimgänge!' },
   { v: 54, emoji: '👥', titel: 'Neue Rolle: Doppelwolf', text: 'Wolf-Rolle: Q = eine Kopie läuft zu den Schafen. Alle denken, du warst bei ihnen – ALIBI!', video: 'doppelwolf', trailer: 'doppelwolfTrailer' },
-  { v: 45, emoji: '🎭', titel: 'Neuer Modus: SNS (Shift & Seek)', text: 'Wölfe verwandeln sich – fressen nur, wen sie spielen! Keine Treffen, alle sind Mäh-negeure 🪛', video: 'sns', trailer: 'snsTrailer2' },
+  { v: 45, emoji: '🎭', titel: 'Neuer Modus: SNS (Shift & Seek)', text: 'Wölfe verwandeln sich – fressen nur, wen sie spielen! Keine Treffen, alle sind Mäh-genieure 🪛', video: 'sns', trailer: 'snsTrailer2' },
   { v: 44, emoji: '🕵️', titel: 'Neue Rolle: Mordschaf', text: 'Detektiv! Spur bei der Wolle, dann Verhör: Wo warst du beim HAPS?', video: 'mordschaf', trailer: 'mordschafTrailer' },
   { v: 43, emoji: '🚨', titel: 'Neue Rolle: Alarm-Schaf', text: 'Versteck eine Alarm-Glocke – frisst dort ein Wolf, sehen ALLE wo!', video: 'alarm', trailer: 'alarmTrailer' },
   { v: 43, emoji: '🍀', titel: 'Neue Rolle: Glücksschaf', text: 'Der erste Biss geht daneben – und du weißt, wer der Wolf ist!', video: 'gluecksschaf', trailer: 'gluecksschafTrailer' },
@@ -73,7 +73,7 @@ const NEUIGKEITEN = [
   { v: 20, emoji: '📦', titel: 'Neue Rolle: Beweiser',    text: 'Schaf-Rolle: Gefressen? Als Geist schickst du einen Beweis.', video: 'beweiser', trailer: 'beweiserTrailer' },
   { v: 17, emoji: '🤥', titel: 'Neue Rolle: Lügenbaron',   text: 'Wolf-Rolle: Lüg beim Treffen und schwärze ein Schaf an!', video: 'luegner', trailer: 'luegnerTrailer' },
   { v: 13, emoji: '✨', titel: 'Beweis-Aufgaben',               text: 'Manche Aufgaben leuchten – dann wissen alle: echtes Schaf!' },
-  { v: 12, emoji: '🪛', titel: 'Neue Rolle: Mäh-negeur',  text: 'Schaf-Rolle: Du darfst durch die Gruben – wie ein Wolf!', video: 'maehneur', trailer: 'maehneurTrailer' },
+  { v: 12, emoji: '🪛', titel: 'Neue Rolle: Mäh-genieur',  text: 'Schaf-Rolle: Du darfst durch die Gruben – wie ein Wolf!', video: 'maehneur', trailer: 'maehneurTrailer' },
   { v: 10, emoji: '🚀', titel: 'Neue Karte: Spaceship Mäh',     text: 'Gänge, Räume, Schächte – und raus durch die Luftschleuse!' },
 ];
 const NEUES_VERSION = NEUIGKEITEN[0].v;
@@ -534,11 +534,11 @@ const VIDEOS = {
         } },
     ],
   },
-  // ----- 🪛 Mäh-negeur -----
+  // ----- 🪛 Mäh-genieur -----
   maehneur: {
-    titel: '🪛 Der Mäh-negeur',
+    titel: '🪛 Der Mäh-genieur',
     szenen: [
-      { dauer: 4, text: 'Der Mäh-negeur 🪛 ist ein Schaf – aber er darf durch die Gruben schleichen, wie ein Wolf!',
+      { dauer: 4, text: 'Der Mäh-genieur 🪛 ist ein Schaf – aber er darf durch die Gruben schleichen, wie ein Wolf!',
         malen(s) {
           vWiese();
           vGrube(200, 290); vGrube(660, 290);
@@ -576,7 +576,7 @@ const VIDEOS = {
           vSchaf(vMisch(620, 120, weg), 270, VFARBEN.wolke, 1.6, -1, weg > 0 && weg < 1);
           if (s > 0.8 && s < 2.4) vBlase(620, 220, 'Der kam aus der GRUBE! WOLF!!! 😱', 16);
           if (s > 2.4) text('🔔 Bimm bimm!', 100, 160, 22, '#ffd166');
-          if (s > 3) vBlase(330, 190, 'Nein, ich bin der Mäh-negeur! 😰');
+          if (s > 3) vBlase(330, 190, 'Nein, ich bin der Mäh-genieur! 😰');
         } },
       { dauer: 5, text: 'In der Grube darfst du höchstens 10 Sekunden bleiben. Danach musst du 8 Sekunden warten.',
         malen(s) {
@@ -825,7 +825,7 @@ VIDEOS.schlange = {
   ],
 };
 
-// ===== 🎬 Noch mehr Trailer! (Reihenfolge von Tobias: Schlachter, Lassoschaf, Beweiser, Lügenbaron, Mäh-negeur) =====
+// ===== 🎬 Noch mehr Trailer! (Reihenfolge von Tobias: Schlachter, Lassoschaf, Beweiser, Lügenbaron, Mäh-genieur) =====
 // --- Bausteine für alle Trailer ---
 const TSCHING = () => { ton(2600, 0, 0.5, 'sine', 0.12, 2400); ton(3900, 0.02, 0.35, 'sine', 0.06); };   // Messer blitzt
 const TICK = () => ton(1400, 0, 0.03, 'square', 0.08);
@@ -1124,10 +1124,10 @@ VIDEOS.luegnerTrailer = {
   ],
 };
 
-// ----- 🪛 DER MÄH-NEGEUR -----
+// ----- 🪛 DER MÄH-GENIEUR -----
 const AGENT = [330, 0, 330, 392, 0, 330, 0, 294, 330, 0, 0, 0];
 VIDEOS.maehneurTrailer = {
-  titel: '🪛 Der Mäh-negeur – Trailer', trailer: true,
+  titel: '🪛 Der Mäh-genieur – Trailer', trailer: true,
   musik: [
     [0.1, () => DROHN(3)], [3.4, () => sound.plumps()], [4.0, () => sound.plumps()],
     [5.6, () => BUMM()], ...melodie(6.0, AGENT, 0.2, 'square', 0.06), ...melodie(8.4, AGENT, 0.2, 'square', 0.06),
@@ -1173,7 +1173,7 @@ VIDEOS.maehneurTrailer = {
       trRaum('#140606', '#000');
       text('⏱️ ' + Math.max(0, 10 - Math.floor(s * 4)), W / 2, 300, 110, s > 1.8 ? '#ff4d4d' : '#fff');
     } },
-    trLogo('🪛 DER MÄH-NEGEUR', '#f1c40f', 'Neue Schaf-Rolle'),
+    trLogo('🪛 DER MÄH-GENIEUR', '#f1c40f', 'Neue Schaf-Rolle'),
   ],
 };
 
@@ -1919,7 +1919,7 @@ VIDEOS.sns = {
         vSchaf(200, 290, VFARBEN.wolke, 1.3); text('🛡️ sicher', 200, 220, 16, '#4ade80');
         if (s < 3.2) vSchaf(560, 290, VFARBEN.lotte, 1.4, -1); else { vWolleHaufen(560, 300, VFARBEN.lotte, 1.3); text('HAPS!', 560, 210, 30, '#ff4d4d'); }
         vSchaf(vMisch(360, 520, vPhase(s, 0.5, 3.1)), 290, VFARBEN.lotte, 1.4, 1, s > 0.5 && s < 3.1); } },
-    { dauer: 6.5, text: 'Eine Verwandlung hält nur 20 Sekunden! Alle Schafe sind Mäh-negeure 🪛 (Gruben!), der Wolf nicht. Kein Melden, keine Sabotage, KEINE Glocke!',
+    { dauer: 6.5, text: 'Eine Verwandlung hält nur 20 Sekunden! Alle Schafe sind Mäh-genieure 🪛 (Gruben!), der Wolf nicht. Kein Melden, keine Sabotage, KEINE Glocke!',
       toene: [[1.5, () => sound.glocke()]],
       malen(s) { vWiese(); vWolleHaufen(300, 300, VFARBEN.socke, 1.2); text('📢 ❌', 300, 220, 34, '#fff', 'center', false); text('🛠️ ❌', 300, 120, 26, '#fff', 'center', false);
         ctx.fillStyle = '#7a4a22'; ctx.fillRect(600, 160, 8, 140); ctx.fillStyle = '#f1c40f'; ctx.beginPath(); ctx.arc(604, 160, 30, Math.PI, 0); ctx.fill(); ctx.fillRect(574, 158, 60, 12);

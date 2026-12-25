@@ -75,7 +75,7 @@ const ROLLEN = {
   bastler:     { name: 'Bastler',           emoji: '🔧', knopf: 'Reparieren', pause: 40, text: 'Du kannst Sabotagen von überall aus reparieren!' },
   schleicher:  { name: 'Schleich-Wolf',     emoji: '👻', knopf: 'Unsichtbar', pause: 30, text: 'Werde kurz unsichtbar. Dann sieht dich keiner beim Fressen!' },
   verkleider:  { name: 'Verkleidungs-Wolf', emoji: '🎭', knopf: 'Verkleiden', pause: 35, text: 'Verkleide dich als anderes Schaf. Dann wird DAS verdächtigt!' },
-  maehneur:    { name: 'Mäh-negeur',        emoji: '🪛', text: 'Du darfst durch die Gruben schleichen – wie ein Wolf! Aber pass auf: Wer dich dabei sieht, hält DICH für den Wolf ...' },
+  maehneur:    { name: 'Mäh-genieur',        emoji: '🪛', text: 'Du darfst durch die Gruben schleichen – wie ein Wolf! Aber pass auf: Wer dich dabei sieht, hält DICH für den Wolf ...' },
   beweiser:    { name: 'Beweiser',          emoji: '📦', text: 'Wirst du gefressen, fliegst du als Geist herum und schickst Schafen heimlich Beweise – so oft du willst (alle 12 s)!' },
   lasso:       { name: 'Lassoschaf',        emoji: '🤠', text: 'Wird beim Herden-Treffen jemand rausgeworfen? Drück unten „Vote stoppen“ und angel ihn mit dem Lasso zurück! Alle sehen dann, ob er ein Wolf ist – ein Wolf bleibt ROT markiert.' },
   angsthase:   { name: 'Angsthase',         emoji: '😱', text: 'Wenn dich ein Wolf frisst, mähst du 8-mal ganz laut – und alle sehen, wo!' },
@@ -122,11 +122,11 @@ let meinTreffenPaket = null; // Dein Geheim-Geschenk – beim Treffen siehst nur
 const LASSO_KNOPF = { x: 60, y: 510, w: 250, h: 44 };   // Unten links beim Ergebnis
 const LASSO_ZEIGEN = 1.6;   // Nach so vielen Sekunden sieht man, was es war
 const LASSO_DAUER = 2.6;    // So lange dauert die Lasso-Show
-const MAEHNEUR_ZEIT = 10;    // So lange darf der Mäh-negeur in den Gruben bleiben
+const MAEHNEUR_ZEIT = 10;    // So lange darf der Mäh-genieur in den Gruben bleiben
 const SCHLEICH_LADEN = 1.5;  // 👻 So lange braucht der Schleich-Wolf, bis er unsichtbar ist (er wird langsam durchsichtig)
 let verkleidWahl = false;    // 🎭 true = Du suchst gerade aus, als wen du dich verkleidest
 const MAEHNEUR_PAUSE = 8;    // So lange muss er warten, bis er wieder rein darf
-// Darf s in die Gruben? (Wölfe und der Mäh-negeur)
+// Darf s in die Gruben? (Wölfe und der Mäh-genieur)
 const darfInGrube = s => (s.istWolf && !(E.sns && !jagdZ)) || (s.rolle === 'maehneur' && !gebannt(s));   // (🎭 SNS: Wölfe nicht in die Gruben!)   // (🌀 Beim Wolfsfluch nicht!)
 function maehneurWarte(s) { return s.rolle === 'maehneur' && !s.istWolf ? Math.max(0, MAEHNEUR_PAUSE - (zeit - (s.rausZeit ?? -99))) : 0; }
 const SCHAEFER_REICHWEITE = 150;   // So weit reicht der Hirtenstab
@@ -1061,7 +1061,7 @@ const SNS_COOLDOWN = 5;       // 🎭 So lange musst du im SNS-Match warten, bis
 // 🎭 SNS-Match: Ist das hier erlaubt? (Nur fressen, wen du gerade spielst!)
 const snsMatch = () => !!(E.sns && !jagdZ);
 const snsDarfFressen = (w, o) => !snsMatch() || !!(w.verkleidet && w.verkleidet.als === o);
-function snsVorbereiten() {   // Alle Wölfe sind Gestaltwandler – und ALLE Schafe sind Mäh-negeure 🪛
+function snsVorbereiten() {   // Alle Wölfe sind Gestaltwandler – und ALLE Schafe sind Mäh-genieure 🪛
   for (const w of woelfe) w.rolle = 'verkleider';
   for (const x of schafe) {
     if (x.istWolf) continue;
@@ -1524,10 +1524,10 @@ function bewegeBot(s, dt) {
     let o = ORTE[ortNr];
     if (s.istWolf && o.beweis && Math.random() < 0.7) { ortNr = (ortNr + 1) % ORTE.length; o = ORTE[ortNr]; }   // 🐺 Schlauer Wolf: Da leuchtet bei mir ja nichts ...
     s.ziel = { x: o.x + (Math.random() - 0.5) * 60, y: o.y + (Math.random() - 0.5) * 40, ort: ortNr };
-    // 🪛 Mäh-negeur: Ist der Weg durch die Gruben kürzer? Dann ab in den Schacht!
+    // 🪛 Mäh-genieur: Ist der Weg durch die Gruben kürzer? Dann ab in den Schacht!
     if (s.rolle === 'maehneur' && !s.istWolf && maehneurWarte(s) <= 0 && Math.random() < 0.7) {
       const von = naechsteGrube(s, E.sns ? 500 : 260), nach = naechsteGrube(s.ziel, 400);
-      if (von !== null && nach !== null && von !== nach && (E.sns ? Math.random() < 0.4 : dist(s, KARTE.gruben[von]) + dist(KARTE.gruben[nach], s.ziel) + 250 < dist(s, s.ziel)))   // (🎭 SNS: Alle sind Mäh-negeure – sie springen viel öfter, auch zum Verstecken!)
+      if (von !== null && nach !== null && von !== nach && (E.sns ? Math.random() < 0.4 : dist(s, KARTE.gruben[von]) + dist(KARTE.gruben[nach], s.ziel) + 250 < dist(s, s.ziel)))   // (🎭 SNS: Alle sind Mäh-genieure – sie springen viel öfter, auch zum Verstecken!)
         s.grubenPlan = { phase: 'hin', von, nach, ziel: s.ziel };
     }
   }
@@ -1543,7 +1543,7 @@ function bewegeBot(s, dt) {
   }
 }
 
-// 🪛 Ein Computer-Mäh-negeur unterwegs durch die Gruben
+// 🪛 Ein Computer-Mäh-genieur unterwegs durch die Gruben
 function maehneurBot(s, dt) {
   const gp = s.grubenPlan, G = KARTE.gruben;
   if (!gp) { if (zeit - (s.grubeStart ?? zeit) > 2) kletterRaus(s, s.inGrube); return; }   // (Sicherheit: nicht drin vergessen)
@@ -2121,7 +2121,7 @@ function grubenZeugen(p, w) {
   for (const s of schafe) {
     if (s.istSpieler || !s.lebt || s.istWolf || s === taeter || s.meldet) continue;
     if (s.mensch) continue;   // (Mitspieler sehen selbst, was passiert)
-    if (dist(s, p) < (nebel ? 150 : 300) && sichtOk(s, p) && !s.sicher.has(taeter)) {   // (Wer bewiesen hat, dass er ein Schaf ist: der darf das – Mäh-negeur!)
+    if (dist(s, p) < (nebel ? 150 : 300) && sichtOk(s, p) && !s.sicher.has(taeter)) {   // (Wer bewiesen hat, dass er ein Schaf ist: der darf das – Mäh-genieur!)
       s.verdacht = { wer: taeter, ort: naechsterOrt(p), grube: true };
       s.meldet = true;
       s.ziel = { x: GLOCKE.x, y: GLOCKE.y, ort: null }; s.warte = 0; s.amOrt = null;
@@ -2260,7 +2260,7 @@ function alleAktionen() {
     const opfer = schafe.find(s => s.lebt && !s.istSpieler && !s.istWolf && s.inGrube == null && dist(s, spieler) < FRESS_WEITE && sichtOk(spieler, s) && snsDarfFressen(spieler, s));
     if (opfer) aktionDazu(L, 'fressen', { text: 'Fressen!', tun: () => fressen(opfer, spieler) });
   }
-  if (darfInGrube(spieler) && !spieler.traegt) {   // 🕳️ Wölfe und der Mäh-negeur 🪛 (🧶 Mit Wolle passt du nicht rein)
+  if (darfInGrube(spieler) && !spieler.traegt) {   // 🕳️ Wölfe und der Mäh-genieur 🪛 (🧶 Mit Wolle passt du nicht rein)
     const g = naechsteGrube(spieler, 50), warte = maehneurWarte(spieler);
     if (g !== null && warte > 0) aktionDazu(L, 'grube', { text: `Grube in ${Math.ceil(warte)}`, tun: () => sound.fehler() });
     else if (g !== null) aktionDazu(L, 'grube', { text: 'In die Grube', tun: () => springeInGrube(spieler, g) });
@@ -6287,7 +6287,7 @@ function update(dt) {
   updateFaehigkeiten(dt);
   beweisBotsUpdate(dt);   // 📦
   if (!simLaeuft()) return;   // z. B. Schäfer-Cutscene hat angefangen
-  for (const s of schafe) {   // 🪛 Der Mäh-negeur darf nicht ewig im Schacht bleiben
+  for (const s of schafe) {   // 🪛 Der Mäh-genieur darf nicht ewig im Schacht bleiben
     if (s.rolle !== 'maehneur' || s.istWolf || !s.lebt || s.inGrube == null || zeit - (s.grubeStart ?? zeit) <= (E.maehneurZeit ?? MAEHNEUR_ZEIT)) continue;
     s.grubenPlan = null; kletterRaus(s, s.inGrube);
     if (s === spieler) zeigeNachricht('⏰ Zu lange in der Grube! Raus mit dir!', 2.5);
@@ -11574,7 +11574,7 @@ function alleAktionenGast() {
     const opfer = schafe.find(s => s.lebt && s !== spieler && !s.istWolf && s.inGrube == null && dist(s, spieler) < FRESS_WEITE && sichtOk(spieler, s) && snsDarfFressen(spieler, s));
     if (opfer) aktionDazu(L, 'fressen', { text: 'Fressen!', tun: () => { mpSende({ t: 'fressen', z: schafe.indexOf(opfer) }); spieler.cooldown = 2; } });
   }
-  if (darfInGrube(spieler) && !spieler.traegt) {   // 🕳️ Durch die Gruben schleichen (Wolf und Mäh-negeur)
+  if (darfInGrube(spieler) && !spieler.traegt) {   // 🕳️ Durch die Gruben schleichen (Wolf und Mäh-genieur)
     const g = naechsteGrube(spieler, 50), warte = maehneurWarte(spieler);
     if (g !== null && warte > 0) aktionDazu(L, 'grube', { text: `Grube in ${Math.ceil(warte)}`, tun: () => sound.fehler() });
     else if (g !== null) aktionDazu(L, 'grube', { text: 'In die Grube', tun: () => springeInGrube(spieler, g) });

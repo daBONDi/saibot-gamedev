@@ -1,5 +1,5 @@
-// 🎥 Match-Trailer: 🌕 Vollmond-Nacht (Werwolf-Jagd) – Schafs-Werwolf, Mäh-negeur, Bastler (Idee von Tobias)
-// Mitspieler: 🌕 Socke (Werwolf, lila) · 🪛 Bolle (Mäh-negeur, blau, mit Bauhelm) · 🔧 Wolke (Bastler, gelb)
+// 🎥 Match-Trailer: 🌕 Vollmond-Nacht (Werwolf-Jagd) – Schafs-Werwolf, Mäh-genieur, Bastler (Idee von Tobias)
+// Mitspieler: 🌕 Socke (Werwolf, lila) · 🪛 Bolle (Mäh-genieur, blau, mit Bauhelm) · 🔧 Wolke (Bastler, gelb)
 //             Lotte (pink) · Krümel (grün)
 'use strict';
 (function () {
