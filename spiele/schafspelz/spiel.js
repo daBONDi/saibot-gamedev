@@ -11718,7 +11718,7 @@ function schleife(jetzt) {
   letzte = jetzt;
   zeit += dt;
   update(dt);
-  finaleUpdate(dt); snsMatchUpdate(dt); gestaltUpdate(dt); dashUpdate(dt); musikUpdate(); detektorUpdate(dt); lassoUpdate(); schlachtUpdate(); tiereUpdate(dt);
+  finaleUpdate(dt); snsMatchUpdate(dt); gestaltUpdate(dt); dashUpdate(dt); musikUpdate(); detektorUpdate(dt); lassoUpdate(); schlachtUpdate(); tiereUpdate(dt); geraeuscheUpdate(dt);
   mpTick(dt);
   zeichne();
   if (fotoAnfrage) fotoAufnehmen();   // 📸 (gleich nach dem Malen – dann ist auch das 3D-Bild noch da)

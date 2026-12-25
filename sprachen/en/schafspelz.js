@@ -1095,6 +1095,8 @@ window.SPRACH_TEXTE = {
  "Verkleidungs-Wolf": "Disguise Wolf",
  "Verkleiden": "Disguise",
  "Verkleide dich als anderes Schaf. Dann wird DAS verdächtigt!": "Disguise yourself as another sheep. Then THAT one looks suspicious!",
+ "Echte Geräusche + weniger offene Karten": "Real sounds + less open maps",
+ "🔊 Schritte, Mäh, Wolfsgeheul und Glocke klingen jetzt echt! Jede Karte hat ihren eigenen Klang: Grillen, Wind, Wellen, Lava und sogar Walgesang. 🧱 Und auf allen 7 Karten stehen viele neue Wände und Ecken – perfekt zum Verstecken. (Idee von Tobias)": "🔊 Footsteps, baas, wolf howls and the bell sound real now! Every map has its own sound: crickets, wind, waves, lava and even whale song. 🧱 And all 7 maps have lots of new walls and corners – perfect for hiding. (Tobias's idea)",
  "Bienenfühler": "Bee Antennas",
  "Eis auf dem Kopf": "Ice Cream Head",
  "Sombrero": "Sombrero",
