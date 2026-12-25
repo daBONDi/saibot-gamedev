@@ -6,6 +6,7 @@
 // ===== Die Liste: oben das Neueste =====
 // "video" = Name von einem Video unten in VIDEOS
 const NEUIGKEITEN = [
+  { v: 90, emoji: '🎭', titel: 'Jede Rolle hat ihr eigenes Geräusch', text: 'Bekommst du eine Rolle, hörst du sie jetzt auch! Die Spürnase schnuppert, der Hammerschwinger macht RUMMS und der Schlangenwolf zischt. 29 Rollen, 29 Geräusche – und nur du hörst deins. 🤫 (Idee von Tobias)' },
   { v: 89, emoji: '🔊', titel: 'Echte Geräusche + weniger offene Karten', text: '🔊 Schritte, Mäh, Wolfsgeheul und Glocke klingen jetzt echt! Jede Karte hat ihren eigenen Klang: Grillen, Wind, Wellen, Lava und sogar Walgesang. 🧱 Und auf allen 7 Karten stehen viele neue Wände und Ecken – perfekt zum Verstecken. (Idee von Tobias)' },
   { v: 88, emoji: '🎩', titel: '8 neue Hüte + 8 neue Haustiere', text: 'Im 🛍️ Schaf-Shop gibt es Nachschub! Hüte: Bienenfühler, Eis, Sombrero, Kürbis, Wikingerhelm, Zauberhut, Einhorn-Horn und Astronautenhelm. Tiere: Mini-Schaf, Schweinchen, Pinguin, Fuchs, Mini-Geist, Panda, Roboter und Mini-Einhorn. Alle kann man streicheln!' },
   { v: 87, emoji: '🏠', titel: 'Neu: Die Lobby (Warte-Stall)', text: 'Raum erstellen oder Code eingeben – und schon stehst du im Warte-Stall! Lauf mit deinen Freunden herum, chatte (Sprechblasen!), zeig Emotes mit 1–6 und such dir an den Farbtöpfen deine Farbe aus. Der Gastgeber wählt Karte und Modus und drückt START. (Idee von Tobias)' },

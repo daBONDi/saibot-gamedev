@@ -6272,10 +6272,11 @@ function update(dt) {
   if (zustand === 'intro') {
     const vorher = intro;
     intro += dt;
-    if (vorher < 0.05 && intro >= 0.05) sound.psst();
+    if (vorher < 0.05 && intro >= 0.05) { sound.psst(); rollenGeraeuschLaden(); }
     if (vorher < INTRO_PSST && intro >= INTRO_PSST) sound.spannung();
-    if (vorher < INTRO_PSST + 0.25 && intro >= INTRO_PSST + 0.25) { if (spieler.rolle === 'ziege') sound.meckern(); else if (spielerIstWolf) sound.wolf(); else sound.schaf(); }
-    if (vorher < INTRO_TEAM + 0.25 && intro >= INTRO_TEAM + 0.25 && introRollenBild()) sound.beweis();
+    if (vorher < INTRO_PSST + 0.25 && intro >= INTRO_PSST + 0.25) { if (spieler.rolle === 'ziege') { if (!rollenGeraeusch()) sound.meckern(); } else if (spielerIstWolf) sound.wolf(); else sound.schaf(); }
+    if (vorher < INTRO_TEAM + 0.25 && intro >= INTRO_TEAM + 0.25 && introRollenBild()) { if (!rollenGeraeusch()) sound.beweis(); }   // 🎭 Dein Rollen-Geräusch
+    if (vorher < INTRO_PSST + 2.6 && intro >= INTRO_PSST + 2.6 && ['normal', 'wolf'].includes(spieler.rolle)) rollenGeraeusch();
     if (intro > introEnde()) introFertig();
     return;
   }
