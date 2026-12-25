@@ -16,6 +16,14 @@ const KOSMETIK = [
   { id: 'pirat',        slot: 'hut', e: '🏴‍☠️', name: 'Piratenhut',      preis: 100, d3: { form: 'krempe', f: '#1b1b1b', f2: '#ffffff' } },
   { id: 'propeller',    slot: 'hut', e: '🚁', name: 'Propellermütze',  preis: 120, d3: { form: 'kuppel', f: '#ffd23f', f2: '#ff4d4d', propeller: true } },
   { id: 'krone',        slot: 'hut', e: '👑', name: 'Krone',           preis: 200, d3: { form: 'krone', f: '#ffcc33', f2: '#ff3355' } },
+  { id: 'fuehler',      slot: 'hut', e: '🐝', name: 'Bienenfühler',    preis: 60,  d3: { form: 'fuehler', f: '#222222', f2: '#ffd23f' } },
+  { id: 'eishut',       slot: 'hut', e: '🍦', name: 'Eis auf dem Kopf', preis: 75, d3: { form: 'eis', f: '#e0a458', f2: '#ff9ec7' } },
+  { id: 'sombrero',     slot: 'hut', e: '🪇', name: 'Sombrero',        preis: 90,  d3: { form: 'sombrero', f: '#e8b84a', f2: '#d62828' } },
+  { id: 'kuerbis',      slot: 'hut', e: '🎃', name: 'Kürbishut',       preis: 100, d3: { form: 'kuerbis', f: '#f57c00', f2: '#3f8f3a' } },
+  { id: 'wikinger',     slot: 'hut', e: '🪓', name: 'Wikingerhelm',    preis: 110, d3: { form: 'wikinger', f: '#9aa4b2', f2: '#f5f0e0' } },
+  { id: 'zauberhut',    slot: 'hut', e: '🧙', name: 'Zauberhut',       preis: 130, d3: { form: 'zauber', f: '#4b2fb0', f2: '#ffe066' } },
+  { id: 'einhornhorn',  slot: 'hut', e: '🦄', name: 'Einhorn-Horn',    preis: 150, d3: { form: 'horn', f: '#ffd166', f2: '#ff7bd5' } },
+  { id: 'astronaut',    slot: 'hut', e: '👩‍🚀', name: 'Astronautenhelm', preis: 180, d3: { form: 'astro', f: '#ffffff', f2: '#9fe8ff' } },
   { id: 'heiligenschein', slot: 'hut', e: '😇', name: 'Heiligenschein', erfolg: 'schafSieger', d3: { form: 'schein', f: '#ffe680' } },
   { id: 'wolfsohren',   slot: 'hut', e: '🐺', name: 'Wolfsohren',      erfolg: 'wolfSieger', d3: { form: 'ohren', f: '#6b6575', f2: '#ffb3c6' } },
   { id: 'kochmuetze',   slot: 'hut', e: '👨‍🍳', name: 'Kochmütze',       erfolg: 'schlachter', d3: { form: 'zylinder', f: '#ffffff', f2: '#eeeeee', puff: true } },
@@ -50,6 +58,14 @@ const KOSMETIK = [
   { id: 'katze',        slot: 'tier', e: '🐱', name: 'Katze',           preis: 150, d3: { f: '#f29a3a', k: '#f29a3a', extra: 'spitz', g: 1 } },
   { id: 'hund',         slot: 'tier', e: '🐶', name: 'Hund',            preis: 150, d3: { f: '#b07a45', k: '#b07a45', extra: 'schlapp', g: 1.1 } },
   { id: 'schildkroete', slot: 'tier', e: '🐢', name: 'Schildkröte',     preis: 160, d3: { f: '#3f8f3a', k: '#9bd47a', extra: 'panzer', g: 0.9 } },
+  { id: 'minischaf',    slot: 'tier', e: '🐑', name: 'Mini-Schaf',      preis: 110, d3: { f: '#ffffff', k: '#3a3340', extra: 'wolle', g: 0.8 } },
+  { id: 'schwein',      slot: 'tier', e: '🐷', name: 'Schweinchen',     preis: 120, d3: { f: '#ff9fb8', k: '#ff9fb8', extra: 'ruessel', g: 0.9 } },
+  { id: 'pinguin',      slot: 'tier', e: '🐧', name: 'Pinguin',         preis: 150, d3: { f: '#23283a', k: '#23283a', extra: 'pinguin', g: 0.9 } },
+  { id: 'fuchs',        slot: 'tier', e: '🦊', name: 'Fuchs',           preis: 160, d3: { f: '#ef6c1a', k: '#ef6c1a', extra: 'fuchs', g: 1 } },
+  { id: 'geist',        slot: 'tier', e: '👻', name: 'Mini-Geist',      preis: 170, d3: { f: '#e8ecff', k: '#e8ecff', extra: 'geist', g: 1 } },
+  { id: 'panda',        slot: 'tier', e: '🐼', name: 'Panda',           preis: 180, d3: { f: '#ffffff', k: '#ffffff', extra: 'panda', g: 1.1 } },
+  { id: 'roboter',      slot: 'tier', e: '🤖', name: 'Roboter',         preis: 200, d3: { f: '#8fa3b8', k: '#8fa3b8', extra: 'roboter', g: 0.9 } },
+  { id: 'einhorn',      slot: 'tier', e: '🦄', name: 'Mini-Einhorn',    preis: 250, d3: { f: '#ffffff', k: '#ffffff', extra: 'einhorn', g: 1.1 } },
   { id: 'drache',       slot: 'tier', e: '🐉', name: 'Mini-Drache',     erfolg: 'kuschler', d3: { f: '#9b5de5', k: '#9b5de5', extra: 'fluegel', g: 1 } },
 ];
 const KOSMETIK_ID = Object.fromEntries(KOSMETIK.map(k => [k.id, k]));
@@ -195,6 +211,55 @@ function pompon(x, y, r, f) { ctx.fillStyle = f; ellipse(x, y, r, r); ctx.fill()
 function zeichneHut(id) {
   const c = ctx;
   switch (id) {
+    case 'fuehler': {
+      const w = Math.sin(zeit * 6) * 2;
+      c.fillStyle = '#222'; c.fillRect(-10, -10, 20, 2.5);
+      c.strokeStyle = '#222'; c.lineWidth = 1.6; c.beginPath(); c.moveTo(-4, -10); c.quadraticCurveTo(-5, -20, -9 + w, -25); c.moveTo(4, -10); c.quadraticCurveTo(5, -20, 9 + w, -25); c.stroke();
+      pompon(-9 + w, -26, 3.6, '#ffd23f'); pompon(9 + w, -26, 3.6, '#ffd23f'); break;
+    }
+    case 'eishut':   // Das Eis ist auf dem Kopf gelandet – Waffel nach oben!
+      pompon(-5, -12, 5.5, '#ff9ec7'); pompon(5, -12, 5.5, '#ff9ec7'); pompon(0, -14, 7, '#ff9ec7');
+      c.fillStyle = '#ff9ec7'; ellipse(-8, -6, 2, 4); c.fill(); ellipse(7, -5, 1.8, 5); c.fill();
+      c.fillStyle = '#e0a458'; dreieck(-7, -18, 7, -18, 1, -38);
+      c.strokeStyle = '#a8702c'; c.lineWidth = 1; c.beginPath(); c.moveTo(-4, -18); c.lineTo(3, -31); c.moveTo(4, -18); c.lineTo(-2, -28); c.stroke();
+      c.fillStyle = '#4adede'; c.fillRect(-4, -13, 3, 1.4); c.fillStyle = '#ffe066'; c.fillRect(2, -11, 3, 1.4); break;
+    case 'sombrero':
+      c.fillStyle = '#b9862a'; c.beginPath(); c.ellipse(0, -11, 24, 5.5, 0, 0, Math.PI * 2); c.fill();
+      c.fillStyle = '#e8b84a'; c.beginPath(); c.ellipse(0, -12.5, 23, 4.5, 0, 0, Math.PI * 2); c.fill();
+      c.beginPath(); c.moveTo(-9, -12); c.quadraticCurveTo(-6, -30, 0, -30); c.quadraticCurveTo(6, -30, 9, -12); c.closePath(); c.fill();
+      c.fillStyle = '#d62828'; c.fillRect(-8.5, -17, 17, 3.5);
+      for (let i = -2; i <= 2; i++) pompon(i * 9, -8.5 + Math.abs(i) * -0.8, 1.6, i % 2 ? '#2f9e44' : '#d62828'); break;
+    case 'kuerbis':
+      c.fillStyle = '#d96800'; ellipse(-7, -18, 7, 9); c.fill(); ellipse(7, -18, 7, 9); c.fill();
+      c.fillStyle = '#f57c00'; ellipse(0, -18, 8, 10); c.fill();
+      c.fillStyle = '#3f8f3a'; c.fillRect(-1.5, -32, 3.5, 6);
+      c.fillStyle = '#ffe066'; dreieck(-7, -18, -2, -18, -4.5, -23); dreieck(2, -18, 7, -18, 4.5, -23);
+      c.beginPath(); c.moveTo(-7, -15); c.lineTo(-3, -13); c.lineTo(0, -15); c.lineTo(3, -13); c.lineTo(7, -15); c.quadraticCurveTo(0, -7, -7, -15); c.fill(); break;
+    case 'wikinger':
+      c.fillStyle = '#f5f0e0';
+      c.beginPath(); c.moveTo(-9, -16); c.quadraticCurveTo(-21, -17, -19, -31); c.quadraticCurveTo(-14, -22, -8, -21); c.closePath(); c.fill();
+      c.beginPath(); c.moveTo(9, -16); c.quadraticCurveTo(21, -17, 19, -31); c.quadraticCurveTo(14, -22, 8, -21); c.closePath(); c.fill();
+      c.fillStyle = '#9aa4b2'; c.beginPath(); c.ellipse(0, -10, 12, 13, 0, Math.PI, 0); c.fill();
+      c.fillStyle = '#6b4a2b'; c.fillRect(-12.5, -13, 25, 4); c.fillRect(-1.5, -23, 3, 11);
+      for (const x of [-9, -4.5, 4.5, 9]) pompon(x, -11, 1.1, '#ffd166'); break;
+    case 'zauberhut': {
+      const w = Math.sin(zeit * 2) * 1.5;
+      c.fillStyle = '#352080'; c.beginPath(); c.ellipse(0, -11, 18, 4, 0, 0, Math.PI * 2); c.fill();
+      c.fillStyle = '#4b2fb0'; c.beginPath(); c.moveTo(-10, -12); c.quadraticCurveTo(-3, -26, -9 + w, -41); c.quadraticCurveTo(5, -32, 10, -12); c.closePath(); c.fill();
+      c.fillStyle = '#ffe066'; c.fillRect(-9.5, -15.5, 19, 3);
+      for (const [x, y, g] of [[-2, -22, 2.6], [3, -28, 1.8], [5, -19, 1.6]]) { c.beginPath(); for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, q = i % 2 ? g * 0.45 : g; c.lineTo(x + Math.cos(a) * q, y + Math.sin(a) * q); } c.closePath(); c.fill(); }
+      c.globalAlpha *= 0.5 + Math.sin(zeit * 5) * 0.4; pompon(-9 + w, -42, 2, '#fff6a0'); break;   // funkelnde Spitze
+    }
+    case 'einhornhorn':
+      ['#ff7bd5', '#ffe066', '#7be0ff', '#b48cf0'].forEach((f, i) => pompon(-10 + i * 2.6, -9 - i * 1.6, 4, f));
+      c.fillStyle = '#ffd166'; dreieck(0, -10, 8, -9, 10, -34);
+      c.strokeStyle = '#e09a00'; c.lineWidth = 1.2; c.beginPath(); c.moveTo(1.5, -14); c.lineTo(8, -16); c.moveTo(4, -20); c.lineTo(8.6, -22); c.moveTo(6.4, -26); c.lineTo(9.3, -27.5); c.stroke(); break;
+    case 'astronaut':
+      c.fillStyle = 'rgba(159,232,255,0.28)'; ellipse(1, -2, 17, 17); c.fill();
+      c.strokeStyle = '#ffffff'; c.lineWidth = 3; c.beginPath(); c.ellipse(1, -2, 17, 17, 0, 0, Math.PI * 2); c.stroke();
+      c.fillStyle = '#d5dae6'; rundesRechteck(-12, 12, 26, 5, 2); c.fill();
+      c.strokeStyle = 'rgba(255,255,255,0.85)'; c.lineWidth = 2; c.beginPath(); c.arc(1, -2, 12.5, -1.3, -0.4); c.stroke();
+      c.fillStyle = '#bbb'; c.fillRect(-9, -26, 1.6, 9); pompon(-8.2, -27, 2.2, Math.sin(zeit * 6) > 0 ? '#ff4d4d' : '#8a2020'); break;
     case 'partyhut':
       c.fillStyle = '#ff6bd6'; dreieck(-8, -9, 8, -9, 1, -32);
       c.fillStyle = '#ffe066'; dreieck(-4.5, -17, 5.5, -17, 3, -22); dreieck(-6.5, -12, 7, -12, 5.5, -14);
@@ -351,6 +416,65 @@ function zeichneTier(art, x, y, r, phase, laeuft, gr = 1) {
   const bein = (bx, f, l = 5) => { const h = laeuft ? Math.sin(phase * 2 + bx) * 1.5 : 0; c.fillStyle = f; c.fillRect(bx - 1.2, -l, 2.4, l + h); };
   const auge = (ax, ay, rr = 1.4) => { pompon(ax, ay, rr, '#111'); pompon(ax + rr * 0.35, ay - rr * 0.35, rr * 0.35, '#fff'); };
   switch (art) {
+    case 'minischaf':
+      bein(-5, '#3a3340'); bein(-1, '#3a3340'); bein(3, '#3a3340'); bein(7, '#3a3340');
+      for (const [px, py, pr] of [[-7, -9, 5], [-3, -13, 5.5], [3, -13, 5.5], [6, -9, 5], [0, -8, 6.5]]) pompon(px, py, pr, '#ffffff');
+      pompon(-11, -10, 2.4, '#f2f0f5'); c.fillStyle = '#3a3340'; ellipse(11, -14, 5, 4.5); c.fill(); ellipse(7, -14, 1.8, 3.4); c.fill();
+      pompon(9, -18, 3.4, '#ffffff'); pompon(12.5, -15, 1.5, '#fff'); pompon(12.9, -15, 0.8, '#111'); break;
+    case 'schwein': {
+      bein(-5, '#f07f9d', 4); bein(-1, '#f07f9d', 4); bein(4, '#f07f9d', 4); bein(8, '#f07f9d', 4);
+      c.strokeStyle = '#f07f9d'; c.lineWidth = 1.6; c.beginPath(); c.arc(-13, -10, 2.4, 0, Math.PI * 1.7); c.stroke();   // Ringelschwanz
+      c.fillStyle = '#ff9fb8'; ellipse(0, -9, 11, 7); c.fill(); pompon(9, -13, 6, '#ff9fb8');
+      c.fillStyle = '#f07f9d'; dreieck(4, -17, 9, -18, 5, -23); dreieck(9, -18, 13, -17, 13, -22); ellipse(14.5, -12, 2.4, 3); c.fill();
+      pompon(14.8, -13, 0.7, '#8a3048'); pompon(14.8, -11, 0.7, '#8a3048'); auge(10.5, -15, 1.3); break;
+    }
+    case 'pinguin': {
+      c.rotate(laeuft ? Math.sin(phase) * 0.14 : 0);   // watscheln
+      c.fillStyle = '#ff9a1a'; ellipse(-3, -0.5, 3.6, 1.8); c.fill(); ellipse(4, -0.5, 3.6, 1.8); c.fill();
+      c.fillStyle = '#23283a'; ellipse(0, -11, 8, 11); c.fill(); pompon(2, -22, 6.2, '#23283a');
+      c.fillStyle = '#ffffff'; ellipse(2.5, -10, 5.5, 8.5); c.fill(); ellipse(4.5, -21.5, 3.6, 4); c.fill();
+      c.fillStyle = '#171b2a'; c.save(); c.translate(-5, -16); c.rotate(0.35 + (laeuft ? Math.sin(phase * 2) * 0.3 : 0)); ellipse(0, 5, 2.2, 6.5); c.fill(); c.restore();
+      c.fillStyle = '#ff9a1a'; dreieck(7, -22.5, 13, -20.5, 7, -19); auge(5, -23, 1.3); break;
+    }
+    case 'fuchs': {
+      bein(-6, '#3a2418', 6); bein(-2, '#3a2418', 6); bein(4, '#3a2418', 6); bein(8, '#3a2418', 6);
+      c.save(); c.translate(-9, -10); c.rotate(Math.sin(zeit * 4) * 0.2 - 0.5); c.fillStyle = '#ef6c1a'; ellipse(-7, 0, 8, 4); c.fill(); c.fillStyle = '#fff'; ellipse(-13, 0, 3.4, 2.8); c.fill(); c.restore();   // buschiger Schwanz
+      c.fillStyle = '#ef6c1a'; ellipse(0, -10, 10, 5.5); c.fill(); pompon(9, -16, 5.8, '#ef6c1a');
+      dreieck(4.5, -19, 9, -21, 5, -27); dreieck(9.5, -21, 14, -19, 13.5, -27); c.fillStyle = '#3a2418'; dreieck(5, -24, 7, -24, 5, -27); dreieck(11.8, -24, 13.6, -24, 13.5, -27);
+      c.fillStyle = '#fff'; dreieck(9, -14.5, 19, -13.5, 9, -11); ellipse(4, -8, 3.4, 3); c.fill(); pompon(18.5, -13.7, 1.4, '#111'); auge(11, -17); break;
+    }
+    case 'geist': {
+      const s = Math.sin(zeit * 3) * 2;
+      c.translate(0, -5 + s); c.globalAlpha *= 0.85; c.fillStyle = '#e8ecff';
+      c.beginPath(); c.moveTo(-9, -1); c.lineTo(-9, -13); c.arc(0, -13, 9, Math.PI, 0); c.lineTo(9, -1);
+      for (let i = 0; i < 3; i++) c.quadraticCurveTo(6 - i * 6, -6 + Math.sin(zeit * 6 + i) * 1.5, 3 - i * 6, -1);
+      c.closePath(); c.fill();
+      auge(1, -14, 1.9); auge(6, -14, 1.9); c.fillStyle = '#2a2f55'; ellipse(3.8, -9, 1.5, 2); c.fill();
+      pompon(-1.5, -10.5, 1.4, '#ffb3d0'); pompon(7.8, -10.5, 1.1, '#ffb3d0'); break;
+    }
+    case 'panda':
+      bein(-5, '#222', 5); bein(-1, '#222', 5); bein(4, '#222', 5); bein(8, '#222', 5);
+      c.fillStyle = '#ffffff'; ellipse(0, -11, 11, 7.5); c.fill(); c.fillStyle = '#222'; ellipse(5, -10, 3.4, 7); c.fill();
+      pompon(5, -24, 2.8, '#222'); pompon(13.5, -24, 2.8, '#222'); pompon(9.5, -18, 7, '#ffffff');
+      c.fillStyle = '#222'; c.save(); c.translate(11.5, -18.5); c.rotate(0.4); ellipse(0, 0, 2.2, 3); c.fill(); c.restore(); ellipse(6, -18, 1.8, 2.7); c.fill();
+      pompon(12, -19, 0.9, '#fff'); pompon(6.2, -18.7, 0.8, '#fff'); pompon(15, -15.8, 1.4, '#222'); break;
+    case 'roboter': {
+      const an = Math.sin(zeit * 5) > 0;
+      c.fillStyle = '#444c5a'; for (const rx of [-6, 0, 6]) { ellipse(rx, -2.5, 3, 3); c.fill(); }   // Räder
+      c.fillStyle = '#8fa3b8'; rundesRechteck(-9, -14, 18, 10, 2.5); c.fill(); c.fillStyle = '#5d7085'; c.fillRect(-9, -7.5, 18, 1.6);
+      pompon(-5, -10.5, 1.4, an ? '#ff5d5d' : '#6a2a2a'); pompon(-1, -10.5, 1.4, an ? '#1d5a33' : '#4ade80');
+      c.fillStyle = '#a9bccd'; rundesRechteck(-1, -26, 15, 11, 3); c.fill(); c.fillStyle = '#1b2333'; rundesRechteck(3, -23.5, 10, 5.5, 2); c.fill();
+      c.fillStyle = '#6ff0ff'; const zu = Math.sin(zeit * 1.7) > 0.96 ? 0.6 : 2.6; c.fillRect(5, -21 - zu / 2, 2, zu); c.fillRect(9.5, -21 - zu / 2, 2, zu);
+      c.fillStyle = '#5d7085'; c.fillRect(5.5, -31, 1.2, 5); pompon(6, -32, 1.9, an ? '#ffe066' : '#a8893a'); break;
+    }
+    case 'einhorn': {
+      bein(-6, '#e6e0f0', 6); bein(-2, '#e6e0f0', 6); bein(4, '#e6e0f0', 6); bein(8, '#e6e0f0', 6);
+      const RB = ['#ff7bd5', '#ffe066', '#7be0ff', '#b48cf0'], w = Math.sin(zeit * 4) * 1.5;
+      c.lineWidth = 2; c.lineCap = 'round'; RB.forEach((f, i) => { c.strokeStyle = f; c.beginPath(); c.moveTo(-9, -12 + i); c.quadraticCurveTo(-15, -13 + i * 1.5, -16 + w, -4 + i * 1.2); c.stroke(); });
+      c.fillStyle = '#ffffff'; ellipse(0, -11, 10.5, 5.8); c.fill(); c.beginPath(); c.moveTo(3, -13); c.lineTo(7, -22); c.lineTo(12, -18); c.lineTo(9, -10); c.closePath(); c.fill(); pompon(10, -20, 5, '#ffffff'); c.fillStyle = '#fff'; ellipse(14, -18.5, 3.6, 2.9); c.fill();
+      RB.forEach((f, i) => pompon(6 - i * 1.3, -23 + i * 3, 2.6, f));
+      c.fillStyle = '#ffd166'; dreieck(9, -24, 12, -23.5, 14, -33); dreieck(5.5, -23, 8, -24, 6, -28); auge(11.5, -20.5, 1.3); pompon(16, -18.5, 0.7, '#c98aa8'); break;
+    }
     case 'kueken':
       c.strokeStyle = '#f08a00'; c.lineWidth = 1.2; c.beginPath(); c.moveTo(-2, -4); c.lineTo(-2, 0); c.moveTo(2, -4); c.lineTo(2, 0); c.stroke();
       pompon(0, -9, 7, '#ffe14d'); pompon(5, -15, 5, '#ffe14d'); pompon(-2, -9, 3.5, '#f5cc2a');
@@ -469,6 +593,14 @@ const TIER_TOENE = {
   katze: () => { ton(520, 0, 0.35, 'triangle', 0.08, 380); ton(60, 0.35, 0.6, 'sawtooth', 0.05, 55); },   // Miau + schnurr
   hund: () => { ton(330, 0, 0.1, 'square', 0.07, 220); ton(360, 0.16, 0.1, 'square', 0.07, 240); },
   schildkroete: () => { ton(220, 0, 0.25, 'sine', 0.08, 260); },
+  minischaf: () => { ton(640, 0, 0.12, 'sawtooth', 0.05, 600); ton(600, 0.12, 0.12, 'sawtooth', 0.05, 640); ton(630, 0.24, 0.18, 'sawtooth', 0.05, 540); },   // Määh
+  schwein: () => { ton(180, 0, 0.09, 'sawtooth', 0.07, 260); ton(170, 0.14, 0.12, 'sawtooth', 0.07, 280); },
+  pinguin: () => { ton(420, 0, 0.12, 'square', 0.04, 520); ton(400, 0.16, 0.16, 'square', 0.04, 340); },
+  fuchs: () => { ton(700, 0, 0.08, 'triangle', 0.08, 950); ton(760, 0.12, 0.14, 'triangle', 0.08, 520); },
+  geist: () => { ton(420, 0, 0.55, 'sine', 0.09, 260); ton(430, 0.1, 0.5, 'sine', 0.05, 620); },   // Huhuuu
+  panda: () => { ton(240, 0, 0.18, 'triangle', 0.09, 320); ton(300, 0.2, 0.2, 'triangle', 0.08, 220); },
+  roboter: () => { ton(880, 0, 0.07, 'square', 0.04, 880); ton(1320, 0.09, 0.07, 'square', 0.04, 1320); ton(1100, 0.18, 0.1, 'square', 0.04, 1100); },
+  einhorn: () => { [1047, 1319, 1568, 2093].forEach((f, i) => ton(f, i * 0.07, 0.16, 'sine', 0.06, f)); },
   drache: () => { ton(300, 0, 0.25, 'sawtooth', 0.06, 600); ton(900, 0.2, 0.12, 'sine', 0.05, 1300); },
 };
 function streichelAktion() {
@@ -499,15 +631,19 @@ const SHOP_TABS = [
   { slot: 'hut', name: '🎩 Hüte' }, { slot: 'gesicht', name: '🕶️ Gesicht' }, { slot: 'hals', name: '🧣 Hals' },
   { slot: 'tier', name: '🐾 Tiere' }, { slot: 'erfolge', name: '🏆 Erfolge' },
 ];
-let shopTab = 'hut';
+let shopTab = 'hut', shopSeite = 0;
+const SHOP_PRO_SEITE = 16;   // 4 × 4 Karten, danach wird geblättert
+const SHOP_BLAETTERN = [{ x: 490, y: 516, w: 90, h: 38 }, { x: 700, y: 516, w: 90, h: 38 }];   // ◀ ▶
+const shopSeiten = () => Math.max(1, Math.ceil(KOSMETIK.filter(k => k.slot === shopTab).length / SHOP_PRO_SEITE));
 const shopTabRechteck = i => ({ x: 340 + i * 121, y: 66, w: 116, h: 40 });
 function shopKarten() {
-  return KOSMETIK.filter(k => k.slot === shopTab).map((it, i) => ({ it, x: 340 + (i % 4) * 152, y: 116 + Math.floor(i / 4) * 98, w: 144, h: 90 }));
+  return KOSMETIK.filter(k => k.slot === shopTab).slice(shopSeite * SHOP_PRO_SEITE, (shopSeite + 1) * SHOP_PRO_SEITE).map((it, i) => ({ it, x: 340 + (i % 4) * 152, y: 116 + Math.floor(i / 4) * 98, w: 144, h: 90 }));
 }
 function klickShop(p) {
   if (imRechteck(p, SHOP_ZURUECK)) { zustand = 'titel'; sound.klack(); return; }
-  for (let i = 0; i < SHOP_TABS.length; i++) if (imRechteck(p, shopTabRechteck(i))) { shopTab = SHOP_TABS[i].slot; sound.klack(); return; }
+  for (let i = 0; i < SHOP_TABS.length; i++) if (imRechteck(p, shopTabRechteck(i))) { shopTab = SHOP_TABS[i].slot; shopSeite = 0; sound.klack(); return; }
   if (shopTab === 'erfolge') return;
+  if (shopSeiten() > 1) for (let i = 0; i < 2; i++) if (imRechteck(p, SHOP_BLAETTERN[i])) { shopSeite = (shopSeite + (i ? 1 : -1) + shopSeiten()) % shopSeiten(); sound.klack(); return; }
   for (const k of shopKarten()) {
     if (!imRechteck(p, k)) continue;
     const it = k.it;
@@ -552,7 +688,7 @@ function zeichneShop() {
     rundesRechteck(r.x, r.y, r.w, r.h, 10); ctx.fill();
     text(t.name, r.x + r.w / 2, r.y + r.h / 2, 15, an ? '#2a1f4a' : '#fff', 'center', false);
   });
-  text('Klick = kaufen / anziehen / ausziehen', 640, 30, 13, '#c9c3ff', 'center', false);
+  text('Klick = kaufen / anziehen / ausziehen', 342, 30, 13, '#c9c3ff', 'left', false);
   if (shopTab === 'erfolge') zeichneErfolgListe();
   else for (const k of shopKarten()) {
     const it = k.it, hat = kosmo.besitz.includes(it.id), an = kosmo.an[it.slot] === it.id;
@@ -561,9 +697,9 @@ function zeichneShop() {
     rundesRechteck(k.x, k.y, k.w, k.h, 12); ctx.fill();
     if (an) { ctx.strokeStyle = '#4ade80'; ctx.lineWidth = 3; ctx.stroke(); }
     ctx.save();
-    rundesRechteck(k.x, k.y, k.w, k.h, 12); ctx.clip();
+    rundesRechteck(k.x, k.y, k.w, 55, 12); ctx.clip();   // (nur oben – damit man den Namen gut lesen kann)
     if ((it.erfolg && !hat) || zuTeuer) ctx.globalAlpha = 0.5;
-    zeichneItemVorschau(it, k.x + k.w / 2, k.y + 30);
+    zeichneItemVorschau(it, k.x + k.w / 2, k.y + (it.slot === 'hut' ? 33 : 30), it.slot === 'hut' ? 0.85 : it.slot === 'tier' ? 1.15 : 1.1);
     ctx.globalAlpha = 1;
     ctx.restore();
     text(it.name, k.x + k.w / 2, k.y + 64, 13, '#fff', 'center', false);
@@ -573,6 +709,10 @@ function zeichneShop() {
     else if (it.erfolg) { st = '🔒 Erfolg'; f = '#ff9a9a'; }
     else { st = `🪙 ${it.preis}`; f = zuTeuer ? '#b08a5a' : '#ffe066'; }
     text(st, k.x + k.w / 2, k.y + 80, 12, f, 'center', false);
+  }
+  if (shopTab !== 'erfolge' && shopSeiten() > 1) {
+    zeichneKnopf(SHOP_BLAETTERN[0], '◀', '#ffd166'); zeichneKnopf(SHOP_BLAETTERN[1], '▶', '#ffd166');
+    text(`Seite ${shopSeite + 1} von ${shopSeiten()}`, 640, 535, 14, '#fff', 'center', false);
   }
   if (nachricht) text(nachricht.text, 640, 578, 15, '#fff');
   zeichneTonKnopf();
@@ -619,6 +759,29 @@ function d3OutfitZeigen(m, als, werwolf) {
 function d3Hut(par, k) {
   const T = D3.T, s = k.d3, m = d3Mat(s.f), m2 = d3Mat(s.f2 || s.f);
   switch (s.form) {
+    case 'fuehler': for (const v of [-1, 1]) { d3Teil(par, new T.CylinderGeometry(0.01, 0.01, 0.22, 6), m, v * 0.08, 0.27, 0).rotation.z = -v * 0.3; d3Teil(par, new T.SphereGeometry(0.045, 10, 8), m2, v * 0.115, 0.39, 0); } break;
+    case 'eis': d3Teil(par, new T.SphereGeometry(0.15, 14, 10), m2, 0, 0.22, 0).scale.set(1, 0.8, 1); d3Teil(par, new T.ConeGeometry(0.11, 0.3, 14), m, 0, 0.44, 0).rotation.z = 0.12; break;
+    case 'sombrero':
+      d3Teil(par, new T.CylinderGeometry(0.4, 0.36, 0.03, 24), m, 0, 0.18, 0); d3Teil(par, new T.TorusGeometry(0.39, 0.02, 6, 26), m2, 0, 0.2, 0).rotation.x = Math.PI / 2;
+      d3Teil(par, new T.CylinderGeometry(0.07, 0.14, 0.24, 16), m, 0, 0.3, 0); d3Teil(par, new T.CylinderGeometry(0.132, 0.143, 0.05, 16), m2, 0, 0.23, 0); break;
+    case 'kuerbis':
+      for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2; d3Teil(par, new T.SphereGeometry(0.11, 10, 8), m, Math.sin(a) * 0.08, 0.28, Math.cos(a) * 0.08).scale.set(1, 1.1, 1); }
+      d3Teil(par, new T.CylinderGeometry(0.02, 0.03, 0.09, 6), m2, 0, 0.43, 0);
+      for (const v of [-1, 1]) d3Teil(par, new T.ConeGeometry(0.028, 0.05, 3), new T.MeshBasicMaterial({ color: '#ffe066' }), v * 0.05, 0.31, 0.185);
+      d3Teil(par, new T.BoxGeometry(0.11, 0.02, 0.02), new T.MeshBasicMaterial({ color: '#ffe066' }), 0, 0.25, 0.185); break;
+    case 'wikinger':
+      d3Teil(par, new T.SphereGeometry(0.18, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2), m, 0, 0.14, 0); d3Teil(par, new T.CylinderGeometry(0.185, 0.185, 0.04, 16), d3Mat('#6b4a2b'), 0, 0.15, 0);
+      for (const v of [-1, 1]) { d3Teil(par, new T.ConeGeometry(0.045, 0.16, 8), m2, v * 0.22, 0.23, 0).rotation.z = -v * 1.1; d3Teil(par, new T.ConeGeometry(0.03, 0.14, 8), m2, v * 0.285, 0.32, 0).rotation.z = -v * 0.15; } break;
+    case 'zauber':
+      d3Teil(par, new T.CylinderGeometry(0.28, 0.28, 0.02, 20), m, 0, 0.17, 0); d3Teil(par, new T.ConeGeometry(0.15, 0.3, 14), m, 0, 0.32, 0); d3Teil(par, new T.ConeGeometry(0.07, 0.2, 10), m, 0, 0.48, -0.03).rotation.x = -0.4;
+      d3Teil(par, new T.CylinderGeometry(0.145, 0.15, 0.03, 14), m2, 0, 0.2, 0); for (const [x, y, z] of [[0.03, 0.3, 0.1], [-0.05, 0.26, 0.115], [0.01, 0.38, 0.06]]) d3Teil(par, new T.OctahedronGeometry(0.02), new T.MeshBasicMaterial({ color: s.f2 }), x, y, z); break;
+    case 'horn':
+      d3Teil(par, new T.ConeGeometry(0.045, 0.32, 10), d3Mat(s.f, { emissive: s.f, emissiveIntensity: 0.25 }), 0, 0.32, 0.1).rotation.x = 0.35;
+      ['#ff7bd5', '#ffe066', '#7be0ff', '#b48cf0'].forEach((f, i) => d3Teil(par, new T.SphereGeometry(0.055, 8, 6), d3Mat(f), 0, 0.19 - i * 0.045, -0.02 - i * 0.055)); break;
+    case 'astro':
+      d3Teil(par, new T.SphereGeometry(0.34, 20, 14), new T.MeshBasicMaterial({ color: s.f2, transparent: true, opacity: 0.2, depthWrite: false }), 0, 0.03, 0.03);
+      d3Teil(par, new T.TorusGeometry(0.34, 0.025, 8, 28), m, 0, 0.03, 0.0); d3Teil(par, new T.TorusGeometry(0.2, 0.035, 8, 24), m, 0, -0.24, 0).rotation.x = Math.PI / 2;
+      d3Teil(par, new T.CylinderGeometry(0.008, 0.008, 0.14, 6), m, -0.15, 0.4, 0); d3Teil(par, new T.SphereGeometry(0.03, 8, 6), new T.MeshBasicMaterial({ color: '#ff4d4d' }), -0.15, 0.48, 0); break;
     case 'kegel': d3Teil(par, new T.ConeGeometry(0.13, 0.32, 14), m, 0, 0.34, 0); d3Teil(par, new T.SphereGeometry(0.05, 8, 6), m2, 0, 0.51, 0);
       if (k.id === 'weihnacht') d3Teil(par, new T.TorusGeometry(0.13, 0.035, 6, 16), m2, 0, 0.19, 0).rotation.x = Math.PI / 2;
       break;
@@ -709,7 +872,42 @@ function d3TierBauen(art) {
   const kopf = new T.Group(); kopf.position.set(0, 0.3, 0.17); innen.add(kopf);
   d3Teil(kopf, new T.SphereGeometry(0.1, 12, 9), kf);
   for (const v of [-1, 1]) d3Teil(kopf, new T.SphereGeometry(0.018, 6, 5), schwarz, v * 0.045, 0.03, 0.09);
+  const mal = (p, geo, farbe, x, y, z) => d3Teil(p, geo, d3Mat(farbe), x, y, z), kugelG = q => new T.SphereGeometry(q, 10, 8);
   switch (s.extra) {
+    case 'wolle':
+      for (const [x, y, z] of [[0.09, 0.2, 0.06], [-0.09, 0.2, 0.06], [0.08, 0.21, -0.1], [-0.08, 0.21, -0.1], [0, 0.26, 0], [0, 0.18, -0.17]]) d3Teil(innen, kugelG(0.08), f, x, y, z);
+      d3Teil(kopf, kugelG(0.07), f, 0, 0.09, -0.02); for (const v of [-1, 1]) { mal(kopf, kugelG(0.025), '#ffffff', v * 0.045, 0.03, 0.085); d3Teil(kopf, kugelG(0.012), schwarz, v * 0.045, 0.03, 0.11); d3Teil(kopf, kugelG(0.035), kf, v * 0.11, 0.01, 0).scale.set(1.4, 0.6, 0.7); } break;
+    case 'ruessel':
+      mal(kopf, new T.CylinderGeometry(0.04, 0.04, 0.04, 12), '#f07f9d', 0, -0.015, 0.105).rotation.x = Math.PI / 2; for (const v of [-1, 1]) { d3Teil(kopf, kugelG(0.009), schwarz, v * 0.015, -0.015, 0.127); mal(kopf, new T.ConeGeometry(0.035, 0.07, 4), '#f07f9d', v * 0.06, 0.1, 0); }
+      mal(innen, new T.TorusGeometry(0.03, 0.01, 6, 12), '#f07f9d', 0, 0.2, -0.2); break;
+    case 'pinguin':
+      mal(innen, kugelG(0.12), '#ffffff', 0, 0.15, 0.09).scale.set(0.85, 0.9, 0.9); mal(kopf, kugelG(0.07), '#ffffff', 0, -0.01, 0.045); mal(kopf, new T.ConeGeometry(0.028, 0.08, 6), '#ff9a1a', 0, -0.01, 0.14).rotation.x = Math.PI / 2;
+      for (const v of [-1, 1]) { d3Teil(kopf, kugelG(0.014), schwarz, v * 0.04, 0.03, 0.105); d3Teil(innen, kugelG(0.09), f, v * 0.15, 0.16, 0).scale.set(0.25, 1, 0.6); mal(innen, kugelG(0.05), '#ff9a1a', v * 0.06, 0.015, 0.08).scale.set(1, 0.35, 1.4); } break;
+    case 'fuchs':
+      for (const v of [-1, 1]) d3Teil(kopf, new T.ConeGeometry(0.04, 0.12, 4), kf, v * 0.06, 0.12, 0);
+      mal(kopf, new T.ConeGeometry(0.045, 0.12, 8), '#ffffff', 0, -0.025, 0.13).rotation.x = Math.PI / 2; d3Teil(kopf, kugelG(0.016), schwarz, 0, -0.02, 0.19);
+      d3Teil(innen, kugelG(0.09), f, 0, 0.22, -0.26).scale.set(0.7, 0.7, 1.5); mal(innen, kugelG(0.05), '#ffffff', 0, 0.25, -0.38); break;
+    case 'geist': {
+      innen.clear();
+      const gm = d3Mat(s.f, { transparent: true, opacity: 0.8, emissive: '#aab4ff', emissiveIntensity: 0.35 });
+      d3Teil(innen, new T.SphereGeometry(0.15, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2), gm, 0, 0.32, 0); d3Teil(innen, new T.CylinderGeometry(0.15, 0.17, 0.2, 14, 1, true), gm, 0, 0.22, 0);
+      for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2; d3Teil(innen, new T.ConeGeometry(0.06, 0.09, 6), gm, Math.sin(a) * 0.12, 0.09, Math.cos(a) * 0.12).rotation.x = Math.PI; }
+      for (const v of [-1, 1]) d3Teil(innen, kugelG(0.024), schwarz, v * 0.055, 0.33, 0.135); d3Teil(innen, kugelG(0.022), schwarz, 0, 0.26, 0.15);
+      g.userData.schwebt = true; break;
+    }
+    case 'panda':
+      for (const v of [-1, 1]) { d3Teil(kopf, kugelG(0.035), schwarz, v * 0.075, 0.085, 0); d3Teil(kopf, kugelG(0.03), schwarz, v * 0.045, 0.025, 0.08); mal(kopf, kugelG(0.01), '#ffffff', v * 0.045, 0.035, 0.11); d3Teil(innen, kugelG(0.055), schwarz, v * 0.1, 0.05, 0.1); d3Teil(innen, kugelG(0.055), schwarz, v * 0.1, 0.05, -0.1); }
+      d3Teil(kopf, kugelG(0.016), schwarz, 0, -0.015, 0.1); d3Teil(innen, new T.TorusGeometry(0.1, 0.04, 8, 16), schwarz, 0, 0.17, 0.09); break;
+    case 'roboter':
+      innen.clear();
+      mal(innen, new T.BoxGeometry(0.22, 0.16, 0.28), s.f, 0, 0.16, 0); mal(innen, new T.BoxGeometry(0.2, 0.14, 0.15), '#a9bccd', 0, 0.33, 0.06); mal(innen, new T.BoxGeometry(0.16, 0.07, 0.02), '#1b2333', 0, 0.335, 0.14);
+      for (const v of [-1, 1]) { d3Teil(innen, new T.BoxGeometry(0.03, 0.035, 0.01), new T.MeshBasicMaterial({ color: '#6ff0ff' }), v * 0.04, 0.335, 0.153); for (const z of [-0.09, 0.09]) mal(innen, new T.CylinderGeometry(0.05, 0.05, 0.04, 12), '#444c5a', v * 0.12, 0.05, z).rotation.z = Math.PI / 2; }
+      mal(innen, new T.CylinderGeometry(0.008, 0.008, 0.09, 6), '#5d7085', 0, 0.44, 0.06); d3Teil(innen, kugelG(0.022), new T.MeshBasicMaterial({ color: '#ffe066' }), 0, 0.49, 0.06); break;
+    case 'einhorn':
+      d3Teil(kopf, new T.ConeGeometry(0.022, 0.16, 8), d3Mat('#ffd166', { emissive: '#ffd166', emissiveIntensity: 0.4 }), 0, 0.16, 0.04).rotation.x = 0.35; d3Teil(kopf, kugelG(0.055), kf, 0, -0.03, 0.09);
+      for (const v of [-1, 1]) d3Teil(kopf, new T.ConeGeometry(0.025, 0.06, 4), kf, v * 0.06, 0.1, -0.01);
+      ['#ff7bd5', '#ffe066', '#7be0ff', '#b48cf0'].forEach((q, i) => { mal(kopf, kugelG(0.04), q, 0, 0.08 - i * 0.045, -0.06 - i * 0.02); mal(innen, kugelG(0.035), q, 0, 0.24 - i * 0.045, -0.2 - i * 0.015); });
+      for (const v of [-1, 1]) for (const z of [-0.1, 0.1]) d3Teil(innen, new T.CylinderGeometry(0.025, 0.025, 0.1, 8), f, v * 0.07, 0.05, z); break;
     case 'schnabel': d3Teil(kopf, new T.ConeGeometry(0.03, 0.07, 6), d3Mat('#ff9a1a'), 0, -0.01, 0.12).rotation.x = Math.PI / 2; break;
     case 'glubsch': for (const v of [-1, 1]) { d3Teil(kopf, new T.SphereGeometry(0.04, 8, 6), d3Mat('#ffffff'), v * 0.05, 0.09, 0.04); d3Teil(kopf, new T.SphereGeometry(0.02, 6, 5), schwarz, v * 0.05, 0.1, 0.075); } break;
     case 'lang': for (const v of [-1, 1]) d3Teil(kopf, new T.BoxGeometry(0.04, 0.2, 0.02), kf, v * 0.04, 0.17, -0.01).rotation.z = -v * 0.15; break;
@@ -741,7 +939,7 @@ function d3TiereZeigen() {
     const [x, , z] = d3Pos(t.x, t.y);
     const hopp = t.laeuft ? Math.abs(Math.sin(t.phase)) * 0.06 : 0;
     const kuschel = t.herz > 0 ? Math.abs(Math.sin(t.herz * 12)) * 0.12 : 0;
-    m.g.position.set(x, hopp + kuschel, z);
+    m.g.position.set(x, hopp + kuschel + (m.g.userData.schwebt ? 0.12 + Math.sin(zeit * 3) * 0.04 : 0), z);   // 👻 schwebt
     if (m.lx !== null && Math.hypot(t.x - m.lx, t.y - m.ly) > 0.5) m.winkel = Math.atan2(t.x - m.lx, t.y - m.ly);
     m.lx = t.x; m.ly = t.y;
     let diff = m.winkel - m.g.rotation.y; while (diff > Math.PI) diff -= Math.PI * 2; while (diff < -Math.PI) diff += Math.PI * 2;
