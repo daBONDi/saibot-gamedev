@@ -94,20 +94,20 @@ function neuesOeffnen() {
   neuesGesehen = NEUES_VERSION;
   try { localStorage.setItem('schafspelz-neues', String(NEUES_VERSION)); } catch (e) { /* egal */ }
 }
-const NEUES_PRO_SEITE = 12;
+const NEUES_PRO_SEITE = 6;   // (große Karten, damit die Texte ganz reinpassen)
 let neuesSeite = 0;
 const NEUES_VOR = { x: 600, y: 544, w: 60, h: 44 }, NEUES_ZURUECK_SEITE = { x: 300, y: 544, w: 60, h: 44 };
 function neuesSeiten() { return Math.ceil(NEUIGKEITEN.length / NEUES_PRO_SEITE); }
 function trailerVon(n) { return n.trailer || (n.video && VIDEOS[n.video] && VIDEOS[n.video].trailer ? n.video : null); }
 function erklaerVideoVon(n) { return n.video && VIDEOS[n.video] && !VIDEOS[n.video].trailer ? n.video : null; }
-function neuesKarten() {   // Wo steht welche Neuigkeit? (2 Spalten, 12 pro Seite)
+function neuesKarten() {   // Wo steht welche Neuigkeit? (2 Spalten, 6 pro Seite)
   return NEUIGKEITEN.slice(neuesSeite * NEUES_PRO_SEITE, (neuesSeite + 1) * NEUES_PRO_SEITE).map((n, i) => {
-    const x = i % 2 ? 490 : 30, y = 74 + Math.floor(i / 2) * 76;
+    const x = i % 2 ? 490 : 30, y = 74 + Math.floor(i / 2) * 152;
     const video = erklaerVideoVon(n), trailer = trailerVon(n), beide = video && trailer;
     const knopf = (dy, h) => ({ x: x + 440 - 104, y: y + dy, w: 94, h });
-    return { n, x, y, w: 440, h: 68,
-      video: video ? (beide ? knopf(5, 27) : knopf(15, 38)) : null,
-      trailer: trailer ? (beide ? knopf(36, 27) : knopf(15, 38)) : null };
+    return { n, x, y, w: 440, h: 144,
+      video: video ? (beide ? knopf(42, 38) : knopf(53, 38)) : null,
+      trailer: trailer ? (beide ? knopf(88, 38) : knopf(53, 38)) : null };
   });
 }
 function zeichneNeuesKnopf() {   // (wird vom Titelbild aufgerufen)
