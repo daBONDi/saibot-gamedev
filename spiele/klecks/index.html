@@ -403,11 +403,16 @@ Object.assign(WAFFEN, {
       schnell: { schwingCd: 0.21, schwingDauer: 0.21, abwurf: 0.07, kette: 0.35 } },   // ⚡ Folge-Schwünge: schnelles Rumfächern
     schwung: { anzahl: 6, streu: 0.55, speed: 620, bremse: 1.9, schaden: 26, klecks: 14, spur: 8, kosten: 3.5 } },
 });
+// 🤸 Rollspritzer: zwei Spritzer mit Ausweichrolle (hechten = so viel Tinte kostet eine Rolle)
+Object.assign(WAFFEN, {
+  rollspritzer: { typ: 'doppel', doppel: true, hechten: 8, name: 'Rollspritzer', emoji: '🤸', info: 'Rechte Maustaste = Ausweichrolle (2-mal hintereinander)! Danach zielst du kurz ganz genau.',
+    cd: 0.085, kosten: 1.2, speed: 640, bremse: 2.1, schaden: 18, klecks: 14, spur: 5, streu: 0.12, anzahl: 1, reichweite: 245 },
+});
 // Welche Firma baut welche Waffe?
 for (const [f, liste] of Object.entries({
   zwecko: ['roller', 'pinsel', 'farbfaecher', 'breitroller', 'gigaroller', 'miniroller', 'bogen', 'flitzbogen', 'tana', 'wirbeltana', 'grosstana'],
   altra:  ['sniper', 'miniliter', 'liter', 'kanone', 'langbogen', 'farblon'],
-  u24:    ['spritzer', 'doppel', 'eimer', 'blubber', 'klecksling', 'schwerling', 'miniling', 'schirm', 'campingschirm', 'abkoppler', 'oneschirm', 'farbrush'],
+  u24:    ['spritzer', 'doppel', 'eimer', 'blubber', 'klecksling', 'schwerling', 'miniling', 'schirm', 'campingschirm', 'abkoppler', 'oneschirm', 'farbrush', 'rollspritzer'],
 })) for (const w of liste) WAFFEN[w].firma = f;
 const typVon = id => (WAFFEN[id] && WAFFEN[id].typ) || id;
 const ULTIS = {
@@ -429,6 +434,9 @@ const ULTIS = {
   stuetzpunkt: { name: 'Klecks-Stützpunkt', emoji: '🏰', info: 'Kuppel-Schild mit Geschütz – Mitspieler springen mit M hin!' },
   kuehlbox: { name: 'Supergetränke', emoji: '🥤', info: 'Stell eine Kühlbox mit 4 Supergetränken hin! Wer eins schnappt: schneller laufen & schwimmen, höher springen, Gegnerfarbe bremst kaum, schneller Supersprung und schneller wieder da!' },
   kugel:   { name: 'Tuffkugel',    emoji: '🔮', info: 'Hochfliegen, Klicken klicken klicken, werfen – sie bläht sich riesig auf!' },
+  haken:   { name: 'Klecks-Haken', emoji: '🪝', info: 'Rechte Maustaste = Seil an eine Wand schießen und hinsausen! Nach 7 Sek. springst du zum Startpunkt zurück.' },
+  hummer:  { name: 'Hummer-Mobil', emoji: '🦞', info: 'Steuere einen Roboter-Hummer: linke Schere Dauerfeuer, rechte Schere dicke Kugeln, mit Shift rollst du als Ball!' },
+  stempel: { name: 'Stempel-Hammer', emoji: '🔨', info: 'Halten = loshämmern und alles platt stempeln. Rechte Maustaste = den Riesenstempel werfen!' },
 };
 // Bomben (im Menü frei wählbar). wurf = wird geworfen, sonst direkt hingestellt
 const BOMBEN = {
@@ -455,25 +463,26 @@ const SET_DATEN = [
   ['miniroller', 'mine',  'kugel',   300,   'klecks',    'kuehlbox', 450],
   ['blubber',  'sprinkler', 'werfer', 400,  'klebe',     'kugel',   550],
   ['miniliter', 'mine',   'panzer',  400,   'klecks',    'werfer',  550],
-  ['breitroller', 'klebe', 'panzer', 450,   'sprinkler', 'gigafisch', 600],
+  ['breitroller', 'klebe', 'panzer', 450,   'sprinkler', 'stempel', 600],
   ['gigaroller', 'klecks', 'werfer', 550,   'wand',      'hammerhai', 700],
   ['liter',    'klebe',  'laser',   600,   'mine',      'panzer',  750],
   ['miniling', 'klecks', 'schild',  350,   'sprinkler', 'kugel',   500],
   ['klecksling', 'sprinkler', 'panzer', 450, 'klebe',    'stuetzpunkt', 600],
-  ['schwerling', 'wand',  'werfer',  600,   'mine',      'regen',   750],
+  ['schwerling', 'wand',  'werfer',  600,   'mine',      'hummer',  750],
   ['bogen',    'klebe',  'kugel',   400,   'mine',      'tornado', 550],
   ['langbogen', 'wand',  'trifarb', 550,   'klecks',    'laser',   700],
-  ['flitzbogen', 'sprinkler', 'koeder', 300, 'klebe',    'gigafisch', 450],
+  ['flitzbogen', 'sprinkler', 'koeder', 300, 'klebe',    'haken',   450],
   ['schirm',   'sprinkler', 'schild', 400,  'klebe',     'lautsprecher', 550],
   ['tana',     'klecks', 'gigafisch', 450,  'mine',      'koeder',  600],
   ['campingschirm', 'wand', 'stuetzpunkt', 500, 'sprinkler', 'schild', 650],
-  ['grosstana', 'klebe', 'hammerhai', 550, 'wand',      'panzer',  700],
+  ['grosstana', 'klebe', 'hammerhai', 550, 'wand',      'stempel', 700],
   ['wirbeltana', 'sprinkler', 'wirbel', 500, 'mine',     'gigafisch', 650],
   ['abkoppler', 'mine',  'werfer',  500,   'klecks',    'kugel',   650],
   ['oneschirm', 'klebe', 'laser',   400,   'wand',      'trifarb', 550],
   ['farblon',  'marker', 'sauger',  450,   'springturm', 'raketen', 600],
   ['farbrush', 'springturm', 'welle', 300, 'marker',    'sauger',  450],
   ['farbfaecher', 'klecks', 'welle', 450, 'marker',   'hammerhai', 600],
+  ['rollspritzer', 'klebe', 'haken', 350,  'marker',    'hummer',  500],
 ];
 // Jede Waffe gibt es außerdem von den 3 Firmen – jede Firma mit eigener Bombe und Ulti (wie Watzo)
 const FIRMEN_VARIANTEN = {
@@ -3640,6 +3649,10 @@ function baueWaffe(art, m, team, watzo = false, variante = null) {
       const l = baueWaffe('spritzer', m, team, watzo, variante), r = baueWaffe('spritzer', m, team, watzo, variante);
       l.position.z = -6; r.position.z = 6; l.scale.setScalar(0.85); r.scale.setScalar(0.85);
       g.add(l, r); ud.teile = [l.userData, r.userData];
+      if (art === 'rollspritzer') for (const z of [-6, 6]) {   // 🤸 goldene Rollen an der Seite + Teamfarben-Ringe
+        const a = z < 0 ? -1 : 1;
+        g.add(zylinderZ(MAT_GUMMI, 3.4, 3.4, 1.8, 5, 2, z + a * 4), zylinderZ(MAT_GOLD, 1.9, 1.9, 2.2, 5, 2, z + a * 4), ringX(mat(TEAMS[team].hell), 2.6, 0.6, 12, 0.5, z));
+      }
       break;
     }
     case 'kanone': {
@@ -3890,8 +3903,8 @@ function baueWaffe(art, m, team, watzo = false, variante = null) {
   if (mod && mod.ganz) g.scale.setScalar(mod.ganz);
   if (art === 'blubber' && ud.schwing) for (const [x, y, z, r] of [[2, -4, 2, 2], [-3, -2, -1, 1.5], [1, 0.5, -2, 1], [4, -6.5, -3, 1.6], [-1, 3, 1, 0.8]]) ud.schwing.add(kugel(glasRohrMat, r, x, y, z));   // Blasen quellen aus dem Eimer
   const firma = variante || (WAFFEN[art] && WAFFEN[art].firma);
-  if (variante && art !== 'doppel') g.add(kugel(mat(FIRMEN[variante].farbe, { emissive: FIRMEN[variante].farbe, emissiveIntensity: 0.4 }), 1.5, 4, 3, 3.4), kugel(mat(FIRMEN[variante].farbe2), 1.5, 4, 3, -3.4));   // Firmen-Kugeln (wie die Watzo-Sterne)
-  if (firma && art !== 'doppel') {   // Firmen-Band am Griff + kleines Logo
+  if (variante && typ !== 'doppel') g.add(kugel(mat(FIRMEN[variante].farbe, { emissive: FIRMEN[variante].farbe, emissiveIntensity: 0.4 }), 1.5, 4, 3, 3.4), kugel(mat(FIRMEN[variante].farbe2), 1.5, 4, 3, -3.4));   // Firmen-Kugeln (wie die Watzo-Sterne)
+  if (firma && typ !== 'doppel') {   // Firmen-Band am Griff + kleines Logo
     g.add(ringX(mat(FIRMEN[firma].farbe), 2.4, 0.55, -1.5, 0.5, 0));
     const ty = typVon(art);
     if (!['roller', 'pinsel', 'eimer'].includes(ty)) {
@@ -3899,7 +3912,7 @@ function baueWaffe(art, m, team, watzo = false, variante = null) {
       logo.position.set(ty === 'ling' ? 2 : 4, 1.2, ty === 'ling' ? 3.6 : ty === 'kanone' ? 3.1 : ty === 'sniper' ? 2.3 : 2.8); g.add(logo);
     }
   }
-  if (watzo && art !== 'doppel') g.add(kugel(MAT_GOLD, 1.6, 4, 3, 3.4), kugel(MAT_GOLD, 1.6, 4, 3, -3.4), ringX(MAT_GOLD, 1.2, 0.35, 4, 3, 3.6));   // goldene Watzo-Sterne
+  if (watzo && typ !== 'doppel') g.add(kugel(MAT_GOLD, 1.6, 4, 3, 3.4), kugel(MAT_GOLD, 1.6, 4, 3, -3.4), ringX(MAT_GOLD, 1.2, 0.35, 4, 3, 3.6));   // goldene Watzo-Sterne
   return g;
 }
 
@@ -4327,7 +4340,7 @@ glCv.addEventListener('click', () => {
 const MP_PEERJS = 'https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js';
 const MP_VORSILBE = 'klecks-krieg-';   // Damit unsere Raum-Codes nicht mit anderen Spielen zusammenstoßen
 const MP_SENDE_RATE = 15, MP_EINGABE_RATE = 20, MP_MAX = 8;
-const BOMBEN_ARTEN = ['klecks', 'klebe', 'sprinkler', 'rakete', 'tracker', 'marker', 'koeder'], GERAET_ARTEN = ['klebe', 'sprinkler', 'mine', 'wand', 'tracker', 'lautsprecher', 'schirm', 'marker', 'springturm', 'koeder', 'stuetzpunkt', 'kuehlbox'];
+const BOMBEN_ARTEN = ['klecks', 'klebe', 'sprinkler', 'rakete', 'tracker', 'marker', 'koeder', 'stempel'], GERAET_ARTEN = ['klebe', 'sprinkler', 'mine', 'wand', 'tracker', 'lautsprecher', 'schirm', 'marker', 'springturm', 'koeder', 'stuetzpunkt', 'kuehlbox'];
 const r0 = v => Math.round(v), r1 = v => Math.round(v * 10) / 10, r2 = v => Math.round(v * 100) / 100;
 const zahl = (v, lo, hi, nichts) => Number.isFinite(v) ? Math.max(lo, Math.min(hi, v)) : nichts;
 const mp = { aktiv: false, rolle: null, code: '', peer: null, conn: null, gaeste: new Map(), meineId: 'host',
@@ -4487,11 +4500,15 @@ function mpVomGast(g, d) {
   const e = kleckse.find(k => k.mensch === g.id);
   if (d.t === 'e') {
     g.e = { x: zahl(d.x, 0, W, null), y: zahl(d.y, 0, H, null), z: zahl(d.z, 0, 700, 0), w: zahl(d.w, -1e4, 1e4, 0), p: zahl(d.p, -1.3, 1.1, 0),
-            vx: zahl(d.vx, -600, 600, 0), vy: zahl(d.vy, -600, 600, 0), s: !!d.s, u: !!d.u, sf: !!d.sf, sb: !!d.sb, n: d.n | 0 };
+            vx: zahl(d.vx, -600, 600, 0), vy: zahl(d.vy, -600, 600, 0), s: !!d.s, u: !!d.u, sf: !!d.sf, sb: !!d.sb, n: d.n | 0, hb: !!d.hb,
+            hz: Array.isArray(d.hz) ? { x: zahl(d.hz[0], 0, W, 0), y: zahl(d.hz[1], 0, H, 0), h: zahl(d.hz[2], 0, 700, 0) } : null };
     if (!e || e.tot || !mpLaeuft()) return;
     if (d.tk && e.trifT > 0) e.trifWunsch = true;
     if (d.tk && e.koederZielT > 0) e.koederWunsch = true;
     if (d.ak) e.abkoppelWunsch = true;
+    if (d.hk && e.hummerT > 0) e.hummerWunsch = true;
+    if (d.sw && e.stempelT > 0) e.stempelWurf = true;
+    if (typeof d.ro === 'number' && WAFFEN[e.waffe].hechten && !(e.hechtBis > zeit)) hechtStart(e, zahl(d.ro, -10, 10, 0));
     if (typeof d.sg === 'string' && hat(RUFE, d.sg)) rufen(e, d.sg);
     if (d.da) { e.tanaDashBis = zeit + 0.2; e.dashGetroffen = new Set(); e.dashMalT = 0; e.tinte = Math.max(0, e.tinte - 6); }
     if (d.kk > 0 && e.kugelT > 0) e.kugelKraft = Math.min(25, (e.kugelKraft || 0) + Math.min(10, d.kk | 0));
@@ -4508,7 +4525,7 @@ function mpMenschAnwenden(e, dt) {
   const g = mp.gaeste.get(e.mensch), d = g && g.e;
   if (d && d.x !== null && d.y !== null && d.n === (e.lebenNr || 0)) {
     e.x = d.x; e.y = d.y; e.z = d.z; e.winkel = d.w; e.pitch = d.p; e.vx = d.vx; e.vy = d.vy;
-    e.schiesst = d.s; e.willTauchen = d.u; e.schirmHalten = d.sf; e.sprungBlob = d.sb; e.inBox = d.bx ? { x: e.x, y: e.y, t: 9, zx: e.x, zy: e.y } : null;
+    e.schiesst = d.s; e.willTauchen = d.u; e.schirmHalten = d.sf; e.sprungBlob = d.sb; e.hummerBall = d.hb && e.hummerT > 0; e.hakenZug = e.hakenT > 0 ? d.hz : null; e.inBox = d.bx ? { x: e.x, y: e.y, t: 9, zx: e.x, zy: e.y } : null;
   } else e.schiesst = false;
   const feind = tauchenPruefen(e);
   werte(e, dt, feind);
@@ -4524,9 +4541,10 @@ function schnappschussBauen() {
     t: 's', r: r1(rest), kw: mp.karteWahl, fw: mp.farbWahl,
     e: kleckse.map(e => [r0(e.x), r0(e.y), r1(e.z), r2(e.winkel), r2(e.pitch), r0(e.hp), r0(e.tinte), r2(e.ulti), r0(e.vx), r0(e.vy),
       (e.tot ? 1 : 0) | (e.taucht ? 2 : 0) | (e.rollt ? 4 : 0) | (e.laden ? 8 : 0) | (e.schwungArt === 'hoch' ? 16 : 0) | (e.panzerT > 0 ? 64 : 0) | (e.gigaT > 0 ? 128 : 0) | (e.trifT > 0 ? 256 : 0) | (e.lingT > 0 ? 512 : 0) | (e.schirmAuf ? 1024 : 0) | (e.wirbelBis > zeit ? 2048 : 0) | (e.markiertBis > zeit ? 4096 : 0) | (e.saugerT > 0 ? 8192 : 0) | (e.sprungBlob ? 16384 : 0) | (e.inBox ? 32768 : 0) | (e.hammerT > 0 ? 65536 : 0) | (e.koederZielT > 0 ? 131072 : 0) | (e.trankBis > zeit ? 262144 : 0), r2(e.ladung), r1(e.schild), r1(e.laserT),
-      r2(e.schwingT), e.schwingSeite, r1(e.rueck), r2(Math.min(9, e.letzterTreffer)), r1(e.wiederT), e.lebenNr || 0, e.ko, e.tode, e.punkte, r0(e.panzer), r1(e.werferT), r1(e.kugelT), e.werferSchuss, r0(e.kugelKraft || 0), e.trifRest || 0, r0(e.saugMenge || 0), r2(e.hammerT || 0)]),
+      r2(e.schwingT), e.schwingSeite, r1(e.rueck), r2(Math.min(9, e.letzterTreffer)), r1(e.wiederT), e.lebenNr || 0, e.ko, e.tode, e.punkte, r0(e.panzer), r1(e.werferT), r1(e.kugelT), e.werferSchuss, r0(e.kugelKraft || 0), e.trifRest || 0, r0(e.saugMenge || 0), r2(e.hammerT || 0),
+      r2(e.hakenT || 0), e.hakenZug ? [r0(e.hakenZug.x), r0(e.hakenZug.y), r0(e.hakenZug.h)] : 0, r1(e.hummerT || 0), e.hummerBall ? 1 : 0, r1(e.stempelT || 0), r2(e.stempelPhase || 0), r2(Math.max(0, (e.hechtBis || 0) - zeit)), r2(e.hechtW || 0)]),
     s: schuesse.map(o => [objId(o), r0(o.x), r0(o.y), r0(o.h), r0(o.vx), r0(o.vy), r0(o.vz), o.team, o.w.pfeil ? -1 : o.w.gross ? r1(o.w.gross) : 0]),
-    b: bomben.map(o => [objId(o), r0(o.x), r0(o.y), r0(o.h || 0), o.team, BOMBEN_ARTEN.indexOf(o.art === 'tracker' || o.art === 'koeder' ? o.art : o.ulti ? 'rakete' : o.art)]),
+    b: bomben.map(o => [objId(o), r0(o.x), r0(o.y), r0(o.h || 0), o.team, BOMBEN_ARTEN.indexOf(o.art === 'tracker' || o.art === 'koeder' || o.art === 'stempel' ? o.art : o.ulti ? 'rakete' : o.art)]),
     g: geraete.map(o => [objId(o), GERAET_ARTEN.indexOf(o.art), r0(o.x), r0(o.y), o.team, r2(o.winkel), r1(o.t), o.zuend >= 0 ? 1 : 0, o.treffer > 0 ? 1 : 0, kleckse.indexOf(o.wer), o.rest || 0]),
     w: wellen.map(o => [objId(o), r0(o.x), r0(o.y), r2(o.winkel), r2(o.t), o.dauer, o.team]),
     to: tornados.map(o => [objId(o), r0(o.x), r0(o.y), r1(o.t), o.team]),
@@ -4590,10 +4608,15 @@ function mpSchnappschuss(d) {
   if (Array.isArray(d.e)) d.e.forEach((a, i) => {
     const e = kleckse[i];
     if (!e || !Array.isArray(a)) return;
-    const [x, y, z, w, pi, hp, tinte, ulti, vx, vy, fl, ladung, schild, laserT, schwingT, schwingSeite, rueck, lt, wiederT, lebenNr, ko, tode, punkte, panzer, werferT, kugelT, werferSchuss, kugelKraft, trifRest, saugMenge, hammerSchlag] = a;
+    const [x, y, z, w, pi, hp, tinte, ulti, vx, vy, fl, ladung, schild, laserT, schwingT, schwingSeite, rueck, lt, wiederT, lebenNr, ko, tode, punkte, panzer, werferT, kugelT, werferSchuss, kugelKraft, trifRest, saugMenge, hammerSchlag, hakenT, hakenZug, hummerT, hummerBall, stempelT, stempelPhase, hechtRest, hechtW] = a;
     const tot = !!(fl & 1);
     { const nw = WAFFEN[e.waffe] && WAFFEN[e.waffe].nah; if (nw && nw.schnell && schwingT > (e.schwingT || 0) + 0.02) e.schnellSchwung = schwingT <= nw.schnell.schwingDauer + 0.03; }
-    if (tot && !e.tot) { e.todT = 0.5; e.tauchAnim = 0; e.z = 0; e.taucht = false; }
+    if (tot && !e.tot) { e.todT = 0.5; e.tauchAnim = 0; e.z = 0; e.taucht = false; Object.assign(e, NEUE_ULTIS_AUS); }
+    e.hakenT = hakenT || 0; e.hummerT = hummerT || 0; e.stempelT = stempelT || 0; e.stempelPhase = stempelPhase || 0;
+    if (e !== spieler || replay) {   // (die eigene Figur steuert jeder selbst)
+      e.hakenZug = Array.isArray(hakenZug) ? { x: +hakenZug[0] || 0, y: +hakenZug[1] || 0, h: +hakenZug[2] || 0 } : null;
+      e.hummerBall = !!hummerBall; e.hechtBis = hechtRest > 0 ? zeit + hechtRest : 0; e.hechtW = hechtW || 0;
+    }
     Object.assign(e, { tot, hp, tinte, schild, laserT, ladung, laden: !!(fl & 8), rollt: !!(fl & 4), schirmAuf: !!(fl & 1024), wirbelBis: fl & 2048 ? zeit + 0.15 : 0, schwingT, schwingSeite,
       letzterTreffer: lt, wiederT, ko, tode, punkte, panzer: panzer || 0, werferT: werferT || 0, kugelT: kugelT || 0, werferSchuss: werferSchuss || 0, panzerT: fl & 64 ? Math.max(e.panzerT || 0, 0.5) : 0, gigaT: fl & 128 ? Math.max(e.gigaT || 0, 0.5) : 0, trifT: fl & 256 ? Math.max(e.trifT || 0, 0.5) : 0, lingT: fl & 512 ? Math.max(e.lingT || 0, 0.2) : 0, trifRest: trifRest || 0, markiertBis: fl & 4096 ? zeit + 0.3 : 0, saugerT: fl & 8192 ? Math.max(e.saugerT || 0, 0.5) : 0, saugMenge: saugMenge || 0, hammerT: fl & 65536 ? (hammerSchlag > 0 ? hammerSchlag : Math.max(e.hammerT || 0, 0.3)) : 0, trankBis: fl & 262144 ? Math.max(e.trankBis || 0, zeit + 0.5) : 0, koederZielT: fl & 131072 ? Math.max(e.koederZielT || 0, 0.3) : 0, ...(e === spieler && !replay ? {} : { sprungBlob: !!(fl & 16384), inBox: fl & 32768 ? (e.inBox || { x: e.x, y: e.y, t: 9, zx: e.x, zy: e.y }) : null }),
       schwungArt: typVon(e.waffe) === 'roller' ? (fl & 16 ? 'hoch' : 'seite') : undefined });
@@ -4613,7 +4636,7 @@ function mpSchnappschuss(d) {
     (o, a) => { o.x = a[1]; o.y = a[2]; o.h = a[3]; o.vx = a[4]; o.vy = a[5]; o.vz = a[6]; });
   bomben = proxySync(bomben, d.b, a => {
     const art = BOMBEN_ARTEN[a[5]] || 'klecks', team = a[4] ? 1 : 0;
-    const mesh = art === 'koeder' ? baueKoederFlug(team) : art === 'marker' ? baueMarker(team) : art === 'tracker' ? baueTracker(team) : art === 'rakete' ? baueRakete(team) : art === 'klebe' ? baueKlebe(team) : art === 'sprinkler' ? baueSprinkler(team) : baueBombe(team);
+    const mesh = art === 'stempel' ? baueStempelFlug(team) : art === 'koeder' ? baueKoederFlug(team) : art === 'marker' ? baueMarker(team) : art === 'tracker' ? baueTracker(team) : art === 'rakete' ? baueRakete(team) : art === 'klebe' ? baueKlebe(team) : art === 'sprinkler' ? baueSprinkler(team) : baueBombe(team);
     mesh.position.set(a[1], a[3], a[2]);
     return { mesh, ulti: art === 'rakete', art, team };
   }, (o, a) => { o.x = a[1]; o.y = a[2]; o.h = a[3]; });
@@ -4690,7 +4713,7 @@ function gastUpdate(dt) {
   else { p.schiesst = false; p.schirmHalten = false; if (!p.tot) bewege(p, 0, 0, dt); }
   const w = WAFFEN[p.waffe];
   mp.schussT -= dt;
-  if (p.schiesst && !p.taucht && w.speed && (!w.typ || w.typ === 'spritzer') && !(p.saugerT > 0) && !p.superSprung && p.tinte > 2 && mp.schussT <= 0) { mp.schussT = w.cd; ton('schuss'); }
+  if (p.schiesst && !p.taucht && w.speed && (!w.typ || w.typ === 'spritzer' || w.typ === 'doppel') && !vonHinten(p) && !(p.hechtBis > zeit) && !(p.saugerT > 0) && !p.superSprung && p.tinte > 2 && mp.schussT <= 0) { mp.schussT = w.cd; ton('schuss'); }
   if (p.schiesst && p.tinte < 2) leerHinweis = 1.5;
   proxiesBewegen(dt, p);
   for (const m of meldungen) m.t -= dt;
@@ -4725,7 +4748,7 @@ function proxiesBewegen(dt, p) {
   }
   for (const wo of wolken) wo.t -= dt;
   for (const b of blasen) blaseZeigen(b);
-  for (const e of kleckse) { if (e.lingT > 0) e.lingT -= dt; if (e.panzerT > 0) e.panzerT -= dt; if (e.gigaT > 0) e.gigaT -= dt; if (e.trifT > 0) e.trifT -= dt; if (e.hammerT > 0) e.hammerT -= dt; if (e.koederZielT > 0) e.koederZielT -= dt; }
+  for (const e of kleckse) { if (e.lingT > 0) e.lingT -= dt; if (e.panzerT > 0) e.panzerT -= dt; if (e.gigaT > 0) e.gigaT -= dt; if (e.trifT > 0) e.trifT -= dt; if (e.hammerT > 0) e.hammerT -= dt; if (e.koederZielT > 0) e.koederZielT -= dt; for (const t of ['hakenT', 'hummerT', 'stempelT']) if (e[t] > 0.1) e[t] -= dt; }
   for (let i = strahlen.length - 1; i >= 0; i--) {
     const s = strahlen[i]; s.t -= dt; s.mesh.material.opacity = Math.max(0, s.t * 4);
     if (s.t <= 0) { scene.remove(s.mesh); strahlen.splice(i, 1); }
@@ -4749,7 +4772,8 @@ function mpTick(dt) {
       mp.eingabeT = 1 / MP_EINGABE_RATE;
       const p = spieler;
       mpSende({ t: 'e', x: r1(p.x), y: r1(p.y), z: r1(p.z), w: r2(p.winkel), p: r2(p.pitch), vx: r0(p.vx), vy: r0(p.vy),
-        s: p.schiesst ? 1 : 0, u: p.willTauchen ? 1 : 0, sf: p.schirmHalten ? 1 : 0, sb: p.sprungBlob ? 1 : 0, bx: p.inBox || (p.superSprung && p.superSprung.box) ? 1 : 0, n: p.lebenNr || 0, b: mp.bitte.b, uz: mp.bitte.u, kk: mp.bitte.kk, tk: mp.bitte.tk, ak: mp.bitte.ak, da: mp.bitte.da, sg: mp.bitte.sg });
+        s: p.schiesst ? 1 : 0, u: p.willTauchen ? 1 : 0, sf: p.schirmHalten ? 1 : 0, sb: p.sprungBlob ? 1 : 0, bx: p.inBox || (p.superSprung && p.superSprung.box) ? 1 : 0, n: p.lebenNr || 0, b: mp.bitte.b, uz: mp.bitte.u, kk: mp.bitte.kk, tk: mp.bitte.tk, ak: mp.bitte.ak, da: mp.bitte.da, sg: mp.bitte.sg,
+        hb: p.hummerBall ? 1 : 0, hz: p.hakenZug ? [r0(p.hakenZug.x), r0(p.hakenZug.y), r0(p.hakenZug.h)] : undefined, hk: mp.bitte.hk, sw: mp.bitte.sw, ro: mp.bitte.ro });
       mp.bitte = {};
     }
   }
@@ -5124,8 +5148,9 @@ function neuerKlecks(team, nr, extra = {}) {
   e.panzer = 0; e.panzerT = 0; e.werferT = 0; e.werferSchuss = 0; e.kugelT = 0; e.kugelKraft = 0; e.gigaT = 0; e.dashT = 0; e.dashCd = 0; e.trifT = 0; e.trifRest = 0; e.trifCd = 0;
   e.hammerT = 0; e.haiW = null; e.haiMesh = baueHaiFloss(team);
   e.saugerMesh = baueSauger(team);
+  Object.assign(e, NEUE_ULTIS_AUS); e.seilMesh = baueSeil(team); e.hummerMesh = baueHummer(team); e.stempelMesh = baueStempel(team);
   e.trankBis = 0; e.trankMesh = baueTrankWirbel(team);
-  scene.add(e.gruppe, e.welle, e.blase, e.laserMesh, e.kugelMesh, e.panzerMesh, e.gigaMesh, e.saugerMesh, e.haiMesh, e.trankMesh);
+  scene.add(e.gruppe, e.welle, e.blase, e.laserMesh, e.kugelMesh, e.panzerMesh, e.gigaMesh, e.saugerMesh, e.haiMesh, e.trankMesh, e.seilMesh, e.hummerMesh, e.stempelMesh);
   return e;
 }
 
@@ -5139,7 +5164,7 @@ function entsorgen(o) {
 }
 function wegUndEntsorgen(o) { if (!o) return; scene.remove(o); entsorgen(o); }
 function aufraeumen() {
-  for (const e of kleckse) for (const o of [e.gruppe, e.welle, e.blase, e.laserMesh, e.kugelMesh, e.panzerMesh, e.gigaMesh, e.saugerMesh, e.haiMesh, e.trankMesh]) if (o) wegUndEntsorgen(o);
+  for (const e of kleckse) for (const o of [e.gruppe, e.welle, e.blase, e.laserMesh, e.kugelMesh, e.panzerMesh, e.gigaMesh, e.saugerMesh, e.haiMesh, e.trankMesh, e.seilMesh, e.hummerMesh, e.stempelMesh]) if (o) wegUndEntsorgen(o);
   for (const e of kleckse) if (e.roentgen) { scene.remove(e.roentgen); e.roentgen.children[0].material.dispose(); }
   for (const g of [...geraete, ...wellen, ...tornados, ...blasen]) wegUndEntsorgen(g.mesh);
   for (const s of schuesse) scene.remove(s.mesh);
@@ -5462,6 +5487,7 @@ function freieStelle(x, y, r, z = 0) {   // nächste Stelle, an der keine Wand i
   return { x, y };
 }
 function bewege(e, dx, dy, dt) {
+  if (e.hakenZug) { hakenBewegen(e, dt); werte(e, dt, false); return; }   // 🪝 am Seil
   // Springen / Fallen (mit der Tuffkugel schwebt man oben)
   let bh = bodenHoehe(e.x, e.y);
   const kletterte = e.klettert; e.amKlettern = kletterte; e.klettert = false;
@@ -5493,6 +5519,10 @@ function bewege(e, dx, dy, dt) {
   if (e.schirmAuf) speed *= WAFFEN[e.waffe].laufen || 0.7;   // mit offenem Schirm läuft man langsamer   // Hochdruckfärber ist schwer: ganz langsam gehen
   if (e.kugelT > 0) speed = 60;
   if (e.panzerT > 0) speed = 125;
+  if (e.hummerT > 0) speed = e.hummerBall ? 340 : 110;      // 🦞 zusammengerollt richtig flott
+  if (e.stempelT > 0) speed = e.schiesst ? 235 : 185;       // 🔨
+  if (e.genauBis > zeit && e.schiesst && !e.taucht && !vonHinten(e)) speed *= 0.4;   // 🤸 nach der Rolle: fest stehen und genau zielen
+  if (e.hechtBis > zeit) { speed = 560; dx = Math.cos(e.hechtW); dy = Math.sin(e.hechtW); }
   if (e.hammerT > 0) {   // 🦈 Haihammer: erst aufspringen, dann geradeaus – lenken geht nicht!
     if (e.haiW == null) e.haiW = e.winkel;
     if (HAI_GESAMT - e.hammerT < HAI_AUFSTEIGEN) speed = 0; else { speed = HAI_TEMPO; dx = Math.cos(e.haiW); dy = Math.sin(e.haiW); }
@@ -5540,7 +5570,7 @@ function kletterZiel(e, dx, dy, bh, weite = 6) {
   return null;
 }
 function kletternPruefen(e, dx, dy, dt, bh) {
-  if (!e.willTauchen || e.tot || e.panzerT > 0 || e.gigaT > 0 || e.kugelT > 0 || e.hammerT > 0 || modus !== 'match') return;
+  if (!e.willTauchen || e.tot || e.panzerT > 0 || e.gigaT > 0 || e.kugelT > 0 || e.hammerT > 0 || vonHinten(e) || modus !== 'match') return;
   const kz = kletterZiel(e, dx, dy, bh); if (!kz) return;
   const F = kz.s.flaechen[kz.f];
   if (wandBesitzer(F, kz.u, kz.ha + 4) !== e.team + 1) return;    // nur in der eigenen Farbe!
@@ -5567,7 +5597,7 @@ function tauchenPruefen(e) {
   const vorher = e.taucht;
   const zone = zoneBei(e.x, e.y);
   e.inEigen = eigen || !!e.amKlettern;
-  e.taucht = (e.amKlettern && e.willTauchen) || e.willTauchen && amBoden && !(zone && (zone.art === 'sand' || zone.art === 'lava' || zone.art === 'meer')) && !(e.kugelT > 0) && !(e.panzerT > 0) && !(e.gigaT > 0) && !(e.hammerT > 0);   // im Treibsand kann man nicht abtauchen
+  e.taucht = (e.amKlettern && e.willTauchen) || e.willTauchen && amBoden && !(zone && (zone.art === 'sand' || zone.art === 'lava' || zone.art === 'meer')) && !(e.kugelT > 0) && !(e.panzerT > 0) && !(e.gigaT > 0) && !(e.hammerT > 0) && !vonHinten(e) && !(e.hechtBis > zeit);   // im Treibsand kann man nicht abtauchen
   if (vorher !== e.taucht) {
     spritzer(e.x, e.y, 2, e.team, e.taucht ? 10 : 14, 110);   // Platsch beim Ein- und Auftauchen
     if (e.spieler) ton(e.taucht ? 'abtauchen' : 'auf');
@@ -5594,6 +5624,8 @@ function schiessen(e, dt) {
   e.rollt = false;
   if (e.tot || e.taucht) e.schirmAuf = false;
   if (e.tot || e.laserT > 0 || e.kugelT > 0 || e.gigaT > 0 || e.trifT > 0 || e.hammerT > 0 || e.koederZielT > 0) return;
+  if (e.hummerT > 0) { hummerSchiessen(e); return; }   // 🦞
+  if (e.stempelT > 0 || e.hechtBis > zeit) return;      // 🔨 hämmert (stempelUpdate) / 🤸 rollt gerade
   if (e.panzerT > 0) {   // Farbpanzer: Minigun
     if (e.schiesst && e.schussCd <= 0) {
       e.schussCd = 0.05; e.rueck = 0.6;
@@ -5786,6 +5818,7 @@ function schiessen(e, dt) {
 }
 // Farbtropfen aus der Waffe abfeuern (Spritzer, Eimer, Kanone, Klecksling …)
 function tropfenSchiessen(e, w) {
+  if (w.hechten && e.genauBis > zeit) w = { ...w, streu: 0.02, speed: w.speed * 1.1 };   // 🤸 nach der Rolle ganz genau
   let vx0 = 0, vy0 = 0;
   if (w.doppel) { e.doppelSeite = -(e.doppelSeite || 1); vx0 = Math.cos(e.winkel + Math.PI / 2) * 6 * e.doppelSeite; vy0 = Math.sin(e.winkel + Math.PI / 2) * 6 * e.doppelSeite; }
   for (let i = 0; i < w.anzahl; i++) {
@@ -6141,7 +6174,7 @@ function bombeWerfen(e, zx, zy, extra = {}) {
   zx = Math.max(10, Math.min(W - 10, zx)); zy = Math.max(10, Math.min(H - 10, zy));
   const b = { sx: e.x, sy: e.y, zx, zy, x: e.x, y: e.y, h0: hAbs(e) + 20, t: 0, dauer: 0.6, hoehe: 70, r: 65, schaden: 90,
     team: e.team, wer: e, ulti: false, art, ...extra };
-  b.mesh = art === 'koeder' ? baueKoederFlug(e.team) : art === 'marker' ? baueMarker(e.team) : art === 'tracker' ? baueTracker(e.team) : b.ulti ? baueRakete(e.team) : art === 'klebe' ? baueKlebe(e.team) : art === 'sprinkler' ? baueSprinkler(e.team) : baueBombe(e.team);
+  b.mesh = art === 'stempel' ? baueStempelFlug(e.team) : art === 'koeder' ? baueKoederFlug(e.team) : art === 'marker' ? baueMarker(e.team) : art === 'tracker' ? baueTracker(e.team) : b.ulti ? baueRakete(e.team) : art === 'klebe' ? baueKlebe(e.team) : art === 'sprinkler' ? baueSprinkler(e.team) : baueBombe(e.team);
   b.mesh.position.set(e.x, b.h0, e.y); scene.add(b.mesh);
   bomben.push(b);
   if (e.spieler && !b.ulti) ton('wurf');
@@ -6294,7 +6327,7 @@ function sprungZiele(e) {
   return liste.slice(0, 9);
 }
 function sprungStarten(e, z) {
-  if (e.tot || e.superSprung || e.panzerT > 0 || e.gigaT > 0 || e.kugelT > 0 || e.saugerT > 0 || e.trifT > 0 || e.hammerT > 0 || e.koederZielT > 0) return false;
+  if (e.tot || e.superSprung || e.panzerT > 0 || e.gigaT > 0 || e.kugelT > 0 || e.saugerT > 0 || e.trifT > 0 || e.hammerT > 0 || e.koederZielT > 0 || e.hakenT > 0 || vonHinten(e)) return false;
   const zx = z.wer ? z.wer.x : z.x, zy = z.wer ? z.wer.y : z.y;
   const f = freieStelle(zx + (z.wer ? 0 : 18), zy, e.r || 12, bodenHoehe(zx, zy));
   const d = Math.hypot(f.x - e.x, f.y - e.y);
@@ -7026,6 +7059,275 @@ function stuetzpunktUpdate(g, dt) {
   }
 }
 
+// ================== 🪝 KLECKS-HAKEN · 🦞 HUMMER-MOBIL · 🔨 STEMPEL-HAMMER · 🤸 AUSWEICHROLLE ==================
+const HAKEN_ZEIT = 7, HAKEN_WEIT = 460, HAKEN_TEMPO = 590, HUMMER_ZEIT = 9, STEMPEL_ZEIT = 8, STEMPEL_TAKT = 0.42, HECHT_ZEIT = 0.26;
+const HUMMER_MG = { bremse: 1.7, klecks: 13, spur: 0, schaden: 9 }, HUMMER_KUGEL = { bremse: 1.2, klecks: 26, spur: 0, schaden: 40, gross: 2.6, platzen: { r: 55, schaden: 45 } };
+// Alles auf „aus“ (beim Erwischt-Werden, Wiederkommen und am Rundenende)
+const NEUE_ULTIS_AUS = { hakenT: 0, hakenZug: null, hakenCd: 0, hakenHaengt: 0, hakenStart: null, hummerT: 0, hummerBall: false, hummerCd: 0, hummerWunsch: false,
+  stempelT: 0, stempelPhase: 0, stempelWurf: false, hechtBis: 0, genauBis: 0 };
+const vonHinten = e => !e.tot && (e.hummerT > 0 || e.stempelT > 0);   // bei diesen Ultis schaut die Kamera von hinten zu
+const nahBeiMir = (e, d = 500) => e.spieler || (spieler && Math.hypot(e.x - spieler.x, e.y - spieler.y) < d);
+
+// ---------- 🪝 Klecks-Haken: Seil an eine Wand schießen und hinsausen ----------
+function hakenPunkt(e, w = e.winkel, p = e.pitch) {   // Wo trifft der Haken? (null = nichts in Reichweite)
+  const c = Math.cos(w) * Math.cos(p), s = Math.sin(w) * Math.cos(p), v = Math.sin(p), h0 = hAbs(e) + (e.spieler ? AUGE : 28);
+  for (let d = 12; d <= HAKEN_WEIT; d += 4) {
+    const x = e.x + c * d, y = e.y + s * d, h = h0 + v * d;
+    if (x < 2 || y < 2 || x > W - 2 || y > H - 2) return h < WAND_H + 60 ? { x, y, h: Math.max(0, h - 20) } : null;   // Rand der Arena
+    const b = bodenHoehe(x, y);
+    if (h <= b) return { x, y, h: b };
+    if (h < WAND_H && istWand(x, y)) return { x, y, h: Math.max(b, h - 20) };
+  }
+  return null;
+}
+function hakenSchuss(e, w, p) {   // läuft bei dem, der die Figur steuert
+  if (!(e.hakenT > 0) || e.hakenCd > zeit || e.tot || e.superSprung) return;
+  e.hakenCd = zeit + 0.35;
+  const z = hakenPunkt(e, w, p);
+  if (!z) { if (e.spieler) { meldung('🪝 Zu weit weg! Ziel auf eine Wand.'); ton('klick'); } return; }
+  e.hakenZug = z; e.hakenHaengt = 1.2; e.vz = 0;
+  if (nahBeiMir(e)) ton('bogen', e.spieler ? 1 : 0.5);
+}
+function hakenBewegen(e, dt) {   // am Seil ziehen lassen – ersetzt das normale Laufen
+  const z = e.hakenZug;
+  e.taucht = false; e.vz = 0;
+  if (z.da) {   // hängt an der Wand
+    e.vx = e.vy = 0; e.hakenHaengt -= dt;
+    if (e.hakenHaengt <= 0) e.hakenZug = null;
+    return;
+  }
+  const x0 = e.x, y0 = e.y;
+  let h = hAbs(e), fest = false;
+  const n = Math.max(1, Math.ceil(HAKEN_TEMPO * dt / 6)), schritt = HAKEN_TEMPO * dt / n;
+  for (let i = 0; i < n && !fest; i++) {
+    const dx = z.x - e.x, dy = z.y - e.y, dz = z.h - h, d = Math.hypot(dx, dy, dz);
+    if (d < schritt + 1) { fest = true; break; }
+    const nx = e.x + dx / d * schritt, ny = e.y + dy / d * schritt, nh = h + dz / d * schritt;
+    if (!kollidiert(nx, ny, e.r, nh)) { e.x = nx; e.y = ny; h = nh; }
+    else if (z.h > h + 1) h += schritt;                      // Kante im Weg: erst mal hoch
+    else fest = true;
+    h = Math.max(h, bodenHoehe(e.x, e.y));
+  }
+  const gb = BASIS[gegner(e.team)], gd = Math.hypot(e.x - gb.x, e.y - gb.y);   // die gegnerische Basis bleibt verboten
+  if (modus === 'match' && spielArt !== 'story' && gd < 100) { e.x = gb.x + (e.x - gb.x) / (gd || 1) * 100; e.y = gb.y + (e.y - gb.y) / (gd || 1) * 100; fest = true; }
+  e.z = Math.max(0, h - bodenHoehe(e.x, e.y));
+  e.vx = dt > 0 ? Math.max(-600, Math.min(600, (e.x - x0) / dt)) : 0; e.vy = dt > 0 ? Math.max(-600, Math.min(600, (e.y - y0) / dt)) : 0;
+  if (fest) {
+    if (nahBeiMir(e)) ton('platsch', e.spieler ? 0.6 : 0.3);
+    spritzer(e.x, e.y, h + 14, e.team, 12, 180);
+    if (e.z < 3) { e.hakenZug = null; e.z = 0; e.landT = 0.25; } else { z.da = true; e.vx = e.vy = 0; }
+  }
+}
+// Startplatz merken – und wenn die Zeit um ist, per Supersprung dorthin zurück
+function hakenWache(e) {
+  if (e.hakenT > 0) { if (!e.hakenStart) e.hakenStart = { x: e.x, y: e.y }; return; }
+  e.hakenZug = null;
+  if (!e.hakenStart) return;
+  const s = e.hakenStart; e.hakenStart = null;
+  if (e.spieler) meldung('🪝 Zeit um – zurück zum Startpunkt!');
+  sprungStarten(e, s);
+}
+function hakenUpdate(e, dt) {   // (Gastgeber / allein)
+  e.hakenT = Math.max(0, e.hakenT - dt); e.hakenMalT = (e.hakenMalT || 0) - dt;
+  if (e.hakenZug && e.hakenMalT <= 0) { e.hakenMalT = 0.07; if (!istWand(e.x, e.y)) klecks(e.x, e.y, 15, e.team, e, false); }   // tropft unterwegs
+}
+function baueSeil(team) {
+  const g = new THREE.Group(), geo = new THREE.CylinderGeometry(1, 1, 1, 6); geo.rotateX(Math.PI / 2); geo.translate(0, 0, 0.5);   // zeigt nach +z (für lookAt)
+  const seil = new THREE.Mesh(geo, tintenMaterial(team, 0.4)), haken = kugel(teamMat[team], 4.5, 0, 0, 0);
+  g.add(seil, haken); g.userData = { seil, haken }; g.visible = false;
+  return g;
+}
+
+// ---------- 🦞 Hummer-Mobil: linke Schere = schnell, rechte Schere = dicke Kugeln, Shift = zusammenrollen ----------
+function baueHummer(team) {
+  const g = new THREE.Group(), m = mat(TEAMS[team].col, { roughness: 0.3, metalness: 0.25 }), d = mat(TEAMS[team].dunkel, { roughness: 0.4 }), hell = mat(TEAMS[team].hell, { roughness: 0.3 });
+  const koerper = new THREE.Group(); g.add(koerper);
+  koerper.add(kugel(m, 17, 4, 24, 0, 1.45, 0.75, 1.05), kugel(d, 15, 4, 18, 0, 1.4, 0.6, 1.05));          // Panzer + Bauch
+  koerper.add(kugel(mat('#bdf3ff', { transparent: true, opacity: 0.55, roughness: 0 }), 9, 2, 35, 0, 1.2, 0.9, 1), ringY(MAT_METALL, 10, 1, 2, 33, 0));   // Glaskuppel
+  for (const s of [-1, 1]) koerper.add(zylinder(MAT_GRAU, 1, 1, 9, 22, 34, s * 6), kugel(MAT_WEISS, 4, 23, 40, s * 6), kugel(MAT_SCHWARZ, 2.1, 26, 40.5, s * 6.4));   // Stielaugen
+  const fuehler = [];
+  for (const s of [-1, 1]) { const f = new THREE.Group(); f.position.set(26, 28, s * 4); const k = zylinderX(d, 0.9, 0.3, 34, 17, 0, 0); f.add(k); f.rotation.set(0, -s * 0.35, 0.5); koerper.add(f); fuehler.push(f); }
+  const schwanz = [];                                                                                       // Schwanz aus Ringen + Fächer
+  let halter = koerper, lx = -18, ly = 22;
+  for (let i = 0; i < 4; i++) { const t = new THREE.Group(); t.position.set(lx, ly, 0); t.add(kugel(i % 2 ? hell : m, 12 - i * 1.7, -4, 0, 0, 0.75, 0.8, 1.1)); halter.add(t); schwanz.push(t); halter = t; lx = -9; ly = 0; }
+  for (const a of [-0.6, 0, 0.6]) { const f = kugel(d, 7, -13, 0, a * 11, 1.2, 0.25, 0.7); f.rotation.y = a; halter.add(f); }
+  const beine = [];
+  for (const s of [-1, 1]) for (let i = 0; i < 3; i++) {
+    const b = new THREE.Group(); b.position.set(12 - i * 11, 17, s * 14);
+    const o = zylinderZ(MAT_GRAU, 1.8, 1.8, 13, 0, 3, s * 6); o.rotation.x += -s * 0.45;
+    b.add(o, kugel(MAT_METALL, 2.4, 0, 6, s * 12), zylinder(d, 1.9, 0.8, 22, 0, -5.5, s * 13)); koerper.add(b); beine.push(b);
+  }
+  const scheren = [];
+  for (const s of [-1, 1]) {   // s = -1: links (Minigun), s = 1: rechts (Kanone)
+    const a = new THREE.Group(); a.position.set(20, 22, s * 17); koerper.add(a);
+    a.add(zylinderX(MAT_GRAU, 3, 3, 14, 5, 0, 0), kugel(MAT_METALL, 4, 12, 0, 0));
+    const oben = kugel(m, 9, 20, 4, 0, 1.5, 0.55, 0.8), unten = kugel(hell, 8, 20, -4, 0, 1.4, 0.45, 0.75); a.add(oben, unten);
+    if (s < 0) for (let i = 0; i < 3; i++) a.add(zylinderX(MAT_METALL, 0.9, 0.9, 14, 32, Math.cos(i * 2.1) * 2, Math.sin(i * 2.1) * 2));
+    else a.add(zylinderX(MAT_GRAU, 4.2, 3.4, 13, 32, 0, 0), ringX(MAT_GOLD, 4.3, 0.8, 38, 0, 0));
+    scheren.push({ a, oben, unten });
+  }
+  const ball = new THREE.Group(); ball.position.y = 22; g.add(ball);                                        // zusammengerollt
+  ball.add(kugel(m, 22, 0, 0, 0));
+  for (let i = 0; i < 6; i++) { const r = new THREE.Mesh(new THREE.TorusGeometry(22.3, 1.6, 6, 28, Math.PI), i % 2 ? hell : d); r.rotation.x = i * Math.PI / 3; r.rotation.y = Math.PI / 2; ball.add(r); }
+  for (const s of [-1, 1]) ball.add(kugel(MAT_GRAU, 6, 0, 0, s * 20, 1, 1, 0.5));
+  g.userData = { koerper, ball, fuehler, schwanz, beine, scheren }; g.visible = false;
+  return g;
+}
+function hummerSchiessen(e) {
+  const wunsch = e.hummerWunsch; e.hummerWunsch = false;
+  if (e.hummerBall) return;
+  const c = Math.cos(e.winkel), s = Math.sin(e.winkel), h = hAbs(e) + 24;
+  if (wunsch && !(e.hummerCd > zeit)) {   // rechte Schere: dicke Kugel, die platzt
+    e.hummerCd = zeit + 0.95; e.rueck = 1.2;
+    tropfen(e.x + c * 34 - s * 17, e.y + s * 34 + c * 17, h, e.winkel, e.pitch + 0.09, 620, HUMMER_KUGEL, e.team, e);
+    if (nahBeiMir(e, 400)) ton('wurf', e.spieler ? 1 : 0.5);
+  }
+  if (e.schiesst && e.schussCd <= 0) {    // linke Schere: Dauerfeuer
+    e.schussCd = 0.07; e.rueck = 0.6;
+    const a = e.winkel + (Math.random() - 0.5) * 0.1;
+    tropfen(e.x + c * 34 + s * 17, e.y + s * 34 - c * 17, h, a, e.pitch + 0.03 + (Math.random() - 0.5) * 0.04, 680, HUMMER_MG, e.team, e);
+    if (nahBeiMir(e, 350)) ton('schuss', e.spieler ? 0.6 : 0.3);
+  }
+}
+function hummerUpdate(e, dt) {   // (Gastgeber / allein)
+  e.hummerT -= dt;
+  if (e.hummerBall) {
+    e.hummerMalT = (e.hummerMalT || 0) - dt;
+    if (e.hummerMalT <= 0 && Math.hypot(e.vx, e.vy) > 30) { e.hummerMalT = 0.05; if (!istWand(e.x, e.y) && e.z < 20) klecks(e.x, e.y, 24, e.team, e, false); }
+    for (const f of kleckse) if (f.team !== e.team && !f.tot && !(f.rammCd > 0) && Math.hypot(f.x - e.x, f.y - e.y) < 34 && Math.abs(hAbs(f) - hAbs(e)) < 35 && Math.hypot(e.vx, e.vy) > 120) {
+      f.rammCd = 0.5; treffen(f, 45, e); spritzer(f.x, f.y, hAbs(f) + 15, e.team, 12, 220); if (nahBeiMir(e, 400)) ton('ramm', 0.7);
+    }
+  }
+  if (e.hummerT > 0 && e.panzer > 0) return;
+  if (e.spieler && e.panzer <= 0) meldung('🦞💥 Dein Hummer-Mobil ist kaputt!');
+  e.hummerT = 0; e.panzer = 0; e.hummerBall = false; e.hummerWunsch = false;
+  spritzer(e.x, e.y, hAbs(e) + 20, e.team, 35, 280); if (nahBeiMir(e)) ton('platsch', 0.7);
+}
+
+// ---------- 🔨 Stempel-Hammer: halten = loshämmern, Rechtsklick = werfen ----------
+function baueStempel(team) {   // zeigt nach +x, der Stempel-Kopf sitzt vorne am Stiel
+  const g = new THREE.Group(), arm = new THREE.Group(), m = mat(TEAMS[team].col, { roughness: 0.3 }), d = mat(TEAMS[team].dunkel); g.add(arm);
+  arm.add(zylinderX(mat('#8a5a2e', { roughness: 0.6 }), 1.8, 1.8, 46, 19, 0, 0), kugel(MAT_GOLD, 2.8, -4, 0, 0), ringX(MAT_GOLD, 2.3, 0.6, 30, 0, 0));
+  const kopf = new THREE.Group(); kopf.position.set(44, 0, 0); arm.add(kopf);
+  kopf.add(zylinder(m, 13, 13, 22, 0, 0, 0), ringY(MAT_GOLD, 13.2, 1.1, 0, 8, 0), ringY(MAT_WEISS, 13.2, 1.1, 0, -6, 0));
+  for (const s of [-1, 1]) {   // unten und oben ein Stempel-Kissen mit Klecks-Gesicht
+    kopf.add(zylinder(d, 14.5, 14.5, 3, 0, s * 12, 0), kugel(MAT_WEISS, 2.6, 3, s * 13.6, 4.5, 1, 0.4, 1), kugel(MAT_WEISS, 2.6, 3, s * 13.6, -4.5, 1, 0.4, 1), kugel(MAT_WEISS, 5, -5, s * 13.6, 0, 0.35, 0.2, 1));
+  }
+  g.userData = { arm }; g.visible = false;
+  return g;
+}
+function stempelWinkel(e) {   // Ausholen (hoch über den Kopf), dann RUMMS nach unten
+  const p = e.stempelPhase || 0; if (!p) return 1.15;
+  if (p < 0.6) { const f = p / 0.6; return -0.45 + (1 - (1 - f) * (1 - f)) * 2.5; }
+  const f = (p - 0.6) / 0.4; return 2.05 - f * f * 2.5;
+}
+function stempelUpdate(e, dt) {   // (Gastgeber / allein)
+  e.stempelT = Math.max(0, e.stempelT - dt);
+  if (e.stempelWurf) { stempelWerfen(e); return; }
+  if (!e.schiesst) { e.stempelPhase = 0; return; }
+  e.stempelPhase = (e.stempelPhase || 0.35) + dt / STEMPEL_TAKT;   // der erste Schlag kommt etwas schneller
+  if (e.stempelPhase < 1) return;
+  e.stempelPhase = Math.max(0.01, e.stempelPhase - 1);
+  let x = e.x + Math.cos(e.winkel) * 42, y = e.y + Math.sin(e.winkel) * 42;
+  if (istWand(x, y)) { x = e.x + Math.cos(e.winkel) * 12; y = e.y + Math.sin(e.winkel) * 12; }
+  explodieren(Math.max(5, Math.min(W - 5, x)), Math.max(5, Math.min(H - 5, y)), 48, 135, e.team, e, false);
+  if (e.spieler) wackeln = Math.max(wackeln, 0.18);
+}
+function stempelWerfen(e) {
+  e.stempelWurf = false; e.stempelT = 0; e.stempelPhase = 0;
+  const d = Math.max(120, Math.min(500, 300 + e.pitch * 600));
+  bombeWerfen(e, e.x + Math.cos(e.winkel) * d, e.y + Math.sin(e.winkel) * d, { ulti: true, art: 'stempel', max: 520, dauer: 0.35 + d / 750, hoehe: 80, r: 95, schaden: 160 });
+  if (nahBeiMir(e)) ton('wurf');
+}
+function baueStempelFlug(team) { const g = new THREE.Group(), s = baueStempel(team); s.visible = true; s.position.x = -30; g.add(s); return g; }   // dreht sich um den Kopf
+
+// ---------- 🤸 Ausweichrolle vom Rollspritzer: 2 Rollen hintereinander, danach kurz ganz genau zielen ----------
+function hechten(e, dx, dy) {
+  const w = WAFFEN[e.waffe];
+  if (!w || !w.hechten || e.tot || e.taucht || e.z > 4 || e.hechtBis > zeit || e.superSprung) return false;
+  if (zeit > (e.hechtKette || 0)) e.hechtNr = 0;
+  if (e.hechtNr >= 2) return false;
+  if (e.tinte < w.hechten) { if (e.spieler) leerHinweis = 1.5; return false; }
+  e.hechtNr++; e.hechtKette = zeit + 1.1;
+  hechtStart(e, dx || dy ? Math.atan2(dy, dx) : e.winkel);
+  if (e.spieler && istGast()) mp.bitte.ro = r2(e.hechtW);
+  if (nahBeiMir(e, 400)) ton('wusch', e.spieler ? 1 : 0.4);
+  return true;
+}
+function hechtStart(e, w) {   // (beim Gastgeber auch für Freunde)
+  e.hechtW = w; e.hechtBis = zeit + HECHT_ZEIT; e.genauBis = zeit + HECHT_ZEIT + 1.1; e.tinte = Math.max(0, e.tinte - ((WAFFEN[e.waffe] || {}).hechten || 0));
+  spritzer(e.x, e.y, hAbs(e) + 2, e.team, 10, 150);
+  if (!istGast() && !istWand(e.x, e.y)) klecks(e.x, e.y, 20, e.team, e);
+}
+
+// ---------- 🤖 Bots mit den neuen Sachen ----------
+function neueUltisKi(b, dt) {
+  if (b.tot || b.superSprung || b.inBox) return;
+  hakenWache(b);
+  if (!(b.hakenT > 0 || b.hummerT > 0 || (WAFFEN[b.waffe] && WAFFEN[b.waffe].hechten))) return;
+  let feind = null, fd = 450;
+  for (const f of kleckse) { if (f.team === b.team || f.tot || f.inBox || tauchtVersteckt(f)) continue; const d = Math.hypot(f.x - b.x, f.y - b.y); if (d < fd && sicht(b.x, b.y, f.x, f.y)) { fd = d; feind = f; } }
+  const zuF = feind ? Math.atan2(feind.y - b.y, feind.x - b.x) : 0;
+  b.sonderT = (b.sonderT || 0) - dt;
+  if (b.hakenT > 0) {
+    if (!b.hakenZug && b.sonderT <= 0) { b.sonderT = 0.7 + Math.random() * 0.7; hakenSchuss(b, feind ? zuF + (Math.random() - 0.5) * 1.4 : Math.random() * 7, 0.05 + Math.random() * 0.2); }
+  } else if (b.hummerT > 0) {
+    if (b.sonderT <= 0) { b.sonderT = 0.6; b.hummerBall = !feind || fd > 340; }   // weit weg: hinrollen
+    if (feind && fd < 340 && Math.abs(winkelDiff(b.winkel, zuF)) < 0.25) b.hummerWunsch = true;
+  } else if (feind && fd < 260 && b.schiesst && Math.random() < dt * 0.7) hechten(b, Math.cos(zuF + Math.PI / 2 * (b.nr % 2 ? 1 : -1)), Math.sin(zuF + Math.PI / 2 * (b.nr % 2 ? 1 : -1)));
+}
+
+// ---------- Bild: Seil, Hummer, Stempel, Rolle ----------
+function neueUltisZeigen(e, g, istIch, dt) {
+  const seil = !e.tot && e.hakenZug && !e.superSprung;
+  e.seilMesh.visible = !!seil;
+  if (seil) {
+    const u = e.seilMesh.userData, c = Math.cos(e.winkel), s = Math.sin(e.winkel), z = e.hakenZug;
+    const x = e.x + c * 12 - s * 9, y = e.y + s * 12 + c * 9, h = hAbs(e) + (istIch ? 24 : 22), zh = z.h + (z.h > bodenHoehe(z.x, z.y) + 1 ? 20 : 0);
+    const l = Math.max(1, Math.hypot(z.x - x, z.y - y, zh - h));
+    u.seil.position.set(x, h, y); u.seil.lookAt(z.x, zh, z.y); u.seil.scale.set(1.3, 1.3, l); u.haken.position.set(z.x, zh, z.y);
+  }
+  const hu = !e.tot && e.hummerT > 0, st = !e.tot && e.stempelT > 0;
+  e.hummerMesh.visible = hu; e.stempelMesh.visible = st && !e.taucht;
+  if (hu) {
+    e.koerper.visible = false;
+    const u = e.hummerMesh.userData, v = Math.hypot(e.vx, e.vy), ph = zeit * (3 + v * 0.12);
+    e.hummerMesh.position.set(e.x, hAbs(e), e.y);
+    u.koerper.visible = !e.hummerBall; u.ball.visible = !!e.hummerBall;
+    if (e.hummerBall) { e.hummerMesh.rotation.y = v > 20 ? -Math.atan2(e.vy, e.vx) : -e.winkel; u.ball.rotation.z -= v * dt / 22; }
+    else {
+      const lauf = Math.min(1, v / 80);
+      e.hummerMesh.rotation.y = -e.winkel; u.koerper.position.y = Math.sin(ph * 2) * 1.2 * lauf;
+      u.beine.forEach((b, i) => { b.rotation.z = Math.sin(ph + i * 2.1) * 0.35 * lauf; });
+      u.schwanz.forEach((t, i) => { t.rotation.z = 0.14 + Math.sin(zeit * 3 - i * 0.6) * 0.07; });
+      u.fuehler.forEach((f, i) => { f.rotation.z = 0.5 + Math.sin(zeit * 4 + i) * 0.15; });
+      u.scheren.forEach((k, i) => { k.a.rotation.z = e.pitch * 0.8; k.a.position.x = 20 - (e.rueck > 0.8 ? i : 1 - i) * e.rueck * 3; const auf = 0.12 + Math.abs(Math.sin(zeit * 5 + i)) * 0.12; k.oben.rotation.z = auf; k.unten.rotation.z = -auf; });
+    }
+  }
+  if (st) { e.stempelMesh.position.set(e.x, g.position.y + 24, e.y); e.stempelMesh.rotation.y = -e.winkel; e.stempelMesh.userData.arm.rotation.z = stempelWinkel(e); }
+  if (e.hechtBis > zeit && !e.tot) {   // Purzelbaum in Rollrichtung (dreht sich um die Körpermitte)
+    const w = -(1 - (e.hechtBis - zeit) / HECHT_ZEIT) * Math.PI * 2;
+    g.rotation.y = -(e.hechtW || 0); e.koerper.rotation.z = w; e.koerper.position.x = 18 * Math.sin(w); e.koerper.position.y = 18 - 18 * Math.cos(w); e.hechtBild = true;
+  } else if (e.hechtBild) { e.hechtBild = false; e.koerper.rotation.z = 0; e.koerper.position.x = 0; e.koerper.position.y = 0; }
+}
+function neueUltisHud(p, cw, ch) {
+  if (p.tot) return;
+  ctx.textAlign = 'center';
+  if (p.hakenT > 0) {
+    const da = !!hakenPunkt(p);
+    textMitRand(`🪝 KLECKS-HAKEN (${Math.ceil(p.hakenT)} s)`, cw / 2, ch * 0.74, 28, '#ffd166');
+    textMitRand(p.hakenZug && p.hakenZug.da ? 'Leertaste = abspringen' : da ? 'Rechte Maustaste = hinsausen!' : 'Zu weit weg …', cw / 2, ch * 0.74 + 30, 20, da ? '#7dffb0' : '#ffffff');
+  }
+  if (p.hummerT > 0) {
+    textMitRand(`🦞 HUMMER-MOBIL (${Math.ceil(p.hummerT)} s)`, cw / 2, ch * 0.8, 28, '#ffd166');
+    textMitRand('Links = Dauerfeuer · Rechts = dicke Kugel · Shift = rollen', cw / 2, ch * 0.8 + 28, 18, '#ffffff');
+  }
+  if (p.stempelT > 0) {
+    textMitRand(`🔨 STEMPEL-HAMMER (${Math.ceil(p.stempelT)} s)`, cw / 2, ch * 0.8, 28, '#ffd166');
+    textMitRand('Links halten = hämmern · Rechts = werfen', cw / 2, ch * 0.8 + 28, 18, '#ffffff');
+  }
+}
+
 // ================== ULTIS ==================
 function ultiStarten(e, zx, zy) {
   if (e.ulti < 1 || e.tot) return;
@@ -7106,6 +7408,18 @@ function ultiStarten(e, zx, zy) {
       spritzer(e.x, e.y, hAbs(e) + 10, e.team, 20, 200);
       if (e.spieler || (spieler && Math.hypot(e.x - spieler.x, e.y - spieler.y) < 600)) ton('sprung');
       break;
+    case 'haken':   // 🪝 Seil schießen (Rechtsklick), am Ende zurück zum Startpunkt
+      e.hakenT = HAKEN_ZEIT; e.hakenCd = 0; e.taucht = false;
+      if (e.spieler) meldung('🪝 Ziel auf eine Wand und drück die rechte Maustaste!');
+      break;
+    case 'hummer':   // 🦞 einsteigen
+      e.hummerT = HUMMER_ZEIT; e.panzer = 100; e.hummerBall = false; e.hummerWunsch = false; e.hummerCd = 0; e.taucht = false; e.laden = false; e.ladung = 0; e.lingT = 0; e.schirmAuf = false;
+      spritzer(e.x, e.y, hAbs(e) + 10, e.team, 30, 240);
+      break;
+    case 'stempel':   // 🔨 Riesenstempel in die Hand
+      e.stempelT = STEMPEL_ZEIT; e.stempelPhase = 0; e.stempelWurf = false; e.taucht = false; e.laden = false; e.ladung = 0; e.lingT = 0; e.schirmAuf = false;
+      spritzer(e.x, e.y, hAbs(e) + 10, e.team, 20, 200);
+      break;
     case 'kuehlbox': {   // 🥤 Kühlbox mit Supergetränken hinstellen
       const c = Math.cos(e.winkel), s = Math.sin(e.winkel);
       const f = freieStelle(e.x + c * 30, e.y + s * 30, 16, hAbs(e));
@@ -7159,7 +7473,8 @@ function treffen(e, schaden, wer) {
   }
   if (e.tot || e.schild > 0 || e.gigaT > 0 || e.kugelT > 0) return;   // Gigafisch und Tuffkugel sind unverwundbar
   if (e.inBox || (e.superSprung && e.superSprung.box)) return;      // 📦 in der Start-Box und beim Rausfliegen auch
-  if (e.panzer > 0) {   // Farbpanzer fängt Schaden ab
+  if (e.stempelT > 0) schaden *= 0.6;   // 🔨 der dicke Stempel hält etwas ab
+  if (e.panzer > 0) {   // Farbpanzer (und Hummer-Mobil) fängt Schaden ab
     const ab = Math.min(e.panzer, schaden); e.panzer -= ab; schaden -= ab;
     if (schaden <= 0) { if (e.spieler) ton('treffer'); return; }
   }
@@ -7172,7 +7487,7 @@ function treffen(e, schaden, wer) {
 
 function erwischt(e, wer) {
   const trank = e.trankBis > zeit; e.trankBis = 0;   // 🥤 Getränk ist weg – aber man ist schneller wieder da
-  e.tot = true; e.wiederT = e.puppe ? 1.5 : trank ? 2.2 : 4; e.tode++; e.todT = 0.5; e.tauchAnim = 0; e.taucht = false; e.laden = false; e.ladung = 0; e.lingT = 0; e.slam = false; e.z = 0; e.vz = 0; e.laserT = 0; e.werferT = 0; e.kugelT = 0; e.panzer = 0; e.panzerT = 0; e.gigaT = 0; e.trifT = 0; e.dashT = 0; e.saugerT = 0; e.saugMenge = 0; e.superSprung = null; e.sprungBlob = false; e.markiertBis = 0; e.hammerT = 0; e.hammerSchlag = -1; e.koederZielT = 0;
+  e.tot = true; e.wiederT = e.puppe ? 1.5 : trank ? 2.2 : 4; e.tode++; e.todT = 0.5; e.tauchAnim = 0; e.taucht = false; e.laden = false; e.ladung = 0; e.lingT = 0; e.slam = false; e.z = 0; e.vz = 0; e.laserT = 0; e.werferT = 0; e.kugelT = 0; e.panzer = 0; e.panzerT = 0; e.gigaT = 0; e.trifT = 0; e.dashT = 0; e.saugerT = 0; e.saugMenge = 0; e.superSprung = null; e.sprungBlob = false; e.markiertBis = 0; e.hammerT = 0; e.hammerSchlag = -1; e.koederZielT = 0; Object.assign(e, NEUE_ULTIS_AUS);
   const farbe = wer ? wer.team : gegner(e.team);
   klecks(e.x, e.y, 45, farbe, wer);
   spritzer(e.x, e.y, 15, farbe, 40, 260);
@@ -7332,8 +7647,8 @@ function ki(b, dt) {
   // Ulti benutzen
   if (b.ulti >= 1) {
     const art = b.ultiArt;
-    const nurMitFeind = ['wirbel', 'laser', 'schild', 'panzer', 'werfer', 'kugel', 'gigafisch', 'lautsprecher', 'sauger', 'hammerhai', 'stuetzpunkt'].includes(art);
-    if (feind && (art !== 'wirbel' || fd < 150) && (art !== 'hammerhai' || (fd > 110 && fd < 480)) && (art !== 'stuetzpunkt' || fd < 420) && (art !== 'kuehlbox' || fd > 260) && (art !== 'welle' || fd < 350) && (art !== 'kugel' || fd < 300)) ultiStarten(b, feind.x, feind.y);
+    const nurMitFeind = ['wirbel', 'laser', 'schild', 'panzer', 'werfer', 'kugel', 'gigafisch', 'lautsprecher', 'sauger', 'hammerhai', 'stuetzpunkt', 'hummer', 'stempel', 'haken'].includes(art);
+    if (feind && (art !== 'wirbel' || fd < 150) && (art !== 'hammerhai' || (fd > 110 && fd < 480)) && (art !== 'stuetzpunkt' || fd < 420) && (art !== 'stempel' || fd < 260) && (art !== 'kuehlbox' || fd > 260) && (art !== 'welle' || fd < 350) && (art !== 'kugel' || fd < 300)) ultiStarten(b, feind.x, feind.y);
     else if (!feind && !nurMitFeind && Math.random() < dt * 0.3) {
       const z = k.ziel || { x: W / 2, y: H / 2 }; b.winkel = Math.atan2(z.y - b.y, z.x - b.x); ultiStarten(b, z.x, z.y);
     } else if (!feind && art === 'wirbel' && Math.random() < dt * 0.15 && besitzer(b.x, b.y) !== b.team + 1) ultiStarten(b, b.x, b.y);
@@ -7346,7 +7661,8 @@ function ki(b, dt) {
     b.winkel = drehe(b.winkel, zielA, dt * (roentgen ? 0.9 : 5));   // mit dem Hochdruckfärber dreht man sich nur langsam
     b.pitch = botPitch(b, fd, hAbs(feind) + 22);
     const gutGezielt = Math.abs(winkelDiff(b.winkel, a)) < 0.35;
-    if (b.panzerT > 0) b.schiesst = gutGezielt && fd < 330;
+    if (b.panzerT > 0 || b.hummerT > 0) b.schiesst = gutGezielt && fd < 330;
+    else if (b.stempelT > 0) b.schiesst = fd < 200;
     else if (b.werferT > 0) { b.schiesst = gutGezielt && fd < 550; k.zielPunkt = { x: feind.x, y: feind.y }; }
     else if (typVon(b.waffe) === 'sniper') {
       b.schiesst = gutGezielt && !(b.laden && b.ladung >= 0.75 + (b.nr % 2) * 0.2);
@@ -7435,6 +7751,7 @@ function ki(b, dt) {
     if (imGleis(b.x, b.y, b.r + 8)) { dx = b.x < gl.x + gl.w / 2 ? -1 : 1; dy = 0; b.willTauchen = false; }
     else if (imGleis(b.x + dx * 45, b.y + dy * 45, b.r)) { dx = 0; if (!dy) dy = b.y < H / 2 ? 1 : -1; }
   }
+  if (b.stempelT > 0 && feind && !(k.umwegT > 0)) { const a = Math.atan2(feind.y - b.y, feind.x - b.x); [dx, dy] = ausweichen(b, Math.cos(a), Math.sin(a)); }   // 🔨 drauf!
   bewege(b, dx, dy, dt);
 }
 
@@ -7450,9 +7767,19 @@ function steuerung(p, dt) {
   const l = Math.hypot(dx, dy); if (l) { dx /= l; dy /= l; }
   const abkoppler = !!(WAFFEN[p.waffe] && WAFFEN[p.waffe].abkoppeln);   // Abkoppler: rechte Maustaste = Schirm losschicken (abtauchen dann nur mit Shift)
   const schwert = typVon(p.waffe) === 'tana';   // Schwerter: rechte Maustaste = Dash
-  p.willTauchen = tasten.ShiftLeft || tasten.ShiftRight || (maus.rechts && !abkoppler && !schwert);
-  if (schwert && maus.rechts && !p.rechtsVorher) tanaDash(p);
-  if (abkoppler && maus.rechts && !p.rechtsVorher) { if (istGast()) mp.bitte.ak = 1; else p.abkoppelWunsch = true; }
+  const rolle = !!(WAFFEN[p.waffe] && WAFFEN[p.waffe].hechten), shift = !!(tasten.ShiftLeft || tasten.ShiftRight);
+  const sonder = p.hakenT > 0 || p.hummerT > 0 || p.stempelT > 0;   // 🪝🦞🔨 da macht die rechte Maustaste etwas anderes
+  hakenWache(p); if (p.superSprung) return;
+  p.hummerBall = p.hummerT > 0 && shift;
+  p.willTauchen = !vonHinten(p) && (shift || (maus.rechts && !abkoppler && !schwert && !rolle && !sonder));
+  const rechtsNeu = maus.rechts && !p.rechtsVorher;
+  if (p.hakenT > 0 && rechtsNeu) hakenSchuss(p);
+  if (p.hummerT > 0 && maus.rechts) { if (istGast()) mp.bitte.hk = 1; else p.hummerWunsch = true; }
+  if (p.stempelT > 0 && rechtsNeu) { if (istGast()) mp.bitte.sw = 1; else p.stempelWurf = true; }
+  if (rolle && rechtsNeu && !sonder) hechten(p, dx, dy);
+  if (p.hakenZug && sprungWunsch) { p.hakenZug = null; p.vz = 360; p.z = Math.max(p.z, 0.01); sprungWunsch = false; ton('sprung'); }   // 🪝 vom Seil abspringen
+  if (schwert && !sonder && maus.rechts && !p.rechtsVorher) tanaDash(p);
+  if (abkoppler && !sonder && maus.rechts && !p.rechtsVorher) { if (istGast()) mp.bitte.ak = 1; else p.abkoppelWunsch = true; }
   p.rechtsVorher = maus.rechts;
   p.schiesst = maus.links;
   p.schirmHalten = !!tasten.KeyF;   // ☂️ F halten = Schirm auf, ohne zu schießen
@@ -7523,7 +7850,7 @@ function update(dt) {
       if (e.wiederT <= 0) {
         const p = spawnPunkt(e);
         Object.assign(e, { x: p.x, y: p.y, z: 0, vx: 0, vy: 0, vz: 0, hp: 100, tinte: 100, tot: false, letzterTreffer: 9,
-          winkel: startBlick(e), pitch: 0, schild: 0, spawnT: 0.45, z: 260, vz: -60, schwingT: 0, lebenNr: (e.lebenNr || 0) + 1, panzer: 0, panzerT: 0, werferT: 0, kugelT: 0, gigaT: 0, trifT: 0, dashT: 0, saugerT: 0, saugMenge: 0, superSprung: null, sprungBlob: false, markiertBis: 0, hammerT: 0, hammerSchlag: -1, koederZielT: 0 });
+          winkel: startBlick(e), pitch: 0, schild: 0, spawnT: 0.45, z: 260, vz: -60, schwingT: 0, lebenNr: (e.lebenNr || 0) + 1, panzer: 0, panzerT: 0, werferT: 0, kugelT: 0, gigaT: 0, trifT: 0, dashT: 0, saugerT: 0, saugMenge: 0, superSprung: null, sprungBlob: false, markiertBis: 0, hammerT: 0, hammerSchlag: -1, koederZielT: 0, ...NEUE_ULTIS_AUS });
         if (lokalGesteuert(e)) boxRein(e);   // 📦 zurück in die Start-Box
         else if (e.mensch && boxErlaubt()) { e.z = 0; e.vz = 0; }   // Freunde machen das auf ihrem eigenen Computer
         if (e.spieler) ton('plopp');
@@ -7535,7 +7862,7 @@ function update(dt) {
     else if (e.mensch) mpMenschAnwenden(e, dt);              // ein Freund (online)
     else if (e.puppe) { e.winkel = drehe(e.winkel, Math.atan2(spieler.y - e.y, spieler.x - e.x), dt * 2); bewege(e, 0, 0, dt); }   // Übungspuppe steht nur rum
     else if (e.fisch) fischKi(e, dt);                        // 🐟
-    else ki(e, dt);
+    else { neueUltisKi(e, dt); ki(e, dt); }
     schiessen(e, dt);
     if (e.laserT > 0) laserUpdate(e, dt);
     if (e.saugerT > 0) saugerUpdate(e, dt);
@@ -7543,6 +7870,9 @@ function update(dt) {
     if (e.gigaT > 0) gigaUpdate(e, dt);
     if (e.trifT > 0) trifUpdate(e, dt);
     if (e.hammerT > 0) hammerUpdate(e, dt);
+    if (e.hakenT > 0) hakenUpdate(e, dt);
+    if (e.hummerT > 0) hummerUpdate(e, dt);
+    if (e.stempelT > 0) stempelUpdate(e, dt);
     if (e.koederZielT > 0) koederZielUpdate(e, dt);
     lavaPruefen(e, dt);
     e.rueck = Math.max(0, e.rueck - dt * 8);
@@ -7902,6 +8232,10 @@ function animiereFigur(e, v, dt) {
     e.werferModell.visible = werfer; if (werfer) w.visible = false; else if (!(e.kugelT > 0)) w.visible = true;
     e.werferModell.position.copy(w.position); e.werferModell.rotation.z = e.pitch * 0.6;
   }
+  if (e.stempelT > 0 && !e.tot) {   // 🔨 beide Hände am Stiel
+    w.visible = false; const sw = stempelWinkel(e);
+    ud.arme.forEach(arm => { arm.schulter.rotation.z = Math.max(0.6, Math.min(2.9, 1.35 + sw * 0.75)); arm.ellbogen.rotation.z = 0.25; });
+  }
   if (e.hammerT > 0 && !e.tot) {   // 🦈 auf dem Haihammer: Waffe weg, beide Hände an die Griffe
     w.visible = false;
     ud.arme.forEach(arm => { arm.schulter.rotation.z = 0.75; arm.ellbogen.rotation.z = 0.5; });
@@ -7961,7 +8295,7 @@ function welt3D(dt) {
   for (const e of kleckse) {
     if (e.fisch) { fischZeigen(e, dt); continue; }   // 🐟 eigenes Modell
     const g = e.gruppe;
-    const istIch = e.spieler && ichSicht && !kameraOverride;
+    const istIch = e.spieler && ichSicht && !kameraOverride && !vonHinten(e);
     const v = Math.hypot(e.vx, e.vy);
     // Zeit-Zähler für Animationen
     e.landT = Math.max(0, e.landT - dt);
@@ -8075,6 +8409,7 @@ function welt3D(dt) {
       e.panzerMesh.position.set(e.x, hAbs(e), e.y); e.panzerMesh.rotation.y = -e.winkel;
       pud.kanone.rotation.z = e.pitch * 0.8; pud.laeufe.rotation.x += dt * (e.rueck > 0.1 ? 30 : 2);
     }
+    neueUltisZeigen(e, g, istIch, dt);
   }
   for (const s of schuesse) {   // Tropfen sind länglich in Flugrichtung
     s.mesh.position.set(s.x, s.h, s.y); s.mesh.lookAt(s.x + s.vx, s.h + s.vz, s.y + s.vy); const gr = s.w.gross || 1; if (!s.mesh.userData.pfeil) s.mesh.scale.set(0.8 * gr, 0.8 * gr, 1.7 * gr);
@@ -8128,7 +8463,7 @@ function welt3D(dt) {
     const B = p.inBox, c = Math.cos(p.winkel), s2 = Math.sin(p.winkel);
     kamera.position.set(B.x - c * 85, hAbs(p) + 62, B.y - s2 * 85);
     kamera.lookAt(B.x + (B.zx - B.x) * 0.75, bodenHoehe(B.zx, B.zy) + 10, B.y + (B.zy - B.y) * 0.75);
-  } else if (ichSicht && !p.rettung) {
+  } else if (ichSicht && !p.rettung && !vonHinten(p)) {
     const ph = hAbs(p);
     kamera.position.set(p.x, ph + augenHoehe, p.y);
     kamera.lookAt(p.x + fx * 100, ph + augenHoehe + fy * 100, p.y + fz * 100);
@@ -8142,6 +8477,7 @@ function welt3D(dt) {
     kamera.position.set(p.x - Math.cos(p.winkel) * abstand, Math.max(8, hoehe), p.y - Math.sin(p.winkel) * abstand);
     kamera.lookAt(p.x + fx * 200, ph + 35 + fy * 200, p.y + fz * 200);
   }
+  if (p.hechtBis > zeit && ichSicht && !kameraOverride && !p.tot) kamera.rotateZ(Math.sin((p.hechtBis - zeit) / HECHT_ZEIT * Math.PI) * 0.22 * (winkelDiff(p.winkel, p.hechtW) > 0 ? -1 : 1));   // 🤸 Kamera kippt mit
   if (wackeln > 0 && !kameraOverride) {   // Erdbeben beim Vulkan-Ausbruch
     const s = Math.min(1, wackeln) * 4;
     kamera.position.x += (Math.random() - 0.5) * s; kamera.position.y += (Math.random() - 0.5) * s; kamera.position.z += (Math.random() - 0.5) * s;
@@ -8169,7 +8505,7 @@ function welt3D(dt) {
     if (WAFFEN[p.waffe].nah) z -= p.rueck * 1.6;
     vmHalter.position.set(x - sx * 4 - sch.seite * 4, y + sy * 3 + sch.hoch * 3, z);   // Waffe schwingt beim Umschauen nach
     vmHalter.rotation.set(sy + (WAFFEN[p.waffe].nah ? sch.hoch * 0.55 : p.rueck * 0.1), sx + sch.seite * 0.6, Math.sin(ph) * 0.025 * amp + sch.seite * 0.2);
-    haendeWaffe.visible = ichSicht && !p.tot && p.tauchAnim < 0.9 && !kameraOverride && !(p.werferT > 0) && !(p.kugelT > 0) && !(p.panzerT > 0) && !(p.gigaT > 0) && !(p.hammerT > 0) && zoomStufe < 0.4;
+    haendeWaffe.visible = ichSicht && !p.tot && p.tauchAnim < 0.9 && !kameraOverride && !(p.werferT > 0) && !(p.kugelT > 0) && !(p.panzerT > 0) && !(p.gigaT > 0) && !(p.hammerT > 0) && !vonHinten(p) && zoomStufe < 0.4;
     if (haendeWerfer) haendeWerfer.visible = ichSicht && !p.tot && !kameraOverride && p.werferT > 0;
     if (haendeMinigun) { haendeMinigun.visible = ichSicht && !p.tot && !kameraOverride && p.panzerT > 0; haendeMinigun.userData.laeufe.rotation.x += dt * (p.rueck > 0.1 ? 30 : 2); }
     animiereWaffe(haendeWaffe.userData, p, dt, p.vx * Math.cos(p.winkel) + p.vy * Math.sin(p.winkel));
@@ -8262,6 +8598,7 @@ function hud() {
     ctx.font = '14px system-ui'; ctx.fillStyle = '#ffffffcc'; ctx.fillText('🏃 flink · ⬆️ hoch springen · 🟣 Gegnerfarbe egal · 🚀 schneller Supersprung · ⏱️ schneller wieder da', cw / 2, ch - 48);
   }
   if (spieler.hammerT > 0) { ctx.textAlign = 'center'; textMitRand(HAI_GESAMT - spieler.hammerT < HAI_AUFSTEIGEN ? '🦈 Rauf auf den Hai …' : '🦈 HAIHAMMER! Festhalten …', cw / 2, ch * 0.72, 30, '#ffd166'); }
+  neueUltisHud(spieler, cw, ch);
   if (spieler.trifT > 0) { ctx.textAlign = 'center'; textMitRand(`📡 Klick = Peilsender werfen! Noch ${spieler.trifRest} (${Math.ceil(spieler.trifT)} s)`, cw / 2, ch * 0.78, 26, '#ffd166'); }
   if (spieler.panzerT > 0) {   // im Farbpanzer
     ctx.strokeStyle = '#2b2f4a'; ctx.globalAlpha = 0.6; ctx.lineWidth = 40; ctx.strokeRect(0, 0, cw, ch); ctx.globalAlpha = 1;
@@ -8774,7 +9111,7 @@ function feierStarten(pO, pL, p3) {
   feier = { pO, pL, p3: p3 || 0, drei, sieger, mvp, phase: 0, t: 0, weiter: false, mein: spieler.team, moderator: Math.random() < 0.5 ? 'tini' : 'brummi',
     kamStart: { pos: kamera.position.toArray(), ziel: kamera.position.clone().addScaledVector(richtung, 100).toArray() } };
   for (const e of kleckse) {
-    Object.assign(e, { hammerT: 0, hammerSchlag: -1, koederZielT: 0, saugerT: 0, saugMenge: 0, markiertBis: 0, superSprung: null, sprungBlob: false, tot: false, todT: 0, spawnT: 0, taucht: false, tauchAnim: 0, schild: 0, gigaT: 0, panzerT: 0, kugelT: 0, laserT: 0, werferT: 0, trifT: 0, wirbelBis: 0, tanaDashBis: 0, schwingT: 0, laden: false, ladung: 0, rueck: 0 });
+    Object.assign(e, { ...NEUE_ULTIS_AUS, hammerT: 0, hammerSchlag: -1, koederZielT: 0, saugerT: 0, saugMenge: 0, markiertBis: 0, superSprung: null, sprungBlob: false, tot: false, todT: 0, spawnT: 0, taucht: false, tauchAnim: 0, schild: 0, gigaT: 0, panzerT: 0, kugelT: 0, laserT: 0, werferT: 0, trifT: 0, wirbelBis: 0, tanaDashBis: 0, schwingT: 0, laden: false, ladung: 0, rueck: 0 });
     e.emote = null; e.koerper.rotation.z = 0;
   }
   for (const b of bomben) wegUndEntsorgen(b.mesh); bomben = [];
@@ -11398,7 +11735,7 @@ function kabeljauTeil2(dt) {
     if (e.rettung) rettungsUpdate(e, dt);
     else if (e.rettungsMesh) e.rettungsMesh.visible = false;
     // ⚡ Spezial: immer bereit, solange noch Ladungen übrig sind (und gerade keins läuft)
-    const laeuft = e.laserT > 0 || e.kugelT > 0 || e.panzerT > 0 || e.gigaT > 0 || e.werferT > 0 || e.trifT > 0 || e.saugerT > 0 || e.hammerT > 0 || e.koederZielT > 0 || e.schild > 0 || e.slam;
+    const laeuft = e.laserT > 0 || e.kugelT > 0 || e.panzerT > 0 || e.gigaT > 0 || e.werferT > 0 || e.trifT > 0 || e.saugerT > 0 || e.hammerT > 0 || e.koederZielT > 0 || e.schild > 0 || e.slam || e.hakenT > 0 || e.hummerT > 0 || e.stempelT > 0;
     e.ulti = (e.spezialRest || 0) > 0 && !laeuft ? 1 : 0;
     // 🌊 Flut: im Wasser tut es weh
     if (!e.tot && e.z < 5 && imFlutWasser(e.x, e.y)) { e.nassT = (e.nassT || 0) + dt; if (e.nassT > 0.25) { e.nassT = 0; treffen(e, 14, null); if (e.spieler) rotBlitz = 0.3; } }
@@ -13415,6 +13752,7 @@ window.klecksInfo = {
   const menuOffen = () => K().rufMenu || K().sprungMenu;
   const ziffer = n => ({ text: String(n), tippen: String(n), groesse: 'klein',
     wenn: () => (K().rufMenu && n <= K().rufAnzahl) || (K().sprungMenu && n <= K().sprungAnzahl()) });
+  const sonder = () => { const p = K().spieler; return !!p && (p.hakenT > 0 || p.hummerT > 0 || p.stempelT > 0); };   // 🪝🦞🔨 eigene Knöpfe
   Handy.start({
     stick: 'wasd',
     umschauen: 'maus',
@@ -13431,8 +13769,12 @@ window.klecksInfo = {
       { text: '🤾', name: 'Werfen', taste: 'e', wenn: () => kampf() && K().spielArt === 'kabeljau' && K().spieler.traegt },
       { text: '⚡', name: 'ULTI!', tippen: 'q', wenn: () => kampf() && K().spieler.ulti >= 1 },
       { text: '☂️', name: 'Schirm', taste: 'f', wenn: () => kampf() && K().modus !== 'lobby' && K().waffe() && K().waffe().schirmHP > 0 },
-      { text: '🚀', name: 'Losschicken', maus: 2, wenn: () => kampf() && K().waffe() && K().waffe().abkoppeln },
-      { text: '💨', name: 'Dash', maus: 2, wenn: () => kampf() && K().waffenTyp() === 'tana' },
+      { text: '🚀', name: 'Losschicken', maus: 2, wenn: () => kampf() && K().waffe() && K().waffe().abkoppeln && !sonder() },
+      { text: '💨', name: 'Dash', maus: 2, wenn: () => kampf() && K().waffenTyp() === 'tana' && !sonder() },
+      { text: '🤸', name: 'Rolle', maus: 2, wenn: () => kampf() && K().waffe() && K().waffe().hechten && !sonder() },
+      { text: '🪝', name: 'Haken', maus: 2, groesse: 'gross', wenn: () => kampf() && K().spieler.hakenT > 0 },
+      { text: '🦞', name: 'Kugel', maus: 2, wenn: () => kampf() && K().spieler.hummerT > 0 },
+      { text: '🔨', name: 'Werfen', maus: 2, wenn: () => kampf() && K().spieler.stempelT > 0 },
       { text: '⏭️', name: 'Weiter', tippen: ' ', groesse: 'gross', wenn: () => z() === 'replay' },
       { text: '✖️', name: 'Ende', tippen: 'Escape', wenn: () => z() === 'replay' },
     ],
