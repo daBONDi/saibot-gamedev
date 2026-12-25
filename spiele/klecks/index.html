@@ -2,7 +2,7 @@
 <html lang="de">
 <head>
 <meta charset="utf-8">
-  <script src="../../sprache.js?v=10" data-spiel="klecks"></script>
+  <script src="../../sprache.js?v=11" data-spiel="klecks"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Klecks-Krieg 3D</title>
 <style>
@@ -7315,12 +7315,12 @@ function neueUltisHud(p, cw, ch) {
   ctx.textAlign = 'center';
   if (p.hakenT > 0) {
     const da = !!hakenPunkt(p);
-    textMitRand(`🪝 KLECKS-HAKEN (${Math.ceil(p.hakenT)} s)`, cw / 2, ch * 0.74, 28, '#ffd166');
-    textMitRand(p.hakenZug && p.hakenZug.da ? 'Leertaste = abspringen' : da ? 'Rechte Maustaste = hinsausen!' : 'Zu weit weg …', cw / 2, ch * 0.74 + 30, 20, da ? '#7dffb0' : '#ffffff');
+    textMitRand(`🪝 KLECKS-HAKEN (${Math.ceil(p.hakenT)} s)`, cw / 2, ch * 0.8, 28, '#ffd166');
+    textMitRand(p.hakenZug && p.hakenZug.da ? 'Leertaste = abspringen' : da ? 'Rechte Maustaste = hinsausen!' : 'Zu weit weg …', cw / 2, ch * 0.8 + 28, 18, da ? '#7dffb0' : '#ffffff');
   }
   if (p.hummerT > 0) {
     textMitRand(`🦞 HUMMER-MOBIL (${Math.ceil(p.hummerT)} s)`, cw / 2, ch * 0.8, 28, '#ffd166');
-    textMitRand('Links = Dauerfeuer · Rechts = dicke Kugel · Shift = rollen', cw / 2, ch * 0.8 + 28, 18, '#ffffff');
+    textMitRand('Links: Dauerfeuer · Rechts: Kugel · Shift: rollen', cw / 2, ch * 0.8 + 26, 16, '#ffffff');
   }
   if (p.stempelT > 0) {
     textMitRand(`🔨 STEMPEL-HAMMER (${Math.ceil(p.stempelT)} s)`, cw / 2, ch * 0.8, 28, '#ffd166');
@@ -8469,11 +8469,12 @@ function welt3D(dt) {
     kamera.lookAt(p.x + fx * 100, ph + augenHoehe + fy * 100, p.y + fz * 100);
   } else {
     // Sicht von hinten: Kamera geht nicht durch Wände
-    let abstand = 90;
-    for (let d = 10; d <= 90; d += 5) {
+    const weitWeg = p.hummerT > 0 ? 150 : p.stempelT > 0 ? 115 : 90;   // 🦞🔨 sind groß: Kamera weiter weg und höher, damit man das Fadenkreuz sieht
+    let abstand = weitWeg;
+    for (let d = 10; d <= weitWeg; d += 5) {
       if (istWand(p.x - Math.cos(p.winkel) * d, p.y - Math.sin(p.winkel) * d)) { abstand = d - 10; break; }
     }
-    const ph = hAbs(p), hoehe = ph + 58 - fy * 40;
+    const ph = hAbs(p), hoehe = ph + (p.hummerT > 0 ? 100 : p.stempelT > 0 ? 82 : 58) - fy * 40;
     kamera.position.set(p.x - Math.cos(p.winkel) * abstand, Math.max(8, hoehe), p.y - Math.sin(p.winkel) * abstand);
     kamera.lookAt(p.x + fx * 200, ph + 35 + fy * 200, p.y + fz * 200);
   }

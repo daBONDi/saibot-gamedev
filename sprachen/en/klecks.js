@@ -349,7 +349,7 @@ window.SPRACH_TEXTE = {
  "Leertaste = abspringen": "Space = jump off",
  "Rechte Maustaste = hinsausen!": "Right mouse button = zoom over!",
  "Zu weit weg …": "Too far away …",
- "Links = Dauerfeuer · Rechts = dicke Kugel · Shift = rollen": "Left = rapid fire · Right = big ball · Shift = roll",
+ "Links: Dauerfeuer · Rechts: Kugel · Shift: rollen": "Left: rapid fire · Right: ball · Shift: roll",
  "Links halten = hämmern · Rechts = werfen": "Hold left = hammer · Right = throw",
  "Rolle": "Roll",
  "Haken": "Hook",
