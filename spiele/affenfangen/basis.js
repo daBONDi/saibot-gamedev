@@ -583,8 +583,9 @@ export function basisBauen(w) {
   let hieb = 0, hackT = 0, ansicht = null, ansichtSt = 0, zielText = '', zielT = 0;
   const alt = [false, false];
   const wach = () => { const e = w.ich(); return e && w.spiel.phase === 'laeuft' && !e.baTot && !w.festgehalten(e) && !w.armlos(e); };
+  const hackeDraussen = () => !w.inLobby() || (!!w.ich() && w.ich().pos.z < -6);   // 🏠 in der Lobby ist die Spitzhacke weggesteckt, erst in der Mine kommt sie raus
   function hacken() {
-    if (!wach() || hackT > 0) return;
+    if (!wach() || hackT > 0 || !hackeDraussen()) return;
     if (!ich.h) { w.meldung('⛏️ Du hast noch keine Spitzhacke!<br><small>Kauf eine im Laden in der Lobby oder im Startraum (50 🔩)</small>', '#ffd23f', 2.5); return; }
     hackT = 0.55; hieb = 0.35; w.SFX.hieb();
     const c = w.kamera.position, dir = w.kamera.getWorldDirection(tA); let best = -1, bd = 1e9;
@@ -623,7 +624,7 @@ export function basisBauen(w) {
     bombenUpdate(dt); tabletUpdate(dt);
     hackT -= dt; hieb = Math.max(0, hieb - dt);
     if (ansichtSt !== ich.h) { if (ansicht) w.kamera.remove(ansicht); ansicht = ich.h ? hackeMesh(ich.h) : null; if (ansicht) { ansicht.scale.setScalar(0.62); w.kamera.add(ansicht); } ansichtSt = ich.h; }
-    if (ansicht) { const s = Math.sin(Math.min(1, (0.35 - hieb) / 0.35) * Math.PI) * (hieb > 0 ? 1 : 0); ansicht.visible = !w.vrAn() && !!wach(); ansicht.position.set(0.52 - s * 0.25, -0.38 + s * 0.12, -0.8 - s * 0.25); ansicht.rotation.set(-0.25 - s * 1.5, 1.2, 0.1); }
+    if (ansicht) { const s = Math.sin(Math.min(1, (0.35 - hieb) / 0.35) * Math.PI) * (hieb > 0 ? 1 : 0); ansicht.visible = !w.vrAn() && !!wach() && hackeDraussen(); ansicht.position.set(0.52 - s * 0.25, -0.38 + s * 0.12, -0.8 - s * 0.25); ansicht.rotation.set(-0.25 - s * 1.5, 1.2, 0.1); }
     greifen(dt);
     const drin = w.inLobby() && w.ich() && w.ich().pos.z < -6; if (drin && !warDrin && performance.now() - drinT > 60000) { drinT = performance.now(); w.meldung('⛏️ DIE MINE!<br><small>Sammle Beute und hau Kristalle kaputt (R). Aber leise: Hier laufen Monster herum! 🟢 Der grüne Kreis ist sicher</small>', '#ffd23f', 4); } warDrin = drin;
     // 🏠 Ausgang: reinlaufen = zurück in die Lobby
