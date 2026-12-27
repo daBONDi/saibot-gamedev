@@ -29,6 +29,7 @@ export function verwandlungBauen(w) {
     kan: null, kanOrt: null, ladT: 0, art: 2,   // 💥 wer hat die Kanone? · wo liegt sie? · wie lange lädt sie noch?
   };
   let kanLiegtT = 0, kanSyncT = 0, siegT = 0, siegText = '', kanAlt = null, kanBotT = 0, zwangT = 0;
+  let kanZiel = null, kanRatT = 12;   // 🤖 auf wen zielt der Bot gerade? · wann schießt er mal auf Verdacht?
   let augenT = 10, augeWer = null, plaene = [], tippT = 0;
   const an = () => w.spiel.modus === 'verwandlung' && !w.karte.lobby;
   const chef = () => !w.netz.aktiv || w.netz.host;
@@ -102,7 +103,8 @@ export function verwandlungBauen(w) {
   function augenLeuchten(v, affen) {
     augenT = rnd(8, 13);
     privatNah(v, AUGEN_WEIT, { a: 'auge', wer: v.id });
-    for (const b of affen) if (b.art === 'bot' && frei(b) && Math.random() < 0.2 * w.stufe() && sicht(b, v, ENTT_WEIT)) {   // 🤖 Bots passen nur manchmal auf
+    for (const b of affen) if (b.id === V.kan && b.art === 'bot' && frei(b) && Math.random() < Math.min(0.9, 0.6 * w.stufe()) && sicht(b, v, AUGEN_WEIT)) b.vwKennt = 14;   // 🔫 der mit der Kanone passt besser auf und schießt, statt zu enttarnen
+    else if (b.id !== V.kan && b.art === 'bot' && frei(b) && Math.random() < 0.2 * w.stufe() && sicht(b, v, ENTT_WEIT)) {   // 🤖 Bots passen nur manchmal auf
       b.vwKennt = 12; if (!(b.vwE > 0)) plaene.push({ e: b, um: V.uhr + rnd(0.7, 1.4) });
     }
   }
@@ -138,7 +140,7 @@ export function verwandlungBauen(w) {
   }
   // ---------- 💥 Schaumstoff-Kanone (Gastgeber) ----------
   const kanNeuer = ohne => { const l = [...w.affen.values()].filter(e => e.id !== V.wer && e !== ohne && lebt(e)); return l[Math.floor(Math.random() * l.length)] || null; };   // nie der Verwandler
-  function kanGeben(e, grund) { if (!e) return; V.ladT = 2; kanBotT = 0; w.ereignis({ k: 'vwkan', wer: e.id, g: grund, b: V.art }); }
+  function kanGeben(e, grund) { if (!e) return; V.ladT = 2; kanBotT = 0; kanZiel = null; kanRatT = rnd(9, 17); w.ereignis({ k: 'vwkan', wer: e.id, g: grund, b: V.art }); }
   function kanoneRegeln(v, affen, dt) {
     if (w.netz.aktiv && (kanSyncT -= dt) <= 0) { kanSyncT = 5; w.ereignis({ k: 'vwkan', wer: V.kan || '', p: V.kanOrt, g: 0, b: V.art }); }
     const h = V.kan && w.affen.get(V.kan);
@@ -151,15 +153,28 @@ export function verwandlungBauen(w) {
       kanLiegtT -= dt; const [x, y, z] = V.kanOrt, da = e => Math.hypot(e.pos.x - x, e.pos.z - z) < 1.4 && Math.abs(e.pos.y - y) < 2.2;
       const e = affen.find(b => frei(b) && da(b)); if (e) kanGeben(e, 3); else if (kanLiegtT <= 0) kanGeben(kanNeuer(), 3);
       else if (!v.lava && da(v)) { if (!(v.vwKanT > V.uhr)) { v.vwKanT = V.uhr + 4; privat(v, { a: 'kannicht' }); } }
-    } else if (h && h.art === 'bot' && frei(h) && !(V.ladT > 0)) {   // 🤖 Bot schießt nur, wenn er es selbst gesehen hat
-      const weiss = !v.lava && h.vwKennt > 0 && sicht(h, v, 15);
-      kanBotT = weiss ? kanBotT + dt : 0;
-      if (kanBotT > 1.6) {
-        kanBotT = 0; hin.subVectors(v.pos, h.pos); hin.y -= 0.1; hin.normalize(); const f = 0.13 / Math.max(0.5, w.stufe());
-        hin.x += rnd(-f, f); hin.y += rnd(-f, f) * 0.5; hin.z += rnd(-f, f); h.ry = Math.atan2(-hin.x, -hin.z);
-        kanSchuss(h, [h.pos.x, h.pos.y + 0.45, h.pos.z], [hin.x, hin.y, hin.z]);
+    } else if (h && h.art === 'bot' && frei(h)) kanBot(h, v, affen, dt);
+  }
+  // 🤖 Ein Bot schießt, wenn er 1. den Verwandler erkannt hat, 2. das Monster auf ihn zukommt (prallt ab), 3. ab und zu einfach auf Verdacht
+  function kanBot(h, v, affen, dt) {
+    kanRatT -= dt; if (V.ladT > 0) { kanBotT = 0; kanZiel = null; return; }
+    let o = null, zeit = 1;
+    if (!v.lava && h.vwKennt > 0) { if (sicht(h, v, 24)) { o = v; zeit = 0.8; } }
+    else if (v.lava && sicht(h, v, 13)) o = v;
+    else if (kanRatT <= 0) {
+      o = kanZiel && kanZiel.b; zeit = 1.2;
+      if (!o || o.lava || !lebt(o) || !sicht(h, o, 16)) {   // irgendeinen in der Nähe verdächtigen (den echten eher selten, sonst wäre es unfair)
+        const l = [...affen, v].filter(b => b !== h && !b.lava && lebt(b) && (b !== v || Math.random() < 0.35) && sicht(h, b, 14)); o = l[Math.floor(Math.random() * l.length)] || null;
+        if (!o) kanRatT = 0.5;
       }
     }
+    if (!o) { kanBotT = 0; kanZiel = null; return; }
+    if (!kanZiel || kanZiel.b !== o) { kanZiel = { b: o }; kanBotT = 0; }
+    hin.subVectors(o.pos, h.pos); hin.y -= 0.1; hin.normalize(); h.ry = Math.atan2(-hin.x, -hin.z);   // hinschauen: So merkt man, dass er zielt
+    if ((kanBotT += dt) < zeit) return;
+    kanBotT = 0; kanZiel = null; kanRatT = rnd(14, 24); const f = 0.11 / Math.max(0.5, w.stufe());
+    hin.x += rnd(-f, f); hin.y += rnd(-f, f) * 0.5; hin.z += rnd(-f, f);
+    kanSchuss(h, [h.pos.x, h.pos.y + 0.45, h.pos.z], [hin.x, hin.y, hin.z]);
   }
   function kanSchuss(a, von, r) {   // a schießt: gerade Linie bis zur Wand oder zum ersten Affen
     if (!laeuft() || !frei(a) || a.id !== V.kan || V.ladT > 0.25 || siegT > 0) return;
@@ -195,14 +210,16 @@ export function verwandlungBauen(w) {
       if ((v.vwLeer > 2 && !gesehen) || (v.vwDa > 14 && !gesehen) || v.vwDa > 24) wandelStart(v);
     }
   }
+  const jagt = e => e.id === V.kan && e.vwKennt > 0 && V.ladT < 1.5;   // 🔫 Bot mit geladener Kanone kennt den Verwandler → hinterher statt weglaufen
   function botZiel(e) {   // wohin läuft der getarnte Bot?
+    const v = chefWer(); if (laeuft() && v && jagt(e) && !v.lava) return e.pos.distanceTo(v.pos) > 7 || !sicht(e, v, 8) ? v.pos : null;
     if (!laeuft() || e.id !== V.wer || e.lava || !e.vwBeute) return null;
     const b = w.affen.get(e.vwBeute); return lebt(b) ? b.pos : null;
   }
   // Muss Bot e vor o fliehen? Nur, wenn er ihn als Monster SIEHT (oder eben gesehen hat) – sonst weiß er nichts
   function gefahr(e, o) {
     if (e.id === V.wer || e.knast) return false;
-    if (!o.lava) return o.id === V.wer && e.vwKennt > 0;
+    if (!o.lava) return o.id === V.wer && e.vwKennt > 0 && !jagt(e);
     if (!e.vwG || V.uhr - e.vwG.t > 0.2) { const s = sicht(e, o, 18) || e.pos.distanceTo(o.pos) < 3; if (s) e.vwSieht = V.uhr + 4; e.vwG = { t: V.uhr, da: e.vwSieht > V.uhr }; }
     return e.vwG.da;
   }
