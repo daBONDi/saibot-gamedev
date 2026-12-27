@@ -370,13 +370,13 @@ function bodenAnpassen() {
   boden.scale.set(gr * 2, gr * 2, 1);
   szene.remove(gitter);
   const dunkel = ['dunkel'].includes($('hinter').value);
-  gitter = new THREE.GridHelper(gr * 2, gr * 2 * (radius < 0.5 ? 10 : 2), dunkel ? 0x555a66 : 0x999999, dunkel ? 0x33363f : 0xcfd3da);
+  gitter = new THREE.GridHelper(gr * 2, radius > 20 ? Math.ceil(gr / 5) : gr * 2 * (radius < 0.5 ? 10 : 2), dunkel ? 0x555a66 : 0x999999, dunkel ? 0x33363f : 0xcfd3da);
   gitter.material.transparent = true; gitter.material.opacity = 0.7;
   gitter.visible = $('gitter').classList.contains('an');
   boden.visible = true;
   szene.add(gitter);
   const r = Math.max(radius, mensch.visible ? 1.8 : 0) * 1.5;
-  Object.assign(sonne.shadow.camera, { left: -r, right: r, top: r, bottom: -r, near: 0.1, far: 50 });
+  Object.assign(sonne.shadow.camera, { left: -r, right: r, top: r, bottom: -r, near: 0.1, far: Math.max(50, r * 7) });   // bei großen Modellen (Karten) weiter weg
   sonne.shadow.camera.updateProjectionMatrix();
   sonne.position.set(r * 1.2, r * 2.5, r * 1.5);
 }
