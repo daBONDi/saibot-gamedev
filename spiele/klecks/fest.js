@@ -9,17 +9,21 @@
 //   dauerStunden → wie lange es läuft. Nach der Hälfte kommt der Halbzeit-Bericht
 //                  und der 🔺 Dreifarben-Kampf wird freigeschaltet.
 //   teams        → genau 3 Teams: name, emoji und farbe (als '#rrggbb')
+//   mitternacht  → NUR bei Silvester: Countdown, Uhr und Neujahrs-Feuerwerk zu dieser Zeit
+//   feuerwerk    → (bei jedem Team) 'rakete', 'boeller' oder 'wunderkerze'
 //
 // Kein Fest? Einfach  window.KLECKSFEST = null;  schreiben – dann ist alles wie vorher.
 // Zum Testen kann man die Zeit vorspulen: index.html?festVorspulen=12  (= 12 Stunden später)
+// Silvester vorher anschauen: index.html?silvester=test  (gleich ist Mitternacht; geht nur vor dem Fest)
 window.KLECKSFEST = {
-  id: 'fest-2026-12-14',
-  frage: 'Was ist das beste Essen?',
-  start: '2026-12-14T08:00',
-  dauerStunden: 24,
+  id: 'fest-silvester-2026',
+  frage: 'Was ist das Beste an Silvester?',
+  start: '2026-12-31T12:00',
+  dauerStunden: 24,   // Halbzeit ist genau um Mitternacht!
+  mitternacht: '2027-01-01T00:00',
   teams: [
-    { name: 'Pizza', emoji: '🍕', farbe: '#ff5a36' },
-    { name: 'Pommes', emoji: '🍟', farbe: '#ffd23f' },
-    { name: 'Nudeln', emoji: '🍝', farbe: '#3fd2ff' },
+    { name: 'Raketen', emoji: '🚀', farbe: '#ff3d6e', feuerwerk: 'rakete' },
+    { name: 'Böller', emoji: '🧨', farbe: '#2f8bff', feuerwerk: 'boeller' },
+    { name: 'Wunderkerzen', emoji: '✨', farbe: '#ffc21f', feuerwerk: 'wunderkerze' },
   ],
 };

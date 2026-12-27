@@ -1,5 +1,8 @@
 // 🧪 Klecksfest-Test (headless). Start:  TZ=Europe/Berlin node werkzeuge/klecks-test/test.js
-const { laden, text } = require('./umgebung');
+const U0 = require('./umgebung'), text = U0.text;
+// Test-Fest (unabhängig davon, was gerade in fest.js steht)
+const TESTFEST = "window.KLECKSFEST = { id: 'fest-test', frage: 'Was ist das beste Essen?', start: '2026-12-14T08:00', dauerStunden: 24, teams: [{ name: 'Pizza', emoji: '🍕', farbe: '#ff5a36' }, { name: 'Pommes', emoji: '🍟', farbe: '#ffd23f' }, { name: 'Nudeln', emoji: '🍝', farbe: '#3fd2ff' }] };";
+const laden = o => U0.laden({ festCode: TESTFEST, ...o });
 let fehler = 0;
 const ok = (b, was) => { console.log((b ? '  ✅ ' : '  ❌ ') + was); if (!b) fehler++; };
 const START = Date.parse('2026-12-14T08:00');

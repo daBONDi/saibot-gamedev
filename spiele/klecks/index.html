@@ -2,7 +2,7 @@
 <html lang="de">
 <head>
 <meta charset="utf-8">
-  <script src="../../sprache.js?v=11" data-spiel="klecks"></script>
+  <script src="../../sprache.js?v=17" data-spiel="klecks"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Klecks-Krieg 3D</title>
 <style>
@@ -259,7 +259,7 @@
   </div>
 </div>
 
-<script src="fest.js?v=1"></script>   <!-- 🎉 Klecksfest-Thema (kann fehlen) -->
+<script src="fest.js?v=2"></script>   <!-- 🎉 Klecksfest-Thema (kann fehlen) -->
 <script type="importmap">
 { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/" } }
 </script>
@@ -694,7 +694,7 @@ function festKontoPruefen(f) {   // 🎉 nur erlaubte Werte (gehört immer zu EI
   const n = (v, max) => Math.max(0, Math.min(max, Math.floor(Number(v) || 0)));
   return { id: f.id.slice(0, 60), team: [0, 1, 2].includes(f.team) ? f.team : -1, punkte: n(f.punkte, 1e6), kaempfe: n(f.kaempfe, 1e5), siege: n(f.siege, 1e5),
     drei: n(f.drei, 1e5), dreiSiege: n(f.dreiSiege, 1e5), dreiPunkte: n(f.dreiPunkte, 1e6), fuehrer: [0, 1, 2].includes(f.fuehrer) ? f.fuehrer : -1,
-    halbzeitGesehen: !!f.halbzeitGesehen, showGesehen: !!f.showGesehen };
+    halbzeitGesehen: !!f.halbzeitGesehen, showGesehen: !!f.showGesehen, neujahr: !!f.neujahr };
 }
 function kontoAussehen() { return { haut: konto.haut, haar: konto.haar, frisur: konto.frisur, figur: konto.figur }; }
 
@@ -1423,7 +1423,7 @@ const KAMPF_LIED_ANTEIL = 0.7;   // so oft läuft ein KI-Lied statt eines selbst
 // Knapper Kampf (weniger als 8 % Unterschied) → der wildere v4, sonst v1. Fehlt eine Datei, spielt das selbstgebaute Finale.
 const ENDSPURT = { knapp: 'assets/musik/revier_endspurt_turbo_v4.ogg', klar: 'assets/musik/revier_endspurt_turbo_v1.ogg' };
 const ENDSPURT_KNAPP = 8, DATEI_MUSIK_LAUT = 0.75;
-const FEST_LIEDER = ['assets/musik/revier_farbfest_chops_v2.ogg'];   // vom Kind ausgesucht   // 🎉 Musik in der Fest-Stadt
+const FEST_LIEDER = KAMPF_LIEDER.map(l => l.datei);   // 🎉 Musik in der Fest-Stadt: alle Lieblingslieder vom Kind, immer abwechselnd
 // 🎵 Ort-Lieder (KI-Lieder für Stadt, Lobby, Farbcast, Siegerehrung, Kabeljau Run, Story). Die alten selbstgebauten Songs sind AUS (Wunsch vom Kind).
 // Leere Liste = an dem Ort ist es still. Wenn das Kind Lieblinge aussucht: hier nur die ⭐-Dateien stehen lassen.
 const SELBSTGEBAUTE_MUSIK = false;
@@ -1437,6 +1437,19 @@ const ORT_LIEDER = {
   story: ['assets/musik/ort_story_v1.ogg', 'assets/musik/ort_story_v2.ogg'],
 };
 let ortJetzt = null, ortDatei = null;
+function liedAbwechseln(bereit) {   // 🔀 nimmt ein Lied, das lange nicht dran war (merkt sich das auch nach dem Neuladen)
+  let alt = [];
+  try { const a = JSON.parse(localStorage.getItem('klecks3d-lieder-gehoert')); if (Array.isArray(a)) alt = a; } catch (e) { /* egal */ }
+  const nachAlter = [...bereit].sort((a, b) => alt.indexOf(a) - alt.indexOf(b));   // noch nie gehört (-1) kommt zuerst
+  const nie = nachAlter.filter(d => !alt.includes(d));
+  const d = zufallAus(nie.length ? nie : nachAlter.slice(0, Math.ceil(nachAlter.length / 2)));
+  try { localStorage.setItem('klecks3d-lieder-gehoert', JSON.stringify([...alt.filter(x => x !== d), d].slice(-40))); } catch (e) { /* egal */ }
+  return d;
+}
+function liedDanach(f) {   // wenn das Lied zu Ende ist (und nicht gestoppt wurde): f() startet das nächste
+  const q = liedQuelle; if (!q) return;
+  q.onended = () => { if (liedQuelle === q) { liedQuelle = liedGain = null; f(); } };
+}
 function ortMusik(ort, anders) {   // spielt ein Lied für diesen Ort in Schleife (anders = ein anderes als gerade läuft)
   const liste = ORT_LIEDER[ort] || [];
   if (!anders && ort === ortJetzt && musikModus === 'ortlied' && liedQuelle) return;
@@ -1445,7 +1458,11 @@ function ortMusik(ort, anders) {   // spielt ein Lied für diesen Ort in Schleif
   let wahl = liste.filter(d => !anders || d !== ortDatei);
   if (!wahl.length) wahl = liste;
   const bereit = wahl.filter(d => liedBereit(d));
-  if (bereit.length) { ortDatei = zufallAus(bereit); liedSpielen(ortDatei, 'ortlied', 0, true); return; }
+  if (bereit.length) {
+    ortDatei = liedAbwechseln(bereit);
+    if (liedSpielen(ortDatei, 'ortlied', 0, liste.length < 2)) liedDanach(() => { if (musikModus === 'ortlied' && ortJetzt === ort) ortMusik(ort, true); });
+    return;
+  }
   musikModusSetzen('aus'); ortJetzt = ort;   // noch nicht geladen → kurz still, dann geht's los
   for (const d of wahl) {
     if (liedPuffer[d]) continue;
@@ -1486,7 +1503,7 @@ function kampfMusikStarten(karteId) {   // Revierkampf: meistens ein KI-Lied, so
   kampfLiedGeplant = null; kampfLiedKarte = karteId;
   const bereit = KAMPF_LIEDER.filter(l => liedBereit(l.datei));
   if (bereit.length && (!SELBSTGEBAUTE_MUSIK || Math.random() < KAMPF_LIED_ANTEIL)) {
-    kampfLiedGeplant = bereit[(Math.random() * bereit.length) | 0];
+    const d = liedAbwechseln(bereit.map(l => l.datei)); kampfLiedGeplant = bereit.find(l => l.datei === d);
     musikModusSetzen('aus');   // im Intro nur die Fanfare – das Lied startet erst bei LOS (kampfLiedLos)
     return;
   }
@@ -4265,6 +4282,7 @@ addEventListener('keydown', e => {
     }
   }
   if (e.code === 'KeyE' && zustand === 'stadt' && !cheatTippen) stadtBetretenTaste();
+  if (e.code === 'KeyR' && zustand === 'stadt') eigeneRakete();   // 🚀 beim Klecksfest
   if (e.code === 'Enter' && modus === 'lobby' && zustand === 'lobby' && !istGast()) neueRunde();   // Match starten (Bots füllen auf)
   if (e.code === 'KeyK' && modus === 'lobby' && zustand === 'lobby' && !istGast()) {
     const liste = ['zufall', ...REVIER_ARENEN];
@@ -8518,7 +8536,8 @@ function welt3D(dt) {
 function hud() {
   const cw = hudCv.width, ch = hudCv.height;
   ctx.clearRect(0, 0, cw, ch);
-  if (zustand === 'stadt') { stadtHud(cw, ch); return; }
+  silvesterTakt();
+  if (zustand === 'stadt') { stadtHud(cw, ch); silvesterHud(cw, ch); return; }
   if (!spieler || zustand === 'menu') return;
   if (zustand === 'intro') { if (spielArt === 'kabeljau') { rufBlasenUpdate(); kabIntroHud(cw, ch); } else introHud(cw, ch); return; }
   if (zustand === 'feier') { feierHud(cw, ch); return; }
@@ -10063,6 +10082,7 @@ function stadtBetreten(ohneMaus = false) {
   shopVonStadt = false; shopFirma = null;
   stadtSp.vx = stadtSp.vy = stadtSp.vz = stadtSp.z = 0;
   zustand = 'stadt';
+  silvesterVorschauStart();
   festKampf = null; festStadtAn(festLaeuft());   // 🎉 Klecksfest: Lichter, Feuerwerk, Stand
   sonneAuf(STADT.x, STADT.z); himmelSetzen(STANDARD_THEMA, festLaeuft() ? 'feststadt' : 'stadt');
   for (const k in kartenGruppe) kartenGruppe[k].visible = false;   // in der Stadt: Arenen weg, die Stadt hat ihren eigenen Hintergrund
@@ -13145,12 +13165,14 @@ function stadtHud(cw, ch) {
 const FEST_RAENGE = [{ name: 'Fan', emoji: '🎈', ab: 0 }, { name: 'Superfan', emoji: '⭐', ab: 60 }, { name: 'Fest-Held', emoji: '🦸', ab: 180 }, { name: 'Fest-König', emoji: '👑', ab: 400 }];
 const FEST_SHIRTS = ['festshirt_a', 'festshirt_b', 'festshirt_c'];   // Bots tragen das Shirt ihres Fest-Teams
 const FEST_VORSPULEN = (() => { try { const v = Number(new URLSearchParams(location.search).get('festVorspulen')); return Number.isFinite(v) ? Math.max(-2000, Math.min(2000, v)) : 0; } catch (e) { return 0; } })();
-function festJetzt() { return Date.now() + FEST_VORSPULEN * 3600e3; }   // zum Testen: ?festVorspulen=12 (Stunden)
+let festVersatz = FEST_VORSPULEN * 3600e3;
+function festJetzt() { return Date.now() + festVersatz; }   // zum Testen: ?festVorspulen=12 (Stunden)
 function festFarbTeile(hex) {   // aus einer Farbe: hell + dunkel (wie bei FARB_PAARE)
   const n = parseInt(hex.slice(1), 16), r = n >> 16, g = (n >> 8) & 255, b = n & 255;
   const h = (x, y, z) => '#' + [x, y, z].map(v => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, '0')).join('');
   return { col: hex.toLowerCase(), hell: h(r + (255 - r) * 0.45, g + (255 - g) * 0.45, b + (255 - b) * 0.45), dunkel: h(r * 0.62, g * 0.62, b * 0.62) };
 }
+const SILVESTER_VORSCHAU = (() => { try { return new URLSearchParams(location.search).get('silvester') === 'test'; } catch (e) { return false; } })();   // ?silvester=test → gleich ist Mitternacht
 const FEST = (function festLaden() {   // fest.js prüfen – ist etwas kaputt, gibt es einfach kein Fest
   try {
     const f = window.KLECKSFEST;
@@ -13159,11 +13181,15 @@ const FEST = (function festLaden() {   // fest.js prüfen – ist etwas kaputt, 
     if (!Number.isFinite(start) || !(dauer > 0)) return null;
     const teams = f.teams.map((t, i) => {
       const farbe = t && /^#[0-9a-f]{6}$/i.test(t.farbe) ? t.farbe : ['#ff5a36', '#ffd23f', '#3fd2ff'][i];
-      return { name: String((t && t.name) || 'Team ' + (i + 1)).slice(0, 16), emoji: String((t && t.emoji) || '🎉').slice(0, 8), ...festFarbTeile(farbe) };
+      return { name: String((t && t.name) || 'Team ' + (i + 1)).slice(0, 16), emoji: String((t && t.emoji) || '🎉').slice(0, 8), knall: String((t && t.feuerwerk) || 'rakete'), ...festFarbTeile(farbe) };
     });
-    return { id: f.id.slice(0, 60), frage: String(f.frage || 'Welches Team ist das beste?').slice(0, 90), start, halbzeit: start + dauer * 1800e3, ende: start + dauer * 3600e3, teams };
+    const mitternacht = Date.parse(String(f.mitternacht || '')) || 0;   // 🎆 nur bei Silvester: dann gibt es Countdown + Riesen-Feuerwerk
+    // Vorschau nur VOR dem echten Fest (eigene id), damit sie deine echten Fest-Punkte nie überschreibt
+    const vorschau = SILVESTER_VORSCHAU && mitternacht > 0 && Date.now() < start;
+    return { mitternacht, vorschau, jahr: mitternacht ? new Date(mitternacht).getFullYear() : 0, id: f.id.slice(0, 50) + (vorschau ? '-vorschau' : ''), frage: String(f.frage || 'Welches Team ist das beste?').slice(0, 90), start, halbzeit: start + dauer * 1800e3, ende: start + dauer * 3600e3, teams };
   } catch (e) { return null; }
 })();
+if (FEST && FEST.vorschau) festVersatz = FEST.mitternacht - 60e3 - Date.now();
 function festPhase() {   // 'keins' | 'bald' | 'laeuft' | 'halbzeit' (2. Hälfte) | 'vorbei'
   if (!FEST) return 'keins';
   const t = festJetzt();
@@ -13468,12 +13494,13 @@ function festStadtBauen() {
     const a = i / 3 * Math.PI * 2, l = kugel(new THREE.MeshBasicMaterial({ color: T.hell }), 4.5, x + Math.cos(a) * 9, 52, z + Math.sin(a) * 9, 1, 1.3, 1); g.add(l);
   });
   // 🎆 Feuerwerk: ein Punkte-Netz für alle Funken
-  const N = 1400, geo = new THREE.BufferGeometry();
+  const N = FEST.mitternacht ? 5000 : 1400, geo = new THREE.BufferGeometry();
   const pos = new Float32Array(N * 3), col = new Float32Array(N * 3);
   geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('color', new THREE.BufferAttribute(col, 3)); geo.setDrawRange(0, 0);
   const punkte = new THREE.Points(geo, new THREE.PointsMaterial({ size: 9, map: teilchenPunkt, vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
   punkte.frustumCulled = false; g.add(punkte);
   S.fw = { N, geo, pos, col, teile: [], naechste: 0.5 };
+  if (FEST.mitternacht) silvesterUhrBauen(g);
   g.traverse(o => { o.castShadow = false; });
 }
 function festStadtAn(an) {   // Fest-Deko ein/aus (+ Stand als Ziel und Hindernis)
@@ -13492,31 +13519,140 @@ function festStadtUpdate(dt) {
   const F = S.fw;
   F.naechste -= dt;
   if (F.naechste <= 0 && dt > 0) {   // 🚀 neue Rakete
-    F.naechste = 0.5 + Math.random() * 1.2;
-    const farbe = new THREE.Color(FEST.teams[(Math.random() * 3) | 0].hell);
-    F.teile.push({ x: (Math.random() - 0.5) * 1500, y: 60, z: -300 - Math.random() * 900 + (Math.random() < 0.35 ? 1300 : 0), vx: (Math.random() - 0.5) * 40, vy: 430 + Math.random() * 120, vz: 0, t: 0, leben: 1 + Math.random() * 0.5, rakete: true, farbe });
+    F.naechste = neujahrsParty() ? 0.12 + Math.random() * 0.2 : 0.5 + Math.random() * 1.2;   // 🎆 um Mitternacht: ganz viele!
+    const T = FEST.teams[(Math.random() * 3) | 0];
+    F.teile.push({ x: (Math.random() - 0.5) * 1500, y: 60, z: -300 - Math.random() * 900 + (Math.random() < 0.35 ? 1300 : 0), vx: (Math.random() - 0.5) * 40, vy: 430 + Math.random() * 120, vz: 0, t: 0, leben: 1 + Math.random() * 0.5, rakete: true, farbe: new THREE.Color(T.hell), knall: T.knall });
   }
   for (let i = F.teile.length - 1; i >= 0; i--) {
     const p = F.teile[i];
-    p.t += dt; p.vy -= (p.rakete ? 150 : 70) * dt; const br = Math.exp(-(p.rakete ? 0.2 : 1.3) * dt); p.vx *= br; p.vy *= br; p.vz *= br;
+    p.t += dt;
+    if (p.zx !== undefined) {   // 🔢 Zahlen-Funken fliegen an ihren Platz, bleiben kurz stehen und rieseln dann
+      const k = 1 - Math.pow(1 - Math.min(1, p.t / 0.7), 3), s = Math.max(0, p.t - 3.2);
+      p.x = p.sx + (p.zx - p.sx) * k; p.z = p.sz + (p.zz - p.sz) * k; p.y = p.sy + (p.zy - p.sy) * k - s * s * 45;
+      if (p.t >= p.leben) F.teile.splice(i, 1);
+      continue;
+    }
+    p.vy -= (p.rakete ? 150 : p.schwer !== undefined ? p.schwer : 70) * dt; const br = Math.exp(-(p.rakete ? 0.2 : 1.3) * dt); p.vx *= br; p.vy *= br; p.vz *= br;
     p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt;
     if (p.t < p.leben) continue;
     F.teile.splice(i, 1);
-    if (p.rakete && F.teile.length < F.N - 80) {   // 💥 BUMM – Funken in alle Richtungen
-      for (let k = 0; k < 70; k++) {
-        const u = Math.random() * 2 - 1, a = Math.random() * Math.PI * 2, r = Math.sqrt(1 - u * u), v = 150 + Math.random() * 70;
-        F.teile.push({ x: p.x, y: p.y, z: p.z, vx: r * Math.cos(a) * v, vy: u * v, vz: r * Math.sin(a) * v, t: 0, leben: 1.3 + Math.random() * 0.7, farbe: Math.random() < 0.15 ? new THREE.Color('#ffffff') : p.farbe });
-      }
-      if (zustand === 'stadt') ton('feuerwerk', 0.35);
+    if (p.rakete && F.teile.length < F.N - 130) {   // 💥 BUMM
+      festKnall(F, p);
+      if (zustand === 'stadt' && (!p.klein || Math.random() < 0.4)) ton('feuerwerk', p.klein ? 0.15 : neujahrsParty() ? 0.22 : 0.35);
     }
   }
   const n = Math.min(F.N, F.teile.length);
   for (let i = 0; i < n; i++) {
-    const p = F.teile[i], h = p.rakete ? 1 : Math.max(0, 1 - p.t / p.leben) * (0.7 + 0.3 * Math.sin(p.t * 30 + i));
+    const p = F.teile[i], h = p.rakete ? 1 : Math.min(1, Math.max(0, 1 - p.t / p.leben) * (p.zx !== undefined ? 3 : 1)) * (0.7 + 0.3 * Math.sin(p.t * 30 + i));
     F.pos[i * 3] = p.x; F.pos[i * 3 + 1] = p.y; F.pos[i * 3 + 2] = p.z;
     F.col[i * 3] = p.farbe.r * h; F.col[i * 3 + 1] = p.farbe.g * h; F.col[i * 3 + 2] = p.farbe.b * h;
   }
   F.geo.setDrawRange(0, n); F.geo.attributes.position.needsUpdate = true; F.geo.attributes.color.needsUpdate = true;
+}
+// ---------- 🎆 SILVESTER: 3 Feuerwerk-Arten, eigene Raketen, Countdown-Uhr und Neujahrs-Feuerwerk ----------
+function festFunken(F, p, anzahl, tempo, leben, farbe, mehr) {   // Funken in alle Richtungen
+  for (let k = 0; k < anzahl && F.teile.length < F.N; k++) {
+    const u = Math.random() * 2 - 1, a = Math.random() * Math.PI * 2, r = Math.sqrt(1 - u * u), v = tempo * (0.75 + Math.random() * 0.35);
+    F.teile.push({ x: p.x, y: p.y, z: p.z, vx: r * Math.cos(a) * v, vy: u * v, vz: r * Math.sin(a) * v, t: 0, leben: leben * (0.7 + Math.random() * 0.4), farbe: Math.random() < 0.15 ? new THREE.Color('#ffffff') : farbe, ...mehr });
+  }
+}
+function festKnall(F, p) {
+  if (p.klein) { festFunken(F, p, 14, 90, 0.6, p.farbe); return; }
+  if (p.knall === 'boeller') {   // 🧨 ein heller Blitz und dann viele kleine Knaller hinterher
+    festFunken(F, p, 34, 260, 0.45, new THREE.Color('#fff2c0'));
+    for (let k = 0; k < 6; k++) F.teile.push({ x: p.x, y: p.y, z: p.z, vx: (Math.random() - 0.5) * 420, vy: (Math.random() - 0.2) * 260, vz: (Math.random() - 0.5) * 420, t: 0, leben: 0.25 + Math.random() * 0.7, rakete: true, klein: true, farbe: p.farbe });
+  } else if (p.knall === 'wunderkerze') festFunken(F, p, 95, 125, 2.6, p.farbe, { schwer: 38 });   // ✨ goldene Funken rieseln ganz langsam
+  else {   // 🚀 bunte Kugel mit weißem Ring
+    festFunken(F, p, 70, 200, 1.8, p.farbe);
+    if (FEST.mitternacht) for (let k = 0; k < 28 && F.teile.length < F.N; k++) { const a = k / 28 * Math.PI * 2; F.teile.push({ x: p.x, y: p.y, z: p.z, vx: Math.cos(a) * 290, vy: Math.sin(a) * 70, vz: Math.sin(a) * 290, t: 0, leben: 1.3, farbe: new THREE.Color('#ffffff') }); }
+  }
+}
+let raketeBereit = 0;
+function eigeneRakete() {   // 🚀 Taste R: deine eigene Rakete in deiner Teamfarbe
+  const S = festStadt; if (!S || !S.an || zeit < raketeBereit) return;
+  raketeBereit = zeit + 0.3;
+  const k = festK(), T = FEST.teams[k && k.team >= 0 ? k.team : (Math.random() * 3) | 0], p = stadtSp;
+  const vx = Math.cos(p.winkel), vz = Math.sin(p.winkel);
+  S.fw.teile.push({ x: p.x + vx * 40, y: 25, z: p.y + vz * 40, vx: vx * 330, vy: 440, vz: vz * 330, t: 0, leben: 1.15, rakete: true, farbe: new THREE.Color(T.hell), knall: T.knall });
+  ton('zisch');
+}
+function silvesterRest() { return FEST && FEST.mitternacht ? (FEST.mitternacht - festJetzt()) / 1000 : null; }   // Sekunden bis Mitternacht (danach negativ)
+function neujahrsParty() { const r = silvesterRest(); return r !== null && r <= 0 && r > -90; }   // die ersten 90 Sekunden im neuen Jahr
+function silvesterUhrText() {
+  const r = silvesterRest(); if (r <= 0) return `★ ${FEST.jahr} ★`;
+  const s = Math.ceil(r), z = n => String(n).padStart(2, '0');
+  return `${z(Math.floor(s / 3600))}:${z(Math.floor(s / 60) % 60)}:${z(s % 60)}`;
+}
+let silvesterUhr = null;
+function silvesterUhrBauen(g) {   // 🕛 große Leucht-Uhr über dem Banner
+  const c = leinwand(512, 128), tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
+  silvesterUhr = { x: c.getContext('2d'), tex, text: '' };
+  g.add(klotz(mat('#1b1f3a'), 196, 54, 3, 0, 238, -240));
+  for (const x of [-80, 80]) g.add(zylinder(MAT_METALL, 2, 2, 12, x, 208, -240));
+  for (const dreh of [0, Math.PI]) { const b = new THREE.Mesh(new THREE.PlaneGeometry(188, 47), new THREE.MeshBasicMaterial({ map: tex })); b.position.set(0, 238, dreh ? -242 : -238); b.rotation.y = dreh; g.add(b); }
+}
+function silvesterZahl(text) {   // 🔢 Feuerwerk, das eine Zahl an den Himmel schreibt (immer da, wo du hinschaust)
+  const F = festStadt && festStadt.an && festStadt.fw; if (!F) return;
+  const c = leinwand(120, 40), x = c.getContext('2d');
+  x.font = '900 40px system-ui, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = '#fff'; x.fillText(text, 60, 22);
+  const d = x.getImageData(0, 0, 120, 40).data, w = stadtSp.winkel, vx = Math.cos(w), vz = Math.sin(w), mx = stadtSp.x + vx * 900, mz = stadtSp.y + vz * 900;
+  const farben = FEST.teams.map(T => new THREE.Color(T.hell));
+  F.teile = F.teile.filter(p => p.rakete).slice(-60);   // Platz machen
+  for (let j = 0; j < 40; j++) for (let i = 0; i < 120; i++) {
+    if (!(d[(j * 120 + i) * 4 + 3] > 120)) continue;
+    const q = (i - 60) * 8;
+    F.teile.push({ x: mx, y: 400, z: mz, sx: mx, sy: 400, sz: mz, zx: mx - vz * q, zy: 400 + (20 - j) * 8, zz: mz + vx * q, vx: 0, vy: 0, vz: 0, t: 0, leben: 5.2, farbe: farben[Math.floor(i / 40)] });
+  }
+}
+let silvesterVorher = null, silvesterVorschauAn = false;
+function silvesterVorschauStart() {   // Vorschau: beim ersten Mal in der Stadt sind es noch 25 Sekunden bis Mitternacht
+  if (!FEST || !FEST.vorschau || silvesterVorschauAn) return;
+  silvesterVorschauAn = true; festVersatz = FEST.mitternacht - 25e3 - Date.now(); silvesterVorher = null;
+}
+function neujahrsGeschenk() {   // 🎁 einmal so viele Münzen wie das neue Jahr
+  if (!konto || FEST.vorschau || !festLaeuft()) return;
+  const k = festKontoHolen(); if (k.neujahr) return;
+  k.neujahr = true; konto.muenzen += FEST.jahr; speichern();
+  meldung(`🎁 Neujahrs-Geschenk: +${FEST.jahr} Münzen! 🪙`); ton('kauf');
+}
+function silvesterTakt() {   // läuft in jedem Bild: Uhr, Piepsen, Mitternacht
+  const rest0 = silvesterRest(); if (rest0 === null) return;
+  const vor = silvesterVorher; silvesterVorher = rest0;
+  if (zustand === 'stadt' && !!(festStadt && festStadt.an) !== festLaeuft()) {   // Fest fängt an / hört auf, während du in der Stadt bist
+    festStadtAn(festLaeuft()); himmelSetzen(STANDARD_THEMA, festLaeuft() ? 'feststadt' : 'stadt');
+  }
+  const U = silvesterUhr;
+  if (U && zustand === 'stadt') { const t = silvesterUhrText(); if (t !== U.text) {
+    U.text = t; const x = U.x; x.fillStyle = '#0c0f26'; x.fillRect(0, 0, 512, 128); x.textAlign = 'center'; x.textBaseline = 'middle';
+    x.font = '900 92px ui-monospace, Consolas, monospace'; x.fillStyle = rest0 <= 10 && rest0 > 0 ? '#ff5a5a' : '#ffd166'; x.fillText(t, 256, 68); U.tex.needsUpdate = true;
+  } }
+  if (zustand === 'stadt' && rest0 <= 0) neujahrsGeschenk();
+  if (vor === null || vor <= 0) return;
+  if (rest0 <= 0) {
+    if (rest0 < -5) return;   // Computer hat geschlafen: nicht nachfeiern
+    meldung(`🎆 FROHES NEUES JAHR ${FEST.jahr}! 🎆`); ton('vollJubel'); ton('bimmel');
+    if (zustand === 'stadt') { silvesterZahl(String(FEST.jahr)); festStadt.fw.naechste = 1.5; }
+  } else if (zustand === 'stadt' && rest0 <= 10 && Math.ceil(vor) !== Math.ceil(rest0)) ton('piep');
+}
+function silvesterHud(cw, ch) {
+  const r = silvesterRest(); if (r === null) return;
+  ctx.textAlign = 'center';
+  if (festPhase() === 'bald') {   // vorher: Vorfreude-Anzeige
+    ctx.fillStyle = '#1b1f3acc'; ctx.beginPath(); ctx.roundRect(12, 82, 330, 38, 12); ctx.fill();
+    ctx.textAlign = 'left'; ctx.font = 'bold 16px system-ui'; ctx.fillStyle = '#ffd166'; ctx.fillText(`🎆 Silvester-Klecksfest in ${festZeitText(FEST.start - festJetzt())}`, 24, 107);
+  } else if (festLaeuft()) {
+    ctx.font = 'bold 15px system-ui'; ctx.textAlign = 'left'; ctx.fillStyle = '#ffd166'; ctx.fillText('🚀 R = eigene Rakete', 24, 166);
+    ctx.textAlign = 'center'; ctx.lineJoin = 'round'; ctx.strokeStyle = '#1b1f3a';
+    if (r > 0 && r <= 60) {
+      const zahl = String(Math.ceil(r)), nah = r <= 10, g = nah ? 150 + (r % 1) * 90 : 64, y = nah ? ch * 0.42 : 120;
+      ctx.font = `900 ${Math.round(g)}px system-ui`; ctx.lineWidth = nah ? 18 : 10; ctx.fillStyle = nah ? FEST.teams[Math.ceil(r) % 3].hell : '#ffd166';
+      ctx.strokeText(zahl, cw / 2, y); ctx.fillText(zahl, cw / 2, y);
+    } else if (r <= 0 && r > -12) {
+      const t = `🎆 FROHES NEUES JAHR ${FEST.jahr}! 🎆`, g = Math.min(64, cw / 18) * (1 + Math.sin(zeit * 6) * 0.04);
+      ctx.font = `900 ${Math.round(g)}px system-ui`; ctx.lineWidth = 12; ctx.fillStyle = '#ffd166'; ctx.strokeText(t, cw / 2, ch * 0.72); ctx.fillText(t, cw / 2, ch * 0.72);
+    }
+  }
+  ctx.textAlign = 'center';
 }
 function festStadtHud(cw, ch) {
   if (!festStadt || !festStadt.an) return;
@@ -13533,7 +13669,12 @@ function festMusikStarten() {   // 🎵 Fest-Lied in der Stadt (KI-Lied, sonst b
   if (!festLaeuft() || !ac) return false;
   if (musikModus === 'festlied' && liedQuelle) return true;
   const bereit = FEST_LIEDER.filter(d => liedBereit(d));
-  if (bereit.length) { const ok = liedSpielen(zufallAus(bereit), 'festlied', 0, true); if (ok && musikAn) meldung('🎵 Die Kleckstronauten – Farbfest 🎉'); return ok; }
+  if (bereit.length) {
+    const d = liedAbwechseln(bereit), ok = liedSpielen(d, 'festlied', 0, false);
+    if (ok) liedDanach(() => { if (musikModus === 'festlied' && !festMusikStarten()) ortMusik('stadt'); });   // Lied aus → das nächste
+    if (ok && musikAn) meldung('🎵 Die Kleckstronauten – ' + KAMPF_LIEDER.find(l => l.datei === d).name);
+    return ok;
+  }
   if (!festMusikLaedt) {
     festMusikLaedt = true;
     for (const d of FEST_LIEDER) {
@@ -13735,6 +13876,7 @@ window.klecksInfo = {
   get spieler() { return spieler; }, get stadtZiel() { return stadtZiel; },
   get rufMenu() { return rufMenu; }, get sprungMenu() { return sprungMenu; },
   get gast() { return istGast(); },
+  get festAn() { return !!(festStadt && festStadt.an); },
   rufAnzahl: RUF_LISTE.length,
   sprungAnzahl() { return spieler ? sprungZiele(spieler).length : 0; },
   waffe() { return spieler && WAFFEN[spieler.waffe]; },
@@ -13765,6 +13907,7 @@ window.klecksInfo = {
       { text: '⤴️', name: 'Springen', taste: ' ', wenn: () => kampf() || z() === 'stadt' || z() === 'intro' },
       { text: '🦑', name: 'Abtauchen', taste: 'Shift', wenn: kampf },
       { text: '🏃', name: 'Rennen', taste: 'Shift', wenn: () => z() === 'stadt' },
+      { text: '🚀', name: 'Rakete', tippen: 'r', wenn: () => z() === 'stadt' && K().festAn },   // 🎉 Klecksfest
       { text: '🚪', name: 'Rein', tippen: 'e', groesse: 'gross', wenn: () => z() === 'stadt' && K().stadtZiel },
       { text: '💣', name: 'Bombe', taste: 'e', wenn: () => kampf() && !K().spieler.traegt },
       { text: '🤾', name: 'Werfen', taste: 'e', wenn: () => kampf() && K().spielArt === 'kabeljau' && K().spieler.traegt },

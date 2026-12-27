@@ -1398,5 +1398,14 @@ window.SPRACH_TEXTE = {
  "Losschicken": "Launch",
  "Weiter": "Continue",
  "Ende": "Exit",
- "🤫 Geheimcode:": "🤫 Secret code:"
+ "🤫 Geheimcode:": "🤫 Secret code:",
+ "Was ist das Beste an Silvester?": "What is the best thing about New Year's Eve?",
+ "Raketen": "Rockets",
+ "Böller": "Firecrackers",
+ "Wunderkerzen": "Sparklers",
+ "Rakete": "Rocket",
+ "🎁 Neujahrs-Geschenk: +{0} Münzen! 🪙": "🎁 New Year's gift: +{0} coins! 🪙",
+ "🎆 FROHES NEUES JAHR {0}! 🎆": "🎆 HAPPY NEW YEAR {0}! 🎆",
+ "🎆 Silvester-Klecksfest in {0}": "🎆 New Year's Splat Fest in {0}",
+ "🚀 R = eigene Rakete": "🚀 R = your own rocket"
 };
