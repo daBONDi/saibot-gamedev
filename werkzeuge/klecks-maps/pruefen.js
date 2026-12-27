@@ -1,7 +1,8 @@
 // 🧪 Prüft die neuen Karten mit dem echten Spiel-Code: kommt man überall hin? sind Starts und Kaviar-Behälter frei? malen die Bots?
 // node werkzeuge/klecks-maps/pruefen.js [karte]
 const fs = require('fs'), path = require('path'), os = require('os');
-require('./karten.js');
+require('./karten.js'); require('./karten2.js');
+if (process.env.V === '2') NEUE_KARTEN = NEUE_KARTEN2;   // V=2 node pruefen.js  → prüft die v2
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'klecksmaps-')), T = path.join(dir, 'werkzeuge/klecks-test'), S = path.join(dir, 'spiele/klecks');
 fs.mkdirSync(T, { recursive: true }); fs.mkdirSync(S, { recursive: true });
 fs.copyFileSync(__dirname + '/../klecks-test/umgebung.js', T + '/umgebung.js');
@@ -23,7 +24,11 @@ for (const id of Object.keys(NEUE_KARTEN)) {
     let alle = 0, zu = 0; const loch = {}; for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) if (frei(i, j)) { alle++; if (!da[j * nx + i]) { zu++; const k = Math.round((i * st + 7) / KS / 100) * 100 + ',' + Math.round((j * st + 7) / KS / 100) * 100 + ' h' + Math.round(bodenHoehe(i * st + 7, j * st + 7)); loch[k] = (loch[k] || 0) + 1; } }
     const b1 = da[Math.floor(BASIS[1].y / st) * nx + Math.floor(BASIS[1].x / st)];
     return { alle, zu, b1, loch: Object.entries(loch).sort((a, b) => b[1] - a[1]).slice(0, 6).map(e => e.join('×')) }; })()`);
-  let text = `${id}: ${100 - Math.round(r.zu / r.alle * 100)} % zu Fuß erreichbar`, ok = !!r.b1;
+  // Verstecke dürfen nicht auf Rampen oder in Sprungpads/Lava stehen
+  const beide = l => l.flatMap(q => q[q.length - 1] === false ? [q] : [q, [1600 - q[0] - q[2], ...q.slice(1)]]), trifft = (a, b) => a[0] < b[0] + b[2] - 1 && b[0] < a[0] + a[2] - 1 && a[1] < b[1] + b[3] - 1 && b[1] < a[1] + a[3] - 1;
+  const stoert = []; for (const w of beide(N.waende)) { for (const q of [[0, 380, 270, 240], [1330, 380, 270, 240], ...beide(N.stufen.filter(s => s[5]))]) if (trifft(w, q)) stoert.push(w.slice(0, 4) + ' auf Rampe ' + q.slice(0, 4)); for (const z of N.zonen) if (z.art !== 'gleis' || 1) { const q = z.r ? [z.x - z.r, z.y - z.r, 2 * z.r, 2 * z.r] : [z.x, z.y, z.w, z.h]; if (trifft(w, q)) stoert.push(w.slice(0, 4) + ' in ' + z.art); } }
+  const flaeche = beide(N.stufen.filter(s => !s[5])).filter(s => s[4] >= 60).reduce((s, q) => s + q[2] * q[3], 0);
+  let text = `${id}: ${beide(N.waende).length} Verstecke, ${Math.round(flaeche / 1000)}k Fläche ab Höhe 60, ${stoert.length ? '⚠️ ' + stoert.join(' ; ') + ', ' : ''} ${100 - Math.round(r.zu / r.alle * 100)} % zu Fuß erreichbar`, ok = !!r.b1;
   if (!r.b1) text += ' ❌ anderes Team nicht erreichbar';
   if (r.zu) text += ` (nur klettern/zu: ${r.loch.join(' | ')})`;
   if (N.korb) { const k = K(`(() => { const x = ${N.korb[0]} * KS, y = ${N.korb[1]} * KS; let n = 0; for (let v = 0; v < 400; v++) { const fx = W * 0.5 + Math.random() * (W * 0.5 - 30), fy = 40 + Math.random() * (H - 80); if (!istWand(fx, fy) && !inLava(fx, fy) && !kollidiert(fx, fy, 18, bodenHoehe(fx, fy)) && lavaNah(fx, fy, 70)) n++; } return [bodenHoehe(x, y), istWand(x, y), n]; })()`); if (k[1] || k[0] < 30 || k[2] < 10) ok = false; text += ` · Behälter auf Höhe ${k[0]}, Fisch-Strände ${k[2]}/400`; }
