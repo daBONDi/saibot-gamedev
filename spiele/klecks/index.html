@@ -13853,7 +13853,7 @@ if (konto) menuZeigen(); else kontoZeigen();
 let letzt = performance.now();
 bodenAktualisieren();
 function schleife(t) {
-  const dt = Math.min(0.05, (t - letzt) / 1000); letzt = t;
+  const dt = Math.max(0, Math.min(0.05, (t - letzt) / 1000)); letzt = t;   // nie negativ (kann im allerersten Bild passieren)
   const onlinePause = zustand === 'pause' && mp.aktiv;     // online läuft das Spiel auch in der Pause weiter
   if (zustand === 'spiel' || zustand === 'lobby' || onlinePause) { if (istGast()) gastUpdate(dt); else update(dt); }
   if (zustand === 'spiel' && modus === 'match' && spielArt === 'revier' && !istGast() && startCountdown <= 0) aufnahmeTick(dt);   // 🎬 Rekorder läuft mit
