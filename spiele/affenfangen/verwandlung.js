@@ -9,7 +9,7 @@
 const TASTE = 'KeyT';
 const WANDEL_ZEIT = 0.9;      // so lange wackelt er, bevor er umspringt
 const MON_MAX = 20, MON_WARN = 5;   // ⏳ so lange kann er höchstens am Stück Monster sein, dann wird er von selbst wieder Affe (Affe darf er bleiben, so lange er will)
-// 💥 Watte-Kanone: immer genau ein echter Affe hat sie. Trifft er den getarnten Verwandler, haben die Affen gewonnen
+// 💥 Schaumstoff-Kanone: immer genau ein echter Affe hat sie. Trifft er den getarnten Verwandler, haben die Affen gewonnen
 const KAN_LADEN = 7, KAN_WEIT = 45, KAN_TEMPO = 42, KAN_LIEGT = 12;   // nachladen, Reichweite, Flug-Tempo, so lange liegt sie höchstens herum
 const ABK_MONSTER = 3;        // so lange muss er mindestens Monster bleiben
 const ABK_AFFE = 6;           // so lange muss er danach mindestens Affe bleiben
@@ -26,7 +26,7 @@ export function verwandlungBauen(w) {
     rolle: false,     // bin ICH es?
     bekannt: null,    // enttarnt: jetzt wissen es alle
     abkV: 0, abkE: 0, baldT: 0, zeigT: 0, uhr: 0, sieg: null, monT: 0,
-    kan: null, kanOrt: null, ladT: 0,   // 💥 wer hat die Kanone? · wo liegt sie? · wie lange lädt sie noch?
+    kan: null, kanOrt: null, ladT: 0, art: 2,   // 💥 wer hat die Kanone? · wo liegt sie? · wie lange lädt sie noch?
   };
   let kanLiegtT = 0, kanSyncT = 0, siegT = 0, siegText = '', kanAlt = null, kanBotT = 0, zwangT = 0;
   let augenT = 10, augeWer = null, plaene = [], tippT = 0;
@@ -66,6 +66,7 @@ export function verwandlungBauen(w) {
     const v = lose[Math.floor(Math.random() * lose.length)]; if (!v) return;
     V.wer = v.id; v.vwT = START_PAUSE;
     privat(v, { a: 'rolle' });
+    V.art = [1, 2, 3].filter(a => a !== V.art)[Math.floor(Math.random() * 2)];   // 🔫 jede Runde ein anderer Blaster
     kanGeben(kanNeuer(), 1);
   }
   function regeln(dt, liste) {
@@ -135,17 +136,17 @@ export function verwandlungBauen(w) {
     if (!laeuft() || !lebt(e)) return;
     if (e.id === V.wer) wandelStart(e); else enttarnen(e, w.affen.get(ziel));
   }
-  // ---------- 💥 Watte-Kanone (Gastgeber) ----------
+  // ---------- 💥 Schaumstoff-Kanone (Gastgeber) ----------
   const kanNeuer = ohne => { const l = [...w.affen.values()].filter(e => e.id !== V.wer && e !== ohne && lebt(e)); return l[Math.floor(Math.random() * l.length)] || null; };   // nie der Verwandler
-  function kanGeben(e, grund) { if (!e) return; V.ladT = 2; kanBotT = 0; w.ereignis({ k: 'vwkan', wer: e.id, g: grund }); }
+  function kanGeben(e, grund) { if (!e) return; V.ladT = 2; kanBotT = 0; w.ereignis({ k: 'vwkan', wer: e.id, g: grund, b: V.art }); }
   function kanoneRegeln(v, affen, dt) {
-    if (w.netz.aktiv && (kanSyncT -= dt) <= 0) { kanSyncT = 5; w.ereignis({ k: 'vwkan', wer: V.kan || '', p: V.kanOrt, g: 0 }); }
+    if (w.netz.aktiv && (kanSyncT -= dt) <= 0) { kanSyncT = 5; w.ereignis({ k: 'vwkan', wer: V.kan || '', p: V.kanOrt, g: 0, b: V.art }); }
     const h = V.kan && w.affen.get(V.kan);
     if (h && lebt(h)) kanAlt = [h.pos.x, h.pos.y, h.pos.z];
     if (V.kan && !lebt(h)) {   // gefangen oder weggegangen: Kanone fällt runter
       const p = kanAlt || [v.pos.x, v.pos.y, v.pos.z]; auge.set(...p);
       for (let i = 0; i < 200 && auge.y > 0.3; i++) { auge.y -= 0.2; if (w.inWand(auge)) { auge.y += 0.2; break; } }
-      kanLiegtT = KAN_LIEGT; w.ereignis({ k: 'vwkan', wer: '', p: [p[0], Math.max(0.25, auge.y), p[2]].map(x => Math.round(x * 100) / 100), g: 2 });
+      kanLiegtT = KAN_LIEGT; w.ereignis({ k: 'vwkan', wer: '', p: [p[0], Math.max(0.25, auge.y), p[2]].map(x => Math.round(x * 100) / 100), g: 2, b: V.art });
     } else if (!V.kan && V.kanOrt) {   // liegt herum: Wer hinläuft, hat sie
       kanLiegtT -= dt; const [x, y, z] = V.kanOrt, da = e => Math.hypot(e.pos.x - x, e.pos.z - z) < 1.4 && Math.abs(e.pos.y - y) < 2.2;
       const e = affen.find(b => frei(b) && da(b)); if (e) kanGeben(e, 3); else if (kanLiegtT <= 0) kanGeben(kanNeuer(), 3);
@@ -256,6 +257,7 @@ export function verwandlungBauen(w) {
   function ereignisZeigen(ev) {
     const ich = w.ich, name = id => w.escapen((w.affen.get(id) || { name: '?' }).name);
     if (ev.k === 'vwkan') {
+      if (BLASTER[ev.b]) V.art = +ev.b;
       const vorher = V.kan, z = Array.isArray(ev.p) && ev.p.length === 3 && ev.p.every(Number.isFinite); V.kan = ev.wer ? String(ev.wer) : null; V.kanOrt = !V.kan && z ? ev.p : null;
       if (!ev.g || vorher === V.kan && V.kan) return;
       V.ladT = 2;
@@ -275,7 +277,7 @@ export function verwandlungBauen(w) {
     else if (ev.k === 'vwsieg') { V.bekannt = String(ev.wer); V.sieg = !!ev.monster; V.zeigT = 0; const o = w.affen.get(V.bekannt); if (o) schildNeu(o); }
     else if (ev.k === 'vwwarn') { w.meldung(V.rolle ? '⏰ Noch 30 Sekunden – schnapp sie dir!' : ich && ich.knast ? '⏰ Noch 30 Sekunden!' : '⏰ Noch 30 Sekunden – halt durch!', '#ffd166', 2); w.SFX.piep(); }
   }
-  function losText() { w.meldung('🎭 EINER VON EUCH IST DAS MONSTER!<br><small>Er sieht aus wie ein Affe. Nur seine Augen leuchten manchmal rot. Geh nah ran und drück <b>T</b> = enttarnen!</small><br><small>💥 Einer von euch hat die Watte-Kanone.</small>', '#e0a8ff', 5); }
+  function losText() { w.meldung('🎭 EINER VON EUCH IST DAS MONSTER!<br><small>Er sieht aus wie ein Affe. Nur seine Augen leuchten manchmal rot. Geh nah ran und drück <b>T</b> = enttarnen!</small><br><small>💥 Einer von euch hat die Schaumstoff-Kanone.</small>', '#e0a8ff', 5); }
   function belohnung() {   // am Ende der Runde
     const ich = w.ich; if (!ich) return;
     const gewonnen = V.rolle ? V.sieg : !V.sieg && lebt(ich);
@@ -324,34 +326,40 @@ export function verwandlungBauen(w) {
     const l = clamp(1 - abstand(e) / 30, 0, 1); if (l > 0) { w.probe('plopp', l); if (e.lava) w.probe('knurren', l * 0.9); }
   }
   // ---------- 💥 Kanone: Aussehen ----------
-  function kanBauen() {   // bunte Spielzeug-Kanone, vorne steckt ein Watte-Ball drin (zeigt nach +z)
-    const g = new THREE.Group(), M = (c, r = 0.55) => new THREE.MeshStandardMaterial({ color: c, roughness: r }), rot = M(0xe2453a), gelb = M(0xffc93a, 0.4), blau = M(0x3a86e8), dunkel = M(0x2a2030), watte = M(0xfaf7ee, 1);
-    const t = (geo, m, x, y, z, rx = 0, rz = 0) => { const q = new THREE.Mesh(geo, m); q.position.set(x, y, z); q.rotation.set(rx, 0, rz); q.castShadow = true; q.raycast = () => {}; g.add(q); return q; };
-    const zyl = (a, b, l) => new THREE.CylinderGeometry(a, b, l, 18), H = Math.PI / 2;
-    t(zyl(0.095, 0.115, 0.42), rot, 0, 0, 0.06, H); t(zyl(0.125, 0.1, 0.09), gelb, 0, 0, 0.3, H); t(new THREE.CircleGeometry(0.1, 18), dunkel, 0, 0, 0.347);
-    for (const z of [-0.1, 0.05, 0.18]) t(new THREE.TorusGeometry(0.108, 0.014, 6, 20), gelb, 0, 0, z);
-    t(new THREE.SphereGeometry(0.115, 16, 12), blau, 0, 0, -0.16); t(new THREE.SphereGeometry(0.035, 10, 8), gelb, 0, 0, -0.28);
-    g.userData.ball = t(new THREE.SphereGeometry(0.082, 12, 10), watte, 0, 0, 0.35);
-    t(new THREE.CapsuleGeometry(0.028, 0.1, 4, 8), dunkel, 0, -0.15, -0.06, 0.25); t(new THREE.CapsuleGeometry(0.02, 0.07, 4, 8), gelb, 0, 0.13, -0.04);
-    for (const s of [-1, 1]) t(new THREE.CylinderGeometry(0.03, 0.03, 0.02, 5), gelb, s * 0.112, 0, 0.11, 0, H);
+  // 🔫 Drei Schaumstoff-Blaster (gebaut mit werkzeuge/blaster/). Pro Runde wird einer ausgelost. [Mitte vom Griff: Höhe, vorne] in Metern, dann Größe in der Hand
+  const BLASTER = { 1: [0.052, -0.064, 1.5], 2: [0.052, -0.138, 1.5], 3: [0.079, -0.118, 1.2] }, vorlage = {};
+  function kanBauen(art) {   // leere Gruppe, das Modell kommt rein, sobald es geladen ist. Griff = Mitte, vorne = +z
+    const g = new THREE.Group(), [gy, gz, gr] = BLASTER[art];
+    vorlage[art] = vorlage[art] || import('three/addons/loaders/GLTFLoader.js').then(m => new m.GLTFLoader().loadAsync(`assets/models/blaster_v${art}.glb`)).then(x => x.scene);
+    vorlage[art].then(v => {
+      const k = v.clone(true); k.scale.setScalar(gr); k.position.set(0, -gy * gr, -gz * gr); k.traverse(o => { if (o.isMesh) { o.castShadow = g !== kanIch; o.raycast = () => {}; } }); g.add(k);
+    }).catch(() => { delete vorlage[art]; });
     return g;
   }
-  let kanM = null, kanIch = null, kanStoss = 0; const baelle = [], BALL_GEO = new THREE.SphereGeometry(0.13, 12, 10), BALL_MAT = new THREE.MeshStandardMaterial({ color: 0xfaf7ee, roughness: 1 });
+  function pfeilBauen() {   // Schaumstoff-Pfeil, Spitze zeigt nach +z
+    const g = new THREE.Group(), t = (geo, m, z) => { const q = new THREE.Mesh(geo, m); q.rotation.x = Math.PI / 2; q.position.z = z; g.add(q); };
+    t(PFEIL_GEO, PFEIL_MAT, 0); t(SPITZE_GEO, SPITZE_MAT, 0.17); return g;
+  }
+  let kanM = null, kanIch = null, kanStoss = 0; let kanArt = 0; const baelle = [];
+  const PFEIL_GEO = new THREE.CylinderGeometry(0.045, 0.045, 0.28, 12), SPITZE_GEO = new THREE.SphereGeometry(0.055, 12, 8), PFEIL_MAT = new THREE.MeshStandardMaterial({ color: 0x2f7de0, roughness: 0.95 }), SPITZE_MAT = new THREE.MeshStandardMaterial({ color: 0xff6a13, roughness: 0.6 });
   function kanBildWeg() { for (const m of [kanM, kanIch]) if (m && m.parent) m.parent.remove(m); for (const b of baelle.splice(0)) w.szene.remove(b.m); }
   function kanBild(dt) {
     V.ladT -= dt; kanStoss = Math.max(0, kanStoss - dt * 4);
     const h = V.kan && w.affen.get(V.kan), ich = w.ich;
-    if (!kanM) { kanM = kanBauen(); kanIch = kanBauen(); kanIch.traverse(o => { o.castShadow = false; }); }
+    if (kanArt !== V.art) { for (const m of [kanM, kanIch]) if (m && m.parent) m.parent.remove(m); kanArt = V.art; kanM = kanBauen(kanArt); kanIch = kanBauen(kanArt); }
     const wo = V.kanOrt && !h ? w.szene : h && lebt(h) && h.modell && h !== ich ? h.modell : null;
     if (kanM.parent !== wo) { if (kanM.parent) kanM.parent.remove(kanM); if (wo) wo.add(kanM); }
     if (wo === w.szene) { const [x, y, z] = V.kanOrt; kanM.position.set(x, y + 0.35 + Math.sin(performance.now() / 300) * 0.08, z); kanM.rotation.set(-0.3, performance.now() / 700, 0); kanM.scale.setScalar(1.6); }
-    else if (wo) { kanM.position.set(-0.3, 0.38, 0.12 - (h.vwStoss = Math.max(0, (h.vwStoss || 0) - dt * 4)) * 0.2); kanM.rotation.set(0, 0, 0); kanM.scale.setScalar(1.15); }   // sitzt auf der Schulter
+    else if (wo) {   // in der rechten Hand, zeigt immer nach vorne
+      h.vwStoss = Math.max(0, (h.vwStoss || 0) - dt * 4); const hd = h.modell.userData.haende && h.modell.userData.haende[1];
+      if (hd) kanM.position.copy(hd.position); else kanM.position.set(0.3, 0.2, 0.3);
+      kanM.position.z += 0.04 - h.vwStoss * 0.15; kanM.rotation.set(-h.vwStoss * 0.4, 0, 0); kanM.scale.setScalar(1.25);
+    }
     const meine = h && h === ich && !ich.lava && lebt(ich) && w.spiel.phase === 'laeuft' && !ich.zerrupft;
     if (kanIch.parent !== (meine ? w.kamera : null)) { if (kanIch.parent) kanIch.parent.remove(kanIch); if (meine) w.kamera.add(kanIch); }
     if (meine) { kanIch.position.set(0.42, -0.34, -0.72 + kanStoss * 0.18); kanIch.rotation.set(0.04 + kanStoss * 0.35, Math.PI + 0.1, 0, 'YXZ'); }
-    for (const m of [kanM, kanIch]) m.userData.ball.visible = !(V.ladT > 0);
-    for (let i = baelle.length - 1; i >= 0; i--) {   // ⚪ Watte-Ball fliegt
-      const b = baelle[i]; b.t += dt; const k = Math.min(1, b.t / b.zeit); b.m.position.lerpVectors(b.p, b.q, k); b.m.rotation.x += dt * 12;
+    for (let i = baelle.length - 1; i >= 0; i--) {   // 🎯 Schaumstoff-Pfeil fliegt
+      const b = baelle[i]; b.t += dt; const k = Math.min(1, b.t / b.zeit); b.m.position.lerpVectors(b.p, b.q, k); b.m.rotateZ(dt * 14);
       if (Math.random() < dt * 25) w.flocke(b.m.position, false);
       if (k >= 1) { w.szene.remove(b.m); baelle.splice(i, 1); treffer(b.ev, b.q); }
     }
@@ -361,7 +369,7 @@ export function verwandlungBauen(w) {
     const p = punkt(ev.p), q = punkt(ev.q), a = w.affen.get(ev.von); if (!p || !q) return;
     V.ladT = KAN_LADEN; if (a) a.vwStoss = 1; if (a && a === w.ich) { kanStoss = 1; p.x += Math.cos(w.kamera.rotation.y) * 0.2; p.y -= 0.18; }
     const l = clamp(1 - (w.ich ? w.kamera.position.distanceTo(p) : 0) / 45, 0, 1); if (l > 0.02) w.probe('kanone_schuss', l) || w.SFX.plopp(0);
-    const m = new THREE.Mesh(BALL_GEO, BALL_MAT); m.position.copy(p); w.szene.add(m);
+    const m = pfeilBauen(); m.position.copy(p); m.lookAt(q); w.szene.add(m);
     for (let k = 0; k < 6; k++) w.flocke(p, k % 3 === 0);
     baelle.push({ m, p, q, t: 0, zeit: Math.max(0.05, p.distanceTo(q) / KAN_TEMPO), ev });
   }
@@ -373,9 +381,9 @@ export function verwandlungBauen(w) {
       if (o) { V.bekannt = o.id; o.vwWackel = WANDEL_ZEIT; }
       w.SFX.befreit();
       if (ichWar) { w.meldung(`🎉 VOLLTREFFER!<br><small>${n} war der Verwandler!</small>`, '#b7f5c5', 3); w.bananen(30, 'Volltreffer!'); }
-      else if (o === ich) w.meldung('⚪ ERWISCHT!<br><small>Die Watte-Kanone hat dich als Affe getroffen!</small>', '#ff7a3d', 3);
+      else if (o === ich) w.meldung('⚪ ERWISCHT!<br><small>Die Schaumstoff-Kanone hat dich als Affe getroffen!</small>', '#ff7a3d', 3);
     }
-    else if (ev.art === 1) { if (ichWar) w.meldung(`❌ ${n} ist ein echter Affe!<br><small>Die Kanone hat jetzt jemand anderes, und du bist kurz langsam.</small>`, '#ffb070', 2.6); else if (o === ich) w.meldung('⚪ Puff! Nur Watte – du bist ja ein echter Affe', '#fff', 1.6); }
+    else if (ev.art === 1) { if (ichWar) w.meldung(`❌ ${n} ist ein echter Affe!<br><small>Die Kanone hat jetzt jemand anderes, und du bist kurz langsam.</small>`, '#ffb070', 2.6); else if (o === ich) w.meldung('⚪ Puff! Nur Schaumstoff – du bist ja ein echter Affe', '#fff', 1.6); }
     else if (ev.art === 3) { if (l > 0) w.SFX.tap('metall', 3 * l); if (ichWar) w.meldung('🛡️ ABGEPRALLT!<br><small>Du kannst das Monster nur treffen, solange es wie ein Affe aussieht!</small>', '#ffb070', 2.4); }
   }
   let warAn = false;

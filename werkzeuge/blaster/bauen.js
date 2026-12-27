@@ -2,7 +2,7 @@
 // Gedacht in Zentimetern von der Seite: x = nach vorne, y = oben, z = Breite. Fertig: 1 Einheit = 1 m, vorne = +Z
 import * as THREE from 'three';
 import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js';
-import { mergeGeometries, toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
+import { mergeGeometries, mergeVertices, toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 const ORANGE = '#ff6a13', WEISS = '#f4f4f0', GRAU = '#3a3f4a', HELL = '#aab2bd', SCHAUM = '#2f7de0', GELB = '#ffcf1f', BLAU = '#1668d8', GRUEN = '#5ecb2c', LILA = '#7a3fd0', TUERKIS = '#19c2c0', ROT = '#e5332a', WATTE = '#fdfbf4';
 let topf = {};
@@ -102,18 +102,19 @@ const BLASTER = {
 };
 function baue(v) {
   topf = {}; BLASTER[v](); const g = new THREE.Group(); g.name = 'blaster_v' + v;
-  for (const [f, l] of Object.entries(topf)) { const geo = mergeGeometries(l); geo.rotateY(-Math.PI / 2); geo.scale(.01, .01, .01); const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: f, roughness: f === SCHAUM || f === WATTE ? .95 : f === HELL ? .35 : .42, metalness: f === HELL ? .5 : 0 })); m.name = f; g.add(m); }
+  for (const [f, l] of Object.entries(topf)) { const geo = mergeVertices(mergeGeometries(l), 1e-3); geo.rotateY(-Math.PI / 2); geo.scale(.01, .01, .01); const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: f, roughness: f === SCHAUM || f === WATTE ? .95 : f === HELL ? .35 : .42, metalness: f === HELL ? .5 : 0 })); m.name = f; g.add(m); }
   const b = new THREE.Box3().setFromObject(g), y = -b.min.y, z = -(b.min.z + b.max.z) / 2; for (const m of g.children) m.geometry.translate(0, y, z);
-  g.userData.groesse = b.getSize(new THREE.Vector3()).toArray(); return g;
+  g.userData.schub = [y, z]; g.userData.groesse = b.getSize(new THREE.Vector3()).toArray(); return g;
 }
 const b64 = b => { let s = ''; const u = new Uint8Array(b); for (let i = 0; i < u.length; i += 32768) s += String.fromCharCode(...u.subarray(i, i + 32768)); return btoa(s); };
 const r3 = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); r3.setSize(900, 600); r3.shadowMap.enabled = true; r3.toneMapping = THREE.ACESFilmicToneMapping;
 window.blasterBauen = async v => {
-  const g = baue(v), gr = g.userData.groesse; g.userData = {}; const glb = await new GLTFExporter().parseAsync(g, { binary: true });
+  const g = baue(v), gr = g.userData.groesse, [ty, tz] = g.userData.schub, [gx, gy] = [0, [-2.4, .8], [-5.6, .8], [-7, 1], [-4, .6], [-4.6, .8]][v]; g.userData = {}; const glb = await new GLTFExporter().parseAsync(g, { binary: true });
   const s = new THREE.Scene(); s.background = new THREE.Color('#dfeaf5'); s.environment = new THREE.PMREMGenerator(r3).fromScene(new RoomEnvironment(), .04).texture; s.environmentIntensity = .75;
   const d = new THREE.DirectionalLight('#fff4e0', 1.8); d.position.set(1, 2, 1); s.add(d, g);
   const w = Math.max(gr[2], gr[1] * 1.4), bild = p => { const c = new THREE.PerspectiveCamera(30, 1.5, .01, 20); c.position.set(...p).normalize().multiplyScalar(w * 1.75).add(new THREE.Vector3(0, gr[1] / 2, 0)); c.lookAt(0, gr[1] / 2, 0); r3.render(s, c); return r3.domElement.toDataURL('image/png').split(',')[1]; };
-  let n = 0; for (const m of g.children) n += m.geometry.attributes.position.count / 3;
-  return { glb: b64(glb), png: bild([1, .35, .75]), seite: bild([1, 0, 0]), n, cm: gr.map(x => Math.round(x * 100)) };
+  let n = 0; for (const m of g.children) n += m.geometry.index.count / 3;
+  return { glb: b64(glb), png: bild([1, .35, .75]), seite: bild([1, 0, 0]), n, hand: [(gy - 5) * .01 + ty, (gx - 4.6) * .01 + tz].map(x => +x.toFixed(3)),   // Mitte vom Griff (Höhe, vorne) – fürs Spiel
+    cm: gr.map(x => Math.round(x * 100)) };
 };
 window.fertig = true;

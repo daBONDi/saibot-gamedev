@@ -25,12 +25,12 @@ import { koerperSpiel } from './koerper.js?v=5';
 import { meshSchnitt } from './schnitt.js?v=2';
 import { speedrunBauen, SR_ZEIT } from './speedrun.js?v=12';
 import { basisBauen, basisTyp, MINEN_ZAHL } from './basis.js?v=11';
-import { verwandlungBauen, VW_ZEIT } from './verwandlung.js?v=3';
+import { verwandlungBauen, VW_ZEIT } from './verwandlung.js?v=4';
 import { kinoGrafik } from './grafik.js?v=4';
 import { aufgabenBauen } from './aufgaben.js?v=1';
 import { kosmetikAnbauen, koOk, zufallsKo, laden, bananenDazu, ladenZeigen, KOSMETIK, SLOTS, koSichern } from './kosmetik.js?v=8';
 
-const VERSION = 50;
+const VERSION = 51;
 const VORSILBE = 'affenfangen-raum-';
 const PEERJS_URL = 'https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js';
 const MAX_SPIELER = 10;
@@ -3337,7 +3337,7 @@ const faulMund = (j, ziel) => ziel.copy(j.pos).addScaledVector(zW.set(-Math.sin(
 function waffeAusloesen() {
   if (basisAn()) { if (ich && spiel.laeuft) BA.hacken(); return; }   // ⛏️ R = Spitzhacke
   if (srAn()) { if (ich && spiel.laeuft && spiel.phase === 'laeuft') SR.neustart(); return; }   // ⚡ R = nochmal von vorne
-  if (VW.an() && VW.schuss()) return;   // 💥 R = Watte-Kanone
+  if (VW.an() && VW.schuss()) return;   // 💥 R = Schaumstoff-Kanone
   if (ich && istMz(ich) && istMonster(ich) && spiel.laeuft) { mzUmschalten(ich); return; }   // 🦾 R = Mehrzweckhand umbauen
   if (ich && (istCyborg(ich) || istHammer(ich)) && ichPack) { cyborgSchlag(); return; }
   if (ich && istFaul(ich) && ichPack) { faulBeissen(); return; }
