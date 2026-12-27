@@ -227,6 +227,22 @@ console.log('\n🐟 Neue Kabeljaus');
   buehne('koch', 350); lauf(1.8); ok(K('bomben.length') > 0, 'Koch allein: wirft Suppe');
   buehne('rutscher', 130); st = lauf(3); ok(['anlauf', 'rutsch', 'liegt'].every(p => st.has('rutsch-' + p)) && K('spieler.hp') < 9999 && heil(), 'Sprotte: Anlauf, Rutschen, Zappeln, Treffer');
   ok(K("BOSS_LISTE.length") === 12 && K('Object.keys(FISCH_ARTEN).filter(a => !["papageimech", "robomoewe"].includes(a)).every(a => fischBild(a))'), 'alle Fische haben ein Bild');
+  // 🛟 Mit JEDER Waffe kann man retten (als Mensch und als Bot)
+  const ringBauen = (waffe, abstand, bot) => { buehne('knirps', abstand); K(`(() => { scene.remove(kab.testF.gruppe); const f = kab.testF; kleckse = [spieler]; const n = neuerKlecks(0, 1, { name: 'Freund', set: 'spritzer' }); n.x = f.x; n.y = f.y; n.tot = true; n.rettung = true; n.rettungHP = 0; n.wiederT = 1e9; n.superSprung = null; n.inBox = null; kleckse.push(n); kab.testN = n;
+    const p = spieler; p.waffe = '${waffe}'; p.tinte = 100; p.taucht = false; p.inBox = null; p.imHeli = null; p.schwingT = 0; p.schussCd = 0; p.ladung = 0; p.laden = false; p.vorherSchiesst = false; p.haltT = 0; p.pitch = 0; p.traegt = null; p.winkel = Math.atan2(n.y - p.y, n.x - p.x); p.vx = p.vy = 0; kaviarKugeln = []; })()`); };
+  const waffen = K('Object.keys(WAFFEN)'), nein = [], botNein = [];
+  for (const w of waffen) {
+    let da = false; for (const ab of [45, 100]) { if (da) break; ringBauen(w, ab);
+      for (let i = 0; i < 210 && !da; i++) { K(`spieler.tinte = 100; maus.links = ${i % 45 < 38}; spieler.taucht = false; spieler.pitch = ${i % 90 < 45 ? 0 : -0.1}; update(1/30); fischWeg()`.replace('fischWeg()', 'kleckse = kleckse.filter(e => !e.fisch); rest = 999; kab.spawnT = kab.bossT = 99; bomben.length = Math.min(bomben.length, 5)')); da = !K('kab.testN.rettung'); } }
+    if (!da) nein.push(w);
+  }
+  ok(!nein.length, `alle ${waffen.length} Waffen können retten${nein.length ? ' – NICHT: ' + nein : ''}`);
+  for (const w of ['sniper', 'miniliter', 'liter', ...waffen.filter(w => ['ling', 'bogen', 'tana'].includes(K(`typVon('${w}')`)))]) {
+    ringBauen(w, 110); K('spieler.spieler = false; spieler.mensch = null'); let da = false;
+    for (let i = 0; i < 300 && !da; i++) { K('kleckse[0].tinte = 100; maus.links = false; update(1/30); kleckse = kleckse.filter(e => !e.fisch); rest = 999; kab.spawnT = kab.bossT = 99'); da = !K('kab.testN.rettung'); }
+    K('spieler.spieler = true'); if (!da) botNein.push(w);
+  }
+  ok(!botNein.length, `Bots retten auch mit Auflade-Waffen${botNein.length ? ' – NICHT: ' + botNein : ''}`);
   K('weltLeeren(true)'); ok(K('kab') === null, 'aufgeräumt');
 }
 console.log(fehler ? `\n❌ ${fehler} Fehler` : '\n✅ Alles gut!');

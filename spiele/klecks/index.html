@@ -5711,6 +5711,7 @@ function schiessen(e, dt) {
       e.wirbelTick = (e.wirbelTick || 0) - dt;
       if (e.wirbelTick <= 0) {
         e.wirbelTick = 0.12;
+        rettungsTreffer(e.x, e.y, hAbs(e) + 22, e.team, 14, e, 70);   // 🛟
         const sw = w.stark, a0 = zeit * 25;
         for (let k = 0; k < sw.anzahl; k++) {
           const a = a0 + k * Math.PI * 2 / sw.anzahl, sp = sw.speed * (0.8 + Math.random() * 0.3), p = 0.15, vh = Math.cos(p) * sp;
@@ -6055,6 +6056,7 @@ function tanaSchnitt(e, w, stark) {
     if (d < reich && Math.abs(winkelDiff(e.winkel, Math.atan2(f.y - e.y, f.x - e.x))) < 1.1) treffen(f, stark ? 60 : 30, e);
   }
   const fx = e.x + Math.cos(e.winkel) * 30, fy = e.y + Math.sin(e.winkel) * 30;
+  rettungsTreffer(fx, fy, hAbs(e) + 22, e.team, stark ? 40 : 14, e, reich * 0.7);   // 🛟 auch die Klinge rettet
   if (!istWand(fx, fy)) klecks(fx, fy, stark ? 26 : 18, e.team, e);
   spritzer(fx, fy, 14, e.team, stark ? 16 : 8, 220);
   if (stark && !e.mensch) { e.vx += Math.cos(e.winkel) * 520; e.vy += Math.sin(e.winkel) * 520; }   // Sprung nach vorne
@@ -6172,6 +6174,12 @@ function sniperSchuss(e) {
   klecks(e.x + dx * ende, e.y + dy * ende, 18, e.team, e);
   spritzer(e.x + dx * ende, e.y + dy * ende, 10, e.team, 10, 180);
   if (opfer) treffen(opfer, s0 + s1 * lad, e);
+  // Der Strahl trifft auch alles andere auf seinem Weg: 🛟 Rettungsringe, 🫧 Jagd-Blasen, 🎣 Angelhaken, 📦 Drohne
+  const imStrahl = (x, y, breit) => { const l = (x - e.x) * dx + (y - e.y) * dy; return l > 0 && l < ende + 12 && Math.abs((y - e.y) * dx - (x - e.x) * dy) < breit; };
+  if (spielArt === 'kabeljau') for (const f of kleckse) if (f.rettung && f !== e && imStrahl(f.x, f.y, 26)) rettungsTreffer(f.x, f.y, bodenHoehe(f.x, f.y) + 22, e.team, s0 + s1 * lad, e);
+  if (kab && kab.jagdBlasen && e.team === 0) for (let i = kab.jagdBlasen.length - 1; i >= 0; i--) if (imStrahl(kab.jagdBlasen[i].x, kab.jagdBlasen[i].y, 20)) jagdBlasePlatzt(kab.jagdBlasen[i], i);
+  if (e.team === 0) for (const f of kleckse) if (f.angel && f.angel.phase === 'wurf' && imStrahl(f.x + Math.cos(f.angel.a) * f.angel.d, f.y + Math.sin(f.angel.a) * f.angel.d, 18)) f.angel.gekappt = true;
+  if (sto && sto.drohne && sto.drohne.hp > 0 && e.team === 0 && imStrahl(sto.drohne.x, sto.drohne.y, 26)) { sto.drohne.hp -= s0 + s1 * lad; spritzer(sto.drohne.x, sto.drohne.y, bodenHoehe(sto.drohne.x, sto.drohne.y) + sto.drohne.h, 0, 10, 180); if (e.spieler) ton('treffer'); }
   // Leuchtstrahl
   const h0 = hAbs(e) + (e.spieler ? 28 : 24);
   strahlZeigen(e.x + dx * 14, e.y + dy * 14, e.x + dx * ende, e.y + dy * ende, h0, e.team);
@@ -7740,7 +7748,7 @@ function ki(b, dt) {
     const d = Math.hypot(rettZiel.x - b.x, rettZiel.y - b.y);
     if (d < Math.max(140, (w.reichweite || 150) * 0.8) && sicht(b.x, b.y, rettZiel.x, rettZiel.y)) {
       b.winkel = drehe(b.winkel, Math.atan2(rettZiel.y - b.y, rettZiel.x - b.x), dt * 7);
-      b.pitch = botPitch(b, d, bodenHoehe(rettZiel.x, rettZiel.y) + 22); b.schiesst = true; b.willTauchen = false; dx *= 0.2; dy *= 0.2;
+      b.pitch = botPitch(b, d, bodenHoehe(rettZiel.x, rettZiel.y) + 22); b.schiesst = !(['sniper', 'ling', 'bogen', 'tana'].includes(typVon(b.waffe)) && b.laden && b.ladung > 0.5);   /* Auflade-Waffen müssen auch loslassen! */ b.willTauchen = false; dx *= 0.2; dy *= 0.2;
     }
   }
   if (spielArt === 'kabeljau' && kab && kab.ereignis === 'flut' && k.ziel && k.ziel.x > FLUT_X - 40) k.ziel.x = FLUT_X - 80;   // 🌊 nicht ins Wasser
@@ -8125,6 +8133,7 @@ function update(dt) {
         const dx = e.x - w.x, dy = e.y - w.y, laengs = dx * c + dy * s2, quer = -dx * s2 + dy * c;
         if (Math.abs(laengs) < 28 && Math.abs(quer) < 95 && e.z < 40) { w.getroffen.add(e); treffen(e, 75, w.wer); }
       }
+      rettungsTreffer(w.x, w.y, bodenHoehe(w.x, w.y) + 22, w.team, 40, w.wer, 70);   // 🛟 die Welle rettet auch
       spritzer(w.x - s2 * (Math.random() - 0.5) * 180, w.y + c * (Math.random() - 0.5) * 180, 30, w.team, 3, 120);
     }
     w.mesh.position.set(w.x, bodenHoehe(w.x, w.y), w.y); w.mesh.rotation.y = -w.winkel;
@@ -10739,6 +10748,7 @@ function anglerKi(f, dt, A) {
   if (R.phase === 'zielen') { f.winkel = R.a; if (R.t <= 0) { R.phase = 'wurf'; R.d = 20; if (nahBeimSpieler(f)) ton('wurf'); } return; }
   if (R.phase === 'zurueck') { R.d -= 900 * dt; if (R.d <= 20) ende(); return; }
   if (R.phase === 'wurf') {
+    if (R.gekappt) { reisst(); return; }   // 🎯 Sniper hat die Leine durchgeschossen
     f.winkel = R.a; R.d += 620 * dt;
     const hx = f.x + Math.cos(R.a) * R.d, hy = f.y + Math.sin(R.a) * R.d, hh = hAbs(f) + 14;
     if (R.d > R.len || istWand(hx, hy)) { R.phase = 'zurueck'; return; }
