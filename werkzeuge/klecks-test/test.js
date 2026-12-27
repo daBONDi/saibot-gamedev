@@ -198,5 +198,36 @@ console.log('\n🎆 Silvester');
   ok(K('konto.muenzen') === geld + 2027 && K('kontoReparieren(JSON.parse(JSON.stringify(konto))).fest.neujahr') === true, 'Geschenk nur einmal (auch nach dem Speichern)');
   U.zeitSetzen(Date.parse('2027-01-01T12:00:01')); bild(); ok(!K('festStadt.an') && K('stadtHimmelJetzt') === 'stadt', 'danach alles wieder normal');
 }
+console.log('\n🐟 Neue Kabeljaus');
+{
+  const U = laden({ festCode: 'window.KLECKSFEST = null;', jetzt: START + 2 * H }), K = U.K;
+  kontoMachen(K); K("konto.kabKarte = 'insel'"); K('kabeljauStarten(); kabIntroFertig(); kab.phase = "sammeln"; rest = 999');
+  if (K('zustand') !== 'spiel') K('zustand = "spiel"');
+  // Bühne: Spieler steht fest, ein Fisch daneben, keine anderen Fische
+  const buehne = (art, abstand) => {
+    K(`for (const e of kleckse) if (e.gruppe && e.fisch) scene.remove(e.gruppe); kleckse = [spieler]; jagdBlasenWeg(); bomben = []; schuesse = []; spieler.tot = false; spieler.rettung = false; spieler.hp = spieler.maxHp = 9999; spieler.z = 0; spieler.superSprung = null; spieler.imHeli = null;
+      var fTest = null; kab.testF = null;`);
+    return K(`(() => { for (let v = 0; v < 4000; v++) { const x = 200 + Math.random() * (W - 400), y = 200 + Math.random() * (H - 400), a = Math.random() * 6.28, sx = x + Math.cos(a) * ${abstand}, sy = y + Math.sin(a) * ${abstand};
+      if (sx < 60 || sy < 60 || sx > W - 60 || sy > H - 60) continue; let gut = true;
+      for (let i = -1; i <= 6; i++) { const px = x + (sx - x) * i / 5, py = y + (sy - y) * i / 5; if (istWand(px, py) || kollidiert(px, py, 22, bodenHoehe(px, py)) || inLava(px, py) || Math.abs(bodenHoehe(px, py) - bodenHoehe(x, y)) > 1) { gut = false; break; } }
+      if (!gut || !sicht(x, y, sx, sy)) continue;
+      spieler.x = sx; spieler.y = sy; const f = neuerFisch('${art}', x, y); f.angriffCd = 0; f.winkel = a; kleckse.push(f); kab.testF = f; return true; } return false; })()`);
+  };
+  const lauf = (sek, extra = '') => { const st = new Set(); for (let i = 0; i < sek * 30; i++) { K(`zeit += 1/30; fischKi(kab.testF, 1/30); fischZeigen(kab.testF, 1/30); tubaRingeUpdate(1/30); ${extra}`); st.add(K("(f => (f.angel ? 'angel-' + f.angel.phase : '') + (f.tuba ? 'tuba' + f.tuba.n : '') + (f.kochT != null ? 'kocht' : '') + (f.rutsch ? 'rutsch-' + f.rutsch.phase : ''))(kab.testF)")); } return st; };
+  const heil = () => K('Number.isFinite(kab.testF.x + kab.testF.y + kab.testF.z + kab.testF.neigG + kab.testF.neigK)');
+  ok(buehne('angler', 220), 'Platz für den Angel-Dorsch'); let st = lauf(3.2, 'spieler.vx *= 0.9; spieler.vy *= 0.9; spieler.x += spieler.vx / 30; spieler.y += spieler.vy / 30;');
+  ok(st.has('angel-zielen') && st.has('angel-wurf') && st.has('angel-zieh') && K('spieler.hp') < 9999 && heil(), `Angel-Dorsch: zielen, werfen, ziehen, klatschen (Leben −${9999 - K('spieler.hp')})`);
+  buehne('angler', 220); for (let i = 0; i < 120 && K('!(kab.testF.angel && kab.testF.angel.phase === "zieh")'); i++) lauf(1 / 30); K('kab.testF.hp -= 60'); st = lauf(0.1);
+  ok(st.has('angel-dusel') && K('spieler.hp') === 9999, 'Fisch getroffen → Leine reißt, kein Schaden');
+  buehne('tuba', 150); st = lauf(5); const amBoden = 9999 - K('spieler.hp');
+  ok(st.has('tuba3') && amBoden >= 90 && heil(), `Tuba: 3 Wellen treffen am Boden (−${amBoden})`);
+  buehne('tuba', 150); lauf(5, 'spieler.z = 30;'); ok(K('spieler.hp') === 9999, 'Tuba: wer springt, wird nicht getroffen'); K('spieler.z = 0; tubaRingeWeg()');
+  buehne('koch', 350); K('const n = neuerFisch("dicker", kab.testF.x + 20, kab.testF.y); n.hp = 100; kleckse.push(n); kab.testN = n'); st = lauf(1.8);
+  ok(st.has('kocht') && K('kab.testN.hp') > 190 && K('kab.testN.wutT') > 0, `Koch heilt und macht wild (${K('Math.round(kab.testN.hp)')} Leben)`);
+  buehne('koch', 350); lauf(1.8); ok(K('bomben.length') > 0, 'Koch allein: wirft Suppe');
+  buehne('rutscher', 130); st = lauf(3); ok(['anlauf', 'rutsch', 'liegt'].every(p => st.has('rutsch-' + p)) && K('spieler.hp') < 9999 && heil(), 'Sprotte: Anlauf, Rutschen, Zappeln, Treffer');
+  ok(K("BOSS_LISTE.length") === 12 && K('Object.keys(FISCH_ARTEN).filter(a => !["papageimech", "robomoewe"].includes(a)).every(a => fischBild(a))'), 'alle Fische haben ein Bild');
+  K('weltLeeren(true)'); ok(K('kab') === null, 'aufgeräumt');
+}
 console.log(fehler ? `\n❌ ${fehler} Fehler` : '\n✅ Alles gut!');
 process.exit(fehler ? 1 : 0);

@@ -2,7 +2,7 @@
 <html lang="de">
 <head>
 <meta charset="utf-8">
-  <script src="../../sprache.js?v=17" data-spiel="klecks"></script>
+  <script src="../../sprache.js?v=18" data-spiel="klecks"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Klecks-Krieg 3D</title>
 <style>
@@ -7512,7 +7512,8 @@ function erwischt(e, wer) {
   klecks(e.x, e.y, 45, farbe, wer);
   spritzer(e.x, e.y, 15, farbe, 40, 260);
   if (wer) wer.ko++;
-  if (e.fisch) { ton('kab_plopp', fischLaut(e, 900)); e.totZeit = 0; const A = FISCH_ARTEN[e.fisch]; if (spielArt !== 'kabeljau') { /* im Story-Modus kein Kaviar */ } else if (A.boss && !A.keinKaviar) kaviarFallenLassen(e); else if (e.goldfisch) kaviarFallenLassen(e, 1); if (A.boss && wer && !wer.fisch) wer.bossKo = (wer.bossKo || 0) + 1; e.puste = null; e.ramm = null; }   // 🟠 Bossfische (und Goldfische) lassen Kaviar fallen
+  if (e.fisch) { ton('kab_plopp', fischLaut(e, 900)); e.totZeit = 0; const A = FISCH_ARTEN[e.fisch]; if (spielArt !== 'kabeljau') { /* im Story-Modus kein Kaviar */ } else if (A.boss && !A.keinKaviar) kaviarFallenLassen(e); else if (e.goldfisch) kaviarFallenLassen(e, 1); if (A.boss && wer && !wer.fisch) wer.bossKo = (wer.bossKo || 0) + 1; e.puste = null; e.ramm = null; e.angel = null; e.tuba = null; e.kochT = null; e.rutsch = null; }   // 🟠 Bossfische (und Goldfische) lassen Kaviar fallen
+  if (!e.fisch) for (const f of kleckse) if (f.fisch && !f.tot && Math.hypot(f.x - e.x, f.y - e.y) < 420) f.jubelT = 1.1 + Math.random() * 0.6;   // 🥳 die Fische freuen sich frech
   if (spielArt === 'kabeljau' && !e.fisch) { e.wiederT = 1e9; e.rettung = true; e.rettungHP = 0; if (e.traegt) { e.traegt.traeger = null; e.traegt = null; } }   // 🫧 wird zur Rettungsblase
   koMeldung(e, wer);
   if (wer && !wer.spieler && !wer.mensch && !replay && Math.random() < 0.25) rufen(wer, Math.random() < 0.7 ? 'erwischt' : 'xd');   // Bots freuen sich
@@ -10122,6 +10123,14 @@ const FISCH_ARTEN = {
               info: 'BOSS! Fliegt wie ein Flugzeug über dem Boden! Zeigt ein roter Streifen auf dich, saust er drüber und wirft eine ganze Reihe Tintenbomben ab. Schnell zur Seite!' },
   blase:    { name: 'Blasen-Barsch',   emoji: '🫧', hp: 200, tempo: 0.85, r: 16, groesse: 1.1, nah: 0, schaden: 45, cd: 4.2, spur: 10, farbe: '#c76a8a', bauch: '#fbe3ec', angriff: 'Jagd-Blasen', boss: true,
               info: 'BOSS! Pustet 3 dicke Blasen, die dich VERFOLGEN! Schieß die Blasen kaputt, bevor sie dich erwischen – oder renn schnell weg!' },
+  angler:   { name: 'Angel-Dorsch',    emoji: '🎣', hp: 240, tempo: 0.7, r: 16, groesse: 1.2, nah: 0, schaden: 45, cd: 4.6, spur: 12, farbe: '#3f8f96', bauch: '#e6f3ea', angriff: 'Angelhaken', boss: true,
+              info: 'BOSS! Ein Fisch, der DICH angelt! Zeigt ein roter Streifen auf dich, fliegt gleich sein Haken. Hängst du dran, dann schieß auf ihn, bis die Leine reißt!' },
+  tuba:     { name: 'Tuba-Barsch',     emoji: '🎺', hp: 300, tempo: 0.6, r: 18, groesse: 1.25, nah: 0, schaden: 32, cd: 4.4, spur: 14, farbe: '#a34a78', bauch: '#fbe6ee', angriff: 'Tröt-Welle', boss: true,
+              info: 'BOSS! Trötet dreimal auf seiner Tuba. Jeder Ton macht eine Schallwelle am Boden – SPRING im richtigen Moment drüber!' },
+  koch:     { name: 'Koch-Kabeljau',   emoji: '👨‍🍳', hp: 250, tempo: 0.8, r: 16, groesse: 1.2, nah: 0, schaden: 35, cd: 5.5, spur: 12, farbe: '#d07c4c', bauch: '#fff0dc', angriff: 'Heiße Algensuppe', boss: true, suppeR: 260,
+              info: 'BOSS! Kocht Algensuppe: Alle Fische in seiner Nähe werden geheilt und richtig WILD! Erwisch ihn zuerst. Ist er allein, wirft er mit Suppe.' },
+  rutscher: { name: 'Rutsch-Sprotte',  emoji: '🛷', hp: 60,  tempo: 1.1, r: 11, groesse: 0.8, nah: 0, schaden: 26, cd: 2.6, spur: 10, farbe: '#7fb2d8', bauch: '#f4fbff', angriff: 'Bauch-Rutscher',
+              info: 'Holt Anlauf und schlittert auf dem Bauch genau auf dich zu. Geh zur Seite! Danach liegt sie kurz auf dem Rücken und zappelt.' },
   papageimech: { name: 'Dr. Papageis Feder-Mech', emoji: '🦜', hp: 3200, tempo: 0.75, r: 30, groesse: 1.6, nah: 0, schaden: 45, cd: 3, spur: 20, farbe: '#2fb84a', bauch: '#ffd21f', angriff: 'Super-Farb-Strahl', boss: true, keinKaviar: true, koerperHoehe: 125, stampfR: 140,
               info: 'ENDBOSS der Story: Dr. Papagei in seinem riesigen Feder-Mech.' },
   robomoewe: { name: 'Robo-Möwe', emoji: '🤖', hp: 1800, tempo: 0.95, r: 22, groesse: 1.4, nah: 0, schaden: 40, cd: 3.6, spur: 4, farbe: '#c9cfe6', bauch: '#f2f4f8', angriff: 'Feder-Pfeile & Bomben', boss: true, keinKaviar: true, koerperHoehe: 85,
@@ -10136,7 +10145,7 @@ const WELLEN = [
   { zeit: 80, quote: 11, spawn: 1.7, boss: 7,  max: 18, dicker: 0.2 },
   { zeit: 70, quote: 0,  spawn: 3.2, boss: 999, max: 8, dicker: 0, extra: true },   // 👑 Extra-Welle mit dem Riesenkabeljau
 ];
-const BOSS_LISTE = ['panzer', 'spucker', 'flunder', 'stelze', 'ramme', 'kugelfisch', 'wels', 'rochen', 'blase'];
+const BOSS_LISTE = ['panzer', 'spucker', 'flunder', 'stelze', 'ramme', 'kugelfisch', 'wels', 'rochen', 'blase', 'angler', 'tuba', 'koch'];
 const KORB = { x: BASIS[0].x + 300, y: H / 2, r: 50 };
 const KORB_ORTE = { insel: { x: 800 * KS, y: 500 * KS }, wrack: { x: 862 * KS, y: 500 * KS }, piraten: { x: 790 * KS, y: 500 * KS } };   // immer oben auf der Anhöhe in der Mitte
 const KORB_HOCH = 30, KORB_GITTER = 19, KORB_KOERPER = 25;   // Behälter: so hoch / so groß ist das Gitter oben / so breit ist er
@@ -10206,7 +10215,7 @@ let kab = null, kaviarKugeln = [], kabMeshes = [];
 // v1 = glatter Cartoon-Look, v2 = mit Fischschuppen. Solange ein Modell noch lädt (oder fehlt), wird der alte Fisch gebaut.
 // Die Teile heißen vorne_/hinten_/schwanz_/maul_/lidL_/lidR_/flosseL_/flosseR_/beinL_/beinR_ und hängen an Gelenken (<name>.gelenke.json).
 const FISCH_MODELL_VARIANTE = 'v1';
-const FISCH_MODELL = { knirps: 'knirps', kabeljau: 'kabeljau', dicker: 'dicker', riese: 'kabeljau', panzer: 'kabeljau', spucker: 'kabeljau', stelze: 'kabeljau', ramme: 'kabeljau', wels: 'kabeljau', blase: 'kabeljau' };
+const FISCH_MODELL = { knirps: 'knirps', kabeljau: 'kabeljau', dicker: 'dicker', riese: 'kabeljau', panzer: 'kabeljau', spucker: 'kabeljau', stelze: 'kabeljau', ramme: 'kabeljau', wels: 'kabeljau', blase: 'kabeljau', angler: 'kabeljau', tuba: 'kabeljau', koch: 'kabeljau', rutscher: 'knirps' };
 const FISCH_EINHEIT = 0.03;   // 1 Spiel-Einheit = 3 cm im Modell (der Kabeljau ist ca. 1 m lang)
 const fischVorlagen = {};     // Modellname → { teile, gelenke } (oder 'laedt')
 let gltfLader = null;
@@ -10280,9 +10289,40 @@ function fischModellEinsetzen(g, k, art, A, haut, bauch, tinte) {   // true = ne
   return true;
 }
 fischModelleLaden();
+// ✨ Schönere Fischhaut: dunkler Rücken, Muster (jede Art hat ein anderes) und ein nasser Glanz am Rand
+const FISCH_MUSTER = { knirps: 0, kabeljau: 2, dicker: 1, riese: 1, panzer: 3, spucker: 2, stelze: 1, ramme: 3, wels: 2, blase: 2, angler: 1, tuba: 3, koch: 2, rutscher: 1 };   // 0 = keins, 1 = Streifen, 2 = Punkte, 3 = Zacken
+function fischHaut(m, muster) {
+  m.onBeforeCompile = sh => {
+    sh.uniforms.fMuster = { value: muster };
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vFisch;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvFisch = position;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vFisch; uniform float fMuster;')
+      .replace('#include <color_fragment>', `#include <color_fragment>
+        if (fMuster > -0.5) {
+          float oben = smoothstep(9.0, 20.0, vFisch.y), fleck = 0.0;
+          if (fMuster > 2.5) fleck = smoothstep(0.0, 0.8, vFisch.y - 13.5 - abs(fract(vFisch.x * 0.16) - 0.5) * 9.0);
+          else if (fMuster > 1.5) { vec2 q = vFisch.xy * 0.24; q.x += mod(floor(q.y), 2.0) * 0.5; fleck = (1.0 - smoothstep(0.2, 0.3, length(fract(q) - 0.5))) * smoothstep(9.0, 13.0, vFisch.y); }
+          else if (fMuster > 0.5) fleck = smoothstep(0.2, 0.5, sin(vFisch.x * 0.8 + sin(vFisch.y * 0.45) * 0.9)) * smoothstep(7.0, 13.0, vFisch.y);
+          diffuseColor.rgb *= mix(1.15, 0.72, oben) * (1.0 - fleck * 0.42);
+        }`)
+      .replace('#include <opaque_fragment>', `float fRand = pow(1.0 - clamp(dot(normalize(normal), normalize(vViewPosition)), 0.0, 1.0), 3.0);
+        outgoingLight += (diffuseColor.rgb * 0.5 + vec3(0.16, 0.26, 0.32)) * fRand * 0.9;
+        #include <opaque_fragment>`);
+  };
+  m.customProgramCacheKey = () => 'fischhaut';
+  return m;
+}
+function leineLegen(m, a, b) {   // dünner Zylinder (Länge 1) von a nach b
+  const d = b.clone().sub(a), l = a.distanceTo(b) || 0.01;
+  m.position.copy(a).addScaledVector(d, 0.5); m.scale.set(1, l, 1); m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.divideScalar(l));
+}
+function duselSterne(k, y) {
+  const g = new THREE.Group(); g.position.set(4, y, 0); g.visible = false; k.add(g);
+  for (let i = 0; i < 4; i++) { const a = i / 4 * Math.PI * 2; g.add(kugel(mat('#ffd166', { emissive: '#ffd166', emissiveIntensity: 1 }), 1.5, Math.cos(a) * 8, 0, Math.sin(a) * 8)); }
+  return g;
+}
 function baueFisch(art) {
   const A = FISCH_ARTEN[art], g = new THREE.Group(), ud = g.userData;
-  const haut = mat(A.farbe, { roughness: 0.45 }), bauch = mat(A.bauch, { roughness: 0.6 }), tinte = tintenMaterial(1, 0.3);
+  const haut = fischHaut(mat(A.farbe, { roughness: 0.27 }), fischVorlagen[FISCH_MODELL[art]] && fischVorlagen[FISCH_MODELL[art]] !== 'laedt' ? FISCH_MUSTER[art] : -1), bauch = fischHaut(mat(A.bauch, { roughness: 0.38 }), -1), tinte = tintenMaterial(1, 0.3);
   ud.mat = haut;
   const k = new THREE.Group(); g.add(k); ud.koerper = k;
   const flach = art === 'flunder';
@@ -10462,6 +10502,47 @@ function baueFisch(art) {
       stab.add(zylinderX(mat('#8a5a3a'), 0.6, 0.6, 8, -2, 0, 0), new THREE.Mesh(new THREE.TorusGeometry(4, 0.6, 6, 16), mat('#ff5fa2')).rotateY(Math.PI / 2).translateZ(-3));
       for (const [x, y, z, rr] of [[-2, 24, 2, 2.4], [2, 27, -2, 1.6], [-6, 26, -1, 1.2]]) k.add(kugel(new THREE.MeshStandardMaterial({ color: '#e8f6ff', transparent: true, opacity: 0.5, roughness: 0.05 }), rr, x, y, z));
     }
+    if (art === 'angler') {   // 🎣 gelber Regenhut + Angel; Leine und Haken hängen an der ganzen Figur
+      const gelb = mat('#ffc928', { roughness: 0.35 }), holz = mat('#8a5a34');
+      const hut = new THREE.Group(); hut.position.set(5, 20, 0); hut.rotation.z = 0.12; k.add(hut); ud.hut = hut;
+      hut.add(new THREE.Mesh(new THREE.SphereGeometry(7, 18, 9, 0, Math.PI * 2, 0, Math.PI / 2), gelb), kugel(gelb, 10.5, -1.5, 0.3, 0, 1.1, 0.12, 1), ringY(mat('#d9572f'), 7, 0.6, 0, 1, 0));
+      for (const [z, c] of [[-4, '#ff4d6d'], [0, '#4dd2ff'], [4, '#7dff8a']]) hut.add(kugel(mat(c), 1.1, 6.4, 2, z));   // bunte Köder am Hut
+      const an = new THREE.Group(); an.position.set(8, 13, 9); an.rotation.z = -0.5; k.add(an); ud.angel = an;
+      an.add(zylinder(holz, 0.9, 1.1, 9, 0, 1, 0), zylinder(mat('#d9572f'), 0.35, 0.8, 27, 0, 18, 0), zylinderZ(MAT_METALL, 2, 2, 1.6, 0, 4, 1.4), kugel(MAT_GOLD, 0.8, 0, 32, 0));
+      ud.leine = zylinder(mat('#ffffff', { emissive: '#ffffff', emissiveIntensity: 0.4 }), 0.22, 0.22, 1, 0, 0, 0); g.add(ud.leine);
+      const hk = new THREE.Group(); g.add(hk); ud.haken = hk;
+      const bogen = new THREE.Mesh(new THREE.TorusGeometry(3, 0.7, 8, 16, Math.PI * 1.35), MAT_METALL); bogen.rotation.z = Math.PI * 0.85; bogen.position.y = -4; hk.add(bogen, kugel(mat('#ff4d4d'), 2.2, 0, 1.6, 0), kugel(mat('#ffffff'), 2.1, 0, 0.6, 0));
+      ud.sterne = duselSterne(k, 33);
+    }
+    if (art === 'tuba') {   // 🎺 große goldene Tuba auf dem Rücken + Kapellen-Mütze
+      const gold = mat('#ffc23a', { metalness: 0.85, roughness: 0.2 }), rot = mat('#c8283c');
+      const tu = new THREE.Group(); tu.position.set(-5, 18, 0); k.add(tu); ud.tuba = tu;
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(7, 1.7, 10, 24), gold); ring.position.y = 5; tu.add(ring, zylinder(gold, 1.9, 1.5, 12, 2, 14, 0));
+      const tr = new THREE.Group(); tr.position.set(2, 20, 0); tr.rotation.z = -0.5; tu.add(tr); ud.trichter = tr;
+      tr.add(new THREE.Mesh(new THREE.CylinderGeometry(10, 2, 12, 24, 1, true), mat('#ffc23a', { metalness: 0.85, roughness: 0.2, side: THREE.DoubleSide })).translateY(5), ringY(gold, 10, 0.8, 0, 11, 0), kugel(mat('#3a1d08'), 5, 0, 6, 0, 1, 0.3, 1));
+      const rohr = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([[1, 20, 8], [10, 21, 10], [17, 15, 6], [18, 11, 1]].map(p => new THREE.Vector3(...p))), 16, 0.9, 8), gold); k.add(rohr);
+      for (let i = 0; i < 3; i++) tu.add(zylinder(MAT_WEISS, 0.9, 0.9, 3, -3 + i * 2.6, 6, 3));   // Ventile
+      k.add(zylinder(rot, 6, 5.2, 5, 8, 21.5, 0), zylinder(mat('#1b1b22'), 6.4, 6.4, 1, 9, 19.3, 0), kugel(MAT_GOLD, 1.3, 14, 22, 0));
+    }
+    if (art === 'koch') {   // 👨‍🍳 Kochmütze, Schnurrbart, Schürze, Suppentopf auf dem Rücken und Schöpfkelle
+      const weiss = mat('#ffffff', { roughness: 0.7 }), stahl = mat('#c9cfe6', { metalness: 0.85, roughness: 0.22 });
+      const mz = new THREE.Group(); mz.position.set(7, 19.5, 0); k.add(mz); ud.hut = mz;
+      mz.add(zylinder(weiss, 5.6, 5.2, 6, 0, 2, 0)); for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2; mz.add(kugel(weiss, 4, Math.cos(a) * 3.8, 7.5, Math.sin(a) * 3.8)); } mz.add(kugel(weiss, 4.5, 0, 9, 0));
+      for (const z of [-1, 1]) { const b = kugel(mat('#3a2418'), 2.4, 18, 10.6, z * 3, 0.6, 0.55, 1.5); b.rotation.x = z * 0.35; k.add(b); }
+      const topf = new THREE.Group(); topf.position.set(-8, 20, 0); k.add(topf); ud.topf = topf;
+      topf.add(zylinder(stahl, 7, 6.4, 9, 0, 3, 0), ringY(stahl, 7, 0.7, 0, 7.4, 0)); for (const z of [-1, 1]) topf.add(ringX(stahl, 1.8, 0.5, 0, 5, z * 8));
+      ud.suppe = zylinder(mat('#8dff5a', { emissive: '#4fd020', emissiveIntensity: 0.7, roughness: 0.15 }), 6.3, 6.3, 0.8, 0, 7, 0); topf.add(ud.suppe);
+      ud.dampf = []; for (let i = 0; i < 4; i++) { const d = kugel(new THREE.MeshBasicMaterial({ color: '#eafff0', transparent: true, opacity: 0.4, depthWrite: false }), 2.4, 0, 12, 0); topf.add(d); ud.dampf.push(d); }
+      const kelle = new THREE.Group(); kelle.position.set(-2, 25, 5); k.add(kelle); ud.kelle = kelle;
+      kelle.add(zylinder(mat('#8a5a34'), 0.7, 0.7, 14, 0, 5, 0), kugel(stahl, 2.6, 0, -3, 0, 1, 0.7, 1));
+    }
+    if (art === 'rutscher') {   // 🛷 Skibrille, Bommelmütze und Schal
+      const rot = mat('#ff4d5e'), weiss = mat('#ffffff', { roughness: 0.8 });
+      k.add(kugel(rot, 6.6, 3, 19, 0, 1, 0.8, 1), ringY(weiss, 6.2, 1.3, 3, 17.6, 0));
+      ud.bommel = kugel(weiss, 2.6, 2, 25.2, 0); k.add(ud.bommel);
+      const schal = new THREE.Group(); schal.position.set(-3, 14, 0); k.add(schal); ud.schal = schal;
+      for (let i = 0; i < 3; i++) schal.add(klotz(i % 2 ? weiss : rot, 5, 1, 4, -4 - i * 4.6, 5, 6));
+    }
     if (art === 'spucker') {  // Spuck-Rohr vor dem Mund + Tintentank auf dem Rücken
       k.add(zylinderX(MAT_GRAU, 3, 4.5, 9, 20, 11, 0), ringX(tinte, 4.6, 0.8, 24.5, 11, 0));
       k.add(zylinder(glasRohrMat, 5, 5, 10, -4, 24, 0), zylinder(tinte, 4.3, 4.3, 8, -4, 23.5, 0), ringY(MAT_METALL, 5.2, 0.6, -4, 29, 0));
@@ -10470,7 +10551,7 @@ function baueFisch(art) {
   g.scale.setScalar(A.groesse);
   ud.basisY = k.position.y;
   if (A.boss) {   // Lebensbalken über dem Boss
-    const bar = new THREE.Group(); bar.position.y = (flach ? 30 : art === 'stelze' ? 82 : art === 'rochen' ? 58 : art === 'robomoewe' ? 66 : art === 'papageimech' ? 95 : 38); g.add(bar); ud.bar = bar;
+    const bar = new THREE.Group(); bar.position.y = (flach ? 30 : art === 'stelze' ? 82 : art === 'rochen' ? 58 : art === 'robomoewe' ? 66 : art === 'papageimech' ? 95 : art === 'tuba' ? 56 : art === 'angler' || art === 'koch' ? 47 : 38); g.add(bar); ud.bar = bar;
     bar.add(new THREE.Mesh(new THREE.PlaneGeometry(34, 4.5), new THREE.MeshBasicMaterial({ color: '#1b1f3a', depthTest: false })));
     ud.barFill = new THREE.Mesh(new THREE.PlaneGeometry(32, 3), new THREE.MeshBasicMaterial({ color: '#ff4d4d', depthTest: false }));
     ud.barFill.position.z = 0.1; bar.add(ud.barFill);
@@ -10500,10 +10581,10 @@ function neuerFisch(art, x, y) {
   return e;
 }
 // Roter Warnkreis: hier passiert gleich was!
-function warnRing(x, y, r, t) {
+function warnRing(x, y, r, t, farbe = '#ff3b3b') {
   const rg = new THREE.RingGeometry(r - 5, r, 32); rg.rotateX(-Math.PI / 2);
-  const ring = new THREE.Mesh(rg, new THREE.MeshBasicMaterial({ color: '#ff3b3b', transparent: true, depthWrite: false }));
-  const innen = new THREE.Mesh(new THREE.CircleGeometry(r - 5, 32).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#ff3b3b', transparent: true, opacity: 0.18, depthWrite: false }));
+  const ring = new THREE.Mesh(rg, new THREE.MeshBasicMaterial({ color: farbe, transparent: true, depthWrite: false }));
+  const innen = new THREE.Mesh(new THREE.CircleGeometry(r - 5, 32).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: farbe, transparent: true, opacity: 0.18, depthWrite: false }));
   ring.add(innen); ring.position.set(x, bodenHoehe(x, y) + 1.2, y); scene.add(ring);
   strahlen.push({ mesh: ring, t });
 }
@@ -10590,7 +10671,7 @@ function jagdBlasePlatzt(b, i, laut = true) {
   if (laut && Math.hypot(b.x - spieler.x, b.y - spieler.y) < 600) ton('plopp');
   wegUndEntsorgen(b.mesh); kabMeshes = kabMeshes.filter(m => m !== b.mesh); kab.jagdBlasen.splice(i, 1);
 }
-function jagdBlasenWeg() { if (kab && kab.jagdBlasen) for (let i = kab.jagdBlasen.length - 1; i >= 0; i--) jagdBlasePlatzt(kab.jagdBlasen[i], i, false); }
+function jagdBlasenWeg() { tubaRingeWeg(); if (kab && kab.jagdBlasen) for (let i = kab.jagdBlasen.length - 1; i >= 0; i--) jagdBlasePlatzt(kab.jagdBlasen[i], i, false); }
 function jagdBlasenUpdate(dt) {
   const L = kab && kab.jagdBlasen; if (!L) return;
   for (let i = L.length - 1; i >= 0; i--) {
@@ -10648,11 +10729,105 @@ function kugelfischPlatzen(f) {
   f.geplatzt = true; f.tot = true; f.totZeit = 0.55; f.hp = 0;   // weg ist er – ohne Kaviar!
   if (nahBeimSpieler(f, 900)) { ton('ausbruch'); meldung('🎈💥 Ein Puste-Kugelfisch ist geplatzt!'); }
 }
+// 🎣 Angel-Dorsch: zielen ➜ Haken werfen ➜ ranziehen (Haken oder Fisch abschießen = Leine reißt)
+function anglerKi(f, dt, A) {
+  const R = f.angel, ende = () => { f.angel = null; f.angriffCd = A.cd; }, reisst = () => { R.phase = 'dusel'; R.t = 1.6; R.wer = null; spritzer(f.x, f.y, hAbs(f) + 20, 0, 10, 200); if (nahBeimSpieler(f)) ton('plopp'); };
+  R.t -= dt; bewege(f, 0, 0, dt);
+  if (R.phase === 'dusel') { if (R.t <= 0) ende(); return; }
+  if (R.phase === 'zielen') { f.winkel = R.a; if (R.t <= 0) { R.phase = 'wurf'; R.d = 20; if (nahBeimSpieler(f)) ton('wurf'); } return; }
+  if (R.phase === 'zurueck') { R.d -= 900 * dt; if (R.d <= 20) ende(); return; }
+  if (R.phase === 'wurf') {
+    f.winkel = R.a; R.d += 620 * dt;
+    const hx = f.x + Math.cos(R.a) * R.d, hy = f.y + Math.sin(R.a) * R.d, hh = hAbs(f) + 14;
+    if (R.d > R.len || istWand(hx, hy)) { R.phase = 'zurueck'; return; }
+    for (const sh of schuesse) if (sh.team === 0 && Math.hypot(sh.x - hx, sh.y - hy) < 16 && Math.abs((sh.h || hh) - hh) < 26) { reisst(); return; }
+    for (const e of kleckse) {
+      if (e.team !== 0 || e.tot || e.imHeli || e.superSprung || e.gigaT > 0 || e.kugelT > 0 || e.schild > 0 || Math.hypot(e.x - hx, e.y - hy) > 14 + e.r || Math.abs(hAbs(e) - hAbs(f)) > 34) continue;
+      R.phase = 'zieh'; R.wer = e; R.t = 2; R.hp = f.hp;
+      if (e.spieler) { meldung('🎣 Du hängst am Haken! Schieß auf den Angel-Dorsch, dann reißt die Leine!'); ton('boing'); }
+      return;
+    }
+    return;
+  }
+  const e = R.wer;   // 'zieh'
+  if (f.hp < R.hp - 40) { reisst(); return; }
+  if (!e || e.tot || e.superSprung || !kleckse.includes(e) || R.t <= 0) { R.phase = 'zurueck'; return; }
+  const dx = e.x - f.x, dy = e.y - f.y, d = Math.hypot(dx, dy) || 1;
+  f.winkel = Math.atan2(dy, dx); R.d = d; R.eh = hAbs(e) - hAbs(f);
+  e.vx = -dx / d * 250; e.vy = -dy / d * 250;
+  if (d < f.r + e.r + 16) { treffen(e, A.schaden, f); f.beissT = 0.25; ton('kab_klatsch', fischLaut(f)); e.vx = dx / d * 420; e.vy = dy / d * 420; ende(); }
+}
+// 🎺 Tuba-Barsch: drei Töne, jeder macht eine Schallwelle am Boden
+function tubaKi(f, dt, A) {
+  const T = f.tuba; T.t += dt; bewege(f, 0, 0, dt);
+  if (T.n < 3 && T.t > 0.8 + T.n * 0.85) { T.n++; f.troetT = 0.4; tubaRingNeu(f); if (nahBeimSpieler(f, 900)) ton('tuten', 0.4 + fischLaut(f, 900) * 0.6); }
+  if (T.t > 3.1) { f.tuba = null; f.angriffCd = A.cd; }
+}
+function tubaRingNeu(f) {
+  if (!kab) return;
+  const m = new THREE.Mesh(new THREE.TorusGeometry(1, 0.022, 6, 64).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ color: TEAMS[1].hell, transparent: true, opacity: 0.95 }));
+  m.position.set(f.x, hAbs(f) + 6, f.y); m.scale.set(20, 60, 20); scene.add(m); kabMeshes.push(m);
+  (kab.tubaRinge = kab.tubaRinge || []).push({ x: f.x, y: f.y, h: hAbs(f), r: 20, wer: f, mesh: m, fertig: new Set() });
+}
+function tubaRingeUpdate(dt) {
+  const L = kab && kab.tubaRinge; if (!L) return;
+  for (let i = L.length - 1; i >= 0; i--) {
+    const g = L[i]; g.r += 190 * dt;
+    g.mesh.scale.set(g.r, 60 + Math.sin(zeit * 20) * 15, g.r); g.mesh.material.opacity = Math.min(0.95, (340 - g.r) / 90);
+    for (const e of kleckse) {
+      if (e.team !== 0 || e.tot || e.imHeli || g.fertig.has(e)) continue;
+      const dx = e.x - g.x, dy = e.y - g.y, d = Math.hypot(dx, dy);
+      if (d > g.r + 8) continue;
+      g.fertig.add(e);   // die Welle ist jetzt bei ihm: wer gerade springt (oder höher steht), wird verschont
+      if (d < g.r - 40 || e.z > 8 || Math.abs(bodenHoehe(e.x, e.y) - g.h) > 24 || (!e.spieler && Math.random() < 0.6)) continue;
+      treffen(e, FISCH_ARTEN.tuba.schaden, g.wer); e.vx += dx / (d || 1) * 260; e.vy += dy / (d || 1) * 260;
+    }
+    if (g.r > 340) { wegUndEntsorgen(g.mesh); kabMeshes = kabMeshes.filter(m => m !== g.mesh); L.splice(i, 1); }
+  }
+}
+function tubaRingeWeg() { if (kab && kab.tubaRinge) { for (const g of kab.tubaRinge) { wegUndEntsorgen(g.mesh); kabMeshes = kabMeshes.filter(m => m !== g.mesh); } kab.tubaRinge = []; } }
+// 👨‍🍳 Koch-Kabeljau: rühren ➜ Suppe für alle Fische (oder eine Portion für dich)
+function kochKi(f, dt, A) {
+  f.kochT -= dt; bewege(f, 0, 0, dt);
+  if (f.kochT > 0) return;
+  f.kochT = null; f.angriffCd = A.cd; f.beissT = 0.4;
+  const hungrig = kleckse.filter(e => e.fisch && e !== f && !e.tot && Math.hypot(e.x - f.x, e.y - f.y) < A.suppeR);
+  if (hungrig.length) {
+    for (const e of hungrig) { e.hp = Math.min(e.maxHp, e.hp + e.maxHp * 0.4); e.wutT = 5; spritzer(e.x, e.y, hAbs(e) + 25, 1, 5, 160); }
+    warnRing(f.x, f.y, A.suppeR, 0.5, '#7dff5a'); if (nahBeimSpieler(f)) { ton('blubb'); meldung('👨‍🍳 Suppe ist fertig! Die Fische sind geheilt und WILD!'); }
+    return;
+  }
+  let ziel = null, zd = 1e9; for (const e of kleckse) if (e.team === 0 && !e.tot) { const d = Math.hypot(e.x - f.x, e.y - f.y); if (d < zd) { zd = d; ziel = e; } }
+  if (!ziel || zd > 620) return;
+  const tx = Math.max(20, Math.min(W - 20, ziel.x + ziel.vx * 0.6)), ty = Math.max(20, Math.min(H - 20, ziel.y + ziel.vy * 0.6));
+  bombeWerfen(f, tx, ty, { ulti: true, max: 800, dauer: 1.1, hoehe: 130, r: 52, schaden: A.schaden }); warnRing(tx, ty, 52, 1.1); if (nahBeimSpieler(f)) ton('wurf');
+}
+// 🛷 Rutsch-Sprotte: Anlauf ➜ Bauch-Rutscher ➜ liegt auf dem Rücken
+function rutschKi(f, dt, A) {
+  const R = f.rutsch; R.t -= dt;
+  if (R.phase === 'anlauf') { f.winkel = R.a; bewege(f, 0, 0, dt); if (R.t <= 0) { R.phase = 'rutsch'; R.t = 0.8; R.getroffen = new Set(); if (nahBeimSpieler(f, 500)) ton('zisch', 0.7); } return; }
+  if (R.phase === 'liegt') { f.vx *= 0.85; f.vy *= 0.85; bewege(f, 0, 0, dt); if (R.t <= 0) { f.rutsch = null; f.angriffCd = A.cd * (0.8 + Math.random() * 0.5); f.landT = 0.25; } return; }
+  const sp = 430 * Math.min(1, 0.35 + R.t) * dt, nx = f.x + Math.cos(R.a) * sp, ny = f.y + Math.sin(R.a) * sp;
+  if (R.t <= 0 || kollidiert(nx, ny, f.r, bodenHoehe(f.x, f.y) + 2) || inLava(nx, ny) || nx < 20 || ny < 20 || nx > W - 20 || ny > H - 20) { R.phase = 'liegt'; R.t = 0.9; f.vx = f.vy = 0; return; }
+  f.x = nx; f.y = ny; f.vx = Math.cos(R.a) * 300; f.vy = Math.sin(R.a) * 300;
+  if (Math.random() < dt * 14) klecks(f.x, f.y, 16, 1, f, false);
+  for (const e of kleckse) {
+    if (e.team !== 0 || e.tot || e.imHeli || R.getroffen.has(e) || Math.hypot(e.x - f.x, e.y - f.y) > f.r + e.r + 6 || Math.abs(hAbs(e) - hAbs(f)) > 22) continue;
+    R.getroffen.add(e); treffen(e, A.schaden, f); ton('kab_klatsch', fischLaut(f));
+  }
+}
 function fischKi(f, dt) {
   const A = FISCH_ARTEN[f.fisch];
+  f.wutT = Math.max(0, (f.wutT || 0) - dt); f.jubelT = Math.max(0, (f.jubelT || 0) - dt); f.auftrittT = Math.max(0, (f.auftrittT || 0) - dt);
+  f.bonus.tempo = A.tempo - 1 + (f.wutT > 0 ? 0.4 : 0);   // 🍲 Suppe macht wild
   f.angriffCd -= dt; f.spurT -= dt; f.beissT = Math.max(0, f.beissT - dt);
   if (f.spurT <= 0) { f.spurT = 0.3; if (f.z <= 1 && !istWand(f.x, f.y)) klecks(f.x, f.y, A.spur, 1, f, false); }   // Fische hinterlassen ihre Tinte
   if (Math.random() < dt * 0.06 && fischLaut(f, 500) > 0) { ton('kab_blubb', fischLaut(f, 500) * 0.7); f.blubbT = 0.5; }   // 🫧 blubbert ab und zu (Maul geht auf)
+  if (f.auftrittT > 0) { bewege(f, 0, 0, dt); return; }   // 😤 Bosse plustern sich erst mal auf
+  if (f.angel) { anglerKi(f, dt, A); return; }
+  if (f.tuba) { tubaKi(f, dt, A); return; }
+  if (f.kochT != null) { kochKi(f, dt, A); return; }
+  if (f.rutsch) { rutschKi(f, dt, A); return; }
   if (f.ramm) { rammeKi(f, dt, A); return; }
   if (f.wirbel) { wirbelKi(f, dt, A); return; }
   if (f.rochenFlug) { rochenKi(f, dt, A); return; }
@@ -10678,6 +10853,7 @@ function fischKi(f, dt) {
     if (f.angriffT <= 0) { ton('kab_bauchplatscher', fischLaut(f, 1000)); explodieren(f.angriffX, f.angriffY, A.stampfR || 75, A.schaden, 1, f, false); f.angriffCd = A.cd; f.landT = 0.3; if (f.fisch === 'riese') wackeln = Math.max(wackeln, 0.8); }
     bewege(f, 0, 0, dt); return;
   }
+  if (f.jubelT > 0 && !A.boss) { bewege(f, 0, 0, dt); return; }   // 🥳 tanzt vor Freude
   let ziel = null, zd = 1e9;
   for (const e of kleckse) if (e.team === 0 && !e.tot) { const d = Math.hypot(e.x - f.x, e.y - f.y); if (d < zd) { zd = d; ziel = e; } }
   if (!ziel) { bewege(f, 0, 0, dt); return; }
@@ -10696,6 +10872,23 @@ function fischKi(f, dt) {
       }
       if (nahBeimSpieler(f)) ton('wurf');
     }
+  } else if (f.fisch === 'angler') {   // 🎣 hält Abstand und wirft die Angel aus
+    vor = zd < 200 ? -1 : zd > 380 ? 1 : 0;
+    if (f.angriffCd <= 0 && zd > 90 && zd < 470 && sicht(f.x, f.y, ziel.x, ziel.y)) {
+      const len = Math.min(520, zd + 90);
+      f.angel = { phase: 'zielen', t: 0.95, a, len, d: 0, wer: null, eh: 0 }; f.winkel = a; warnLinie(f.x, f.y, a, len, 24, 0.95);
+      if (nahBeimSpieler(f)) ton('alarm');
+      return;
+    }
+  } else if (f.fisch === 'tuba') {   // 🎺 geht ran und spielt los
+    vor = zd > 230 ? 1 : 0;
+    if (f.angriffCd <= 0 && zd < 300) { f.tuba = { t: 0, n: 0 }; warnRing(f.x, f.y, 45, 0.8); if (nahBeimSpieler(f)) meldung('🎺 Der Tuba-Barsch holt Luft – spring über die Wellen!'); return; }
+  } else if (f.fisch === 'koch') {   // 👨‍🍳 bleibt hinten und kocht
+    vor = zd < 260 ? -1 : zd > 440 ? 1 : 0;
+    if (f.angriffCd <= 0) { f.kochT = 1.5; return; }
+  } else if (f.fisch === 'rutscher') {   // 🛷
+    if (f.angriffCd <= 0 && zd > 40 && zd < 280 && sicht(f.x, f.y, ziel.x, ziel.y)) { f.rutsch = { phase: 'anlauf', t: 0.5, a }; f.winkel = a; return; }
+    if (zd < 90) vor = -0.7;
   } else if (f.fisch === 'ramme') {   // 🚜 zielt und rast los
     if (f.angriffCd <= 0 && zd > 80 && zd < 520 && sicht(f.x, f.y, ziel.x, ziel.y)) {
       const len = Math.min(620, zd + 140);
@@ -10824,21 +11017,31 @@ function fischZeigen(e, dt) {
   }
   const v = Math.hypot(e.vx, e.vy), laeuft = v > 10, ph = zeit + (e.x + e.y) * 0.01;
   e.lauf += v * dt * 0.12;
-  const hop = laeuft && !e.sprung && !e.rochenFlug ? Math.abs(Math.sin(e.lauf)) * 4 : 0;
+  const jubel = e.jubelT > 0 && !(e.angriffT > 0 || e.ramm || e.wirbel || e.rochenFlug || e.sprung || e.angel || e.rutsch) ? Math.min(1, e.jubelT * 4) : 0, auftritt = e.auftrittT > 0 && e.spawnT <= 0 ? Math.sin(Math.min(1, (1.3 - e.auftrittT) / 0.85) * Math.PI) : 0;
+  const rutscht = e.rutsch && e.rutsch.phase === 'rutsch', liegt = e.rutsch && e.rutsch.phase === 'liegt';
+  const schritt = laeuft && !e.sprung && !e.rochenFlug && !rutscht ? Math.abs(Math.sin(e.lauf)) : 0;
+  const hop = schritt * (A.boss ? 4 : 6) + jubel * Math.abs(Math.sin(zeit * 9 + e.x)) * 13;
+  // Schwung: lehnt sich beim Losrennen zurück, beim Bremsen vor und in Kurven zur Seite
+  const f0 = Math.min(1, dt * 8), gas = dt > 0 ? (v - (e.vAlt || 0)) / dt : 0, dreh = dt > 0 ? winkelDiff(e.wAlt ?? e.winkel, e.winkel) / dt : 0;
+  e.vAlt = v; e.wAlt = e.winkel;
+  e.neigG = (e.neigG || 0) + (Math.max(-0.28, Math.min(0.28, gas * 0.0007)) - (e.neigG || 0)) * f0;
+  e.neigK = (e.neigK || 0) + (Math.max(-0.3, Math.min(0.3, dreh * 0.09)) - (e.neigK || 0)) * f0;
   // 🌊 Beim Auftauchen: in einem Bogen aus dem Wasser springen
   const auftauch = e.spawnT > 0 ? 1 - e.spawnT / 0.45 : 1;
   const sprungHoch = e.spawnT > 0 ? Math.sin(auftauch * Math.PI) * 28 : 0;
   g.position.set(e.x, hAbs(e) + hop + sprungHoch, e.y); g.visible = true;
   // Drehung: schaut in Laufrichtung; der Wirbel-Wels dreht sich als Kreisel
   const kreisel = e.wirbel && e.wirbel.phase === 'dreh';
-  if (kreisel) g.rotation.y -= dt * 18; else g.rotation.y = -e.winkel + (laeuft ? Math.sin(e.lauf * 1.6) * 0.12 : Math.sin(ph * 0.8) * 0.06);   // watscheln
+  if (kreisel) g.rotation.y -= dt * 18; else if (e.angel || rutscht) g.rotation.y = -e.winkel; else if (jubel) g.rotation.y = -e.winkel + Math.sin(zeit * 9 + e.x) * 0.9; else g.rotation.y = -e.winkel + (laeuft ? Math.sin(e.lauf * 1.6) * 0.12 : Math.sin(ph * 0.8) * 0.06);   // watscheln
   let s = A.groesse;
   if (e.spawnT > 0) s *= Math.min(1, auftauch * 1.3);
   const q = e.landT > 0 ? Math.sin(e.landT / 0.3 * Math.PI) : 0;
   const wackel = e.angriffT > 0 || (e.wirbel && e.wirbel.phase === 'laden') ? Math.sin(zeit * 45) * 0.08 : 0;
   const atmen = Math.sin(ph * 2.4) * 0.025;                       // atmet ein und aus
   const getroffen = e.letzterTreffer < 0.15 ? 1 - e.letzterTreffer / 0.15 : 0;   // zuckt bei Treffern zusammen
-  g.scale.set(s * (1 + q * 0.15 + getroffen * 0.1), s * (1 - q * 0.25 + wackel + atmen - getroffen * 0.12), s * (1 + q * 0.15 + getroffen * 0.1));
+  const feder = (laeuft ? (schritt - 0.55) * 0.13 : 0) + auftritt * 0.2 + (e.kochT > 0 || e.tuba ? Math.sin(zeit * 14) * 0.03 : 0), breit = 1 + q * 0.15 + getroffen * 0.1 - feder * 0.55 + (e.troetT > 0 ? e.troetT * 0.35 : 0);   // unten platt, oben lang – wie Gummi
+  e.troetT = Math.max(0, (e.troetT || 0) - dt);
+  g.scale.set(s * breit, s * (1 - q * 0.25 + wackel + atmen - getroffen * 0.12 + feder), s * breit);
   if (ud.hinten) {   // 🐟 Schlängeln: erst der Hinterkörper, kurz danach die Schwanzflosse (wie eine Welle)
     const w = zeit * (laeuft ? 12 : 3.6) + e.x * 0.01, amp = laeuft ? 1 : 0.5;
     ud.hinten.rotation.y = Math.sin(w) * 0.2 * amp + (kreisel ? 0.35 : 0);
@@ -10852,7 +11055,7 @@ function fischZeigen(e, dt) {
     else f.rotation.x = s * (0.6 + Math.sin(w) * (laeuft ? 0.55 : 0.2));
   });
   e.blubbT = Math.max(0, (e.blubbT || 0) - dt);
-  if (ud.maul) ud.maul.rotation.z = -(e.beissT > 0 ? (ud.modell ? 0.6 : 0.8) : e.blubbT > 0 ? Math.sin(e.blubbT / 0.5 * Math.PI * 3) ** 2 * 0.4 : (ud.modell ? 0.03 : 0.1) + Math.max(0, Math.sin(ph * 1.7)) * (ud.modell ? 0.1 : 0.18));   // schnappt nach Luft / blubbert
+  if (ud.maul) ud.maul.rotation.z = -(auftritt > 0 || jubel > 0 ? Math.max(auftritt, jubel) * (0.5 + Math.sin(zeit * 22) * 0.12) : e.beissT > 0 ? (ud.modell ? 0.6 : 0.8) : e.blubbT > 0 ? Math.sin(e.blubbT / 0.5 * Math.PI * 3) ** 2 * 0.4 : (ud.modell ? 0.03 : 0.1) + Math.max(0, Math.sin(ph * 1.7)) * (ud.modell ? 0.1 : 0.18));   // schnappt nach Luft / blubbert
   if (ud.lider) {   // 👀 blinzeln, grimmig gucken beim Angreifen, zukneifen bei Treffern
     e.blinzelT = (e.blinzelT ?? Math.random() * 3) - dt;
     if (e.blinzelT < -0.14) e.blinzelT = 1.5 + Math.random() * 3.5;
@@ -10860,9 +11063,45 @@ function fischZeigen(e, dt) {
     ud.lider.forEach(l => { l.userData.zu = (l.userData.zu || 0) + (zu - (l.userData.zu || 0)) * Math.min(1, dt * 30); const z2 = l.userData.zu; if (z2 < 0.03) l.scale.setScalar(1); else l.scale.set(20, 20 * z2, 20); });   // Lid-Kugel ist im Modell winzig (×20 = ganzes Auge zu)
   }
   if (ud.koerper) {
-    ud.koerper.rotation.z = e.angriffT > 0 ? 0.35 : e.sprung ? -0.3 : e.spawnT > 0 ? -0.6 + auftauch * 0.6 : getroffen * -0.25;   // holt aus / taucht auf / wird zurückgeworfen
-    ud.koerper.rotation.x = laeuft ? Math.sin(e.lauf * 2) * 0.08 : 0;   // wackelt beim Laufen von Seite zu Seite
+    const salto = e.spawnT > 0 && !A.boss && !A.keinKaviar ? auftauch * auftauch * (3 - 2 * auftauch) * Math.PI * 2 : 0;   // 🤸 kleine Fische springen mit einem Salto aus dem Wasser
+    ud.koerper.rotation.z = e.angriffT > 0 ? 0.35 : e.sprung ? -0.3 : e.spawnT > 0 ? (salto || -0.6 + auftauch * 0.6) : getroffen * -0.25 + (e.neigG || 0) + auftritt * 0.4;   // holt aus / taucht auf / wird zurückgeworfen / Schwung
+    ud.koerper.rotation.x = (laeuft ? Math.sin(e.lauf * 2) * 0.08 : 0) + (e.neigK || 0) + jubel * Math.sin(zeit * 18) * 0.15;   // wackelt beim Laufen von Seite zu Seite
     ud.koerper.position.x = e.beissT > 0 ? Math.sin(e.beissT / 0.25 * Math.PI) * 5 : 0;   // schnappt nach vorne
+  }
+  if (auftritt || jubel) {   // Flossen hoch!
+    const p = Math.max(auftritt, jubel);
+    if (ud.flossen) ud.flossen.forEach(f => { f.rotation.x = -f.userData.s * p * (0.9 + Math.sin(zeit * 20) * 0.35); });
+    if (ud.schwanz) ud.schwanz.rotation.y = Math.sin(zeit * 24) * 0.7 * p;
+  }
+  if (ud.sterne && e.fisch === 'angler') { ud.sterne.visible = !!(e.angel && e.angel.phase === 'dusel'); ud.sterne.rotation.y += dt * 6; }
+  if (ud.hut) ud.hut.rotation.x = -(ud.koerper.rotation.x || 0) * 1.4 + Math.sin(ph * 2) * 0.03;   // der Hut wackelt nach
+  if (ud.angel) {   // 🎣 Angel schwingen, Leine und Haken
+    const R = e.angel, p = R ? R.phase : '', ziel = p === 'zielen' ? 0.75 : p === 'wurf' ? -1.35 : p === 'zieh' ? -0.35 + Math.sin(zeit * 22) * 0.18 : -0.5 + Math.sin(ph * 1.5) * 0.06;
+    ud.angel.rotation.z += (ziel - ud.angel.rotation.z) * Math.min(1, dt * (p === 'wurf' ? 22 : 9));
+    const w = ud.angel.rotation.z, spitze = new THREE.Vector3(8 - Math.sin(w) * 32, 13 + Math.cos(w) * 32, 9);
+    const drin = p === 'wurf' || p === 'zieh' || p === 'zurueck';
+    const hk = drin ? new THREE.Vector3(R.d / A.groesse, 14 + (p === 'zieh' ? R.eh / A.groesse : 0), 0) : new THREE.Vector3(spitze.x + Math.sin(ph * 2.2) * 2, spitze.y - 13, 9 + Math.cos(ph * 1.7) * 2);
+    ud.haken.position.copy(hk); ud.haken.rotation.y = drin ? zeit * 9 : ph; leineLegen(ud.leine, spitze, hk);
+  }
+  if (ud.trichter) {   // 🎺 Trichter pumpt bei jedem Ton
+    const b = e.troetT > 0 ? Math.sin(e.troetT / 0.4 * Math.PI) : 0, luft = e.tuba && !b ? 0.12 : 0;
+    ud.trichter.scale.setScalar(1 + b * 0.45 - luft); ud.tuba.rotation.z = -b * 0.3 + luft + Math.sin(ph * 2) * 0.03;
+  }
+  if (ud.kelle) {   // 👨‍🍳 rührt in der Suppe, der Topf dampft
+    const kocht = e.kochT > 0, w = zeit * (kocht ? 13 : 2.2);
+    ud.kelle.position.set(-8 + Math.cos(w) * 3.4, 27 + (kocht ? Math.sin(w * 2) * 0.8 : 0), Math.sin(w) * 3.4); ud.kelle.rotation.set(Math.sin(w) * 0.25, 0, -Math.cos(w) * 0.25);
+    ud.suppe.material.emissiveIntensity = kocht ? 1.5 + Math.sin(zeit * 20) * 0.5 : 0.7;
+    ud.dampf.forEach((d, i) => { const t = (zeit * (kocht ? 1.6 : 0.5) + i / 4) % 1; d.position.set(Math.sin(i * 2 + zeit * 2) * 2, 10 + t * 18, Math.cos(i * 3 + zeit) * 2); d.scale.setScalar(0.4 + t * 1.1); d.material.opacity = 0.45 * (1 - t); });
+  }
+  if (e.fisch === 'rutscher') {   // 🛷 auf dem Bauch rutschen / auf dem Rücken zappeln
+    const anl = e.rutsch && e.rutsch.phase === 'anlauf', ziel = rutscht ? 1 : 0; e.flachT = (e.flachT || 0) + (ziel - (e.flachT || 0)) * Math.min(1, dt * 16);
+    e.rueckT = (e.rueckT || 0) + ((liegt && e.rutsch.t > 0.15 ? 1 : 0) - (e.rueckT || 0)) * Math.min(1, dt * 12);
+    const th = e.rueckT * Math.PI;
+    ud.koerper.position.y = (ud.basisY || 0) - e.flachT * 5 + 12 * (1 - Math.cos(th));
+    if (e.spawnT <= 0) { if (anl) ud.koerper.rotation.z = 0.4 + Math.sin(zeit * 40) * 0.05; else if (rutscht) ud.koerper.rotation.z = -0.08; }
+    if (e.rueckT > 0.02) ud.koerper.rotation.x = th + Math.sin(zeit * 26) * 0.2 * e.rueckT;
+    if (ud.beine) ud.beine.forEach((b, i) => { if (rutscht) b.rotation.z = -1.4; else if (anl) b.rotation.z = Math.sin(zeit * 30 + i * Math.PI) * 0.8; b.visible = e.rueckT < 0.4; });
+    ud.schal.rotation.z = Math.sin(zeit * (rutscht ? 26 : 6)) * (rutscht ? 0.25 : 0.12) - (laeuft ? 0.1 : 0.5); ud.bommel.position.x = 2 - e.flachT * 3 + Math.sin(ph * 5) * 0.4;
   }
   if (ud.mechKopf) { ud.mechKopf.rotation.y = Math.sin(zeit * 1.3) * 0.25; ud.mechKopf.rotation.z = e.beissT > 0 ? 0.3 : Math.sin(zeit * 2) * 0.05; }
   if (ud.barteln) ud.barteln.forEach((b, i) => { b.rotation.x = b.userData.z * (1.1 + Math.sin(zeit * (kreisel ? 20 : 3) + i) * (kreisel ? 0.5 : 0.15)); b.rotation.z = kreisel ? -1.5 : -0.8 + Math.sin(zeit * 2 + i) * 0.1; });
@@ -10880,7 +11119,7 @@ function fischZeigen(e, dt) {
     ud.schaufel.rotation.z = R && R.phase === 'zielen' ? 0.3 : 0;
     if (R && R.phase === 'dusel') ud.koerper.rotation.x = Math.sin(zeit * 9) * 0.15; else ud.koerper.rotation.x = 0;
   }
-  ud.mat.emissive.setHex(e.letzterTreffer < 0.1 ? 0x666666 : e.goldfisch ? 0x8a6200 : 0x000000);   // blinkt bei Treffern (Goldfische leuchten)
+  if (e.letzterTreffer < 0.1) ud.mat.emissive.setHex(0x666666); else if (e.wutT > 0) ud.mat.emissive.setRGB(0.42 + Math.sin(zeit * 14) * 0.18, 0.08, 0); else if (e.goldfisch) ud.mat.emissive.setHex(0x8a6200); else if (kab && kab.ereignis === 'nacht') ud.mat.emissive.set(TEAMS[1].col); else ud.mat.emissive.setHex(0);   // blinkt bei Treffern (Goldfische leuchten)
   if (ud.bar) {
     ud.barFill.scale.x = Math.max(0.01, e.hp / e.maxHp); ud.barFill.position.x = -16 * (1 - ud.barFill.scale.x);
     ud.bar.quaternion.copy(g.quaternion).invert().multiply(kamera.quaternion);   // zeigt immer zur Kamera
@@ -11041,7 +11280,7 @@ function fischSpawnen(art, gold = false) {
     if (kab && kab.ereignis === 'nacht') fischGluehen(f);
     spritzer(x, y, 5, 1, 16, 260);   // Platsch – aus dem Wasser gesprungen!
     ton('kab_auftauchen', fischLaut(f) * 0.8);
-    if (A.boss) { meldung(`⚠️ ${A.emoji} Ein ${A.name} kommt!`); ton('alarm'); ton('kab_boss', 0.5 + fischLaut(f, 1400) * 0.5); }
+    if (A.boss) { f.auftrittT = 1.3; meldung(`⚠️ ${A.emoji} Ein ${A.name} kommt!`); ton('alarm'); ton('kab_boss', 0.5 + fischLaut(f, 1400) * 0.5); }
     return f;
   }
   return null;
@@ -11081,7 +11320,7 @@ function kabeljauUpdate(dt) {
     } else {
       kab.spawnT = WL.spawn * (0.8 + Math.random() * 0.4) * (kab.ereignis === 'nebel' ? 0.75 : 1) / Math.sqrt(kab.schwer);
       const n = 1 + (Math.random() < 0.4 ? 1 : 0) + (kab.welle === 3 && Math.random() < 0.3 ? 1 : 0);
-      for (let i = 0; i < n && fische.length + i < WL.max + kab.rang * 2; i++) fischSpawnen(Math.random() < WL.dicker ? 'dicker' : Math.random() < 0.55 ? 'knirps' : 'kabeljau');
+      for (let i = 0; i < n && fische.length + i < WL.max + kab.rang * 2; i++) fischSpawnen(Math.random() < WL.dicker ? 'dicker' : Math.random() < 0.16 ? 'rutscher' : Math.random() < 0.55 ? 'knirps' : 'kabeljau');
     }
   }
   if (WL.extra && kab.riese && kab.riese.tot) { kab.riesenSieg = true; kabeljauEnde(true, '👑 RIESENKABELJAU BESIEGT! Alle Wellen geschafft!'); return; }
@@ -11751,7 +11990,7 @@ function imFlutWasser(x, y) { return kab && kab.ereignis === 'flut' && x > FLUT_
 // --- Gemeinsames pro Bild ---
 function kabeljauTeil2(dt) {
   nachtUpdate();
-  jagdBlasenUpdate(dt);
+  jagdBlasenUpdate(dt); tubaRingeUpdate(dt);
   korbSchieben();
   for (const e of kleckse) {
     if (e.fisch) continue;
@@ -12844,7 +13083,7 @@ let papageiRedet = false;
 // ----- Das Gespräch mit Dr. Papagei (mit Tutorial) -----
 function fischBild(art, w = 120, h = 70) {   // kleines Bild von einem Fisch für das Tutorial
   const c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d');
-  const A = FISCH_ARTEN[art], s = { knirps: 0.6, kabeljau: 0.85, dicker: 1.15, panzer: 0.9, spucker: 0.85, flunder: 0.9, riese: 1.15, stelze: 0.62, ramme: 0.72, kugelfisch: 0.85, wels: 0.75, rochen: 0.85, blase: 0.8 }[art];
+  const A = FISCH_ARTEN[art], s = { knirps: 0.6, kabeljau: 0.85, dicker: 1.15, panzer: 0.9, spucker: 0.85, flunder: 0.9, riese: 1.15, stelze: 0.62, ramme: 0.72, kugelfisch: 0.85, wels: 0.75, rochen: 0.85, blase: 0.8, angler: 0.7, tuba: 0.66, koch: 0.7, rutscher: 0.7 }[art];
   x.translate(w / 2, h / 2 + 4); x.scale(s, s);
   const tinte = TEAMS[1].col;
   if (art === 'kugelfisch') {   // rund mit Stacheln
@@ -12897,6 +13136,24 @@ function fischBild(art, w = 120, h = 70) {   // kleines Bild von einem Fisch fü
   }
   if (art === 'wels') { x.strokeStyle = '#2b2a22'; x.lineWidth = 2.5; for (const [ey, l] of [[4, 34], [10, 26], [-2, 22]]) { x.beginPath(); x.moveTo(40, 6); x.quadraticCurveTo(52, ey + 10, 44 + l * 0.6, ey + l * 0.7); x.stroke(); } x.fillStyle = '#ffd166'; for (const px of [-12, 0, 12]) { x.beginPath(); x.arc(px, -22, 3, 0, 7); x.fill(); } }
   if (art === 'blase') { x.fillStyle = A.bauch; x.beginPath(); x.arc(30, 6, 10, 0, 7); x.fill(); x.strokeStyle = '#ff5fa2'; x.lineWidth = 3; x.beginPath(); x.arc(58, 4, 8, 0, 7); x.stroke(); x.strokeStyle = '#9fd8ff'; x.lineWidth = 2; for (const [px, py, rr] of [[70, -18, 9], [56, -30, 6], [80, -34, 4]]) { x.beginPath(); x.arc(px, py, rr, 0, 7); x.stroke(); } }
+  if (art === 'angler') {
+    x.fillStyle = '#ffc928'; x.beginPath(); x.arc(14, -19, 15, Math.PI, 0); x.fill(); x.fillRect(-10, -21, 48, 5);
+    x.strokeStyle = '#d9572f'; x.lineWidth = 3; x.beginPath(); x.moveTo(24, 12); x.lineTo(66, -36); x.stroke(); x.strokeStyle = '#fff'; x.lineWidth = 1.5; x.beginPath(); x.moveTo(66, -36); x.lineTo(70, 4); x.stroke();
+    x.strokeStyle = '#c9cfe6'; x.lineWidth = 3; x.beginPath(); x.arc(66, 8, 5, 0, Math.PI); x.stroke(); x.fillStyle = '#ff4d4d'; x.beginPath(); x.arc(70, 2, 4, 0, 7); x.fill();
+  }
+  if (art === 'tuba') {
+    x.strokeStyle = '#ffc23a'; x.lineWidth = 6; x.beginPath(); x.arc(-14, -28, 11, 0, 7); x.stroke(); x.fillStyle = '#ffc23a'; x.beginPath(); x.moveTo(-8, -32); x.lineTo(2, -58); x.lineTo(24, -46); x.lineTo(0, -28); x.fill();
+    x.fillStyle = '#c8283c'; x.fillRect(12, -32, 22, 13); x.fillStyle = '#1b1b22'; x.fillRect(10, -21, 30, 4);
+    x.strokeStyle = '#9fffb8'; x.lineWidth = 3; for (const rr of [10, 18, 26]) { x.beginPath(); x.arc(20, -54, rr, -1, 0.3); x.stroke(); }
+  }
+  if (art === 'koch') {
+    x.fillStyle = '#fff'; x.fillRect(6, -34, 24, 14); for (const px of [7, 18, 29]) { x.beginPath(); x.arc(px, -38, 9, 0, 7); x.fill(); }
+    x.fillStyle = '#c9cfe6'; x.fillRect(-34, -38, 26, 19); x.fillStyle = '#8dff5a'; x.fillRect(-34, -40, 26, 5); x.fillStyle = '#3a2418'; x.beginPath(); x.ellipse(40, 6, 9, 4, 0.4, 0, 7); x.fill();
+  }
+  if (art === 'rutscher') {
+    x.fillStyle = '#ff4d5e'; x.beginPath(); x.arc(14, -17, 16, Math.PI, 0); x.fill(); x.fillStyle = '#fff'; x.fillRect(-4, -20, 36, 6); x.beginPath(); x.arc(14, -36, 7, 0, 7); x.fill();
+    x.strokeStyle = '#bfe8ff'; x.lineWidth = 3; for (const py of [-10, 4, 18]) { x.beginPath(); x.moveTo(-68, py); x.lineTo(-84, py); x.stroke(); }
+  }
   if (art === 'spucker') { x.fillStyle = '#4a4f73'; x.fillRect(40, -4, 22, 10); x.fillStyle = tinte; x.fillRect(58, -6, 5, 14); x.fillStyle = '#9fd8ff'; x.fillRect(-14, -36, 14, 16); }
   return c;
 }
@@ -12908,6 +13165,7 @@ const PAPAGEI_SEITEN = [
   { titel: 'Die Bossfische', fische: ['panzer', 'spucker', 'flunder'], text: () => 'Krah! Und dann gibt es noch die BOSSFISCHE. Die sind stark – aber nur sie haben Kaviar dabei!' },
   { titel: '🆕 Noch mehr Bossfische', fische: ['stelze', 'ramme', 'kugelfisch'], text: () => 'Krah! Und seit Neuestem tauchen noch DREI andere Bossfische auf. Die sind ganz schön gemein:' },
   { titel: '🆕🆕 Brandneue Bossfische', fische: ['wels', 'rochen', 'blase'], text: () => 'Krah, krah! Und gerade eben wurden noch DREI neue gesichtet: einer dreht sich wie ein Kreisel, einer FLIEGT, und einer pustet Blasen, die dich verfolgen!' },
+  { titel: '🎣 Ganz neu angeschwommen', fische: ['angler', 'tuba', 'koch', 'rutscher'], text: () => 'KRAH! Halt dich fest: Einer angelt MENSCHEN, einer spielt Tuba, einer kocht Suppe für seine Freunde – und die kleine Sprotte schlittert auf dem Bauch!' },
   { titel: '🟠 Kaviarkugeln', kaviar: true, text: () => 'Wenn du einen Bossfisch erwischst, lässt er 3 Kaviarkugeln fallen. Lauf drüber, dann trägst du eine. Bring sie zum STAHLBEHÄLTER ⚙️ oben auf der Anhöhe in der Mitte – oder halte E, ziel genau aufs Gitter (der Ring wird grün) und WIRF sie rein! Mit Kugel bist du etwas langsamer.' },
   { titel: '🫧 Retten', text: () => 'Krah, ganz wichtig: Wenn dich ein Fisch erwischt, wirst du zu einem RETTUNGSRING 🛟. Deine Freunde müssen den Ring mit Tinte anmalen – dann bist du wieder da! Als Ring kannst du mit WASD langsam schwimmen und sogar Kaviar einsammeln – abgeben kannst du ihn aber erst, wenn du gerettet bist. Sind alle gleichzeitig Blasen, ist die Schicht vorbei!' },
   { titel: '🎲 Leihwaffen & ⚡ Spezial', text: () => `In jeder Welle leihe ich dir eine ZUFÄLLIGE Waffe – lass dich überraschen! Dein Spezial (Q) musst du nicht aufladen, aber du hast es nur ${SPEZIAL_ANZAHL}-mal pro Schicht. Spar es für Notfälle!` },
@@ -12966,9 +13224,9 @@ function papageiZeigen() {
     return;
   }
   if (papageiSeite === -3) {   // 🆕 neue Bosse
-    papageiSagt('Krah! Pass auf, diese Bossfische sind neu in der Bucht – die unteren drei sind GANZ neu! 🦜');
+    papageiSagt('Krah! Pass auf, diese Fische sind neu in der Bucht – die oberen vier sind GANZ neu! 🦜');
     titel('🆕 Neue Bossfische');
-    for (const art of ['stelze', 'ramme', 'kugelfisch', 'wels', 'rochen', 'blase']) {
+    for (const art of ['angler', 'tuba', 'koch', 'rutscher', 'stelze', 'ramme', 'kugelfisch', 'wels', 'rochen', 'blase']) {
       const A = FISCH_ARTEN[art], z = document.createElement('div'); z.className = 'fischZeile';
       const t = document.createElement('div'); const b = document.createElement('b'); b.textContent = `${A.emoji} ${A.name}`;
       const sp = document.createElement('span'); sp.textContent = ` – ${A.info} (${A.angriff}, ${A.hp} Leben)`;
