@@ -25,12 +25,12 @@ import { koerperSpiel } from './koerper.js?v=5';
 import { meshSchnitt } from './schnitt.js?v=2';
 import { speedrunBauen, SR_ZEIT } from './speedrun.js?v=12';
 import { basisBauen, basisTyp, MINEN_ZAHL } from './basis.js?v=11';
-import { verwandlungBauen, VW_ZEIT } from './verwandlung.js?v=1';
+import { verwandlungBauen, VW_ZEIT } from './verwandlung.js?v=2';
 import { kinoGrafik } from './grafik.js?v=4';
 import { aufgabenBauen } from './aufgaben.js?v=1';
 import { kosmetikAnbauen, koOk, zufallsKo, laden, bananenDazu, ladenZeigen, KOSMETIK, SLOTS, koSichern } from './kosmetik.js?v=8';
 
-const VERSION = 48;
+const VERSION = 49;
 const VORSILBE = 'affenfangen-raum-';
 const PEERJS_URL = 'https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js';
 const MAX_SPIELER = 10;
@@ -432,7 +432,7 @@ KARTEN.basis = BA.karte;
 // 📋 Tagesaufgaben: 3 am Tag, für alle gleich (aufgaben.js)
 const AUFG = aufgabenBauen({ THREE, gruppe: kartenGruppe, jagdZiel: JAGD_ZIEL, get spiel() { return spiel; }, get SFX() { return SFX; }, ich: () => ich, karte: () => karte, bananen: (...a) => bananenDazu(...a), dingArt: n => (BA.test.dinge.get(n) || {}).art });
 // 🎭 Verwandlung: einer ist heimlich das Monster (verwandlung.js)
-const VW = verwandlungBauen({ THREE, rnd, clamp, kamera, get spiel() { return spiel; }, get affen() { return affen; }, get SFX() { return SFX; }, get karte() { return karte || {}; }, get netz() { return netz; }, get ich() { return ich; }, get ichPack() { return ichPack; },
+const VW = verwandlungBauen({ THREE, rnd, clamp, kamera, szene, get spiel() { return spiel; }, get affen() { return affen; }, get SFX() { return SFX; }, get karte() { return karte || {}; }, get netz() { return netz; }, get ich() { return ich; }, get ichPack() { return ichPack; },
   stufe: () => botStufe, inWand: p => inWand(p), festgehalten: e => festgehalten(e), beruehrt: (...a) => beruehrt(...a), erwischen: (...a) => erwischen(...a), lavaSetzen: (...a) => lavaSetzen(...a), knastSetzen: (...a) => knastSetzen(...a), rundeEnde: t => rundeEnde(t),
   ereignis: ev => ereignis(ev), senden: (...a) => senden(...a), meldung: (...a) => meldung(...a), escapen: t => escapen(t), probe: (...a) => probe(...a), flocke: (...a) => flocke(...a), waffeText: () => waffeText(), bananen: (...a) => bananenDazu(...a), statistik: f => statistik(f),
   schildSetzen(e) { if (e.schild.parent) e.schild.parent.remove(e.schild); e.schild = namensSchild(VW.schildText(e, e.lava), e.lava); e.modell.add(e.schild); } });
@@ -613,10 +613,11 @@ const PROBEN = {   // ⭐ Favoriten vom Sound-Editor (0 = Datei ohne _vN)
   eule2: [1, 2, 4],   // 🦉 Favoriten
   faul_biss: [1, 2, 3, 4], faul_stoehnen: [1, 2, 3, 4],   // 🧟
   mz_ausfahren: [1, 2, 3, 4], mz_einfahren: [1, 2, 3, 4], kettensaege_start: [1, 2, 3, 4], kettensaege_schneiden: [1, 2, 3, 4], zinken_schuss: [1, 2, 3, 4], zinken_treffer: [1, 2, 3, 4],
+  kanone_schuss: [1, 2, 3, 4],   // 💥
   schritt_grimm: [1, 2, 3, 4], schritt_robo: [1, 2, 3, 4], schritt_moder: [1, 2, 3, 4], schritt_faul: [1, 2, 3, 4], schritt_cyborg: [1, 2, 3, 4], schritt_statue: [1, 2, 3, 4],   // 👣 jedes Monster klingt anders
   schritt_hammertimer: [1, 2, 3, 4], schritt_knochen: [1, 2, 3, 4], schritt_hunter: [1, 2, 3, 4],
 };
-const PROBEN_SOFORT = new Set(['faul_biss', 'mz_ausfahren', 'mz_einfahren', 'kettensaege_start', 'kettensaege_schneiden', 'zinken_schuss', 'zinken_treffer']);   // Stille am Anfang überspringen
+const PROBEN_SOFORT = new Set(['kanone_schuss', 'faul_biss', 'mz_ausfahren', 'mz_einfahren', 'kettensaege_start', 'kettensaege_schneiden', 'zinken_schuss', 'zinken_treffer']);   // Stille am Anfang überspringen
 function stilleAnfang(p) { const d = p.getChannelData(0); for (let i = 0; i < d.length; i++) if (Math.abs(d[i]) > 0.12) return Math.max(0, i / p.sampleRate - 0.015); return 0; }
 const probenPuffer = {}, probenZuletzt = {}, probenAb = new WeakMap();
 let probenGeladen = false;
@@ -3336,6 +3337,7 @@ const faulMund = (j, ziel) => ziel.copy(j.pos).addScaledVector(zW.set(-Math.sin(
 function waffeAusloesen() {
   if (basisAn()) { if (ich && spiel.laeuft) BA.hacken(); return; }   // ⛏️ R = Spitzhacke
   if (srAn()) { if (ich && spiel.laeuft && spiel.phase === 'laeuft') SR.neustart(); return; }   // ⚡ R = nochmal von vorne
+  if (VW.an() && VW.schuss()) return;   // 💥 R = Watte-Kanone
   if (ich && istMz(ich) && istMonster(ich) && spiel.laeuft) { mzUmschalten(ich); return; }   // 🦾 R = Mehrzweckhand umbauen
   if (ich && (istCyborg(ich) || istHammer(ich)) && ichPack) { cyborgSchlag(); return; }
   if (ich && istFaul(ich) && ichPack) { faulBeissen(); return; }
@@ -5162,7 +5164,7 @@ function hudUpdate(dt) {
   if (ich && (spiel.modus === 'parasit' || basisAn()) && !ich.lava) info += ` · 👂 ${'▮'.repeat(Math.round(ich.laerm * 5)) || 'leise'}`;
   else if (ich) info += `${info ? ' · ' : ''}💨 ${Math.round(Math.hypot(ich.vel.x, ich.vel.z) * 3.6 * (istSandbox() ? sb.tempo : 1))} km/h`;
   const binMonster = !!(ich && istMonster(ich) && spiel.phase === 'laeuft');
-  window.affenHandy.monster = binMonster; window.affenHandy.speedrun = srAn(); window.affenHandy.basis = basisAn(); window.affenHandy.sandbox = sbChef(); window.affenHandy.verwandlung = VW.an() && spiel.phase === 'laeuft' && !!ich && !ich.knast;
+  window.affenHandy.monster = binMonster; window.affenHandy.speedrun = srAn(); window.affenHandy.basis = basisAn(); window.affenHandy.sandbox = sbChef(); window.affenHandy.kanone = VW.hatKanone(); window.affenHandy.verwandlung = VW.an() && spiel.phase === 'laeuft' && !!ich && !ich.knast;
   if (binMonster && istFaul(ich)) info += ichPack ? (ichZupf ? ' · 🦷 Ruck mit der Maus oder R = Kopf ab!' : ichPack.zu ? ' · 🦷 R = Kopf beißen · Hand-Taste = Arm nach vorne, loslassen' : ' · Taste loslassen = ranziehen') : ' · Q / E = packen';
   else if (binMonster && istHunter(ich)) info += ' · ✊ Packen & Reißen – Kopf ab = gefangen!';
   else if (binMonster && istMz(ich)) info += ` · R = ${ich.waffeAus ? '🦾 Roboterhand' : WAFFEN[waffeOk(ich.waffe)].name + ' raus'}${ich.waffeAus ? ' · F = ' + (istSaege(ich) ? 'Turbo' : 'durch die Wand') + ' ' + (ich.waffeT > 0 ? Math.ceil(ich.waffeT) + ' s' : '✅') : ''}`;   // 🦾 Mehrzweckhand

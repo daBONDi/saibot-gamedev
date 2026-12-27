@@ -2,7 +2,7 @@
 <html lang="de">
 <head>
   <meta charset="utf-8">
-  <script src="../../sprache.js?v=12" data-spiel="affenfangen"></script>
+  <script src="../../sprache.js?v=13" data-spiel="affenfangen"></script>
   <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
   <title>🐒 Affen-Fangen</title>
   <style>
@@ -84,7 +84,7 @@
         </select>
       </div>
       <div id="srInfo" hidden style="font-size:.85rem;background:rgba(18,201,189,.16);border-radius:10px;padding:.45rem .7rem;margin:.2rem 0 .5rem">⚡ Du bist <b>Zisch</b>, der Speedrun-Affe. Die Strecke wird jedes Mal neu gewürfelt! „Bots sind“ stellt ein, wie schwer sie wird. <b>R</b> = von vorne · <b>T</b> = zum letzten Tor · <b>Enter</b> = neue Strecke</div>
-      <div id="vwInfo" hidden style="font-size:.85rem;background:rgba(200,120,255,.18);border-radius:10px;padding:.45rem .7rem;margin:.2rem 0 .5rem">🎭 Einer ist <b>heimlich das Monster</b> und sieht aus wie ein Affe. Nur er selbst weiß es! Manchmal leuchten seine Augen kurz rot. <b>T</b> = als Verwandler: Monster werden und zurück · als Affe: jemanden ganz nah enttarnen.</div>
+      <div id="vwInfo" hidden style="font-size:.85rem;background:rgba(200,120,255,.18);border-radius:10px;padding:.45rem .7rem;margin:.2rem 0 .5rem">🎭 Einer ist <b>heimlich das Monster</b> und sieht aus wie ein Affe. Nur er selbst weiß es! Manchmal leuchten seine Augen kurz rot. <b>T</b> = als Verwandler: Monster werden und zurück · als Affe: jemanden ganz nah enttarnen.<br>💥 Ein echter Affe hat immer die <b>Watte-Kanone</b> (<b>R</b>). ⏳ Der Verwandler kann höchstens 30 Sekunden am Stück Affe sein.</div>
       <div id="baInfo" hidden style="font-size:.85rem;background:rgba(181,107,255,.18);border-radius:10px;padding:.45rem .7rem;margin:.2rem 0 .5rem">⛏️ Alle Affen arbeiten zusammen! Ziel auf Beute und drück eine <b>Hand</b> = einsammeln. Am ♻️ Recycler verkaufst du alles für 🔩 Schrauben. In die Mine kommst du auch direkt: durch das Tor in der Lobby! <b>R</b> = Spitzhacke, <b>G</b> = Dynamit, <b>F</b> = Bärenfalle, <b>T</b> = Karten-Tablet. Der Hunter <b>hört</b> dich, die anderen Monster <b>sehen</b> dich.</div>
       <div class="zeile"><b>Karte:</b>
         <select id="karte">
@@ -140,6 +140,7 @@
         <b>🔨 Hammertimer:</b> Sein rechter Arm IST der Hammer: vorne sitzt direkt der Hammerkopf. <b>E / rechte Maustaste halten</b> = Hammer-Arm ausstrecken. Wer den Hammer auch nur berührt, ZERPLATZT wie ein Kuscheltier! <b>R</b> = Druckwelle, macht alle in der Nähe benommen.<br>
         <b>🔁 Immer-Wieder-Fangen:</b> 2 Monster gegen 6 Affen (kann man ändern). Die Monster müssen zusammen <b>15 Mal</b> jemanden erwischen, bevor die Zeit um ist – sonst gewinnen die Affen! Wer erwischt wird, kommt ganz weit weg von den Monstern wieder und ist 3 Sekunden geschützt.<br>
         <b>🎭 Verwandlung:</b> Einer ist heimlich das Monster, sieht aber aus wie ein Affe. Er drückt <b>T</b>, wird zum Monster und fängt. Nochmal T = wieder Affe. Wer gefangen ist, ist raus und schaut als Geist zu. Die Affen passen auf die Augen auf: Leuchten sie kurz rot, ist er es! Geh ganz nah ran, schau ihn an und drück <b>T</b> = enttarnen. Stimmt es, sehen ihn alle 10 Sekunden lang als Monster, sogar durch Wände, und 3 Sekunden kann er keinen fangen. War es falsch, bist du kurz langsam. Der Verwandler gewinnt, wenn er alle gefangen hat. Die Affen gewinnen, wenn die Zeit um ist.<br>
+        <b>💥 Watte-Kanone:</b> Bei Verwandlung hat immer ein echter Affe die Kanone. <b>R</b> = schießen. Trifft er den Verwandler, solange der wie ein Affe aussieht, haben die Affen gewonnen! Am Monster prallt sie ab. Trifft er einen echten Affen, bekommt jemand anderes die Kanone. Wird er gefangen, liegt sie auf dem Boden: Lauf hin und hol sie dir! ⏳ Der Verwandler kann nur 30 Sekunden am Stück Affe sein, dann platzt seine Tarnung.<br>
         <b>🧸 Arme ab:</b> Wem <b>beide Arme</b> fehlen, der kann nicht mehr laufen, springen, klettern oder zappeln. Mit einem Arm geht es noch, nur langsamer.<br>
         <b>🧸 Mit den Körpern spielen:</b> Als Monster kannst du mit den Plüsch-Körpern spielen, die liegen bleiben. Ziel mit dem Fadenkreuz drauf: <b>Q</b> = nehmen und tragen, <b>loslassen</b> = werfen, mit der <b>anderen Hand</b> draufgreifen = zerreißen. Dazu kann jedes Monster etwas Eigenes: 🪨 Grubengrimm zerhackt (R), 🧟 Faulzahn zerbeißt (R), 🤍 Verschollener sticht Löcher (R), 🦾 Cyborg zerschlägt (E oder R), 🔨 Hammertimer haut platt (R), 🌀 Schrotti bohrt Löcher und 🪚 Sägezahn sägt Stücke ab (Waffe raus mit R, dann E halten), 🦴 Knochenspießer steckt bis zu 3 Stücke auf jeden Spieß (Q / E, dann R = wegschleudern), 🦍 Hunter wirft ganz weit oder kickt (R).<br>
         <b>🔓 Monster freispielen:</b> Am Anfang hast du nur den Grubengrimm. Jedes Mal, wenn du als Monster jemanden fängst, zählt das als Fang: 3 = Schrotti, 6 = Sägezahn, 8 = Faulzahn, 10 = Cyborg, 15 = Verschollener, 20 = Hammertimer, 25 = Knochenspießer, 30 = Hunter. (Sandbox zählt nicht.)<br>
@@ -195,7 +196,7 @@
   <script type="importmap">
   { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/", "iwer": "https://cdn.jsdelivr.net/npm/iwer@2.9.2/build/iwer.module.js", "@iwer/devui": "https://cdn.jsdelivr.net/npm/@iwer/devui@2.9.2/build/iwer-devui.module.js" } }
   </script>
-  <script type="module" src="spiel.js?v=158"></script>
+  <script type="module" src="spiel.js?v=159"></script>
   <script src="../../handy.js?v=2"></script>
   <script>
     Handy.start({
@@ -210,6 +211,7 @@
         { text: '⤴', name: 'Hüpfer', taste: ' ' },
         { text: '🪓', name: 'Waffe', taste: 'r', wenn: () => !!(window.affenHandy && window.affenHandy.monster) },
         { text: '🎭', name: 'Verwandeln / Enttarnen', taste: 't', wenn: () => !!(window.affenHandy && window.affenHandy.verwandlung) },
+        { text: '💥', name: 'Kanone', taste: 'r', wenn: () => !!(window.affenHandy && window.affenHandy.kanone) },
         { text: '⛏️', name: 'Spitzhacke', taste: 'r', wenn: () => !!(window.affenHandy && window.affenHandy.basis) },
         { text: '🧨', name: 'Dynamit', taste: 'g', wenn: () => !!(window.affenHandy && window.affenHandy.basis) },
         { text: '🪤', name: 'Falle', taste: 'f', wenn: () => !!(window.affenHandy && window.affenHandy.basis) },
