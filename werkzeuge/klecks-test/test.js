@@ -179,5 +179,24 @@ console.log('\n🎵 Ort-Lieder (alte selbstgebaute Songs aus)');
   K('kampfMusikStarten("farbhafen")'); ok(K('kampfLiedGeplant !== null'), 'Revierkampf: immer ein KI-Kampflied');
   K('ORT_LIEDER.lobby = []; ortMusik("lobby")'); ok(K('musikModus') === 'aus', 'leere Liste = still');
 }
+console.log('\n🎆 Silvester');
+{
+  const fest = "window.KLECKSFEST = { id: 'fest-s', frage: 'Silvester?', start: '2026-12-31T12:00', dauerStunden: 24, mitternacht: '2027-01-01T00:00', teams: [{ name: 'A', feuerwerk: 'rakete' }, { name: 'B', feuerwerk: 'boeller' }, { name: 'C', feuerwerk: 'wunderkerze' }] };";
+  const NEU = Date.parse('2027-01-01T00:00');
+  const U = laden({ festCode: fest, jetzt: Date.parse('2026-12-31T11:59:58') }), K = U.K;
+  const bild = () => { K('stadtUpdate(1/30)'); K('stadtZeigen(1/30)'); K('hud()'); };
+  kontoMachen(K); K('stadtBetreten(true)'); bild();
+  ok(K('festPhase()') === 'bald' && !K('festStadt && festStadt.an'), 'vor 12 Uhr: noch kein Fest');
+  U.zeitSetzen(Date.parse('2026-12-31T12:00:01')); bild();
+  ok(K('festStadt && festStadt.an') && K('stadtHimmelJetzt') === 'feststadt', '12 Uhr: Fest geht von allein an');
+  U.zeitSetzen(NEU - 5000); bild(); ok(K('stadtHimmelJetzt') === 'silvesternacht', 'nachts dunkler Himmel');
+  const geld = K('konto.muenzen'); U.zeitSetzen(NEU + 100); bild(); bild();
+  ok(K('neujahrsParty()') && K('konto.muenzen') === geld + 2027, 'Mitternacht: Party + 2027 Münzen');
+  for (let n = 0; n < 3; n++) { K(`festKontoHolen().team = ${n}; raketeBereit = 0; eigeneRakete()`); for (let i = 0; i < 60; i++) bild(); }
+  ok(K('festStadt.fw.teile.length > 0 && festStadt.fw.teile.length <= festStadt.fw.N'), 'alle 3 Feuerwerk-Arten fliegen');
+  K('festFensterAuf("festShow"); stadtBetreten(true); zustand = "stadt"'); bild();
+  ok(K('konto.muenzen') === geld + 2027 && K('kontoReparieren(JSON.parse(JSON.stringify(konto))).fest.neujahr') === true, 'Geschenk nur einmal (auch nach dem Speichern)');
+  U.zeitSetzen(Date.parse('2027-01-01T12:00:01')); bild(); ok(!K('festStadt.an') && K('stadtHimmelJetzt') === 'stadt', 'danach alles wieder normal');
+}
 console.log(fehler ? `\n❌ ${fehler} Fehler` : '\n✅ Alles gut!');
 process.exit(fehler ? 1 : 0);

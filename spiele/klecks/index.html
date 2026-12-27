@@ -2560,6 +2560,8 @@ const KULISSEN = {
     sonneDir: [0.4, 0.35, -0.6], licht: ['#d0d8ff', '#3a3a60', 1.15, '#b0c0ff'], berge: [[3200, 300, '#1e1c30', null, 0.5, 17]] },
   lobby: { oben: '#4a8fe8', horizont: '#e0efff', sonne: '#fff3c8', wolken: 0.45, nebel: [1300, 4300], boden: 'wiese',
     licht: ['#ffffff', '#8a86a8', 1.6, '#ffffff'], stadt: [[0, Math.PI * 2, 1800, 70]] },
+  silvesternacht: { oben: '#03040f', horizont: '#2a2358', sonne: '#8a90d0', wolken: 0.12, wolkenFarbe: '#2c2c58', nebel: [1800, 5200], boden: 'asphalt',   // 🎆 dunkle Nacht, damit das Feuerwerk leuchtet
+    sonneDir: [0.6, 0.05, 0.5], licht: ['#aab0ff', '#3a3560', 1.05, '#9aa4ff'], stadt: [[0, 6.3, 2600, 90]], berge: [] },
   feststadt: { oben: '#121540', horizont: '#e8708a', sonne: '#ffb070', wolken: 0.35, wolkenFarbe: '#7a5a9a', nebel: [1800, 5200], boden: 'asphalt',   // 🎉 Fest-Abend
     sonneDir: [0.35, 0.05, -0.65], licht: ['#c8c0ff', '#3a3560', 1.05, '#ffc090'] },
   stadt: { oben: '#4a96ee', horizont: '#e3f0ff', sonne: '#fff3c8', wolken: 0.5, nebel: [1800, 5200], boden: 'asphalt',
@@ -10084,7 +10086,7 @@ function stadtBetreten(ohneMaus = false) {
   zustand = 'stadt';
   silvesterVorschauStart();
   festKampf = null; festStadtAn(festLaeuft());   // 🎉 Klecksfest: Lichter, Feuerwerk, Stand
-  sonneAuf(STADT.x, STADT.z); himmelSetzen(STANDARD_THEMA, festLaeuft() ? 'feststadt' : 'stadt');
+  sonneAuf(STADT.x, STADT.z); stadtHimmel();
   for (const k in kartenGruppe) kartenGruppe[k].visible = false;   // in der Stadt: Arenen weg, die Stadt hat ihren eigenen Hintergrund
   audioStart(); if (!festMusikStarten()) ortMusik('stadt');
   if (festBeimBetreten()) return;   // 📣 Halbzeit-Bericht / 🏆 Ergebnis-Show
@@ -13497,7 +13499,8 @@ function festStadtBauen() {
   const N = FEST.mitternacht ? 5000 : 1400, geo = new THREE.BufferGeometry();
   const pos = new Float32Array(N * 3), col = new Float32Array(N * 3);
   geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('color', new THREE.BufferAttribute(col, 3)); geo.setDrawRange(0, 0);
-  const punkte = new THREE.Points(geo, new THREE.PointsMaterial({ size: 9, map: teilchenPunkt, vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
+  const punkte = new THREE.Points(geo, new THREE.PointsMaterial({ size: FEST.mitternacht ? 17 : 9, map: teilchenPunkt, vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
+  if (FEST.mitternacht) punkte.material.color.setScalar(2.2);   // heller leuchten
   punkte.frustumCulled = false; g.add(punkte);
   S.fw = { N, geo, pos, col, teile: [], naechste: 0.5 };
   if (FEST.mitternacht) silvesterUhrBauen(g);
@@ -13601,9 +13604,15 @@ function silvesterZahl(text) {   // 🔢 Feuerwerk, das eine Zahl an den Himmel 
   for (let j = 0; j < 40; j++) for (let i = 0; i < 120; i++) {
     if (!(d[(j * 120 + i) * 4 + 3] > 120)) continue;
     const q = (i - 60) * 8;
-    F.teile.push({ x: mx, y: 400, z: mz, sx: mx, sy: 400, sz: mz, zx: mx - vz * q, zy: 400 + (20 - j) * 8, zz: mz + vx * q, vx: 0, vy: 0, vz: 0, t: 0, leben: 5.2, farbe: farben[Math.floor(i / 40)] });
+    F.teile.push({ x: mx, y: 730, z: mz, sx: mx, sy: 730, sz: mz, zx: mx - vz * q, zy: 730 + (20 - j) * 8, zz: mz + vx * q, vx: 0, vy: 0, vz: 0, t: 0, leben: 5.2, farbe: farben[Math.floor(i / 40)] });
   }
 }
+let stadtHimmelJetzt = '', neujahrSchauT = 0;
+function stadtHimmelName() {   // Silvester: von 19 Uhr bis 7 Uhr ist es richtig dunkel
+  if (!festLaeuft()) return 'stadt';
+  const r = silvesterRest(); return r !== null && r < 5 * 3600 && r > -7 * 3600 ? 'silvesternacht' : 'feststadt';
+}
+function stadtHimmel() { stadtHimmelJetzt = stadtHimmelName(); himmelSetzen(STANDARD_THEMA, stadtHimmelJetzt); }
 let silvesterVorher = null, silvesterVorschauAn = false;
 function silvesterVorschauStart() {   // Vorschau: beim ersten Mal in der Stadt sind es noch 25 Sekunden bis Mitternacht
   if (!FEST || !FEST.vorschau || silvesterVorschauAn) return;
@@ -13618,9 +13627,11 @@ function neujahrsGeschenk() {   // 🎁 einmal so viele Münzen wie das neue Jah
 function silvesterTakt() {   // läuft in jedem Bild: Uhr, Piepsen, Mitternacht
   const rest0 = silvesterRest(); if (rest0 === null) return;
   const vor = silvesterVorher; silvesterVorher = rest0;
-  if (zustand === 'stadt' && !!(festStadt && festStadt.an) !== festLaeuft()) {   // Fest fängt an / hört auf, während du in der Stadt bist
-    festStadtAn(festLaeuft()); himmelSetzen(STANDARD_THEMA, festLaeuft() ? 'feststadt' : 'stadt');
+  if (zustand === 'stadt') {   // Fest fängt an / hört auf oder es wird Nacht, während du in der Stadt bist
+    if (!!(festStadt && festStadt.an) !== festLaeuft()) festStadtAn(festLaeuft());
+    if (stadtHimmelName() !== stadtHimmelJetzt) stadtHimmel();
   }
+  if (neujahrSchauT > 0 && zustand === 'stadt') { neujahrSchauT -= 1 / 60; stadtSp.pitch += (0.42 - stadtSp.pitch) * 0.06; }   // Blick geht hoch zum Feuerwerk
   const U = silvesterUhr;
   if (U && zustand === 'stadt') { const t = silvesterUhrText(); if (t !== U.text) {
     U.text = t; const x = U.x; x.fillStyle = '#0c0f26'; x.fillRect(0, 0, 512, 128); x.textAlign = 'center'; x.textBaseline = 'middle';
@@ -13630,8 +13641,9 @@ function silvesterTakt() {   // läuft in jedem Bild: Uhr, Piepsen, Mitternacht
   if (vor === null || vor <= 0) return;
   if (rest0 <= 0) {
     if (rest0 < -5) return;   // Computer hat geschlafen: nicht nachfeiern
-    meldung(`🎆 FROHES NEUES JAHR ${FEST.jahr}! 🎆`); ton('vollJubel'); ton('bimmel');
-    if (zustand === 'stadt') { silvesterZahl(String(FEST.jahr)); festStadt.fw.naechste = 1.5; }
+    if (zustand !== 'stadt') meldung(`🎆 FROHES NEUES JAHR ${FEST.jahr}! 🎆`);
+    ton('vollJubel'); ton('bimmel');
+    if (zustand === 'stadt') { neujahrSchauT = 1.5; silvesterZahl(String(FEST.jahr)); festStadt.fw.naechste = 1.5; }
   } else if (zustand === 'stadt' && rest0 <= 10 && Math.ceil(vor) !== Math.ceil(rest0)) ton('piep');
 }
 function silvesterHud(cw, ch) {
@@ -13648,7 +13660,7 @@ function silvesterHud(cw, ch) {
       ctx.font = `900 ${Math.round(g)}px system-ui`; ctx.lineWidth = nah ? 18 : 10; ctx.fillStyle = nah ? FEST.teams[Math.ceil(r) % 3].hell : '#ffd166';
       ctx.strokeText(zahl, cw / 2, y); ctx.fillText(zahl, cw / 2, y);
     } else if (r <= 0 && r > -12) {
-      const t = `🎆 FROHES NEUES JAHR ${FEST.jahr}! 🎆`, g = Math.min(64, cw / 18) * (1 + Math.sin(zeit * 6) * 0.04);
+      const t = `🎆 FROHES NEUES JAHR ${FEST.jahr}! 🎆`, g = Math.min(64, cw / 24) * (1 + Math.sin(zeit * 6) * 0.04);
       ctx.font = `900 ${Math.round(g)}px system-ui`; ctx.lineWidth = 12; ctx.fillStyle = '#ffd166'; ctx.strokeText(t, cw / 2, ch * 0.72); ctx.fillText(t, cw / 2, ch * 0.72);
     }
   }
