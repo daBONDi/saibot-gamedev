@@ -613,6 +613,8 @@ const PROBEN = {   // ⭐ Favoriten vom Sound-Editor (0 = Datei ohne _vN)
   eule2: [1, 2, 4],   // 🦉 Favoriten
   faul_biss: [1, 2, 3, 4], faul_stoehnen: [1, 2, 3, 4],   // 🧟
   mz_ausfahren: [1, 2, 3, 4], mz_einfahren: [1, 2, 3, 4], kettensaege_start: [1, 2, 3, 4], kettensaege_schneiden: [1, 2, 3, 4], zinken_schuss: [1, 2, 3, 4], zinken_treffer: [1, 2, 3, 4],
+  schritt_grimm: [1, 2, 3, 4], schritt_robo: [1, 2, 3, 4], schritt_moder: [1, 2, 3, 4], schritt_faul: [1, 2, 3, 4], schritt_cyborg: [1, 2, 3, 4], schritt_statue: [1, 2, 3, 4],   // 👣 jedes Monster klingt anders
+  schritt_hammertimer: [1, 2, 3, 4], schritt_knochen: [1, 2, 3, 4], schritt_hunter: [1, 2, 3, 4],
 };
 const PROBEN_SOFORT = new Set(['faul_biss', 'mz_ausfahren', 'mz_einfahren', 'kettensaege_start', 'kettensaege_schneiden', 'zinken_schuss', 'zinken_treffer']);   // Stille am Anfang überspringen
 function stilleAnfang(p) { const d = p.getChannelData(0); for (let i = 0; i < d.length; i++) if (Math.abs(d[i]) > 0.12) return Math.max(0, i / p.sampleRate - 0.015); return 0; }
@@ -622,7 +624,7 @@ function probenLaden(a) {
   if (probenGeladen) return; probenGeladen = true;
   for (const [name, nr] of Object.entries(PROBEN)) {
     probenPuffer[name] = [];
-    for (const n of nr) fetch(`assets/sounds/${name}${n ? '_v' + n : ''}.ogg`).then(r => r.arrayBuffer()).then(b => a.decodeAudioData(b)).then(p => { if (PROBEN_SOFORT.has(name)) probenAb.set(p, stilleAnfang(p)); probenPuffer[name].push(p); }).catch(() => { /* dann eben der alte Ton */ });
+    for (const n of nr) fetch(`assets/sounds/${name}${n ? '_v' + n : ''}.ogg`).then(r => r.arrayBuffer()).then(b => a.decodeAudioData(b)).then(p => { if (PROBEN_SOFORT.has(name) || name.startsWith('schritt_')) probenAb.set(p, stilleAnfang(p)); probenPuffer[name].push(p); }).catch(() => { /* dann eben der alte Ton */ });
   }
 }
 // Spielt einen KI-Sound. Gibt false zurück, wenn er (noch) nicht geladen ist → dann kommt der alte Ton
@@ -639,6 +641,67 @@ function probe(name, laut = 1, pause = 0.08) {
   const g = a.createGain(); g.gain.value = Math.min(1.2, laut);
   s.connect(g); g.connect(hauptLaut); s.start(0, probenAb.get(s.buffer) || 0);
   return true;
+}
+// 👣 Dumpfe Schritte und Aufpraller der Monster. ton: Datei · laut · weit: so viele Meter hört man es · tief: Höhe vom Bass-Wumms
+// dumpf: alles über dieser Frequenz wird leiser · schritt: so viele Meter bis zum nächsten Schritt
+const SCHRITT = {
+  grimm: { ton: 'grimm', laut: 0.75, weit: 20, tief: 85, dumpf: 1500, schritt: 1.5 },             // tapsige Pfoten auf Erde
+  robo: { ton: 'robo', laut: 1.15, weit: 34, tief: 48, dumpf: 2600, schritt: 2.4 },               // sehr laut, schweres Metall
+  moder: { ton: 'moder', laut: 0.85, weit: 24, tief: 72, dumpf: 3200, schritt: 1.8 },             // Stangen klappern
+  faul: { ton: 'faul', laut: 0.4, weit: 12, tief: 62, dumpf: 800, schritt: 1.9 },                 // leise: er schleicht sich an
+  cyborg: { ton: 'cyborg', laut: 0.85, weit: 24, tief: 68, dumpf: 3600, schritt: 1.6 },           // Roboter-Gelenk
+  verschollen: { ton: 'statue', laut: 0.9, weit: 24, tief: 58, dumpf: 1300, schritt: 2 },         // schwerer Stein
+  hammertimer: { ton: 'hammertimer', laut: 1.05, weit: 30, tief: 44, dumpf: 1100, schritt: 2.3 }, // Riesen-Wumms
+  knochen: { ton: 'knochen', laut: 0.7, weit: 20, tief: 95, dumpf: 2800, schritt: 1.4 },          // hohle Knochen
+  hunter: { ton: 'hunter', laut: 1.1, weit: 32, tief: 38, dumpf: 750, schritt: 2.6 },             // riesige Pranken
+};
+const schrittStark = new WeakMap();   // alle Dateien gleich laut machen
+function schrittLautheit(p) {
+  let v = schrittStark.get(p); if (v) return v;
+  const d = p.getChannelData(0), n = Math.floor(p.sampleRate / 20); let m = 0.02;
+  for (let i = 0; i + n < d.length; i += n) { let s = 0; for (let k = 0; k < n; k++) s += d[i + k] * d[i + k]; m = Math.max(m, Math.sqrt(s / n)); }
+  v = clamp(0.3 / m, 0.5, 2.5); schrittStark.set(p, v); return v;
+}
+const SCHRITT_LOG = { n: 0, letzter: null };
+function schrittTon(typ, kraft, ort) {   // kraft 0…1 · ort = null: das bin ich selbst
+  const S = SCHRITT[typ]; if (!S) return;
+  let nah = 1, pan = 0;
+  if (ort) {
+    const dx = ort.x - kamera.position.x, dz = ort.z - kamera.position.z, d = Math.hypot(dx, ort.y - kamera.position.y, dz);
+    if (d > S.weit) return;
+    nah = Math.pow(1 - d / S.weit, 1.4); const e = kamera.matrixWorld.elements; pan = clamp((dx * e[0] + dz * e[2]) / Math.max(3, d), -1, 1) * 0.7;   // links oder rechts?
+  }
+  const a = audio(); if (!a || !hauptLaut) return;
+  const l = S.laut * kraft * nah * (ort ? 1 : 0.55); if (l < 0.015) return;
+  SCHRITT_LOG.n++; SCHRITT_LOG.letzter = { typ, l, pan, ich: !ort };
+  const t = a.currentTime, aus = a.createStereoPanner ? a.createStereoPanner() : a.createGain(); if (aus.pan) aus.pan.value = pan; aus.connect(hauptLaut);
+  const liste = probenPuffer['schritt_' + S.ton];
+  if (liste && liste.length) {
+    const s = a.createBufferSource(), f = a.createBiquadFilter(), g = a.createGain(); s.buffer = liste[Math.floor(Math.random() * liste.length)];
+    s.playbackRate.value = 0.9 + Math.random() * 0.14; f.type = 'lowpass'; f.frequency.value = S.dumpf * (0.35 + 0.65 * nah);   // weit weg = noch dumpfer
+    g.gain.value = Math.min(1.6, l * schrittLautheit(s.buffer)); s.connect(f); f.connect(g); g.connect(aus); s.start(t, probenAb.get(s.buffer) || 0);
+  }
+  const o = a.createOscillator(), b = a.createGain();   // Bass-Wumms dazu
+  o.frequency.setValueAtTime(S.tief * 1.7, t); o.frequency.exponentialRampToValueAtTime(S.tief, t + 0.09);
+  b.gain.setValueAtTime(0.0001, t); b.gain.exponentialRampToValueAtTime(Math.max(0.0002, l * 0.5), t + 0.008); b.gain.exponentialRampToValueAtTime(0.0001, t + 0.12 + 14 / S.tief);
+  o.connect(b); b.connect(aus); o.start(t); o.stop(t + 0.2 + 14 / S.tief);
+}
+// Jedes Bild: Ist das Monster gerade gelandet oder einen Schritt weiter? (nur aus der sichtbaren Bewegung – klappt auch online)
+function monsterSchritte(e, dt) {
+  if (dt <= 0) return;
+  const s = e.schrittS || (e.schrittS = { x: e.pos.x, y: e.pos.y, z: e.pos.z, vy: 0, weg: 0, t: 0 });
+  const dx = e.pos.x - s.x, dy = e.pos.y - s.y, dz = e.pos.z - s.z; s.x = e.pos.x; s.y = e.pos.y; s.z = e.pos.z; s.t -= dt;
+  if (!istMonster(e) || e.zerrupft || e.gepacktVon || e.plattT > 0 || dx * dx + dy * dy + dz * dz > 9) { s.vy = s.weg = 0; return; }   // Affe, gefangen oder gebeamt
+  const vyRoh = dy / dt, vor = s.vy; s.vy += (vyRoh - s.vy) * Math.min(1, dt * 30);
+  const S = SCHRITT[monsterOk(e.monsterTyp)], ort = e === ich ? null : e.pos, gross = clamp(grVon(e), 0.6, 1.4);
+  if (vor < -1.8 && vyRoh > -0.6) {   // 💥 gelandet
+    s.vy = 0; s.weg = 0; if (s.t <= 0) { s.t = 0.16; schrittTon(monsterOk(e.monsterTyp), clamp(0.4 + (-vor - 1.8) / 11, 0.4, 1) * gross, ort); }
+    return;
+  }
+  const amBoden = Math.abs(vyRoh) < 0.8, klettert = !!e.klettern || (e === ich && hand.some(h => h.fest));
+  if (!amBoden && !klettert) return;
+  s.weg += Math.min(0.6, Math.hypot(dx, klettert ? dy : 0, dz));
+  if (s.weg > S.schritt && s.t <= 0) { s.weg = 0; s.t = 0.2; schrittTon(monsterOk(e.monsterTyp), (klettert ? 0.3 : 0.42) * gross, ort); }   // 👣
 }
 let rauschPuffer = null;
 function rauschen(dauer, frq, q, laut, typ = 'bandpass') {
@@ -2144,9 +2207,9 @@ function modellUpdate(e, dt) {
   e.letztY = e.pos.y;
   e.sq = e.sq || 0; e.sqV = e.sqV || 0;
   if ((e.vyAlt || 0) < -2.5 && vyVis > -0.8) e.sqV -= Math.min(5, -(e.vyAlt) * 0.9);   // gerade gelandet → zusammendrücken
-  if ((e.vyAlt || 0) < -6 && vyVis > -0.8 && !e.zerrupft) {   // 🔊 dumpfer Aufprall bei harter Landung
+  if ((e.vyAlt || 0) < -6 && vyVis > -0.8 && !e.zerrupft && !monster) {   // 🔊 dumpfer Aufprall bei harter Landung
     const d = e === ich ? 0 : e.pos.distanceTo(kamera.position);
-    if (d < 18) SFX.landen(clamp((-e.vyAlt - 5) / 10, 0.2, 0.9) * (1 - d / 20) * (monster && istFaul(e) ? 0.35 : 1));
+    if (d < 18) SFX.landen(clamp((-e.vyAlt - 5) / 10, 0.2, 0.9) * (1 - d / 20));
   }
   if (Math.abs(e.vyAlt || 0) < 0.8 && vyVis > 2.5 && !e.klettern) e.sqV += Math.min(3, vyVis * 0.45);   // Absprung → strecken
   e.vyAlt = vyVis;
@@ -2647,7 +2710,7 @@ function ichBewegen(dt) {
     }
     const vy = e.vel.y, vx0 = e.vel.x, vz0 = e.vel.z;
     k = istSandbox() ? sbSchieben(e, dt, sb.tempo, sb.fliegen, sb.geist) : schieben(e.pos, e.vel, e.vel.x * dt, e.vel.y * dt, e.vel.z * dt);
-    if (k.boden && vy < -7) { SFX.tap('gras', -vy / 4); laermMachen(e, -vy / 18); }
+    if (k.boden && vy < -7) { if (!istMonster(e)) SFX.tap('gras', -vy / 4); laermMachen(e, -vy / 18); }
     // Wall-Run anfangen: in der Luft, schnell, schräg an eine Wand
     if (WR.an) {
       if (k.wand) { WR.an.weg = 0; WR.an.nx = k.wnx; WR.an.nz = k.wnz; }
@@ -6338,7 +6401,7 @@ function schleife(jetzt) {
     spiessUpdate(dt);
     knastUpdate();
     loseTeileUpdate(dt);
-    for (const e of affen.values()) modellUpdate(e, dt);
+    for (const e of affen.values()) { monsterSchritte(e, dt); modellUpdate(e, dt); }
     VW.bild(dt);   // 🎭
     // Online senden (15× pro Sekunde)
     if (netz.aktiv) {
@@ -6411,5 +6474,5 @@ if ($('vrTest')) {   // 🧪 Seite mit Emulator neu laden (oder wieder ohne)
 }
 
 // Für Tests von außen
-window.AFFEN = { WW, sbMaxStellen, sbAuf, grVon, sbMischen, sbStellen, sbObjektBauen, AUFG, platzen, fetzen, SR, BA, gastEmpfangen, hostEmpfangen, netz, GRAFIK, KOLL, tasten, ichBewegen, voice, voiceAbspielen, stimmeBauen, stimmeSetzen, stimmeArt, waffeAusloesen, faulBeissen, fotoStand, kopfKippen, zustandPaket, musikWunsch, neuerAffe, sicherePlaetze, weitWeg, karteLaden, erwischen, inWand, get KP() { return KP; }, mzSetzen, mzUmschalten, schneiden, erwischtBild, halbieren, tabletKnopf, tabletsMalen, get karte() { return karte; }, aufspiessen, vr, vrKlettern, vrKameraSetzen, vrTafelUpdate, leichen, ritzZiel, packWunsch, faulMund, haltePunkt, lochSchnitt, monsterFrei, faenge, monsterWaehlen, sb, sbRolle, sbBot, sbBauen, sbAuf, sbZu, KOLL_N: () => KOLL.length, hammerKopfOrt, baueMuetze, MUETZE_ORT, MONSTER_TYPEN, lochMesh, bauchLoch, WR, tasten, MUSIK, spiel, affen, hand, lavaSetzen, get ich() { return ich; }, offlineStarten, KOLL, setzeBlick(g, n) { gier = g; nick = n; }, THREE, baueMonster, baueAffe, zerrupfen, szene, kamera, get ichZupf() { return ichZupf; }, get ichPack() { return ichPack; }, teilImGriff, lochZiel, kosmetikSetzen, baueWaffe, armSetzen, waffeAnimieren };
+window.AFFEN = { SCHRITT_LOG, probenPuffer, schrittTon, WW, sbMaxStellen, sbAuf, grVon, sbMischen, sbStellen, sbObjektBauen, AUFG, platzen, fetzen, SR, BA, gastEmpfangen, hostEmpfangen, netz, GRAFIK, KOLL, tasten, ichBewegen, voice, voiceAbspielen, stimmeBauen, stimmeSetzen, stimmeArt, waffeAusloesen, faulBeissen, fotoStand, kopfKippen, zustandPaket, musikWunsch, neuerAffe, sicherePlaetze, weitWeg, karteLaden, erwischen, inWand, get KP() { return KP; }, mzSetzen, mzUmschalten, schneiden, erwischtBild, halbieren, tabletKnopf, tabletsMalen, get karte() { return karte; }, aufspiessen, vr, vrKlettern, vrKameraSetzen, vrTafelUpdate, leichen, ritzZiel, packWunsch, faulMund, haltePunkt, lochSchnitt, monsterFrei, faenge, monsterWaehlen, sb, sbRolle, sbBot, sbBauen, sbAuf, sbZu, KOLL_N: () => KOLL.length, hammerKopfOrt, baueMuetze, MUETZE_ORT, MONSTER_TYPEN, lochMesh, bauchLoch, WR, tasten, MUSIK, spiel, affen, hand, lavaSetzen, get ich() { return ich; }, offlineStarten, KOLL, setzeBlick(g, n) { gier = g; nick = n; }, THREE, baueMonster, baueAffe, zerrupfen, szene, kamera, get ichZupf() { return ichZupf; }, get ichPack() { return ichPack; }, teilImGriff, lochZiel, kosmetikSetzen, baueWaffe, armSetzen, waffeAnimieren };
 Object.assign(window.AFFEN, { VW, schleife, hudUpdate, rundeEnde });   // 🎭
