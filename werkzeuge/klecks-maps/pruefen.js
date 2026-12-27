@@ -11,6 +11,7 @@ const m = "const RAMPE_SPIEGEL = {"; if (h.split(m).length !== 2) throw new Erro
 h = h.replace(m, `for (const [id, n] of Object.entries(NEUE_KARTEN)) { const a = ARENEN[id]; a.waende = spiegel([...n.waende, ...n.klettern.map(k => [k[0], k[1], k[2], k[3], k[5]])]); a.zonen = n.zonen; a.lava = n.zonen.filter(z => z.art === 'lava' || z.art === 'meer'); STUFEN_DATEN[id] = n.stufen; KLETTER_BLOECKE[id] = n.klettern; }\n` + m);
 fs.writeFileSync(S + '/index.html', h);
 const { laden } = require(T + '/umgebung.js');
+const ZONEN = JSON.parse(JSON.stringify(Object.fromEntries(Object.entries(NEUE_KARTEN).map(([k, n]) => [k, n.zonen]))));   // Kopie: das Spiel vergrößert die Zonen beim Laden
 let fehler = 0;
 for (const id of Object.keys(NEUE_KARTEN)) {
   if (process.argv[2] && process.argv[2] !== id) continue;
@@ -26,7 +27,7 @@ for (const id of Object.keys(NEUE_KARTEN)) {
     return { alle, zu, b1, loch: Object.entries(loch).sort((a, b) => b[1] - a[1]).slice(0, 6).map(e => e.join('×')) }; })()`);
   // Verstecke dürfen nicht auf Rampen oder in Sprungpads/Lava stehen
   const beide = l => l.flatMap(q => q[q.length - 1] === false ? [q] : [q, [1600 - q[0] - q[2], ...q.slice(1)]]), trifft = (a, b) => a[0] < b[0] + b[2] - 1 && b[0] < a[0] + a[2] - 1 && a[1] < b[1] + b[3] - 1 && b[1] < a[1] + a[3] - 1;
-  const stoert = []; for (const w of beide(N.waende)) { for (const q of [[0, 380, 270, 240], [1330, 380, 270, 240], ...beide(N.stufen.filter(s => s[5]))]) if (trifft(w, q)) stoert.push(w.slice(0, 4) + ' auf Rampe ' + q.slice(0, 4)); for (const z of N.zonen) if (z.art !== 'gleis' || 1) { const q = z.r ? [z.x - z.r, z.y - z.r, 2 * z.r, 2 * z.r] : [z.x, z.y, z.w, z.h]; if (trifft(w, q)) stoert.push(w.slice(0, 4) + ' in ' + z.art); } }
+  const stoert = []; for (const w of beide(N.waende)) { for (const q of [[0, 380, 270, 240], [1330, 380, 270, 240], ...beide(N.stufen.filter(s => s[5]))]) if (trifft(w, q)) stoert.push(w.slice(0, 4) + ' auf Rampe ' + q.slice(0, 4)); for (const z of ZONEN[id]) { const q = z.r ? [z.x - z.r, z.y - z.r, 2 * z.r, 2 * z.r] : [z.x, z.y, z.w, z.h]; if (trifft(w, q)) stoert.push(w.slice(0, 4) + ' in ' + z.art); } }
   const flaeche = beide(N.stufen.filter(s => !s[5])).filter(s => s[4] >= 60).reduce((s, q) => s + q[2] * q[3], 0);
   let text = `${id}: ${beide(N.waende).length} Verstecke, ${Math.round(flaeche / 1000)}k Fläche ab Höhe 60, ${stoert.length ? '⚠️ ' + stoert.join(' ; ') + ', ' : ''} ${100 - Math.round(r.zu / r.alle * 100)} % zu Fuß erreichbar`, ok = !!r.b1;
   if (!r.b1) text += ' ❌ anderes Team nicht erreichbar';

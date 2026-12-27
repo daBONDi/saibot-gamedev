@@ -6,7 +6,7 @@ const vier = l => l.flatMap(e => { const y2 = 1000 - e[1] - e[3]; if (Math.abs(y
 const MEHR = {
   farbhafen: { idee2: 'Erhöhtes Vorder- und Achterdeck, Lade-Türme an der Seite, viele Kisten',
     waende: [[310, 300, 36, 36], [560, 190, 30, 40], [450, 482, 36, 36], [715, 380, 34, 34], [540, 380, 30, 34]],
-    stufen: [[690, 170, 220, 50, 80, null, false], [790, 220, 60, 60, 80, 'n', false], [455, 250, 60, 110, 60], [455, 360, 60, 70, 60, 'n']] },
+    stufen: [[690, 170, 220, 50, 80, null, false], [770, 220, 60, 60, 80, 'n', false], [455, 250, 60, 110, 60], [455, 360, 60, 70, 60, 'n']] },
   skatepark: { idee2: 'Zwei hohe Sprung-Türme über der Bowl, Podien an den Seiten',
     waende: [[500, 350, 30, 50], [640, 150, 60, 24], [250, 110, 30, 60], [700, 415, 26, 36], [480, 420, 40, 24]],
     stufen: [[740, 230, 120, 50, 90, null, false], [670, 233, 70, 46, 90, 'o'], [300, 280, 90, 80, 60], [390, 290, 70, 60, 60, 'w']] },
