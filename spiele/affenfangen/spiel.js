@@ -76,7 +76,7 @@ const AUFDECK_ZEIT = 30, AUFDECK_DAUER = 5;   // 📡 alle 30 s sieht jeder jede
 const MONSTER = {
   grimm: { ab: 0, name: '🪨 Grubengrimm', waffe: 'hacke', kraft: '⛏️ Spitzhacke', abk: 7, arm: 0xb07c2a, reich: 2.4 },   // halb Affe, halb Maulwurf: verschollener Plüsch-Bergmann (Idee: „Pickaxe“ aus GILLA)
   robo: { ab: 3, name: '🤖 Schrotti', waffe: 'bohrer', kraft: '📡 Radar', abk: 18, arm: 0x9c2430, reich: 2.0 },
-  moder: { ab: 6, name: '🍄 Moderbart', waffe: 'saege', kraft: '💨 Stinkwolke', abk: 12, arm: 0x6b6763, reich: 2.0 },
+  moder: { ab: 6, name: '🪚 Sägezahn', waffe: 'saege', kraft: '💨 Stinkwolke', abk: 12, arm: 0x6b6763, reich: 2.0 },
   faul: { ab: 8, name: '🧟 Faulzahn', waffe: 'gebiss', kraft: '🦷 Kopf abbeißen', abk: 1, arm: 0x39452c, reich: 2.5 },   // eigener Zombie-Plüschaffe (Idee: „Rot" aus GILLA): packen, ranziehen, Kopf abbeißen
   cyborg: { ab: 10, name: '🦾 Cyborg', waffe: 'robohand', kraft: '🦾 Robo-Faust', abk: 1, arm: 0x8a8a8e, reich: 2.2 },   // halb Affe, halb Roboter
   verschollen: { ab: 15, name: '🤍 Verschollener', waffe: 'dolch', kraft: '🗡️ Dolch in der Hand', abk: 1, arm: 0xe8e4dc, reich: 2.0 },   // weißer Kuschelaffe, Mund weggerissen
@@ -112,9 +112,9 @@ const SPIESS_TEMPO = 0.65;   // 🐢 mit ausgefahrener Waffe (Spieße, Bohrer, S
 const spiessBremse = e => (istKnochen(e) || istMz(e)) && istMonster(e) && e.waffeAus && !(e.turboT > 0) ? SPIESS_TEMPO : istFaul(e) && istMonster(e) ? 1.06 : 1;   // 🧟 Faulzahn: ein kleines bisschen schneller
 function beideHaende(w) { return w === 'zinken'; }   // 🦴 Knochen-Spieße sitzen an BEIDEN Händen
 const waffenHand = e => istMz(e) && e.waffeAus;   // 🦾 Waffe draußen → mit der rechten Hand kann man nicht greifen, klettern oder sich abstoßen
-const armWaffe = e => istBohrer(e) || istCyborg(e) || istSaege(e) || istHammer(e);   // rechts sitzt die Waffe direkt am Arm (🤖 Schrotti + 🍄 Moderbart: in der Mehrzweckhand)           // Waffe sitzt direkt am rechten Arm (keine Hand)
+const armWaffe = e => istBohrer(e) || istCyborg(e) || istSaege(e) || istHammer(e);   // rechts sitzt die Waffe direkt am Arm (🤖 Schrotti + 🪚 Sägezahn: in der Mehrzweckhand)           // Waffe sitzt direkt am rechten Arm (keine Hand)
 const kannPacken = e => istHunter(e) || istBohrer(e) || istCyborg(e) || istFaul(e);
-const istSaege = e => monsterOk(e.monsterTyp) === 'moder';         // 🪚 Moderbart
+const istSaege = e => monsterOk(e.monsterTyp) === 'moder';         // 🪚 Sägezahn
 const istMz = e => istBohrer(e) || istSaege(e);                      // 🦾 MEHRZWECKHAND: Roboterhand ↔ Waffe (Taste R)
 const waffeBereit = e => !(istMz(e) || istKnochen(e)) || (e.waffeAus && (e.mzA ?? 1) > 0.95);   // Waffe ganz ausgefahren?
 const istHammer = e => monsterOk(e.monsterTyp) === 'hammertimer';  // 🔨 Hammertimer
@@ -1098,7 +1098,7 @@ function monsterGrund() {
 }
 // Röhre entlang Punkten (Kabel, Ranken, Ketten)
 const roehre = (pkte, dick, mat, seg = 16) => { const m = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pkte.map(p => new THREE.Vector3(...p))), seg, dick, 6), mat); m.castShadow = true; return m; };
-// 🤖 Gemeinsamer Bauplan für Schrotti + Moderbart: alte Plüsch-Affen, in denen eine Maschine steckt (laufen auf den Armen, keine Beine)
+// 🤖 Gemeinsamer Bauplan für Schrotti + Sägezahn: alte Plüsch-Affen, in denen eine Maschine steckt (laufen auf den Armen, keine Beine)
 // Fell-Bild: Grundfarbe, Schmutz-Wolken, viele Härchen – und ein ausgefranster weißer Fleck vorne (Bildmitte = vorne)
 function maschinenFell(name, grund, haare, schmutz, fleck) {
   return monTex(name, () => malTextur(512, (c, n, z) => {
@@ -1198,14 +1198,14 @@ function baueRobo() {
     } };
   return g;
 }
-// 🍄 Moderbart: graues, altes Plüsch-Fell über einem Roboter-Gestell. Ein einziges Leucht-Auge, unten schaut das Metall-Gerippe raus, am Kinn der Moos-Bart
+// 🪚 Sägezahn: graues, altes Plüsch-Fell über einem Roboter-Gestell. Ein einziges Leucht-Auge, unten schaut das Metall-Gerippe raus
 function baueModer() {
   const { g, teil, armeBauen } = monsterGrund();
   const grauT = maschinenFell('moder3', '#5d5a57', ['#7d7a76', '#45413f', '#918d86', '#383432'], ['#6a4028', '#2c2a29', '#4a5a2e']);
   const brustT = maschinenFell('moder3b', '#5d5a57', ['#7d7a76', '#45413f', '#918d86', '#383432'], ['#6a4028', '#2c2a29', '#4a5a2e'], [0.3, 0.98, 0.1, 0]);
   const fell = randLicht(STD(0xffffff, { map: grauT, roughness: 1 }), 0xe8e4d0, 0.35), brust = randLicht(STD(0xffffff, { map: brustT, roughness: 1, side: THREE.DoubleSide }), 0xe8e4d0, 0.35);
   const blass = STD(0xd9d2c2, { map: FELL_TEX, roughness: 1 }), stahl = STD(0x9aa0a8, { metalness: 0.7, roughness: 0.36 }), rost = STD(0x7a4a2c, { metalness: 0.35, roughness: 0.8 }), dunkel = STD(0x191a1d, { metalness: 0.3, roughness: 0.7 });
-  const zahn = STD(0xe6dcbc, { roughness: 0.5 }), kralle = STD(0x26211e, { roughness: 0.6 }), moos = STD(0x5c7a34, { roughness: 1 }), moos2 = STD(0x7c9a48, { roughness: 1 });
+  const zahn = STD(0xe6dcbc, { roughness: 0.5 }), kralle = STD(0x26211e, { roughness: 0.6 }), moos = STD(0x5c7a34, { roughness: 1 });
   // Oberkörper: Fell hört unten ausgefranst auf …
   const rumpf = new THREE.Group(); g.add(rumpf);
   const rt = (geo, mat, x, y, z, sx, sy, sz) => teil(geo, mat, x, y, z, sx, sy, sz, rumpf);
@@ -1262,7 +1262,7 @@ function baueModer() {
   const augeM = LEUCHT(0xffa21a);
   const auge = teil(new THREE.SphereGeometry(0.042, 14, 12), augeM, -0.075, 0.035, 0.225, 1, 1, 0.6, kopf);
   const pupille = teil(new THREE.SphereGeometry(0.015, 10, 8), dunkel, -0.075, 0.035, 0.248, 1, 1, 0.5, kopf);
-  // Unterkiefer hängt an zwei Gelenken, daran der Moos-Bart
+  // Unterkiefer hängt an zwei Gelenken
   const kiefer = new THREE.Group(); kiefer.position.set(0, -0.1, 0.07); kopf.add(kiefer);
   const ut = (geo, mat, x, y, z, sx, sy, sz) => teil(geo, mat, x, y, z, sx, sy, sz, kiefer);
   ut(new THREE.SphereGeometry(0.115, 16, 8, 0, Math.PI * 2, Math.PI * 0.5, Math.PI * 0.5), blass, 0, -0.05, 0.09, 1.05, 0.5, 1.05);
@@ -1270,12 +1270,6 @@ function baueModer() {
   for (const s of [-1, 1]) ut(new THREE.BoxGeometry(0.02, 0.03, 0.14), stahl, s * 0.125, -0.03, 0.04).rotation.x = 0.3;
   zahnReihe(ut, zahn, -0.025, 0.09, 0.103, 0.105, 7, 0.045, true);
   verschmelzen(kiefer);
-  const bart = [];
-  for (let k = 0; k < 9; k++) {
-    const b = new THREE.Group(), w = (k / 8 - 0.5) * 2.2; b.position.set(Math.sin(w) * 0.1, -0.075, 0.1 + Math.cos(w) * 0.095); kiefer.add(b);
-    const l = 0.15 + ((k * 7) % 5) * 0.026 + (4 - Math.abs(k - 4)) * 0.02;
-    teil(new THREE.ConeGeometry(0.026, l, 6), k % 2 ? moos : moos2, 0, -l / 2, 0, 1, 1, 1, b).rotation.x = Math.PI; bart.push(b);
-  }
   // Arme: links langer dünner Fell-Arm · rechts endet das Fell am Ellbogen, danach nur noch blanke Stangen
   const { arme, haende } = armeBauen(fell, 0.09, (h, i) => {
     if (i === 1) { h.userData.bohrHand = true; return; }   // 🦾 rechts: Mehrzweckhand (kommt mit der Waffe)
@@ -1295,15 +1289,14 @@ function baueModer() {
       augeM.emissiveIntensity = 2 + Math.sin(t * 3.3) * 0.5 + (Math.sin(t * 17) > 0.985 ? -1.8 : 0);   // flackert
       auge.scale.y = Math.sin(t * 0.8) > 0.985 ? 0.12 : 1;
       pupille.position.x = -0.075 + Math.sin(t * 0.9) * 0.014;
-      bart.forEach((b, k) => { b.rotation.x = -0.62 + Math.sin(t * 1.8 + k * 0.7) * 0.14; b.rotation.z = Math.sin(t * 1.3 + k) * 0.12; });
     } };
   return g;
 }
 function baueWaffe(typ) {
-  if (typ === 'bohrer' || typ === 'saege') return baueMehrzweck(typ);   // 🦾 Schrotti + Moderbart: Waffe steckt in der Mehrzweckhand
+  if (typ === 'bohrer' || typ === 'saege') return baueMehrzweck(typ);   // 🦾 Schrotti + Sägezahn: Waffe steckt in der Mehrzweckhand
   return baueWaffeNackt(typ);
 }
-// 🦾 MEHRZWECKHAND (Schrotti + Moderbart): eine Roboterhand an einer Manschette.
+// 🦾 MEHRZWECKHAND (Schrotti + Sägezahn): eine Roboterhand an einer Manschette.
 // R = die Finger ballen sich zur Faust, die Hand klappt nach hinten in die Manschette, 4 Panzer-Klappen öffnen sich
 // wie eine Blüte – und die Waffe fährt raus (Kettensäge: das Schwert klappt aus wie ein Taschenmesser, Bohrer: fährt aus wie ein Teleskop).
 function baueMehrzweck(typ) {
@@ -1457,7 +1450,7 @@ function baueWaffeNackt(typ) {
     for (let k = 0; k < 5; k++) { const r = new THREE.Mesh(new THREE.TorusGeometry(0.065 - k * 0.012, 0.012, 4, 10), dunkel); r.position.z = 0.06 + k * 0.085; r.rotation.y = 0.35; dreh.add(r); }
     g.userData.lampe = lampe;
   } else {
-    // 🪚 Kettensäge (Moderbart): die Hand hält den hinteren Griff, davor der Motor, oben der Bügelgriff
+    // 🪚 Kettensäge (Sägezahn): die Hand hält den hinteren Griff, davor der Motor, oben der Bügelgriff
     // und vorne das LANGE Schwert mit der Kette (wie im Video 2)
     const rot = STD(0xb8321e, { roughness: 0.55 }), rost = STD(0x7a5236, { metalness: 0.35, roughness: 0.75 }), stahl = STD(0x9a9ea6, { metalness: 0.45, roughness: 0.35 });
     teil(new THREE.BoxGeometry(0.05, 0.05, 0.2), dunkel, 0, 0, -0.02);                                    // hinterer Griff (in der Hand)
@@ -2879,13 +2872,13 @@ function ichBewegen(dt) {
       if (opfer) { if (knochenStich(hi, opfer)) h.packVersuch = true; h.fest = false; continue; }   // noch Pause? Taste halten, dann sticht er gleich
     }
     if (monster && kannGreifen(e) && h.gedrueckt && !h.fest && spiel.phase === 'laeuft') {
-      if (!ichPack && (!nurLinks(e) || hi === 0)) {   // Schrotti, Cyborg, Moderbart, Hammertimer packen nur mit LINKS
+      if (!ichPack && (!nurLinks(e) || hi === 0)) {   // Schrotti, Cyborg, Sägezahn, Hammertimer packen nur mit LINKS
         const opfer = affeImGriff(dir, reich);
         if (opfer) { h.packVersuch = true; packWunsch('packen', { wer: opfer.id, h: hi }); continue; }
       } else if (ichPack && istFaul(e)) {   // 🧟 kann NICHT mit der Hand reißen – mit der freien Hand kann er weiterklettern
       } else if (ichPack && !ichZupf && (istCyborg(e) || istHammer(e))) {   // 🦾 Cyborg / 🔨 Hammertimer: auf den gehaltenen Affen hauen
         h.packVersuch = true; cyborgSchlag(); continue;
-      } else if (ichPack && !ichZupf && istMz(e) && waffeBereit(e)) {   // ✏️ Schrotti / Moderbart: frei ritzen + bohren, wo das Fadenkreuz ist
+      } else if (ichPack && !ichZupf && istMz(e) && waffeBereit(e)) {   // ✏️ Schrotti / Sägezahn: frei ritzen + bohren, wo das Fadenkreuz ist
         ichZupf = { h: hi, ritz: true, teil: null, zug: new THREE.Vector2(), gesendet: false, bohr: 0, bleib: 0 }; SFX.tap('holz', 1); continue;
       } else if (ichPack && !ichZupf) {
         const teil = teilImGriff(kamera.getWorldDirection(tmpB));   // was ist im Fadenkreuz?
@@ -3050,7 +3043,7 @@ function ichBewegen(dt) {
       wo = teilAnker(ich, ichZupf.teil, tmpA);
       wo.addScaledVector(tmpB.set(1, 0, 0).applyQuaternion(kamera.quaternion), ichZupf.zug.x).addScaledVector(tmpB.set(0, 1, 0).applyQuaternion(kamera.quaternion), ichZupf.zug.y);
       ichZupf.zug.multiplyScalar(Math.exp(-dt * 2.2));   // langsam umschauen reißt nicht – nur ein kräftiger Ruck!
-      if (istBohrer(e) || istSaege(e)) {   // 🌀 Schrotti / 🪚 Moderbart: Bohrer bzw. Säge reindrücken und halten
+      if (istBohrer(e) || istSaege(e)) {   // 🌀 Schrotti / 🪚 Sägezahn: Bohrer bzw. Säge reindrücken und halten
         ichZupf.zug.set(0, 0);
         ichZupf.bohr += dt; e.turboT = 0.15;
         wo.addScaledVector(tmpB.set(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5), 0.03);
@@ -3670,7 +3663,7 @@ function knochenStich(h = null, opfer = null) {
   else { ich.stichHand = h; ich.waffeT = WAFFEN.zinken.abk; senden(netz.conn, { t: 'waffe', h, d: [r2(dir.x), r2(dir.y), r2(dir.z)] }); }
   return true;
 }
-// F (Schrotti / Moderbart mit ausgefahrener Waffe): durch die Wand bohren bzw. Turbo
+// F (Schrotti / Sägezahn mit ausgefahrener Waffe): durch die Wand bohren bzw. Turbo
 function waffeSpezial() {
   if (!ich || !istMonster(ich) || spiel.phase !== 'laeuft' || ich.waffeT > 0 || festgehalten(ich) || istHunter(ich) || istFaul(ich)) return;
   if (istMz(ich) && !waffeBereit(ich)) { meldung('🦾 Erst die Waffe ausfahren: R', '#9fe8ff', 1); return; }
@@ -4858,14 +4851,14 @@ function spiessUpdate(dt) {
   }
 }
 function spiessAllesWeg() { for (const e of affen.values()) { for (const sp of e.spiess || []) spiessWeg(sp); for (const sp of e.spiessIch || []) spiessWeg(sp); e.spiess = []; e.spiessIch = []; } }
-// ⚫ Moderbart sieht schwarz-weiß (wie eine alte Kamera) – und beim Fangen spritzen dunkle Moder-Flecken auf den Bildschirm
+// ⚫ Sägezahn sieht schwarz-weiß (wie eine alte Kamera) – und beim Fangen spritzen dunkle Moder-Flecken auf den Bildschirm
 let moderSicht = false;
 function moderSichtUpdate() {
   const an = !!(ich && spiel.laeuft && istMonster(ich) && istSaege(ich) && !karte.lobby);
   if (an === moderSicht) return;
   moderSicht = an;
   leinwand.style.filter = an ? 'grayscale(1) contrast(1.35) brightness(1.05)' : '';
-  if (an) meldung('⚫ Moderbart-Sicht!<br><small>Du siehst alles schwarz-weiß</small>', '#ddd', 1.6);
+  if (an) meldung('⚫ Sägezahn-Sicht!<br><small>Du siehst alles schwarz-weiß</small>', '#ddd', 1.6);
 }
 function moderFlecken() {
   let f = $('moderFlecken');
@@ -4941,7 +4934,7 @@ function fallenLassen(e) {   // 🪚 alles, was noch übrig ist, plumpst runter 
   for (const p of z.teile) { p.v.set(rnd(-1, 1), rnd(0.5, 2), rnd(-1, 1)); p.dreh.multiplyScalar(0.3); }
   for (let k = 0; k < 12; k++) flocke(z.mitte, k < 4);
 }
-// 🪚 IN DER MITTE DURCHGESÄGT (Moderbart, Video 2): oben Kopf + Arme + Brust, unten Bauch + Schwanz.
+// 🪚 IN DER MITTE DURCHGESÄGT (Sägezahn, Video 2): oben Kopf + Arme + Brust, unten Bauch + Schwanz.
 // Kuscheltier – an der Schnittstelle quillt nur Watte raus.
 const SCHNITT_MAT = new THREE.MeshStandardMaterial({ color: 0xf4efe6, roughness: 1, side: THREE.DoubleSide });
 function halbieren(e) {
@@ -5006,7 +4999,7 @@ function erwischtBild(ev) {
   if (o.zerrupft && o.zerrupft.manuell && !o.zerrupft.gerissen) reissen(o, BOHR_TEILE.includes(ev.teil) ? ev.teil : 'kopf');
   else zerrupfen(o, j && kannPacken(j) && !istCyborg(j) && !(o.geworfenT > 0) ? j : null);
   if (gerissen && o.zerrupft) for (const p of o.zerrupft.teile) p.g.visible = false;   // 🦴 die Hälften liegen schon da
-  if (j && istSaege(j) && istMonster(j)) halbieren(o);   // 🪚 Moderbart sägt den Affen in der MITTE durch: 2 Hälften   // 🤾 geworfen: sofort auseinander an der Wand   // Waffen-Treffer: sofort auseinander, Hunter: packen + reißen
+  if (j && istSaege(j) && istMonster(j)) halbieren(o);   // 🪚 Sägezahn sägt den Affen in der MITTE durch: 2 Hälften   // 🤾 geworfen: sofort auseinander an der Wand   // Waffen-Treffer: sofort auseinander, Hunter: packen + reißen
 }
 
 // Ereignisse: Text + Ton, und online an alle schicken
