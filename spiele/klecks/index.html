@@ -722,76 +722,70 @@ function spiegel(liste) {
   return aus;
 }
 const ARENEN = {
-  farbhafen: { name: 'Farbhafen', emoji: '⚓', wandH: 80,   // Idee: großer Kai in der Mitte, Seitenwege mit Förderbändern
-    waende: spiegel([[330, 330, 220, 36], [330, 634, 220, 36], [620, 60, 40, 160], [620, 780, 40, 160], [280, 120, 40, 150], [280, 730, 40, 150]]), spezial: '⚙️ Förderbänder schieben dich zur Mitte!',
-    zonen: [{ art: 'band', x: 640, y: 262, w: 130, h: 46, dx: 120 }, { art: 'band', x: 830, y: 262, w: 130, h: 46, dx: -120 },
-            { art: 'band', x: 640, y: 692, w: 130, h: 46, dx: 120 }, { art: 'band', x: 830, y: 692, w: 130, h: 46, dx: -120 }],
+  farbhafen: { name: 'Farbhafen', emoji: '⚓', wandH: 80,
+    // Idee: Ein riesiges Containerschiff liegt quer durch die Mitte · Erhöhtes Vorder- und Achterdeck, Lade-Türme an der Seite, viele Kisten
+    waende: spiegel([[400, 230, 50, 150], [400, 620, 50, 150], [530, 440, 40, 120], [725, 235, 45, 90, false], [830, 675, 45, 90, false], [755, 115, 90, 55, false], [755, 830, 90, 55, false], [310, 300, 36, 36], [310, 664, 36, 36], [560, 190, 30, 40], [560, 770, 30, 40], [450, 482, 36, 36], [715, 380, 34, 34], [715, 586, 34, 34], [540, 380, 30, 34], [540, 586, 30, 34]]), spezial: '⚙️ Förderbänder schieben dich zur Mitte!',
+    zonen: [{art: 'band', x: 520, y: 60, w: 130, h: 46, dx: 120}, {art: 'band', x: 950, y: 60, w: 130, h: 46, dx: -120}, {art: 'band', x: 520, y: 894, w: 130, h: 46, dx: 120}, {art: 'band', x: 950, y: 894, w: 130, h: 46, dx: -120}],
     thema: { boden: '#d8d3c6', linie: '#c3bcab', wand: '#5a6091', himmel: '#9fd8ff', draussen: '#6b7bb0', muster: 'fliesen' } },
   skatepark: { name: 'Skatepark', emoji: '🛹', wandH: 34, spezial: '🚀 Sprung-Pads – und du kannst über die Mauern springen!',
-    zonen: [{ art: 'boost', x: 440, y: 300, r: 28 }, { art: 'boost', x: 1160, y: 300, r: 28 }, { art: 'boost', x: 440, y: 700, r: 28 }, { art: 'boost', x: 1160, y: 700, r: 28 },
-            { art: 'boost', x: 800, y: 240, r: 28 }, { art: 'boost', x: 800, y: 760, r: 28 }],
-    // Idee: großer Platz mit Treppen und einem Turm in der Mitte
-    waende: spiegel([[330, 180, 40, 200], [330, 620, 40, 200], [620, 170, 120, 26], [620, 804, 120, 26]]),
+    zonen: [{art: 'boost', x: 500, y: 500, r: 28}, {art: 'boost', x: 1100, y: 500, r: 28}, {art: 'boost', x: 690, y: 500, r: 28}, {art: 'boost', x: 910, y: 500, r: 28}, {art: 'boost', x: 560, y: 130, r: 28}, {art: 'boost', x: 1040, y: 130, r: 28}, {art: 'boost', x: 560, y: 870, r: 28}, {art: 'boost', x: 1040, y: 870, r: 28}],
+    // Idee: Eine große Skate-Bowl: gekämpft wird unten im Becken, geschossen von oben · Zwei hohe Sprung-Türme über der Bowl, Podien an den Seiten
+    waende: spiegel([[330, 190, 150, 26], [330, 784, 150, 26], [420, 430, 26, 140], [780, 60, 40, 80, false], [780, 860, 40, 80, false], [500, 350, 30, 50], [500, 600, 30, 50], [640, 150, 60, 24], [640, 826, 60, 24], [250, 110, 30, 60], [250, 830, 30, 60], [700, 415, 26, 36], [700, 549, 26, 36], [480, 420, 40, 24], [480, 556, 40, 24]]),
     thema: { boden: '#b9bcc4', linie: '#a3a7b1', wand: '#ff7a59', himmel: '#ffc4d6', draussen: '#8a7f9e', muster: 'beton' } },
   dschungel: { name: 'Dschungel', emoji: '🌴', wandH: 90, spezial: '🌿 Im Gebüsch sieht dich keiner!',
-    zonen: [{ art: 'busch', x: 420, y: 500, r: 42 }, { art: 'busch', x: 1180, y: 500, r: 42 }, { art: 'busch', x: 380, y: 200, r: 40 }, { art: 'busch', x: 1220, y: 200, r: 40 },
-            { art: 'busch', x: 380, y: 800, r: 40 }, { art: 'busch', x: 1220, y: 800, r: 40 }, { art: 'busch', x: 800, y: 250, r: 42 }, { art: 'busch', x: 800, y: 750, r: 42 }],
-    // Idee: enge Gassen zwischen hohen Hecken, in der Mitte eine Lichtung
-    waende: spiegel([[290, 290, 280, 40], [290, 670, 280, 40], [640, 150, 40, 140], [640, 710, 40, 140], [430, 40, 40, 110], [430, 850, 40, 110]]),
+    zonen: [{art: 'busch', x: 440, y: 500, r: 42}, {art: 'busch', x: 1160, y: 500, r: 42}, {art: 'busch', x: 270, y: 200, r: 42}, {art: 'busch', x: 1330, y: 200, r: 42}, {art: 'busch', x: 270, y: 800, r: 42}, {art: 'busch', x: 1330, y: 800, r: 42}, {art: 'busch', x: 680, y: 200, r: 42}, {art: 'busch', x: 920, y: 200, r: 42}, {art: 'busch', x: 680, y: 800, r: 42}, {art: 'busch', x: 920, y: 800, r: 42}],
+    // Idee: Ein uralter Riesenbaum mit einer Holz-Plattform rundherum und vier Baumhäusern · Zweiter Stock am Riesenbaum und Holzstege von den Baumhäusern zur Mitte
+    waende: spiegel([[735, 435, 130, 130, false], [340, 290, 40, 130], [340, 580, 40, 130], [520, 330, 40, 110], [520, 560, 40, 110], [780, 110, 40, 120, false], [780, 770, 40, 120, false], [430, 370, 30, 60], [430, 570, 30, 60], [600, 270, 60, 30], [600, 700, 60, 30], [250, 300, 30, 50], [250, 650, 30, 50], [440, 250, 50, 26], [440, 724, 50, 26]]),
     thema: { boden: '#7fae5a', linie: '#6c9a4b', wand: '#7d5128', himmel: '#b6f0c8', draussen: '#3f7a3a', muster: 'gras' } },
   eispalast: { name: 'Eispalast', emoji: '❄️', wandH: 70, spezial: '⛸️ Glatteis! Nur bei deiner Basis rutschst du nicht.', glatt: true, zonen: [],
-    // Idee: lange Eis-Regale wie in einem Supermarkt – dazwischen Gänge, in der Mitte ein Eisthron
-    waende: spiegel([[300, 200, 260, 30], [300, 350, 200, 30], [300, 620, 200, 30], [300, 770, 260, 30]]),
+    // Idee: Ein echtes Eisschloss mit Mauern, vier Toren und dem Thron im Hof · Ein Wehrgang innen auf der Schlossmauer: von dort schießt man über die Mauer
+    waende: spiegel([[590, 250, 140, 28], [590, 722, 140, 28], [590, 278, 28, 122], [590, 600, 28, 122], [330, 440, 28, 120], [440, 330, 60, 28], [440, 642, 60, 28], [440, 220, 40, 40], [440, 740, 40, 40], [440, 430, 30, 50], [440, 520, 30, 50], [530, 410, 28, 50], [530, 540, 28, 50], [690, 372, 40, 28], [690, 600, 40, 28], [760, 150, 80, 28, false], [760, 822, 80, 28, false], [290, 270, 40, 40], [290, 690, 40, 40]]),
     thema: { boden: '#e3f4ff', linie: '#c6e6fb', wand: '#9fdcff', glas: true, himmel: '#dff6ff', draussen: '#cfe8f7', muster: 'eis' } },
   wueste: { name: 'Wüstentempel', emoji: '🏜️', wandH: 100, spezial: '🌪️ Treibsand bremst – und manchmal kommt ein Sandsturm!',
-    zonen: [{ art: 'sand', x: 620, y: 320, r: 50 }, { art: 'sand', x: 980, y: 320, r: 50 }, { art: 'sand', x: 620, y: 680, r: 50 }, { art: 'sand', x: 980, y: 680, r: 50 }],
-    // Idee: eine Schlucht – oben und unten hohe Felsplateaus, unten im Tal der Tempel
-    waende: spiegel([[480, 290, 60, 60], [480, 650, 60, 60]]),
+    zonen: [{art: 'sand', x: 560, y: 190, r: 50}, {art: 'sand', x: 1040, y: 190, r: 50}, {art: 'sand', x: 560, y: 810, r: 50}, {art: 'sand', x: 1040, y: 810, r: 50}],
+    // Idee: Eine Stufen-Pyramide in der Mitte: Wer oben steht, sieht alles · Vier Ruinen-Türme um die Pyramide und eine alte Mauer zum Drüberlaufen
+    waende: spiegel([[370, 270, 130, 46], [370, 684, 130, 46], [470, 480, 40, 40], [290, 250, 40, 60], [290, 690, 40, 60], [380, 390, 36, 50], [380, 560, 36, 50], [660, 170, 50, 30], [660, 800, 50, 30], [430, 200, 50, 26], [430, 774, 50, 26], [640, 340, 30, 30], [640, 630, 30, 30]]),
     thema: { boden: '#e8cf98', linie: '#d6b97a', wand: '#c9965a', himmel: '#ffe2b0', draussen: '#d9b26f', muster: 'sand' } },
   vulkan: { name: 'Vulkaninsel', emoji: '🌋', wandH: 90, spezial: '🔥 Nicht in die Lava fallen! Und der Vulkan bricht aus!',
-    zonen: [{ art: 'lava', x: 440, y: 130, w: 50, h: 200 }, { art: 'lava', x: 440, y: 670, w: 50, h: 200 },
-            { art: 'lava', x: 1110, y: 130, w: 50, h: 200 }, { art: 'lava', x: 1110, y: 670, w: 50, h: 200 },
-            { art: 'lava', x: 720, y: 40, w: 160, h: 50 }, { art: 'lava', x: 720, y: 910, w: 160, h: 50 }],
-    // Idee: viel Hochgelände – Terrassen rund um den Vulkan, Lavagräben an den Seiten
-    waende: spiegel([[730, 430, 140, 140, false], [560, 180, 60, 60], [560, 760, 60, 60], [520, 460, 40, 80]]),
+    zonen: [{art: 'lava', x: 710, y: 420, w: 180, h: 160}, {art: 'lava', x: 440, y: 60, w: 50, h: 170}, {art: 'lava', x: 440, y: 770, w: 50, h: 170}, {art: 'lava', x: 1110, y: 60, w: 50, h: 170}, {art: 'lava', x: 1110, y: 770, w: 50, h: 170}],
+    // Idee: Ein offener Krater: Der Kampf tobt auf dem Ring rund um den Lava-See · Vier hohe Kanzeln am Krater-Rand und Felsterrassen mit Rampen
+    waende: spiegel([[340, 300, 60, 60], [340, 640, 60, 60], [480, 440, 36, 120], [560, 110, 80, 44], [560, 846, 80, 44], [540, 385, 34, 40], [540, 575, 34, 40], [680, 190, 40, 40], [680, 770, 40, 40], [280, 240, 40, 36], [280, 724, 40, 36], [525, 200, 30, 50], [525, 750, 30, 50], [390, 445, 36, 40], [390, 515, 36, 40], [240, 90, 110, 90], [240, 820, 110, 90]]),
     thema: { boden: '#4a3b38', linie: '#3a2d2b', wand: '#2b2224', himmel: '#5a2a2a', draussen: '#3a2420', muster: 'stein' } },
   bahnhof: { name: 'Bahnhof', emoji: '🚉', wandH: 70, spezial: '🚂 Achtung! Ab und zu rast ein Zug durch die Mitte – runter von den Gleisen!',
-    zonen: [{ art: 'gleis', x: 740, y: 0, w: 120, h: 1000 }],
-    waende: spiegel([[640, 230, 50, 50], [700, 330, 18, 18], [700, 652, 18, 18], [640, 720, 50, 50], [400, 140, 60, 160], [400, 700, 60, 160], [470, 460, 40, 80], [260, 300, 120, 30], [260, 670, 120, 30]]),
+    zonen: [{art: 'gleis', x: 740, y: 0, w: 120, h: 1000}],
+    // Idee: Ein großer Kopfbahnhof: drei Bahnsteige, eine Wartehalle und Kofferberge · Stellwerk-Türme und eine zweite Etage auf dem Mittel-Bahnsteig
+    waende: spiegel([[390, 220, 36, 150], [390, 630, 36, 150], [500, 160, 60, 60], [500, 780, 60, 60], [650, 485, 40, 30], [650, 120, 40, 40], [650, 840, 40, 40], [450, 330, 50, 40], [450, 630, 50, 40], [470, 425, 36, 40], [470, 535, 36, 40], [290, 250, 40, 50], [290, 700, 40, 50], [600, 320, 50, 40], [600, 640, 50, 40], [530, 262, 60, 28], [530, 710, 60, 28], [270, 70, 110, 80], [270, 850, 110, 80]]),
     thema: { boden: '#cfc8bb', linie: '#b9b1a2', wand: '#7a4b3a', himmel: '#bfe3ff', draussen: '#8b8f9a', muster: 'bahnhof' } },
   // 🏝️ Nur für den Kabeljau Run: eine Insel mit Meer rundherum (ins Wasser fallen = erwischt!)
   insel: { name: 'Kabeljau-Insel', emoji: '🏝️', wandH: 50, nurKabeljau: true, spezial: '🌊 Rundherum ist Meer – nicht reinfallen!',
-    zonen: [{ art: 'meer', x: 0, y: 0, w: 260, h: 170 }, { art: 'meer', x: 0, y: 830, w: 260, h: 170 },
-            { art: 'meer', x: 560, y: 0, w: 480, h: 80 }, { art: 'meer', x: 560, y: 920, w: 480, h: 80 },
-            { art: 'meer', x: 1250, y: 0, w: 350, h: 230 }, { art: 'meer', x: 1250, y: 770, w: 350, h: 230 }],
-    waende: spiegel([[460, 280, 60, 60, false], [460, 660, 60, 60, false], [1060, 250, 70, 60, false], [1060, 690, 70, 60, false]]),
+    zonen: [{art: 'meer', x: 0, y: 0, w: 300, h: 150}, {art: 'meer', x: 0, y: 850, w: 300, h: 150}, {art: 'meer', x: 480, y: 0, w: 420, h: 110}, {art: 'meer', x: 480, y: 890, w: 420, h: 110}, {art: 'meer', x: 1040, y: 0, w: 560, h: 140}, {art: 'meer', x: 1040, y: 860, w: 560, h: 140}, {art: 'meer', x: 1130, y: 240, w: 130, h: 170}, {art: 'meer', x: 1130, y: 590, w: 130, h: 170}, {art: 'meer', x: 1500, y: 140, w: 100, h: 200}, {art: 'meer', x: 1500, y: 660, w: 100, h: 200}],
+    // Idee: Leuchtturm-Insel mit zwei Lagunen, Sandbänken und einem Bootssteg
+    waende: spiegel([[430, 270, 60, 60, false], [430, 670, 60, 60, false], [1010, 445, 80, 110, false], [640, 230, 70, 50, false], [640, 720, 70, 50, false], [1330, 300, 50, 50, false], [1330, 650, 50, 50, false]]),
     thema: { boden: '#ecd9a4', linie: '#dcc78f', wand: '#8a6a48', himmel: '#a8e6ff', draussen: '#2a8fc8', muster: 'sand', wandMuster: 'gras' } },
   // 🚢 Auch nur für den Kabeljau Run: ein gestrandetes Schiffswrack in einer Bucht – aufs Deck kann man raufklettern!
   wrack: { name: 'Schiffswrack-Bucht', emoji: '🚢', wandH: 50, nurKabeljau: true, spezial: '🚢 Kletter aufs Wrack – von oben siehst du alles!',
-    zonen: [{ art: 'meer', x: 0, y: 0, w: 200, h: 140 }, { art: 'meer', x: 0, y: 860, w: 200, h: 140 },
-            { art: 'meer', x: 520, y: 0, w: 640, h: 70 }, { art: 'meer', x: 560, y: 860, w: 380, h: 140 },
-            { art: 'meer', x: 1300, y: 0, w: 300, h: 330 }, { art: 'meer', x: 1300, y: 670, w: 300, h: 330 }],
-    waende: spiegel([[430, 250, 60, 60, false], [430, 690, 60, 60, false], [560, 170, 240, 28, false], [1180, 180, 70, 70, false], [1180, 750, 70, 70, false], [620, 720, 50, 50, false], [1000, 150, 60, 60, false]]),
+    zonen: [{art: 'meer', x: 0, y: 0, w: 260, h: 160}, {art: 'meer', x: 0, y: 840, w: 260, h: 160}, {art: 'meer', x: 420, y: 0, w: 620, h: 120}, {art: 'meer', x: 420, y: 880, w: 900, h: 120}, {art: 'meer', x: 1220, y: 0, w: 380, h: 200}, {art: 'meer', x: 1450, y: 200, w: 150, h: 140}, {art: 'meer', x: 1450, y: 660, w: 150, h: 220}, {art: 'meer', x: 960, y: 330, w: 70, h: 110}, {art: 'meer', x: 480, y: 760, w: 280, h: 60}],
+    // Idee: Das Schiff ist in zwei Hälften zerbrochen, dazwischen liegt eine Sandbank
+    waende: spiegel([[400, 300, 60, 60, false], [400, 640, 60, 60, false], [1080, 250, 60, 60, false], [620, 690, 60, 60, false], [1230, 420, 46, 160, false]]),
     thema: { boden: '#e3cf98', linie: '#d1bb80', wand: '#7a5a3a', himmel: '#ffd6b0', draussen: '#2a7fb8', muster: 'sand', wandMuster: 'gras' } },
 };
   // 🏴‍☠️ Pirateninsel (Kabeljau Run): Totenkopf-Felsen in der Mitte, ein Kanal mit Holzsteg, Palisaden und ein Piratenschiff vor der Küste
 ARENEN.piraten = { name: 'Pirateninsel', emoji: '🏴‍☠️', wandH: 50, nurKabeljau: true, spezial: '💀 Kletter auf den Totenkopf-Felsen – und pass auf dem Holzsteg auf!',
-  zonen: [{ art: 'meer', x: 0, y: 0, w: 240, h: 160 }, { art: 'meer', x: 0, y: 840, w: 240, h: 160 },
-          { art: 'meer', x: 520, y: 0, w: 560, h: 110 }, { art: 'meer', x: 520, y: 890, w: 560, h: 110 },
-          { art: 'meer', x: 1080, y: 290, w: 90, h: 170 }, { art: 'meer', x: 1080, y: 540, w: 90, h: 170 },   // Kanal – in der Mitte führt der Holzsteg drüber
-          { art: 'meer', x: 1300, y: 0, w: 300, h: 250 }, { art: 'meer', x: 1300, y: 750, w: 300, h: 250 }],
-  waende: spiegel([[450, 250, 60, 60, false], [450, 690, 60, 60, false], [640, 230, 50, 50, false], [640, 720, 50, 50, false], [330, 160, 160, 24, false], [330, 816, 160, 24, false],
-                   [1200, 190, 50, 50, false], [1200, 760, 50, 50, false], [910, 440, 60, 120, false]]),
+  zonen: [{art: 'meer', x: 0, y: 0, w: 220, h: 170}, {art: 'meer', x: 0, y: 830, w: 220, h: 170}, {art: 'meer', x: 480, y: 0, w: 580, h: 120}, {art: 'meer', x: 480, y: 880, w: 580, h: 120}, {art: 'meer', x: 1060, y: 0, w: 80, h: 220}, {art: 'meer', x: 1060, y: 320, w: 80, h: 120}, {art: 'meer', x: 1060, y: 560, w: 80, h: 120}, {art: 'meer', x: 1060, y: 780, w: 80, h: 220}, {art: 'meer', x: 1140, y: 0, w: 460, h: 140}, {art: 'meer', x: 1140, y: 860, w: 460, h: 140}, {art: 'meer', x: 1500, y: 140, w: 100, h: 200}, {art: 'meer', x: 1500, y: 660, w: 100, h: 200}],
+    // Idee: Eine Piraten-Festung mit Kanonentürmen, zwei Kanälen und dem Totenkopf-Felsen
+  waende: spiegel([[540, 250, 170, 24, false], [890, 250, 130, 24, false], [540, 726, 170, 24, false], [890, 726, 130, 24, false], [400, 440, 40, 120, false], [1190, 440, 60, 120, false]]),
   thema: { boden: '#e6d2a0', linie: '#d6c08a', wand: '#6b4a2e', himmel: '#ffc8a0', draussen: '#2a7fb8', muster: 'sand', wandMuster: 'gras' } };
 // 🧪 Dr. Papageis Geheimlabor (nur im Story-Modus): Aquarien, Computer, Förderbänder, in der Mitte die Glasröhre
 ARENEN.labor = { name: 'Geheimlabor', emoji: '🧪', wandH: 60, nurStory: true, spezial: '🧪 Dr. Papageis geheimes Labor unter der Fischerei',
-  zonen: [{ art: 'band', x: 600, y: 240, w: 200, h: 44, dx: 110 }, { art: 'band', x: 800, y: 716, w: 200, h: 44, dx: -110 }],
-  waende: spiegel([[280, 180, 40, 220], [280, 600, 40, 220], [500, 110, 160, 36], [500, 854, 160, 36], [560, 440, 40, 120], [440, 350, 60, 60], [440, 590, 60, 60]]),
+  zonen: [{art: 'band', x: 600, y: 180, w: 200, h: 44, dx: 110}, {art: 'band', x: 800, y: 776, w: 200, h: 44, dx: -110}],
+    // Idee: Ein Farb-Reaktor in der Mitte, runde Gänge und vier Labor-Räume in den Ecken
+  waende: spiegel([[300, 160, 30, 200], [300, 640, 30, 200], [330, 330, 130, 30], [330, 640, 130, 30], [560, 90, 30, 150], [560, 760, 30, 150], [540, 440, 36, 120], [650, 280, 90, 30], [650, 690, 90, 30]]),
   thema: { boden: '#c9d2e3', linie: '#b3bdd2', wand: '#4a5068', himmel: '#1a1830', draussen: '#2a2f45', muster: 'fliesen', wandUnsichtbar: true } };
 // 🌙 Der Mond (nur im Story-Modus): wenig Schwerkraft, Krater, Mondfelsen – und Dr. Papageis gelandete Federrakete
 ARENEN.mond = { name: 'Der Mond', emoji: '🌙', wandH: 45, nurStory: true, spezial: '🌙 Wenig Schwerkraft – du springst super hoch!',
   zonen: [],
-  waende: spiegel([[380, 200, 70, 70], [380, 730, 70, 70], [560, 120, 90, 50], [560, 830, 90, 50], [250, 470, 50, 60]]),
+    // Idee: Eine kleine Mondstation: Glaskuppel, Landeplatz und riesige Krater
+  waende: spiegel([[360, 180, 80, 70], [360, 750, 80, 70], [470, 440, 50, 120], [620, 130, 90, 40], [620, 830, 90, 40]]),
   thema: { boden: '#c4c4cc', linie: '#b2b2bc', wand: '#8a8a96', himmel: '#000010', draussen: '#9a9aa6', muster: 'stein' } };
 const KABELJAU_KARTEN = ['insel', 'wrack', 'piraten'];
 function meerKarte(k = karte) { return !!(ARENEN[k] && ARENEN[k].nurKabeljau); }
@@ -814,30 +808,24 @@ function imGleis(x, y, rand = 0) { const g = gleisZone(); return !!g && x > g.x 
 const STUFE_MAX = 8;   // so hoch kann man einfach hochlaufen (für Rampen)
 const BASIS_STUFEN = [[0, 380, 190, 240, 40], [190, 460, 80, 80, 40, 'w']];   // erhöhte Startplattform mit Rampe (für jedes Team)
 const STUFEN_DATEN = {
-  farbhafen: [[700, 400, 200, 200, 50, null, false], [620, 450, 80, 100, 50, 'o'], [760, 330, 80, 70, 50, 's', false], [760, 600, 80, 70, 50, 'n', false],   // ⚓ großer Kai
-               [420, 150, 120, 90, 65], [340, 170, 80, 50, 65, 'o'], [420, 760, 120, 90, 65], [340, 780, 80, 50, 65, 'o'], [480, 470, 50, 60, 45]],   // Containerstapel
-  skatepark: [[660, 380, 280, 240, 35, null, false], [760, 460, 80, 80, 80, null, false], [590, 450, 70, 100, 35, 'o'], [760, 310, 80, 70, 35, 's', false], [760, 620, 80, 70, 35, 'n', false],   // 🛹 Platz + Turm
-               [430, 40, 180, 110, 45], [430, 150, 70, 60, 45, 'n'], [430, 850, 180, 110, 45], [430, 790, 70, 60, 45, 's'], [470, 470, 50, 60, 40]],
-  dschungel: [[700, 410, 200, 180, 45, null, false], [630, 460, 70, 80, 45, 'o'], [770, 340, 60, 70, 45, 's', false], [770, 590, 60, 70, 45, 'n', false],   // 🌴 Lichtung
-               [520, 130, 90, 90, 60], [520, 220, 90, 50, 60, 'n'], [520, 780, 90, 90, 60], [520, 730, 90, 50, 60, 's'], [500, 470, 50, 60, 70]],
-  eispalast: [[740, 440, 120, 120, 55, null, false], [680, 470, 60, 60, 55, 'o'], [600, 280, 60, 120, 35], [600, 600, 60, 120, 35],   // ❄️ Eisthron + Kühltheken
-               [420, 40, 220, 90, 50], [360, 40, 60, 90, 50, 'o'], [420, 870, 220, 90, 50], [360, 870, 60, 90, 50, 'o']],
-  wueste:    [[700, 400, 200, 200, 50, null, false], [630, 460, 70, 80, 50, 'o'],   // 🏜️ Tempel im Tal
-               [300, 40, 330, 180, 70], [220, 80, 80, 100, 70, 'o'], [300, 780, 330, 180, 70], [220, 820, 80, 100, 70, 'o'], [560, 470, 50, 60, 80]],   // Felsplateaus + Felsnadel
-  vulkan:    [[680, 300, 240, 100, 50, null, false], [680, 600, 240, 100, 50, null, false], [610, 320, 70, 60, 50, 'o'], [610, 620, 70, 60, 50, 'o'],   // 🌋 Terrassen am Vulkan
-               [260, 60, 140, 100, 60], [260, 160, 60, 60, 60, 'n'], [260, 840, 140, 100, 60], [260, 780, 60, 60, 60, 's']],
-  bahnhof:   [[600, 120, 140, 300, 28], [640, 420, 70, 70, 28, 'n'], [600, 580, 140, 300, 28], [640, 510, 70, 70, 28, 's']],   // Bahnsteige mit Rampen zum Übergang
-  wrack:     [[760, 380, 340, 240, 42, null, false], [690, 460, 70, 80, 42, 'o', false]],   // 🚢 das Deck vom Wrack + eine Planke als Rampe
-  mond:      [[710, 420, 180, 160, 35, null, false], [770, 350, 60, 70, 35, 's', false], [770, 580, 60, 70, 35, 'n', false]],   // 🌙 Kraterrand in der Mitte
-  labor:     [[700, 420, 200, 160, 40, null, false], [770, 350, 60, 70, 40, 's', false], [770, 580, 60, 70, 40, 'n', false]],   // 🧪 Podest mit der Glasröhre
-  piraten:   [[690, 410, 220, 180, 45, null, false], [620, 470, 70, 60, 45, 'o', false], [770, 340, 60, 70, 45, 's', false], [770, 590, 60, 70, 45, 'n', false]],   // 💀 Totenkopf-Felsen (Anhöhe)
-  insel:     [[700, 420, 200, 160, 40, null, false], [770, 350, 60, 70, 40, 's', false], [770, 580, 60, 70, 40, 'n', false], [630, 470, 70, 60, 40, 'o', false], [900, 470, 70, 60, 40, 'w', false]],   // 🏝️ Anhöhe in der Mitte für den Kaviar-Behälter
+  farbhafen: [[690, 170, 220, 660, 50, null, false], [610, 270, 80, 90, 50, 'o'], [610, 640, 80, 90, 50, 'o'], [750, 440, 100, 120, 95, null, false], [280, 50, 130, 80, 55], [410, 55, 80, 70, 55, 'w'], [280, 870, 130, 80, 55], [410, 875, 80, 70, 55, 'w'], [690, 170, 220, 50, 80, null, false], [690, 780, 220, 50, 80, null, false], [770, 220, 60, 60, 80, 'n', false], [770, 720, 60, 60, 80, 's', false], [455, 250, 60, 110, 60], [455, 640, 60, 110, 60], [455, 360, 60, 70, 60, 'n'], [455, 570, 60, 70, 60, 's'], [770, 370, 60, 70, 95, 's', false], [770, 560, 60, 70, 95, 'n', false]],   // Ein riesiges Containerschiff liegt quer durch die Mitte · Erhöhtes Vorder- und Achterdeck, Lade-Türme an der Seite, viele Kisten
+  skatepark: [[590, 230, 420, 80, 45, null, false], [590, 690, 420, 80, 45, null, false], [740, 310, 120, 80, 45, 'n', false], [740, 610, 120, 80, 45, 's', false], [510, 235, 80, 70, 45, 'o'], [510, 695, 80, 70, 45, 'o'], [590, 310, 60, 100, 45], [590, 590, 60, 100, 45], [765, 465, 70, 70, 25, null, false], [740, 230, 120, 50, 90, null, false], [740, 720, 120, 50, 90, null, false], [670, 233, 70, 46, 90, 'o'], [670, 721, 70, 46, 90, 'o'], [300, 280, 90, 80, 60], [300, 640, 90, 80, 60], [390, 290, 70, 60, 60, 'w'], [390, 650, 70, 60, 60, 'w']],   // Eine große Skate-Bowl: gekämpft wird unten im Becken, geschossen von oben · Zwei hohe Sprung-Türme über der Bowl, Podien an den Seiten
+  dschungel: [[670, 370, 260, 260, 45, null, false], [600, 380, 70, 70, 45, 'o'], [600, 550, 70, 70, 45, 'o'], [460, 80, 130, 110, 70], [370, 100, 90, 70, 70, 'o'], [460, 810, 130, 110, 70], [370, 830, 90, 70, 70, 'o'], [720, 370, 160, 50, 85, null, false], [720, 580, 160, 50, 85, null, false], [670, 372, 50, 46, 85, 'o'], [670, 582, 50, 46, 85, 'o'], [590, 110, 130, 40, 70], [590, 850, 130, 40, 70]],   // Ein uralter Riesenbaum mit einer Holz-Plattform rundherum und vier Baumhäusern · Zweiter Stock am Riesenbaum und Holzstege von den Baumhäusern zur Mitte
+  eispalast: [[740, 440, 120, 120, 55, null, false], [670, 465, 70, 70, 55, 'o'], [500, 90, 110, 100, 65], [410, 105, 90, 70, 65, 'o'], [500, 810, 110, 100, 65], [410, 825, 90, 70, 65, 'o'], [618, 278, 112, 44, 80], [618, 678, 112, 44, 80], [618, 322, 44, 70, 80, 'n'], [618, 608, 44, 70, 80, 's'], [500, 90, 50, 40, 100], [500, 870, 50, 40, 100]],   // Ein echtes Eisschloss mit Mauern, vier Toren und dem Thron im Hof · Ein Wehrgang innen auf der Schlossmauer: von dort schießt man über die Mauer
+  wueste: [[610, 310, 380, 380, 30, null, false], [675, 375, 250, 250, 60, null, false], [740, 440, 120, 120, 90, null, false], [530, 440, 80, 120, 30, 'o'], [750, 230, 100, 80, 30, 's', false], [750, 690, 100, 80, 30, 'n', false], [595, 455, 82, 90, 60, 'o'], [270, 50, 130, 100, 60], [400, 65, 90, 70, 60, 'w'], [270, 850, 130, 100, 60], [400, 865, 90, 70, 60, 'w'], [520, 330, 70, 70, 75], [520, 600, 70, 70, 75], [450, 335, 70, 60, 75, 'o'], [450, 605, 70, 60, 75, 'o'], [620, 60, 120, 50, 60], [620, 890, 120, 50, 60], [740, 62, 60, 46, 60, 'w'], [740, 892, 60, 46, 60, 'w'], [765, 376, 70, 64, 90, 's', false], [765, 560, 70, 64, 90, 'n', false]],   // Eine Stufen-Pyramide in der Mitte: Wer oben steht, sieht alles · Vier Ruinen-Türme um die Pyramide und eine alte Mauer zum Drüberlaufen
+  vulkan: [[620, 310, 360, 110, 50, null, false], [620, 580, 360, 110, 50, null, false], [620, 420, 90, 160, 50], [550, 460, 70, 80, 50, 'o'], [760, 230, 80, 80, 50, 's', false], [760, 690, 80, 80, 50, 'n', false], [620, 310, 90, 60, 90], [620, 630, 90, 60, 90], [710, 312, 50, 50, 90, 'w'], [710, 638, 50, 50, 90, 'w'], [420, 270, 80, 80, 65], [420, 650, 80, 80, 65], [420, 350, 55, 70, 65, 'n'], [420, 580, 55, 70, 65, 's'], [350, 100, 70, 60, 55, 'w'], [350, 840, 70, 60, 55, 'w']],   // Ein offener Krater: Der Kampf tobt auf dem Ring rund um den Lava-See · Vier hohe Kanzeln am Krater-Rand und Felsterrassen mit Rampen
+  bahnhof: [[600, 50, 140, 180, 28], [600, 400, 140, 200, 28], [600, 770, 140, 180, 28], [530, 440, 70, 120, 28, 'o'], [540, 60, 60, 80, 28, 'o'], [540, 860, 60, 80, 28, 'o'], [640, 230, 60, 60, 28, 'n'], [640, 710, 60, 60, 28, 's'], [440, 60, 70, 80, 80], [440, 860, 70, 80, 80], [440, 140, 50, 90, 80, 'n'], [440, 770, 50, 90, 80, 's'], [670, 400, 70, 60, 75], [670, 540, 70, 60, 75], [600, 405, 70, 50, 75, 'o'], [600, 545, 70, 50, 75, 'o']],   // Ein großer Kopfbahnhof: drei Bahnsteige, eine Wartehalle und Kofferberge · Stellwerk-Türme und eine zweite Etage auf dem Mittel-Bahnsteig
+  insel: [[700, 410, 200, 180, 40, null, false], [770, 340, 60, 70, 40, 's', false], [770, 590, 60, 70, 40, 'n', false], [630, 465, 70, 70, 40, 'o', false], [900, 410, 70, 60, 40, 'w', false], [900, 530, 70, 60, 40, 'w', false]],   // Leuchtturm-Insel mit zwei Lagunen, Sandbänken und einem Bootssteg
+  wrack: [[710, 420, 180, 160, 42, null, false], [640, 465, 70, 70, 42, 'o', false], [890, 465, 70, 70, 42, 'w', false], [770, 580, 60, 70, 42, 'n', false], [540, 170, 330, 140, 60, null, false], [450, 205, 90, 70, 60, 'o', false], [900, 690, 330, 140, 60, null, false], [1230, 725, 90, 70, 60, 'w', false], [790, 170, 80, 140, 90, null, false]],   // Das Schiff ist in zwei Hälften zerbrochen, dazwischen liegt eine Sandbank
+  piraten: [[690, 400, 220, 200, 45, null, false], [620, 465, 70, 70, 45, 'o', false], [910, 465, 70, 70, 45, 'w', false], [770, 330, 60, 70, 45, 's', false], [770, 600, 60, 70, 45, 'n', false], [330, 120, 110, 110, 65, null, false], [330, 230, 70, 90, 65, 'n', false], [330, 770, 110, 110, 65, null, false], [330, 680, 70, 90, 65, 's', false]],   // Eine Piraten-Festung mit Kanonentürmen, zwei Kanälen und dem Totenkopf-Felsen
+  labor: [[700, 400, 200, 200, 40, null, false], [630, 460, 70, 80, 40, 'o'], [770, 330, 60, 70, 40, 's', false], [770, 600, 60, 70, 40, 'n', false], [740, 440, 120, 120, 60, null, false]],   // Ein Farb-Reaktor in der Mitte, runde Gänge und vier Labor-Räume in den Ecken
+  mond: [[640, 300, 320, 60, 35, null, false], [640, 640, 320, 60, 35, null, false], [640, 360, 60, 90, 35], [640, 550, 60, 90, 35], [570, 370, 70, 70, 35, 'o'], [570, 560, 70, 70, 35, 'o'], [770, 360, 60, 60, 35, 'n', false], [770, 580, 60, 60, 35, 's', false], [750, 450, 100, 100, 20, null, false]],   // Eine kleine Mondstation: Glaskuppel, Landeplatz und riesige Krater
 };
 // Kletterblöcke: diese Wände werden zu Blöcken, die man anmalen und hochschwimmen kann  [x, y, b, t, höhe, spiegeln]
 const KLETTER_BLOECKE = {
-  bahnhof:   [[400, 140, 60, 160, 60], [400, 700, 60, 160, 60]],   // Kofferstapel zum Hochklettern
-  wrack:     [[1180, 180, 70, 70, 55, false], [1180, 750, 70, 70, 55, false]],   // Felsen zum Hochklettern
-  piraten:   [[910, 440, 60, 120, 100, false]],   // 💀 der Totenkopf zum Hochklettern
+  vulkan: [[240, 90, 110, 90, 55], [240, 820, 110, 90, 55]],   // Ein offener Krater: Der Kampf tobt auf dem Ring rund um den Lava-See · Vier hohe Kanzeln am Krater-Rand und Felsterrassen mit Rampen
+  bahnhof: [[270, 70, 110, 80, 55], [270, 850, 110, 80, 55]],   // Ein großer Kopfbahnhof: drei Bahnsteige, eine Wartehalle und Kofferberge · Stellwerk-Türme und eine zweite Etage auf dem Mittel-Bahnsteig
+  piraten: [[1190, 440, 60, 120, 100, false]],   // Eine Piraten-Festung mit Kanonentürmen, zwei Kanälen und dem Totenkopf-Felsen
 };
 const RAMPE_SPIEGEL = { w: 'o', o: 'w', n: 'n', s: 's' };
 const gleich = (r, x, y, w, h) => Math.abs(r.x - x) < 0.5 && Math.abs(r.y - y) < 0.5 && Math.abs(r.w - w) < 0.5 && Math.abs(r.h - h) < 0.5;
@@ -1965,6 +1953,7 @@ for (const [id, a] of Object.entries(ARENEN)) {
   const kante = new THREE.MeshStandardMaterial({ color: new THREE.Color(th.wand).multiplyScalar(th.muster === 'stein' ? 1.6 : 0.65), roughness: 0.6, transparent: !!th.glas, opacity: th.glas ? 0.9 : 1 });
   const vorher = kartenGruppe[id].children.length;
   for (const r of a.waende) wandKlotz(r.x, r.y, r.w, r.h, a.wandH, m, kartenGruppe[id], kante);
+  for (let i = vorher; i < kartenGruppe[id].children.length; i++) kartenGruppe[id].children[i].userData.nurOhneModell = true;   // das 3D-Modell der Karte bringt schönere Wände mit
   if (th.wandUnsichtbar) for (let i = vorher; i < kartenGruppe[id].children.length; i++) kartenGruppe[id].children[i].visible = false;   // z. B. im Labor: man sieht nur die Deko (Aquarien, Computer …)
 }
 const randGruppe = new THREE.Group(); scene.add(randGruppe);   // Mauer rund um die Arena (auf der Insel unsichtbar – da ist Meer!)
@@ -2009,6 +1998,7 @@ function karteLaden(name) {
   sonneAuf(W / 2, H / 2);
   stufenZuruecksetzen(name);   // Kletterwände wieder sauber
   if (meerKarte(name)) meerNebelBauen(name);
+  mapModellLaden(name);   // 🗺️ schönes 3D-Modell dazu
 }
 // 🌫️ Leichter Nebel, der übers Meer zieht (nur übers Wasser, nicht über die Insel)
 const meerNebel = {};   // pro Karte: { schichten: [...] }
@@ -2147,21 +2137,14 @@ function arenaDeko() {
   }
   for (const [x, z] of [[-90, 200 * KS], [W + 90, 800 * KS]]) d('eispalast', kugel(MAT_WEISS, 24, x, 24, z), kugel(MAT_WEISS, 17, x, 58, z), kugel(MAT_WEISS, 12, x, 82, z), kugel(mat('#ff8a1f'), 3, x + 12, 82, z));
   // 🏜️ Wüstentempel: Stufen auf dem Tempel, Pyramiden und Kakteen
-  for (const [x, z] of [[700, 400], [900, 400], [700, 600], [900, 600]]) d('wueste', zylinder(mat('#e0bb80'), 9, 9, 130, x * KS, 65, z * KS));   // Säulen an den Tempel-Ecken
   for (const [x, z, s] of [[-500, -300, 1], [W + 450, H + 250, 1.3], [W / 2, -650, 0.8]]) {
     const pyr = new THREE.Mesh(new THREE.ConeGeometry(260 * s, 300 * s, 4), mat('#d9b26f')); pyr.position.set(x, 150 * s, z); pyr.rotation.y = Math.PI / 4; d('wueste', pyr);
   }
   for (const [x, z] of [[-80, 120 * KS], [W + 80, 880 * KS], [W + 90, 150 * KS]]) {
     const g = mat('#3f9b4b'); d('wueste', zylinder(g, 7, 8, 60, x, 30, z), zylinder(g, 4, 4, 22, x + 12, 40, z), zylinder(g, 4, 4, 20, x - 12, 34, z));
   }
-  // 🌋 Vulkaninsel: der große Vulkan in der Mitte, kleine Vulkane und glühende Felsen draußen
+  // 🌋 Vulkaninsel: (der große Vulkan steht jetzt hinten, im 3D-Modell) kleine Vulkane und glühende Felsen draußen
   const fels = mat('#2b2224', { roughness: 0.95 }), fels2 = mat('#3d3033', { roughness: 0.95 });
-  d('vulkan', zylinder(fels, 50, 140, 220, W / 2, 110, H / 2));
-  for (let i = 0; i < 6; i++) {   // Lava-Streifen, die den Vulkan runterlaufen
-    const a = i / 6 * Math.PI * 2 + 0.3, s = klotz(VULKAN_GLUT, 12, 165, 4, W / 2 + Math.cos(a) * 96, 105, H / 2 + Math.sin(a) * 96);
-    s.rotation.y = -a; s.rotation.z = 0.32; s.castShadow = false; d('vulkan', s);
-  }
-  const krater = zylinder(VULKAN_GLUT, 44, 44, 4, W / 2, 219, H / 2); krater.castShadow = false; d('vulkan', krater);
   for (const [x, z, s] of [[-450, -250, 1], [W + 420, H + 300, 1.4], [W + 380, -350, 0.8], [-380, H + 320, 1.1]]) {
     d('vulkan', zylinder(fels2, 40 * s, 200 * s, 260 * s, x, 130 * s, z));
     const k = zylinder(VULKAN_GLUT, 30 * s, 30 * s, 4, x, 261 * s, z); k.castShadow = false; d('vulkan', k);
@@ -2177,20 +2160,16 @@ function arenaDeko() {
 function bahnhofDeko(d) {
   const gummi = mat('#23263d', { roughness: 0.9 }), gl = ARENEN.bahnhof.zonen[0], stahl = mat('#3d4a5c', { metalness: 0.6, roughness: 0.35 });
   const glas = new THREE.MeshStandardMaterial({ color: '#cfeaff', transparent: true, opacity: 0.3, roughness: 0.05, depthWrite: false, side: THREE.DoubleSide });
-  for (const [x0, x1] of [[600, 740], [860, 1000]]) for (const [y0, y1] of [[120, 420], [580, 880]]) {   // Glasdach auf Säulen
-    const cx = (x0 + x1) / 2 * KS, cy = (y0 + y1) / 2 * KS, bw = (x1 - x0) * KS, bt = (y1 - y0) * KS;
-    const dach = klotz(glas, bw + 20, 2, bt, cx, 120, cy); dach.castShadow = false; d('bahnhof', dach);
-    d('bahnhof', klotz(stahl, 6, 6, bt, cx, 121, cy), klotz(stahl, bw + 20, 3, 6, cx, 121, y0 * KS), klotz(stahl, bw + 20, 3, 6, cx, 121, y1 * KS));
-  }
-  for (const r of ARENEN.bahnhof.waende) if (r.w < 30) d('bahnhof', zylinder(stahl, 5, 6, 120, r.x + r.w / 2, 60, r.y + r.h / 2));   // Säulen bis zum Dach
   for (const r of ARENEN.bahnhof.waende) if (r.w > 60 && r.w < 80 && r.h < 80) {   // Kiosk: Dach und Schild
     d('bahnhof', klotz(mat('#e63946'), r.w + 14, 5, r.h + 14, r.x + r.w / 2, 72, r.y + r.h / 2), klotz(mat('#ffd166'), r.w + 2, 10, 2, r.x + r.w / 2, 62, r.y - 1));
   }
+  const vorSignal = kartenGruppe.bahnhof.children.length;
   // Signale am Übergang (blinken rot, wenn ein Zug kommt)
-  for (const [x, y] of [[gl.x - 18, 445 * KS], [gl.x + gl.w + 18, 555 * KS], [gl.x - 18, 40], [gl.x + gl.w + 18, H - 40]]) {
+  for (const [x, y] of [[gl.x - 18, 315 * KS], [gl.x + gl.w + 18, 685 * KS], [gl.x - 18, 40], [gl.x + gl.w + 18, H - 40]]) {
     d('bahnhof', zylinder(MAT_GRAU, 2, 2.5, 60, x, 30, y), klotz(MAT_SCHWARZ, 6, 22, 30, x, 64, y), klotz(MAT_WEISS, 2, 6, 34, x, 50, y));
     for (const [nr, dz] of [[0, -7], [1, 7]]) d('bahnhof', kugel(SIGNAL_MATS[nr], 4.5, x + (x < gl.x ? 3.5 : -3.5), 66, y + dz));
   }
+  for (const o of kartenGruppe.bahnhof.children.slice(vorSignal)) o.userData.signal = true;
   // Bahnhofsgebäude oben (außerhalb) mit großer Uhr und Schild
   const ziegel = mat('#a0533c', { roughness: 0.85 });
   d('bahnhof', klotz(ziegel, 900, 160, 120, W / 2, 80, -150), klotz(mat('#5a3a2e'), 940, 20, 140, W / 2, 170, -150));
@@ -2227,6 +2206,7 @@ function bahnhofDeko(d) {
   zug.children.forEach(c => { c.castShadow = false; });
   zug.visible = false; zugMesh = zug; d('bahnhof', zug);
 }
+const dekoStart = {}; for (const id in ARENEN) dekoStart[id] = kartenGruppe[id].children.length;   // ab hier kommt die einfache Deko
 arenaDeko();
 // 🌴 Kabeljau-Insel: Palmen auf den Felsen, ein Steg ins Meer, ein Boot und eine Strandhütte
 function palme(g, x, z, y0 = 0, hoch = 90, neig = 0.25, dreh = 0) {
@@ -2522,6 +2502,27 @@ const laborBlinker = [];
   // Papageis Farbkleckse auf dem Mond (rot, grün, gelb)
   for (let i = 0; i < 12; i++) { const k = new THREE.Mesh(new THREE.CircleGeometry(30 + (i * 13) % 40, 16).rotateX(-Math.PI / 2), mat(['#e63946', '#2fb84a', '#ffd21f'][i % 3], { roughness: 0.3 })); k.position.set(-150 - (i % 3) * 90, 0.5, 100 + i * 100); g.add(k); }
 })();
+// 🗺️ 3D-MODELLE der Karten (assets/maps/<karte>.glb) – gebaut mit werkzeuge/klecks-maps (bauen-start.js, SPIEL=1), 1 Meter im Modell = 1 / 0.03 Spiel-Einheiten.
+// Boden, Podeste und Rampen malt weiter das Spiel (die kann man ja anmalen!). Das Modell bringt Wände, Türme, Bäume, Häuser …
+// Solange es lädt (oder wenn es fehlt), sieht man die einfachen Wände und die einfache Deko.
+for (const id in ARENEN) kartenGruppe[id].children.slice(dekoStart[id]).forEach(o => {
+  const p = o.position, weitWeg = p.x < -20 || p.x > W + 20 || p.z < -20 || p.z > H + 20;
+  const bleibt = o === zugMesh || o === piratenSchiff || o.isPoints || o.userData.signal || (weitWeg && (ARENEN[id].nurKabeljau || ARENEN[id].nurStory));   // Zug, Signale, Sterne, Raketen, Schiffe, Leuchtturm bleiben
+  if (!bleibt) o.userData.nurOhneModell = true;
+});
+const mapModelle = {};   // Karte → Modell (oder 'laedt')
+async function mapModellLaden(name) {
+  if (!ARENEN[name] || mapModelle[name]) return;
+  mapModelle[name] = 'laedt';
+  try {
+    if (!gltfLader) { const m = await import('three/addons/loaders/GLTFLoader.js'); gltfLader = new m.GLTFLoader(); }
+    const s = (await gltfLader.loadAsync(`assets/maps/${name}.glb?v=1`)).scene;
+    s.scale.setScalar(1 / 0.03); s.position.set(W / 2, 0, H / 2);
+    s.traverse(o => { if (!o.isMesh) return; o.castShadow = !o.material.transparent; o.receiveShadow = true; if (o.material.map) o.material.map.anisotropy = 4; });
+    for (const o of kartenGruppe[name].children) if (o.userData.nurOhneModell) o.visible = false;
+    kartenGruppe[name].add(s); mapModelle[name] = s;
+  } catch (e) { delete mapModelle[name]; }   // klappt es nicht: beim nächsten Mal nochmal versuchen
+}
 const KULISSEN = {
   farbhafen: { oben: '#2f86e0', horizont: '#cdeaff', sonne: '#fff3c0', wolken: 0.55, nebel: [1300, 4300], boden: 'wasser',
     licht: ['#ffffff', '#7f8fb0', 1.6, '#ffffff'],
@@ -2759,7 +2760,7 @@ function kulisseExtras(id, g, cx, cz) {
     }
     // Hafenkräne an der Kante
     for (const [x, z, dreh] of [[-170, 250, 0], [-170, H - 250, 0], [W + 170, H / 2, Math.PI]]) {
-      const kran = new THREE.Group(); kran.position.set(x, 0, z); kran.rotation.y = dreh; d(kran);
+      const kran = new THREE.Group(); kran.position.set(x, 0, z); kran.rotation.y = dreh; kran.userData.nurOhneModell = true; d(kran);
       const gelb = mat('#ffb703');
       for (const [lx, lz] of [[-40, -40], [-40, 40], [40, -40], [40, 40]]) kran.add(klotz(gelb, 8, 230, 8, lx, 115, lz));
       kran.add(klotz(gelb, 100, 14, 100, 0, 230, 0), klotz(gelb, 420, 16, 14, -150, 250, 0), klotz(mat('#1b1f3a'), 30, 30, 30, 40, 268, 0));
@@ -5220,6 +5221,7 @@ function vulkanAusbruch() {   // nur Gastgeber / allein: Ziele auswürfeln
   }
   mpEreignis({ k: 'lava', a: liste });
 }
+const VULKAN_Y = -230 * KS;   // der große Vulkan steht hinter der Arena
 function vulkanUpdate(dt) {
   const ph = vulkanPhase();
   if (ph >= 0) {
@@ -5230,7 +5232,7 @@ function vulkanUpdate(dt) {
     if (vulkanPhaseVorher < 37 && ph >= 37 && ph < 40) { meldung('🌋 Der Vulkan grollt … gleich bricht er aus!'); ton('grollen'); }
     if (vulkanPhaseVorher < 40 && ph >= 40) {
       meldung('🌋💥 AUSBRUCH! Pass auf die Ringe am Boden auf!'); ton('ausbruch'); wackeln = 1.2;
-      for (let t = 0; t < 2; t++) spritzer(W / 2, H / 2, 220, t, 40, 450);
+      for (let t = 0; t < 2; t++) spritzer(W / 2, H / 2, 40, t, 40, 450);
     }
     if (ph >= 37 && ph < 40) wackeln = Math.max(wackeln, 0.3);
     VULKAN_GLUT.emissiveIntensity = ph >= 37 && ph < 43 ? 1.5 + Math.sin(zeit * 25) * 0.8 : 1 + Math.sin(zeit * 2) * 0.2;
@@ -5241,7 +5243,7 @@ function vulkanUpdate(dt) {
     const b = lavaBrocken[i];
     if (zustand !== 'pause') b.t += dt;
     const f = Math.min(1, b.t / b.dauer);
-    b.mesh.position.set(W / 2 + (b.zx - W / 2) * f, 220 + Math.sin(f * Math.PI) * 360 - 220 * f + 10, H / 2 + (b.zy - H / 2) * f);
+    b.mesh.position.set(W / 2 + (b.zx - W / 2) * f, 300 + Math.sin(f * Math.PI) * 360 - 300 * f + 10, VULKAN_Y + (b.zy - VULKAN_Y) * f);
     b.mesh.rotation.x += dt * 5; b.mesh.rotation.y += dt * 3;
     b.ring.scale.setScalar(1 + Math.sin(zeit * 12) * 0.08); b.ring.material.opacity = 0.4 + f * 0.5;
     if (f >= 1) {
@@ -10158,7 +10160,7 @@ const WELLEN = [
 ];
 const BOSS_LISTE = ['panzer', 'spucker', 'flunder', 'stelze', 'ramme', 'kugelfisch', 'wels', 'rochen', 'blase', 'angler', 'tuba', 'koch'];
 const KORB = { x: BASIS[0].x + 300, y: H / 2, r: 50 };
-const KORB_ORTE = { insel: { x: 800 * KS, y: 500 * KS }, wrack: { x: 862 * KS, y: 500 * KS }, piraten: { x: 790 * KS, y: 500 * KS } };   // immer oben auf der Anhöhe in der Mitte
+const KORB_ORTE = { insel: { x: 800 * KS, y: 500 * KS }, wrack: { x: 800 * KS, y: 500 * KS }, piraten: { x: 800 * KS, y: 500 * KS } };   // immer oben auf der Anhöhe in der Mitte
 const KORB_HOCH = 30, KORB_GITTER = 19, KORB_KOERPER = 25;   // Behälter: so hoch / so groß ist das Gitter oben / so breit ist er
 function korbOben() { return bodenHoehe(KORB.x, KORB.y) + KORB_HOCH; }
 function korbZiel(p) {   // zielt der Spieler aufs Gitter? Dann fliegt die Kugel genau da rein
@@ -12483,7 +12485,7 @@ const STORY_NAMEN = { brummi: '🦭 Brummi', tini: '🎧 Tini', papagei: '🦜 D
 const STORY_LEVELS = [
   { id: 'k1l1', kap: 1, name: 'Spuren am Hafen', emoji: '🎧', karte: 'farbhafen', art: 'sammeln', song: 'farbhafen', lohn: 120,
     text: 'Finde 5 Hinweise auf Tini im Farbhafen! Pass auf die frechen Kabeljau-Knirpse auf.',
-    items: [[420, 220, '🎧', 'Tinis Kopfhörer'], [800, 500, '📒', 'eine Seite aus Tinis Notizbuch'], [1180, 780, '🧣', 'Tinis Schal'], [1200, 220, '🎤', 'Tinis Mikrofon-Kappe'], [600, 820, '👟', 'ein Schuhabdruck']],
+    items: [[360, 200, '🎧', 'Tinis Kopfhörer'], [800, 500, '📒', 'eine Seite aus Tinis Notizbuch'], [1180, 780, '🧣', 'Tinis Schal'], [1180, 210, '🎤', 'Tinis Mikrofon-Kappe'], [600, 820, '👟', 'ein Schuhabdruck']],
     fisch: { t: 4, max: 5, arten: ['knirps', 'knirps', 'kabeljau'] },
     vor: [['brummi', 'Tini hat gesagt, sie geht gestern Abend noch zum Farbhafen. Schau dich dort mal um – vielleicht findest du Spuren!']],
     nach: [['brummi', 'Das sind Tinis Kopfhörer! Und hier … eine Seite aus ihrem Notizbuch. Da steht: „Die FORMEL für die Super-Farbe ist …“ – der Rest ist verwischt. Hmm.'],
@@ -12498,7 +12500,7 @@ const STORY_LEVELS = [
            ['papagei', 'Viel wichtiger: Im Dschungel hat eine Bande ein Versteck. Das wird von Wach-Puppen bewacht. Bestimmt ist Tini dort!']] },
   { id: 'k1l3', kap: 1, name: 'Dschungel-Wachposten', emoji: '🎯', karte: 'dschungel', art: 'ziele', song: 'dschungel', lohn: 160, zeit: 120,
     text: 'Erwische alle 10 Wach-Puppen im Dschungel, bevor die Zeit um ist! Sie verstecken sich im Gebüsch.',
-    ziele: [[300, 200], [300, 800], [600, 330], [600, 670], [820, 180], [820, 820], [1000, 360], [1000, 640], [1300, 250], [1300, 750]],
+    ziele: [[300, 200], [300, 800], [600, 330], [600, 670], [800, 260], [800, 740], [1000, 360], [1000, 640], [1300, 250], [1300, 750]],
     vor: [['brummi', 'Da hinten sind die Wach-Puppen! Erwisch sie alle, dann kommen wir an das Versteck ran!']],
     nach: [['brummi', 'Alle Wach-Puppen erwischt! Und hier ist ein Zettel: „Treffpunkt Bahnhof – die Kleckerich-Bande“.'],
            ['papagei', 'Krah! Die Kleckerich-Bande! DIE haben Tini entführt! Ganz sicher! Ihr müsst sie am Bahnhof besiegen!']] },

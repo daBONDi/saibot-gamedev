@@ -1,10 +1,11 @@
 // 🏗️ Baut aus karten.js echte 3D-Modelle (1 Einheit = 1 Meter). Läuft im Browser (bauen.html), gestartet von bauen-start.js
 import * as THREE from 'three';
 import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 const S = 0.042, HM = 0.03;                       // Karten-Einheit → Meter (Breite / Höhe)
 const X = x => (x - 800) * S, Z = y => (y - 500) * S;
+let SPIEL = false;   // true = Modell fürs Spiel: ohne alles, was das Spiel selbst zeichnet (Boden, Podeste, Zonen, Startplätze)
 let zufall = 1; const rnd = () => (zufall = (zufall * 16807) % 2147483647) / 2147483647;
 
 // ---------- Muster-Bilder ----------
@@ -85,7 +86,8 @@ const tanne = (x, y, h = 5) => { rolle('#6b4a30', x, y, .18, .14, 0, h * .3, 8);
 const baum = (x, y, h = 6) => { rolle('#7a5230|holz', x, y, .35, .22, 0, h * .6, 8); for (let i = 0; i < 5; i++) fels(i % 2 ? '#3f8f3c|gras' : '#58a844|gras', x + rnd() * 50 - 25, y + rnd() * 50 - 25, h * (.65 + rnd() * .25), h * .2); };
 const lampe = (x, y, k = '#fff2b0||leucht', h = 6) => { rolle('#4a5060||metall', x, y, .12, .08, 0, h, 8); kiste('#4a5060||metall', x - 22, y - 5, 44, 10, h, h + .5); kiste(k, x - 19, y - 6, 38, 12, h + .08, h + .42); };
 const figur = (x, y, h, k) => { for (const d of [-4, 4]) rolle('#2b3350', x, y + d, .1, .11, h, h + .62, 8); kugel(k, x, y, h + .92, .3, [.8, 1.25, 1], 10); kugel('#f2c49b', x, y, h + 1.42, .22, 1, 10); kugel('#4a2f1c', x, y, h + 1.5, .225, [1, .8, 1], 10); };
-const klecks = (k, x, y, r, h = .03) => { rein(k, new THREE.CircleGeometry(r, 18).rotateX(-Math.PI / 2), M4(X(x), h, Z(y))); for (let i = 0; i < 9; i++) { const a = i / 9 * 6.28 + rnd() * .4, d = r * (.95 + rnd() * .35); rein(k, new THREE.CircleGeometry(r * (.14 + rnd() * .2), 10).rotateX(-Math.PI / 2), M4(X(x) + Math.cos(a) * d, h + .001 * i, Z(y) + Math.sin(a) * d)); } };
+const klecks = (k, x, y, r, h = .03) => { if (SPIEL) return;   // Farbkleckse am Boden würde man mit echter Farbe verwechseln
+  rein(k, new THREE.CircleGeometry(r, 18).rotateX(-Math.PI / 2), M4(X(x), h, Z(y))); for (let i = 0; i < 9; i++) { const a = i / 9 * 6.28 + rnd() * .4, d = r * (.95 + rnd() * .35); rein(k, new THREE.CircleGeometry(r * (.14 + rnd() * .2), 10).rotateX(-Math.PI / 2), M4(X(x) + Math.cos(a) * d, h + .001 * i, Z(y) + Math.sin(a) * d)); } };
 const koffer = (x, y, w, h, hoch) => { const f = ['#c0563a', '#3f7fa8', '#d9a53a', '#5a8f56', '#8a5a9e', '#7a4b3a']; let u = 0; const t = Math.max(2, Math.round(hoch / .6)); for (let j = 0; j < t; j++) { const n = Math.max(1, Math.round((w > h ? w : h) / 45)); for (let i = 0; i < n; i++) { const k = f[Math.floor(rnd() * 6)]; const a = w > h ? [x + i * w / n + 1, y + 1, w / n - 2, h - 2] : [x + 1, y + i * h / n + 1, w - 2, h / n - 2]; kiste(k, ...a, u, u + hoch / t - .03); kiste('#f0e0c0', a[0] + a[2] * .42, a[1] - .6, a[2] * .16, a[3] + 1.2, u + .02, u + hoch / t - .02); } u += hoch / t; } };
 const zinnen = (k, x, y, w, h, u) => { const lang = Math.max(w, h), n = Math.max(2, Math.round(lang / 22)); for (let i = 0; i < n; i += 2) w > h ? kiste(k, x + i * w / n, y, w / n, h, u, u + .4) : kiste(k, x, y + i * h / n, w, h / n, u, u + .4); };
 
@@ -108,9 +110,9 @@ const DEKO = {
   farbhafen() {
     for (const [y0, sp] of [[170, 115], [830, 885]]) { const q = (h, e) => [[X(690 + e), h, Z(y0)], [X(910 - e), h, Z(y0)], [X(800), h, Z(sp)]]; const [a, b, c] = q(1.9, 0), [d, e, f] = q(0, 45); const v = sp < y0;   // Bug und Heck
       const p = [...viereck(a, d, f, c), ...viereck(c, f, e, b), a, c, b]; dreiecke('#c8553d|platten|stoff', p); stange('#ffffff', [690, y0, 1.95], [800, sp, 1.95], .07); stange('#ffffff', [910, y0, 1.95], [800, sp, 1.95], .07); }
-    kiste('#f4f4f0|platten', 749, 439, 102, 122, 1.5, 2.86); for (const y of [452, 480, 508, 536]) { kiste('#5fc4ea||eis', 747, y, 106, 14, 1.95, 2.5); }
-    for (const x of [762, 783, 804, 825]) kiste('#5fc4ea||eis', x, 437.5, 14, 125, 1.95, 2.5);
-    rolle('#e2603c', 800, 500, .5, .42, 2.85, 5.2, 18); rolle('#ffffff', 800, 500, .47, .45, 3.9, 4.4, 18); stange('#dfe4ea||metall', [770, 470, 2.85], [770, 470, 6.5], .05); kiste('#ff5f3a|', 770, 469, 26, 2, 5.8, 6.4);
+    if (!SPIEL) kiste('#f4f4f0|platten', 749, 439, 102, 122, 1.5, 2.86); if (!SPIEL) for (const y of [452, 480, 508, 536]) { kiste('#5fc4ea||eis', 747, y, 106, 14, 1.95, 2.5); }
+    if (!SPIEL) for (const x of [762, 783, 804, 825]) kiste('#5fc4ea||eis', x, 437.5, 14, 125, 1.95, 2.5);
+    if (!SPIEL) { rolle('#e2603c', 800, 500, .5, .42, 2.85, 5.2, 18); rolle('#ffffff', 800, 500, .47, .45, 3.9, 4.4, 18); }   // im Spiel ist dort Platz fürs Klecks-Signal stange('#dfe4ea||metall', [770, 470, 2.85], [770, 470, 6.5], .05); kiste('#ff5f3a|', 770, 469, 26, 2, 5.8, 6.4);
     for (const [y, d] of [[-70, 1], [1070, -1]]) for (const x of [420, 1180]) { for (const a of [-28, 28]) for (const b of [-22, 22]) stange('#f2b01e||metall', [x + a, y + b, 0], [x + a * .5, y + b * .5, 9], .16); kiste('#f2b01e||metall', x - 16, d > 0 ? y - 50 : y - 200, 32, 250, 9, 9.6); kiste('#5a6070|platten', x - 22, y - d * 50 - 20, 44, 40, 9.6, 11); stange('#333', [x, y + d * 165, 9], [x, y + d * 165, 5.4], .04); kiste('#3f7fc4|blech', x - 40, y + d * 165 - 18, 80, 36, 4, 5.4); }
     for (const x of [100, 640, 960, 1500]) for (const y of [-95, 1095]) { rolle('#e23c3c', x, y, .55, .4, -.4, .7, 12); kegel('#fff', x, y, .4, .7, 1.4, 12); }
   },
@@ -158,9 +160,9 @@ const DEKO = {
     for (let i = 0; i < 9; i++) kugel('#ffb03a||leucht', 725 + rnd() * 150, 435 + rnd() * 130, -.12, .2 + rnd() * .25, [1, .5, 1], 8);
   },
   bahnhof() {
-    for (let i = 0; i < 38; i++) kiste('#6b4a34|holz', 755, 8 + i * 26.3, 90, 9, .01, .1); for (const x of [774, 822]) kiste('#aeb6c0||metall', x, 0, 4, 1000, .1, .22);
+    if (!SPIEL) for (let i = 0; i < 38; i++) kiste('#6b4a34|holz', 755, 8 + i * 26.3, 90, 9, .01, .1); if (!SPIEL) for (const x of [774, 822]) kiste('#aeb6c0||metall', x, 0, 4, 1000, .1, .22);
     const lok = (y, d) => { kiste('#c23b3b|platten', 765, y - 70, 70, 140, .5, 3.1); kiste('#8fd4f0||eis', 763.5, y - 50, 73, 28, 1.8, 2.6); kiste('#8fd4f0||eis', 763.5, y + 22, 73, 28, 1.8, 2.6); kiste('#ffd23f', 764, y - 70.6, 72, 141.2, 1.2, 1.45); kiste('#4a5060', 768, y - 66, 64, 132, 3.1, 3.4); kugel('#fff2b0||leucht', 780, y + d * 71, .9, .2); kugel('#fff2b0||leucht', 820, y + d * 71, .9, .2); };
-    lok(-120, 1); lok(1120, -1);
+    if (!SPIEL) { lok(-120, 1); lok(1120, -1); }
     for (const y of [-34, 1034]) { kiste('#8a4f3c|ziegel', 690, y - 10, 50, 20, 0, 5); kiste('#8a4f3c|ziegel', 860, y - 10, 50, 20, 0, 5); kiste('#8a4f3c|ziegel', 690, y - 10, 220, 20, 4, 6); form('#ffffff', new THREE.CylinderGeometry(.85, .85, 1.05, 24), 800, y, 5.1, Math.PI / 2); form('#222', new THREE.BoxGeometry(.09, .65, 1.1), 800, y, 5.35); form('#222', new THREE.BoxGeometry(.5, .09, 1.1), 806, y, 5.1); }
     for (let i = 0; i < 9; i++) { const y = 60 + i * 110; for (let k = 0; k < 10; k++) { const p = t => [800 - Math.cos(t * Math.PI) * 235, y, 3.6 + Math.sin(t * Math.PI) * 4.2]; stange('#3f6f66||metall', p(k / 10), p((k + 1) / 10), .09, 6); } for (const x of [565, 1035]) stange('#3f6f66||metall', [x, y, 0], [x, y, 3.6], .1); }
     for (const t of [.2, .35, .5, .65, .8]) stange('#3f6f66||metall', [800 - Math.cos(t * Math.PI) * 235, 60, 3.6 + Math.sin(t * Math.PI) * 4.2], [800 - Math.cos(t * Math.PI) * 235, 940, 3.6 + Math.sin(t * Math.PI) * 4.2], .07, 6);
@@ -169,8 +171,8 @@ const DEKO = {
   insel() {
     for (let i = 0; i < 6; i++) rolle(i % 2 ? '#ffffff' : '#e04a3c', 1050, 500, 1.55 - i * .1, 1.45 - i * .1, 1.5 + i * 1.35, 2.85 + i * 1.35, 20); rolle('#3a4458', 1050, 500, 1.5, 1.5, 9.6, 9.8, 20); rolle('#fff2a0||leucht', 1050, 500, .6, .6, 9.8, 10.9, 14); for (let i = 0; i < 8; i++) stange('#3a4458', [1050 + Math.cos(i * .785) * 24, 500 + Math.sin(i * .785) * 24, 9.8], [1050 + Math.cos(i * .785) * 24, 500 + Math.sin(i * .785) * 24, 10.9], .05); kegel('#e04a3c', 1050, 500, 1.35, 10.9, 12, 20);
     for (const [x, y] of [[460, 300], [460, 700], [675, 255], [675, 745], [1355, 325], [1355, 675]]) palme(x, y, 5.2, 1.4);
-    for (let i = 0; i < 12; i++) kiste('#a87a48|holz', 1602 + i * 14, 478, 12, 44, -.02, .08); for (const x of [1620, 1690, 1760]) for (const y of [478, 522]) rolle('#7a5230', x, y, .12, .12, -.8, .7, 8);
-    boot(1735, 580, '#3f7fc4'); boot(620, 45, '#e2603c');
+    if (!SPIEL) for (let i = 0; i < 12; i++) kiste('#a87a48|holz', 1602 + i * 14, 478, 12, 44, -.02, .08); if (!SPIEL) for (const x of [1620, 1690, 1760]) for (const y of [478, 522]) rolle('#7a5230', x, y, .12, .12, -.8, .7, 8);
+    if (!SPIEL) { boot(1735, 580, '#3f7fc4'); boot(620, 45, '#e2603c'); }
     for (let i = 0; i < 14; i++) fels('#8c7a68|stein', [70, 200, 620, 790, 1130, 1400, 1560][i % 7] + rnd() * 60, i < 7 ? 40 + rnd() * 40 : 925 + rnd() * 40, -.2, .5 + rnd() * .5);
   },
   wrack() {
@@ -189,6 +191,7 @@ const DEKO = {
     for (const [x, y] of [[385, 175], [385, 825]]) { zinnen('#7d7368|stein', 330, y - 55, 110, 8, 1.95); zinnen('#7d7368|stein', 330, y + 47, 110, 8, 1.95); stange('#2b2d33||metall', [x + 5, y, 2.6], [x + 46, y, 2.9], .28, 12, .2); for (const d of [-9, 9]) form('#6b4526|holz', new THREE.CylinderGeometry(.35, .35, .12, 12), x + 12, y + d, 2.3, Math.PI / 2); stange('#6b4526', [x - 45, y, 1.95], [x - 45, y, 6], .07); kiste('#1d1a1c', x - 45, y - 1, 38, 2, 4.9, 6); kugel('#fff', x - 26, y, 5.5, .22, [1, 1, 1], 10); }
     for (const [x, y, w] of [[540, 262, 170], [890, 262, 130], [540, 738, 170], [890, 738, 130]]) for (let i = 0; i < w / 12; i++) { rolle('#7a5232|holz', x + 6 + i * 12, y, .25, .25, 0, 1.7, 7); kegel('#c99b62', x + 6 + i * 12, y, .25, 1.7, 2.1, 7); }
     // Piratenschiff vor der Küste
+    if (SPIEL) { for (const [x, y] of [[250, 230], [250, 770], [1420, 220], [1420, 780]]) palme(x, y, 5.5); return; }   // im Spiel fährt schon eins
     const sx = 1370, sy = 950; form('#6b4526|holz', new THREE.CylinderGeometry(2.1, 1.3, 2.2, 6), sx, sy + 40, .6, 0, 0, 0, [2.6, 1, .9]); kiste('#8a5a34|holz', sx - 125, sy + 10, 48, 62, 1.6, 3); stange('#6b4526', [sx + 110, sy + 40, 1.6], [sx + 180, sy + 40, 3.2], .13); for (const [x, h] of [[-40, 9], [45, 8]]) { stange('#7a5230|holz', [sx + x, sy + 40, 1.6], [sx + x, sy + 40, h], .18); for (const [u, o, b] of [[2.9, 5.2, 44], [5.6, 7.4, 34]]) form('#23202a||stoff', new THREE.CylinderGeometry(2.6, 2.6, b * S * 2, 10, 1, true, -.45, .9), sx + x - 52, sy + 40, (u + o) / 2, Math.PI / 2, Math.PI / 2, 0, [1, 1, 1]); }
     for (const [x, y] of [[250, 230], [250, 770], [1420, 220], [1420, 780]]) palme(x, y, 5.5);
   },
@@ -233,7 +236,7 @@ const MEHR_DEKO = {
     kiste('#a9adb4|beton', 260, -250, 1080, 110, -.8, .1); const f = ['#e8b04a|ziegel', '#d9705a|ziegel', '#7fb0cf|ziegel', '#eadfc8|ziegel', '#8fbf8a|ziegel', '#c98fb0|ziegel'];
     for (let i = 0; i < 8; i++) haus(285 + i * 130, -235, 100, 70, 3.8 + (i % 3) * 1.6, f[i % 6], 'spitz', 1, i % 3 === 1 ? ['#ff5fa2', '#3ff0ff', '#ffd23f'][i % 2] : 0);
     for (let i = 0; i < 6; i++) rolle(i % 2 ? '#fff' : '#e23c3c', -170, 120, 1.15 - i * .1, 1.05 - i * .1, i * 1.2 - .4, i * 1.2 + .8, 16); rolle('#ffe98a||leucht', -170, 120, .5, .5, 6.8, 7.7, 12); kegel('#e23c3c', -170, 120, .9, 7.7, 8.7, 16); for (let i = 0; i < 8; i++) fels('#7b7f88|stein', -170 + Math.cos(i) * 34, 120 + Math.sin(i) * 34, -.1, .9);
-    for (let i = 0; i < 12; i++) for (const y of [-8, 1008]) { rolle('#e9b52e||metall', 90 + i * 129, y, .16, .16, .9, 1.35, 10); rolle('#e9b52e||metall', 90 + i * 129, y, .24, .24, 1.35, 1.47, 10); }
+    for (let i = 0; i < 12; i++) for (const y of [-8, 1008]) { rolle('#e9b52e||metall', 90 + i * 129, y, .16, .16, SPIEL ? 1.5 : .9, SPIEL ? 1.95 : 1.35, 10); rolle('#e9b52e||metall', 90 + i * 129, y, .24, .24, SPIEL ? 1.95 : 1.35, SPIEL ? 2.07 : 1.47, 10); }
     for (const x of [-12, 1612]) for (let i = 0; i < 7; i++) { const y = 70 + i * 143; if (Math.abs(y - 500) > 130) form(i % 2 ? '#ff8a2a' : '#fff', new THREE.TorusGeometry(.42, .13, 8, 18), x + (x < 0 ? 13 : -13), y, .45, 0, Math.PI / 2); }
     boot(200, 1120, '#3fa36b'); boot(800, 1150, '#ffd23f'); boot(1690, 300, '#e2603c'); boot(-120, 800, '#7a5cf0'); kette([690, 175], [760, 440], 4.4, ['#ff5fa2', '#ffd23f', '#3ff0ff']); kette([910, 825], [840, 560], 4.4, ['#ff5fa2', '#ffd23f', '#3ff0ff']);
     for (const [x, y] of [[326, 316], [324, 330], [1274, 316], [324, 684], [1274, 684], [1284, 670]]) fass('#3f7fc4', x, y, 2.4); for (const y of [205, 795]) for (const x of [780, 820]) form('#ffffff', new THREE.TorusGeometry(.5, .1, 6, 20), x, y, 2.45, Math.PI / 2);
@@ -269,7 +272,7 @@ const MEHR_DEKO = {
     for (const [x, y] of [[-90, 620], [1690, 420], [300, -190], [1300, -190], [420, 1160], [1180, 1160]]) { form('#eaf7ff|ziegel|eis', new THREE.SphereGeometry(2, 16, 8, 0, 6.29, 0, 1.57), x, y, 0); form('#eaf7ff|ziegel|eis', new THREE.CylinderGeometry(.8, .8, 1.5, 12, 1, false, 0, Math.PI), x, y + (y > 500 && y > 1000 ? -52 : 52), 0, 0, Math.PI / 2, Math.PI / 2); }
     for (const x of [648, 936]) for (const [y, s] of [[249, -1], [751, 1]]) { kiste('#2f6fd0|', x, y - .5, 16, 1.4, .4, 1.9); kugel('#ffd23f||metall', x + 8, y + s * 1, 1.25, .16, [1, 1, .4], 8); }
     for (const [x, y] of [[660, 445], [660, 555], [940, 445], [940, 555]]) { rolle('#bfe6fa||eis', x, y, .14, .1, 0, 1.6, 8); form('#5ad0ff||leucht', new THREE.OctahedronGeometry(.3), x, y, 1.95, 0, 0, 0, [.8, 1.3, .8]); }
-    streue(26, (x, y) => { rein('#ffffff', new THREE.CircleGeometry(.4 + rnd() * 1, 14).rotateX(-Math.PI / 2), M4(X(x), .015, Z(y))); }, 24); streue(18, (x, y) => { for (let i = 0; i < 3; i++) form('#7fd0ff||eis', new THREE.OctahedronGeometry(.18), x + i * 5 - 5, y + (i % 2) * 5, .25, rnd() * .4, rnd() * 3, rnd() * .4, [.6, 1.7 + rnd(), .6]); }, 14);
+    if (!SPIEL) streue(26, (x, y) => { rein('#ffffff', new THREE.CircleGeometry(.4 + rnd() * 1, 14).rotateX(-Math.PI / 2), M4(X(x), .015, Z(y))); }, 24); streue(18, (x, y) => { for (let i = 0; i < 3; i++) form('#7fd0ff||eis', new THREE.OctahedronGeometry(.18), x + i * 5 - 5, y + (i % 2) * 5, .25, rnd() * .4, rnd() * 3, rnd() * .4, [.6, 1.7 + rnd(), .6]); }, 14);
     for (let i = 0; i < 9; i++) form('#7fc4f0||eis', new THREE.ConeGeometry(4 + rnd() * 3, 9 + rnd() * 7, 5), -60 + i * 215, -235, 4.5, 0, rnd() * 3); kette([604, 264], [604, 736], 4.6, ['#2f6fd0', '#ffffff', '#7fd0ff'], 30); kette([996, 264], [996, 736], 4.6, ['#2f6fd0', '#ffffff', '#7fd0ff'], 30);
     for (const x of [762, 838]) stange('#ffd23f||metall', [x, 446, 1.65], [x, 446, 3.6], .06), kugel('#5ad0ff||leucht', x, 446, 3.75, .2);
   },
@@ -308,26 +311,29 @@ const MEHR_DEKO = {
   },
 };
 
-function baue(id, v = 1) {
+function baue(id, v = 1, spiel = false) {
+  SPIEL = spiel;
   zufall = 7 + id.length * 131; toepfe = {}; mats = {};
   const N = (v === 2 ? NEUE_KARTEN2 : NEUE_KARTEN)[id], A = AUSSEHEN[id], sp = l => l.flatMap(r => { const [x, y, w, h] = r, ja = r[r.length - 1] !== false; return ja ? [r, [1600 - x - w, ...r.slice(1)]] : [r]; });
   // Boden (mit Löchern für Lava und Meer)
   const nass = N.zonen.filter(z => z.art === 'lava' || z.art === 'meer'), xs = [...new Set([0, 1600, ...nass.flatMap(z => [z.x, z.x + z.w])])].sort((a, b) => a - b), ys = [...new Set([0, 1000, ...nass.flatMap(z => [z.y, z.y + z.h])])].sort((a, b) => a - b);
-  for (let i = 0; i < xs.length - 1; i++) for (let j = 0; j < ys.length - 1; j++) { const x = xs[i], y = ys[j], w = xs[i + 1] - x, h = ys[j + 1] - y; if (!nass.some(z => x >= z.x && x < z.x + z.w && y >= z.y && y < z.y + z.h)) kiste(A.boden, x, y, w, h, -.8, 0); }
+  if (!SPIEL) { for (let i = 0; i < xs.length - 1; i++) for (let j = 0; j < ys.length - 1; j++) { const x = xs[i], y = ys[j], w = xs[i + 1] - x, h = ys[j + 1] - y; if (!nass.some(z => x >= z.x && x < z.x + z.w && y >= z.y && y < z.y + z.h)) kiste(A.boden, x, y, w, h, -.8, 0); }
   for (const z of nass) if (z.art === 'lava') kiste(A.lava, z.x, z.y, z.w, z.h, -.8, -.12);
   if (A.aussenMeer) kiste(A.meer, -260, -260, 2120, 1520, -.8, -.22); else { const o0 = id === 'vulkan' ? -470 : -260; kiste(A.aussen, -150, o0, 1900, -o0, -.85, -.03); kiste(A.aussen, -150, 1000, 1900, 220, -.85, -.03); kiste(A.aussen, -150, 0, 150, 1000, -.85, -.03); kiste(A.aussen, 1600, 0, 150, 1000, -.85, -.03); }
   if (A.rand) for (const r of [[-20, -20, 1640, 20], [-20, 1000, 1640, 20], [-20, 0, 20, 1000], [1600, 0, 20, 1000]]) { if (id === 'bahnhof' && r[2] > 100) { kiste(A.rand, -20, r[1], 760, 20, -.8, .9); kiste(A.rand, 860, r[1], 760, 20, -.8, .9); } else kiste(A.rand, ...r, -.8, .9); }
+  }
   // Startplätze
   const T = ['#ff8a2a', '#7a3cf0'];
-  for (const t of [0, 1]) { const q = (x, w) => t ? 1600 - x - w : x; kiste('#eef0f4|platten', q(0, 190), 380, 190, 240, 0, 1.2); kiste(T[t], q(0, 190), 376, 190, 4, 0, 1.26); kiste(T[t], q(0, 190), 620, 190, 4, 0, 1.26); rampe('#dfe3ea|platten', [q(190, 80), 460, 80, 80, 40, t ? 'o' : 'w']); const cx = t ? 1520 : 80; klecks(T[t], cx, 500, 1.9, 1.23); for (const [a, b] of [[-15, -60], [15, 60], [45, -30], [45, 30]]) figur(cx + (t ? -a : a), 500 + b, 1.2, T[t]); }
+  if (!SPIEL) for (const t of [0, 1]) { const q = (x, w) => t ? 1600 - x - w : x; kiste('#eef0f4|platten', q(0, 190), 380, 190, 240, 0, 1.2); kiste(T[t], q(0, 190), 376, 190, 4, 0, 1.26); kiste(T[t], q(0, 190), 620, 190, 4, 0, 1.26); rampe('#dfe3ea|platten', [q(190, 80), 460, 80, 80, 40, t ? 'o' : 'w']); const cx = t ? 1520 : 80; klecks(T[t], cx, 500, 1.9, 1.23); for (const [a, b] of [[-15, -60], [15, 60], [45, -30], [45, 30]]) figur(cx + (t ? -a : a), 500 + b, 1.2, T[t]); }
   // Podeste, Rampen, Kletterblöcke
   for (const s of N.stufen) for (const [t, dreh] of s[6] === false ? [[s, 0]] : [[s, 0], [[1600 - s[0] - s[2], ...s.slice(1)], 1]]) {
     const [x, y, w, h, ho, r] = t, o = ho * HM;
+    if (r && SPIEL) continue;
     if (r) { const unter = Math.max(0, ...N.stufen.filter(q => !q[5] && q !== s && q[4] < ho).map(q => { const mx = x + (r === 'o' ? dreh ? w - 2 : 2 : w / 2); return mx > q[0] && mx < q[0] + q[2] && y + h / 2 > q[1] && y + h / 2 < q[1] + q[3] ? q[4] : 0; })); const rr = dreh ? { o: 'w', w: 'o' }[r] || r : r; rampe(A.stufe, [x, y, w, h, ho, rr], v === 2 ? 0 : unter * HM); continue; }
-    kiste(A.stufe, x, y, w, h, 0, o); const d = .09, k = 3;   // Kante rundherum
+    if (!SPIEL) kiste(A.stufe, x, y, w, h, 0, o); const d = .09, k = 3;   // Kante rundherum
     for (const q of [[x - .6, y - .6, w + 1.2, k], [x - .6, y + h - k + .6, w + 1.2, k], [x - .6, y, k, h], [x + w - k + .6, y, k, h]]) kiste(A.kante, ...q, o - d, o + .025);
   }
-  for (const b of N.klettern) for (const [x, y, w, h, ho] of b[5] === false ? [b] : [b, [1600 - b[0] - b[2], ...b.slice(1)]]) { if (id === 'bahnhof') koffer(x, y, w, h, ho * HM); else if (id !== 'piraten') { kiste(A.wand[0], x, y, w, h, 0, ho * HM); for (const q of [[x - .6, y - .6, w + 1.2, 3], [x - .6, y + h - 2.4, w + 1.2, 3], [x - .6, y, 3, h], [x + w - 2.4, y, 3, h]]) kiste(A.kante, ...q, ho * HM - .1, ho * HM + .02); } }
+  for (const b of N.klettern) for (const [x, y, w, h, ho] of b[5] === false ? [b] : [b, [1600 - b[0] - b[2], ...b.slice(1)]]) { if (SPIEL) { if (id !== 'piraten') for (const q of [[x - .6, y - .6, w + 1.2, 3], [x - .6, y + h - 2.4, w + 1.2, 3], [x - .6, y, 3, h], [x + w - 2.4, y, 3, h]]) kiste(A.kante, ...q, ho * HM - .1, ho * HM + .02); } else if (id === 'bahnhof') koffer(x, y, w, h, ho * HM); else if (id !== 'piraten') { kiste(A.wand[0], x, y, w, h, 0, ho * HM); for (const q of [[x - .6, y - .6, w + 1.2, 3], [x - .6, y + h - 2.4, w + 1.2, 3], [x - .6, y, 3, h], [x + w - 2.4, y, 3, h]]) kiste(A.kante, ...q, ho * HM - .1, ho * HM + .02); } }
   // Wände
   const o = A.wandH * HM; let nr = 0;
   N.waende.forEach((r, i) => { if ((N.ohneWand || []).includes(i)) return; for (const [x, y, w, h] of sp([r])) { const k = A.wand[nr++ % A.wand.length];
@@ -340,7 +346,7 @@ function baue(id, v = 1) {
     else if (id === 'insel' || id === 'vulkan' || id === 'mond') { for (let j = 0; j < 3; j++) fels(k, x + w * (.25 + j * .25), y + h * (.3 + (j % 2) * .4), o - .1, Math.min(w, h) * S * .33); }
     else kiste(A.kante, x - .8, y - .8, w + 1.6, h + 1.6, o - .02, o + .1); } });
   // Zonen
-  for (const z of N.zonen) {
+  if (!SPIEL) for (const z of N.zonen) {
     if (z.art === 'band') { kiste('#3c4150|platten', z.x, z.y, z.w, z.h, 0, .07); for (const q of [z.y - 2, z.y + z.h]) kiste('#ffd23f', z.x, q, z.w, 2, 0, .16); const n = Math.floor(z.w / 32), d = Math.sign(z.dx); for (let i = 0; i < n; i++) { const cx = X(z.x + 16 + i * 32), cz = Z(z.y + z.h / 2); dreiecke('#ffd23f||stoff', [[cx + d * .35, .08, cz], [cx - d * .35, .08, cz - d * .6], [cx - d * .35, .08, cz + d * .6]]); } }
     if (z.art === 'boost') { rolle('#3a3f55||metall', z.x, z.y, z.r * S, z.r * S * .92, 0, .1, 24); rolle('#3ff0ff||leucht', z.x, z.y, z.r * S * .7, z.r * S * .7, .1, .13, 24); kegel('#ffffff', z.x, z.y, .35, .13, .5, 4); }
     if (z.art === 'busch') for (let i = 0; i < 9; i++) { const a = i * 2.4, r = z.r * .85 * Math.sqrt(i / 9); fels(i % 2 ? '#4a9a3c|gras' : '#2f7a34|gras', z.x + Math.cos(a) * r, z.y + Math.sin(a) * r, .5, .72); }
@@ -350,9 +356,9 @@ function baue(id, v = 1) {
   { const sperre = [...sp(N.waende), ...sp(N.stufen), ...sp(N.klettern), [0, 370, 280, 260], [1320, 370, 280, 260], ...N.zonen.map(z => z.r ? [z.x - z.r, z.y - z.r, z.r * 2, z.r * 2] : [z.x, z.y, z.w, z.h])]; frei = (x, y, r) => !sperre.some(q => x > q[0] - r && x < q[0] + q[2] + r && y > q[1] - r && y < q[1] + q[3] + r); }
   DEKO[id]();
   if (v === 2) { MEHR_DEKO[id](); flaggen(N, A); }
-  if (N.korb) { rolle('#c98a4a|holz', ...N.korb, .75, .9, N.stufen[0][4] * HM, N.stufen[0][4] * HM + .8, 14); kugel('#ff8a2a||leucht', ...N.korb, N.stufen[0][4] * HM + .8, .7, [1, .5, 1]); }
+  if (N.korb && !SPIEL) { rolle('#c98a4a|holz', ...N.korb, .75, .9, N.stufen[0][4] * HM, N.stufen[0][4] * HM + .8, 14); kugel('#ff8a2a||leucht', ...N.korb, N.stufen[0][4] * HM + .8, .7, [1, .5, 1]); }
   const g = new THREE.Group(); g.name = 'karte_' + id;
-  for (const [k, l] of Object.entries(toepfe)) { const m = new THREE.Mesh(mergeGeometries(l), mat(k)); m.name = k.replace(/\|/g, '_'); g.add(m); }
+  for (const [k, l] of Object.entries(toepfe)) { const m = new THREE.Mesh(spiel ? mergeVertices(mergeGeometries(l)) : mergeGeometries(l), mat(k)); m.name = k.replace(/\|/g, '_'); g.add(m); }
   return g;
 }
 const b64 = b => { let s = ''; const u = new Uint8Array(b); for (let i = 0; i < u.length; i += 32768) s += String.fromCharCode(...u.subarray(i, i + 32768)); return btoa(s); };
@@ -367,4 +373,5 @@ window.karteBauen = async (id, v) => {
   let n = 0; g.traverse(o => { if (o.isMesh) n += o.geometry.attributes.position.count / 3; });
   return { glb: b64(glb), png: bild([22, 38, 52], [0, 0, 2], 42), nah: bild([-27, 4.5, 9], [0, 2.5, 0], 60), dreiecke: n };
 };
+window.spielModell = async (id, v) => b64(await new GLTFExporter().parseAsync(baue(id, v, true), { binary: true }));   // fürs Spiel
 window.fertig = true;
