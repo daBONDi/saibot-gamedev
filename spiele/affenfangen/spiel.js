@@ -25,12 +25,12 @@ import { koerperSpiel } from './koerper.js?v=5';
 import { meshSchnitt } from './schnitt.js?v=2';
 import { speedrunBauen, SR_ZEIT } from './speedrun.js?v=12';
 import { basisBauen, basisTyp, MINEN_ZAHL } from './basis.js?v=11';
-import { verwandlungBauen, VW_ZEIT } from './verwandlung.js?v=2';
+import { verwandlungBauen, VW_ZEIT } from './verwandlung.js?v=3';
 import { kinoGrafik } from './grafik.js?v=4';
 import { aufgabenBauen } from './aufgaben.js?v=1';
 import { kosmetikAnbauen, koOk, zufallsKo, laden, bananenDazu, ladenZeigen, KOSMETIK, SLOTS, koSichern } from './kosmetik.js?v=8';
 
-const VERSION = 49;
+const VERSION = 50;
 const VORSILBE = 'affenfangen-raum-';
 const PEERJS_URL = 'https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js';
 const MAX_SPIELER = 10;

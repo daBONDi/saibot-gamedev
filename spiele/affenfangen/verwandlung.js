@@ -8,10 +8,10 @@
 // =====================================================================
 const TASTE = 'KeyT';
 const WANDEL_ZEIT = 0.9;      // so lange wackelt er, bevor er umspringt
-const TARN_MAX = 30, TARN_WARN = 8;   // ⏳ so lange hält die Tarnung höchstens, dann MUSS er Monster werden
+const MON_MAX = 20, MON_WARN = 5;   // ⏳ so lange kann er höchstens am Stück Monster sein, dann wird er von selbst wieder Affe (Affe darf er bleiben, so lange er will)
 // 💥 Watte-Kanone: immer genau ein echter Affe hat sie. Trifft er den getarnten Verwandler, haben die Affen gewonnen
 const KAN_LADEN = 7, KAN_WEIT = 45, KAN_TEMPO = 42, KAN_LIEGT = 12;   // nachladen, Reichweite, Flug-Tempo, so lange liegt sie höchstens herum
-const ABK_MONSTER = 5;        // so lange muss er mindestens Monster bleiben
+const ABK_MONSTER = 3;        // so lange muss er mindestens Monster bleiben
 const ABK_AFFE = 6;           // so lange muss er danach mindestens Affe bleiben
 const START_PAUSE = 8;        // am Anfang dürfen sich erst alle verteilen
 const AUGEN_DAUER = 1.3, AUGEN_WEIT = 14, AUGEN_BALD = 2;   // rote Augen: Dauer, so weit sieht man sie, Vorwarnung nur für ihn
@@ -25,7 +25,7 @@ export function verwandlungBauen(w) {
     wer: null,        // NUR beim Rechner vom Gastgeber: die id vom Verwandler
     rolle: false,     // bin ICH es?
     bekannt: null,    // enttarnt: jetzt wissen es alle
-    abkV: 0, abkE: 0, baldT: 0, zeigT: 0, uhr: 0, sieg: null, tarnT: 0,
+    abkV: 0, abkE: 0, baldT: 0, zeigT: 0, uhr: 0, sieg: null, monT: 0,
     kan: null, kanOrt: null, ladT: 0,   // 💥 wer hat die Kanone? · wo liegt sie? · wie lange lädt sie noch?
   };
   let kanLiegtT = 0, kanSyncT = 0, siegT = 0, siegText = '', kanAlt = null, kanBotT = 0, zwangT = 0;
@@ -54,7 +54,7 @@ export function verwandlungBauen(w) {
 
   // ---------- Runde (Gastgeber) ----------
   function neu() {   // alles zurücksetzen
-    Object.assign(V, { wer: null, rolle: false, bekannt: null, abkV: 0, abkE: 0, baldT: 0, zeigT: 0, sieg: null, tarnT: 0, kan: null, kanOrt: null, ladT: 0 });
+    Object.assign(V, { wer: null, rolle: false, bekannt: null, abkV: 0, abkE: 0, baldT: 0, zeigT: 0, sieg: null, monT: 0, kan: null, kanOrt: null, ladT: 0 });
     kanLiegtT = kanSyncT = siegT = kanBotT = zwangT = 0; siegText = ''; kanAlt = null; kanBildWeg();
     augenT = rnd(9, 13); augeWer = null; plaene = []; tippT = 0;
     for (const e of w.affen.values()) { e.vwT = e.vwE = e.vwSperre = e.vwKennt = e.vwSieht = e.vwWandel = e.vwWackel = e.vwAuge = 0; e.vwBeute = e.vwG = null; e.vwAlt = false; }
@@ -64,7 +64,7 @@ export function verwandlungBauen(w) {
     if (!an()) return;
     const lose = liste.flatMap(e => e.art === 'bot' ? [e] : [e, e]);   // echte Spieler haben zwei Lose im Topf
     const v = lose[Math.floor(Math.random() * lose.length)]; if (!v) return;
-    V.wer = v.id; v.vwT = START_PAUSE; v.vwTarn = START_PAUSE + TARN_MAX;
+    V.wer = v.id; v.vwT = START_PAUSE;
     privat(v, { a: 'rolle' });
     kanGeben(kanNeuer(), 1);
   }
@@ -75,10 +75,10 @@ export function verwandlungBauen(w) {
     for (const e of liste) { e.vwT -= dt; e.vwE -= dt; e.vwSperre -= dt; e.vwKennt -= dt; }
     if (siegT > 0) { siegT -= dt; if (siegT <= 0) ende(false, siegText); return; }   // 💥 getroffen: noch kurz zuschauen
     kanoneRegeln(v, affen, dt);
-    // ⏳ Tarnung hält nicht ewig
-    if (!v.lava && !(v.vwWandel > 0)) {
-      v.vwTarn -= dt; zwangT -= dt;
-      if (v.vwTarn <= 0 && wandelStart(v) && zwangT <= 0) { zwangT = 5; privat(v, { a: 'zwang' }); }
+    // ⏳ Monster sein geht nur kurz (hält er gerade einen Affen fest, erst danach)
+    if (v.lava && !(v.vwWandel > 0)) {
+      v.vwMonT -= dt; zwangT -= dt;
+      if (v.vwMonT <= 0 && wandelStart(v) && zwangT <= 0) { zwangT = 5; privat(v, { a: 'zwang' }); }
     }
     // Verwandlung läuft gerade
     if (v.vwWandel > 0) { v.vwWandel -= dt; if (v.vwWandel <= 0) umspringen(v, !v.lava); }
@@ -117,7 +117,7 @@ export function verwandlungBauen(w) {
   function umspringen(v, monster) {
     if (v.lava === monster) return;
     merken(v, 20);
-    v.vwWandel = 0; v.vwT = monster ? ABK_MONSTER : ABK_AFFE; v.vwDa = 0; v.vwLeer = 0; v.vwTarn = TARN_MAX;
+    v.vwWandel = 0; v.vwT = monster ? ABK_MONSTER : ABK_AFFE; v.vwDa = 0; v.vwLeer = 0; v.vwMonT = MON_MAX;
     if (!monster) { v.waffeAus = false; v.mzA = 0; v.turboT = 0; v.angriff = null; v.ziel2 = null; v.vwBeute = null; }
     w.lavaSetzen(v, monster);
   }
@@ -242,10 +242,10 @@ export function verwandlungBauen(w) {
   function empfangen(d) {   // Nachrichten nur für mich
     const o = w.affen.get(d.wer), ich = w.ich; if (!an() || !ich) return;
     if (d.a === 'rolle') {
-      V.rolle = true; V.abkV = START_PAUSE; V.tarnT = START_PAUSE + TARN_MAX; V.tarnGew = false;
-      w.meldung(`🎭 PSST! DU BIST DER VERWANDLER!<br><small>Schleich dich an! <b>T</b> = Monster werden und fangen, nochmal T = wieder Affe. Achtung: Deine Augen leuchten manchmal rot!</small><br><small>⏳ Du kannst nur ${TARN_MAX} Sekunden am Stück Affe sein. 💥 Als Affe kann dich die Kanone treffen!</small>`, '#e0a8ff', 6); w.SFX.knurren();
+      V.rolle = true; V.abkV = START_PAUSE;
+      w.meldung(`🎭 PSST! DU BIST DER VERWANDLER!<br><small>Schleich dich an! <b>T</b> = Monster werden und fangen, nochmal T = wieder Affe. Achtung: Deine Augen leuchten manchmal rot!</small><br><small>⏳ Du kannst nur ${MON_MAX} Sekunden am Stück Monster sein. 💥 Als Affe kann dich die Kanone treffen!</small>`, '#e0a8ff', 6); w.SFX.knurren();
     }
-    else if (d.a === 'zwang') { w.meldung('😱 DEINE TARNUNG PLATZT!<br><small>Du wirst jetzt zum Monster</small>', '#ff7a3d', 2); w.SFX.piep(); }
+    else if (d.a === 'zwang') { w.meldung('⏳ DEINE MONSTER-ZEIT IST UM!<br><small>Du wirst jetzt wieder ein Affe</small>', '#ff7a3d', 2); w.SFX.piep(); }
     else if (d.a === 'kannicht') w.meldung('💥 Die Kanone mag nur echte Affen!', '#ffb070', 1.6);
     else if (d.a === 'bald') V.baldT = AUGEN_BALD;
     else if (d.a === 'auge' && o) { o.vwAuge = AUGEN_DAUER; if (o === ich) { V.baldT = 0; V.eigenT = AUGEN_DAUER; } }
@@ -294,7 +294,7 @@ export function verwandlungBauen(w) {
     if (ich.knast) return t + ' · Du bist ein Geist – schau zu!';
     if (V.rolle) {
       t += V.abkV > 0 ? ` · 🎭 Verwandeln in ${Math.ceil(V.abkV)} s` : ich.lava ? ' · 🎭 T = wieder Affe werden' : ' · 🎭 T = Monster werden';
-      if (!ich.lava && V.tarnT < 90) t += ` · ⏳ Noch ${Math.max(0, Math.ceil(V.tarnT))} s Affe`;
+      if (ich.lava) t += ` · ⏳ Noch ${Math.max(0, Math.ceil(V.monT))} s Monster`;
       if (!ich.lava) t += V.eigenT > 0 ? ' · 🔴 DEINE AUGEN LEUCHTEN!' : V.baldT > 0 ? ' · 👁️ Schnell umdrehen: Augen leuchten gleich!' : ' · 🐒 getarnt';
     } else if (V.abkE > 0) t += ` · 🎭 Enttarnen in ${Math.ceil(V.abkE)} s`;
     const h = V.kan && w.affen.get(V.kan);
@@ -383,9 +383,9 @@ export function verwandlungBauen(w) {
     if (!an()) { if (warAn) { warAn = false; neu(); } return; }
     warAn = true;
     V.abkV -= dt; V.abkE -= dt; V.baldT -= dt; V.zeigT -= dt; V.eigenT = (V.eigenT || 0) - dt;
-    if (V.rolle && w.ich && !w.ich.lava && w.spiel.phase === 'laeuft') {
-      V.tarnT -= dt;
-      if (V.tarnT < TARN_WARN && !V.tarnGew) { V.tarnGew = true; w.meldung(`⏳ Noch ${TARN_WARN} Sekunden Affe!<br><small>Such dir schnell ein Versteck, dann wirst du zum Monster</small>`, '#ffd166', 2.6); w.SFX.piep(); }
+    if (V.rolle && w.ich && w.ich.lava && w.spiel.phase === 'laeuft') {
+      V.monT -= dt;
+      if (V.monT < MON_WARN && !V.monGew) { V.monGew = true; w.meldung(`⏳ Noch ${MON_WARN} Sekunden Monster!<br><small>Such dir schnell ein Versteck, dann wirst du wieder ein Affe</small>`, '#ffd166', 2.6); w.SFX.piep(); }
     }
     kanBild(dt);
     const ich = w.ich;
@@ -394,7 +394,8 @@ export function verwandlungBauen(w) {
         e.vwAlt = e.lava; e.vwWackel = 0; e.vwAuge = 0; wolke(e);
         if (e === ich) {
           V.abkV = Math.max(V.zeigT > 0 ? V.zeigT : 0, e.lava ? ABK_MONSTER : ABK_AFFE);
-          if (!e.lava) { V.tarnT = TARN_MAX; V.tarnGew = false; e.waffeAus = false; e.mzA = 0; e.turboT = 0; }
+          if (e.lava) { V.monT = MON_MAX; V.monGew = false; }
+          if (!e.lava) { e.waffeAus = false; e.mzA = 0; e.turboT = 0; }
           if (w.spiel.phase === 'laeuft' && !(V.zeigT > 0)) w.meldung(e.lava ? `👹 VERWANDELT!<br><small>R = ${w.waffeText()}</small>` : '🐒 Wieder ein ganz normaler Affe – psst!', e.lava ? '#ff7a3d' : '#b7f5c5', 2);
         }
       }
