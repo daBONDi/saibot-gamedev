@@ -649,7 +649,7 @@ export function basisBauen(w) {
   }
   function hud() {
     const t = w.ich() ? tasche(w.ich().id) : [], extra = t.filter(d => !ART[d.art].wert).map(d => ART[d.art].name.split(' ')[0]).join('');
-    return `🔩 ${ich.g} · 🎒 ${voll(t)}/${platz()} (${t.reduce((s, d) => s + ART[d.art].wert, 0)} 🔩)${extra ? ' ' + extra : ''}${ich.h ? ' · R = ⛏️' : ''}${ich.d ? ` · G = 🧨${ich.d}` : ''}${ich.f ? ` · F = 🪤${ich.f}` : ''}${ich.t ? ' · T = 📱' : ''} · ⭐ ${ich.l}${w.ich() && sicher(w.ich().pos) ? ' · 🟢 sicher' : ''}`;
+    return `🔩 ${ich.g} · 🎒 ${voll(t)}/${platz()} (${t.reduce((s, d) => s + ART[d.art].wert, 0)} 🔩)${extra ? ' ' + extra : ''}${ich.h && hackeDraussen() ? ' · R = ⛏️' : ''}${ich.d ? ` · G = 🧨${ich.d}` : ''}${ich.f ? ` · F = 🪤${ich.f}` : ''}${ich.t ? ' · T = 📱' : ''} · ⭐ ${ich.l}${w.ich() && sicher(w.ich().pos) ? ' · 🟢 sicher' : ''}`;
   }
   return { lobbyBauen, heimbringen, karte, wunsch, zeigen, regeln, rundeNeu, paket, anwenden, kennt, spur, gefangen, hacken, taste, update, aus, hud, ziel: () => zielText, sicher, test: { HEIM, LAGER, imLager, PL, dinge, tueren, ich, weit, navi, erze: () => erze, sicherungen: () => sicherungen, ziele, anvisiert, bomben, fallen, inHoehle, tasche, patrouille } };
 }
