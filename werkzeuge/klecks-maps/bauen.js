@@ -336,7 +336,7 @@ function baue(id, v = 1, spiel = false) {
   for (const b of N.klettern) for (const [x, y, w, h, ho] of b[5] === false ? [b] : [b, [1600 - b[0] - b[2], ...b.slice(1)]]) { if (SPIEL) { if (id !== 'piraten') for (const q of [[x - .6, y - .6, w + 1.2, 3], [x - .6, y + h - 2.4, w + 1.2, 3], [x - .6, y, 3, h], [x + w - 2.4, y, 3, h]]) kiste(A.kante, ...q, ho * HM - .1, ho * HM + .02); } else if (id === 'bahnhof') koffer(x, y, w, h, ho * HM); else if (id !== 'piraten') { kiste(A.wand[0], x, y, w, h, 0, ho * HM); for (const q of [[x - .6, y - .6, w + 1.2, 3], [x - .6, y + h - 2.4, w + 1.2, 3], [x - .6, y, 3, h], [x + w - 2.4, y, 3, h]]) kiste(A.kante, ...q, ho * HM - .1, ho * HM + .02); } }
   // Wände
   const o = A.wandH * HM; let nr = 0;
-  N.waende.forEach((r, i) => { if ((N.ohneWand || []).includes(i)) return; for (const [x, y, w, h] of sp([r])) { const k = A.wand[nr++ % A.wand.length];
+  N.waende.forEach((r, i) => { if ((N.ohneWand || []).includes(i)) return; for (const [x, y, w, h] of sp([r])) { const k = SPIEL && id === 'vulkan' ? '#8a6c66|stein' : A.wand[nr++ % A.wand.length];   // im Spiel ist es am Vulkan dunkler → hellere Felsen
     if (id === 'bahnhof' && Math.max(w, h) < 100) { koffer(x, y, w, h, o * .9); continue; }
     if (id === 'piraten' && h === 24) continue;
     kiste(k, x, y, w, h, 0, o);

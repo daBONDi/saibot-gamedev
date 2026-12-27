@@ -17,4 +17,9 @@ for (const id of process.argv.length > 2 ? process.argv.slice(2) : K('Object.key
   ok(!r.schlecht.length, `${id}: Story-Sachen erreichbar ${r.schlecht.join(' | ')}`); if (!r.korb) ok(false, `${id}: Kaviar-Behälter`);
   ok(fs.existsSync(__dirname + '/../../spiele/klecks/assets/maps/' + id + '.glb'), `${id}: 3D-Modell da`);
 }
+if (process.argv.length < 3) {   // alle Story-Level und Kabeljau-Karten kurz anspielen
+  const lauf = sek => { for (let i = 0; i < sek * 30; i++) { if (K('zustand') === 'intro') K('introEnde()'); K('update(1/30)'); if (i % 10 === 0) K('welt3D(1/30); hud()'); } };
+  for (const id of K('STORY_LEVELS.map(l => l.id)')) { let f = ''; try { K(`storyLevelStarten(STORY_LEVELS.find(l => l.id === '${id}'))`); lauf(8); if (K('istWand(spieler.x, spieler.y)')) f = 'Spieler steckt in der Wand'; } catch (e) { f = e.stack.split('\n').slice(0, 3).join(' '); } ok(!f, `Story ${id} läuft ${f}`); try { K('storyAufraeumen()'); } catch (e) { ok(false, 'aufräumen ' + e.message); } }
+  for (const id of K('KABELJAU_KARTEN')) { let f = ''; try { K(`konto.kabKarte = '${id}'; kabeljauStarten()`); lauf(35); if (K('karte') !== id) f = 'falsche Karte'; } catch (e) { f = e.stack.split('\n').slice(0, 3).join(' '); } ok(!f, `Kabeljau Run ${id} läuft (${K('kleckse.filter(e => e.fisch).length')} Fische) ${f}`); K('kabeljauAufraeumen()'); }
+}
 console.log(fehler ? `❌ ${fehler} Fehler` : '✅ Alles gut!'); process.exit(fehler ? 1 : 0);
