@@ -581,6 +581,8 @@ window.SPRACH_TEXTE = {
  "Pixelpunk": "Pixel Punk",
  "Spritz-Ska": "Squirt Ska",
  "Farbfest": "Paint Party",
+ "Brandung": "Surf",
+ "Tintenchaos": "Ink Chaos",
  "🎵 Die Kleckstronauten – {0}": "🎵 The Splatstronauts – {0}",
  "🔥 Es ist KNAPP – gib nochmal alles!": "🔥 It's CLOSE – give it all you've got!",
  "🎵 Musik: {0}": "🎵 Music: {0}",
