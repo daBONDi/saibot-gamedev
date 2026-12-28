@@ -97,7 +97,7 @@ export function zeichenKasten(w, { MAT }) {
 
   // ---------- 🧭 Wege für die Bots: 1-m-Kästchen mit allen Böden übereinander ----------
   // AUSK = Außenwand, start = [x, z] vom Affen-Start, box = [kleinstes x, kleinstes z, Breite, Länge]
-  const wegeNetz = ({ AUSK, start, box: [X0, Z0, NX, NZ] }) => {
+  const wegeNetz = ({ AUSK, start, hoehe = 0.4, box: [X0, Z0, NX, NZ] }) => {
     let W = null;
   const wegeBauen = () => {
     const zellen = Array.from({ length: NX * NZ }, () => []), rr = 0.42;
@@ -119,7 +119,7 @@ export function zeichenKasten(w, { MAT }) {
       if (k.h - kn[b].h > 0.7 && in_[c].some(q => kn[q].h > kn[b].h && kn[q].h <= k.h + 0.7)) continue;   // nicht durch einen Boden durchfallen
       nach[a].push(b); her[b].push(a); } });
     W = { kn, in_, nach, her, n: w.koll.length, felder: new Map(), liste: null };
-    const s = start, los = knoten(s[0], 0.4, s[1]), da = new Set([los]), q = [los]; for (const a of q) for (const b of nach[a]) if (!da.has(b)) { da.add(b); q.push(b); }
+    const s = start, los = knoten(s[0], hoehe, s[1]), da = new Set([los]), q = [los]; for (const a of q) for (const b of nach[a]) if (!da.has(b)) { da.add(b); q.push(b); }
     W.liste = q; return W;
   };
   const wege = () => W || wegeBauen();

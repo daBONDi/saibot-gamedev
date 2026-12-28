@@ -3,8 +3,9 @@
 //  w = Werkzeugkasten aus spiel.js (kiste, saeule, deko, boden, Texturen …)
 // =====================================================================
 import { fotoMerken } from './texturen.js?v=2';
-import { eisbergKarte } from './eisberg.js?v=5';
-import { urwaldKarte } from './urwald.js?v=1';
+import { eisbergKarte } from './eisberg.js?v=7';
+import { urwaldKarte } from './urwald.js?v=3';
+import { hinterzimmerKarte } from './hinterzimmer.js?v=1';
 export function weitereKarten(w) {
   const { THREE, kiste, saeule, deko, boden, malTextur, flecken, zufall } = w;
 
@@ -248,142 +249,9 @@ export function weitereKarten(w) {
   const ringSpawn = (r) => (i, n) => { const a = i / n * Math.PI * 2 + 0.3; return [Math.cos(a) * r, 1, Math.sin(a) * r]; };
   const kreisen = (r, y, ly) => (t, k) => { k.position.set(Math.cos(t) * r, y, Math.sin(t) * r); k.lookAt(0, ly, 0); };
 
-  // =====================================================================
-  //  🟨 BACKROOMS: endlose gelbe Räume, summende Neonlampen, feuchter Teppich
-  // =====================================================================
-  const BR = { N: 14, Z: 6, H: 3.2, R: 42, pools: [], kanten: new Map(), saeulen: new Set(), eng: new Set() };
-  // Zonen: 🏛️ große offene Halle, 🚪 enge Gänge, 🌑 dunkle Ecke
-  const brHalle = (i, j) => i >= 7 && i <= 10 && j >= 7 && j <= 10;
-  const brEng = (i, j) => i <= 2 && j <= 2;
-  const brDunkel = (i, j) => i <= 2 && j >= 10;
-  const brPool = (i, j) => i >= 10 && j <= 3;   // 🏊 Poolrooms: weiße Fliesen, flaches Wasser
-  const brZelle = (i, j) => [-BR.R + BR.Z * (i + 0.5), -BR.R + BR.Z * (j + 0.5)];
-  const brIndex = (x, z) => [Math.max(0, Math.min(BR.N - 1, Math.floor((x + BR.R) / BR.Z))), Math.max(0, Math.min(BR.N - 1, Math.floor((z + BR.R) / BR.Z)))];
+  // Name für die Kante zwischen zwei Labyrinth-Räumen
   const kKey = (a, b, c, d) => (a < c || (a === c && b < d)) ? `${a},${b}|${c},${d}` : `${c},${d}|${a},${b}`;
-  const flackerLampen = [];
-  const backrooms = {
-    id: 'backrooms', name: '🟨 Backrooms', rand: 42, niedrig: true,
-    stimmung: { himmel: 0x2a2410, nebel: 0xbfae6a, near: 5, far: 40, hemi: 0xfff3c0, boden: 0x8a7a40, hemiI: 1.7, sonne: 0, sonneFarbe: 0xffffff },
-    bauen() {
-      const z = zufall(777), { N, Z, H, R } = BR;
-      BR.kanten.clear(); BR.saeulen.clear(); BR.eng.clear(); BR.pools.length = 0; flackerLampen.length = 0;
-      boden(MAT.teppich, 'gras', R * 2, R);
-      kiste(-R, H, -R, R, H + 0.3, R, MAT.decke, 'stein');      // Decke
-      // Außenwände
-      kiste(-R - 1, 0, -R - 1, -R, H, R + 1, MAT.tapete, 'stein'); kiste(R, 0, -R - 1, R + 1, H, R + 1, MAT.tapete, 'stein');
-      kiste(-R, 0, -R - 1, R, H, -R, MAT.tapete, 'stein'); kiste(-R, 0, R, R, H, R + 1, MAT.tapete, 'stein');
-      // Labyrinth: erst ein Weg durch alle Räume (damit man überall hinkommt), dann zufällige Extra-Wände
-      const besucht = new Set(['0,0']), stapel = [[0, 0]], baum = new Set();
-      while (stapel.length) {
-        const [i, j] = stapel[stapel.length - 1];
-        const nb = [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([a, b]) => [i + a, j + b]).filter(([a, b]) => a >= 0 && b >= 0 && a < N && b < N && !besucht.has(`${a},${b}`));
-        if (!nb.length) { stapel.pop(); continue; }
-        const [a, b] = nb[Math.floor(z() * nb.length)];
-        besucht.add(`${a},${b}`); baum.add(kKey(i, j, a, b)); stapel.push([a, b]);
-      }
-      const wand = (x0, z0, x1, z1) => kiste(x0, 0, z0, x1, H, z1, MAT.tapete, 'stein');
-      for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) for (const [a, b] of [[i + 1, j], [i, j + 1]]) {
-        if (a >= N || b >= N) continue;
-        const k = kKey(i, j, a, b), r = z();
-        let art = baum.has(k) ? (r < 0.55 ? 'offen' : 'tuer') : (r < 0.35 ? 'offen' : r < 0.65 ? 'tuer' : 'wand');
-        if (brHalle(i, j) && brHalle(a, b)) art = 'offen';            // Halle: keine Wände
-        if (brEng(i, j) && brEng(a, b) && art === 'wand') art = 'tuer';
-        BR.kanten.set(k, art);
-        if (art === 'offen') continue;
-        if (a > i) {   // Wand quer zu x
-          const x = -R + Z * a, z0 = -R + Z * j, z1 = z0 + Z, m = (z0 + z1) / 2;
-          if (art === 'wand') wand(x - 0.15, z0, x + 0.15, z1);
-          else { wand(x - 0.15, z0, x + 0.15, m - 0.9); wand(x - 0.15, m + 0.9, x + 0.15, z1); kiste(x - 0.15, 2.3, m - 0.9, x + 0.15, H, m + 0.9, MAT.tapete, 'stein'); }
-        } else {
-          const zz = -R + Z * b, x0 = -R + Z * i, x1 = x0 + Z, m = (x0 + x1) / 2;
-          if (art === 'wand') wand(x0, zz - 0.15, x1, zz + 0.15);
-          else { wand(x0, zz - 0.15, m - 0.9, zz + 0.15); wand(m + 0.9, zz - 0.15, x1, zz + 0.15); kiste(m - 0.9, 2.3, zz - 0.15, m + 0.9, H, zz + 0.15, MAT.tapete, 'stein'); }
-        }
-      }
-      // 🏛️ Halle: Säulen nur an den Ecken der Räume
-      for (let i = 8; i <= 10; i++) for (let j = 8; j <= 10; j++) { const x = -R + Z * i, zz = -R + Z * j; kiste(x - 0.3, 0, zz - 0.3, x + 0.3, H, zz + 0.3, MAT.tapete, 'stein'); }
-      // Säulen in manchen Räumen + Neonlampen an der Decke
-      const lampeGeo = new THREE.BoxGeometry(1.3, 0.05, 0.6);
-      for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) {
-        const [cx, cz] = brZelle(i, j);
-        const halle = brHalle(i, j), eng = brEng(i, j), dunkel = brDunkel(i, j), pool = brPool(i, j);
-        if (pool) {
-          // 🏊 Fliesenboden + flaches Becken in jedem zweiten Raum
-          const f = deko(new THREE.PlaneGeometry(Z, Z), MAT.fliesen, cx, 0.012, cz, false); f.rotation.x = -Math.PI / 2;
-          if ((i + j) % 2 === 0) {
-            for (const [dx, dz, bx, bz] of [[0, -2.07, 4.4, 0.25], [0, 2.07, 4.4, 0.25], [-2.07, 0, 0.25, 3.9], [2.07, 0, 0.25, 3.9]]) deko(new THREE.BoxGeometry(bx, 0.12, bz), MAT.poolRand, cx + dx, 0.06, cz + dz, false);
-            const wa = deko(new THREE.PlaneGeometry(3.9, 3.9), MAT.poolWasser, cx, 0.2, cz, false); wa.rotation.x = -Math.PI / 2;
-            BR.pools.push([cx, cz]);
-          }
-        } else if (z() < 0.22 && (i + j) % 3 !== 0 && !halle && !eng) { BR.saeulen.add(`${i},${j}`); kiste(cx - 0.45, 0, cz - 0.45, cx + 0.45, H, cz + 0.45, MAT.tapete, 'stein'); }
-        else if (eng) {
-          // 🚪 Enge Gänge: dicke Blöcke in den Ecken, nur ein schmales Kreuz bleibt frei
-          BR.eng.add(`${i},${j}`);
-          for (const sx of [-1, 1]) for (const sz of [-1, 1]) kiste(Math.min(cx + sx * 0.8, cx + sx * 3), 0, Math.min(cz + sz * 0.8, cz + sz * 3), Math.max(cx + sx * 0.8, cx + sx * 3), H, Math.max(cz + sz * 0.8, cz + sz * 3), MAT.tapete, 'stein');
-        } else if (!halle && z() < 0.18) {
-          // 🖥️ Altes Büro: Schreibtische und ein Regal an der Wand
-          tisch(cx - 2.1, cz - 2.2, 1.2, 0.8, MAT.tischGrau); tisch(cx + 2.1, cz - 2.2, 1.2, 0.8, MAT.tischGrau);
-          regal(cx - 2.9, cz + 0.6, cx - 2.5, cz + 2.4, 1.8, MAT.tischGrau);
-        }
-        // 📦 Kleinkram: Kartons, Stühle, Lüftungsgitter, Notausgang-Schilder
-        if (!pool && !eng && !BR.saeulen.has(`${i},${j}`)) {
-          const r = z();
-          if (r < 0.22) { const kx = cx + (z() < 0.5 ? -1 : 1) * 2.3, kz = cz + (z() - 0.5) * 3; kiste(kx - 0.4, 0, kz - 0.4, kx + 0.4, 0.7, kz + 0.4, MAT.karton, 'holz'); if (z() < 0.6) kiste(kx - 0.3, 0.7, kz - 0.3, kx + 0.3, 1.2, kz + 0.3, MAT.karton, 'holz'); }
-          else if (r < 0.34) { const kx = cx + (z() - 0.5) * 3, kz = cz + (z() - 0.5) * 3; kiste(kx - 0.25, 0.42, kz - 0.25, kx + 0.25, 0.48, kz + 0.25, MAT.tischGrau, 'holz'); deko(new THREE.BoxGeometry(0.5, 0.5, 0.05), MAT.tischGrau, kx, 0.72, kz - 0.23, false); for (const [a, b] of [[-0.2, -0.2], [0.2, -0.2], [-0.2, 0.2], [0.2, 0.2]]) deko(new THREE.CylinderGeometry(0.02, 0.02, 0.42, 4), MAT.lueftung, kx + a, 0.21, kz + b, false); }
-        }
-        if (z() < 0.3) { const lf = deko(new THREE.BoxGeometry(0.7, 0.04, 0.5), MAT.lueftung, cx + (z() - 0.5) * 3, H - 0.02, cz + (z() - 0.5) * 3, false); lf.castShadow = false; }
-        if (z() < 0.12) deko(new THREE.BoxGeometry(0.6, 0.25, 0.04), MAT.notaus, cx, 2.6, cz - Z / 2 + 0.2, false);
-        if (dunkel) continue;   // 🌑 hier ist das Licht kaputt
-        const flackert = z() < 0.15;
-        for (const dx of [-1.4, 1.4]) {
-          const l = deko(lampeGeo, flackert ? MAT.lampeFlacker : MAT.lampe, cx + dx, H - 0.03, cz, false);
-          l.castShadow = false;
-        }
-      }
-      // 💧 Feuchte Flecken auf dem Teppich
-      streuen(110, new THREE.CylinderGeometry(1, 1, 0.005, 14), MAT.fleck, z => { const x = (z() - 0.5) * R * 2, zz = (z() - 0.5) * R * 2; const [i, j] = brIndex(x, zz); if (brPool(i, j)) return null; return [x, 0.012, zz, 0.4 + z() * 1.1, 0, 1]; });
-    },
-    wasser: p => p.y < 0.6 && BR.pools.some(([x, z]) => Math.abs(p.x - x) < 1.95 && Math.abs(p.z - z) < 1.95),
-    spawn(i, n) {
-      const frei = [];
-      for (let a = 0; a < BR.N; a++) for (let b = 0; b < BR.N; b++) if (!BR.saeulen.has(`${a},${b}`)) frei.push([a, b]);
-      const [a, b] = frei[Math.floor((i * 37 + 11) % frei.length)];
-      const [x, z] = brZelle(a, b), d = BR.eng.has(`${a},${b}`) ? 0 : 1.2;
-      return [x + d, 1, z + d];
-    },
-    wander() { const a = Math.floor(Math.random() * BR.N), b = Math.floor(Math.random() * BR.N), [x, z] = brZelle(a, b), d = BR.eng.has(`${a},${b}`) ? 0 : 1.2; return new THREE.Vector3(x + d, 0, z + d); },
-    // 🧭 Bots finden den Weg durch die Räume (Breitensuche)
-    navi(von, nach) {
-      const [si, sj] = brIndex(von.x, von.z), [ti, tj] = brIndex(nach.x, nach.z);
-      if (si === ti && sj === tj) return null;
-      const vor = new Map([[`${si},${sj}`, null]]), q = [[si, sj]];
-      while (q.length) {
-        const [i, j] = q.shift();
-        if (i === ti && j === tj) break;
-        for (const [a, b] of [[i + 1, j], [i - 1, j], [i, j + 1], [i, j - 1]]) {
-          if (a < 0 || b < 0 || a >= BR.N || b >= BR.N || vor.has(`${a},${b}`)) continue;
-          if (BR.kanten.get(kKey(i, j, a, b)) === 'wand') continue;
-          vor.set(`${a},${b}`, [i, j]); q.push([a, b]);
-        }
-      }
-      if (!vor.has(`${ti},${tj}`)) return null;
-      let c = [ti, tj];
-      while (vor.get(`${c[0]},${c[1]}`) && (vor.get(`${c[0]},${c[1]}`)[0] !== si || vor.get(`${c[0]},${c[1]}`)[1] !== sj)) c = vor.get(`${c[0]},${c[1]}`);
-      // Mitte der Tür/Öffnung zum nächsten Raum, danach die Raummitte
-      const [ax, az] = brZelle(si, sj), [bx, bz] = brZelle(c[0], c[1]);
-      const tx = (ax + bx) / 2, tz = (az + bz) / 2;
-      if (Math.hypot(von.x - tx, von.z - tz) > 0.8) return new THREE.Vector3(tx + (bx - ax) * 0.08, 0, tz + (bz - az) * 0.08);
-      return new THREE.Vector3(bx, 0, bz);
-    },
-    menuKamera(t, k) { const [x, z] = brZelle(4, 4); k.position.set(x + 1.2, 1.6, z + 1.2); k.lookAt(x + 1.2 + Math.cos(t * 2) * 5, 1.5, z + 1.2 + Math.sin(t * 2) * 5); },
-    update(dt, zeit, nacht) {
-      // Manche Lampen flackern
-      const an = Math.sin(zeit * 23) > -0.6 && Math.sin(zeit * 3.7) > -0.9;
-      MAT.lampeFlacker.emissiveIntensity = (an ? 1.6 : 0.1) * (nacht ? 0.12 : 1);
-      MAT.lampe.emissiveIntensity = nacht ? 0.15 : 1.6;
-    },
-    klang(s) { s.ton(120, 3, 0.025, 'sawtooth'); s.ton(240, 3, 0.012, 'square'); },   // 🔊 Summen der Neonlampen
-  };
+  const backrooms = hinterzimmerKarte(w, { MAT, M, streuen });   // 🟨 nach der Zeichnung „Hinterzimmer“, steht in hinterzimmer.js
 
   // =====================================================================
   //  🏗️ BAUSTELLE: Rohbauten, Gerüst, Kran, Container, Luftkissen
@@ -2828,20 +2696,12 @@ export function weitereKarten(w) {
       verteilen(zz, 49, [['stamm', 4, { r: 2.2 }], ['kiste_bananen', 6], ['kisten', 3], ['totem', 4], ['fass', 2]], { wo: urwald.dekoFrei });
     },
     backrooms() {
-      const zz = zufall(9202), { N, Z, R } = BR;
-      plaetze.length = 0;
-      for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) {
-        if (brEng(i, j) || brPool(i, j) || zz() < 0.45) continue;
-        const [cx, cz] = brZelle(i, j);
-        const ox = (zz() < 0.5 ? -1 : 1) * 1.7, oz = (zz() < 0.5 ? -1 : 1) * 1.7, x = cx + ox, z = cz + oz;
-        if (belegt(x, z, 0.55)) continue;
-        const r = zz();
-        if (r < 0.28) PRE.buerostuhl(x, z, zz);
-        else if (r < 0.5) PRE.kisten(x, z, zz);
-        else if (r < 0.62) PRE.wasserspender(x, z);
-        else if (r < 0.75 && !brHalle(i, j)) PRE.schreibtisch(x, z, zz);
-        else PRE.pfuetze(x, z, zz);
-        if (zz() < 0.25 && !belegt(cx - ox, cz - oz, 0.55)) PRE.pfuetze(cx - ox, cz - oz, zz);
+      const zz = zufall(9202), da = [];
+      for (let n = 0; n < 24; n++) {
+        const p = backrooms.dekoPlatz(zz); if (!p || da.some(q => Math.hypot(q[0] - p[0], q[1] - p[1]) < 2.4)) continue; da.push(p);
+        const k0 = w.koll.length, g0 = w.gruppe.children.length;
+        PRE[['buerostuhl', 'kisten', 'wasserspender', 'schreibtisch', 'buerostuhl', 'kisten'][n % 6]](p[0], p[1], zz);
+        for (const c of w.koll.slice(k0)) { c.y0 += p[2]; c.y1 += p[2]; } for (const m of w.gruppe.children.slice(g0)) m.position.y += p[2];   // die Zimmer liegen höher als die Halle
       }
     },
     baustelle() {

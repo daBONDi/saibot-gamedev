@@ -3,7 +3,7 @@
 //  Alle Zahlen-Paare sind Punkte auf der Zeichnung (3-fach vergrößerter Ausschnitt), P() macht Meter daraus.
 //  Oben auf dem Blatt = Norden = -z.
 // =====================================================================
-import { zeichenKasten } from './zeichnung.js?v=1';
+import { zeichenKasten } from './zeichnung.js?v=2';
 export function urwaldKarte(w, { MAT, M, streuen }) {
   const { THREE, saeule, deko, boden, zufall } = w, U = w.spielMat;   // U = Rinde, Fels, Blätter aus spiel.js
   const { inPoly, linie, kurve, weg, aufWeg, wand, raster, block, flaeche, stiege, holzTor, wegeNetz } = zeichenKasten(w, { MAT });
@@ -130,6 +130,7 @@ export function urwaldKarte(w, { MAT, M, streuen }) {
     spawn(i) { const [x, z] = P(AFFEN[i % AFFEN.length]), r = Math.floor(i / AFFEN.length); return [x + (r % 2) * 0.95, 1, z + Math.floor(r / 2) * 0.95]; },
     monsterSpawn(i) { const [x, z] = P(MONSTER[i % MONSTER.length]); return [x - Math.floor(i / 5) * 1.0, PODEST_H + 0.5, z]; },
     knastOrt() { const [x, z] = P([770, 950]); return [x, 1, z]; },
+    innen: (x, z) => inPoly(x, z, AUS),
     wander: NETZ.wander, navi: NETZ.navi, fluchtZiel: NETZ.fluchtZiel,
     test: { P, AUSK, wege: NETZ.wege, inPoly, MONSTER, AFFEN },
     menuKamera: (t, k) => { k.position.set(Math.cos(t) * 44, 32, Math.sin(t) * 46); k.lookAt(0, 2, 0); },

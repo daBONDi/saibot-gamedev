@@ -3,7 +3,7 @@
 //  Alle Zahlen-Paare hier sind Punkte auf der Zeichnung (2,5-fach vergrößerter Ausschnitt).
 //  P() macht daraus Meter: oben auf dem Blatt = Norden = -z. Blatt-Mitte = Mitte der Karte.
 // =====================================================================
-import { zeichenKasten } from './zeichnung.js?v=1';
+import { zeichenKasten } from './zeichnung.js?v=2';
 export function eisbergKarte(w, { MAT, TEX, M, streuen }) {
   const { THREE, saeule, deko, boden, zufall } = w;
   const { inPoly, strecke, linie, kurve, weg, aufWeg, raster, block, flaeche, holzTor, wegeNetz, ...Z } = zeichenKasten(w, { MAT });
@@ -174,6 +174,7 @@ export function eisbergKarte(w, { MAT, TEX, M, streuen }) {
     spawn(i) { const [x, z] = P(AFFEN[i % AFFEN.length]), r = Math.floor(i / AFFEN.length); return [x + (r % 2) * 0.95, 1, z + Math.floor(r / 2) * 0.95]; },
     monsterSpawn(i) { const [x, z] = P(MONSTER[i % MONSTER.length]); return [x + Math.floor(i / 8) * 1.1, 0.5, z]; },
     knastOrt() { const [x, z] = P([895, 860]); return [x, 1, z]; },
+    innen: (x, z) => inPoly(x, z, AUS),
     wander: NETZ.wander, navi: NETZ.navi, fluchtZiel: NETZ.fluchtZiel,
     test: { P, AUSK, wege: NETZ.wege, inPoly, STIEGE_W, STIEGE_O, BERG, MONSTER, AFFEN },
     menuKamera: (t, k) => { k.position.set(Math.cos(t) * 40, 30, Math.sin(t) * 46); k.lookAt(0, 2, 0); },

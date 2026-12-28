@@ -17,7 +17,7 @@ if (VR_TEST) {
     window.vrTestGeraet = geraet;
   } catch (e) { console.warn('VR-Emulator konnte nicht laden', e); }
 }
-import { weitereKarten } from './karten.js?v=40';
+import { weitereKarten } from './karten.js?v=41';
 import { fotosFuerKarte, fotoMerken, fotoStand } from './texturen.js?v=2';
 import { weiteBauen, WEIT, THEMEN as WEIT_THEMEN } from './weite.js?v=2';   // 🌍 riesige Welt um jede Karte
 import * as ANI from './animation.js?v=2';
@@ -30,7 +30,7 @@ import { kinoGrafik } from './grafik.js?v=4';
 import { aufgabenBauen } from './aufgaben.js?v=1';
 import { kosmetikAnbauen, koOk, zufallsKo, laden, bananenDazu, ladenZeigen, KOSMETIK, SLOTS, koSichern } from './kosmetik.js?v=8';
 
-const VERSION = 53;
+const VERSION = 54;
 const VORSILBE = 'affenfangen-raum-';
 const PEERJS_URL = 'https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js';
 const MAX_SPIELER = 10;
@@ -2006,8 +2006,9 @@ function sicherePlaetze() {
     const [i, k, y] = offen[n], x = i * S, z = k * S;
     if (!(karte.wasser && karte.wasser(p.set(x, y, z))) && !faehrt(x, y, z)) gut.push(new THREE.Vector3(x, y + 0.05, z));
     for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-      const nx = x + a * S, nz = z + b * S; if (Math.abs(nx) > innen || Math.abs(nz) > innen) continue;
-      if (wand(p.set(x + a, y + 0.7, z + b))) continue;
+      const nx = x + a * S, nz = z + b * S; if (Math.abs(nx) > innen || Math.abs(nz) > innen || (karte.innen && !karte.weit && !karte.innen(nx, nz))) continue;
+      let zu = false; for (let t = 0.12; t < 1 && !zu; t += 0.11) zu = wand(p.set(x + a * S * t, y + (t > 0.55 ? 0.95 : 0.7), z + b * S * t));   // den ganzen Weg prüfen, auch dünne Wände
+      if (zu) continue;
       const h = boden(nx, nz, y + 0.9); if (h !== null) dazu(i + a, k + b, h);
     }
   }
@@ -2847,6 +2848,7 @@ function botDenken(e) {
   // 🧭 In verwinkelten Karten (Backrooms) den Weg durch die Türen suchen
   let hopW = 0;
   if (karte.navi && zielPunkt) { const wp = karte.navi(e.pos, zielPunkt); if (karte.hopser) { hopW = wp ? Math.hypot(wp.x - e.pos.x, wp.z - e.pos.z) : Math.hypot(zx, zz); e.kletterLust = !wp && hoch > 0.8 ? 1 : 0; } if (wp) { zx = wp.x - e.pos.x; zz = wp.z - e.pos.z; if (karte.folgen) e.kletterLust = 0.08; } }
+  if (karte.zimmer && hoch <= 0.8) e.kletterLust = 0.04;   // 🚪 in Zimmern nicht sinnlos an die Decke klettern
   // Nicht in die Felswand rennen
   if (Math.abs(e.pos.x) > karte.rand - 5) zx -= Math.sign(e.pos.x) * 1.2;
   if (Math.abs(e.pos.z) > karte.rand - 5) zz -= Math.sign(e.pos.z) * 1.2;

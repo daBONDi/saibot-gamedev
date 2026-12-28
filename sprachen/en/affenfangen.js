@@ -129,7 +129,7 @@ window.SPRACH_TEXTE = {
  "Karte:": "Map:",
  "🌴 Urwald (Flüsse, Pilz-Tunnel, Dschungel-Hügel)": "🌴 Jungle (rivers, mushroom tunnel, jungle hill)",
  "🌿 Der Dschungel ist hier zu dicht": "🌿 The jungle is too thick here",
- "🟨 Backrooms (endlose gelbe Räume)": "🟨 Backrooms (endless yellow rooms)",
+ "🟨 Backrooms (Zimmer, Balkon, Monster-Keller)": "🟨 Backrooms (rooms, balcony, monster basement)",
  "🏗️ Baustelle (Kran, Gerüste, Container)": "🏗️ Construction Site (crane, scaffolding, containers)",
  "❄️ Eisberg (Höhlen, Brücken, Tempel)": "❄️ Iceberg (caves, bridges, temple)",
  "🌊 Platsch! Das Meer ist eiskalt": "🌊 Splash! The sea is freezing cold",
