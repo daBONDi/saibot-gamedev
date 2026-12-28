@@ -503,6 +503,8 @@ window.SPRACH_TEXTE = {
  "Gewonnen!": "You won!",
  "nur KOPF AB fängt!": "only HEAD OFF counts as a catch!",
  "🔁 Immer wieder": "🔁 Endless Tag",
+ "⛏️ Mine und Bunker:": "⛏️ Mine and bunker:",
+ "Geh in der Lobby durch das Tor! Ziel auf Beute und drück eine Hand-Taste, dann sammelst du sie ein. Am ♻️ Recycler verkaufst du alles für 🔩 Schrauben. Im Laden gibt es Werkzeug. R = Spitzhacke, G = Dynamit, F = Bärenfalle, T = Karten-Tablet. Der Hunter hört dich, die anderen Monster sehen dich.": "Walk through the gate in the lobby! Aim at loot and press a hand button to pick it up. At the ♻️ recycler you sell everything for 🔩 bolts. The shop has tools. R = pickaxe, G = dynamite, F = bear trap, T = map tablet. The Hunter hears you, the other monsters see you.",
  "🗡️ Dolch + 🪽 Engels-Sprung": "🗡️ Dagger + 🪽 Angel leap",
  "F = 🪽 Engels-Sprung! Schaut kein Affe hin, bist du schneller und leiser.": "F = 🪽 Angel leap! When no monkey is looking, you are faster and quieter.",
  "X = 🪽 Engels-Sprung! Schaut kein Affe hin, bist du schneller und leiser.": "X = 🪽 Angel leap! When no monkey is looking, you are faster and quieter.",

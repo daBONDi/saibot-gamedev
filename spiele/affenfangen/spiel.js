@@ -63,7 +63,7 @@ const r2 = x => Math.round(x * 100) / 100;
 
 const FARBEN = ['#8a5a32', '#d98a3d', '#f2d16b', '#8d8d8d', '#3b3b3b', '#e86f9a', '#6fb3ff', '#62c46b', '#a67cff', '#ffffff', '#ff5a5a', '#2fd1c4'];
 const BOT_NAMEN = ['Kokos', 'Mango', 'Flitzi', 'Wuschel', 'Bambus', 'Kiwi', 'Zappel', 'Pfirsich', 'Brummi', 'Lulu'];
-const MODUS_NAME = { lava: '👹 Monster-Seuche', fangen: '🖐️ Klassisch Fangen', ausscheidung: '🚪 Ausscheidung', raeuber: '👮 Räuber und Gendarm', seeker: '🔎 Seeker', jagd: '🔁 Immer-Wieder-Fangen', verwandlung: '🎭 Verwandlung', speedrun: '⚡ Speedrun', basis: '⛏️ Basis + Mine', sandbox: '🧪 Sandbox', frei: '🌴 Freies Klettern' };
+const MODUS_NAME = { lava: '👹 Monster-Seuche', fangen: '🖐️ Klassisch Fangen', ausscheidung: '🚪 Ausscheidung', raeuber: '👮 Räuber und Gendarm', seeker: '🔎 Seeker', jagd: '🔁 Immer-Wieder-Fangen', verwandlung: '🎭 Verwandlung', speedrun: '⚡ Speedrun', basis: '⛏️ Mine', sandbox: '🧪 Sandbox', frei: '🌴 Freies Klettern' };
 const START_SCHUTZ = 3;   // so viele Sekunden kann am Rundenanfang keiner gefangen werden
 const JAGD_ZIEL = 15, JAGD_MONSTER = 2, JAGD_SCHUTZ = 3;   // 🔁 Immer-Wieder-Fangen: so oft müssen die Monster jemanden erwischen
 const SEEKER_SPIELER = 5, SEEKER_ZEIT = 120;   // 🔎 Seeker-Modus: fest, kann man nicht bearbeiten
@@ -318,7 +318,7 @@ const SR = speedrunBauen({ THREE, kiste, saeule, deko, malTextur, flecken, zufal
   blick(g, n) { gier = g; nick = n; if (ich) ich.ry = g; verlauf.length = 0; for (const h of hand) h.fest = false; },
   geschafft(z) { if (netz.aktiv && !netz.host) senden(netz.conn, { t: 'srziel', z }); else ereignis({ k: 'srziel', wer: ich.id, z }); } });
 KARTEN.speedrun = SR.karte;
-// ⛏️ Basis + Mine: sammeln, verkaufen, Mine öffnen – die Monster steuert der Computer (basis.js)
+// ⛏️ Bunker + Mine an der Lobby (den eigenen Modus „Basis + Mine“ gibt es seit v174 nicht mehr): sammeln, verkaufen, Mine öffnen – die Monster steuert der Computer (basis.js)
 const BA = basisBauen({ THREE, kiste, deko, malTextur, flecken, zufall, boden, kamera, gruppe: kartenGruppe, koll: KOLL, fassbar: FASSBAR, get spiel() { return spiel; }, get affen() { return affen; }, get SFX() { return SFX; }, get hand() { return hand; },
   ich: () => ich, chef: () => !netz.aktiv || netz.host, senden: d => senden(netz.conn, { t: 'ba', d }), ereignis: ev => ereignis(ev), meldung: (...a) => meldung(...a), laerm: (...a) => laermMachen(...a), probe: (...a) => probe(...a), ton: (...a) => ton(...a), flocke: (...a) => flocke(...a),
   beruehrt: (...a) => beruehrt(...a), festgehalten: e => festgehalten(e), armlos: e => armlos(e), erwischtBild: ev => erwischtBild(ev), rauschen: (...a) => rauschen(...a), welle: p => bildWelle(p), handRichtung: (...a) => handRichtung(...a), vrAn: () => vr.an,
@@ -5369,11 +5369,9 @@ function seekerSperre() {   // 🔎 Seeker: Zeit, Monster-Zahl und Bots sind fes
   for (const id of ['zeit', 'hunter', 'bots']) $(id).disabled = sk;
   const srm = $('modus').value === 'speedrun';   // ⚡ Karte wird ausgewürfelt, keine Bots, 5 Minuten
   if (srm) for (const id of ['zeit', 'hunter', 'bots']) $(id).disabled = true;
-  const bam = $('modus').value === 'basis';   // ⛏️ eigene Karte, ohne Zeit, alle Bots sind Monster
-  if (bam) for (const id of ['zeit', 'bots']) $(id).disabled = true;
   if ($('modus').value === 'verwandlung') $('hunter').disabled = true;   // 🎭 immer genau einer
   $('vwInfo').hidden = $('modus').value !== 'verwandlung';
-  $('karte').disabled = srm || bam; $('srInfo').hidden = !srm; $('baInfo').hidden = !bam;
+  $('karte').disabled = srm; $('srInfo').hidden = !srm;
   const jg = $('modus').value === 'jagd';   // 🔁 Immer-Wieder-Fangen: man stellt die Affen ein, die Bots füllen auf
   if (jg) $('bots').disabled = true;
   $('affenZeile').hidden = !jg;
@@ -5438,7 +5436,6 @@ const lobbyBetreten = () => { if (netz.aktiv && netz.host) hostStarten(true); el
 function lobbyZeilen() {
   const opt = id => $(id).options[$(id).selectedIndex].textContent;
   const sk = $('modus').value === 'seeker';
-  if ($('modus').value === 'basis') return ['Nächste Runde', 'Karte: ⛏️ Basis + Mine', 'Spiel: ⛏️ Basis + Mine', `${botZahl(1, 'basis')} Monster · ${opt('stufe')}`, 'Zeit: ohne Ende', '🔴 Roten Knopf drücken = LOS!'];
   if ($('modus').value === 'speedrun') return ['Nächste Runde', 'Karte: 🎲 Zufalls-Strecke', 'Spiel: ⚡ Speedrun', `Schwierigkeit: ${opt('stufe')}`, 'Zeit: höchstens 5:00', '🔴 Roten Knopf drücken!'];
   if ($('modus').value === 'verwandlung') return ['Nächste Runde', `Karte: ${opt('karte').split(' (')[0]}`, 'Spiel: 🎭 Verwandlung', `Bots: ${botZahl(1, 'verwandlung')} · ${opt('stufe')}`, `Zeit: ${opt('zeit')} · 1 Verwandler`, '🔴 Roten Knopf drücken!'];
   return ['Nächste Runde', `Karte: ${opt('karte').split(' (')[0]}`, `Spiel: ${opt('modus').split(' (')[0]}`, sk ? `1 Seeker + 4 Affen · ${opt('stufe')}` : $('modus').value === 'jagd' ? `${$('affenZahl').value} Affen + ${jagdMonster()} Monster · ${opt('stufe')}` : `Bots: ${$('bots').value} · ${opt('stufe')}`, sk ? 'Zeit: 2:00 (fest)' : `Zeit: ${opt('zeit')} · Start-Monster: ${opt('hunter')}`, '🔴 Roten Knopf drücken!'];
@@ -5515,20 +5512,19 @@ function tabletsMalen() {
   const opt = id => $(id).options[$(id).selectedIndex].textContent.split(' (')[0];
   const modus = $('modus').value, sk = modus === 'seeker';
   const k1 = [{ nurText: true, text: gast ? '🙋 Nur der Gastgeber kann hier etwas ändern' : '🎮 Spielmodus', x: 24, y: 76, b: 976, h: 40, farbe: '#6fd3ff', gr: 30 }];
-  const MODI = [['lava', '👹 Monster-Seuche'], ['fangen', '🖐️ Fangen'], ['ausscheidung', '🚪 Ausscheidung'], ['raeuber', '👮 Räuber & Gendarm'], ['seeker', '🔎 Seeker'], ['jagd', '🔁 Immer wieder'], ['verwandlung', '🎭 Verwandlung'], ['speedrun', '⚡ Speedrun'], ['basis', '⛏️ Basis + Mine'], ['sandbox', '🧪 Sandbox'], ['frei', '🌴 Freies Klettern']];
-  MODI.forEach(([id, name], i) => k1.push({ id: 'modus:' + id, text: name, x: 24 + (i % 6) * 164, y: 122 + Math.floor(i / 6) * 80, b: 157, h: 68, gr: 18, an: modus === id, farbe: '#6fd3ff', aus: gast }));
+  const MODI = [['lava', '👹 Monster-Seuche'], ['fangen', '🖐️ Fangen'], ['ausscheidung', '🚪 Ausscheidung'], ['raeuber', '👮 Räuber & Gendarm'], ['seeker', '🔎 Seeker'], ['jagd', '🔁 Immer-Wieder-Fangen'], ['verwandlung', '🎭 Verwandlung'], ['speedrun', '⚡ Speedrun'], ['sandbox', '🧪 Sandbox'], ['frei', '🌴 Freies Klettern']];
+  MODI.forEach(([id, name], i) => k1.push({ id: 'modus:' + id, text: name, x: 24 + (i % 5) * 197, y: 122 + Math.floor(i / 5) * 80, b: 188, h: 68, gr: 19, an: modus === id, farbe: '#6fd3ff', aus: gast }));
   const zeile = (y, name, art, wert, fest) => {
     k1.push({ nurText: true, text: name, x: 30, y, b: 300, h: 60, links: true, farbe: '#cfe0f5', gr: 26 });
     k1.push({ id: `${art}:-1`, text: '◀', x: 330, y, b: 80, h: 60, aus: gast || fest });
     k1.push({ nurText: true, text: wert, x: 414, y, b: 340, h: 60, farbe: fest ? '#7a8290' : '#fff', gr: 26 });
     k1.push({ id: `${art}:1`, text: '▶', x: 758, y, b: 80, h: 60, aus: gast || fest });
   };
-  const bm = modus === 'basis';   // ⛏️ eigene Karte, ohne Zeitende, alle Bots sind Monster
-  zeile(290, '🗺️ Karte', 'karte', bm ? '⛏️ Basis + Mine' : opt('karte'), bm);
+  zeile(290, '🗺️ Karte', 'karte', opt('karte'));
   if (modus === 'jagd') zeile(356, '🐒 Affen', 'affenZahl', $('affenZahl').value);
-  else zeile(356, '🤖 Bots', 'bots', sk ? '4 (fest)' : bm ? 'nur Monster' : $('bots').value, sk || bm);
+  else zeile(356, '🤖 Bots', 'bots', sk ? '4 (fest)' : $('bots').value, sk);
   zeile(422, '🧠 Bots sind', 'stufe', opt('stufe'));
-  zeile(488, '⏱️ Rundenzeit', 'zeit', sk ? '2:00 (fest)' : bm ? 'ohne Ende' : opt('zeit'), sk || bm);
+  zeile(488, '⏱️ Rundenzeit', 'zeit', sk ? '2:00 (fest)' : opt('zeit'), sk);
   zeile(554, '👹 Start-Monster', 'hunter', sk || modus === 'verwandlung' ? '1 (fest)' : modus === 'jagd' ? String(jagdMonster()) : opt('hunter'), sk || modus === 'verwandlung');
   k1.push({ id: 'los', text: '🔴 LOS!', x: 852, y: 290, b: 150, h: 324, farbe: '#ff5a5a', an: !gast, aus: gast, gr: 40 });
   karte.tabletMalen(1, '🎮 Spielmodus & ⚙️ Einstellungen', k1);
