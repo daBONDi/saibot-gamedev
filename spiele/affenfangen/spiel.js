@@ -17,7 +17,7 @@ if (VR_TEST) {
     window.vrTestGeraet = geraet;
   } catch (e) { console.warn('VR-Emulator konnte nicht laden', e); }
 }
-import { weitereKarten } from './karten.js?v=41';
+import { weitereKarten } from './karten.js?v=42';
 import { fotosFuerKarte, fotoMerken, fotoStand } from './texturen.js?v=2';
 import { weiteBauen, WEIT, THEMEN as WEIT_THEMEN } from './weite.js?v=2';   // 🌍 riesige Welt um jede Karte
 import * as ANI from './animation.js?v=2';
@@ -30,7 +30,7 @@ import { kinoGrafik } from './grafik.js?v=4';
 import { aufgabenBauen } from './aufgaben.js?v=1';
 import { kosmetikAnbauen, koOk, zufallsKo, laden, bananenDazu, ladenZeigen, KOSMETIK, SLOTS, koSichern } from './kosmetik.js?v=8';
 
-const VERSION = 54;
+const VERSION = 55;
 const VORSILBE = 'affenfangen-raum-';
 const PEERJS_URL = 'https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js';
 const MAX_SPIELER = 10;
@@ -373,7 +373,7 @@ function mitfahren(p, c) {
   if (c.dreh && c.dreh.w) { const dx = p.x - c.dreh.x, dz = p.z - c.dreh.z, co = Math.cos(c.dreh.w), si = Math.sin(c.dreh.w); p.x = c.dreh.x + dx * co - dz * si; p.z = c.dreh.z + dx * si + dz * co; }
 }
 function aufloesen(p, v) {
-  KONTAKT.boden = KONTAKT.wand = KONTAKT.huepf = KONTAKT.decke = false;
+  KONTAKT.boden = KONTAKT.wand = KONTAKT.huepf = KONTAKT.decke = false; KONTAKT.schuss = null;
   if (p.y < rad) { p.y = rad; if (v.y < 0) v.y = 0; KONTAKT.boden = true; }
   for (const l of WW.stand.an ? WW.nahe(p, rad) : nurKoll) for (const c of l) {
     let qx, qy, qz, innen = false, nx = 0, ny = 0, nz = 0, tief = 0;
@@ -407,7 +407,7 @@ function aufloesen(p, v) {
     p.x += nx * tief; p.y += ny * tief; p.z += nz * tief;
     const vn = v.x * nx + v.y * ny + v.z * nz;
     if (vn < 0) { v.x -= nx * vn; v.y -= ny * vn; v.z -= nz * vn; }
-    if (ny > 0.6) { KONTAKT.boden = true; if (c.huepf) KONTAKT.huepf = true; if (c.bew || c.dreh) mitfahren(p, c); }
+    if (ny > 0.6) { KONTAKT.boden = true; if (c.huepf) { KONTAKT.huepf = true; if (c.schuss) KONTAKT.schuss = c.schuss; } if (c.bew || c.dreh) mitfahren(p, c); }
     else if (Math.abs(ny) < 0.5) {
       KONTAKT.wand = true;
       const h = Math.hypot(nx, nz) || 1; KONTAKT.wnx = nx / h; KONTAKT.wnz = nz / h;   // Richtung weg von der Wand
@@ -427,7 +427,7 @@ function schieben(p, v, dx, dy, dz, radius = R) {
     p.x += dx / n; p.y += dy / n; p.z += dz / n;
     const k = aufloesen(p, v);
     if (n > 40 && Math.hypot(p.x - ax, p.z - az) < 0.01) { if (++klemmt > 6) i = n; } else klemmt = 0;   // ⚡ Turbo-Tempo gegen eine Wand: nicht hundertmal weiterdrücken
-    erg.boden ||= k.boden; erg.huepf ||= k.huepf; erg.wasser ||= k.wasser;
+    erg.boden ||= k.boden; erg.huepf ||= k.huepf; erg.schuss ||= k.schuss; erg.wasser ||= k.wasser;
     if (k.wand) { erg.wand = true; erg.wnx = k.wnx; erg.wnz = k.wnz; }
     if (k.decke) { erg.decke = true; erg.deckeY = k.deckeY; }
   }
@@ -617,6 +617,7 @@ const SFX = {
     else rauschen(0.1, 500, 1.2, l * 0.9);
   },
   boing() { ton(180, 0.35, 0.35, 'sine', 700); ton(360, 0.3, 0.12, 'triangle', 1100); },
+  wusch() { rauschen(1.1, 900, 0.7, 0.5, 'bandpass'); ton(140, 0.9, 0.2, 'sine', 900); },
   platsch() { rauschen(0.4, 700, 0.8, 0.5, 'lowpass'); },
   gefangen() { ton(520, 0.12, 0.3, 'square', 260); rauschen(0.3, 1200, 1, 0.3); },
   lava() { ton(140, 0.6, 0.35, 'sawtooth', 60); rauschen(0.7, 400, 0.7, 0.4, 'lowpass'); },
@@ -2595,6 +2596,7 @@ function ichBewegen(dt) {
       const f = Math.min(1, dt * 6);
       e.vel.x += (zx * 11 - e.vel.x) * f; e.vel.y += (zy * 9 - e.vel.y) * f; e.vel.z += (zz * 11 - e.vel.z) * f;
     }
+    kaminFlug(e);
     const vy = e.vel.y, vx0 = e.vel.x, vz0 = e.vel.z;
     k = istSandbox() ? sbSchieben(e, dt, sb.tempo, sb.fliegen, sb.geist) : schieben(e.pos, e.vel, e.vel.x * dt, e.vel.y * dt, e.vel.z * dt);
     if (k.boden && vy < -7) { if (!istMonster(e)) SFX.tap('gras', -vy / 4); laermMachen(e, -vy / 18); }
@@ -2606,7 +2608,7 @@ function ichBewegen(dt) {
       const rein = -(vx0 * k.wnx + vz0 * k.wnz), entlang = Math.hypot(vx0, vz0);
       if (entlang > WR.MIN_TEMPO + 0.6 && rein < entlang * 0.85) { e.vel.x = vx0; e.vel.z = vz0; wallRunStart(e, k.wnx, k.wnz); }
     }
-    if (k.huepf) { e.vel.y = 13.5; SFX.boing(); }
+    if (k.schuss) kaminSchuss(e, k.schuss); else if (k.huepf) { e.vel.y = 13.5; SFX.boing(); }
   }
   if (k.wasser && !e.imWasser) SFX.platsch();
   e.imWasser = k.wasser;
@@ -2946,6 +2948,23 @@ function kletterUpdate(e, dt) {
   if ((e.kletterLust === 0 && g.t > 0.6 && Math.random() < dt * 2) || g.t > 14) kletterEnde(e, g.nx * 3, 2, g.nz * 3, 1.2);
 }
 
+// 💨 Hexen-Rauchfang (Spukschloss): wer auf den Kessel hüpft, fliegt durch den Schacht nach oben und landet im Garten
+function kaminSchuss(e, c) {
+  e.kamin = c; e.vel.set(0, c.v, 0); e.kletterT = 2; e.boden = false;
+  if (e === ich) { SFX.wusch(); meldung('💨 Wuuusch!<br><small>Ab durch den Rauchfang!</small>', '#9dff6a', 1.4); }
+}
+function kaminFlug(e) {
+  const c = e.kamin; if (!c) return;
+  if (e.vel.y <= 0 || festgehalten(e)) { e.kamin = null; return; }
+  if (e.pos.y < c.oben) { e.vel.x = (c.x - e.pos.x) * 6; e.vel.z = (c.z - e.pos.z) * 6; }
+  else { e.vel.x = c.vx + rnd(-1, 1); e.vel.z = c.vz + rnd(-1.5, 1.5); e.kamin = null; }
+}
+function kaminHops(e, dt) {   // Bots hüpfen auch gern auf den Kessel
+  const c = karte.kamin; if (!c || !e.boden || festgehalten(e) || armlos(e) || e.knast || Math.abs(e.pos.y - c.y) > 1.2) return;
+  const dx = c.x - e.pos.x, dz = c.z - e.pos.z, d = Math.hypot(dx, dz); if (d > 3.4 || d < 1.2 || Math.random() > dt * 0.8) return;
+  e.vel.set(dx / 0.75, 7.6, dz / 0.75); e.ry = Math.atan2(-dx, -dz); e.boden = false; e.kletterT = 1.5; e.sprungT = 0;
+}
+
 const tmpHand = new THREE.Vector3();
 function botUpdate(e, dt) {
   if (spiel.modus === 'sandbox' && spiel.sbFrost) { e.vel.set(0, 0, 0); e.klettern = null; e.schutzT -= dt; return; }   // ❄️ Sandbox: Bots eingefroren
@@ -2965,10 +2984,11 @@ function botUpdate(e, dt) {
     if (e.kiT <= 0 && !armlos(e)) botDenken(e);   // ohne Arme bleibt er liegen
   }
   e.vel.y -= SCHWERKRAFT * dt * (istSandbox() ? sb.schwerkraft : 1) * (karte.schwer ? karte.schwer(e.pos) : 1);
+  kaminHops(e, dt); kaminFlug(e);
   const vx = e.vel.x, vz = e.vel.z, vy = e.vel.y;
   const k = istSandbox() ? sbSchieben(e, dt, sb.botTempo) : schieben(e.pos, e.vel, e.vel.x * dt, e.vel.y * dt, e.vel.z * dt);
   if (k.boden && !e.boden && vy < -6) laermMachen(e, -vy / 18);
-  if (k.huepf) e.vel.y = 13;
+  if (k.schuss) kaminSchuss(e, k.schuss); else if (k.huepf) e.vel.y = 13;
   // 🧗 An Wänden und Stämmen festhalten und hochklettern
   if (k.wand && e.kletterT <= 0 && !festgehalten(e) && !armlos(e) && -(vx * k.wnx + vz * k.wnz) > 0.8) {
     if (Math.random() < (grVon(e) > 1.6 || grVon(e) < 0.5 ? 0 : e.kletterLust ?? 0.55)) kletterStart(e, k.wnx, k.wnz);
