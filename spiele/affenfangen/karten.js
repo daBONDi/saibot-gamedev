@@ -3,6 +3,7 @@
 //  w = Werkzeugkasten aus spiel.js (kiste, saeule, deko, boden, Texturen …)
 // =====================================================================
 import { fotoMerken } from './texturen.js?v=2';
+import { eisbergKarte } from './eisberg.js?v=1';
 export function weitereKarten(w) {
   const { THREE, kiste, saeule, deko, boden, malTextur, flecken, zufall } = w;
 
@@ -516,131 +517,8 @@ export function weitereKarten(w) {
     klang(s) { if (Math.random() < 0.6) { s.rauschen(0.05, 3000, 4, 0.08); s.ton(900, 0.06, 0.04, 'square', 600, 0.25); } else s.ton(80, 1.2, 0.03, 'sawtooth', 60); },   // 🔨 Hämmern, Motor
   };
 
-  // =====================================================================
-  //  ❄️ EISBERG: Schnee, Stufen-Berg, Eissäulen mit Brücke, Tannen, Iglu
-  // =====================================================================
-  let flocken = null;
-  const eisDaten = { pinguine: [] };
-  const eisberg = {
-    id: 'eisberg', name: '❄️ Eisberg', rand: 48,
-    stimmung: { himmel: 0xcfe4f5, nebel: 0xe2ecf5, near: 28, far: 110, hemi: 0xffffff, boden: 0x9ab0c8, hemiI: 1.15, sonne: 2.2, sonneFarbe: 0xffffff },
-    bauen() {
-      boden(MAT.schnee, 'gras', 200, 60);
-      kiste(-51, 0, -51, -48, 9, 51, MAT.eis, 'stein'); kiste(48, 0, -51, 51, 9, 51, MAT.eis, 'stein');
-      kiste(-48, 0, -51, 48, 9, -48, MAT.eis, 'stein'); kiste(-48, 0, 48, 48, 9, 51, MAT.eis, 'stein');
-      // Stufen-Berg in der Mitte mit Gipfel-Fahne
-      for (const [h, y0, y1] of [[7, 0, 2.5], [5, 2.5, 5], [3.25, 5, 7.5], [1.5, 7.5, 10]]) kiste(-h, y0, -h, h, y1, h, MAT.schnee, 'stein');
-      saeule(0, 0, 0.07, 10, 13.5, MAT.rinde, 'holz');
-      const fahne = deko(new THREE.PlaneGeometry(1.2, 0.7), MAT.fahne, 0.62, 13.1, 0, false); fahne.userData.flattern = true;
-      // Eissäulen, zwei davon mit Eisbrücke
-      for (const [x, z, r, h] of [[-20, -8, 0.9, 8], [-12, 18, 0.7, 6], [18, -10, 1, 7], [18, 4, 0.8, 7], [24, 16, 0.6, 5], [-24, 22, 0.8, 7], [8, -24, 0.7, 6], [-8, -22, 1.1, 9]]) saeule(x, z, r, 0, h, MAT.eis, 'stein');
-      kiste(17.4, 7, -10, 18.6, 7.3, 4, MAT.eis, 'stein');
-      // Tannen (Stamm kann man hochklettern)
-      for (const [x, z] of [[-27, -14], [27, -27], [-15, 27], [0, 27], [27, 0], [-27, 8], [10, -16], [-16, -17]]) {
-        saeule(x, z, 0.3, 0, 8, MAT.rinde, 'holz');
-        for (let k = 0; k < 4; k++) deko(new THREE.ConeGeometry(2.4 - k * 0.5, 2.2, 10), MAT.tanne, x, 2.6 + k * 1.5, z);
-        deko(new THREE.ConeGeometry(1.3, 0.5, 10), MAT.schnee, x, 7.4, z);
-      }
-      // Iglu
-      saeule(-18, 6, 2.6, 0, 2.1, MAT.schnee, 'stein');
-      const dach = deko(new THREE.SphereGeometry(2.65, 18, 10, 0, Math.PI * 2, 0, Math.PI / 2), MAT.schnee, -18, 0, 6); dach.scale.y = 0.85;
-      deko(new THREE.CylinderGeometry(0.9, 0.9, 1.6, 12, 1, false, 0, Math.PI), MAT.schnee, -18, 0.8, 8.6).rotation.x = Math.PI / 2;
-      // Zugefrorener See + Schneemann
-      const see = deko(new THREE.CircleGeometry(6, 28), MAT.eisSee, 12, 0.03, 18, false); see.rotation.x = -Math.PI / 2;
-      saeule(4, 22, 0.7, 0, 2.2, MAT.schnee, 'stein');
-      deko(new THREE.SphereGeometry(0.85, 14, 10), MAT.schnee, 4, 0.8, 22); deko(new THREE.SphereGeometry(0.6, 14, 10), MAT.schnee, 4, 1.9, 22); deko(new THREE.SphereGeometry(0.42, 14, 10), MAT.schnee, 4, 2.75, 22);
-      for (const s of [-1, 1]) deko(new THREE.SphereGeometry(0.06, 6, 4), MAT.kohle, 4 + s * 0.15, 2.85, 22.38, false);
-      deko(new THREE.ConeGeometry(0.07, 0.4, 8), MAT.karotte, 4, 2.72, 22.6, false).rotation.x = Math.PI / 2;
-      // 🧊 Eishöhle im Schneehügel
-      hoehle(-31, -31, [
-        '######',
-        '#K..O#',
-        '#.##.#',
-        '#.##..',
-        '#.####',
-        ' .### ',
-      ], MAT.schnee, { max: 8 });
-      // 🏘️ Bergdorf: zwei Holzhütten mit enger Gasse dazwischen
-      haus({ x0: 13, z0: 25, x1: 19, z1: 30.4, wm: MAT.holzwand, dm: MAT.schneeDach, bm: MAT.holzBrett, art: 'holz', oeff: [{ s: 'n', m: 0.5, t: 'tuer' }, { s: 'w', m: 0.5, t: 'fenster' }, { s: 'o', m: 0.4, t: 'tuer' }] });
-      bett(13.3, 28.4, 15.3, 30.1); tisch(17, 28.6, 1.2, 0.8);
-      haus({ x0: 20.6, z0: 24.4, x1: 27, z1: 30.4, stock: 2, wm: MAT.holzwand, dm: MAT.schneeDach, bm: MAT.holzBrett, art: 'holz', oeff: [{ s: 'n', m: 0.4, t: 'tuer' }, { s: 'w', m: 0.4, t: 'tuer' }, { s: 'o', m: 0.5, t: 'fenster' }, { s: 'n', m: 0.5, t: 'fenster', st: 1 }, { s: 'w', m: 0.5, t: 'fenster', st: 1 }] });
-      regal(20.9, 24.7, 22.8, 25.1, 2.2); tisch(23.5, 27, 1.4, 0.8);
-
-      // ===== 🌍 Neue Gebiete außen herum =====
-      // ⛷️ Skisprungschanze im Norden (hoch klettern, runterrutschen, abheben!)
-      kiste(-4, 0, -47, 4, 14, -43, MAT.schnee, 'stein');
-      for (let k = 0; k < 10; k++) kiste(-2, 0, -43 + k * 1.4, 2, 12.5 - k * 1.25, -41.6 + k * 1.4, MAT.eisSee, 'stein');
-      kiste(-2, 0, -29, 2, 1.6, -27.6, MAT.eisSee, 'stein');   // Absprung-Kante
-      for (const sx of [-2.2, 2.2]) for (let k = 0; k < 10; k++) deko(new THREE.BoxGeometry(0.12, 0.6, 1.4), MAT.rinde, sx, 12.8 - k * 1.25, -42.3 + k * 1.4, false);
-      // 🧊 Eiszapfen-Canyon im Osten: zwei Eiswände mit enger Schlucht und Eisbrücken
-      kiste(36, 0, -30, 40, 10, 10, MAT.eis, 'stein'); kiste(42.4, 0, -30, 47, 11, 10, MAT.eis, 'stein');
-      for (const zz of [-24, -12, 0, 6]) kiste(40, 6 + (zz % 4 ? 1 : 0), zz, 42.4, 6.4 + (zz % 4 ? 1 : 0), zz + 1.2, MAT.eis, 'stein');
-      for (let k = 0; k < 24; k++) { const zz = -29 + k * 1.6; for (const [x, rot] of [[40.05, -1], [42.35, 1]]) { const zp = deko(new THREE.ConeGeometry(0.18 + (k % 3) * 0.06, 1 + (k % 4) * 0.4, 6), MAT.eis, x + rot * 0.1, 9 - (k % 4) * 0.2, zz, false); zp.rotation.x = Math.PI; } }
-      kiste(36, 0, -34, 40, 4, -30, MAT.eis, 'stein');   // Stufe zum Hochklettern
-      // 🧊 Gefrorener Wasserfall im Westen
-      kiste(-47, 0, -6, -43, 12, 6, MAT.fels, 'stein');
-      for (let k = 0; k < 9; k++) saeule(-42.6, -3.5 + k * 0.9, 0.35 + (k % 2) * 0.15, 0, 11 - (k % 3), MAT.eis, 'stein');
-      const eisSee2 = deko(new THREE.CircleGeometry(5, 24), MAT.eisSee, -38, 0.03, 0, false); eisSee2.rotation.x = -Math.PI / 2;
-      // 🌲 Tannenwald im Süden + Südwesten
-      const tw = zufall(55);
-      for (let k = 0; k < 34; k++) {
-        const x = -46 + tw() * 60, zz = 34 + tw() * 13;
-        if (belegt(x, zz, 1.4) || (x > 10 && x < 30)) continue;
-        const h = 6 + tw() * 5;
-        saeule(x, zz, 0.28, 0, h, MAT.rinde, 'holz');
-        for (let j = 0; j < 4; j++) deko(new THREE.ConeGeometry((2.2 - j * 0.45) * h / 8, 2.2 * h / 8, 9), MAT.tanne, x, h * 0.3 + j * h * 0.18, zz);
-        deko(new THREE.ConeGeometry(1.2 * h / 8, 0.5, 9), MAT.schnee, x, h * 0.88, zz, false);
-      }
-      // 🏔️ Kleine Schneehügel + Steine
-      for (const [x, zz, r] of [[-38, -38, 4], [30, -40, 3.5], [40, 30, 4], [-40, 24, 3]]) { const h = deko(new THREE.SphereGeometry(r, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2), MAT.schnee, x, 0, zz); h.scale.y = 0.55; h.userData.art = 'stein'; w.fassbar.push(h); w.koll.push({ typ: 'zyl', x, z: zz, r: r * 0.75, y0: 0, y1: r * 0.42 }); }
-      streuen(140, new THREE.DodecahedronGeometry(0.3, 0), MAT.stein, z => { const x = (z() - 0.5) * 92, zz = (z() - 0.5) * 92; return belegt(x, zz, 0.3) ? null : [x, 0.05, zz, 0.5 + z() * 1.3, z() * 6, 0.4]; });
-      streuen(300, new THREE.SphereGeometry(0.5, 8, 5, 0, Math.PI * 2, 0, Math.PI / 2), MAT.schnee, z => { const x = (z() - 0.5) * 94, zz = (z() - 0.5) * 94; return belegt(x, zz, 0.5) ? null : [x, 0, zz, 0.5 + z() * 1.5, 0, 0.25]; });
-      // 🐧 Pinguine (watscheln im update)
-      eisDaten.pinguine.length = 0;
-      const schwarz = M({ color: 0x1a1a22, roughness: 0.6 }), weiss = M({ color: 0xf8f8f8, roughness: 0.6 }), gelb = M({ color: 0xffa020, roughness: 0.5 });
-      for (let k = 0; k < 9; k++) {
-        const pg = new THREE.Group();
-        const koerper = new THREE.Mesh(new THREE.SphereGeometry(0.28, 12, 10), schwarz); koerper.scale.y = 1.5; koerper.position.y = 0.42; pg.add(koerper);
-        const bauch = new THREE.Mesh(new THREE.SphereGeometry(0.24, 12, 10), weiss); bauch.scale.set(0.9, 1.35, 0.6); bauch.position.set(0, 0.4, 0.13); pg.add(bauch);
-        const kopf = new THREE.Mesh(new THREE.SphereGeometry(0.19, 12, 10), schwarz); kopf.position.y = 0.92; pg.add(kopf);
-        const schnabel = new THREE.Mesh(new THREE.ConeGeometry(0.05, 0.16, 6), gelb); schnabel.rotation.x = Math.PI / 2; schnabel.position.set(0, 0.9, 0.22); pg.add(schnabel);
-        for (const sx of [-0.07, 0.07]) { const a = new THREE.Mesh(new THREE.SphereGeometry(0.035, 6, 4), weiss); a.position.set(sx, 0.97, 0.15); pg.add(a); const f = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.03, 0.16), gelb); f.position.set(sx * 1.4, 0.02, 0.05); pg.add(f); }
-        const gr = 0.8 + (k % 3) * 0.2; pg.scale.setScalar(gr);
-        const mx = k < 5 ? 12 : -38, mz = k < 5 ? 18 : 0;
-        pg.position.set(mx + Math.cos(k) * 3, 0, mz + Math.sin(k) * 3);
-        pg.traverse(o => { if (o.isMesh) o.castShadow = true; });
-        w.gruppe.add(pg);
-        eisDaten.pinguine.push({ g: pg, mx, mz, w: k * 1.7, r: 2 + (k % 3), v: 0.25 + (k % 4) * 0.08 });
-      }
-      // ❄️ Schneeflocken
-      const n = 1400, pos = new Float32Array(n * 3);
-      for (let i = 0; i < n; i++) { pos[i * 3] = (Math.random() - 0.5) * 100; pos[i * 3 + 1] = Math.random() * 25; pos[i * 3 + 2] = (Math.random() - 0.5) * 100; }
-      const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-      flocken = new THREE.Points(geo, new THREE.PointsMaterial({ color: 0xffffff, size: 0.12, transparent: true, opacity: 0.9 }));
-      w.gruppe.add(flocken);
-    },
-    spawn: ringSpawn(11.5),
-    wander() { return new THREE.Vector3((Math.random() - 0.5) * 88, 0, (Math.random() - 0.5) * 88); },
-    menuKamera: kreisen(32, 11, 6),
-    update(dt, zeit) {
-      for (const p of eisDaten.pinguine) {   // 🐧 watscheln im Kreis
-        p.w += dt * p.v;
-        const x = p.mx + Math.cos(p.w) * p.r, zz = p.mz + Math.sin(p.w) * p.r;
-        p.g.position.set(x, Math.abs(Math.sin(zeit * 8 + p.r)) * 0.07 + Math.max(0, Math.sin(zeit * 0.9 + p.r * 2) - 0.93) * 5, zz);   // ab und zu ein Hüpfer
-        p.g.rotation.set(Math.sin(zeit * 16 + p.r) * 0.05, -p.w + Math.sin(zeit * 8 + p.r) * 0.12, Math.sin(zeit * 8 + p.r) * 0.2);
-      }
-      if (flocken) {
-        const p = flocken.geometry.attributes.position;
-        for (let i = 0; i < p.count; i++) {
-          let y = p.getY(i) - dt * 1.6; if (y < 0) y += 25;
-          p.setY(i, y); p.setX(i, p.getX(i) + Math.sin(zeit + i) * dt * 0.3);
-        }
-        p.needsUpdate = true;
-      }
-      for (const o of w.gruppe.children) if (o.userData.flattern) o.rotation.y = Math.sin(zeit * 3) * 0.3;
-    },
-    klang(s) { s.rauschen(2.5, 400, 0.5, 0.05, 'lowpass'); },   // 🌬️ Wind
-  };
+  // ❄️ EISBERG: nach der Zeichnung vom Kind, steht in eisberg.js
+  const eisberg = eisbergKarte(w, { MAT, TEX, M, streuen });
 
   // =====================================================================
   //  🏙️ STADT-DÄCHER: Hochhäuser zum Rüberspringen, Feuertreppen,
@@ -3062,7 +2940,7 @@ export function weitereKarten(w) {
     },
     eisberg() {
       const zz = zufall(9404);
-      verteilen(zz, 48, [['schlitten', 6], ['eisblock', 12], ['schneebaelle', 10], ['laterne', 10], ['bank', 6], ['fass', 3], ['feuer', 1, { r: 2.5 }]], { mitteFrei: 14 });
+      verteilen(zz, 52, [['schlitten', 3], ['eisblock', 5], ['schneebaelle', 6], ['laterne', 6], ['bank', 3], ['fass', 2]], { wo: eisberg.frei });
     },
     daecher() {
       const zz = zufall(9505);

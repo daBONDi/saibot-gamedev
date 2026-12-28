@@ -17,7 +17,7 @@ if (VR_TEST) {
     window.vrTestGeraet = geraet;
   } catch (e) { console.warn('VR-Emulator konnte nicht laden', e); }
 }
-import { weitereKarten } from './karten.js?v=35';
+import { weitereKarten } from './karten.js?v=36';
 import { fotosFuerKarte, fotoMerken, fotoStand } from './texturen.js?v=2';
 import { weiteBauen, WEIT, THEMEN as WEIT_THEMEN } from './weite.js?v=2';   // 🌍 riesige Welt um jede Karte
 import * as ANI from './animation.js?v=2';
@@ -30,7 +30,7 @@ import { kinoGrafik } from './grafik.js?v=4';
 import { aufgabenBauen } from './aufgaben.js?v=1';
 import { kosmetikAnbauen, koOk, zufallsKo, laden, bananenDazu, ladenZeigen, KOSMETIK, SLOTS, koSichern } from './kosmetik.js?v=8';
 
-const VERSION = 51;
+const VERSION = 52;
 const VORSILBE = 'affenfangen-raum-';
 const PEERJS_URL = 'https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js';
 const MAX_SPIELER = 10;
@@ -2731,6 +2731,7 @@ function ichBewegen(dt) {
   if (festAnzahl > 0) wrRollZiel = 0;
 
   // Rausgefallen? Zurück in die Mitte
+  if (karte.draussen && !karte.weit && karte.draussen(e.pos)) { if (e === ich) meldung('🌊 Platsch! Das Meer ist eiskalt<br><small>Zurück zum Start …</small>', '#9fd8ff', 1.8); SFX.platsch(); zufallsSpawn(e.pos); e.vel.set(0, 0, 0); }
   if (e.pos.y < (karte.absturz ?? -5) || Math.abs(e.pos.x) > karte.rand + 6 || Math.abs(e.pos.z) > karte.rand + 6) { if (e === ich && karte.absturz) meldung('🌌 Ins All getrieben!<br><small>Zurück zur Station …</small>', '#9fd8ff', 1.8); zufallsSpawn(e.pos); e.vel.set(0, 0, 0); }
 
   // Verlauf für den Schwung merken
@@ -2960,7 +2961,7 @@ function botDenken(e) {
   }
   // 🧭 In verwinkelten Karten (Backrooms) den Weg durch die Türen suchen
   let hopW = 0;
-  if (karte.navi && zielPunkt) { const wp = karte.navi(e.pos, zielPunkt); if (karte.hopser) { hopW = wp ? Math.hypot(wp.x - e.pos.x, wp.z - e.pos.z) : Math.hypot(zx, zz); e.kletterLust = !wp && hoch > 0.8 ? 1 : 0; } if (wp) { zx = wp.x - e.pos.x; zz = wp.z - e.pos.z; } }
+  if (karte.navi && zielPunkt) { const wp = karte.navi(e.pos, zielPunkt); if (karte.hopser) { hopW = wp ? Math.hypot(wp.x - e.pos.x, wp.z - e.pos.z) : Math.hypot(zx, zz); e.kletterLust = !wp && hoch > 0.8 ? 1 : 0; } if (wp) { zx = wp.x - e.pos.x; zz = wp.z - e.pos.z; if (karte.folgen) e.kletterLust = 0.08; } }
   // Nicht in die Felswand rennen
   if (Math.abs(e.pos.x) > karte.rand - 5) zx -= Math.sign(e.pos.x) * 1.2;
   if (Math.abs(e.pos.z) > karte.rand - 5) zz -= Math.sign(e.pos.z) * 1.2;
@@ -3096,6 +3097,7 @@ function botUpdate(e, dt) {
   // Steckt fest?
   if (e.pos.distanceTo(e.letztePos) < 1.2 * dt) e.steckT += dt; else e.steckT = Math.max(0, e.steckT - dt);
   e.letztePos.copy(e.pos);
+  if (karte.draussen && !karte.weit && karte.draussen(e.pos)) { if (e === ich) meldung('🌊 Platsch! Das Meer ist eiskalt<br><small>Zurück zum Start …</small>', '#9fd8ff', 1.8); SFX.platsch(); zufallsSpawn(e.pos); e.vel.set(0, 0, 0); }
   if (e.pos.y < (karte.absturz ?? -5) || Math.abs(e.pos.x) > karte.rand + 6 || Math.abs(e.pos.z) > karte.rand + 6) { if (e === ich && karte.absturz) meldung('🌌 Ins All getrieben!<br><small>Zurück zur Station …</small>', '#9fd8ff', 1.8); zufallsSpawn(e.pos); e.vel.set(0, 0, 0); }
   // 🐒 Hände: aufstützen, abstoßen, nach vorne schwingen (animation.js)
   if (e.aHop) e.aHop.g = SCHWERKRAFT * (karte.schwer ? karte.schwer(e.pos) : 1);
@@ -3137,7 +3139,7 @@ function rundeStarten() {
   // ⏱️ Rundenzeit + 👹 Monster am Anfang (aus dem Menü / der Lobby)
   const zw = $('zeit').value, hw = $('hunter').value;
   spiel.phase = 'laeuft'; spiel.zeit = zw === 'auto' ? RUNDEN_ZEIT[spiel.modus] : +zw > 0 ? +zw : ENDLOS; spiel.sonarT = SONAR_ZEIT; spiel.aufT = AUFDECK_ZEIT; spiel.aufZeigen = 0;
-  if (spiel.modus === 'jagd' && zw === 'auto' && ['daecher', 'freizeitpark', 'spukschloss'].includes(karte.id)) spiel.zeit = 240;   // 🧸 große Karten: weitere Wege, eine Minute mehr
+  if (spiel.modus === 'jagd' && zw === 'auto' && ['daecher', 'freizeitpark', 'spukschloss', 'eisberg'].includes(karte.id)) spiel.zeit = 240;   // 🧸 große Karten: weitere Wege, eine Minute mehr
   const liste = [...affen.values()];
   if (spiel.modus === 'sandbox') spiel.zeit = ENDLOS;
   if (spiel.modus === 'speedrun') spiel.zeit = SR_ZEIT;   // ⚡ immer höchstens 5 Minuten
@@ -3155,9 +3157,10 @@ function rundeStarten() {
     if (liste.filter(e => e.lava).length > 1 && botG.length) botG[0].waechter = true;   // ein Bot bewacht das Gefängnis
   }
   ereignis({ k: 'los', lava: liste.filter(e => e.lava).map(e => e.id), kp });
+  if (karte.monsterSpawn && !['frei', 'sandbox', 'speedrun', 'basis', 'verwandlung'].includes(spiel.modus)) liste.filter(e => e.lava).forEach((e, i) => ereignis({ k: 'zurueck', wer: e.id, p: r3(new THREE.Vector3(...karte.monsterSpawn(i))), st: 1 }));   // 👹 Monster haben einen eigenen Startplatz
   if (VW.an()) VW.start(liste);   // 🎭 heimlich auslosen (nach dem Startsignal)
   if (spiel.modus !== 'sandbox') for (const e of liste) if (!e.lava) e.schutzT = START_SCHUTZ;   // ohne Countdown: kurz weglaufen dürfen
-  if (spiel.modus === 'jagd') for (const e of liste) if (!e.lava) jagdZurueck(e, true);   // schon am Anfang weit weg von den Monstern
+  if (spiel.modus === 'jagd' && !karte.monsterSpawn) for (const e of liste) if (!e.lava) jagdZurueck(e, true);   // schon am Anfang weit weg von den Monstern
 }
 function rundeEnde(text) {
   spiel.phase = 'ende'; spiel.zeit = 7; spiel.siegText = text;
