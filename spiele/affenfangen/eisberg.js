@@ -213,13 +213,16 @@ export function eisbergKarte(w, { MAT, TEX, M, streuen }) {
       wand(kurve(PL(SUEDWAND), 0.8), 0.9, (x, zz) => [Math.hypot(x - pinkS[0], zz - pinkS[1]) < 2.9 ? 3.6 : 0, 7.2]);
       wand(kurve(PL(STUMMEL), 0.8), 0.7, () => [0, 5]);
       // 🪨 Dicker Fels (gestreift + schwarz)
-      FELS.forEach((f, i) => { block(PL(f), 0, i < 2 ? 8.6 : 7.4, eisFels, { zelle: 0.5 }); flaeche(PL(f), i < 2 ? 8.66 : 7.46, MAT.schneeDach); });
+      FELS.forEach((f, i) => { block(PL(f), 0, i < 2 ? 8.6 : 7.4, eisFels, { zelle: 0.3 }); flaeche(PL(f), i < 2 ? 8.66 : 7.46, MAT.schneeDach); });
       // 🕳️ Höhlendecke aus Eis (lässt Licht durch) mit drei Lichtlöchern
       const licht = LICHTLOCH.map(([x, y, r]) => [...P([x, y]), r]);
-      block(HOE, DACH, DACH + 0.8, eisDecke, { loecher: licht, schatten: false, zelle: 1 });
+      block(HOE, DACH, DACH + 0.8, eisDecke, { loecher: licht, schatten: false, zelle: 0.6 });
       // 🪜 Stiegen + 🌉 Brücken + 🏔️ Eisberg in der Mitte
       stiege(SW, 3); stiege(SO, 3.1);
-      saeule(BM[0], BM[1], BERG_R + 0.4, 0, 4.4, eisWand, 'stein'); saeule(BM[0], BM[1], BERG_R, 4.4, OBEN, MAT.schnee, 'stein');
+      for (const [r, y0, y1, mat] of [[BERG_R + 0.4, 0, 4.4, eisWand], [BERG_R, 4.4, OBEN, MAT.schnee]]) {   // ganz gerade, damit man genau dort anstößt, wo man das Eis sieht
+        const g = new THREE.CylinderGeometry(r, r, y1 - y0, 48), uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * Math.round(Math.PI * r), uv.getY(i) * (y1 - y0) / 2);
+        const m = deko(g, mat, BM[0], (y0 + y1) / 2, BM[1]); m.userData.art = 'stein'; w.fassbar.push(m); w.koll.push({ typ: 'zyl', x: BM[0], z: BM[1], r, y0, y1 });
+      }
       saeule(BM[0], BM[1], 0.07, OBEN, OBEN + 3.6, MAT.rinde, 'holz');
       zeiger = deko(new THREE.PlaneGeometry(1.2, 0.7), MAT.fahne, BM[0] + 0.62, OBEN + 3.2, BM[1], false);
       for (const [a, b] of BR) {
@@ -234,7 +237,7 @@ export function eisbergKarte(w, { MAT, TEX, M, streuen }) {
       }
       // 🌊 Fluss + See, dazu Wasserfälle am Eisberg
       for (const p of WASSER) flaeche(p, 0.05, wasserMat);
-      for (const [a, b] of [[642, 295], [705, 503]]) { const [x, zz] = P([a, b]), wi = Math.atan2(x - BM[0], zz - BM[1]); for (const [r, y0, y1] of [[BERG_R + 0.4, 0, 4.4], [BERG_R, 4.4, OBEN]]) deko(new THREE.CylinderGeometry(r * 0.92 + 0.08, r + 0.08, y1 - y0, 6, 1, true, wi - 0.19, 0.38), wasserMat, BM[0], (y0 + y1) / 2, BM[1], false); }
+      for (const [a, b] of [[642, 295], [705, 503]]) { const [x, zz] = P([a, b]), wi = Math.atan2(x - BM[0], zz - BM[1]); for (const [r, y0, y1] of [[BERG_R + 0.4, 0, 4.4], [BERG_R, 4.4, OBEN]]) deko(new THREE.CylinderGeometry(r + 0.06, r + 0.06, y1 - y0, 6, 1, true, wi - 0.19, 0.38), wasserMat, BM[0], (y0 + y1) / 2, BM[1], false); }
 // 🕳️ Hier verschwindet der Fluss im Fels: Tunnel-Tor, ganz dicht an der Felswand (Fels-Kante auf der Zeichnung: 640,670 → 715,668)
       const [k0, k1] = PL([[640, 670], [715, 668]]), [tx] = P([671.5, 0]), tz = k0[1] + (k1[1] - k0[1]) * (tx - k0[0]) / (k1[0] - k0[0]), tw = Math.PI - Math.atan2(k1[1] - k0[1], k1[0] - k0[0]);
       const tief = w.malTextur(128, (g, n) => { const v = g.createRadialGradient(n / 2, n * 0.55, n * 0.08, n / 2, n * 0.5, n * 0.52); v.addColorStop(0, '#020910'); v.addColorStop(0.55, '#07202f'); v.addColorStop(1, '#1d5878'); g.fillStyle = v; g.fillRect(0, 0, n, n); });
@@ -286,7 +289,7 @@ export function eisbergKarte(w, { MAT, TEX, M, streuen }) {
     },
     // Darf hier Deko stehen? (draußen, nicht im Wasser, nicht auf Stiegen und Wegen)
     sperre: (x, z) => w.koll.some(c => c.y0 < 1 && (c.typ === 'box' ? x > c.x0 - 0.1 && x < c.x1 + 0.1 && z > c.z0 - 0.1 && z < c.z1 + 0.1 : Math.hypot(x - c.x, z - c.z) < c.r + 0.1)),
-    frei: (x, z) => inPoly(x, z, AUS) && !imWasser(x, z) && WASSER.every(p => linie(x, z, p, true) > 1.4) && !inPoly(x, z, HOE) && linie(x, z, HOE, true) > 3 && linie(x, z, AUS, true) > 1.8 && aufWeg(SW, x, z)[1] > 4 && aufWeg(SO, x, z)[1] > 4.5 && !(x > TP.x0 - 4.5 && x < TP.x1 + 4.5 && z > TP.z0 - 1.5 && z < TP.z1 + 1.5),
+    frei: (x, z) => inPoly(x, z, AUS) && !imWasser(x, z) && WASSER.every(p => linie(x, z, p, true) > 1.4) && !inPoly(x, z, HOE) && linie(x, z, HOE, true) > 3 && Math.hypot(x - P(TOR)[0], z - P(TOR)[1]) > 5 && linie(x, z, AUS, true) > 1.8 && aufWeg(SW, x, z)[1] > 4 && aufWeg(SO, x, z)[1] > 4.5 && !(x > TP.x0 - 4.5 && x < TP.x1 + 4.5 && z > TP.z0 - 1.5 && z < TP.z1 + 1.5),
     wasser: p => p.y < 0.62 && (imWasser(p.x, p.z) || ausserhalb(p.x, p.z, 2.8)),
     draussen: p => p.y < 0.6 && ausserhalb(p.x, p.z, 3.4),   // 🌊 ins Meer gefallen
     spawn(i) { const [x, z] = P(AFFEN[i % AFFEN.length]), r = Math.floor(i / AFFEN.length); return [x + (r % 2) * 0.95, 1, z + Math.floor(r / 2) * 0.95]; },
