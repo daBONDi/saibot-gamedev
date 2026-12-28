@@ -3,7 +3,7 @@
 //  w = Werkzeugkasten aus spiel.js (kiste, saeule, deko, boden, Texturen …)
 // =====================================================================
 import { fotoMerken } from './texturen.js?v=2';
-import { eisbergKarte } from './eisberg.js?v=2';
+import { eisbergKarte } from './eisberg.js?v=3';
 export function weitereKarten(w) {
   const { THREE, kiste, saeule, deko, boden, malTextur, flecken, zufall } = w;
 

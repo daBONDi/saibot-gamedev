@@ -35,7 +35,8 @@ export function eisbergKarte(w, { MAT, TEX, M, streuen }) {
   const PUNKTE = [[612, 205, 't'], [787, 170, 't'], [528, 390, 's'], [537, 540, 't'], [580, 508, 's'], [610, 597, 't'], [780, 535, 's'], [865, 400, 's'], [880, 315, 't'], [915, 300, 's'], [380, 1153, 't'], [328, 1217, 't'], [855, 1230, 't'], [860, 1290, 's']];   // t = Tanne, s = Eissäule
   const AFFEN = [[272, 722], [247, 750], [300, 742], [274, 772], [366, 762], [338, 804], [386, 824], [255, 822], [206, 826], [286, 870]];   // die blauen Punkte
   const MONSTER = [[900, 830], [960, 780], [840, 780], [980, 860], [830, 880], [900, 740], [970, 950], [860, 970]];
-  const TORE = [[1088, 900], [215, 1300]];   // nur in der Riesen-Welt (Sandbox, Freies Klettern)
+  const SCHOLLEN = [[380, 1420, 1.5], [560, 1450, 1.9], [720, 1450, 1.4], [820, 1410, 1.2]];
+  const TOR = [262, 1193];   // Holz-Tor nach draußen, nur in der Riesen-Welt (Sandbox, Freies Klettern)
 
   // ---------- 📐 Rechnen ----------
   const inPoly = (x, z, p) => { let d = false; for (let i = 0, j = p.length - 1; i < p.length; j = i++) { const [a, b] = p[i], [c, e] = p[j]; if (b > z !== e > z && x < (c - a) * (z - b) / (e - b) + a) d = !d; } return d; };
@@ -77,7 +78,7 @@ export function eisbergKarte(w, { MAT, TEX, M, streuen }) {
     const kappe = (i, s) => {   // rundes Ende: s = 1 vorne, -1 hinten
       const [x, z] = pk[i], [nx, nz] = S[i], tx = nz * s, tz = -nx * s, [y0, y1] = H[i];
       const pt = (k, y) => { const a = k / 6 * Math.PI; return [x + nx * Math.cos(a) * s + tx * Math.sin(a), y, z + nz * Math.cos(a) * s + tz * Math.sin(a)]; };
-      for (let k = 0; k < 6; k++) { vier(pt(k + 1, y0), pt(k, y0), pt(k, y1), pt(k + 1, y1), k / 3, k / 3 + 0.3); v.push(x, y1, z, ...pt(k + 1, y1), ...pt(k, y1)); uv.push(0, 0, 0.5, 0, 0.5, 0.5); if (y0 > 0) { v.push(x, y0, z, ...pt(k, y0), ...pt(k + 1, y0)); uv.push(0, 0, 0.5, 0, 0.5, 0.5); } }
+      for (let k = 0; k < 6; k++) { vier(pt(k, y0), pt(k + 1, y0), pt(k + 1, y1), pt(k, y1), k / 3, k / 3 + 0.3); v.push(x, y1, z, ...pt(k, y1), ...pt(k + 1, y1)); uv.push(0, 0, 0.5, 0, 0.5, 0.5); if (y0 > 0) { v.push(x, y0, z, ...pt(k + 1, y0), ...pt(k, y0)); uv.push(0, 0, 0.5, 0, 0.5, 0.5); } }
     };
     for (let i = 0; i < (zu ? n : n - 1); i++) {
       const j = (i + 1) % n, A = H[i], B = H[j];
@@ -112,7 +113,7 @@ export function eisbergKarte(w, { MAT, TEX, M, streuen }) {
   const form = p => new THREE.Shape(p.map(([x, z]) => new THREE.Vector2(x, z)));
   // Platte / Block mit beliebigem Umriss
   const block = (p, y0, y1, mat, { loecher = [], schatten = true, zelle = 0.7 } = {}) => {
-    const s = form(p); for (const [x, z, r] of loecher) { const h = new THREE.Path(); h.absarc(x, z, r, 0, Math.PI * 2, true); s.holes.push(h); }
+    const s = form(p); for (const [x, z, r] of loecher) { const h = new THREE.Path(); h.absarc(x, z, r, 0, Math.PI * 2, false); s.holes.push(h); }
     const g = new THREE.ExtrudeGeometry(s, { depth: y1 - y0, bevelEnabled: false }); g.rotateX(Math.PI / 2); g.translate(0, y1, 0); const uv = g.attributes.uv.array; for (let i = 0; i < uv.length; i++) uv[i] /= 2;
     const m = new THREE.Mesh(g, mat); m.castShadow = schatten; m.receiveShadow = true; m.userData.art = 'stein'; w.gruppe.add(m); w.fassbar.push(m);
     raster(...kasten(p), zelle, (x, z) => inPoly(x, z, p) && !loecher.some(([a, b, r]) => Math.hypot(x - a, z - b) < r) ? [y0, y1] : null);
@@ -190,14 +191,19 @@ export function eisbergKarte(w, { MAT, TEX, M, streuen }) {
         for (let k = 0; k < 70; k++) { const x = (z() - 0.5) * 170, zz = (z() - 0.5) * 170; if (!ausserhalb(x, zz, 7)) continue; const r = 0.8 + z() * 2.6, s = deko(new THREE.CylinderGeometry(r, r * 1.08, 0.3, 7), MAT.schnee, x, 0.1, zz, false); s.rotation.y = z() * 6; if (z() < 0.3) { const h = 2 + z() * 6, q = deko(new THREE.ConeGeometry(r * 0.8, h, 5), eisWand, x, h / 2, zz, false); q.rotation.y = z() * 6; } }
       }
       // 🧊 Wände
-      const zack = (x, zz) => Math.sin(x * 1.3 + zz * 0.7) * 0.25 + Math.sin(zz * 1.9 - x * 0.4) * 0.2, niedrig = (x, zz) => brNah(x, zz) < 2.5, tore = PL(TORE), pinkN = P([345, 605]), pinkS = P([372, 1077]);
+      const zack = (x, zz) => Math.sin(x * 1.3 + zz * 0.7) * 0.25 + Math.sin(zz * 1.9 - x * 0.4) * 0.2, niedrig = (x, zz) => brNah(x, zz) < 2.5, torP = P(TOR), pinkN = P([345, 605]), pinkS = P([372, 1077]);
       const hoch = (x, zz) => {
         if (niedrig(x, zz)) return OBEN - 0.6;
         const [a, da] = aufWeg(SW, x, zz), [b, db] = aufWeg(SO, x, zz);
         if (da < 5 && a > 0.02) return Math.max(6.6, stufeH(a) + 1.7); if (db < 5 && b > 0.02) return Math.max(5, stufeH(b) + 1.7);
         return zz < P([0, 540])[1] ? 11 + zack(x, zz) * 2 : zz < P([0, 1085])[1] ? 7 + zack(x, zz) : 8 + zack(x, zz);
       };
-      wand(AUSK, 1, (x, zz) => weit && tore.some(([a, b]) => Math.hypot(a - x, b - zz) < 3.6) ? null : [0, hoch(x, zz)], eisWand, true);
+      wand(AUSK, 1, (x, zz) => [weit && Math.hypot(torP[0] - x, torP[1] - zz) < 2.9 ? 4.2 : 0, hoch(x, zz)], eisWand, true);
+      if (weit) {   // 🚪 Rahmen ums Tor
+        const n = AUSK.length, i = AUSK.reduce((b, q, k) => Math.hypot(q[0] - torP[0], q[1] - torP[1]) < Math.hypot(AUSK[b][0] - torP[0], AUSK[b][1] - torP[1]) ? k : b, 0), a = AUSK[(i + n - 2) % n], b = AUSK[(i + 2) % n], l = Math.hypot(b[0] - a[0], b[1] - a[1]), ux = (b[0] - a[0]) / l, uz = (b[1] - a[1]) / l;
+        for (const t of [-1, 1]) for (const q of [-1.1, 1.1]) saeule(AUSK[i][0] + ux * t * 2.1 - uz * q, AUSK[i][1] + uz * t * 2.1 + ux * q, 0.24, 0, 4.4, MAT.rinde, 'holz');
+        for (const q of [-1.1, 1.1]) { const m = deko(new THREE.BoxGeometry(5, 0.45, 0.4), MAT.holzBrett, AUSK[i][0] - uz * q, 4.45, AUSK[i][1] + ux * q); m.rotation.y = -Math.atan2(uz, ux); }
+      }
       wand(kurve(PL(LOCH_N), 0.55), 0.9, (x, zz) => [Math.hypot(x - pinkN[0], zz - pinkN[1]) < 2.4 ? 3.6 : 0, 7]);
       wand(kurve(PL(INSEL_W), 1, true), 0.8, (x, zz) => [0, niedrig(x, zz) ? OBEN - 0.6 : 10.6], eisWand, true);
       wand(kurve(PL(INSEL_O), 1, true), 0.8, (x, zz) => [0, niedrig(x, zz) ? OBEN - 0.6 : 11.6], eisWand, true);
@@ -207,7 +213,7 @@ export function eisbergKarte(w, { MAT, TEX, M, streuen }) {
       wand(kurve(PL(SUEDWAND), 0.8), 0.9, (x, zz) => [Math.hypot(x - pinkS[0], zz - pinkS[1]) < 2.9 ? 3.6 : 0, 7.2]);
       wand(kurve(PL(STUMMEL), 0.8), 0.7, () => [0, 5]);
       // 🪨 Dicker Fels (gestreift + schwarz)
-      FELS.forEach((f, i) => { block(PL(f), 0, i < 2 ? 8.6 : 7.4, eisFels, { zelle: 0.5 }); flaeche(PL(f), i < 2 ? 8.62 : 7.42, MAT.schneeDach); });
+      FELS.forEach((f, i) => { block(PL(f), 0, i < 2 ? 8.6 : 7.4, eisFels, { zelle: 0.5 }); flaeche(PL(f), i < 2 ? 8.66 : 7.46, MAT.schneeDach); });
       // 🕳️ Höhlendecke aus Eis (lässt Licht durch) mit drei Lichtlöchern
       const licht = LICHTLOCH.map(([x, y, r]) => [...P([x, y]), r]);
       block(HOE, DACH, DACH + 0.8, eisDecke, { loecher: licht, schatten: false, zelle: 1 });
@@ -234,7 +240,7 @@ export function eisbergKarte(w, { MAT, TEX, M, streuen }) {
       const tief = w.malTextur(128, (g, n) => { const v = g.createRadialGradient(n / 2, n * 0.55, n * 0.08, n / 2, n * 0.5, n * 0.52); v.addColorStop(0, '#020910'); v.addColorStop(0.55, '#07202f'); v.addColorStop(1, '#1d5878'); g.fillStyle = v; g.fillRect(0, 0, n, n); });
       deko(new THREE.CircleGeometry(1.55, 24, 0, Math.PI), new THREE.MeshBasicMaterial({ map: tief }), tx, 0.04, tz - 0.03, false).rotation.y = tw;
       deko(new THREE.TorusGeometry(1.6, 0.24, 7, 18, Math.PI), eisWand, tx, 0, tz, true).rotation.y = tw;
-      for (const [x, y, r] of [[380, 1420, 1.5], [560, 1450, 1.9], [720, 1450, 1.4], [820, 1410, 1.2]]) { const [a, b] = P([x, y]); saeule(a, b, r, 0, 0.32, MAT.schnee, 'gras'); }
+      for (const [x, y, r] of SCHOLLEN) { const [a, b] = P([x, y]); saeule(a, b, r, 0, 0.32, MAT.schnee, 'gras'); }
       // 🛕 Tempel
       const mx = (TP.x0 + TP.x1) / 2, mz = (TP.z0 + TP.z1) / 2, K = (a, b, c, d, e, f, m = tempelStein) => w.kiste(a, b, c, d, e, f, m, 'stein');
       K(TP.x0, 0, TP.z0, TP.x1, TP.h, TP.z1);
@@ -247,8 +253,9 @@ export function eisbergKarte(w, { MAT, TEX, M, streuen }) {
       for (const [a, b, art] of PUNKTE) {
         const [x, zz] = P([a, b]);
         if (art === 's') { const h = 5 + z() * 3; saeule(x, zz, 0.75, 0, h, MAT.eis, 'stein'); deko(new THREE.ConeGeometry(0.72, 1.6, 9), MAT.eis, x, h + 0.8, zz); continue; }
+        const platz = Math.min(...w.koll.map(c => c.y1 < 2 ? 9 : c.typ === 'box' ? Math.hypot(Math.max(c.x0 - x, 0, x - c.x1), Math.max(c.z0 - zz, 0, zz - c.z1)) : Math.hypot(x - c.x, zz - c.z) - c.r)), f = Math.max(0.5, Math.min(1, (platz - 0.1) / 2.1));
         const h = 7 + z() * 2; saeule(x, zz, 0.3, 0, h, MAT.rinde, 'holz');
-        for (let k = 0; k < 4; k++) { deko(new THREE.ConeGeometry(2.1 - k * 0.42, 2.1, 10), nadel, x, h * 0.36 + k * h * 0.17, zz); deko(new THREE.ConeGeometry(1.2 - k * 0.24, 0.55, 10), MAT.schnee, x, h * 0.36 + 0.8 + k * h * 0.17, zz, false); }
+        for (let k = 0; k < 4; k++) { deko(new THREE.ConeGeometry((2.1 - k * 0.42) * f, 2.1, 10), nadel, x, h * 0.36 + k * h * 0.17, zz); deko(new THREE.ConeGeometry((1.2 - k * 0.24) * f, 0.55, 10), MAT.schnee, x, h * 0.36 + 0.8 + k * h * 0.17, zz, false); }
       }
       // ✨ Kristalle an den Höhlenwänden, Eiszapfen an der Decke
       const inH = (x, zz) => inPoly(x, zz, HOE), nurH = (d, y) => q => { const x = X0 + q() * NX, zz = Z0 + q() * NZ; return inH(x, zz) && linie(x, zz, HOE, true) > 1.3 && !licht.some(([a, b, r]) => Math.hypot(a - x, b - zz) < r + 0.4) && y(x, zz, q); };
@@ -279,7 +286,7 @@ export function eisbergKarte(w, { MAT, TEX, M, streuen }) {
     },
     // Darf hier Deko stehen? (draußen, nicht im Wasser, nicht auf Stiegen und Wegen)
     sperre: (x, z) => w.koll.some(c => c.y0 < 1 && (c.typ === 'box' ? x > c.x0 - 0.1 && x < c.x1 + 0.1 && z > c.z0 - 0.1 && z < c.z1 + 0.1 : Math.hypot(x - c.x, z - c.z) < c.r + 0.1)),
-    frei: (x, z) => inPoly(x, z, AUS) && !imWasser(x, z) && !inPoly(x, z, HOE) && linie(x, z, HOE, true) > 3 && linie(x, z, AUS, true) > 1.8 && aufWeg(SW, x, z)[1] > 4 && aufWeg(SO, x, z)[1] > 4.5 && !(x > TP.x0 - 4.5 && x < TP.x1 + 4.5 && z > TP.z0 - 1.5 && z < TP.z1 + 1.5),
+    frei: (x, z) => inPoly(x, z, AUS) && !imWasser(x, z) && WASSER.every(p => linie(x, z, p, true) > 1.4) && !inPoly(x, z, HOE) && linie(x, z, HOE, true) > 3 && linie(x, z, AUS, true) > 1.8 && aufWeg(SW, x, z)[1] > 4 && aufWeg(SO, x, z)[1] > 4.5 && !(x > TP.x0 - 4.5 && x < TP.x1 + 4.5 && z > TP.z0 - 1.5 && z < TP.z1 + 1.5),
     wasser: p => p.y < 0.62 && (imWasser(p.x, p.z) || ausserhalb(p.x, p.z, 2.8)),
     draussen: p => p.y < 0.6 && ausserhalb(p.x, p.z, 3.4),   // 🌊 ins Meer gefallen
     spawn(i) { const [x, z] = P(AFFEN[i % AFFEN.length]), r = Math.floor(i / AFFEN.length); return [x + (r % 2) * 0.95, 1, z + Math.floor(r / 2) * 0.95]; },
@@ -312,7 +319,8 @@ export function eisbergKarte(w, { MAT, TEX, M, streuen }) {
     update(dt, zeit) {
       for (const p of pinguine) {   // 🐧 watscheln im Kreis
         p.w += dt * p.v;
-        p.g.position.set(p.mx + Math.cos(p.w) * p.r, Math.abs(Math.sin(zeit * 8 + p.r)) * 0.07 + Math.max(0, Math.sin(zeit * 0.9 + p.r * 2) - 0.93) * 5, p.mz + Math.sin(p.w) * p.r);   // ab und zu ein Hüpfer
+        const px = p.mx + Math.cos(p.w) * p.r, pz = p.mz + Math.sin(p.w) * p.r, auf = SCHOLLEN.some(([a, b, r]) => Math.hypot(P([a, b])[0] - px, P([a, b])[1] - pz) < r + 0.1) ? 0.32 : 0;
+        p.g.position.set(px, auf + Math.abs(Math.sin(zeit * 8 + p.r)) * 0.07 + Math.max(0, Math.sin(zeit * 0.9 + p.r * 2) - 0.93) * 5, pz);   // ab und zu ein Hüpfer
         p.g.rotation.set(Math.sin(zeit * 16 + p.r) * 0.05, -p.w + Math.sin(zeit * 8 + p.r) * 0.12, Math.sin(zeit * 8 + p.r) * 0.2);
       }
       if (flocken) { const p = flocken.geometry.attributes.position; for (let i = 0; i < p.count; i++) { let y = p.getY(i) - dt * 1.6; if (y < 0) y += 25; p.setY(i, y); } p.needsUpdate = true; }
