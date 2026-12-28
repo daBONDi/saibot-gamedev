@@ -2,7 +2,7 @@
 // Gezählt wird nur, was ICH selbst mache. Alle Ereignisse kommen durch ereignis() – beim Gastgeber UND beim Gast.
 const KEY = 'affenfangen-aufgaben';
 const ALLE_3 = 25, SERIE_PLUS = 5, SERIE_MAX = 5;   // Extra-Bananen: 25 + 5 pro Serien-Tag (höchstens +25)
-const UEBERLEBEN = ['lava', 'jagd', 'raeuber', 'seeker', 'parasit', 'verwandlung'];   // in diesen Modi kann ein Affe „überleben“
+const UEBERLEBEN = ['lava', 'jagd', 'raeuber', 'seeker', 'parasit', 'verwandlung', 'ausscheidung'];   // in diesen Modi kann ein Affe „überleben“
 
 // art = was zählt (siehe zaehlen()), ziel = wie viel, lohn = 🍌
 export const AUFGABEN = {
@@ -114,6 +114,7 @@ export function aufgabenBauen(w) {
     if (ev.k === 'los') { runde = { ich, voll: true, lava: Array.isArray(ev.lava) && ev.lava.includes(ich.id), raus: false, faenge: 0 }; return; }
     if (runde.ich !== ich) neuDabei(ich);
     if (ev.k === 'vwsieg') { if (mich) runde.lava = true; return; }   // 🎭 der Verwandler hat nicht „überlebt“
+    if (ev.k === 'asraus') { if (Array.isArray(ev.raus) && ev.raus.includes(ich.id)) runde.raus = true; runde.lava = Array.isArray(ev.lava) && ev.lava.includes(ich.id); return; }   // 🚪 Ausscheidung: neue Monster
     if (FANG[ev.k]) {
       if (mich) { if (ev.k === 'knast' || ev.k === 'plattgemacht' || ev.k === 'schleim') runde.raus = true; else if (ev.k !== 'jagdfang') runde.lava = true; }
       else if (meins) { if (ev.k === 'dran') runde.lava = false; zaehlen('fang'); zaehlen('rundenfang', ++runde.faenge); }

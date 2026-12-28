@@ -73,6 +73,7 @@
         <select id="modus">
           <option value="lava">👹 Monster-Seuche (wer gefangen wird, wird auch ein Monster)</option>
           <option value="fangen">🖐️ Klassisch Fangen (einer ist dran)</option>
+          <option value="ausscheidung">🚪 Ausscheidung (fang jemanden und gib ab – wer nach 2 Minuten Monster ist, ist raus)</option>
           <option value="raeuber">👮 Räuber und Gendarm (Gefangene kommen ins Gefängnis – Freunde befreien sie)</option>
           <option value="seeker">🔎 Seeker (1 Seeker, 4 Affen, 2 Minuten – wer gefangen ist, ist raus)</option>
           <option value="jagd">🔁 Immer-Wieder-Fangen (Monster brauchen 15 Fänge – erwischte Affen kommen weit weg wieder)</option>
@@ -139,6 +140,7 @@
         <b>🏃 Wall-Run:</b> Schwing dich schnell und schräg an eine Wand – dann läufst du an ihr entlang! <b>W</b> = schneller, <b>Leertaste</b> = Wandsprung (zur nächsten Wand!). <i>Nur der Hammertimer kann das nicht, sein Hammer ist zu schwer.</i><br>
         <b>🔨 Hammertimer:</b> Sein rechter Arm IST der Hammer: vorne sitzt direkt der Hammerkopf. <b>E / rechte Maustaste halten</b> = Hammer-Arm ausstrecken. Wer den Hammer auch nur berührt, ZERPLATZT wie ein Kuscheltier! <b>R</b> = Druckwelle, macht alle in der Nähe benommen.<br>
         <b>🔁 Immer-Wieder-Fangen:</b> 2 Monster gegen 6 Affen (kann man ändern). Die Monster müssen zusammen <b>15 Mal</b> jemanden erwischen, bevor die Zeit um ist – sonst gewinnen die Affen! Wer erwischt wird, kommt ganz weit weg von den Monstern wieder und ist 3 Sekunden geschützt.<br>
+        <b>🚪 Ausscheidung:</b> Wie Fangen: Fängt das Monster jemanden, wird der das Monster. Nach 2 Minuten sind alle raus, die gerade Monster sind. Dann werden neue Monster ausgelost. Wer als Letzter übrig bleibt, gewinnt!<br>
         <b>🎭 Verwandlung:</b> Einer ist heimlich das Monster, sieht aber aus wie ein Affe. Er drückt <b>T</b>, wird zum Monster und fängt. Nochmal T = wieder Affe. Wer gefangen ist, ist raus und schaut als Geist zu. Die Affen passen auf die Augen auf: Leuchten sie kurz rot, ist er es! Geh ganz nah ran, schau ihn an und drück <b>T</b> = enttarnen. Stimmt es, sehen ihn alle 10 Sekunden lang als Monster, sogar durch Wände, und 3 Sekunden kann er keinen fangen. War es falsch, bist du kurz langsam. Der Verwandler gewinnt, wenn er alle gefangen hat. Die Affen gewinnen, wenn die Zeit um ist.<br>
         <b>💥 Schaumstoff-Kanone:</b> Bei Verwandlung hat immer ein echter Affe die Kanone. <b>R</b> = schießen. Trifft er den Verwandler, solange der wie ein Affe aussieht, haben die Affen gewonnen! Am Monster prallt sie ab. Trifft er einen echten Affen, bekommt jemand anderes die Kanone. Wird er gefangen, liegt sie auf dem Boden: Lauf hin und hol sie dir! ⏳ Der Verwandler kann nur 20 Sekunden am Stück Monster sein, dann wird er von selbst wieder Affe.<br>
         <b>🧸 Arme ab:</b> Wem <b>beide Arme</b> fehlen, der kann nicht mehr laufen, springen, klettern oder zappeln. Mit einem Arm geht es noch, nur langsamer.<br>
@@ -196,7 +198,7 @@
   <script type="importmap">
   { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/", "iwer": "https://cdn.jsdelivr.net/npm/iwer@2.9.2/build/iwer.module.js", "@iwer/devui": "https://cdn.jsdelivr.net/npm/@iwer/devui@2.9.2/build/iwer-devui.module.js" } }
   </script>
-  <script type="module" src="spiel.js?v=171"></script>
+  <script type="module" src="spiel.js?v=173"></script>
   <script src="../../handy.js?v=2"></script>
   <script>
     Handy.start({
