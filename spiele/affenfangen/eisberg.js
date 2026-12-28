@@ -229,7 +229,11 @@ export function eisbergKarte(w, { MAT, TEX, M, streuen }) {
       // 🌊 Fluss + See, dazu Wasserfälle am Eisberg
       for (const p of WASSER) flaeche(p, 0.05, wasserMat);
       for (const [a, b] of [[642, 295], [705, 503]]) { const [x, zz] = P([a, b]), wi = Math.atan2(x - BM[0], zz - BM[1]); for (const [r, y0, y1] of [[BERG_R + 0.4, 0, 4.4], [BERG_R, 4.4, OBEN]]) deko(new THREE.CylinderGeometry(r * 0.92 + 0.08, r + 0.08, y1 - y0, 6, 1, true, wi - 0.19, 0.38), wasserMat, BM[0], (y0 + y1) / 2, BM[1], false); }
-      const [tx, tz] = P([672, 672]); const tor = deko(new THREE.CircleGeometry(1.5, 16, 0, Math.PI), MAT.kohle, tx, 0.05, tz - 1.02, false); tor.rotation.y = Math.PI;   // hier verschwindet er im Fels
+// 🕳️ Hier verschwindet der Fluss im Fels: Tunnel-Tor, ganz dicht an der Felswand (Fels-Kante auf der Zeichnung: 640,670 → 715,668)
+      const [k0, k1] = PL([[640, 670], [715, 668]]), [tx] = P([671.5, 0]), tz = k0[1] + (k1[1] - k0[1]) * (tx - k0[0]) / (k1[0] - k0[0]), tw = Math.PI - Math.atan2(k1[1] - k0[1], k1[0] - k0[0]);
+      const tief = w.malTextur(128, (g, n) => { const v = g.createRadialGradient(n / 2, n * 0.55, n * 0.08, n / 2, n * 0.5, n * 0.52); v.addColorStop(0, '#020910'); v.addColorStop(0.55, '#07202f'); v.addColorStop(1, '#1d5878'); g.fillStyle = v; g.fillRect(0, 0, n, n); });
+      deko(new THREE.CircleGeometry(1.55, 24, 0, Math.PI), new THREE.MeshBasicMaterial({ map: tief }), tx, 0.04, tz - 0.03, false).rotation.y = tw;
+      deko(new THREE.TorusGeometry(1.6, 0.24, 7, 18, Math.PI), eisWand, tx, 0, tz, true).rotation.y = tw;
       for (const [x, y, r] of [[380, 1420, 1.5], [560, 1450, 1.9], [720, 1450, 1.4], [820, 1410, 1.2]]) { const [a, b] = P([x, y]); saeule(a, b, r, 0, 0.32, MAT.schnee, 'gras'); }
       // 🛕 Tempel
       const mx = (TP.x0 + TP.x1) / 2, mz = (TP.z0 + TP.z1) / 2, K = (a, b, c, d, e, f, m = tempelStein) => w.kiste(a, b, c, d, e, f, m, 'stein');
