@@ -17,7 +17,7 @@ if (VR_TEST) {
     window.vrTestGeraet = geraet;
   } catch (e) { console.warn('VR-Emulator konnte nicht laden', e); }
 }
-import { weitereKarten } from './karten.js?v=39';
+import { weitereKarten } from './karten.js?v=40';
 import { fotosFuerKarte, fotoMerken, fotoStand } from './texturen.js?v=2';
 import { weiteBauen, WEIT, THEMEN as WEIT_THEMEN } from './weite.js?v=2';   // 🌍 riesige Welt um jede Karte
 import * as ANI from './animation.js?v=2';
@@ -30,7 +30,7 @@ import { kinoGrafik } from './grafik.js?v=4';
 import { aufgabenBauen } from './aufgaben.js?v=1';
 import { kosmetikAnbauen, koOk, zufallsKo, laden, bananenDazu, ladenZeigen, KOSMETIK, SLOTS, koSichern } from './kosmetik.js?v=8';
 
-const VERSION = 52;
+const VERSION = 53;
 const VORSILBE = 'affenfangen-raum-';
 const PEERJS_URL = 'https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js';
 const MAX_SPIELER = 10;
@@ -46,7 +46,6 @@ let rad = R;             // Körper-Radius für die Wand-Prüfung gerade
 const REICH = 1.6;        // so weit reicht eine Hand
 const SCHWERKRAFT = 14;
 const MAX_FLUG = 12.5;    // schnellster Schwung
-const RAND = 48;          // Urwald geht von -48 bis 48
 
 const $ = id => document.getElementById(id);
 // 🥽 VR-Zustand (früh, weil stimmungSetzen ihn schon beim Laden braucht)
@@ -282,114 +281,10 @@ function boden(mat, art, gr = 200, wdh = 60) {
   return m;
 }
 const GRAS_MAT = new THREE.MeshStandardMaterial({ map: TEX.gras, roughness: 1 });
-function bauUrwald() {
-  const z = zufall(4242);
-  boden(GRAS_MAT, 'gras');
-
-  // Felswände rundherum (man kann daran hochklettern!)
-  kiste(-RAND - 3, 0, -RAND - 3, -RAND, 9, RAND + 3, MAT.fels, 'stein');
-  kiste(RAND, 0, -RAND - 3, RAND + 3, 9, RAND + 3, MAT.fels, 'stein');
-  kiste(-RAND, 0, -RAND - 3, RAND, 9, -RAND, MAT.fels, 'stein');
-  kiste(-RAND, 0, RAND, RAND, 9, RAND + 3, MAT.fels, 'stein');
-
-  // 🌳 Urwald-Riese in der Mitte
-  saeule(0, 0, 2.2, 0, 16, MAT.rinde, 'holz');
-  for (const [y, aussen] of [[4, 4.6], [8, 4.0], [12, 3.4]]) {
-    const i = 2.2, d = 0.35;
-    kiste(-aussen, y, i, aussen, y + d, aussen, MAT.holz, 'holz');
-    kiste(-aussen, y, -aussen, aussen, y + d, -i, MAT.holz, 'holz');
-    kiste(i, y, -i, aussen, y + d, i, MAT.holz, 'holz');
-    kiste(-aussen, y, -i, -i, y + d, i, MAT.holz, 'holz');
-  }
-  kiste(-2.6, 16, -2.6, 2.6, 16.35, 2.6, MAT.holz, 'holz');   // Krähennest ganz oben
-  for (let k = 0; k < 7; k++) {
-    const w = k / 7 * Math.PI * 2;
-    deko(new THREE.SphereGeometry(4.2, 14, 10), MAT.blatt, Math.cos(w) * 5.5, 18 + z() * 2, Math.sin(w) * 5.5);
-  }
-  deko(new THREE.SphereGeometry(4.5, 14, 10), MAT.blatt, 0, 22.5, 0);
-  // Lianen
-  for (let k = 0; k < 14; k++) {
-    const w = z() * Math.PI * 2, rr = 3 + z() * 4, l = 3 + z() * 6;
-    deko(new THREE.CylinderGeometry(0.04, 0.04, l, 5), MAT.liane, Math.cos(w) * rr, 15.5 - l / 2, Math.sin(w) * rr, false);
-  }
-
-  // 🌲 Kleinere Bäume mit Baumhaus-Plattformen
-  const baeume = [[-14, -6], [-14, 8], [14, 10], [24, 10], [-22, -20], [6, -24], [-6, 20], [26, -4]];
-  for (const [x, zz] of baeume) {
-    saeule(x, zz, 0.7, 0, 9, MAT.rinde, 'holz');
-    kiste(x - 1.8, 3.5, zz - 1.8, x + 1.8, 3.85, zz + 1.8, MAT.holz, 'holz');
-    for (let k = 0; k < 4; k++) deko(new THREE.SphereGeometry(2.4 + z(), 12, 9), k % 2 ? MAT.blatt : MAT.blatt2, x + rnd(-1.6, 1.6), 9 + z() * 1.6, zz + rnd(-1.6, 1.6));
-  }
-  kiste(-14.5, 3.5, -4.2, -13.5, 3.8, 6.2, MAT.holz, 'holz');   // Hängebrücke
-  kiste(15.8, 3.5, 9.5, 22.2, 3.8, 10.5, MAT.holz, 'holz');
-
-  // 🛕 Tempel
-  const tx = 18, tz = -18;
-  kiste(tx - 6, 0, tz - 6, tx + 6, 2.5, tz + 6, MAT.stein);
-  kiste(tx - 4, 2.5, tz - 4, tx + 4, 5, tz + 4, MAT.stein);
-  kiste(tx - 2, 5, tz - 2, tx + 2, 7.5, tz + 2, MAT.stein);
-  kiste(tx - 1.5, 0, tz + 6, tx + 1.5, 1.25, tz + 7.2, MAT.stein);
-  kiste(tx - 1.5, 2.5, tz + 4, tx + 1.5, 3.75, tz + 5, MAT.stein);
-  kiste(tx - 1.5, 5, tz + 2, tx + 1.5, 6.25, tz + 3, MAT.stein);
-  for (const [a, b] of [[-1.6, -1.6], [1.6, -1.6], [-1.6, 1.6], [1.6, 1.6]]) saeule(tx + a, tz + b, 0.25, 7.5, 10, MAT.stein, 'stein');
-  kiste(tx - 2.4, 10, tz - 2.4, tx + 2.4, 10.5, tz + 2.4, MAT.stein);
-
-  // 🏛️ Ruinen
-  saeule(-24, 14, 0.6, 0, 5.5, MAT.stein, 'stein');
-  saeule(-24, 20, 0.6, 0, 5.5, MAT.stein, 'stein');
-  saeule(-19, 14, 0.6, 0, 3.5, MAT.stein, 'stein');
-  saeule(-19, 20, 0.6, 0, 2, MAT.stein, 'stein');
-  kiste(-24.6, 5.5, 13.4, -23.4, 6.1, 20.6, MAT.stein);
-  kiste(-21, 0, 16.5, -17, 0.9, 17.7, MAT.stein);   // umgefallene Säule
-
-  // 🪨 Felsen und Kisten
-  kiste(6.5, 0, 11, 9.5, 1.6, 14, MAT.fels);
-  kiste(-9, 0, -9, -7, 1.1, -7, MAT.fels);
-  kiste(24, 0, 17, 28, 3, 22, MAT.fels);
-  kiste(-28, 0, -6, -25, 2.2, -2, MAT.fels);
-  kiste(4.4, 0, -6.6, 5.6, 1.2, -5.4, MAT.holz, 'holz');
-  kiste(4.6, 1.2, -6.4, 5.4, 2.0, -5.6, MAT.holz, 'holz');
-  kiste(-5.6, 0, 5.4, -4.4, 1.2, 6.6, MAT.holz, 'holz');
-
-  // 🍄 Hüpfpilze
-  for (const [x, zz] of [[8, 0], [-7, -14], [-26, 2], [4, 15], [28, 4], [-12, 26]]) {
-    saeule(x, zz, 0.35, 0, 1.2, MAT.pilzStiel, 'pilz');
-    KOLL.push({ typ: 'zyl', x, z: zz, r: 1.6, y0: 1.2, y1: 1.95, huepf: true });
-    const hut = deko(new THREE.SphereGeometry(1.65, 18, 10, 0, Math.PI * 2, 0, Math.PI / 2), MAT.pilzHut, x, 1.15, zz);
-    hut.scale.y = 0.55; hut.userData.art = 'pilz'; FASSBAR.push(hut);
-    for (let k = 0; k < 6; k++) {
-      const w = k / 6 * Math.PI * 2;
-      deko(new THREE.SphereGeometry(0.17, 8, 6), MAT.punkt, x + Math.cos(w) * 0.95, 1.88, zz + Math.sin(w) * 0.95, false);
-    }
-  }
-
-  // 🌊 Bach mit Baumstamm-Brücke
-  const bach = deko(new THREE.PlaneGeometry(RAND * 2, 4), MAT.wasser, 0, 0.04, 27, false);
-  bach.rotation.x = -Math.PI / 2;
-  kiste(-6, 0, 24.6, -4.8, 0.6, 29.4, MAT.rinde, 'holz');
-  kiste(14, 0, 26.4, 15.2, 0.5, 27.6, MAT.fels);
-
-  // Büsche (nur zum Anschauen)
-  for (let k = 0; k < 40; k++) {
-    const x = rnd(-30, 30), zz = rnd(-30, 30);   // (draußen macht karten.js noch viel mehr Grünzeug)
-    if (KOLL.some(c => c.typ === 'box' ? (x > c.x0 - 1 && x < c.x1 + 1 && zz > c.z0 - 1 && zz < c.z1 + 1) : Math.hypot(x - c.x, zz - c.z) < c.r + 1)) continue;
-    if (Math.hypot(x, zz) < 12 || (zz > 24 && zz < 30)) continue;
-    const b = deko(new THREE.SphereGeometry(0.6 + z() * 0.6, 10, 8), z() < 0.5 ? MAT.blatt : MAT.blatt2, x, 0.3, zz);
-    b.scale.y = 0.7;
-  }
-  // Dschungel hinter den Felsen
-  for (let k = 0; k < 46; k++) {
-    const w = k / 46 * Math.PI * 2, rr = RAND + 9 + z() * 10;
-    const x = Math.cos(w) * rr * 1.05, zz = Math.sin(w) * rr * 1.05, h = 12 + z() * 10;
-    deko(new THREE.CylinderGeometry(0.8, 1.1, h, 8), MAT.rinde, x, h / 2, zz, false);
-    deko(new THREE.SphereGeometry(5 + z() * 3, 10, 8), z() < 0.5 ? MAT.blatt : MAT.blatt2, x, h + 2, zz, false);
-  }
-}
-
 // ---------------------------------------------------------------------
 //  🗺️ Alle Karten
 // ---------------------------------------------------------------------
-const WK = weitereKarten({ THREE, kiste, saeule, deko, boden, malTextur, flecken, zufall, gruppe: kartenGruppe, koll: KOLL, fassbar: FASSBAR,
+const WK = weitereKarten({ THREE, kiste, saeule, deko, boden, malTextur, flecken, zufall, gruppe: kartenGruppe, koll: KOLL, fassbar: FASSBAR, spielMat: MAT, wiese: GRAS_MAT,
   ich: () => ich, klang: () => (ac ? { ton, rauschen } : null), probe: (n, l) => probe(n, l, 0.5), meldung: (h, f, d) => meldung(h, f, d),
   monsterListe: () => MONSTER_TYPEN.map(t => [t, MONSTER[t].name, monsterFrei(t) ? WAFFEN[MONSTER[t].waffe].name : `🔒 noch ${monsterFehlt(t)} Fänge`]), monsterBauen: t => lobbyMonster(t), kamera, mine: () => ({ bauen: BA.lobbyBauen, karte: BA.karte, navi: BA.karte.navi, patrouille: BA.karte.patrouille }) });
 // 👹 Monster für die Lobby-Galerie: mit Waffe und Armen in Pose
@@ -403,16 +298,6 @@ function lobbyMonster(typ) {
   return m;
 }
 const KARTEN = {
-  urwald: {
-    id: 'urwald', name: '🌴 Urwald-Tempel', rand: RAND, bauen() { bauUrwald(); WK.urwaldExtra(); },
-    stimmung: { himmel: 0x9fdcff, nebel: 0xa8dcc0, near: 35, far: 125, hemi: 0xcff0ff, boden: 0x2d4a1e, hemiI: 1.0, sonne: 2.0, sonneFarbe: 0xfff1d0 },
-    spawn(i, n) { const w = i / n * Math.PI * 2 + 0.3; return [Math.cos(w) * 10.5, 1, Math.sin(w) * 10.5]; },
-    wasser: p => ((p.z > 25 && p.z < 29) || Math.hypot(p.x, p.z + 37) < 4.6) && p.y < 0.9,   // Bach + Teich unterm Wasserfall
-    wander: () => new THREE.Vector3(rnd(-42, 42), 0, rnd(-42, 42)),
-    update(dt, zeit, nacht) { WK.urwaldUpdate(dt, zeit, nacht); },
-    menuKamera(t, k) { k.position.set(Math.cos(t) * 30, 12, Math.sin(t) * 30); k.lookAt(0, 6, 0); },
-    klang() { if (spiel.modus !== 'parasit') SFX.vogel(); },
-  },
   ...WK.karten,
 };
 // ⚡ Speedrun: Zufalls-Strecke, Zisch und die Uhr (speedrun.js)
@@ -2731,7 +2616,7 @@ function ichBewegen(dt) {
   if (festAnzahl > 0) wrRollZiel = 0;
 
   // Rausgefallen? Zurück in die Mitte
-  if (karte.draussen && !karte.weit && karte.draussen(e.pos)) { if (e === ich) meldung('🌊 Platsch! Das Meer ist eiskalt<br><small>Zurück zum Start …</small>', '#9fd8ff', 1.8); SFX.platsch(); zufallsSpawn(e.pos); e.vel.set(0, 0, 0); }
+  if (karte.draussen && !karte.weit && karte.draussen(e.pos)) { if (e === ich) meldung(`${karte.draussenText || '🌊 Platsch! Das Meer ist eiskalt'}<br><small>Zurück zum Start …</small>`, '#9fd8ff', 1.8); if (!karte.draussenText) SFX.platsch(); zufallsSpawn(e.pos); e.vel.set(0, 0, 0); }
   if (e.pos.y < (karte.absturz ?? -5) || Math.abs(e.pos.x) > karte.rand + 6 || Math.abs(e.pos.z) > karte.rand + 6) { if (e === ich && karte.absturz) meldung('🌌 Ins All getrieben!<br><small>Zurück zur Station …</small>', '#9fd8ff', 1.8); zufallsSpawn(e.pos); e.vel.set(0, 0, 0); }
 
   // Verlauf für den Schwung merken
@@ -3097,7 +2982,7 @@ function botUpdate(e, dt) {
   // Steckt fest?
   if (e.pos.distanceTo(e.letztePos) < 1.2 * dt) e.steckT += dt; else e.steckT = Math.max(0, e.steckT - dt);
   e.letztePos.copy(e.pos);
-  if (karte.draussen && !karte.weit && karte.draussen(e.pos)) { if (e === ich) meldung('🌊 Platsch! Das Meer ist eiskalt<br><small>Zurück zum Start …</small>', '#9fd8ff', 1.8); SFX.platsch(); zufallsSpawn(e.pos); e.vel.set(0, 0, 0); }
+  if (karte.draussen && !karte.weit && karte.draussen(e.pos)) { if (e === ich) meldung(`${karte.draussenText || '🌊 Platsch! Das Meer ist eiskalt'}<br><small>Zurück zum Start …</small>`, '#9fd8ff', 1.8); if (!karte.draussenText) SFX.platsch(); zufallsSpawn(e.pos); e.vel.set(0, 0, 0); }
   if (e.pos.y < (karte.absturz ?? -5) || Math.abs(e.pos.x) > karte.rand + 6 || Math.abs(e.pos.z) > karte.rand + 6) { if (e === ich && karte.absturz) meldung('🌌 Ins All getrieben!<br><small>Zurück zur Station …</small>', '#9fd8ff', 1.8); zufallsSpawn(e.pos); e.vel.set(0, 0, 0); }
   // 🐒 Hände: aufstützen, abstoßen, nach vorne schwingen (animation.js)
   if (e.aHop) e.aHop.g = SCHWERKRAFT * (karte.schwer ? karte.schwer(e.pos) : 1);
@@ -3139,7 +3024,7 @@ function rundeStarten() {
   // ⏱️ Rundenzeit + 👹 Monster am Anfang (aus dem Menü / der Lobby)
   const zw = $('zeit').value, hw = $('hunter').value;
   spiel.phase = 'laeuft'; spiel.zeit = zw === 'auto' ? RUNDEN_ZEIT[spiel.modus] : +zw > 0 ? +zw : ENDLOS; spiel.sonarT = SONAR_ZEIT; spiel.aufT = AUFDECK_ZEIT; spiel.aufZeigen = 0;
-  if (spiel.modus === 'jagd' && zw === 'auto' && ['daecher', 'freizeitpark', 'spukschloss', 'eisberg'].includes(karte.id)) spiel.zeit = 240;   // 🧸 große Karten: weitere Wege, eine Minute mehr
+  if (spiel.modus === 'jagd' && zw === 'auto' && ['daecher', 'freizeitpark', 'spukschloss', 'eisberg', 'urwald'].includes(karte.id)) spiel.zeit = 240;   // 🧸 große Karten: weitere Wege, eine Minute mehr
   const liste = [...affen.values()];
   if (spiel.modus === 'sandbox') spiel.zeit = ENDLOS;
   if (spiel.modus === 'speedrun') spiel.zeit = SR_ZEIT;   // ⚡ immer höchstens 5 Minuten

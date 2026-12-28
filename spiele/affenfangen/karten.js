@@ -3,7 +3,8 @@
 //  w = Werkzeugkasten aus spiel.js (kiste, saeule, deko, boden, Texturen …)
 // =====================================================================
 import { fotoMerken } from './texturen.js?v=2';
-import { eisbergKarte } from './eisberg.js?v=4';
+import { eisbergKarte } from './eisberg.js?v=5';
+import { urwaldKarte } from './urwald.js?v=1';
 export function weitereKarten(w) {
   const { THREE, kiste, saeule, deko, boden, malTextur, flecken, zufall } = w;
 
@@ -518,6 +519,7 @@ export function weitereKarten(w) {
   };
 
   // ❄️ EISBERG: nach der Zeichnung vom Kind, steht in eisberg.js
+  const urwald = urwaldKarte(w, { MAT, M, streuen });   // 🌴 auch nach einer Zeichnung, steht in urwald.js
   const eisberg = eisbergKarte(w, { MAT, TEX, M, streuen });
 
   // =====================================================================
@@ -1543,98 +1545,6 @@ export function weitereKarten(w) {
       if (wahlRing) wahlRing.rotation.z = zeit;
     },
     klang(s) { w.mine().karte.klang(s); },
-  };
-
-  // =====================================================================
-  //  🌴 Extras für den Urwald: Felshöhle mit Kristallen, Dschungel-Hütten
-  // =====================================================================
-  const urwaldExtra = () => {
-    hoehle(-31, -31, [
-      '########',
-      '##K..O##',
-      '#..##..#',
-      '..#  #..',
-    ], MAT.fels);
-    haus({ x0: -25, z0: -16, x1: -19, z1: -11, wm: MAT.holzwand, dm: MAT.holzBrett, bm: MAT.holzBrett, art: 'holz', oeff: [{ s: 's', m: 0.5, t: 'tuer' }, { s: 'w', m: 0.5, t: 'fenster' }, { s: 'o', m: 0.5, t: 'fenster' }, { s: 'n', m: 0.3, t: 'tuer' }] });
-    bett(-24.7, -15.7, -22.8, -14.6); tisch(-20.5, -14, 1.2, 0.8);
-    // Zwei Stockwerke, an der Felswand – dahinter eine enge Gasse
-    haus({ x0: 25, z0: -15, x1: 30.4, z1: -8.5, stock: 2, wm: MAT.holzwand, dm: MAT.holzBrett, bm: MAT.holzBrett, art: 'holz', oeff: [{ s: 'w', m: 0.5, t: 'tuer' }, { s: 'n', m: 0.5, t: 'fenster' }, { s: 's', m: 0.4, t: 'tuer' }, { s: 'w', m: 0.4, t: 'fenster', st: 1 }, { s: 'o', m: 0.5, t: 'fenster', st: 1 }] });
-    regal(25.3, -14.7, 27.5, -14.3, 2.2); tisch(28.5, -12, 1.2, 0.8);
-
-    // ===== 🌍 Die neuen Gebiete außen herum (Karte geht jetzt bis ±48) =====
-    // 💦 Norden: Felsklippe mit Wasserfall und Teich
-    kiste(-14, 0, -48, 14, 15, -43, MAT.fels, 'stein');
-    kiste(-14, 0, -43, -7, 5, -40, MAT.fels, 'stein'); kiste(-14, 5, -43, -9, 9, -41.5, MAT.fels, 'stein');
-    kiste(7, 0, -43, 14, 7, -40, MAT.fels, 'stein'); kiste(9, 7, -43, 14, 11, -41.5, MAT.fels, 'stein');
-    kiste(-3, 14.6, -44, 3, 15.4, -42.6, MAT.fels, 'stein');   // Kante oben
-    const fallTex = malTextur(64, (g, n, z) => { g.fillStyle = '#7fd0f5'; g.fillRect(0, 0, n, n); for (let i = 0; i < 40; i++) { g.fillStyle = z() < 0.5 ? '#ffffff' : '#bfe8ff'; g.fillRect(z() * n, z() * n, 2 + z() * 3, 8 + z() * 20); } });
-    fallTex.repeat.set(2, 4);
-    urwaldDaten.fall = fallTex;
-    const fall = deko(new THREE.PlaneGeometry(4.6, 15), M({ map: fallTex, transparent: true, opacity: 0.85, emissive: 0x4aa0d0, emissiveIntensity: 0.3 }), 0, 7.5, -42.55, false);
-    fall.receiveShadow = false;
-    const teich = deko(new THREE.CircleGeometry(4.8, 28), MAT.wasser, 0, 0.05, -37, false); teich.rotation.x = -Math.PI / 2;
-    for (let k = 0; k < 14; k++) { const a = k / 14 * Math.PI * 2; if (Math.sin(a) < -0.6) continue; const st = deko(new THREE.DodecahedronGeometry(0.5 + (k % 3) * 0.2, 0), MAT.stein, Math.cos(a) * 5.2, 0.2, -37 + Math.sin(a) * 5.2); st.rotation.set(k, k * 2, 0); }
-    kiste(-1.2, 0, -38.2, 1.2, 0.5, -35.8, MAT.fels, 'stein');   // Stein im Teich zum Draufspringen
-    // 🏛️ Westen: alte Tempelruine mit Torbogen
-    kiste(-46, 0, -14, -36, 1.2, 14, MAT.fels, 'stein');
-    kiste(-46, 1.2, -14, -45, 5, 6, MAT.fels, 'stein'); kiste(-46, 1.2, 9, -45, 3.5, 14, MAT.fels, 'stein');
-    kiste(-45, 1.2, -14, -38, 4.2, -13, MAT.fels, 'stein'); kiste(-45, 1.2, 13, -40, 2.6, 14, MAT.fels, 'stein');
-    for (const z of [-10, -5, 0, 5, 10]) saeule(-37.2, z, 0.5, 1.2, z === 0 ? 2.5 : 5.5 - Math.abs(z) * 0.15, MAT.fels, 'stein');
-    kiste(-37.8, 5.5, -10.6, -36.6, 6.1, -4.4, MAT.fels, 'stein');                  // Balken über zwei Säulen
-    kiste(-42, 1.2, -3, -41, 6, -2, MAT.fels, 'stein'); kiste(-42, 1.2, 2, -41, 6, 3, MAT.fels, 'stein'); kiste(-42, 6, -3, -41, 7, 3, MAT.fels, 'stein');   // Torbogen
-    kiste(-36, 0, -2, -34.8, 0.6, 2, MAT.fels, 'stein');   // Stufe
-    kiste(-44, 1.2, 8, -42, 2, 10, MAT.fels, 'stein'); kiste(-40, 1.2, -9, -39, 1.7, -7, MAT.fels, 'stein');
-    // 🎋 Osten: Bambuswald (enge Stangen zum Durchschwingen)
-    const bz = zufall(99), bambus = [];
-    for (let x = 35; x <= 45.5; x += 2.1) for (let z = -32; z <= 16; z += 2.1) {
-      const px = x + (bz() - 0.5) * 1.2, pz = z + (bz() - 0.5) * 1.2;
-      if (bz() < 0.18) continue;
-      bambus.push([px, pz, 7 + bz() * 5]);
-    }
-    stangen(bambus, 0.13, MAT.bambus, 'holz');
-    streuen(bambus.length * 2, new THREE.ConeGeometry(0.5, 1.6, 4), MAT.blatt2, z => { const b = bambus[Math.floor(z() * bambus.length)]; return [b[0] + (z() - 0.5) * 0.6, b[2] - z() * 2, b[1] + (z() - 0.5) * 0.6, 0.8 + z() * 0.6]; });
-    // 🌳 Südwesten: Urwaldriesen mit Hängebrücken
-    const rb = [[-42, 34], [-34, 34], [-34, 42.5], [-43, 42.5]];
-    for (const [x, z] of rb) riesenBaum(x, z, 1.2, 15, [[6, 2.2], [11, 1.6]]);
-    kiste(-39.8, 6, 33.5, -36.2, 6.25, 34.5, MAT.holzBrett, 'holz');
-    kiste(-34.5, 6, 36.2, -33.5, 6.25, 40.3, MAT.holzBrett, 'holz');
-    kiste(-40.8, 6, 42, -36.2, 6.25, 43, MAT.holzBrett, 'holz');
-    kiste(-37.2, 11, 34, -36, 11.2, 42.5, MAT.holzBrett, 'holz');   // hoher Steg quer drüber
-    // 🍄 Südosten: Pilz-Lichtung und Felsbogen
-    for (const [x, z, g] of [[34, 34, 1], [40, 40, 1.3], [44, 33, 0.9], [36, 44, 1.1]]) pilz(x, z, g);
-    kiste(40, 0, 30, 42, 6, 32, MAT.fels, 'stein'); kiste(44, 0, 30, 46, 7, 32, MAT.fels, 'stein'); kiste(40, 6, 30, 46, 7.5, 32, MAT.fels, 'stein');
-    // 🌳 Nordost + Nordwest: noch mehr Kletterbäume
-    for (const [x, z] of [[24, -38], [34, -42], [42, -36], [-24, -40], [-34, -36], [-42, -42], [42, 24], [-42, 24]]) riesenBaum(x, z, 0.8, 10, [[4, 1.8]]);
-    // 🪢 Lianen an den Felswänden
-    const lz = zufall(5);
-    for (let k = 0; k < 60; k++) {
-      const seite = k % 4, t = (lz() - 0.5) * 92, l = 3 + lz() * 5;
-      const [x, z] = seite === 0 ? [-47.9, t] : seite === 1 ? [47.9, t] : seite === 2 ? [t, -47.9] : [t, 47.9];
-      deko(new THREE.CylinderGeometry(0.05, 0.05, l, 5), MAT.blatt, x, 9 - l / 2, z, false);
-    }
-    // 🌿 Gras, Farne, Blumen, Steine überall
-    const frei = (z) => { const x = (z() - 0.5) * 94, zz = (z() - 0.5) * 94; if (belegt(x, zz) || (zz > 24.6 && zz < 29.4) || Math.hypot(x, zz + 37) < 5) return null; return [x, zz]; };
-    streuen(2600, new THREE.ConeGeometry(0.07, 0.5, 3), MAT.gras, z => { const p = frei(z); return p && [p[0], 0.2, p[1], 0.8 + z() * 0.8]; });
-    streuen(1400, new THREE.ConeGeometry(0.08, 0.4, 3), MAT.gras2, z => { const p = frei(z); return p && [p[0], 0.15, p[1], 0.8 + z() * 0.8]; });
-    streuen(260, new THREE.ConeGeometry(0.6, 0.9, 5, 1, true), MAT.blatt2, z => { const p = frei(z); return p && [p[0], 0.4, p[1], 0.7 + z() * 0.8]; }, true);
-    const blumeGeo = new THREE.SphereGeometry(0.09, 6, 4);
-    for (const farbe of [0xff5a8a, 0xffd23f, 0xb07aff, 0xffffff]) streuen(140, blumeGeo, M({ color: farbe, emissive: farbe, emissiveIntensity: 0.15 }), z => { const p = frei(z); return p && [p[0], 0.25 + z() * 0.15, p[1], 1]; });
-    streuen(160, new THREE.DodecahedronGeometry(0.35, 0), MAT.stein, z => { const p = frei(z); return p && [p[0], 0.08, p[1], 0.4 + z() * 1.2, z() * 6, 0.3 + z() * 0.5]; }, true);
-    // ✨ Glühwürmchen (nur nachts zu sehen)
-    const gp = new Float32Array(300 * 3), gz = zufall(77);
-    for (let i = 0; i < 300; i++) { gp[i * 3] = (gz() - 0.5) * 92; gp[i * 3 + 1] = 0.5 + gz() * 4; gp[i * 3 + 2] = (gz() - 0.5) * 92; }
-    const gg = new THREE.BufferGeometry(); gg.setAttribute('position', new THREE.BufferAttribute(gp, 3));
-    urwaldDaten.gluehen = new THREE.Points(gg, new THREE.PointsMaterial({ color: 0xfff27a, size: 0.18, transparent: true, opacity: 0.9 }));
-    w.gruppe.add(urwaldDaten.gluehen);
-  };
-  const urwaldDaten = { fall: null, gluehen: null };
-  const urwaldUpdate = (dt, zeit, nacht) => {
-    if (urwaldDaten.fall) urwaldDaten.fall.offset.y += dt * 1.6;   // 💦 Wasser fällt
-    const g = urwaldDaten.gluehen;
-    if (g) {
-      g.visible = !!nacht;
-      if (nacht) { const p = g.geometry.attributes.position; for (let i = 0; i < p.count; i++) { p.setY(i, p.getY(i) + Math.sin(zeit * 2 + i) * dt * 0.3); p.setX(i, p.getX(i) + Math.cos(zeit * 1.3 + i * 2) * dt * 0.3); } p.needsUpdate = true; }
-    }
   };
 
   // =====================================================================
@@ -2915,7 +2825,7 @@ export function weitereKarten(w) {
   const DEKO = {
     urwald() {
       const zz = zufall(9101);
-      verteilen(zz, 48, [['stamm', 10], ['feuer', 2, { r: 2.5 }], ['kiste_bananen', 8], ['kisten', 6], ['totem', 5], ['fass', 4]], { mitteFrei: 14, wo: (x, z) => !((z > 23 && z < 31) || Math.hypot(x, z + 37) < 6) });
+      verteilen(zz, 49, [['stamm', 4, { r: 2.2 }], ['kiste_bananen', 6], ['kisten', 3], ['totem', 4], ['fass', 2]], { wo: urwald.dekoFrei });
     },
     backrooms() {
       const zz = zufall(9202), { N, Z, R } = BR;
@@ -2994,5 +2904,5 @@ export function weitereKarten(w) {
     return karten;
   };
 
-  return { karten: mitDeko({ backrooms, baustelle, eisberg, daecher, freizeitpark, spukschloss, raumstation, lobby }), urwaldExtra: () => { HAEUSER.length = 0; urwaldExtra(); try { einrichtenAlle('huette'); DEKO.urwald(); buecherBauen(); } catch (e) { console.warn('Deko-Fehler urwald', e); } }, urwaldUpdate };
+  return { karten: mitDeko({ urwald, backrooms, baustelle, eisberg, daecher, freizeitpark, spukschloss, raumstation, lobby }) };
 }
