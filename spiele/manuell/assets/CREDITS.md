@@ -18,3 +18,5 @@
 - `assets/models/monster_frost_v1.glb` – KI-3D-Modell (TRELLIS.2), Prompt: "aus assets/bilder/monster_frost_v1.png", Seed 172893342, 2026-12-29
 - `assets/models/monster_drachi_v1.glb` – KI-3D-Modell (TRELLIS.2), Prompt: "aus assets/bilder/monster_drachi_v1.png", Seed 576947195, 2026-12-29
 - `assets/models/monster_kaktus_v1.glb` – KI-3D-Modell (TRELLIS.2), Prompt: "aus assets/bilder/monster_kaktus_v1.png", Seed 1254134041, 2026-12-29
+- `assets/models/monster_wolke_v1.glb` – KI-3D-Modell (TRELLIS.2), Prompt: "aus assets/bilder/monster_wolke_v1.png", Seed 1480452980, 2026-12-29
+- `assets/models/monster_streifen_v1.glb` – KI-3D-Modell (TRELLIS.2), Prompt: "aus assets/bilder/monster_streifen_v1.png", Seed 101591258, 2026-12-29
