@@ -172,10 +172,11 @@ export function parkKarte(w, { MAT, M, streuen }) {
 
   // ---------- 😱 Grusel-Deko und Schreckfiguren ----------
   let G1 = null;
+  const schwade = () => { const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'), v = g.createRadialGradient(64, 64, 0, 64, 64, 64); v.addColorStop(0, '#ffffffff'); v.addColorStop(1, '#ffffff00'); g.fillStyle = v; g.fillRect(0, 0, 128, 128); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; };
   const gruselStoffe = () => G1 || (G1 = {
     haut: M({ color: 0x4f7a3a, roughness: 0.8, emissive: 0x14240c }), lila: M({ color: 0x57206a, roughness: 0.7, emissive: 0x1c0626 }), fell: M({ color: 0x17121a, roughness: 1, emissive: 0x0a060c }),
     bein: M({ color: 0xe9dfc4, roughness: 0.8, emissive: 0x4a4434 }), weiss: M({ color: 0xffffff, emissive: 0xdfeeff, emissiveIntensity: 0.9 }), rot: M({ color: 0xff2020, emissive: 0xff1010, emissiveIntensity: 1.6 }),
-    gelb: M({ color: 0xffe020, emissive: 0xffc000, emissiveIntensity: 1.4 }), schlund: M({ color: 0x3a0008, emissive: 0x2a0004, roughness: 1, side: THREE.DoubleSide }), nebel: M({ color: 0x8aa0c0, transparent: true, opacity: 0.09, depthWrite: false }),
+    gelb: M({ color: 0xffe020, emissive: 0xffc000, emissiveIntensity: 1.4 }), schlund: M({ color: 0x3a0008, emissive: 0x2a0004, roughness: 1, side: THREE.DoubleSide }), nebel: new THREE.MeshBasicMaterial({ map: schwade(), color: 0x8aa0c0, transparent: true, opacity: 0.16, depthWrite: false }),
     netz: new THREE.LineBasicMaterial({ color: 0xbfc4d8, transparent: true, opacity: 0.45 }), kette: M({ color: 0x5a5e66, metalness: 0.7, roughness: 0.45 }),
   });
   const kugel = (g, m, x, y, z, a, b = a, c = a) => { const o = nurDa(g, new THREE.SphereGeometry(1, 16, 12), m, x, y, z); o.scale.set(a, b, c); return o; };
@@ -252,20 +253,24 @@ export function parkKarte(w, { MAT, M, streuen }) {
     F.blitzLicht = licht(0, -20, 0, 0xff2030, 0, 9);
     for (let k = 0; k < 14; k++) {   // 👀 Augen, die aus dem Dunkeln schauen
       const q = amWeg((k + 0.3) / 14), s = k % 2 ? 1 : -1, x = q.x - q.tz * (GANG - 0.06) * s, zz = q.z + q.tx * (GANG - 0.06) * s;
-      if (gangAbstand(x, zz) < GANG - 0.25 || imNotraum(x, zz, 1)) continue;
+      if (gangAbstand(x, zz) < GANG - 0.25 || imNotraum(x, zz, 2.5)) continue;
       const g = new THREE.Group(); g.position.set(x, 1.2 + z() * 2, zz); g.lookAt(q.x, g.position.y, q.z); w.gruppe.add(g);
       for (const a of [-0.14, 0.14]) kugel(g, k % 3 ? C.rot : C.gelb, a, 0, 0, 0.07, 0.04, 0.03);
       F.augen.push({ g, w: k * 2.3 });
     }
     for (let k = 0; k < 16; k++) {   // 🕸️ Spinnweben oben in den Ecken + ⛓️ Ketten
       const q = amWeg((k + 0.7) / 16), s = k % 2 ? 1 : -1, x = q.x - q.tz * (GANG - 0.05) * s, zz = q.z + q.tx * (GANG - 0.05) * s;
-      if (gangAbstand(x, zz) < GANG - 0.25 || imNotraum(x, zz, 1)) continue;
+      if (gangAbstand(x, zz) < GANG - 0.25 || imNotraum(x, zz, 2.5)) continue;
       const ix = q.tz * s, iz = -q.tx * s, pts = [], ecke = V(x, GH - 0.02, zz), arme = [V(x + q.tx * 1.4, GH, zz + q.tz * 1.4), V(x + ix * 1.1, GH, zz + iz * 1.1), V(x + q.tx * 0.2, GH - 1.4, zz + q.tz * 0.2), V(x - q.tx * 1.2, GH - 0.1, zz - q.tz * 1.2)];
       arme.forEach((a, i) => { pts.push(ecke, a); const b = arme[(i + 1) % arme.length]; for (const f of [0.35, 0.65, 0.95]) pts.push(ecke.clone().lerp(a, f), ecke.clone().lerp(b, f)); });
       w.gruppe.add(new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(pts), C.netz));
       if (k % 3 === 0) for (let i = 0; i < 9; i++) { const o = deko(new THREE.TorusGeometry(0.09, 0.022, 5, 10), C.kette, x + ix * 0.5, GH - 0.1 - i * 0.14, zz + iz * 0.5, false); o.rotation.y = i % 2 * Math.PI / 2; }
     }
-    for (let k = 0; k < 40; k++) { const q = amWeg(k / 40), o = deko(new THREE.SphereGeometry(1, 8, 6), C.nebel, q.x + (z() - 0.5) * 2.5, 0.1, q.z + (z() - 0.5) * 2.5, false); o.scale.set(1.4 + z(), 0.28, 1.4 + z()); }   // 🌫️ Bodennebel
+    for (let k = 0; k < 90; k++) {   // 🌫️ Bodennebel: weiche Schwaden mitten im Gang
+      const q = amWeg(k / 90), x = q.x + (z() - 0.5) * 1.4, zz = q.z + (z() - 0.5) * 1.4, gr = 1.6 + z() * 0.8;
+      if (gangAbstand(x, zz) > GANG - gr / 2 || imNotraum(x, zz, 2)) continue;
+      const o = deko(new THREE.PlaneGeometry(gr, gr), C.nebel, x, 0.14 + z() * 0.25, zz, false); o.rotation.x = -Math.PI / 2; o.receiveShadow = false;
+    }
   };
 
   // ---------- 👻 Geisterbahn ----------
@@ -317,12 +322,13 @@ export function parkKarte(w, { MAT, M, streuen }) {
     for (let k = 0; k < 7; k++) {   // Skelette an der Wand
       const i = Math.floor(k / 7 * RUNDm.length + 2) % RUNDm.length, [x, zz] = RUNDm[i], [a, b] = RUNDm[(i + 1) % RUNDm.length], lg = Math.hypot(a - x, b - zz) || 1;
       for (const s of [1, -1]) {
-        const px = x - (b - zz) / lg * GANG * s * 0.97, pz = zz + (a - x) / lg * GANG * s * 0.97; if (gangAbstand(px, pz) < GANG - 0.25 || imNotraum(px, pz, 0.5)) continue;
+        const px = x - (b - zz) / lg * GANG * s * 0.97, pz = zz + (a - x) / lg * GANG * s * 0.97; if (gangAbstand(px, pz) < GANG - 0.25 || imNotraum(px, pz, 3)) continue;
         const g = new THREE.Group(); g.position.set(px, 0, pz); g.lookAt(x, 0, zz); w.gruppe.add(g);
         nurDa(g, new THREE.SphereGeometry(0.22, 10, 8), S.knochen, 0, 2.05, 0);
         for (const q of [-0.09, 0.09]) nurDa(g, new THREE.SphereGeometry(0.05, 6, 5), S.schwarz, q, 2.08, 0.2);
         nurDa(g, new THREE.CylinderGeometry(0.04, 0.04, 0.9, 6), S.knochen, 0, 1.4, 0);
         for (let r = 0; r < 4; r++) nurDa(g, new THREE.BoxGeometry(0.5 - r * 0.06, 0.06, 0.08), S.knochen, 0, 1.7 - r * 0.15, 0.03);
+        nurDa(g, new THREE.BoxGeometry(0.42, 0.16, 0.12), S.knochen, 0, 0.95, 0); nurDa(g, new THREE.BoxGeometry(0.56, 0.08, 0.09), S.knochen, 0, 1.82, 0);
         for (const q of [-1, 1]) { nurDa(g, new THREE.CylinderGeometry(0.035, 0.035, 0.7, 5), S.knochen, q * 0.36, 1.55, 0, 0, 0, q * 0.7); nurDa(g, new THREE.CylinderGeometry(0.045, 0.045, 0.9, 5), S.knochen, q * 0.15, 0.5, 0, 0, 0, q * 0.12); }
         break;
       }
