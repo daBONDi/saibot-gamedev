@@ -261,9 +261,10 @@ export function parkKarte(w, { MAT, M, streuen }) {
     F.rutsche.length = 0;
     const oben = GH + 0.4, lang = 7.5, n = 22;
     for (let k = 0; k < n; k++) {
-      const c = { typ: 'box', x0: rx - 1.1, x1: rx + 1.1, z0: GR.z1 + k * lang / n, z1: GR.z1 + (k + 1) * lang / n, y0: oben - (k + 1) * oben / n - 0.25, y1: oben - (k + 1) * oben / n + 0.02, bew: { x: 0, y: 0, z: 0 } };
+      const c = { typ: 'box', x0: rx - 1.1, x1: rx + 1.1, z0: GR.z1 + k * lang / n, z1: GR.z1 + (k + 1) * lang / n, y0: oben - k * oben / n - 0.25, y1: oben - k * oben / n + 0.01, bew: { x: 0, y: 0, z: 0 } };
       w.koll.push(c); F.rutsche.push(c);
     }
+    { const c = { typ: 'box', x0: rx - 1.1, x1: rx + 1.1, z0: GR.z1 - 0.7, z1: GR.z1, y0: oben - 0.25, y1: oben + 0.05, bew: { x: 0, y: 0, z: 0 } }; w.koll.push(c); F.rutsche.push(c); }   // Einstieg oben
     const schraeg = Math.atan2(oben, lang), l = Math.hypot(oben, lang);
     for (const [dx, b, h, dy, m] of [[0, 2.2, 0.1, -0.05, S.rutsche], [-1.15, 0.14, 0.6, 0.2, S.rot], [1.15, 0.14, 0.6, 0.2, S.rot]]) {
       const o = deko(new THREE.BoxGeometry(b, h, l), m, rx + dx, oben / 2 + dy, GR.z1 + lang / 2); o.rotation.x = schraeg; o.userData.art = 'metall'; w.fassbar.push(o);
