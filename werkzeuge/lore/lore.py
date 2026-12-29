@@ -110,7 +110,8 @@ for k in range(4):
     a = math.pi/4 + k*math.pi/2; x, y = 0.058*math.cos(a), -0.85+0.058*math.sin(a)
     stab('gitter', [(x, y, 1.015), (x, y, 1.14)], 0.007, EISEN)
 add('laternenboden', 'cyl(0.072,0.025,segs=20,z0=0) | move(0,-0.85,0.995)', EISEN)
-stab('stiel', [(0.57, -0.2, 0.185 if OHNE else 0.12), (0.5, 0.22, 0.97)], 0.024, HOLZ)
+stab('stiel', [(0.505, 0.07, 0.68), (0.5, 0.22, 0.97)], 0.024, HOLZ)
+stab('halter', [(0.41, 0.18, 0.925), (0.53, 0.18, 0.925), (0.535, 0.18, 0.965)], 0.014, EISEN)
 stab('hacke', [(0.5, 0.0, 0.93), (0.502, 0.1, 0.985), (0.502, 0.22, 0.975), (0.502, 0.34, 0.945), (0.5, 0.43, 0.86)], 0.022, BLANK)
 kasten('hackenkopf', (0.07, 0.085, 0.07), (0.5, 0.22, 0.975), EISEN)
 if OHNE: out = [z + ' | move(0,0,-0.16)' for z in out]   # Räder stehen auf dem Boden
