@@ -1,5 +1,6 @@
 """Detaillierte Minen-Lore. Aufruf: bash bauen.sh ziel.glb   |   1 Einheit = 1 m, Z oben, vorne = -Y (Länge in Y)."""
-import math, random
+import math, random, sys
+OHNE = '--ohne-schienen' in sys.argv
 random.seed(7)
 out, nr = [], [0]
 def M(n, c, me=0.0, r=0.8, extra=''): return 'mat("%s", color=(%s,%s,%s), metallic=%s, roughness=%s%s)' % (n, *c, me, r, extra)
@@ -18,15 +19,16 @@ def quer(pre, profil, x, y, z, seite, mat, segs=28):   # Drehkörper um die X-Ac
     add(pre, 'revolve([%s], segs=%d) | rot(0,%d,0) | move%s' % (','.join('(%.4f,%.4f)' % q for q in profil), segs, 90*seite, P((x,y,z))), mat)
 
 # ---------- Gleis ----------
-for i in range(8):
-    y = -0.91 + i*0.26
-    kasten('schwelle', (1.02, 0.14, 0.075), (random.uniform(-0.02,0.02), y, 0.0375), HOLZ, 0.012)
+if not OHNE:
+    for i in range(8):
+        y = -0.91 + i*0.26
+        kasten('schwelle', (1.02, 0.14, 0.075), (random.uniform(-0.02,0.02), y, 0.0375), HOLZ, 0.012)
+        for s in (-1, 1):
+            kasten('platte', (0.13, 0.1, 0.014), (s*0.35, y, 0.082), EISEN, 0.003)
+            for t in (-1, 1): niete((s*0.35 + t*0.048, y, 0.092), 0.012)
     for s in (-1, 1):
-        kasten('platte', (0.13, 0.1, 0.014), (s*0.35, y, 0.082), EISEN, 0.003)
-        for t in (-1, 1): niete((s*0.35 + t*0.048, y, 0.092), 0.012)
-for s in (-1, 1):
-    for b, h, z in ((0.085, 0.022, 0.1), (0.022, 0.06, 0.135), (0.05, 0.035, 0.175)):
-        kasten('schiene', (b, 2.05, h), (s*0.35, 0, z), BLANK if z > 0.16 else EISEN, 0.005)
+        for b, h, z in ((0.085, 0.022, 0.1), (0.022, 0.06, 0.135), (0.05, 0.035, 0.175)):
+            kasten('schiene', (b, 2.05, h), (s*0.35, 0, z), BLANK if z > 0.16 else EISEN, 0.005)
 
 # ---------- Räder, Achsen, Lager ----------
 RZ, RY = 0.375, 0.36
@@ -108,7 +110,8 @@ for k in range(4):
     a = math.pi/4 + k*math.pi/2; x, y = 0.058*math.cos(a), -0.85+0.058*math.sin(a)
     stab('gitter', [(x, y, 1.015), (x, y, 1.14)], 0.007, EISEN)
 add('laternenboden', 'cyl(0.072,0.025,segs=20,z0=0) | move(0,-0.85,0.995)', EISEN)
-stab('stiel', [(0.57, -0.2, 0.12), (0.5, 0.22, 0.97)], 0.024, HOLZ)
+stab('stiel', [(0.57, -0.2, 0.185 if OHNE else 0.12), (0.5, 0.22, 0.97)], 0.024, HOLZ)
 stab('hacke', [(0.5, 0.0, 0.93), (0.502, 0.1, 0.985), (0.502, 0.22, 0.975), (0.502, 0.34, 0.945), (0.5, 0.43, 0.86)], 0.022, BLANK)
 kasten('hackenkopf', (0.07, 0.085, 0.07), (0.5, 0.22, 0.975), EISEN)
+if OHNE: out = [z + ' | move(0,0,-0.16)' for z in out]   # Räder stehen auf dem Boden
 print('\n'.join(out))
