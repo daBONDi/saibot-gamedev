@@ -5,7 +5,8 @@
 // =====================================================================
 import { zeichenKasten } from './zeichnung.js?v=2';
 import { fotoMerken } from './texturen.js?v=2';
-import { warenRegale } from './waren.js?v=1';
+import { warenRegale } from './waren.js?v=2';
+import { modeLaden } from './mode.js?v=1';
 export function daecherKarte(w, { MAT, M, streuen }) {
   const { THREE, kiste, saeule, deko, boden, malTextur, flecken, zufall } = w;
   const { inPoly, linie, kurve, block, flaeche, wegeNetz } = zeichenKasten(w, { MAT });
@@ -163,17 +164,22 @@ export function daecherKarte(w, { MAT, M, streuen }) {
       warenRegale(w, streuen, regale);   // 📦 richtige Waren, steht in waren.js
       for (const y of [906, 934]) { kiste(X(446), 0, Z(y) - 0.4, X(462), 1, Z(y) + 0.4, S.bunt[1], 'metall'); deko(new THREE.BoxGeometry(0.5, 0.4, 0.4), S.metall, X(454), 1.2, Z(y)); }
       licht(X(525), 4.8, Z(916), 0xf4fbff, 20, 16); licht(X(660), 4.8, Z(916), 0xf4fbff, 20, 16);
-      schild('SUPERMARKT', X(610), 4.3, Z(872) - T - 0.03, Math.PI, 9, '#7dffa0');
+      schild('SUPERMARKT', X(526), 4.3, Z(872) - T - 0.03, Math.PI, 9, '#7dffa0');
       wandStueck(false, 632, 648, 868, SH, S.fass[3], [[736, 786, LOCH]], S.putzRosa, 1); wandStueck(false, 742, 648, 868, SH, S.fass[3], [], S.putzRosa, -1);
       wandStueck(true, 648, 632, 742, SH, S.fass[3], [], S.putzRosa, 1);
       dachPlatte(632, 648, 742, 866, SH, S);
       flaeche(PL([[632, 648], [742, 648], [742, 868], [632, 868]]), 0.02, S.holz);
+      const staender = [];
       for (const y of [682, 718, 800, 838]) for (const x of [660, 712]) {   // Kleiderständer
         for (const s of [-1.1, 1.1]) saeule(X(x) + s, Z(y), 0.07, 0, 1.9, S.metall, 'metall');
         kiste(X(x) - 1.15, 1.85, Z(y) - 0.05, X(x) + 1.15, 1.95, Z(y) + 0.05, S.metall, 'metall');
-        for (let k = 0; k < 6; k++) deko(new THREE.BoxGeometry(0.22, 0.9, 0.55), S.bunt[(k + x + y) % 8], X(x) - 0.85 + k * 0.34, 1.35, Z(y));
+        staender.push([X(x), Z(y)]);
       }
-      for (const [x, y, f] of [[690, 664, 7], [716, 760, 5], [690, 854, 1]]) { saeule(X(x), Z(y), 0.3, 0, 1.5, S.bunt[f], 'holz'); deko(new THREE.SphereGeometry(0.28, 10, 8), S.innen, X(x), 1.8, Z(y)); }
+      modeLaden(w, streuen, { staender, puppen: [[690, 664, 0], [716, 760, -Math.PI / 2], [690, 854, Math.PI]].map(([x, y, ry]) => [X(x), Z(y), ry]) });   // 👗 steht in mode.js
+      { // rosa Rückwand, sonst sieht man hinten die Hauswand vom Supermarkt
+        const b = X(742) - X(632), g = new THREE.PlaneGeometry(b, SH), uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * b / 2, uv.getY(i) * SH / 2);
+        deko(g, S.putzRosa, X(687), SH / 2, Z(872) - T - 0.04, false).rotation.y = Math.PI;
+      }
       licht(X(688), 4.8, Z(705), 0xffe0f0, 18, 14); licht(X(688), 4.8, Z(820), 0xffe0f0, 18, 14);
       schild('MODEGESCHÄFT', X(632) - T - 0.03, 4.3, Z(700), -Math.PI / 2, 8, '#ff9ae0');
       // ===== 🍹 Bar =====
