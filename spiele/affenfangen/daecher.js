@@ -32,7 +32,7 @@ export function daecherKarte(w, { MAT, M, streuen }) {
   const nahKoll = (x, z) => Math.min(9, ...w.koll.map(c => c.y0 > 1.5 || c.y1 < 0.2 ? 9 : c.typ === 'box' ? Math.hypot(Math.max(c.x0 - x, 0, x - c.x1), Math.max(c.z0 - z, 0, z - c.z1)) : Math.hypot(x - c.x, z - c.z) - c.r));
 
   // ---------- 🎨 Materialien ----------
-  const fensterMats = [], lampen = [];
+  const fensterMats = [], lampen = [], enten = [];
   // Hausfassade mit Fenstern: eine Textur = 12 × 12 m
   const fassade = (wand, glas, rahmen, band, opt = {}) => {
     const fenster = [];
@@ -60,6 +60,9 @@ export function daecherKarte(w, { MAT, M, streuen }) {
         fassade('#8fc2ad', '#2f4858', '#f4f0e6', '#74a894'), fassade('#e3b26a', '#3a3a4a', '#fff4e0', '#c8954e')],
       dach: korn('#6c6a6e', ['#5a585c', '#7e7c80', '#4e4c50'], 500, 1, 6), pflaster: korn('#8d877f', ['#7c766e', '#9d978f', '#857f77'], 500, 3, 9),
       gasse: korn('#35333a', ['#29272e', '#423f47', '#1f1d24'], 500, 2, 8), rasen: korn('#5c9a48', ['#6cae52', '#4c843a', '#77b85c'], 500, 2, 9), ufer: korn('#a8a29a', ['#9a948c', '#b8b2aa'], 120, 2, 8),
+      putzGruen: korn('#cfe0c8', ['#c2d4ba', '#dcead6'], 120, 3, 12), putzRosa: korn('#f0d4dc', ['#e6c6d0', '#f8e2e8'], 120, 3, 12),
+      decke: M({ color: 0xece6da, emissive: 0x8a8478, roughness: 1 }), pink: M({ color: 0xff4fb0, emissive: 0xc0207a, emissiveIntensity: 0.6 }),
+      wasserHell: M({ color: 0xbfeaff, emissive: 0x2a8ab0, emissiveIntensity: 0.4, transparent: true, opacity: 0.7 }),
       innen: korn('#d8c9ae', ['#cbbca0', '#e4d6bc'], 160, 3, 12), museum: korn('#b9b3c4', ['#aaa3b6', '#c8c3d2'], 160, 3, 12), ziegelDunkel: korn('#5a3a34', ['#4a2e2a', '#6a463e', '#3a2420'], 400, 3, 10),
       metall: M({ color: 0x2c2d33, roughness: 0.5, metalness: 0.6 }), blech: M({ color: 0x9aa2aa, roughness: 0.45, metalness: 0.6 }), holz: M({ color: 0x8a5c34, roughness: 0.9 }), knochen: M({ color: 0xe9dfc4, roughness: 0.8 }),
       wasser: M({ color: 0x1fa6c8, roughness: 0.08, metalness: 0.1, transparent: true, opacity: 0.85 }), glas: M({ color: 0xbfe8ff, roughness: 0.05, transparent: true, opacity: 0.3 }),
@@ -83,12 +86,18 @@ export function daecherKarte(w, { MAT, M, streuen }) {
   // Meter-Kiste aus Foto-Punkten
   const haus = (x0, y0, x1, y1, u, o, mat, art = 'stein') => kiste(X(x0), u, Z(y0), X(x1), o, Z(y1), mat, art);
   // Wand in x-Richtung (bei y) oder z-Richtung (bei x); tueren = [[von, bis, Höhe]] in Foto-Punkten
-  const wandStueck = (quer, fix, a, b, hoch, mat, tueren = []) => {
+  // innen = helle Wand auf der Seite zum Raum (seite: 1 = Richtung +x/+z, -1 = andere)
+  const wandStueck = (quer, fix, a, b, hoch, aussen, tueren = [], innen = null, seite = 1) => {
+    let mat = aussen;
+    if (innen) { mat = Array(6).fill(aussen); mat[(quer ? 4 : 0) + (seite > 0 ? 0 : 1)] = innen; }
     const stueck = (p, q, u) => { if (q - p < 1) return; if (quer) kiste(X(p), u, Z(fix) - T, X(q), hoch, Z(fix) + T, mat, 'stein'); else kiste(X(fix) - T, u, Z(p), X(fix) + T, hoch, Z(q), mat, 'stein'); };
     let p = a; for (const [v, bis, h] of tueren) { stueck(p, v, 0); stueck(v, bis, h); p = bis; }
     stueck(p, b, 0);
   };
-  const dachPlatte = (x0, y0, x1, y1, h, S0) => { kiste(X(x0) - T, h, Z(y0) - T, X(x1) + T, h + 0.35, Z(y1) + T, S0.dach, 'stein'); daecherListe.push([X(x0), Z(y0), X(x1), Z(y1), h + 0.35]); };
+  const dachPlatte = (x0, y0, x1, y1, h, S0) => { kiste(X(x0) - T, h, Z(y0) - T, X(x1) + T, h + 0.35, Z(y1) + T, S0.dach, 'stein'); daecherListe.push([X(x0), Z(y0), X(x1), Z(y1), h + 0.35]);
+    const d = deko(new THREE.PlaneGeometry(X(x1) - X(x0), Z(y1) - Z(y0)), S0.decke, (X(x0) + X(x1)) / 2, h - 0.02, (Z(y0) + Z(y1)) / 2, false); d.rotation.x = Math.PI / 2; d.receiveShadow = false;
+    for (let x = X(x0) + 2; x < X(x1) - 1; x += 4) for (let z = Z(y0) + 2; z < Z(y1) - 1; z += 4) deko(new THREE.BoxGeometry(1.4, 0.06, 0.5), S0.laterne, x, h - 0.06, z, false);
+  };
 
   return {
     id: 'daecher', name: '🏙️ Stadt-Dächer', rand: 48,
@@ -141,8 +150,8 @@ export function daecherKarte(w, { MAT, M, streuen }) {
       schild('MUSEUM', X(360), 4.6, Z(372) - T - 0.03, Math.PI, 6, '#ffe07a'); schild('MUSEUM', X(440) + T + 0.03, 4.6, Z(500), Math.PI / 2, 6, '#ffe07a');
       // ===== 🛒 Supermarkt und 👗 Modegeschäft =====
       const SH = 5.5;
-      wandStueck(true, 872, 434, 745, SH, S.fass[1], [[500, 552, LOCH]]); wandStueck(true, 960, 434, 745, SH, S.fass[1]);
-      wandStueck(false, 434, 872, 960, SH, S.fass[1]); wandStueck(false, 745, 872, 960, SH, S.fass[1]);
+      wandStueck(true, 872, 434, 745, SH, S.fass[1], [[500, 552, LOCH]], S.putzGruen, 1); wandStueck(true, 960, 434, 745, SH, S.fass[1], [], S.putzGruen, -1);
+      wandStueck(false, 434, 872, 960, SH, S.fass[1], [], S.putzGruen, 1); wandStueck(false, 745, 872, 960, SH, S.fass[1], [], S.putzGruen, -1);
       dachPlatte(434, 872, 745, 960, SH, S);
       flaeche(PL([[434, 872], [745, 872], [745, 960], [434, 960]]), 0.02, S.ufer);
       const waren = [];
@@ -155,8 +164,8 @@ export function daecherKarte(w, { MAT, M, streuen }) {
       for (const y of [906, 934]) { kiste(X(446), 0, Z(y) - 0.4, X(462), 1, Z(y) + 0.4, S.bunt[1], 'metall'); deko(new THREE.BoxGeometry(0.5, 0.4, 0.4), S.metall, X(454), 1.2, Z(y)); }
       licht(X(525), 4.8, Z(916), 0xf4fbff, 20, 16); licht(X(660), 4.8, Z(916), 0xf4fbff, 20, 16);
       schild('SUPERMARKT', X(610), 4.3, Z(872) - T - 0.03, Math.PI, 9, '#7dffa0');
-      wandStueck(false, 632, 648, 868, SH, S.fass[3], [[736, 786, LOCH]]); wandStueck(false, 742, 648, 868, SH, S.fass[3]);
-      wandStueck(true, 648, 632, 742, SH, S.fass[3]);
+      wandStueck(false, 632, 648, 868, SH, S.fass[3], [[736, 786, LOCH]], S.putzRosa, 1); wandStueck(false, 742, 648, 868, SH, S.fass[3], [], S.putzRosa, -1);
+      wandStueck(true, 648, 632, 742, SH, S.fass[3], [], S.putzRosa, 1);
       dachPlatte(632, 648, 742, 866, SH, S);
       flaeche(PL([[632, 648], [742, 648], [742, 868], [632, 868]]), 0.02, S.holz);
       for (const y of [682, 718, 800, 838]) for (const x of [660, 712]) {   // Kleiderständer
@@ -218,10 +227,80 @@ export function daecherKarte(w, { MAT, M, streuen }) {
       for (const y of [640, 740, 850, 930]) { kiste(X(748), 6, Z(y) - 0.08, 48, 6.16, Z(y) + 0.08, S.metall, 'metall'); for (let k = 0; k < 4; k++) deko(new THREE.PlaneGeometry(0.6, 0.8), S.bunt[(k + y) % 8], X(760 + k * 17), 5.55, Z(y), false).material.side = THREE.DoubleSide; }
       for (const x of [380, 560, 700]) kiste(X(x) - 0.08, 6, Z(962), X(x) + 0.08, 6.16, 48, S.metall, 'metall');
       schild('DUNKLE GASSEN', X(786), 5, Z(602), Math.PI, 7, '#ff6a5a');
+      this.extras(S, zufall(77));
       // 💡 Straßenlaternen
       for (const [x, y] of [[180, 380], [180, 620], [180, 800], [380, 650], [500, 560], [560, 700], [380, 920], [180, 920], [600, 800], [480, 230 + 190]]) {
         const [a, b] = P([x, y]); if (imWasser(a, b)) continue;
         saeule(a, b, 0.1, 0, 4.2, S.metall, 'metall'); deko(new THREE.SphereGeometry(0.28, 10, 8), S.laterne, a, 4.35, b, false);
+      }
+    },
+    // ✨ Alles, was die Map lebendiger macht
+    extras(S, z) {
+      const kugel = new THREE.SphereGeometry(1, 10, 8), zyl = new THREE.CylinderGeometry(1, 1, 1, 14);
+      const teil = (geo, m, x, y, zz, a, b, c) => { const o = deko(geo, m, x, y, zz); o.scale.set(a, b, c); return o; };
+      const box = new THREE.BoxGeometry(1, 1, 1), B = (m, x, y, zz, a, b, c) => teil(box, m, x, y, zz, a, b, c);
+      // 💗 Pinke Rahmen um die Löcher (quer = Loch in einer Wand in x-Richtung)
+      for (const [quer, fix, a, b, h] of [[true, 372, 238, 284, 3], [false, 440, 404, 452, 3], [true, 580, 352, 400, 3], [true, 872, 500, 552, 3], [false, 632, 736, 786, 3], [true, 596, 722, 774, 3]]) {
+        if (quer) { for (const p of [a, b]) B(S.pink, X(p), h / 2, Z(fix), 0.18, h, DICK + 0.12); B(S.pink, (X(a) + X(b)) / 2, h, Z(fix), X(b) - X(a) + 0.18, 0.18, DICK + 0.12); }
+        else { for (const p of [a, b]) B(S.pink, X(fix), h / 2, Z(p), DICK + 0.12, h, 0.18); B(S.pink, X(fix), h, (Z(a) + Z(b)) / 2, DICK + 0.12, 0.18, Z(b) - Z(a) + 0.18); }
+      }
+      // 🖼️ Bilder und rote Seile im Museum
+      const bild = (x, y, zz, ry, k) => { const g = new THREE.Group(); g.position.set(x, y, zz); g.rotation.y = ry; w.gruppe.add(g);
+        const f = (m, px, py, pz, a, b, c) => { const o = new THREE.Mesh(new THREE.BoxGeometry(a, b, c), m); o.position.set(px, py, pz); g.add(o); };
+        f(S.holz, 0, 0, 0, 2.2, 1.6, 0.08); f(S.bunt[(k + 1) % 8], 0, 0, 0.05, 1.9, 1.3, 0.02); f(S.blattA, 0, -0.35, 0.07, 1.9, 0.5, 0.02); f(S.bunt[2], 0.5, 0.3, 0.07, 0.35, 0.35, 0.02); };
+      [232, 330, 400].forEach((x, k) => bild(X(x), 2.6, Z(492) - T - 0.05, Math.PI, k));
+      [[232, 0], [320, 0]].forEach(([x], k) => bild(X(x) + (k ? 0.8 : 0.4), 2.6, Z(372) + T + 0.05, 0, k + 3));
+      [430, 470].forEach((y, k) => bild(X(212) + T + 0.05, 2.6, Z(y), Math.PI / 2, k + 5));
+      for (const s of [-2.3, 2.3]) { for (let a = -5; a <= 5; a += 2.5) teil(zyl, S.blech, X(376) + a, 0.45, Z(536) + s, 0.06, 0.9, 0.06); B(S.bunt[0], X(376), 0.85, Z(536) + s, 10, 0.07, 0.07); }
+      // 🏛️ Säulen und Giebel vor dem Museum-Eingang rechts
+      for (const y of [398, 458]) saeule(X(440) + 1, Z(y), 0.4, 0, 5.4, S.innen, 'stein');
+      kiste(X(440) + T, 5.4, Z(390), X(440) + 1.6, 6, Z(466), S.innen, 'stein');
+      // ⛲ Brunnen auf dem großen Platz
+      const [bx, bz] = P([190, 560]);
+      saeule(bx, bz, 2.4, 0, 0.6, S.ufer, 'stein'); teil(zyl, S.wasser, bx, 0.62, bz, 2.15, 0.06, 2.15); saeule(bx, bz, 0.35, 0.6, 2.4, S.ufer, 'stein');
+      teil(zyl, S.ufer, bx, 2.4, bz, 1.1, 0.2, 1.1); teil(kugel, S.wasserHell, bx, 2.8, bz, 0.35, 0.55, 0.35);
+      // 🍎 Marktstände mit bunten Planen (draufhüpfen!)
+      for (const [px, py, k] of [[180, 470, 0], [185, 690, 1], [385, 640, 3], [560, 780, 2], [380, 935, 6]]) {
+        const [x, zz] = P([px, py]);
+        kiste(x - 1.3, 0, zz - 0.5, x + 1.3, 1, zz + 0.5, S.holz, 'holz');
+        for (const a of [-1.45, 1.45]) for (const b of [-0.9, 0.9]) saeule(x + a, zz + b, 0.07, 0, 2.5, S.holz, 'holz');
+        kiste(x - 1.7, 2.5, zz - 1.15, x + 1.7, 2.7, zz + 1.15, S.bunt[k], 'pilz', { huepf: true });
+        for (let a = -1.4; a < 1.5; a += 0.7) B(S.bunt[4], x + a, 2.71, zz, 0.3, 0.02, 2.32);
+        for (let n = 0; n < 14; n++) teil(kugel, S.bunt[[0, 2, 3, 6][(n + k) % 4]], x - 1.1 + n * 0.17, 1.13, zz + (n % 3 - 1) * 0.22, 0.14, 0.14, 0.14);
+      }
+      // 🚗 Geparkte Autos
+      for (const [px, py, quer, k] of [[176, 330, 1, 0], [200, 760, 0, 1], [600, 600, 0, 2], [330, 930, 1, 5]]) {
+        const [x, zz] = P([px, py]), hx = quer ? 2 : 0.9, hz = quer ? 0.9 : 2;
+        kiste(x - hx, 0.3, zz - hz, x + hx, 1, zz + hz, S.bunt[k], 'stein'); kiste(x - (quer ? 1.1 : 0.82), 1, zz - (quer ? 0.82 : 1.1), x + (quer ? 1.1 : 0.82), 1.6, zz + (quer ? 0.82 : 1.1), S.metall, 'stein');
+        for (const a of [-1, 1]) for (const b of [-1, 1]) { const o = deko(new THREE.CylinderGeometry(0.34, 0.34, 0.25, 12), S.schwarz, x + (quer ? a * 1.3 : b * 0.9), 0.34, zz + (quer ? b * 0.9 : a * 1.3)); o.rotation[quer ? 'x' : 'z'] = Math.PI / 2; }
+      }
+      // 🚪 Haustüren (zu) und Vordächer zum Hochhüpfen
+      H.forEach(([px0, py0, px1, py1], i) => {
+        const x = (X(px0) + X(px1)) / 2, zz = Z(py1);
+        B(S.holz, x, 1.15, zz + 0.05, 1.2, 2.3, 0.1); teil(kugel, S.laterne, x + 0.4, 1.1, zz + 0.13, 0.07, 0.07, 0.07);
+        if (zz < 45) kiste(x - 1.3, 2.6, zz, x + 1.3, 2.8, zz + 1.1, S.bunt[(i * 3) % 8], 'pilz', { huepf: true });
+      });
+      // 🛢️ Wassertanks, Antennen und Wäsche auf den Dächern
+      for (const [i, art] of [[3, 'tank'], [6, 'tank'], [0, 'antenne'], [4, 'antenne'], [3, 'waesche'], [2, 'waesche']]) {
+        const [px0, py0, px1, py1, h] = H[i], x = (X(px0) + X(px1)) / 2, zz = i === 3 ? (art === 'tank' ? Z(480) : Z(700)) : (Z(py0) + Z(py1)) / 2;
+        if (art === 'tank') { for (const a of [-0.8, 0.8]) for (const b of [-0.8, 0.8]) saeule(x + a, zz + b, 0.09, h, h + 1.4, S.metall, 'metall'); saeule(x, zz, 1.15, h + 1.4, h + 3.6, S.holz, 'holz'); teil(new THREE.ConeGeometry(1, 1, 16), S.metall, x, h + 4, zz, 1.3, 0.8, 1.3); }
+        else if (art === 'antenne') { saeule(x, zz, 0.08, h, h + 4.5, S.blech, 'metall'); for (const y of [3.2, 3.8, 4.4]) B(S.blech, x, h + y, zz, 1.4 - y * 0.2, 0.06, 0.06); }
+        else { for (const s of [-2, 2]) saeule(x + s, zz, 0.06, h, h + 1.9, S.metall, 'metall'); B(S.metall, x, h + 1.85, zz, 4, 0.03, 0.03); for (let k = 0; k < 5; k++) B(S.bunt[(k + i) % 8], x - 1.6 + k * 0.8, h + 1.5, zz, 0.55, 0.65, 0.03); }
+      }
+      // 🌑 Dunkle Gassen: Planen oben drüber, Kisten, Pfützen, Graffiti
+      const plane = M({ color: 0x14121c, roughness: 1, side: THREE.DoubleSide });
+      for (const [a, b] of [[615, 690], [715, 800], [825, 900], [930, 1000]]) B(plane, (X(748) + 48) / 2, 6.2, (Z(a) + Z(b)) / 2, 48 - X(748), 0.08, Z(b) - Z(a));
+      for (const [a, b] of [[300, 440], [480, 600], [640, 740]]) B(plane, (X(a) + X(b)) / 2, 6.2, (Z(962) + 48) / 2, X(b) - X(a), 0.08, 48 - Z(962));
+      for (const [px, py] of [[762, 670], [762, 678], [812, 930], [760, 980], [420, 1020], [590, 975]]) { const [x, zz] = P([px, py]), s = 0.5 + z() * 0.25; kiste(x - s, 0, zz - s, x + s, s * 2, zz + s, S.holz, 'holz'); }
+      const pfuetze = M({ color: 0x4a5a80, roughness: 0.02, metalness: 0.6 });
+      for (const [px, py] of [[786, 720], [775, 880], [600, 1000], [470, 985], [690, 1012]]) { const [x, zz] = P([px, py]); teil(zyl, pfuetze, x, 0.045, zz, 0.6 + z(), 0.01, 0.4 + z() * 0.6); }
+      schild('🍌 BANANEN!', 48 - 0.04, 2.6, Z(760), -Math.PI / 2, 4, '#ffe14a'); schild('AFFEN-POWER', X(560), 2.4, 48 - 0.04, Math.PI, 5, '#7ad8ff');
+      // 🦆 Enten auf dem Fluss
+      enten.length = 0;
+      for (let k = 0; k < 7; k++) {
+        const g = new THREE.Group(), t = (m, x, y, zz, a, b, c) => { const o = new THREE.Mesh(new THREE.SphereGeometry(1, 10, 8), m); o.position.set(x, y, zz); o.scale.set(a, b, c); g.add(o); };
+        t(S.bunt[k === 3 ? 4 : 2], 0, 0.18, 0, 0.25, 0.18, 0.36); t(S.bunt[k === 3 ? 4 : 2], 0, 0.45, 0.24, 0.15, 0.15, 0.15); t(S.bunt[6], 0, 0.43, 0.4, 0.07, 0.04, 0.09);
+        w.gruppe.add(g); enten.push({ g, t: k / 7, ab: (k % 3 - 1) * 1.2 });
       }
     },
     // 🦕 Skelett auf einem Sockel – man kann auf dem Rücken herumklettern
@@ -233,6 +312,8 @@ export function daecherKarte(w, { MAT, M, streuen }) {
       for (let a = -1.2; a <= 0.9; a += 0.42) teil(new THREE.TorusGeometry(0.85, 0.07, 6, 16, Math.PI), a, 2.9, 0, 0, Math.PI / 2, 0);   // Rippen
       for (let k = 0; k < 8; k++) teil(new THREE.SphereGeometry(0.24 - k * 0.022, 8, 6), -2.3 - k * 0.3, 2.9 - k * k * 0.03, 0);   // Schwanz
       for (let k = 0; k < 5; k++) teil(new THREE.SphereGeometry(0.22, 8, 6), 2 + k * 0.28, 3.1 + k * 0.26, 0);   // Hals
+      teil(new THREE.TorusGeometry(0.5, 0.14, 8, 14), -1.7, 2.8, 0, 0, Math.PI / 2, 0); teil(new THREE.TorusGeometry(0.45, 0.12, 8, 14), 1.4, 2.9, 0, 0, Math.PI / 2, 0);   // Becken + Schultern
+      for (const s of [-1, 1]) { teil(new THREE.CylinderGeometry(0.07, 0.07, 0.9, 6), 2.1, 2.45, s * 0.6, 0, 0, 0.7); for (const a of [-1.7, 1.4]) for (let k = -1; k <= 1; k++) teil(new THREE.ConeGeometry(0.07, 0.35, 5), a + 0.25, 0.6, s * 0.75 + k * 0.14, 0, 0, -Math.PI / 2); }
       kiste(x + 3.1, 4.2, z - 0.45, x + 4.5, 4.85, z + 0.45, K, 'holz');   // Schädel
       teil(new THREE.BoxGeometry(1.2, 0.18, 0.7), 3.85, 3.9, 0, 0, 0, -0.18);   // Unterkiefer
       for (const s of [-0.46, 0.46]) deko(new THREE.SphereGeometry(0.17, 8, 6), S.schwarz, x + 3.6, 4.62, z + s, false);
@@ -256,6 +337,8 @@ export function daecherKarte(w, { MAT, M, streuen }) {
     menuKamera: (t, k) => { k.position.set(Math.cos(t) * 40, 40, Math.sin(t) * 44); k.lookAt(0, 2, 0); },
     update(dt, zeit, nacht) {
       for (const m of fensterMats) m.emissiveIntensity = nacht ? 1 : 0.3;
+      for (const e of enten) { const n = FL.length - 3, f = 1 + ((e.t + zeit * 0.008) % 1) * n, i = Math.floor(f), k = f - i, a = FL[i], b = FL[i + 1], dx = b[0] - a[0], dz = b[1] - a[1], l = Math.hypot(dx, dz) || 1;
+        e.g.position.set(a[0] + dx * k - dz / l * e.ab, 0.04 + Math.sin(zeit * 3 + e.t * 20) * 0.03, a[1] + dz * k + dx / l * e.ab); e.g.rotation.y = Math.atan2(dx, dz); }
       for (const q of lampen) { const an = Math.sin(zeit * 13 + q.k * 7) > -0.93; q.m.emissiveIntensity = an ? 1.3 : 0.15; if (q.l) q.l.intensity = an ? 9 : 1; }
     },
     klang(s) {
