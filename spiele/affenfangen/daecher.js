@@ -6,7 +6,8 @@
 import { zeichenKasten } from './zeichnung.js?v=2';
 import { fotoMerken } from './texturen.js?v=2';
 import { warenRegale } from './waren.js?v=2';
-import { modeLaden } from './mode.js?v=1';
+import { modeLaden } from './mode.js?v=2';
+import { saftBar } from './bar.js?v=1';
 export function daecherKarte(w, { MAT, M, streuen }) {
   const { THREE, kiste, saeule, deko, boden, malTextur, flecken, zufall } = w;
   const { inPoly, linie, kurve, block, flaeche, wegeNetz } = zeichenKasten(w, { MAT });
@@ -189,8 +190,7 @@ export function daecherKarte(w, { MAT, M, streuen }) {
       dachPlatte(706, 508, 823, 596, BH, S);
       flaeche(PL([[706, 508], [825, 508], [825, 596], [706, 596]]), 0.02, S.holz);
       kiste(X(735), 0, Z(532), X(808), 1.15, Z(540), S.holz, 'holz');
-      for (let x = 740; x < 810; x += 14) saeule(X(x), Z(556), 0.25, 0, 0.8, S.bunt[0], 'holz');
-      for (let x = 736; x < 808; x += 5) deko(new THREE.CylinderGeometry(0.09, 0.09, 0.5, 8), S.bunt[x % 8], X(x), 1.4, Z(533));
+      saftBar(w, streuen, { x0: X(735), x1: X(808), wandZ: Z(508) + T, thekeZ0: Z(532), thekeZ1: Z(540), thekeY: 1.15, hocker: [740, 754, 768, 782, 796].map(x => [X(x), Z(556)]), decke: BH });   // 🍹 steht in bar.js
       licht(X(765), 3.8, Z(552), 0xff9a5a, 16, 12);
       schild('BAR', X(766), 3.7, Z(596) + T + 0.03, 0, 4.5, '#ff7a5a');
       // kleine Mauer zwischen Haus und Fluss
