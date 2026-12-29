@@ -1264,5 +1264,10 @@ window.SPRACH_TEXTE = {
  "Von außen": "See yourself",
  "🎲 Bots bunt gemischt": "🎲 Mix bot sizes",
  "= das ausgesuchte Ding dort bauen, wo du hinschaust.": "= build the chosen thing where you are looking.",
- "= dich von außen sehen. Erwischte Affen sind nach ein paar Sekunden wieder ganz.": "= see yourself from outside. Caught monkeys are whole again after a few seconds."
+ "= dich von außen sehen. Erwischte Affen sind nach ein paar Sekunden wieder ganz.": "= see yourself from outside. Caught monkeys are whole again after a few seconds.",
+ "MUSEUM": "MUSEUM",
+ "BAR": "BAR",
+ "SUPERMARKT": "SUPERMARKET",
+ "MODEGESCHÄFT": "FASHION SHOP",
+ "DUNKLE GASSEN": "DARK ALLEYS"
 };
