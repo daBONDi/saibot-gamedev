@@ -205,7 +205,7 @@ export function daecherKarte(w, { MAT, M, streuen }) {
         saeule(x, zz, 0.28, 0, h, S.stamm, 'holz');
         for (let j = 0; j < 3; j++) { const a = j * 2.1 + z(), m = deko(new THREE.SphereGeometry(1.1 + z() * 0.5, 9, 7), (j + n) % 2 ? S.blattA : S.blattB, x + Math.cos(a) * 0.7, h + j * 0.3, zz + Math.sin(a) * 0.7); m.scale.y = 0.75; }
       }
-      streuen(500, new THREE.ConeGeometry(0.07, 0.4, 3), MAT.gras2, q => { const x = X(410 + q() * 190), zz = Z(240 + q() * 160); return [x, 0.15, zz, 0.7 + q() * 0.8]; });
+      streuen(500, new THREE.ConeGeometry(0.07, 0.4, 3), MAT.gras2, q => { const x = X(410 + q() * 190), zz = Z(240 + q() * 160); return x < X(446) && zz > Z(366) ? null : [x, 0.15, zz, 0.7 + q() * 0.8]; });   // nicht im Museum
       // ===== 🌑 Dunkle Gassen (unten und rechts) =====
       for (const f of [[[748, 600], [825, 600], [825, 1030], [748, 1030]], [[290, 962], [748, 962], [748, 1030], [290, 1030]]]) flaeche(PL(f), 0.035, S.gasse);
       const gassenLicht = [[786, 650], [786, 790], [786, 920], [690, 995], [540, 995], [450, 995]];
