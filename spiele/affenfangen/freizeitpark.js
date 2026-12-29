@@ -415,7 +415,8 @@ export function parkKarte(w, { MAT, M, streuen }) {
         saeule(x, zz, 0.1, 0, 3.6, S.dunkel, 'metall'); deko(new THREE.SphereGeometry(0.28, 10, 8), S.birne[0], x, 3.8, zz, false);
       }
       // 🌸 Blumen und Gras
-      const frei = (x, zz) => inPoly(x, zz, AUS) && !(x > GR.x0 - 0.5 && x < GR.x1 + 0.5 && zz < GR.z1 + 8) && nahKoll(x, zz) > 0.4;
+      const frei = (x, zz) => inPoly(x, zz, AUS) && !(x > GR.x0 - 0.5 && x < GR.x1 + 0.5 && zz < GR.z1 + 8) && nahKoll(x, zz) > 0.4
+        && !TRUCKS.some(([px, py]) => Math.abs(X(px) - x) < 3.4 && Math.abs(Z(py) - zz) < 2.3);
       const ort = (y, g) => zr => { const x = (zr() - 0.5) * 112, zz = (zr() - 0.5) * 115; return frei(x, zz) ? [x, y, zz, g] : null; };
       streuen(900, new THREE.ConeGeometry(0.07, 0.35, 3), MAT.gras2, ort(0.14, 1));
       for (const k of [2, 4, 5]) streuen(90, new THREE.SphereGeometry(0.08, 6, 4), S.bunt[k], ort(0.2, 1));
