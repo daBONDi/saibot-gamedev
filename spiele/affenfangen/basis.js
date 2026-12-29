@@ -3,6 +3,7 @@
 //  Der Gastgeber entscheidet alles (wunsch), alle sehen das Ergebnis (zeigen). Geld + Werkzeug merkt sich jeder selbst.
 // =====================================================================
 import { fotoMerken } from './texturen.js?v=2';
+import { loreBauen } from './lore.js?v=1';
 
 const OBEN_MONSTER = ['hunter', 'grimm', 'cyborg', 'grimm', 'hunter'];   // laufen in der Basis herum. Hunter HÖRT, alle anderen SEHEN
 // ⛏️ Diese Monster laufen IMMER in der Mine herum: 3 vorne, 1 in der tiefen Mine, 1 in der Glutmine
@@ -55,7 +56,7 @@ export function basisBauen(w) {
   fotoMerken({ beton: [TEX.beton], putz: [TEX.wand], fels: [TEX.fels] });
   const M = o => new THREE.MeshStandardMaterial({ roughness: 0.85, ...o });
   const MAT = {
-    lore: M({ map: loreBild, metalness: 0.25, roughness: 0.6 }),
+    lore: M({ map: loreBild, metalness: 0.25, roughness: 0.6, side: THREE.DoubleSide }),
     beton: M({ map: TEX.beton }), wand: M({ map: TEX.wand }), weiss: M({ map: TEX.wand, color: new THREE.Color(1.75, 1.72, 1.8) }), streif: M({ color: 0x2f8ac8, roughness: 0.5 }), rot: M({ map: TEX.wand, color: 0xd06a58 }), decke: M({ map: TEX.beton, color: 0x9a9c9e }), fels: M({ map: TEX.fels, roughness: 1 }),
     spind: M({ map: TEX.spind, metalness: 0.3, roughness: 0.6 }), warn: M({ map: TEX.warn }), tor: M({ map: TEX.tor, color: 0xaab6be, metalness: 0.2, roughness: 0.5 }), garage: M({ map: TEX.tor, color: 0xe8842a }),
     metall: M({ color: 0x7d8890, metalness: 0.25, roughness: 0.45 }), dunkel: M({ color: 0x3a4148 }), holz: M({ color: 0x8a6238 }), karton: M({ color: 0xb48a56 }), gruen: M({ color: 0x3f8a4c, metalness: 0.3, roughness: 0.5 }), blau: M({ color: 0x2f62c8, metalness: 0.3, roughness: 0.4 }),
@@ -215,11 +216,9 @@ export function basisBauen(w) {
     for (let k = 0; k < 22; k++) { const a = k / 21 * Math.PI, m = deko(G.kugel, MAT.fels, X - Math.cos(a) * 1.95, 0.3 + Math.sin(a) * 3.1, Z0 + 0.1 + z() * 0.2); m.scale.setScalar(0.35 + z() * 0.25); m.rotation.set(z() * 6, z() * 6, z() * 6); }
     for (const d of [-1.4, 1.4]) deko(new THREE.BoxGeometry(0.24, 2.9, 0.3), MAT.holz, X + d, 1.45, Z0 + 0.35); deko(new THREE.BoxGeometry(3.2, 0.3, 0.34), MAT.holz, X, 2.9, Z0 + 0.37);
     for (const d of [-0.5, 0.5]) deko(new THREE.BoxGeometry(0.09, 0.08, 14), MAT.metall, X + d, 0.1, -5, false); for (let k = 0; k < 20; k++) deko(new THREE.BoxGeometry(1.5, 0.05, 0.2), MAT.holz, X, 0.04, 1.7 - k * 0.7, false);
-    const LX = X + 2.3, LZ = 3.4, LG = 0.55;   // LG = Größe der Lore
-    const wanne = kiste(LX - 0.5 * LG, 0.35 * LG, LZ - 0.7 * LG, LX + 0.5 * LG, 1.15 * LG, LZ + 0.7 * LG, MAT.lore, 'metall');
-    wanne.geometry.setAttribute('uv', new THREE.BoxGeometry().attributes.uv);   // das Bild genau einmal auf jede Seite
-    for (const a of [-0.4, 0.4]) for (const d of [-0.42, 0.42]) { const m = deko(G.zyl, MAT.metall, LX + d * LG, 0.25 * LG, LZ + a * LG); m.scale.set(0.2 * LG, 0.1 * LG, 0.2 * LG); m.rotation.z = Math.PI / 2; }
-    [['gold', -0.2, -0.3], ['lila', 0.2, 0.2], ['cyan', -0.25, 0.3], ['smaragd', 0.25, -0.3]].forEach(([m, a, d], k) => { const e = deko(G.okta, MAT[m], LX + a * LG, 1.3 * LG, LZ + d * LG); e.scale.set(0.2 * LG, 0.34 * LG, 0.2 * LG); e.rotation.set(k, k * 2, 0.4); });
+    const LX = X + 2.3, LZ = 3.4;
+    kiste(LX - 0.36, 0.3, LZ - 0.48, LX + 0.36, 0.83, LZ + 0.48, MAT.dunkel, 'metall').visible = false;   // unsichtbar: zum Festhalten und Draufstehen
+    loreBauen(THREE, deko, MAT, LX, LZ);
     schild(['⛏️ MINE', 'Vorsicht, Monster!'], X, 4.6, Z0 + 0.1, 0, 3.4, 1.15, '#ffd23f', '#2a1c08');
     bunkerRaeume();
     mineAllesBauen();
