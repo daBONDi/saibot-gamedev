@@ -16,3 +16,5 @@
 - `assets/bilder/monster_ritter_v1.png` – KI-Bild (FLUX.3 Klein), Prompt: "Smooth 3D render of a collectible toy figure, soft shading, no outlines, cheerful cartoon style. An original friendly little monster: a stocky slate black body with a bright lime green belly, a dented silver cooking pot worn as a helmet with two small white horns poking through, two fierce but cute  …", Seed 74670688, 2026-12-29
 - `assets/models/monster_pilz_v1.glb` – KI-3D-Modell (TRELLIS.2), Prompt: "aus assets/bilder/monster_pilz_v1.png", Seed 657202464, 2026-12-29
 - `assets/models/monster_frost_v1.glb` – KI-3D-Modell (TRELLIS.2), Prompt: "aus assets/bilder/monster_frost_v1.png", Seed 172893342, 2026-12-29
+- `assets/models/monster_drachi_v1.glb` – KI-3D-Modell (TRELLIS.2), Prompt: "aus assets/bilder/monster_drachi_v1.png", Seed 576947195, 2026-12-29
+- `assets/models/monster_kaktus_v1.glb` – KI-3D-Modell (TRELLIS.2), Prompt: "aus assets/bilder/monster_kaktus_v1.png", Seed 1254134041, 2026-12-29
