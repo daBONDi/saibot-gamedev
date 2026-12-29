@@ -5,6 +5,7 @@
 // =====================================================================
 import { zeichenKasten } from './zeichnung.js?v=2';
 import { fotoMerken } from './texturen.js?v=2';
+import { warenRegale } from './waren.js?v=1';
 export function daecherKarte(w, { MAT, M, streuen }) {
   const { THREE, kiste, saeule, deko, boden, malTextur, flecken, zufall } = w;
   const { inPoly, linie, kurve, block, flaeche, wegeNetz } = zeichenKasten(w, { MAT });
@@ -154,13 +155,12 @@ export function daecherKarte(w, { MAT, M, streuen }) {
       wandStueck(false, 434, 872, 960, SH, S.fass[1], [], S.putzGruen, 1); wandStueck(false, 745, 872, 960, SH, S.fass[1], [], S.putzGruen, -1);
       dachPlatte(434, 872, 745, 960, SH, S);
       flaeche(PL([[434, 872], [745, 872], [745, 960], [434, 960]]), 0.02, S.ufer);
-      const waren = [];
+      const regale = [];
       for (const x of [478, 570, 615, 660, 705]) {   // Regale (quer zum Laden), vorne und hinten ein Gang
         kiste(X(x) - 0.45, 0, Z(892), X(x) + 0.45, 2.2, Z(940), S.blech, 'metall');
-        for (let y = 0.5; y < 2.2; y += 0.6) for (let zz = Z(892) + 0.3; zz < Z(940) - 0.2; zz += 0.45) for (const s of [-0.5, 0.5]) waren.push([X(x) + s, y, zz]);
+        regale.push({ x: X(x), z0: Z(892), z1: Z(940) });
       }
-      let wi = 0;
-      S.bunt.slice(0, 4).forEach((m, k) => streuen(Math.ceil(waren.length / 4), new THREE.BoxGeometry(0.16, 0.36, 0.3), m, () => { const p = waren[wi++ * 4 % waren.length + k]; return p ? [...p, 1, 0, 1] : null; }));
+      warenRegale(w, streuen, regale);   // 📦 richtige Waren, steht in waren.js
       for (const y of [906, 934]) { kiste(X(446), 0, Z(y) - 0.4, X(462), 1, Z(y) + 0.4, S.bunt[1], 'metall'); deko(new THREE.BoxGeometry(0.5, 0.4, 0.4), S.metall, X(454), 1.2, Z(y)); }
       licht(X(525), 4.8, Z(916), 0xf4fbff, 20, 16); licht(X(660), 4.8, Z(916), 0xf4fbff, 20, 16);
       schild('SUPERMARKT', X(610), 4.3, Z(872) - T - 0.03, Math.PI, 9, '#7dffa0');

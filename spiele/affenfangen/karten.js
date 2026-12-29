@@ -4,7 +4,7 @@
 // =====================================================================
 import { fotoMerken } from './texturen.js?v=2';
 import { eisbergKarte } from './eisberg.js?v=7';
-import { daecherKarte } from './daecher.js?v=3';
+import { daecherKarte } from './daecher.js?v=4';
 import { urwaldKarte } from './urwald.js?v=3';
 import { schlossKarte } from './schloss.js?v=1';
 import { hinterzimmerKarte } from './hinterzimmer.js?v=1';
