@@ -57,9 +57,9 @@ export function parkKarte(w, { MAT, M, streuen }) {
     const streifen = (a, b, n) => M({ map: malTextur(128, (g, gr) => { for (let i = 0; i < n; i++) { g.fillStyle = i % 2 ? a : b; g.fillRect(i * gr / n, 0, gr / n, gr); } }), roughness: 0.7, side: THREE.DoubleSide });
     const farbe = (c, o = {}) => M({ color: c, roughness: 0.5, ...o });
     S = {
-      gras: korn('#5fae45', ['#6cbf50', '#4f9a3a', '#78c85a', '#56a33f'], 500, 2, 9), hecke: korn('#2f6a2a', ['#3f8a35', '#24561f', '#4a9a3c', '#356f2c'], 600, 2, 6),
+      gras: korn('#5fae45', ['#6cbf50', '#4f9a3a', '#78c85a', '#56a33f'], 500, 2, 9), hecke: korn('#3f8c36', ['#52a844', '#31702a', '#62b84e', '#468f3a'], 600, 2, 6, { emissive: 0x12300e }),
       pflaster: korn('#d8b89a', ['#cfa98a', '#e2c4a8', '#c89e80'], 400, 3, 9), mauer: korn('#c86a52', ['#b85c46', '#d67a60', '#a85240'], 400, 3, 12),
-      geist: korn('#2e2440', ['#261d36', '#3a2e50', '#1e1730'], 500, 3, 12), geistAussen: korn('#4a3a66', ['#3e3058', '#58467a'], 300, 3, 14), geistBoden: korn('#1c1a24', ['#24212e', '#141219'], 300, 2, 8),
+      geist: korn('#4c3a70', ['#3e2e5e', '#5e4a88', '#342650'], 500, 3, 12, { emissive: 0x241848 }), geistAussen: korn('#4a3a66', ['#3e3058', '#58467a'], 300, 3, 14), geistBoden: korn('#3a3450', ['#46405e', '#2c2840'], 300, 2, 8, { emissive: 0x0e0a1c }),
       dunkelDach: korn('#2a2634', ['#322d3e', '#201d28'], 300, 2, 9),
       karuDach: streifen('#3a7bd5', '#ffe14a', 16), markise: streifen('#e23b3b', '#fff6e8', 8),
       weiss: farbe(0xf4f4f0), rot: farbe(0xe23b3b), blau: farbe(0x3a7bd5), gelb: farbe(0xffd23f), gruen: farbe(0x3fae5a), lila: farbe(0xa85aff), pink: farbe(0xff5ab4), orange: farbe(0xff8a2a),
@@ -154,6 +154,7 @@ export function parkKarte(w, { MAT, M, streuen }) {
       kiste(x - B + D, 0, a, x + B - D, 1.15, b, lack, 'metall'); kiste(x - B + D, 2.35, a, x + B - D, H, b, lack, 'metall');
       kiste(x - B + D, 1.15, a, x - 1.9, 2.35, b, lack, 'metall'); kiste(x + 1.9, 1.15, a, x + B - D, 2.35, b, lack, 'metall'); }
     kiste(x - B, H, z - T, x + B, H + 0.25, z + T, S.weiss, 'metall');
+    flaeche([[x - B, z - T], [x + B, z - T], [x + B, z + T], [x - B, z + T]], 0.03, S.dunkel);
     // Theke, Herd, Kühlschrank, Regal mit Sachen
     { const [a, b] = q(vz - vorne * 0.2, vz - vorne * 0.8); kiste(x - 1.9, 0, a, x + 1.2, 1.1, b, S.stahl, 'metall'); }
     { const [a, b] = q(hinten + vorne * D, hinten + vorne * 1); kiste(x - B + D, 0, a, x - 1.6, 1.0, b, S.dunkel, 'metall'); kiste(x - 1.4, 0, a, x - 0.3, 2.2, b, S.weiss, 'metall'); }
@@ -182,7 +183,12 @@ export function parkKarte(w, { MAT, M, streuen }) {
       const n = d.length, im = i => zu ? (i + n) % n : Math.max(0, Math.min(n - 1, i));
       return d.map((p, i) => { const a = d[im(i - 2)], b = d[im(i + 2)], dx = b[0] - a[0], dz = b[1] - a[1], lg = Math.hypot(dx, dz) || 1; return [p[0] - dz / lg * (GANG + 0.3) * s, p[1] + dx / lg * (GANG + 0.3) * s]; });
     };
-    const wo = (x, zz) => gangAbstand(x, zz) < GANG + 0.12 || imNotraum(x, zz, 0.3) || x < GR.x0 + 0.2 || x > GR.x1 - 0.2 || zz < GR.z0 + 0.2 || zz > GR.z1 ? null : [0, GH];
+    const leucht = [0x9a4aff, 0x40ff90, 0xff4a8a, 0x4ab0ff].map(c => M({ color: c, emissive: c, emissiveIntensity: 1.1 }));
+    for (const s of [-1, 1]) seite(RUNDm, true, s * 0.82).forEach(([x, zz], i, l) => {
+      if (i % 4 || gangAbstand(x, zz) < GANG * 0.8 || imNotraum(x, zz, 1.3)) return;
+      const [a, b] = l[(i + 1) % l.length], o = deko(new THREE.BoxGeometry(0.07, 0.07, 0.7), leucht[(i / 48 | 0) % 4], x, 0.12, zz, false); o.rotation.y = Math.atan2(a - x, b - zz);
+    });
+    const wo = (x, zz) => gangAbstand(x, zz) < GANG + 0.12 || (x > NR.x0 - 0.3 && x < NR.x1 + 1.3 && zz > NR.z0 && zz < NR.z1) || x < GR.x0 + 0.2 || x > GR.x1 - 0.2 || zz < GR.z0 + 0.2 || zz > GR.z1 ? null : [0, GH];
     for (const s of [-1, 1]) { wand(seite(RUNDm, true, s), 0.3, wo, S.geist, true); wand(seite(STIELm, false, s), 0.3, wo, S.geist); }
     // Außenwände (dort, wo die Parkmauer nicht reicht) – unten mit dem Eingang
     const rahmen = [[GR.x0, GR.z0], [GR.x1, GR.z0], [GR.x1, GR.z1], [GR.x0, GR.z1], [GR.x0, GR.z0]];
@@ -203,7 +209,7 @@ export function parkKarte(w, { MAT, M, streuen }) {
       const i = Math.floor((k + 0.5) / 8 * RUNDm.length), [x, zz] = RUNDm[i];
       const lm = M({ color: farben[k % 4], emissive: farben[k % 4], emissiveIntensity: 1.4 });
       deko(new THREE.SphereGeometry(0.16, 10, 8), lm, x, GH - 0.15, zz, false);
-      F.flacker.push({ m: lm, l: k % 2 ? licht(x, 3.4, zz, farben[k % 4], 14, 12) : null, k });
+      F.flacker.push({ m: lm, l: licht(x, 3.4, zz, farben[k % 4], 16, 13), k });
       const g = new THREE.Group();
       nurDa(g, new THREE.SphereGeometry(0.34, 12, 10), S.geistWeiss, 0, 0.34, 0);
       nurDa(g, new THREE.ConeGeometry(0.36, 0.8, 12, 1, true), S.geistWeiss, 0, -0.1, 0, Math.PI);
@@ -238,6 +244,7 @@ export function parkKarte(w, { MAT, M, streuen }) {
     kiste(NR.x1, 0, NR.z0 - D, NR.x1 + D, GH, mitte - 0.9, wm, 'stein'); kiste(NR.x1, 0, mitte + 0.9, NR.x1 + D, GH, NR.z1 + D, wm, 'stein'); kiste(NR.x1, 2.3, mitte - 0.9, NR.x1 + D, GH, mitte + 0.9, wm, 'stein');
     for (const q of [mitte - 0.9, mitte + 0.9]) deko(new THREE.BoxGeometry(D + 0.14, 2.3, 0.14), S.pinkLicht, NR.x1 + D / 2, 1.15, q, false);
     deko(new THREE.BoxGeometry(D + 0.14, 0.14, 1.94), S.pinkLicht, NR.x1 + D / 2, 2.3, mitte, false);
+    licht(NR.x1 + 1.6, 3.2, mitte, 0xff60c0, 14, 9);
     schild('🚨 NOTAUSSTIEG', NR.x1 + D + 0.03, 3, mitte, Math.PI / 2, 2.8, '#7dff9a', '#0c2a16');
     // Dahinter eine kleine Nische, damit der Gang auch wirklich bis ans Loch geht
     flaeche([[NR.x0, NR.z0], [NR.x1, NR.z0], [NR.x1, NR.z1], [NR.x0, NR.z1]], 0.03, S.pflaster);
@@ -248,20 +255,20 @@ export function parkKarte(w, { MAT, M, streuen }) {
     licht((NR.x0 + NR.x1) / 2, 3.5, mitte, 0x60ff90, 12, 9);
     deko(new THREE.SphereGeometry(0.2, 10, 8), S.gruenLicht, NR.x0 + 0.2, GH - 0.4, NR.z0 + 0.2, false);
     // Oben: Geländer und ein Pfeil zur Rutsche
-    const [rx] = STIELm[0];
+    const rx = STIELm[0][0] - 4;
     schild('🛝 RUTSCHE', rx, GH + 1.6, GR.z1 - 0.3, Math.PI, 3, '#ffe14a');
     // 🛝 Die Rutsche vom Dach in den Park
     F.rutsche.length = 0;
     const oben = GH + 0.4, lang = 7.5, n = 22;
     for (let k = 0; k < n; k++) {
-      const c = { typ: 'box', x0: rx - 1.3, x1: rx + 1.3, z0: GR.z1 + k * lang / n, z1: GR.z1 + (k + 1) * lang / n, y0: oben - (k + 1) * oben / n - 0.25, y1: oben - (k + 1) * oben / n + 0.02, bew: { x: 0, y: 0, z: 0 } };
+      const c = { typ: 'box', x0: rx - 1.1, x1: rx + 1.1, z0: GR.z1 + k * lang / n, z1: GR.z1 + (k + 1) * lang / n, y0: oben - (k + 1) * oben / n - 0.25, y1: oben - (k + 1) * oben / n + 0.02, bew: { x: 0, y: 0, z: 0 } };
       w.koll.push(c); F.rutsche.push(c);
     }
     const schraeg = Math.atan2(oben, lang), l = Math.hypot(oben, lang);
-    for (const [dx, b, h, dy, m] of [[0, 2.6, 0.1, -0.05, S.rutsche], [-1.38, 0.16, 0.6, 0.2, S.rot], [1.38, 0.16, 0.6, 0.2, S.rot]]) {
+    for (const [dx, b, h, dy, m] of [[0, 2.2, 0.1, -0.05, S.rutsche], [-1.15, 0.14, 0.6, 0.2, S.rot], [1.15, 0.14, 0.6, 0.2, S.rot]]) {
       const o = deko(new THREE.BoxGeometry(b, h, l), m, rx + dx, oben / 2 + dy, GR.z1 + lang / 2); o.rotation.x = schraeg; o.userData.art = 'metall'; w.fassbar.push(o);
     }
-    for (const a of [-1.2, 1.2]) saeule(rx + a, GR.z1 + 2.4, 0.1, 0, oben * (1 - 2.4 / lang) - 0.3, S.stahl, 'metall');
+    for (const a of [-1, 1]) saeule(rx + a, GR.z1 + 2.4, 0.1, 0, oben * (1 - 2.4 / lang) - 0.3, S.stahl, 'metall');
   };
 
   return {
@@ -284,7 +291,7 @@ export function parkKarte(w, { MAT, M, streuen }) {
       // 🟫 Wege
       const weg = (a, b, breit) => { const [x, zz] = P(a), [c, d] = P(b), l = Math.hypot(c - x, d - zz), o = deko(new THREE.PlaneGeometry(breit, l + breit * 0.5), S.pflaster, (x + c) / 2, 0.012 + (Math.abs(c - x) > Math.abs(d - zz) ? 0.003 : 0), (zz + d) / 2, false); const uv = o.geometry.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * breit / 2, uv.getY(i) * l / 2); o.rotation.set(-Math.PI / 2, 0, Math.atan2(c - x, d - zz)); };
       weg([80, 880], [180, 880], 6); weg([165, 725], [165, 1010], 4); weg([240, 668], [240, 725], 7); weg([165, 725], [440, 725], 4); weg([440, 725], [830, 750], 5);
-      weg([440, 560], [440, 1000], 4); weg([165, 1010], [440, 1000], 4); weg([285, 1000], [285, 1080], 5); weg([560, 612], [820, 612], 4); weg([648, 560], [648, 612], 3.5);
+      weg([440, 662], [440, 1000], 4); weg([165, 1010], [440, 1000], 4); weg([285, 1000], [285, 1080], 5); weg([560, 612], [820, 612], 4); weg([648, 560], [648, 612], 3.5);
 
       // ===== 🎟️ Eingang: Torbogen und Kasse =====
       const [tx, tz] = P([82, 880]);
@@ -470,7 +477,7 @@ export function parkKarte(w, { MAT, M, streuen }) {
       for (const c of F.rutsche) { c.bew.z = 7 * dt; c.bew.y = -7 * dt * 0.64; }
       // 💡 Lichter
       for (const [k, m] of S.birne.entries()) m.emissiveIntensity = (nacht ? 1.8 : 0.8) * (0.6 + 0.4 * (Math.sin(T * 4 + k * 1.6) > 0 ? 1 : 0));
-      for (const q of F.flacker) { const an = Math.sin(T * 11 + q.k * 5) > -0.9; q.m.emissiveIntensity = an ? 1.4 : 0.15; if (q.l) q.l.intensity = an ? 14 : 2; }
+      for (const q of F.flacker) { const an = Math.sin(T * 11 + q.k * 5) > -0.9; q.m.emissiveIntensity = an ? 1.4 : 0.15; if (q.l) q.l.intensity = an ? 16 : 5; }
       for (const g of F.geister) { g.g.position.y = 2.9 + Math.sin(T * 1.7 + g.w) * 0.35; g.g.rotation.y = Math.sin(T * 0.6 + g.w) * 1.4; }
     },
     klang(s) {
