@@ -466,7 +466,7 @@ export function parkKarte(w, { MAT, M, streuen }) {
       // 🎢 Achterbahn
       const B = F.bahn;
       if (B && B.g) {
-        const bt = T % B.dauer - B.halt, d = bt < 0 ? 0 : B.plan[Math.min(B.plan.length - 1, Math.floor(bt / 0.05))];
+        const bt = T % B.dauer - B.halt, i = Math.floor(Math.max(0, bt) / 0.05), d0 = i ? B.plan[Math.min(B.plan.length, i) - 1] : 0, d1 = B.plan[Math.min(B.plan.length - 1, i)], d = bt < 0 ? 0 : d0 + (d1 - d0) * (bt / 0.05 - i);   // weich zwischen den Fahrplan-Schritten
         const [a, b, k] = B.punkt(d % B.lang), p = a.p.clone().lerp(b.p, k), o = a.o.clone().lerp(b.o, k).normalize(), t = a.t.clone().lerp(b.t, k).normalize();
         const r = t.clone().cross(o).normalize();
         B.g.position.copy(p); B.g.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(r, o, t.clone().negate()));
