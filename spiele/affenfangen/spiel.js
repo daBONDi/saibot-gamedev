@@ -17,9 +17,9 @@ if (VR_TEST) {
     window.vrTestGeraet = geraet;
   } catch (e) { console.warn('VR-Emulator konnte nicht laden', e); }
 }
-import { weitereKarten } from './karten.js?v=47';
+import { weitereKarten } from './karten.js?v=48';
 import { fotosFuerKarte, fotoMerken, fotoStand } from './texturen.js?v=2';
-import { weiteBauen, WEIT, THEMEN as WEIT_THEMEN } from './weite.js?v=2';   // 🌍 riesige Welt um jede Karte
+import { weiteBauen, WEIT, THEMEN as WEIT_THEMEN } from './weite.js?v=3';   // 🌍 riesige Welt um jede Karte
 import * as ANI from './animation.js?v=2';
 import { koerperSpiel } from './koerper.js?v=5';
 import { meshSchnitt } from './schnitt.js?v=2';
@@ -2405,6 +2405,9 @@ function vrKameraSetzen(e) {
 }
 const VR_HAND_DREH = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -0.5);   // Handfläche schaut eher nach vorne/unten
 // 🦍 Gorilla-artig klettern: Hand trifft Oberfläche → fest. Gibt die gewünschte Augenposition zurück (oder null).
+// 🎢 An fahrenden Sachen festhalten (userData.fahrt): der Griff wandert mit
+function fahrtMerken(h, t) { h.an = t.object.userData.fahrt ? t.object : null; if (h.an) { h.an.updateWorldMatrix(true, false); (h.lokal ||= new THREE.Vector3()).copy(t.point); h.an.worldToLocal(h.lokal); } }
+function fahrtFolgen(h) { if (h.fest && h.an) { h.an.updateWorldMatrix(true, false); h.anker.copy(h.lokal).applyMatrix4(h.an.matrixWorld); } }
 function vrKlettern(e, i, h, ziel) {
   const p = vr.handW[i], alt = vr.handAlt[i];
   if (!h.fest && alt && h.pauseT <= 0) {
@@ -2415,12 +2418,12 @@ function vrKlettern(e, i, h, ziel) {
       treffer = strahl.intersectObjects(FASSBAR, false)[0];
     }
     if (treffer) {
-      h.fest = true; h.anker.copy(treffer.point);
+      h.fest = true; h.anker.copy(treffer.point); fahrtMerken(h, treffer);
       if (treffer.face) vr.normale[i].copy(treffer.face.normal).transformDirection(treffer.object.matrixWorld); else vr.normale[i].copy(d).negate();
       if (vr.normale[i].dot(d) > 0) vr.normale[i].negate();
       h.art = treffer.object.userData.art || 'gras';
     } else if (inWand(p) && !inWand(alt)) {   // unsichtbare Kollisionskiste / Boden
-      h.fest = true; h.anker.copy(alt); vr.normale[i].subVectors(alt, p).normalize(); h.art = 'gras';
+      h.fest = true; h.an = null; h.anker.copy(alt); vr.normale[i].subVectors(alt, p).normalize(); h.art = 'gras';
     }
     if (h.fest) { SFX.tap(h.art, Math.max(0.6, e.vel.length() / 3 + l * 20)); laermMachen(e, 0.08 + e.vel.length() / 25); }
   }
@@ -2544,12 +2547,13 @@ function ichBewegen(dt) {
       }
     }
     if (monster && hi === 1 && waffenHand(e)) { h.fest = false; continue; }   // 🦾 Säge/Bohrer draußen: nur mit der linken Hand klettern
+    fahrtFolgen(h);
     if (vr.an) { if (vrKlettern(e, hi, h, ziel)) festAnzahl++; continue; }   // 🥽 mit echten Händen klettern
     if (!h.fest && h.pauseT <= 0) {
       strahl.set(kamera.position, dir); strahl.far = reich + (monster && h.seite > 0 && istSchlag(e.waffe) ? 0.6 : 0);
       const t = strahl.intersectObjects(FASSBAR, false)[0];
       if (t) {
-        h.fest = true; h.anker.copy(t.point); h.d = Math.max(0.45 * G, t.distance);
+        h.fest = true; h.anker.copy(t.point); h.d = Math.max(0.45 * G, t.distance); fahrtMerken(h, t);
         h.art = t.object.userData.art || 'gras';
         SFX.tap(h.art, e.vel.length() / 3);
         laermMachen(e, 0.08 + e.vel.length() / 25);
@@ -2558,7 +2562,7 @@ function ichBewegen(dt) {
     if (h.fest) {
       // Wo müsste mein Kopf sein, damit die Hand am Griff bleibt?
       const auge = tmpB.copy(h.anker).addScaledVector(dir, -h.d);
-      if (kamera.position.distanceTo(h.anker) > h.d + 0.6 * Math.max(1, G)) { h.fest = false; h.pauseT = 0.15; continue; }
+      if (kamera.position.distanceTo(h.anker) > h.d + (h.an ? 2.5 : 0.6) * Math.max(1, G)) { h.fest = false; h.pauseT = 0.15; continue; }
       ziel.add(auge); festAnzahl++;
     }
   }
@@ -2569,7 +2573,8 @@ function ichBewegen(dt) {
     ziel.multiplyScalar(1 / festAnzahl);
     ziel.y -= augeH;
     const d = ziel.sub(e.pos);
-    if (d.length() > 0.9 * Math.max(1, G)) d.setLength(0.9 * Math.max(1, G));
+    const zug = hand.some(h => h.fest && h.an) ? 2.5 : 0.9;
+    if (d.length() > zug * Math.max(1, G)) d.setLength(zug * Math.max(1, G));
     if (G > SB_STAMPF) { e.pos.add(d); e.pos.y = Math.max(R * G, e.pos.y); k = { boden: e.pos.y <= R * G }; }   // 🦍 Riese zieht sich durch alles durch
     else k = schieben(e.pos, e.vel, d.x, d.y, d.z, R * G);
     e.vel.copy(schwung());

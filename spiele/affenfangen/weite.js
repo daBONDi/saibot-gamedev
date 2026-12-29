@@ -146,7 +146,7 @@ export function weiteBauen(w) {
   };
 
   // ---------- Tore in die Randmauer ----------
-  const TORE = { freizeitpark: [0.62, 0.05] };   // wo die Tore sind (Nord/Süd, Ost/West), damit keine Bude davor steht
+  const TORE = {};   // wo die Tore sind (Nord/Süd, Ost/West), damit keine Bude davor steht
   function toreBrechen(R, id) {
     const rand = koll.filter(c => c.typ === 'box' && c.y0 < 1 && c.y1 > 2.5 && (c.x1 <= -R + 0.01 || c.x0 >= R - 0.01 || c.z1 <= -R + 0.01 || c.z0 >= R - 0.01));
     let wand = null;
