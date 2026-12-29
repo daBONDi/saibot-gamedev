@@ -5514,6 +5514,12 @@ function tabletsMalen() {
   k0.push({ id: 'laden', text: vr.an ? '🛍️ Laden: nur ohne VR-Brille' : '🛍️ Neue Sachen kaufen: Affen-Laden', x: 520, y: 538, b: 476, h: 70, farbe: '#5ac8f0', aus: vr.an });
   karte.tabletMalen(0, '👕 Anziehen & 👹 Monster', k0);
   // ---- Tablet 1: Spielmodus + Einstellungen
+  if (gast) {   // bei Gästen gelten die Einstellungen vom Gastgeber – die stehen auf der grünen Tafel
+    karte.tabletMalen(1, '🎮 Spielmodus & ⚙️ Einstellungen', [{ nurText: true, text: '🙋 Du bist zu Gast', x: 24, y: 210, b: 976, h: 60, farbe: '#6fd3ff', gr: 52 },
+      { nurText: true, text: 'Nur der Gastgeber kann hier etwas ändern.', x: 24, y: 320, b: 976, h: 50, farbe: '#fff', gr: 36 },
+      { nurText: true, text: 'Was ausgesucht ist, steht auf der grünen Tafel.', x: 24, y: 390, b: 976, h: 50, farbe: '#cfe0f5', gr: 32 }]);
+    spiegelBauen(); return;
+  }
   const opt = id => $(id).options[$(id).selectedIndex].textContent.split(' (')[0];
   const modus = $('modus').value, sk = modus === 'seeker';
   const k1 = [{ nurText: true, text: gast ? '🙋 Nur der Gastgeber kann hier etwas ändern' : '🎮 Spielmodus', x: 24, y: 76, b: 976, h: 40, farbe: '#6fd3ff', gr: 30 }];
@@ -5741,6 +5747,7 @@ function hostEmpfangen(conn, d) {
     if (netz.gestartet) {
       const ne = neuerAffe(g.id, g.name, g.farbe, 'fremd'); ne.pid = g.conn.peer; zufallsSpawn(ne.pos); ne.monsterTyp = g.mt; kosmetikSetzen(ne, g.ko);
       senden(conn, { t: 'start', m: spiel.modus, k: karte.id, sr: [SR.L.saat, SR.L.stufe], ba: basisAn() ? BA.paket() : undefined, liste: spielerListe() });
+      if (karte.lobby) senden(conn, { t: 'ev', ev: { k: 'tafel', z: lobbyZeilen() } });
       senden_alle({ t: 'liste', liste: spielerListe() });
       meldung(`👋 ${escapen(g.name)} ist da!`, '#b7f5c5', 2);
     } else hostLobbyAktualisieren();
@@ -5860,7 +5867,7 @@ function gastEmpfangen(d) {
     listeAnwenden(d.liste);
     if (monsterZufall && ich) { meinMonster = ich.monsterTyp; senden(netz.conn, { t: 'mt', mt: monsterZiehen(), n: 1 }); }   // 🎲 schon für die nächste Runde auslosen
     spielAnzeigeOnline(); if (srAn()) SR.neu(); if (d.ba && basisAn()) BA.anwenden(d.ba);
-    if (karte.lobby) heimMeldung(heim);
+    if (karte.lobby) { tabletsMalen(); heimMeldung(heim); }   // 📱 auch bei Gästen bemalen, sonst bleiben sie schwarz
     return;
   }
   if (d.t === 'liste') { listeAnwenden(d.liste); return; }

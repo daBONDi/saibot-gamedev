@@ -1289,5 +1289,8 @@ window.SPRACH_TEXTE = {
  "PARK": "PARK",
  "🚨 NOTAUSSTIEG": "🚨 EMERGENCY EXIT",
  "🛝 RUTSCHE": "🛝 SLIDE",
- "👻 GEISTERBAHN 👻": "👻 GHOST TRAIN 👻"
+ "👻 GEISTERBAHN 👻": "👻 GHOST TRAIN 👻",
+ "🙋 Du bist zu Gast": "🙋 You are a guest",
+ "Nur der Gastgeber kann hier etwas ändern.": "Only the host can change things here.",
+ "Was ausgesucht ist, steht auf der grünen Tafel.": "The green board shows what is selected."
 };
