@@ -26,6 +26,7 @@
 | Auto | 4,5 m lang, 1,5 m hoch |
 | Traktor | ca. 4 m lang, 3 m hoch |
 | Laubbaum | 8–20 m |
+| Wasserglas mit Stiel (Beispiel) | 20 cm hoch, 8 cm breit (mit Strohhalm 23 cm) |
 | Weltraum-Soldat (Beispiel) | 2,2 m mit Helm und Antenne |
 | Drache (Beispiel) | 8,5 m bis zum Kopf, Flügel bis 12 m, Spannweite 14 m (mit Felsen 1,8 m) |
 | Tiger (manuell, `tiger_gross`) | 1,15 m hoch (bis zu den Ohren), 1,6–1,8 m lang |

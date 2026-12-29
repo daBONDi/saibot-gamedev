@@ -87,11 +87,16 @@ for s in (-1, 1):                       # Verstärkungsbänder an den Längsseit
             t = k/6; w, l, z = mass(t); niete((s*(w+0.03), f*l/0.57*0.75, z))
 
 # ---------- Ladung ----------
-for k in range(130):
+# Unterbau: die Wanne ist bis oben voll, darauf ein flacher Berg – so schwebt kein Brocken
+def lage(z, f=1.0):
+    w, l, _ = mass((min(z, Z1-0.08)-Z0)/(Z1-Z0))
+    return '(%.4f,[%s])' % (z, ','.join('(%.4f,%.4f)' % p for p in ecken((w-0.025)*f, (l-0.025)*f)))
+out.append('haufen_1 = loft([%s]) | %s' % (','.join([lage(Z0+0.02), lage(1.04), lage(1.08, 0.78), lage(1.12, 0.45)]), FELS))
+for k in range(150):
     t = random.uniform(0.6, 0.95); w, l, z = mass(t)
     x, y = random.uniform(-w+0.1, w-0.1), random.uniform(-l+0.1, l-0.1)
     hoch = 0.13*max(0, 1-(x/w)**2)*max(0, 1-(y/l)**2)
-    add('brocken', 'sphere(%.3f, segs=%d) | scale(%.2f,%.2f,%.2f) | rot(%d,%d,%d) | move%s' % (random.uniform(0.055,0.11), random.choice((5,6,7)), random.uniform(0.8,1.3), random.uniform(0.8,1.3), random.uniform(0.6,0.95), random.randint(0,360), random.randint(0,360), random.randint(0,360), P((x, y, 1.0+hoch+(t-0.8)*0.15))), FELS)
+    add('brocken', 'sphere(%.3f, segs=%d) | scale(%.2f,%.2f,%.2f) | rot(%d,%d,%d) | move%s' % (random.uniform(0.055,0.11), random.choice((5,6,7)), random.uniform(0.8,1.3), random.uniform(0.8,1.3), random.uniform(0.6,0.95), random.randint(0,360), random.randint(0,360), random.randint(0,360), P((x, y, 1.015+hoch*0.8+random.uniform(-0.02,0.012)))), FELS)
 def kristall(farbe, c, x, y, z, r, h):
     mat = M(farbe, c, 0.2, 0.15, ', emissive=(%s,%s,%s)' % tuple(round(v*0.35,3) for v in c)) + ' | flat()'
     for k, (dx, dy, f) in enumerate(((0,0,1.0),(0.8,0.4,0.62),(-0.6,0.7,0.5),(-0.4,-0.8,0.55))):
