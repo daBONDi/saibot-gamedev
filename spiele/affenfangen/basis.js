@@ -213,9 +213,9 @@ export function basisBauen(w) {
     for (let k = 0; k < 22; k++) { const a = k / 21 * Math.PI, m = deko(G.kugel, MAT.fels, X - Math.cos(a) * 1.95, 0.3 + Math.sin(a) * 3.1, Z0 + 0.1 + z() * 0.2); m.scale.setScalar(0.35 + z() * 0.25); m.rotation.set(z() * 6, z() * 6, z() * 6); }
     for (const d of [-1.4, 1.4]) deko(new THREE.BoxGeometry(0.24, 2.9, 0.3), MAT.holz, X + d, 1.45, Z0 + 0.35); deko(new THREE.BoxGeometry(3.2, 0.3, 0.34), MAT.holz, X, 2.9, Z0 + 0.37);
     for (const d of [-0.5, 0.5]) deko(new THREE.BoxGeometry(0.09, 0.08, 14), MAT.metall, X + d, 0.1, -5, false); for (let k = 0; k < 20; k++) deko(new THREE.BoxGeometry(1.5, 0.05, 0.2), MAT.holz, X, 0.04, 1.7 - k * 0.7, false);
-    const LX = X + 2.3, LZ = 3.4;
-    kiste(LX - 0.5, 0.35, LZ - 0.7, LX + 0.5, 1.15, LZ + 0.7, MAT.dunkel, 'metall'); for (const a of [-0.4, 0.4]) for (const d of [-0.42, 0.42]) { const m = deko(G.zyl, MAT.metall, LX + d, 0.25, LZ + a); m.scale.set(0.2, 0.1, 0.2); m.rotation.z = Math.PI / 2; }
-    [['gold', -0.2, -0.3], ['lila', 0.2, 0.2], ['cyan', -0.25, 0.3], ['smaragd', 0.25, -0.3]].forEach(([m, a, d], k) => { const e = deko(G.okta, MAT[m], LX + a, 1.3, LZ + d); e.scale.set(0.2, 0.34, 0.2); e.rotation.set(k, k * 2, 0.4); });
+    const LX = X + 2.3, LZ = 3.4, LG = 0.55;   // LG = Größe der Lore
+    kiste(LX - 0.5 * LG, 0.35 * LG, LZ - 0.7 * LG, LX + 0.5 * LG, 1.15 * LG, LZ + 0.7 * LG, MAT.dunkel, 'metall'); for (const a of [-0.4, 0.4]) for (const d of [-0.42, 0.42]) { const m = deko(G.zyl, MAT.metall, LX + d * LG, 0.25 * LG, LZ + a * LG); m.scale.set(0.2 * LG, 0.1 * LG, 0.2 * LG); m.rotation.z = Math.PI / 2; }
+    [['gold', -0.2, -0.3], ['lila', 0.2, 0.2], ['cyan', -0.25, 0.3], ['smaragd', 0.25, -0.3]].forEach(([m, a, d], k) => { const e = deko(G.okta, MAT[m], LX + a * LG, 1.3 * LG, LZ + d * LG); e.scale.set(0.2 * LG, 0.34 * LG, 0.2 * LG); e.rotation.set(k, k * 2, 0.4); });
     schild(['⛏️ MINE', 'Vorsicht, Monster!'], X, 4.6, Z0 + 0.1, 0, 3.4, 1.15, '#ffd23f', '#2a1c08');
     bunkerRaeume();
     mineAllesBauen();
