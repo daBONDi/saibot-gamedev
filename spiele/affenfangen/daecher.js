@@ -178,7 +178,7 @@ export function daecherKarte(w, { MAT, M, streuen }) {
       schild('MODEGESCHÄFT', X(632) - T - 0.03, 4.3, Z(700), -Math.PI / 2, 8, '#ff9ae0');
       // ===== 🍹 Bar =====
       const BH = 4.5;
-      wandStueck(false, 706, 508, 596, BH, S.ziegelDunkel); wandStueck(true, 596, 706, 825, BH, S.ziegelDunkel, [[722, 774, 3]]); wandStueck(true, 508, 765, 825, BH, S.ziegelDunkel);
+      wandStueck(false, 706, 508, 596, BH, S.ziegelDunkel); wandStueck(true, 596, 706, 825, BH, S.ziegelDunkel, [[722, 774, 3]]); wandStueck(true, 508, 765, 825, BH, S.ziegelDunkel); wandStueck(false, 823, 508, 596, BH, S.ziegelDunkel);
       wandStueck(true, 508, 706, 765, BH, S.ziegelDunkel);
       dachPlatte(706, 508, 823, 596, BH, S);
       flaeche(PL([[706, 508], [825, 508], [825, 596], [706, 596]]), 0.02, S.holz);
