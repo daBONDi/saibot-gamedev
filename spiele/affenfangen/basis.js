@@ -3,7 +3,6 @@
 //  Der Gastgeber entscheidet alles (wunsch), alle sehen das Ergebnis (zeigen). Geld + Werkzeug merkt sich jeder selbst.
 // =====================================================================
 import { fotoMerken } from './texturen.js?v=2';
-import { loreBauen } from './lore.js?v=1';
 
 const OBEN_MONSTER = ['hunter', 'grimm', 'cyborg', 'grimm', 'hunter'];   // laufen in der Basis herum. Hunter HÖRT, alle anderen SEHEN
 // ⛏️ Diese Monster laufen IMMER in der Mine herum: 3 vorne, 1 in der tiefen Mine, 1 in der Glutmine
@@ -52,11 +51,9 @@ export function basisBauen(w) {
     }),
     tor: malTextur(64, (g, n) => { g.fillStyle = '#fff'; g.fillRect(0, 0, n, n); g.fillStyle = '#b5b5b5'; for (let y = 0; y < n; y += 16) g.fillRect(0, y, n, 5); }),
   };
-  const loreBild = new THREE.TextureLoader().load('assets/textures/lore_blech_v1.png'); loreBild.colorSpace = THREE.SRGBColorSpace; loreBild.anisotropy = 8;
   fotoMerken({ beton: [TEX.beton], putz: [TEX.wand], fels: [TEX.fels] });
   const M = o => new THREE.MeshStandardMaterial({ roughness: 0.85, ...o });
   const MAT = {
-    lore: M({ map: loreBild, metalness: 0.25, roughness: 0.6, side: THREE.DoubleSide }),
     beton: M({ map: TEX.beton }), wand: M({ map: TEX.wand }), weiss: M({ map: TEX.wand, color: new THREE.Color(1.75, 1.72, 1.8) }), streif: M({ color: 0x2f8ac8, roughness: 0.5 }), rot: M({ map: TEX.wand, color: 0xd06a58 }), decke: M({ map: TEX.beton, color: 0x9a9c9e }), fels: M({ map: TEX.fels, roughness: 1 }),
     spind: M({ map: TEX.spind, metalness: 0.3, roughness: 0.6 }), warn: M({ map: TEX.warn }), tor: M({ map: TEX.tor, color: 0xaab6be, metalness: 0.2, roughness: 0.5 }), garage: M({ map: TEX.tor, color: 0xe8842a }),
     metall: M({ color: 0x7d8890, metalness: 0.25, roughness: 0.45 }), dunkel: M({ color: 0x3a4148 }), holz: M({ color: 0x8a6238 }), karton: M({ color: 0xb48a56 }), gruen: M({ color: 0x3f8a4c, metalness: 0.3, roughness: 0.5 }), blau: M({ color: 0x2f62c8, metalness: 0.3, roughness: 0.4 }),
@@ -68,6 +65,22 @@ export function basisBauen(w) {
   const G = { kugel: new THREE.IcosahedronGeometry(1, 0), kegel: new THREE.ConeGeometry(1, 1, 5), box: new THREE.BoxGeometry(1, 1, 1), zyl: new THREE.CylinderGeometry(1, 1, 1, 12), okta: new THREE.OctahedronGeometry(1) };
   const neuGeo = () => { for (const k in G) G[k] = G[k].clone(); };   // karteLaden räumt Geometrien weg → frische Kopien
   const teil = (g, geo, mat, x, y, z, a, b, c) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.scale.set(a, b, c); g.add(m); return m; };
+
+  // 🛒 Die Lore kommt als 3D-Datei (gebaut mit Sculta, Bauplan in werkzeuge/lore)
+  let loreVorlage = null;
+  function loreStellen(x, z) {
+    const platz = new THREE.Group(); platz.position.set(x, 0, z); platz.scale.setScalar(0.65); gruppe.add(platz);
+    loreVorlage = loreVorlage || import('three/addons/loaders/GLTFLoader.js').then(m => new m.GLTFLoader().loadAsync('assets/models/lore_v6.glb')).then(g => {
+      g.scene.traverse(o => { if (o.isMesh) o.material.metalness = Math.min(o.material.metalness, 0.25); });   // sonst ohne Spiegelung fast schwarz
+      return g.scene;
+    });
+    loreVorlage.then(vorlage => {
+      if (!platz.parent) return;   // Karte schon gewechselt
+      const lore = vorlage.clone();
+      lore.traverse(o => { if (o.isMesh) { o.geometry = o.geometry.clone(); o.castShadow = o.receiveShadow = true; } });   // Kopie: beim Kartenwechsel wird sie weggeräumt
+      platz.add(lore);
+    }).catch(e => { loreVorlage = null; console.warn('Lore lädt nicht', e); });
+  }
 
   // ---------- Bau-Helfer ----------
   const H = 5, D = 0.2, TH = 2.7;   // Raumhöhe, halbe Wanddicke, Türhöhe
@@ -217,8 +230,8 @@ export function basisBauen(w) {
     for (const d of [-1.4, 1.4]) deko(new THREE.BoxGeometry(0.24, 2.9, 0.3), MAT.holz, X + d, 1.45, Z0 + 0.35); deko(new THREE.BoxGeometry(3.2, 0.3, 0.34), MAT.holz, X, 2.9, Z0 + 0.37);
     for (const d of [-0.5, 0.5]) deko(new THREE.BoxGeometry(0.09, 0.08, 14), MAT.metall, X + d, 0.1, -5, false); for (let k = 0; k < 20; k++) deko(new THREE.BoxGeometry(1.5, 0.05, 0.2), MAT.holz, X, 0.04, 1.7 - k * 0.7, false);
     const LX = X + 2.3, LZ = 3.4;
-    kiste(LX - 0.36, 0.3, LZ - 0.48, LX + 0.36, 0.83, LZ + 0.48, MAT.dunkel, 'metall').visible = false;   // unsichtbar: zum Festhalten und Draufstehen
-    loreBauen(THREE, deko, MAT, LX, LZ);
+    kiste(LX - 0.36, 0.15, LZ - 0.5, LX + 0.36, 0.67, LZ + 0.5, MAT.dunkel, 'metall').visible = false;   // unsichtbar: zum Festhalten und Draufstehen
+    loreStellen(LX, LZ);
     schild(['⛏️ MINE', 'Vorsicht, Monster!'], X, 4.6, Z0 + 0.1, 0, 3.4, 1.15, '#ffd23f', '#2a1c08');
     bunkerRaeume();
     mineAllesBauen();
