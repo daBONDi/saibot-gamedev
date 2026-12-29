@@ -59,7 +59,7 @@ export function parkKarte(w, { MAT, M, streuen }) {
     S = {
       gras: korn('#5fae45', ['#6cbf50', '#4f9a3a', '#78c85a', '#56a33f'], 500, 2, 9), hecke: korn('#3f8c36', ['#52a844', '#31702a', '#62b84e', '#468f3a'], 600, 2, 6, { emissive: 0x12300e }),
       pflaster: korn('#d8b89a', ['#cfa98a', '#e2c4a8', '#c89e80'], 400, 3, 9), mauer: korn('#c86a52', ['#b85c46', '#d67a60', '#a85240'], 400, 3, 12),
-      geist: korn('#4c3a70', ['#3e2e5e', '#5e4a88', '#342650'], 500, 3, 12, { emissive: 0x241848 }), geistAussen: korn('#4a3a66', ['#3e3058', '#58467a'], 300, 3, 14), geistBoden: korn('#3a3450', ['#46405e', '#2c2840'], 300, 2, 8, { emissive: 0x0e0a1c }),
+      geist: korn('#33244e', ['#261a3c', '#443066', '#1c1230', '#3a1a2c'], 600, 3, 14, { emissive: 0x0c0618 }), geistAussen: korn('#4a3a66', ['#3e3058', '#58467a'], 300, 3, 14), geistBoden: korn('#26222f', ['#302a3c', '#1a1722', '#2c1c24'], 300, 2, 8, { emissive: 0x06040a }),
       dunkelDach: korn('#2a2634', ['#322d3e', '#201d28'], 300, 2, 9),
       karuDach: streifen('#3a7bd5', '#ffe14a', 16), markise: streifen('#e23b3b', '#fff6e8', 8),
       weiss: farbe(0xf4f4f0), rot: farbe(0xe23b3b), blau: farbe(0x3a7bd5), gelb: farbe(0xffd23f), gruen: farbe(0x3fae5a), lila: farbe(0xa85aff), pink: farbe(0xff5ab4), orange: farbe(0xff8a2a),
@@ -85,7 +85,7 @@ export function parkKarte(w, { MAT, M, streuen }) {
   const licht = (x, y, z, farbe, staerke, weit) => { const l = new THREE.PointLight(farbe, staerke, weit, 1.4); l.position.set(x, y, z); w.gruppe.add(l); return l; };
 
   // ---------- 🎠 Bewegliches ----------
-  const F = { platten: [], pferde: [], gondeln: [], geister: [], flacker: [], rad: null, karuDeko: null, karuDreh: { x: 0, z: 0, w: 0 }, karuAlt: null, bahn: null, geistWagen: null, rutsche: [] };
+  const F = { schreck: [], augen: [], aktiv: null, pause: 0, knarz: 3, blitzLicht: null, platten: [], pferde: [], gondeln: [], geister: [], flacker: [], rad: null, karuDeko: null, karuDreh: { x: 0, z: 0, w: 0 }, karuAlt: null, bahn: null, geistWagen: null, rutsche: [] };
   const parkZeit = () => (Date.now() / 1000) % 100000;   // gleiche Zeit bei allen Spielern (online)
   // Bewegliche Plattform: Kollision + Mesh fahren zusammen, c.bew merkt sich, wie weit sie sich bewegt hat
   const plattform = (bx, by, bz, mat, art = 'holz') => {
@@ -114,7 +114,7 @@ export function parkKarte(w, { MAT, M, streuen }) {
   const strecke = () => {
     const pk = (x, y, h) => V(X(x), h, Z(y));
     const vor = [pk(640, 529, STATION_Y), pk(700, 530, STATION_Y), pk(745, 522, 2.6), pk(768, 495, 6), pk(771, 455, 10), pk(767, 420, 6), pk(755, 396, 2.4), V(LX + 4, 1.8, LZ), V(LX, 1.8, LZ)];
-    const nach = [V(LX, 1.8, LZ + LV), V(LX - 4, 2.2, LZ + LV), pk(650, 392, 4), pk(612, 374, 8), pk(575, 374, 5), pk(545, 388, 2.5), pk(525, 420, 4.5), pk(520, 455, 2), pk(527, 492, 3), pk(550, 520, 1.8), pk(590, 529, STATION_Y), pk(640, 529, STATION_Y)];
+    const nach = [V(LX, 1.8, LZ + LV), V(LX - 4, 2.2, LZ + LV), pk(650, 397, 4), pk(612, 395, 8), pk(575, 396, 5), pk(545, 402, 2.5), pk(525, 420, 4.5), pk(520, 455, 2), pk(527, 492, 3), pk(550, 520, 1.8), pk(590, 529, STATION_Y), pk(640, 529, STATION_Y)];
     const liste = [];
     const dazu = (punkte) => { const k = new THREE.CatmullRomCurve3(punkte, false, 'centripetal'); k.arcLengthDivisions = 800; for (const p of k.getSpacedPoints(Math.round(k.getLength() / 0.25))) liste.push({ p, loop: null }); };
     dazu(vor);
@@ -170,6 +170,104 @@ export function parkKarte(w, { MAT, M, streuen }) {
     for (const a of [-2.2, 2.2]) for (const b of [-T - 0.08, T + 0.08]) { const r = deko(new THREE.CylinderGeometry(0.55, 0.55, 0.25, 16), S.schwarz, x + a, 0.5, z + b); r.rotation.x = Math.PI / 2; const n = deko(new THREE.CylinderGeometry(0.22, 0.22, 0.28, 10), S.stahl, x + a, 0.5, z + b, false); n.rotation.x = Math.PI / 2; }
   };
 
+  // ---------- 😱 Grusel-Deko und Schreckfiguren ----------
+  let G1 = null;
+  const gruselStoffe = () => G1 || (G1 = {
+    haut: M({ color: 0x4f7a3a, roughness: 0.8, emissive: 0x14240c }), lila: M({ color: 0x57206a, roughness: 0.7, emissive: 0x1c0626 }), fell: M({ color: 0x17121a, roughness: 1, emissive: 0x0a060c }),
+    bein: M({ color: 0xe9dfc4, roughness: 0.8, emissive: 0x4a4434 }), weiss: M({ color: 0xffffff, emissive: 0xdfeeff, emissiveIntensity: 0.9 }), rot: M({ color: 0xff2020, emissive: 0xff1010, emissiveIntensity: 1.6 }),
+    gelb: M({ color: 0xffe020, emissive: 0xffc000, emissiveIntensity: 1.4 }), schlund: M({ color: 0x3a0008, emissive: 0x2a0004, roughness: 1, side: THREE.DoubleSide }), nebel: M({ color: 0x8aa0c0, transparent: true, opacity: 0.09, depthWrite: false }),
+    netz: new THREE.LineBasicMaterial({ color: 0xbfc4d8, transparent: true, opacity: 0.45 }), kette: M({ color: 0x5a5e66, metalness: 0.7, roughness: 0.45 }),
+  });
+  const kugel = (g, m, x, y, z, a, b = a, c = a) => { const o = nurDa(g, new THREE.SphereGeometry(1, 16, 12), m, x, y, z); o.scale.set(a, b, c); return o; };
+  const kegel = (g, m, x, y, z, r, h, rx = 0, rz = 0) => nurDa(g, new THREE.ConeGeometry(r, h, 8), m, x, y, z, rx, 0, rz);
+  const stab = (g, m, a, b, r) => { const d = V(...b).sub(V(...a)), o = nurDa(g, new THREE.CylinderGeometry(r * 0.7, r, d.length(), 6), m, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2); o.quaternion.setFromUnitVectors(V(0, 1, 0), d.normalize()); return o; };
+  // Alle Figuren schauen nach +z (dorthin springen sie)
+  const FIGUREN = {
+    monster(g, C) {
+      kugel(g, C.lila, 0, 0, 0, 0.75, 0.8, 0.6);
+      for (const s of [-1, 1]) { kugel(g, C.gelb, s * 0.3, 0.28, 0.48, 0.17); kugel(g, C.fell, s * 0.3, 0.28, 0.64, 0.035, 0.12, 0.03); stab(g, C.fell, [s * 0.1, 0.55, 0.5], [s * 0.55, 0.4, 0.45], 0.06); kegel(g, C.bein, s * 0.55, 0.78, 0, 0.14, 0.6, 0, -s * 0.6); }
+      kugel(g, C.schlund, 0, -0.27, 0.45, 0.48, 0.3, 0.2);
+      for (let k = -3; k <= 3; k++) { kegel(g, C.bein, k * 0.12, -0.08 - k * k * 0.008, 0.62, 0.05, 0.22, Math.PI); kegel(g, C.bein, k * 0.11, -0.48 + k * k * 0.01, 0.6, 0.045, 0.18); }
+      for (const s of [-1, 1]) { stab(g, C.lila, [s * 0.6, -0.3, 0], [s * 1.05, -0.1, 0.55], 0.14); for (let k = -1; k <= 1; k++) kegel(g, C.bein, s * 1.05 + k * 0.09, 0, 0.75, 0.04, 0.3, Math.PI / 2); }
+    },
+    spinne(g, C) {
+      kugel(g, C.fell, 0, 0, -0.35, 0.5, 0.45, 0.6); kugel(g, C.fell, 0, -0.05, 0.25, 0.3);
+      for (const [x, y, gr] of [[-0.12, 0.04, 0.09], [0.12, 0.04, 0.09], [-0.22, 0.14, 0.05], [0.22, 0.14, 0.05], [-0.07, 0.18, 0.04], [0.07, 0.18, 0.04]]) kugel(g, C.rot, x, y, 0.5, gr);
+      for (const s of [-1, 1]) { kegel(g, C.bein, s * 0.11, -0.3, 0.48, 0.05, 0.28, Math.PI); for (let k = 0; k < 4; k++) { const knie = [s * (0.75 + k * 0.06), 0.45, 0.45 - k * 0.3]; stab(g, C.fell, [s * 0.22, 0, 0.2 - k * 0.14], knie, 0.06); stab(g, C.fell, knie, [s * (1.15 + k * 0.05), -0.55, 0.65 - k * 0.45], 0.045); } }
+      stab(g, C.weiss, [0, 0.3, -0.35], [0, 3, -0.35], 0.012);
+    },
+    skelett(g, C) {
+      kugel(g, C.bein, 0, 0.45, 0, 0.36, 0.34, 0.34); nurDa(g, new THREE.BoxGeometry(0.34, 0.12, 0.28), C.bein, 0, 0.04, 0.08, 0.35);
+      for (const s of [-1, 1]) { kugel(g, C.schlund, s * 0.13, 0.5, 0.29, 0.1); kugel(g, C.rot, s * 0.13, 0.5, 0.36, 0.035); }
+      for (let k = -3; k <= 3; k++) { nurDa(g, new THREE.BoxGeometry(0.035, 0.09, 0.03), C.bein, k * 0.05, 0.17, 0.3); }
+      stab(g, C.bein, [0, 0.1, -0.05], [0, -0.9, -0.05], 0.06); for (let k = 0; k < 5; k++) nurDa(g, new THREE.TorusGeometry(0.3 - k * 0.025, 0.035, 6, 14), C.bein, 0, -0.15 - k * 0.13, -0.02, Math.PI / 2);
+      for (const s of [-1, 1]) { stab(g, C.bein, [s * 0.3, -0.1, 0], [s * 0.6, -0.35, 0.3], 0.05); stab(g, C.bein, [s * 0.6, -0.35, 0.3], [s * 0.4, 0.1, 0.85], 0.04); for (let k = -1; k <= 1; k++) stab(g, C.bein, [s * 0.4, 0.1, 0.85], [s * 0.4 + k * 0.12, 0.2, 1.08], 0.02); }
+    },
+    geist(g, C) {
+      kugel(g, C.weiss, 0, 0.2, 0, 0.55, 0.65, 0.5); kegel(g, C.weiss, 0, -0.6, -0.1, 0.55, 1.2, Math.PI);
+      for (const s of [-1, 1]) { kugel(g, C.fell, s * 0.2, 0.38, 0.45, 0.11, 0.17, 0.08); stab(g, C.weiss, [s * 0.4, -0.1, 0], [s * 0.75, 0.25, 0.7], 0.14); }
+      kugel(g, C.fell, 0, -0.08, 0.46, 0.16, 0.32, 0.08);
+    },
+    hexe(g, C) {
+      kugel(g, C.haut, 0, 0, 0, 0.42, 0.5, 0.4); kegel(g, C.haut, 0, -0.04, 0.55, 0.09, 0.45, Math.PI / 2);
+      for (const s of [-1, 1]) { kugel(g, C.gelb, s * 0.16, 0.13, 0.35, 0.09); kugel(g, C.fell, s * 0.16, 0.13, 0.44, 0.03); for (let k = 0; k < 6; k++) stab(g, C.fell, [s * 0.3, 0.3 - k * 0.04, 0], [s * (0.55 + k * 0.05), -0.5 - (k % 3) * 0.15, -0.1 + (k % 2) * 0.25], 0.035); }
+      nurDa(g, new THREE.TorusGeometry(0.2, 0.045, 6, 14, Math.PI), C.schlund, 0, -0.16, 0.34, 0, 0, Math.PI); for (const x of [-0.09, 0.06]) kegel(g, C.bein, x, -0.22, 0.39, 0.035, 0.1, Math.PI);
+      nurDa(g, new THREE.CylinderGeometry(0.72, 0.72, 0.05, 18), C.fell, 0, 0.42, 0); kegel(g, C.fell, 0, 0.9, -0.06, 0.4, 1, -0.2); nurDa(g, new THREE.CylinderGeometry(0.33, 0.37, 0.12, 18), C.lila, 0, 0.52, -0.01);
+    },
+    auge(g, C) {
+      kugel(g, C.weiss, 0, 0, 0, 0.6); kugel(g, C.rot, 0, 0, 0.48, 0.25, 0.25, 0.16); kugel(g, C.fell, 0, 0, 0.62, 0.09, 0.18, 0.04);
+      for (let k = 0; k < 10; k++) { const a = k / 10 * Math.PI * 2; stab(g, C.rot, [Math.cos(a) * 0.25, Math.sin(a) * 0.25, 0.54], [Math.cos(a + 0.3) * 0.55, Math.sin(a + 0.3) * 0.55, 0.28], 0.012); stab(g, C.lila, [Math.cos(a) * 0.4, Math.sin(a) * 0.4, -0.4], [Math.cos(a) * 0.95, Math.sin(a) * 0.95, -0.2 + (k % 3) * 0.25], 0.07); }
+    },
+    haende(g, C) {   // vier Hände, die aus dem Boden schnellen
+      for (const [x, z, h] of [[-0.8, 0, 0.1], [0.75, 0.2, -0.1], [-0.35, 0.55, -0.25], [0.3, -0.3, 0.3]]) {
+        stab(g, C.haut, [x, -1.6, z], [x, -0.35 + h, z], 0.13); kugel(g, C.haut, x, -0.25 + h, z, 0.17, 0.2, 0.09);
+        for (let k = -2; k <= 1; k++) { stab(g, C.haut, [x + k * 0.08 + 0.04, -0.15 + h, z], [x + k * 0.14 + 0.07, 0.2 + h, z + 0.1], 0.038); kegel(g, C.bein, x + k * 0.14 + 0.07, 0.27 + h, z + 0.12, 0.025, 0.14); }
+      }
+    },
+  };
+  // [wo im Rundweg (0–1), Figur, woher, Geräusch]
+  const SCHRECKEN = [[0.04, 'monster', 'wand', 'knurren'], [0.16, 'spinne', 'oben', 'affenschrei'], [0.29, 'skelett', 'sarg', 'moebel_knarren'], [0.42, 'geist', 'vorne', 'geist_buh'],
+    [0.54, 'haende', 'boden', 'verschollen_stoehnen'], [0.66, 'hexe', 'oben', 'hexe_lachen'], [0.79, 'auge', 'wand', 'geist_buh'], [0.91, 'monster', 'oben', 'knurren']];
+
+  const grusel = z => {
+    const C = gruselStoffe(), n = RUNDm.length;
+    F.schreck.length = 0; F.augen.length = 0; F.aktiv = null; F.pause = 0;
+    const amWeg = (anteil) => { const d = dicht([...RUNDm, RUNDm[0]], 0.25), i = Math.floor(anteil * (d.length - 1)), [x, zz] = d[i], [a, b] = d[(i + 6) % (d.length - 1)], l = Math.hypot(a - x, b - zz) || 1; return { x, z: zz, tx: (a - x) / l, tz: (b - zz) / l }; };
+    for (const [anteil, art, von, ton] of SCHRECKEN) {
+      const q = amWeg(anteil), g = new THREE.Group(); g.visible = false; w.gruppe.add(g);
+      FIGUREN[art](g, C);
+      // Versteck: in der Wand, an der Decke, im Boden oder weiter hinten im Gang
+      let s = 1; if (gangAbstand(q.x - q.tz * GANG, q.z + q.tx * GANG) < GANG - 0.4) s = -1;
+      const rand = V(q.x - q.tz * GANG * s, 1.4, q.z + q.tx * GANG * s);
+      const versteck = von === 'oben' ? V(q.x, GH + 1.2, q.z) : von === 'boden' ? V(q.x, -2, q.z) : von === 'vorne' ? V(q.x + q.tx * 3, 1.6, q.z + q.tz * 3) : rand.clone();
+      F.schreck.push({ g, art, von, ton, x: q.x, z: q.z, versteck, ziel: V(0, 0, 0), t: 0, frei: 0 });
+      if (von === 'sarg') {   // ⚰️ der Sarg steht immer da – irgendwann springt was raus
+        const sg = new THREE.Group(); sg.position.set(rand.x + (q.x - rand.x) * 0.12, 0, rand.z + (q.z - rand.z) * 0.12); sg.lookAt(q.x, 0, q.z); w.gruppe.add(sg);
+        nurDa(sg, new THREE.BoxGeometry(1.1, 2.4, 0.3), S.holz, 0, 1.2, 0); nurDa(sg, new THREE.BoxGeometry(0.9, 2.2, 0.05), C.schlund, 0, 1.2, 0.17);
+        const deckel = new THREE.Group(); deckel.position.set(-0.55, 0, 0.22); sg.add(deckel);
+        nurDa(deckel, new THREE.BoxGeometry(1.1, 2.4, 0.08), S.holz, 0.55, 1.2, 0); for (const [a, b, c, d] of [[0.55, 1.7, 0.08, 0.6], [0.55, 1.82, 0.36, 0.08]]) nurDa(deckel, new THREE.BoxGeometry(c, d, 0.02), S.knochen, a, b, 0.06);
+        F.schreck[F.schreck.length - 1].deckel = deckel;
+      }
+    }
+    F.blitzLicht = licht(0, -20, 0, 0xff2030, 0, 9);
+    for (let k = 0; k < 14; k++) {   // 👀 Augen, die aus dem Dunkeln schauen
+      const q = amWeg((k + 0.3) / 14), s = k % 2 ? 1 : -1, x = q.x - q.tz * (GANG - 0.06) * s, zz = q.z + q.tx * (GANG - 0.06) * s;
+      if (gangAbstand(x, zz) < GANG - 0.25 || imNotraum(x, zz, 1)) continue;
+      const g = new THREE.Group(); g.position.set(x, 1.2 + z() * 2, zz); g.lookAt(q.x, g.position.y, q.z); w.gruppe.add(g);
+      for (const a of [-0.14, 0.14]) kugel(g, k % 3 ? C.rot : C.gelb, a, 0, 0, 0.07, 0.04, 0.03);
+      F.augen.push({ g, w: k * 2.3 });
+    }
+    for (let k = 0; k < 16; k++) {   // 🕸️ Spinnweben oben in den Ecken + ⛓️ Ketten
+      const q = amWeg((k + 0.7) / 16), s = k % 2 ? 1 : -1, x = q.x - q.tz * (GANG - 0.05) * s, zz = q.z + q.tx * (GANG - 0.05) * s;
+      if (gangAbstand(x, zz) < GANG - 0.25 || imNotraum(x, zz, 1)) continue;
+      const ix = q.tz * s, iz = -q.tx * s, pts = [], ecke = V(x, GH - 0.02, zz), arme = [V(x + q.tx * 1.4, GH, zz + q.tz * 1.4), V(x + ix * 1.1, GH, zz + iz * 1.1), V(x + q.tx * 0.2, GH - 1.4, zz + q.tz * 0.2), V(x - q.tx * 1.2, GH - 0.1, zz - q.tz * 1.2)];
+      arme.forEach((a, i) => { pts.push(ecke, a); const b = arme[(i + 1) % arme.length]; for (const f of [0.35, 0.65, 0.95]) pts.push(ecke.clone().lerp(a, f), ecke.clone().lerp(b, f)); });
+      w.gruppe.add(new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(pts), C.netz));
+      if (k % 3 === 0) for (let i = 0; i < 9; i++) { const o = deko(new THREE.TorusGeometry(0.09, 0.022, 5, 10), C.kette, x + ix * 0.5, GH - 0.1 - i * 0.14, zz + iz * 0.5, false); o.rotation.y = i % 2 * Math.PI / 2; }
+    }
+    for (let k = 0; k < 40; k++) { const q = amWeg(k / 40), o = deko(new THREE.SphereGeometry(1, 8, 6), C.nebel, q.x + (z() - 0.5) * 2.5, 0.1, q.z + (z() - 0.5) * 2.5, false); o.scale.set(1.4 + z(), 0.28, 1.4 + z()); }   // 🌫️ Bodennebel
+  };
+
   // ---------- 👻 Geisterbahn ----------
   const GH = 4.4;
   const geisterbahn = z => {
@@ -183,7 +281,7 @@ export function parkKarte(w, { MAT, M, streuen }) {
       const n = d.length, im = i => zu ? (i + n) % n : Math.max(0, Math.min(n - 1, i));
       return d.map((p, i) => { const a = d[im(i - 2)], b = d[im(i + 2)], dx = b[0] - a[0], dz = b[1] - a[1], lg = Math.hypot(dx, dz) || 1; return [p[0] - dz / lg * (GANG + 0.3) * s, p[1] + dx / lg * (GANG + 0.3) * s]; });
     };
-    const leucht = [0x9a4aff, 0x40ff90, 0xff4a8a, 0x4ab0ff].map(c => M({ color: c, emissive: c, emissiveIntensity: 1.1 }));
+    const leucht = [0x9a4aff, 0x40ff90, 0xff4a8a, 0x4ab0ff].map(c => M({ color: c, emissive: c, emissiveIntensity: 0.55 }));
     for (const s of [-1, 1]) seite(RUNDm, true, s * 0.82).forEach(([x, zz], i, l) => {
       if (i % 4 || gangAbstand(x, zz) < GANG * 0.8 || imNotraum(x, zz, 1.3)) return;
       const [a, b] = l[(i + 1) % l.length], o = deko(new THREE.BoxGeometry(0.07, 0.07, 0.7), leucht[(i / 48 | 0) % 4], x, 0.12, zz, false); o.rotation.y = Math.atan2(a - x, b - zz);
@@ -209,7 +307,7 @@ export function parkKarte(w, { MAT, M, streuen }) {
       const i = Math.floor((k + 0.5) / 8 * RUNDm.length), [x, zz] = RUNDm[i];
       const lm = M({ color: farben[k % 4], emissive: farben[k % 4], emissiveIntensity: 1.4 });
       deko(new THREE.SphereGeometry(0.16, 10, 8), lm, x, GH - 0.15, zz, false);
-      F.flacker.push({ m: lm, l: licht(x, 3.4, zz, farben[k % 4], 16, 13), k });
+      F.flacker.push({ m: lm, l: licht(x, 3.4, zz, farben[k % 4], 9, 11), k });
       const g = new THREE.Group();
       nurDa(g, new THREE.SphereGeometry(0.34, 12, 10), S.geistWeiss, 0, 0.34, 0);
       nurDa(g, new THREE.ConeGeometry(0.36, 0.8, 12, 1, true), S.geistWeiss, 0, -0.1, 0, Math.PI);
@@ -229,6 +327,7 @@ export function parkKarte(w, { MAT, M, streuen }) {
         break;
       }
     }
+    grusel(z);
     // 🚃 Der Geisterwagen (aufspringen oder festhalten!)
     const p = plattform(0.65, 0.12, 0.65, S.lila, 'metall'), g = new THREE.Group(); w.gruppe.add(g);
     for (const q of [-0.62, 0.62]) { griff(g, new THREE.BoxGeometry(0.08, 0.5, 1.3), S.lila, q, 0.35, 0); griff(g, new THREE.CylinderGeometry(0.06, 0.06, 1.3, 8), S.gold, q, 0.65, 0, Math.PI / 2); }
@@ -479,8 +578,41 @@ export function parkKarte(w, { MAT, M, streuen }) {
       for (const c of F.rutsche) { c.bew.z = 7 * dt; c.bew.y = -7 * dt * 0.64; }
       // 💡 Lichter
       for (const [k, m] of S.birne.entries()) m.emissiveIntensity = (nacht ? 1.8 : 0.8) * (0.6 + 0.4 * (Math.sin(T * 4 + k * 1.6) > 0 ? 1 : 0));
-      for (const q of F.flacker) { const an = Math.sin(T * 11 + q.k * 5) > -0.9; q.m.emissiveIntensity = an ? 1.4 : 0.15; if (q.l) q.l.intensity = an ? 16 : 5; }
+      const stock = this.schreckUpdate(dt, T);   // 🔦 beim Schreck geht kurz das Licht aus
+      for (const q of F.flacker) { const an = !stock && Math.sin(T * 11 + q.k * 5) + Math.sin(T * 3.1 + q.k * 2) > -0.8; q.m.emissiveIntensity = an ? 1.4 : 0.05; if (q.l) q.l.intensity = an ? 9 : 0.6; }
+      for (const a of F.augen) a.g.visible = Math.sin(T * 0.9 + a.w) > -0.2 && Math.sin(T * 7 + a.w * 3) > -0.96;
       for (const g of F.geister) { g.g.position.y = 2.9 + Math.sin(T * 1.7 + g.w) * 0.35; g.g.rotation.y = Math.sin(T * 0.6 + g.w) * 1.4; }
+    },
+    // 😱 Kommt MEIN Affe an einem Versteck vorbei, springt etwas heraus. Gibt true zurück, wenn gerade das Licht aus sein soll
+    schreckUpdate(dt, T) {
+      const e = w.ich && w.ich(); if (!e || !F.schreck.length) return false;
+      const p = e.pos, drin = p.x > GR.x0 && p.x < GR.x1 && p.z > GR.z0 && p.z < GR.z1 + 0.5 && p.y < GH && !imNotraum(p.x, p.z);
+      F.pause -= dt;
+      if (drin && (F.knarz -= dt) <= 0) { F.knarz = 2.5 + Math.random() * 4; const s = w.klang && w.klang(); if (s) { s.ton(55 + Math.random() * 30, 1.6, 0.09, 'sawtooth', 40); if (Math.random() < 0.5) s.rauschen(1.2, 500, 6, 0.06); } if (Math.random() < 0.4) w.probe('moebel_knarren', 0.5); }
+      let A = F.aktiv;
+      for (const q of F.schreck) q.frei -= dt;
+      if (!A && drin && F.pause <= 0) {
+        const q = F.schreck.find(q => q.frei <= 0 && Math.hypot(q.x - p.x, q.z - p.z) < 3.4);
+        if (q) {
+          A = F.aktiv = q; q.t = 0; q.frei = 14; q.g.visible = true;
+          const kopf = V(p.x, p.y + 0.75, p.z), weg = kopf.clone().sub(q.versteck); if (q.von === 'boden') { const ry = e.ry || 0; q.ziel.set(p.x - Math.sin(ry) * 1.6, 1.15, p.z - Math.cos(ry) * 1.6); q.versteck.set(q.ziel.x, -2, q.ziel.z); } else q.ziel.copy(kopf).addScaledVector(weg.normalize(), -(q.art === 'spinne' ? 1.6 : q.art === 'monster' ? 1.85 : 1.45));
+          q.g.position.copy(q.versteck);
+          // 💥 Knall + Schrei
+          w.probe(q.ton, 1.2);
+          const s = w.klang && w.klang(); if (s) { s.rauschen(0.55, 2600, 0.7, 0.45); s.ton(90, 0.7, 0.45, 'sawtooth', 35); s.ton(880, 0.5, 0.16, 'square', 1500); s.ton(932, 0.5, 0.14, 'sawtooth', 1400); }
+        }
+      }
+      if (!A) { if (F.blitzLicht) F.blitzLicht.intensity = 0; return false; }
+      A.t += dt;
+      const raus = Math.min(1, A.t / 0.16), zurueck = Math.max(0, Math.min(1, (A.t - 1.25) / 0.35)), k = (1 - (1 - raus) ** 3) * (1 - zurueck);
+      A.g.position.copy(A.versteck).lerp(A.ziel, k);
+      if (k > 0.9) { A.g.position.x += Math.sin(T * 61) * 0.045; A.g.position.y += Math.sin(T * 47) * 0.045; }
+      if (A.von === 'boden') A.g.rotation.set(0, Math.sin(T * 9) * 0.3, 0); else A.g.lookAt(p.x, p.y + 0.75, p.z);
+      A.g.scale.setScalar(0.55 + k * 0.65);
+      if (A.deckel) A.deckel.rotation.y = -2.2 * Math.min(1, A.t / 0.1) * (1 - zurueck);
+      F.blitzLicht.position.set((A.g.position.x + p.x) / 2, p.y + 1.6, (A.g.position.z + p.z) / 2); F.blitzLicht.intensity = 22 * k;
+      if (A.t > 1.6) { A.g.visible = false; F.aktiv = null; F.pause = 2.5; if (A.deckel) A.deckel.rotation.y = 0; }
+      return A.t < 0.9;
     },
     klang(s) {
       if (Math.random() < 0.5) { const f = [523, 659, 784, 1047][Math.floor(Math.random() * 4)]; s.ton(f, 0.18, 0.03, 'triangle'); s.ton(f * 1.25, 0.18, 0.025, 'triangle', null, 0.18); }   // 🎶 Drehorgel
