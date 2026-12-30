@@ -303,7 +303,7 @@ export function minenKarte(w, { MAT, M }) {
       for (let i = c0H; i < w.gruppe.children.length; i++) w.gruppe.children[i].position.y += H;
     },
     dekoFrei: () => false,
-    spawn(i) { const [x, z] = Q(AFFEN[i % AFFEN.length]), r = Math.floor(i / AFFEN.length); return [x + (r % 2) * 0.6, H + 1, z + Math.floor(r / 2) * 0.6]; },
+    spawn(i) { const [x, z] = Q(AFFEN[i % AFFEN.length]), r = Math.floor(i / AFFEN.length); return [x + (r % 2) * 0.6, bodenBei(x, z) + 1, z + Math.floor(r / 2) * 0.6]; },
     monsterSpawn(i) { const [x, z] = Q(MONSTER[i % MONSTER.length]); return [x + Math.floor(i / MONSTER.length) * 0.8, 0.6, z]; },
     knastOrt() { const [x, z] = Q([760, 1000]); return [x, H + 1, z]; },
     innen: (x, z) => inPoly(x, z, AUS),
