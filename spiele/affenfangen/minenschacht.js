@@ -17,7 +17,7 @@ export function minenKarte(w, { MAT, M }) {
   // ---------- 🗺️ Die Zeichnung ----------
   const MASS = 0.07, Q = ([u, v]) => [(u - 500) * MASS, (v - 720) * MASS], QL = l => l.map(Q);
   const HOCH = 8;   // bis zur Höhlendecke (ab der Mitte gemessen)
-  const H = 1.6, STUFE = 1.6;
+  const H = 1.6, STUFE = 1.6, DECK = H + 2.6;   // DECK = oben auf der Brücke
   // Alle dicken Striche
   const WAENDE = [
     { l: [[340, 262], [312, 205], [297, 165], [302, 125], [328, 93], [368, 63], [420, 45], [500, 40], [560, 48], [602, 76], [622, 122], [628, 175], [625, 222], [610, 228]] },   // oberer Raum
@@ -36,6 +36,7 @@ export function minenKarte(w, { MAT, M }) {
     { l: [[825, 1035], [815, 1090], [780, 1170], [730, 1250], [680, 1310], [640, 1330], [560, 1335], [500, 1322], [460, 1282]] },
     { l: [[460, 1282], [510, 1258], [550, 1210], [570, 1140], [576, 1045]] },
     { l: [[460, 1282], [420, 1308], [330, 1340], [250, 1350], [200, 1356], [170, 1385], [130, 1398], [70, 1390], [30, 1360], [15, 1320], [20, 1285], [45, 1250], [90, 1225], [130, 1170], [155, 1145]] },   // Monster-Raum
+    { l: [[355, 1232], [410, 1205], [460, 1150], [495, 1080], [505, 1045]] },   // neben der Brücke (unten ist offen)
     { l: [[155, 1145], [150, 1128], [130, 1080], [110, 1000], [100, 890], [60, 870], [40, 800], [35, 730], [55, 690], [75, 660], [75, 590], [80, 520], [100, 480], [122, 480]] },   // linker Gang
     { l: [[122, 480], [80, 465], [60, 440], [70, 400], [110, 355], [180, 330], [240, 335], [300, 360], [340, 400], [345, 470], [330, 520], [290, 540], [230, 540], [195, 525]] },   // kleiner runder Raum
     { l: [[180, 330], [215, 290], [262, 250], [302, 232], [332, 236]] },
@@ -43,8 +44,8 @@ export function minenKarte(w, { MAT, M }) {
     { l: [[150, 705], [120, 718], [112, 750], [118, 775], [138, 786]], dick: 0.4 },   // runde Säule „( )“
     { l: [[185, 708], [208, 722], [215, 760], [205, 795], [182, 806]], dick: 0.4 },
   ];
-  // Die pinken Löcher [x, y, Radius]
-  const LOECHER = [[325, 258, 40], [207, 340, 40], [335, 432, 40], [752, 396, 46], [915, 627, 32], [875, 712, 38]];
+  // Die pinken Löcher [x, y, Radius] und die zwei Durchgänge unter der Brücke [x, y, Radius, Höhe, Boden]
+  const LOECHER = [[325, 258, 40], [207, 340, 40], [335, 432, 40], [752, 396, 46], [915, 627, 32], [875, 712, 38], [432, 1184, 36, 2.3, H], [511, 1256, 36, 2.3, H]];
   // Schraffiert = massiver Fels
   const FELSEN = [
     [[195, 542], [232, 546], [290, 545], [330, 522], [346, 470], [390, 455], [450, 450], [490, 485], [545, 515], [590, 525], [604, 600], [540, 622], [500, 665], [488, 745], [430, 655], [380, 628], [320, 632], [248, 690], [230, 662], [195, 652], [188, 575]],
@@ -60,9 +61,12 @@ export function minenKarte(w, { MAT, M }) {
   // ≡ Stiegen: [Weg von unten nach oben, halbe Breite, Stufen, von Höhe, bis Höhe]
   const STIEGEN = [
     [[[148, 1222], [168, 1178], [192, 1134]], 2.6, 8, 0, H],                        // unten links → linker Gang
-    [[[248, 1322], [310, 1308], [374, 1286]], 2.8, 10, 0, H],                        // unterer Gang → Kreuzung der zwei Gänge
+    [[[248, 1322], [325, 1304], [400, 1272]], 3, 21, 0, DECK],                      // Monster → hinauf auf die Brücke
+    [[[542, 990], [538, 1068], [518, 1140]], 2.8, 13, H, DECK],                      // großer Raum → hinauf auf die Brücke
     [[[862, 730], [890, 694], [912, 660], [918, 624]], 2, 8, H, H + STUFE],         // Kammer: großer Raum → Affen-Erhöhung
   ];
+  // 🌉 Die Brücke: darunter geht der andere Gang durch  [Weg, halbe Breite, Teile, Höhe, Höhe, Unterkante]
+  const BRUECKE = [[[400, 1272], [448, 1240], [490, 1195], [518, 1140]], 3.8, 12, DECK, DECK, DECK - 0.3];
   // Alles unterhalb dieser Linie liegt unten (Monster-Raum und Anfang der Gänge)
   const UNTEN = [[-30, 1180], [40, 1150], [120, 1100], [192, 1134], [265, 1172], [320, 1222], [354, 1232], [374, 1286], [392, 1345], [440, 1450], [-30, 1450]];
   const PLATTE = [[-30, -30], [1030, -30], [1030, 1450], ...UNTEN.slice(0, -1).reverse()];
@@ -76,8 +80,9 @@ export function minenKarte(w, { MAT, M }) {
   // Außenrand (für die Bots und den Boden)
   const UMRISS = [...[[460, 1282], [420, 1308], [330, 1340], [250, 1350], [200, 1356], [170, 1385], [130, 1398], [70, 1390], [30, 1360], [15, 1320], [20, 1285], [45, 1250], [90, 1225], [155, 1145], [110, 1000], [100, 890], [60, 870], [40, 800], [35, 730], [75, 660], [75, 590], [100, 480], [60, 440], [70, 400], [110, 355], [180, 330], [262, 250], [302, 232]], ...WAENDE[0].l, ...WAENDE[8].l, [962, 665], [932, 715], [895, 748], ...WAENDE[12].l.slice(5), ...WAENDE[13].l.slice(1)];
 
-  const AUS = QL(UMRISS), UNTENm = QL(UNTEN), LOCHm = LOECHER.map(([u, v, r]) => [...Q([u, v]), r * MASS]);
-  const WEGE = STIEGEN.map(([l, breit, n, y0, y1]) => ({ g: weg(QL(l)), breit, n, y0, y1 }));
+  const AUS = QL(UMRISS), UNTENm = QL(UNTEN), LOCHm = LOECHER.map(([u, v, r, hoch = 2.9, boden]) => [...Q([u, v]), r * MASS, hoch, boden]);
+  const alsWeg = ([l, breit, n, y0, y1, unter]) => ({ g: weg(QL(l)), breit, n, y0, y1, unter });
+  const WEGE = STIEGEN.map(alsWeg), DECKm = alsWeg(BRUECKE);
   const unten = (x, z) => inPoly(x, z, UNTENm);
   // Wie hoch ist der Boden hier?
   const bodenBei = (x, z) => {
@@ -142,20 +147,21 @@ export function minenKarte(w, { MAT, M }) {
   const holzkiste = (u, v, s, y = 0) => { const [x, z] = Q([u, v]); kiste(x - s / 2, y, z - s / 2, x + s / 2, y + s, z + s / 2, S.brett, 'holz'); };
 
   // ≡ Stiege entlang eines Wegs von der Höhe y0 hinauf bis y1
-  const stiegeBauen = ({ g, breit, n, y0, y1 }, mat) => {
+  const stiegeBauen = ({ g, breit, n, y0, y1, unter = y0 }, mat) => {
     const m = g.pk.length - 1, bei = t => { const f = t * m, i = Math.min(m - 1, Math.floor(f)), a = g.pk[i], b = g.pk[i + 1], k = f - i, dx = b[0] - a[0], dz = b[1] - a[1], l = Math.hypot(dx, dz); return [a[0] + dx * k, a[1] + dz * k, -dz / l * breit, dx / l * breit]; };
     const hoehe = s => y0 + (y1 - y0) * (s + 1) / n;
     for (let s = 0; s < n; s++) {
       const [ax, az, au, av] = bei(s / n), [bx, bz, bu, bv] = bei((s + 1) / n), h = hoehe(s);
       const e = [[ax - au, az - av], [bx - bu, bz - bv], [bx + bu, bz + bv], [ax + au, az + av]], v = [], uv = [];
       const vier = (a, b, c, d, oben) => { v.push(...a, ...b, ...c, ...a, ...c, ...d); for (const q of [a, b, c, a, c, d]) uv.push(...(oben ? [q[0] / 2, q[2] / 2] : [(q[0] + q[2]) / 2, q[1] / 2])); };
-      const o = e.map(([x, z]) => [x, h, z]), u = e.map(([x, z]) => [x, y0, z]);
+      const o = e.map(([x, z]) => [x, h, z]), u = e.map(([x, z]) => [x, unter, z]);
       vier(o[3], o[2], o[1], o[0], true); for (let k = 0; k < 4; k++) { const l = (k + 1) % 4; vier(u[l], u[k], o[k], o[l]); }
+      if (unter > y0 || y0 === y1) vier(u[0], u[1], u[2], u[3], true);   // Unterseite der Brücke
       netz(v, uv, mat, 'stein');
       deko(new THREE.BoxGeometry(breit * 2, 0.07, 0.16), S.brett, ax, h - 0.02, az, false).rotation.y = -Math.atan2(av, au);   // ≡ Holzkante an jeder Stufe
     }
     const [a, b, c, d] = kasten(g.pk);
-    raster(a - breit, b - breit, c + breit, d + breit, 0.5, (x, z) => { const [t, dd] = aufWeg(g, x, z); return dd < breit && !((t === 0 || t === 1) && dd > 0.45) ? [y0, Math.round(hoehe(Math.min(n - 1, Math.floor(t * n))) * 1000) / 1000] : null; });
+    raster(a - breit, b - breit, c + breit, d + breit, 0.5, (x, z) => { const [t, dd] = aufWeg(g, x, z); return dd < breit && !((t === 0 || t === 1) && dd > 0.45) ? [unter, Math.round(hoehe(Math.min(n - 1, Math.floor(t * n))) * 1000) / 1000] : null; });
   };
 
   // 🛒 Loren: die 3D-Datei aus dem Spiel
@@ -189,6 +195,8 @@ export function minenKarte(w, { MAT, M }) {
         const uv = g.geometry.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * 37, uv.getY(i) * 51);
         block(QL(PLATTE), 0, H, S.boden, { schatten: false });
         for (const s of WEGE) stiegeBauen(s, S.stufe);
+        stiegeBauen(DECKm, S.brett);   // 🌉
+        for (const [u, v] of [[405, 1222], [507, 1215]]) { const [x, zz] = Q([u, v]); saeule(x, zz, 0.2, H, DECK - 0.3, S.holz); }   // Stützen
       }
       // Ab hier wird alles auf der mittleren Höhe gebaut und am Schluss um H angehoben
       const k0H = w.koll.length, c0H = w.gruppe.children.length;
@@ -212,7 +220,7 @@ export function minenKarte(w, { MAT, M }) {
       for (const wd of WAENDE) {
         const r = wd.dick || 0.5, pk = kurve(QL(wd.l), 0.4);
         // unten geht die Wand bis ganz hinunter, über den Löchern bleibt ein Sturz
-        wand(pk, r, (x, zz) => { const loch = LOCHm.find(([a, b, lr]) => Math.hypot(a - x, b - zz) < lr); return loch ? [bodenBei(loch[0], loch[1]) - H + 2.9, HOCH] : [unten(x, zz) ? -H : 0, HOCH]; }, S.fels);   // Sturz überall gleich hoch
+        wand(pk, r, (x, zz) => { const loch = LOCHm.find(([a, b, lr]) => Math.hypot(a - x, b - zz) < lr); return loch ? [(loch[4] ?? bodenBei(loch[0], loch[1])) - H + loch[3], HOCH] : [unten(x, zz) ? -H : 0, HOCH]; }, S.fels);   // Sturz überall gleich hoch
         for (let i = 3; i < pk.length - 3; i += 9) if (z() < 0.55) {   // Erz-Adern in der Wand
           const [x, zz] = pk[i], a = pk[i - 1], b = pk[i + 1], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, s = z() < 0.5 ? 1 : -1, y = 1 + z() * 4;
           if (LOCHm.some(([c, d, lr]) => Math.hypot(c - x, d - zz) < lr + 0.5)) continue;
@@ -220,14 +228,14 @@ export function minenKarte(w, { MAT, M }) {
         }
       }
       // 🪨 Raue Felsbrocken rund um die Löcher
-      for (const [x, zz, r] of LOCHm) {
+      for (const [x, zz, r, hoch, grund] of LOCHm) {
         let beste = null, bd = 1e9;
         for (const wd of WAENDE) { const pk = kurve(QL(wd.l), 0.4); pk.forEach((p, i) => { const d = Math.hypot(p[0] - x, p[1] - zz); if (d < bd) { bd = d; const a = pk[Math.max(0, i - 1)], b = pk[Math.min(pk.length - 1, i + 1)]; beste = [p[0], p[1], Math.atan2(b[1] - a[1], b[0] - a[0])]; } }); }
-        const [mx, mz, wi] = beste, ux = Math.cos(wi), uz = Math.sin(wi), y0 = bodenBei(mx, mz) - H;
+        const [mx, mz, wi] = beste, ux = Math.cos(wi), uz = Math.sin(wi), y0 = (grund ?? bodenBei(mx, mz)) - H;
         // kleine Brocken, die halb in der Felskante stecken
         const brocken = (a, y) => { const o = deko(new THREE.DodecahedronGeometry(0.17 + z() * 0.1), S.fels, mx + ux * a, y, mz + uz * a, false); o.rotation.set(z() * 6, z() * 6, z() * 6); };
-        for (const s of [-1, 1]) for (let y = 0.1; y < 2.9; y += 0.27) brocken(s * (r + 0.12), y0 + y);
-        for (let a = -r; a <= r; a += 0.27) brocken(a, y0 + 2.97);
+        for (const s of [-1, 1]) for (let y = 0.1; y < hoch; y += 0.27) brocken(s * (r + 0.12), y0 + y);
+        for (let a = -r; a <= r; a += 0.27) brocken(a, y0 + hoch + 0.07);
       }
       // ===== ⬛ Massiver Fels (schraffiert) und die Säulen (schwarze Punkte) =====
       for (const f of FELSEN) block(QL(f), -H, HOCH, S.fels);
@@ -297,7 +305,7 @@ export function minenKarte(w, { MAT, M }) {
     knastOrt() { const [x, z] = Q([760, 1000]); return [x, H + 1, z]; },
     innen: (x, z) => inPoly(x, z, AUS),
     wander: NETZ.wander, navi: NETZ.navi, fluchtZiel: NETZ.fluchtZiel,
-    test: { Q, H, STUFE, wege: NETZ.wege, AFFEN, MONSTER, LOCHm, TISCH, SAEULEN, AUS, STIEGEN, bodenBei },
+    test: { Q, H, STUFE, wege: NETZ.wege, AFFEN, MONSTER, LOCHm, TISCH, SAEULEN, AUS, STIEGEN, bodenBei, DECK },
     menuKamera: (t, k) => { k.position.set(Math.cos(t) * 26, 78, 34 + Math.sin(t) * 12); k.lookAt(0, 0, 2); },
     update(dt) { tisch.bild(dt); },
   };
