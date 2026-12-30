@@ -120,7 +120,7 @@ export function schachTisch(w, { x, z }) {
     const neu = l.length === zuege.length + 1;
     partie = g; zuege = l; stufe = Math.min(5, Math.max(1, ev.s | 0)); gewaehlt = -1; erlaubt = []; denktNr++; warten = 0.7;
     figurenStellen(); zeichenMalen(); schilderMalen();
-    if (neu) { const k = w.klang(); if (k) k.ton(180, 0.07, 'triangle', 0.18); }
+    if (neu) { const k = w.klang(); if (k) k.ton(180, 0.07, 0.18, 'triangle'); }
   };
   const paket = () => ({ k: 'schach', z: zuege.slice(), s: stufe });
 

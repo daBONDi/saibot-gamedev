@@ -100,7 +100,7 @@ export function minenKarte(w, { MAT, M }) {
     let gr = 68; do { g.font = `bold ${gr}px sans-serif`; gr -= 4; } while (g.measureText(text).width > 460);
     g.fillStyle = farbe; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, 256, 68);
     const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
-    const m = deko(new THREE.PlaneGeometry(breit, breit / 4), M({ map: t, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: 0.55, side: THREE.DoubleSide }), x, y, z, false); m.rotation.y = ry; return m;
+    const m = deko(new THREE.PlaneGeometry(breit, breit / 4), M({ map: t, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: 0.55 }), x, y, z, false); m.rotation.y = ry; return m;
   };
   const licht = (x, y, z, farbe = 0xffc478, staerke = 16, weit = 20) => { const l = new THREE.PointLight(farbe, staerke, weit, 1.3); l.position.set(x, y, z); w.gruppe.add(l); };
   const laterne = (x, y, z) => {
@@ -170,7 +170,7 @@ export function minenKarte(w, { MAT, M }) {
         for (let t = 0; t < l; t += 0.8) { const o = deko(new THREE.DodecahedronGeometry(0.16 + z() * 0.18), S.fels, a + (c - a) * t / l, -0.06, b + (d - b) * t / l, false); o.rotation.set(z() * 6, z() * 6, 0); }
       }
       { const g = deko(new THREE.PlaneGeometry(22, 16), S.schwarz, Q([660, 845])[0], -13.9, Q([660, 845])[1], false); g.rotation.x = -Math.PI / 2; }
-      { const [x, zz] = Q([545, 800]); saeule(x, zz, 0.08, 0, 1.3, S.holz); schild('⚠️ ABGRUND', x, 1.55, zz, 0.6, 2.2, '#ffd23f'); }
+      { const [x, zz] = Q([545, 800]); saeule(x, zz, 0.08, 0, 1.3, S.holz); for (const q of [0, Math.PI]) schild('⚠️ ABGRUND', x + Math.sin(0.6 + q) * 0.02, 1.55, zz + Math.cos(0.6 + q) * 0.02, 0.6 + q, 2.2, '#ffd23f'); }
 
       // ===== 🧱 Die Felswände =====
       for (const wd of WAENDE) {
