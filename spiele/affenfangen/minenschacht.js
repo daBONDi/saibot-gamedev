@@ -70,6 +70,7 @@ export function minenKarte(w, { MAT, M }) {
     [[[248, 1322], [325, 1304], [400, 1272]], 3, 21, 0, DECK],                      // Monster → hinauf auf die Brücke
     [[[678, 686], [696, 725], [714, 765]], 1.6, 8, H, H + STUFE],                    // großer Raum: hinauf, links (im Graben)
     [[[815, 970], [834, 941], [853, 912]], 1.6, 8, H, H + STUFE],                    // großer Raum: hinauf, rechts (Ende der Plattform)
+    [[[818, 805], [786, 823], [754, 842]], 1.6, 8, H + STUFE, H + 2 * STUFE],   // von der großen Fläche ganz hinauf
   ];
   // 🌉 Die Brücke: darunter geht der andere Gang durch  [Weg, halbe Breite, Teile, Höhe, Höhe, Unterkante]
   const BRUECKE = [[[400, 1272], [448, 1240], [490, 1195], [518, 1140]], 3.8, 12, DECK, DECK, DECK - 0.3];
