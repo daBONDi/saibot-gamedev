@@ -17,14 +17,14 @@ if (VR_TEST) {
     window.vrTestGeraet = geraet;
   } catch (e) { console.warn('VR-Emulator konnte nicht laden', e); }
 }
-import { weitereKarten } from './karten.js?v=66';
+import { weitereKarten } from './karten.js?v=68';
 import { fotosFuerKarte, fotoMerken, fotoStand } from './texturen.js?v=2';
 import { weiteBauen, WEIT, THEMEN as WEIT_THEMEN } from './weite.js?v=3';   // 🌍 riesige Welt um jede Karte
 import * as ANI from './animation.js?v=2';
 import { koerperSpiel } from './koerper.js?v=5';
 import { meshSchnitt } from './schnitt.js?v=2';
 import { speedrunBauen, SR_ZEIT } from './speedrun.js?v=12';
-import { basisBauen, basisTyp, MINEN_ZAHL } from './basis.js?v=17';
+import { basisBauen, basisTyp, MINEN_ZAHL } from './basis.js?v=18';
 import { verwandlungBauen, VW_ZEIT } from './verwandlung.js?v=5';
 import { kinoGrafik } from './grafik.js?v=4';
 import { aufgabenBauen } from './aufgaben.js?v=2';

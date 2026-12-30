@@ -71,7 +71,9 @@ export function basisBauen(w) {
   function loreStellen(x, z) {
     const platz = new THREE.Group(); platz.position.set(x, 0, z); platz.scale.setScalar(0.65); gruppe.add(platz);
     loreVorlage = loreVorlage || import('three/addons/loaders/GLTFLoader.js').then(m => new m.GLTFLoader().loadAsync('assets/models/lore_v8.glb')).then(g => {
-      g.scene.traverse(o => { if (o.isMesh) o.material.metalness = Math.min(o.material.metalness, 0.25); });   // sonst ohne Spiegelung fast schwarz
+      const weg = [];   // Sticker sollen nicht auf der Lore sein
+      g.scene.traverse(o => { if (o.isMesh) { o.material.metalness = Math.min(o.material.metalness, 0.25); if (o.material.name.startsWith('sticker')) weg.push(o); } });
+      for (const o of weg) o.removeFromParent();   // sonst ohne Spiegelung fast schwarz
       return g.scene;
     });
     loreVorlage.then(vorlage => {

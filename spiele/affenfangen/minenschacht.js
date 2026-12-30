@@ -60,6 +60,8 @@ export function minenKarte(w, { MAT, M }) {
   const AFFEN_OBEN = [[778, 460], [978, 446], [980, 520], [983, 590], [958, 618], [935, 632], [890, 628], [843, 602], [812, 562], [788, 500]];
   // die große Erhöhung im großen Raum: Oval + Plattform, der Graben dazwischen ist aufgefüllt
   const GROSS = [[545, 868], [556, 828], [600, 800], [668, 775], [703, 770], [716, 748], [716, 710], [702, 660], [684, 612], [730, 612], [780, 636], [850, 682], [890, 728], [925, 792], [945, 862], [942, 900], [912, 944], [880, 936], [844, 916], [806, 886], [760, 884], [722, 886], [660, 902], [600, 914], [560, 900]];
+  // noch eine Stufe höher: das Oval mit den Schienen
+  const OBEN_DRAUF = [[545, 868], [556, 828], [600, 800], [668, 785], [705, 788], [736, 790], [752, 825], [768, 855], [790, 884], [722, 886], [660, 902], [600, 914], [560, 900]];
   const KAMMER = [[890, 620], [945, 624], [966, 660], [936, 718], [896, 754], [858, 724], [848, 692], [874, 660]];
   const MOND = [[398, 140], [432, 166], [466, 174], [500, 166], [534, 140], [532, 178], [504, 204], [466, 212], [428, 204], [400, 178]];
   // ≡ Stiegen: [Weg von unten nach oben, halbe Breite, Stufen, von Höhe, bis Höhe]
@@ -91,6 +93,7 @@ export function minenKarte(w, { MAT, M }) {
   // Wie hoch ist der Boden hier?
   const bodenBei = (x, z) => {
     for (const s of WEGE) { const [t, d] = aufWeg(s.g, x, z); if (d < s.breit && !((t === 0 || t === 1) && d > 0.45)) return s.y0 + (s.y1 - s.y0) * Math.min(s.n, Math.floor(t * s.n) + 1) / s.n; }
+    if (inPoly(x, z, QL(OBEN_DRAUF))) return H + 2 * STUFE;
     if ([AFFEN_OBEN, GROSS, KAMMER].some(f => inPoly(x, z, QL(f)))) return H + STUFE;
     return unten(x, z) ? 0 : H;
   };
@@ -174,7 +177,9 @@ export function minenKarte(w, { MAT, M }) {
     const platz = new THREE.Group(); platz.position.set(x, y, z); platz.rotation.y = ry; platz.scale.setScalar(0.8); w.gruppe.add(platz);
     w.koll.push({ typ: 'zyl', x, z, r: 0.6, y0: y, y1: y + 0.95 });
     loreVorlage = loreVorlage || import('three/addons/loaders/GLTFLoader.js').then(m => new m.GLTFLoader().loadAsync('assets/models/lore_v8.glb')).then(g => {
-      g.scene.traverse(o => { if (o.isMesh) o.material.metalness = Math.min(o.material.metalness, 0.25); });
+      const weg = [];   // Sticker sollen nicht auf der Lore sein
+      g.scene.traverse(o => { if (o.isMesh) { o.material.metalness = Math.min(o.material.metalness, 0.25); if (o.material.name.startsWith('sticker')) weg.push(o); } });
+      for (const o of weg) o.removeFromParent();
       return g.scene;
     });
     loreVorlage.then(vorlage => {
@@ -211,13 +216,13 @@ export function minenKarte(w, { MAT, M }) {
       }
 
       // ===== ✏️ Erhöhungen: glatte Seiten, oben ein normaler Boden =====
-      for (const [form, hoch] of [[GROSS, STUFE], [AFFEN_OBEN, STUFE], [KAMMER, STUFE], [MOND, 1]]) {
+      for (const [form, hoch] of [[GROSS, STUFE], [OBEN_DRAUF, 2 * STUFE], [AFFEN_OBEN, STUFE], [KAMMER, STUFE], [MOND, 1]]) {
         const p = QL(form), k0 = w.koll.length, m = block(p, 0, hoch, S.erh);
         m.userData.glatt = true;
         for (let i = k0; i < w.koll.length; i++) w.koll[i].glatt = true;   // nicht greifen, nicht hochklettern
         const o = flaeche(p, hoch + 0.006, S.erh); o.userData.art = 'stein'; w.fassbar.push(o);
         const ou = o.geometry.attributes.uv; for (let i = 0; i < ou.count; i++) ou.setXY(i, ou.getX(i) / 2, ou.getY(i) / 2);
-        p.forEach(([a, b], i) => { const [c, d] = p[(i + 1) % p.length], mx = (a + c) / 2, mz = (b + d) / 2, l = Math.hypot(c - a, d - b) || 1, nx = -(d - b) / l * 0.35, nz = (c - a) / l * 0.35; if (bodenBei(mx + nx, mz + nz) > H + 1 && bodenBei(mx - nx, mz - nz) > H + 1) return; deko(new THREE.BoxGeometry(Math.hypot(c - a, d - b) + 0.12, 0.14, 0.16), S.holz, (a + c) / 2, hoch - 0.05, (b + d) / 2, false).rotation.y = -Math.atan2(d - b, c - a); });   // Kante, damit man die Stufe sieht
+        p.forEach(([a, b], i) => { const [c, d] = p[(i + 1) % p.length], mx = (a + c) / 2, mz = (b + d) / 2, l = Math.hypot(c - a, d - b) || 1, nx = -(d - b) / l * 0.35, nz = (c - a) / l * 0.35; if (bodenBei(mx + nx, mz + nz) > H + hoch - 0.1 && bodenBei(mx - nx, mz - nz) > H + hoch - 0.1) return; deko(new THREE.BoxGeometry(Math.hypot(c - a, d - b) + 0.12, 0.14, 0.16), S.holz, (a + c) / 2, hoch - 0.05, (b + d) / 2, false).rotation.y = -Math.atan2(d - b, c - a); });   // Kante, damit man die Stufe sieht
       }
 
       // ===== 🧱 Die Felswände =====
