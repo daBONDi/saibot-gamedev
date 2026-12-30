@@ -228,6 +228,16 @@ export function minenKarte(w, { MAT, M }) {
           kristalle(x - (b[1] - a[1]) / l * r * s, y, zz + (b[0] - a[0]) / l * r * s, Math.floor(z() * 5), 3, 0.28, z);
         }
       }
+      // 🌉 Ende der Brücke: unten eine normale Felswand, oben kommt man aus einem Loch in der Wand
+      {
+        const pk = kurve(QL([[466, 1114], [518, 1140], [570, 1166]]), 0.4), [mx, mz] = Q([518, 1140]), br = DECK - H, auf = 1.8, hoch = 2.6;
+        wand(pk, 0.5, () => [0, br], S.fels);
+        wand(pk, 0.5, (x, zz) => [Math.hypot(x - mx, zz - mz) < auf ? br + hoch : br, HOCH], S.fels);
+        const l = Math.hypot(52, 26), ux = 52 / l, uz = 26 / l;   // Richtung der Wand: Felsbrocken rund um die Öffnung
+        const brocken = (a, y) => { const o = deko(new THREE.DodecahedronGeometry(0.17 + z() * 0.1), S.fels, mx + ux * a, y, mz + uz * a, false); o.rotation.set(z() * 6, z() * 6, z() * 6); };
+        for (const s of [-1, 1]) for (let y = 0.1; y < hoch; y += 0.27) brocken(s * (auf - 0.4), br + y);
+        for (let a = -auf + 0.4; a <= auf - 0.4; a += 0.27) brocken(a, br + hoch + 0.07);
+      }
       // 🪨 Raue Felsbrocken rund um die Löcher
       for (const [x, zz, r, hoch, grund] of LOCHm) {
         let beste = null, bd = 1e9;
