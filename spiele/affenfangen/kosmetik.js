@@ -480,8 +480,41 @@ export const KOSMETIK = {
   eis: { slot: 'fell', name: '❄️ Eisfell', preis: 130, fell: einmal(() => ({ farbe: 0xbfe8ff, metall: 0.3, rauh: 0.25, leucht: 0x6fd3ff, leuchtStaerke: 0.6,
     map: fellTex((g, z) => { g.strokeStyle = '#ffffff'; g.lineWidth = 2; for (let i = 0; i < 30; i++) { const x = z() * 256, y = z() * 256, r = 4 + z() * 6; for (let k = 0; k < 3; k++) { const w = k * Math.PI / 3; g.beginPath(); g.moveTo(x - Math.cos(w) * r, y - Math.sin(w) * r); g.lineTo(x + Math.cos(w) * r, y + Math.sin(w) * r); g.stroke(); } } }),
     leuchtMap: leuchtTex((g) => { let s = 3; const z = () => { s = (s * 16807) % 2147483647; return s / 2147483647; }; for (let i = 0; i < 50; i++) { g.fillStyle = '#ffffff'; g.fillRect(z() * 256, z() * 256, 2, 2); } }) })) },
+
+  // ===== 🦦 Kostüm: Frost-Frettchen (eigene Figur) – 4 Teile, gratis =====
+  frostkapuze: { slot: 'hut', name: '🦦 Frettchen-Kapuze', preis: 0, bau(add) {
+    const fell = M(0x9a86d8, { roughness: 1, side: THREE.DoubleSide }), creme = M(0xfff1dc, { roughness: 1 }), eis = M(0x7ff0e0, { emissive: 0x2fbfae, emissiveIntensity: 0.7, roughness: 0.15 });
+    add(new THREE.SphereGeometry(0.345, 24, 14, Math.PI / 2 + 0.85, Math.PI * 2 - 1.7, 0, 2.2), fell, 0, 0.53, 0);   // hinten und seitlich
+    add(new THREE.SphereGeometry(0.347, 24, 8, 0, Math.PI * 2, 0, 0.72), fell, 0, 0.53, 0);   // oben
+    add(new THREE.TorusGeometry(0.255, 0.045, 8, 24), creme, 0, 0.54, 0.23);   // weicher Rand ums Gesicht
+    for (const x of [-1, 1]) {
+      add(new THREE.SphereGeometry(0.12, 14, 10), fell, x * 0.23, 0.83, 0, [1, 1.15, 0.45], [0, 0, -x * 0.45]);
+      add(new THREE.SphereGeometry(0.075, 12, 8), creme, x * 0.23, 0.83, 0.04, [1, 1.15, 0.4], [0, 0, -x * 0.45]);
+    }
+    for (const [y, z, h] of [[0.9, 0.08, 0.09], [0.89, -0.08, 0.07], [0.82, -0.22, 0.055]]) add(new THREE.OctahedronGeometry(h), eis, 0, y, z, [0.6, 1.4, 0.6]);
+  } },
+  frostschal: { slot: 'hals', name: '❄️ Frettchen-Schal', preis: 0, bau(add) {
+    const t = M(0x3fd0c4, { roughness: 1 }), creme = M(0xfff1dc, { roughness: 1 });
+    add(new THREE.TorusGeometry(0.25, 0.075, 10, 26), t, 0, 0.28, 0, [1, 1, 1], [Math.PI / 2, 0, 0]);
+    add(new THREE.CapsuleGeometry(0.065, 0.24, 4, 10), t, 0.13, 0.08, 0.36, [1, 1, 0.55], [-0.25, 0, 0.12]);
+    for (const x of [-0.035, 0.035]) add(new THREE.SphereGeometry(0.035, 8, 6), creme, 0.15 + x, -0.1, 0.4);
+  } },
+  frostschweif: { slot: 'ruecken', name: '🐾 Frettchen-Schweif', preis: 0, bau(add) {
+    const fell = M(0x9a86d8, { roughness: 1 }), creme = M(0xfff1dc, { roughness: 1 }), eis = M(0x7ff0e0, { emissive: 0x2fbfae, emissiveIntensity: 0.7, roughness: 0.15 });
+    for (let i = 0; i <= 16; i++) {   // lang und geschwungen, in der Mitte am dicksten
+      const t = i / 16, r = 0.07 + Math.sin(t * Math.PI * 0.85) * 0.09;
+      add(new THREE.SphereGeometry(r, 12, 10), i > 13 ? creme : fell, Math.sin(t * 4.2) * 0.2, -0.3 + t * t * 0.85, -0.44 - Math.sin(t * Math.PI) * 0.36);
+    }
+    for (const [y, h] of [[0.2, 0.085], [0.03, 0.065]]) add(new THREE.OctahedronGeometry(h), eis, 0, y, -0.47, [0.6, 1.5, 0.8], [-0.5, 0, 0]);
+  } },
+  frostfell: { slot: 'fell', name: '🤍 Frettchen-Fell', preis: 0, fell: einmal(() => ({ farbe: 0xb4a2ea, map: fellTex((g, z) => {
+    for (let i = 0; i < 14; i++) { g.fillStyle = '#fff6e4'; g.globalAlpha = 0.75; g.beginPath(); g.ellipse(z() * 256, z() * 256, 10 + z() * 14, 6 + z() * 9, z() * 3, 0, 7); g.fill(); }
+    g.globalAlpha = 1;
+  }) })) },
 };
 const IDS = Object.keys(KOSMETIK);
+// 🧥 Ganze Kostüme: ein Knopf zieht alle Teile auf einmal an
+const KOSTUEME = { frost: { name: '🦦 Frost-Frettchen-Kostüm anziehen', teile: ['frostkapuze', 'frostschal', 'frostschweif', 'frostfell'] } };
 
 // Teile an den Affen hängen. t = 'kopf' oder 'rumpf' (damit sie beim Zerreißen mitfliegen)
 export function kosmetikAnbauen(gruppe, ko) {
@@ -560,11 +593,12 @@ export function ladenZeigen(el, beiAenderung) {
       : `<button data-kauf="${i}" ${laden.bananen < it.preis ? 'disabled style="opacity:.45;cursor:default"' : ''}>${it.preis} 🍌 kaufen</button>`;
     return `<div style="background:#0e2c19;border-radius:.8rem;padding:.5rem;text-align:center;${an ? 'outline:3px solid #ffb703' : ''}"><div style="font-size:1.05rem;margin-bottom:.35rem">${it.name}</div>${knopf}</div>`;
   }).join('');
-  el.innerHTML = `${kopf}<div class="zeile">${tabs}</div><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(9.5rem,1fr));gap:.5rem;margin:.6rem 0">${karten}</div><button class="gross grau" data-zu="1">⬅ Fertig</button>`;
+  el.innerHTML = `${kopf}<div class="zeile">${Object.entries(KOSTUEME).map(([k, s]) => `<button class="blau" data-kostuem="${k}">${s.name}</button>`).join(' ')}</div><div class="zeile">${tabs}</div><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(9.5rem,1fr));gap:.5rem;margin:.6rem 0">${karten}</div><button class="gross grau" data-zu="1">⬅ Fertig</button>`;
   el.onclick = ev => {
     const b = ev.target.closest('button'); if (!b) return;
     const d = b.dataset;
     if (d.tab) tab = d.tab;
+    else if (d.kostuem) for (const i of KOSTUEME[d.kostuem].teile) laden.ko[KOSMETIK[i].slot] = i;
     else if (d.kauf) { const it = KOSMETIK[d.kauf]; if (laden.bananen < it.preis) return; laden.bananen -= it.preis; laden.besitz.add(d.kauf); laden.ko[it.slot] = d.kauf; }
     else if (d.an) laden.ko[KOSMETIK[d.an].slot] = d.an;
     else if (d.aus) delete laden.ko[KOSMETIK[d.aus].slot];

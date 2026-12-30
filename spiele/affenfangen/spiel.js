@@ -28,7 +28,7 @@ import { basisBauen, basisTyp, MINEN_ZAHL } from './basis.js?v=18';
 import { verwandlungBauen, VW_ZEIT } from './verwandlung.js?v=5';
 import { kinoGrafik } from './grafik.js?v=4';
 import { aufgabenBauen } from './aufgaben.js?v=2';
-import { kosmetikAnbauen, koOk, zufallsKo, laden, bananenDazu, ladenZeigen, KOSMETIK, SLOTS, koSichern } from './kosmetik.js?v=8';
+import { kosmetikAnbauen, koOk, zufallsKo, laden, bananenDazu, ladenZeigen, KOSMETIK, SLOTS, koSichern } from './kosmetik.js?v=9';
 
 const VERSION = 57;
 const VORSILBE = 'affenfangen-raum-';
