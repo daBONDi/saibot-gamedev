@@ -45,7 +45,7 @@ export function minenKarte(w, { MAT, M }) {
     { l: [[185, 708], [208, 722], [215, 760], [205, 795], [182, 806]], dick: 0.4 },
   ];
   // Die pinken Löcher [x, y, Radius] und die zwei Durchgänge unter der Brücke [x, y, Radius, Höhe, Boden]
-  const LOECHER = [[325, 258, 40], [207, 340, 40], [335, 432, 40], [752, 396, 46, 4.5, H], [915, 627, 32], [875, 712, 38], [432, 1184, 36, 2.3, H], [511, 1256, 36, 2.3, H]];
+  const LOECHER = [[325, 258, 40], [207, 340, 40], [335, 432, 40], [752, 396, 46], [915, 627, 32], [875, 712, 38], [432, 1184, 36, 2.3, H], [511, 1256, 36, 2.3, H]];
   // Schraffiert = massiver Fels
   const FELSEN = [
     [[195, 542], [232, 546], [290, 545], [330, 522], [346, 470], [390, 455], [450, 450], [490, 485], [545, 515], [590, 525], [604, 600], [540, 622], [500, 665], [488, 745], [430, 655], [380, 628], [320, 632], [248, 690], [230, 662], [195, 652], [188, 575]],
@@ -56,7 +56,7 @@ export function minenKarte(w, { MAT, M }) {
   const SAEULEN = [[510, 375], [645, 362], [548, 467], [690, 460], [648, 590], [583, 730], [695, 965]];
   // ✏️ Erhöhungen (Bleistift): das Oval (neben den Schienen), der untere Teil vom Affen-Raum, der Halbmond oben
   const OVAL = [[545, 868], [556, 828], [600, 800], [668, 775], [703, 770], [716, 800], [733, 845], [750, 876], [722, 886], [660, 902], [600, 914], [560, 900]];
-  const AFFEN_OBEN = [[700, 212], [760, 212], [830, 230], [880, 264], [925, 322], [955, 386], [968, 450], [975, 520], [980, 585], [955, 615], [935, 630], [890, 628], [845, 600], [815, 560], [790, 500], [776, 442], [765, 400], [742, 352], [722, 312], [712, 282]];
+  const AFFEN_OBEN = [[778, 460], [978, 446], [980, 520], [983, 590], [958, 618], [935, 632], [890, 628], [843, 602], [812, 562], [788, 500]];
   // die Plattform im großen Raum: rechts neben den Schienen, unten der Bleistift-Bogen bis zur Wand
   const PLATTFORM = [[684, 612], [702, 660], [716, 710], [740, 770], [766, 820], [786, 864], [806, 886], [844, 916], [880, 936], [912, 944], [942, 900], [945, 862], [925, 792], [890, 728], [850, 682], [780, 636], [730, 612]];
   const KAMMER = [[890, 620], [945, 624], [966, 660], [936, 718], [896, 754], [858, 724], [848, 692], [874, 660]];
@@ -66,6 +66,7 @@ export function minenKarte(w, { MAT, M }) {
     [[[148, 1222], [168, 1178], [192, 1134]], 2.6, 8, 0, H],                        // unten links → linker Gang
     [[[248, 1322], [325, 1304], [400, 1272]], 3, 21, 0, DECK],                      // Monster → hinauf auf die Brücke
     [[[542, 990], [538, 1068], [518, 1140]], 2.8, 13, H, DECK],                      // großer Raum → hinauf auf die Brücke
+    [[[872, 392], [874, 424], [875, 456]], 4, 8, H, H + STUFE],             // Affen-Raum: hinauf auf den erhöhten Teil
   ];
   // 🌉 Die Brücke: darunter geht der andere Gang durch  [Weg, halbe Breite, Teile, Höhe, Höhe, Unterkante]
   const BRUECKE = [[[400, 1272], [448, 1240], [490, 1195], [518, 1140]], 3.8, 12, DECK, DECK, DECK - 0.3];
@@ -92,7 +93,7 @@ export function minenKarte(w, { MAT, M }) {
     if ([AFFEN_OBEN, PLATTFORM, KAMMER].some(f => inPoly(x, z, QL(f)))) return H + STUFE;
     return unten(x, z) ? 0 : H;
   };
-  const NETZ = wegeNetz({ AUSK: AUS, start: Q([620, 700]), hoehe: H + 0.4, box: [-37, -51, 74, 102] });
+  const NETZ = wegeNetz({ AUSK: AUS, start: Q(AFFEN[0]), hoehe: H + 0.4, box: [-37, -51, 74, 102] });
   const tisch = schachTisch(w, { x: TISCH[0], z: TISCH[1], grund: H });
 
   // ---------- 🎨 Materialien ----------
@@ -302,7 +303,7 @@ export function minenKarte(w, { MAT, M }) {
       for (let i = c0H; i < w.gruppe.children.length; i++) w.gruppe.children[i].position.y += H;
     },
     dekoFrei: () => false,
-    spawn(i) { const [x, z] = Q(AFFEN[i % AFFEN.length]), r = Math.floor(i / AFFEN.length); return [x + (r % 2) * 0.6, H + STUFE + 1, z + Math.floor(r / 2) * 0.6]; },
+    spawn(i) { const [x, z] = Q(AFFEN[i % AFFEN.length]), r = Math.floor(i / AFFEN.length); return [x + (r % 2) * 0.6, H + 1, z + Math.floor(r / 2) * 0.6]; },
     monsterSpawn(i) { const [x, z] = Q(MONSTER[i % MONSTER.length]); return [x + Math.floor(i / MONSTER.length) * 0.8, 0.6, z]; },
     knastOrt() { const [x, z] = Q([760, 1000]); return [x, H + 1, z]; },
     innen: (x, z) => inPoly(x, z, AUS),
