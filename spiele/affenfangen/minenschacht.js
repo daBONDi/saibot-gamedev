@@ -45,13 +45,15 @@ export function minenKarte(w, { MAT, M }) {
     { l: [[185, 708], [208, 722], [215, 760], [205, 795], [182, 806]], dick: 0.4 },
   ];
   // Die pinken Löcher [x, y, Radius] und die zwei Durchgänge unter der Brücke [x, y, Radius, Höhe, Boden]
-  const LOECHER = [[325, 258, 40], [207, 340, 40], [335, 432, 40], [752, 396, 46], [915, 627, 32], [875, 712, 38], [432, 1184, 36, 2.3, H], [511, 1256, 36, 2.3, H]];
+  const LOECHER = [[325, 258, 40], [335, 432, 40], [752, 396, 46], [432, 1184, 36, 2.3, H], [511, 1256, 36, 2.3, H]];
+  // Pinke Löcher als saubere Wand mit Loch: [von, bis, Boden] (die Wand reicht von Ecke zu Ecke)
+  const PORTALE = [[[178, 330], [257, 338], H], [[888, 624], [960, 625], H + STUFE], [[857, 694], [896, 750], H + STUFE]];
   // Schraffiert = massiver Fels
   const FELSEN = [
     [[195, 542], [232, 546], [290, 545], [330, 522], [346, 470], [390, 455], [450, 450], [490, 485], [545, 515], [590, 525], [604, 600], [540, 622], [500, 665], [488, 745], [430, 655], [380, 628], [320, 632], [248, 690], [230, 662], [195, 652], [188, 575]],
     [[215, 820], [235, 790], [300, 745], [370, 730], [415, 760], [445, 830], [450, 910], [465, 980], [500, 1045], [490, 1070], [450, 1140], [370, 1125], [260, 1085], [230, 1020], [218, 900]],
     [[575, 1035], [732, 1035], [702, 1110], [660, 1165], [580, 1165], [564, 1138]],
-    [[212, 1168], [275, 1205], [320, 1222], [358, 1230], [260, 1272], [180, 1287], [168, 1255], [190, 1213]],
+    [[212, 1168], [275, 1205], [320, 1222], [358, 1230], [394, 1224], [386, 1234], [350, 1249], [313, 1265], [240, 1283], [180, 1290], [168, 1255], [190, 1213]],   // reicht bis an die Stiege, ohne Spalt
   ];
   const SAEULEN = [[510, 375], [645, 362], [548, 467], [690, 460], [648, 590], [583, 730], [695, 965]];
   // ✏️ Erhöhungen (Bleistift): das Oval (neben den Schienen), der untere Teil vom Affen-Raum, der Halbmond oben
@@ -82,7 +84,7 @@ export function minenKarte(w, { MAT, M }) {
   // Außenrand (für die Bots und den Boden)
   const UMRISS = [...[[460, 1282], [420, 1308], [330, 1340], [250, 1350], [200, 1356], [170, 1385], [130, 1398], [70, 1390], [30, 1360], [15, 1320], [20, 1285], [45, 1250], [90, 1225], [155, 1145], [110, 1000], [100, 890], [60, 870], [40, 800], [35, 730], [75, 660], [75, 590], [100, 480], [60, 440], [70, 400], [110, 355], [180, 330], [262, 250], [302, 232]], ...WAENDE[0].l, ...WAENDE[8].l, [962, 665], [932, 715], [895, 748], ...WAENDE[12].l.slice(5), ...WAENDE[13].l.slice(1)];
 
-  const AUS = QL(UMRISS), UNTENm = QL(UNTEN), LOCHm = LOECHER.map(([u, v, r, hoch = 2.9, boden]) => [...Q([u, v]), r * MASS, hoch, boden]);
+  const AUS = QL(UMRISS), UNTENm = QL(UNTEN), LOCHm = LOECHER.map(([u, v, r, hoch = 2.9, boden]) => [...Q([u, v]), r * MASS, hoch, boden]), PORTm = PORTALE.map(([a, b]) => [...Q(a), ...Q(b)]);
   const alsWeg = ([l, breit, n, y0, y1, unter]) => ({ g: weg(QL(l)), breit, n, y0, y1, unter });
   const WEGE = STIEGEN.map(alsWeg), DECKm = alsWeg(BRUECKE);
   const unten = (x, z) => inPoly(x, z, UNTENm);
@@ -215,30 +217,34 @@ export function minenKarte(w, { MAT, M }) {
         for (let i = k0; i < w.koll.length; i++) w.koll[i].glatt = true;   // nicht greifen, nicht hochklettern
         const o = flaeche(p, hoch + 0.006, S.erh); o.userData.art = 'stein'; w.fassbar.push(o);
         const ou = o.geometry.attributes.uv; for (let i = 0; i < ou.count; i++) ou.setXY(i, ou.getX(i) / 2, ou.getY(i) / 2);
-        p.forEach(([a, b], i) => { const [c, d] = p[(i + 1) % p.length]; deko(new THREE.BoxGeometry(Math.hypot(c - a, d - b) + 0.12, 0.14, 0.16), S.holz, (a + c) / 2, hoch - 0.05, (b + d) / 2, false).rotation.y = -Math.atan2(d - b, c - a); });   // Kante, damit man die Stufe sieht
+        p.forEach(([a, b], i) => { const [c, d] = p[(i + 1) % p.length], mx = (a + c) / 2, mz = (b + d) / 2, l = Math.hypot(c - a, d - b) || 1, nx = -(d - b) / l * 0.35, nz = (c - a) / l * 0.35; if (bodenBei(mx + nx, mz + nz) > H + 1 && bodenBei(mx - nx, mz - nz) > H + 1) return; deko(new THREE.BoxGeometry(Math.hypot(c - a, d - b) + 0.12, 0.14, 0.16), S.holz, (a + c) / 2, hoch - 0.05, (b + d) / 2, false).rotation.y = -Math.atan2(d - b, c - a); });   // Kante, damit man die Stufe sieht
       }
 
       // ===== 🧱 Die Felswände =====
       for (const wd of WAENDE) {
         const r = wd.dick || 0.5, pk = kurve(QL(wd.l), 0.4);
         // unten geht die Wand bis ganz hinunter, über den Löchern bleibt ein Sturz
-        wand(pk, r, (x, zz) => { const loch = LOCHm.find(([a, b, lr]) => Math.hypot(a - x, b - zz) < lr); return loch ? [(loch[4] ?? bodenBei(loch[0], loch[1])) - H + loch[3], HOCH] : [unten(x, zz) ? -H : 0, HOCH]; }, S.fels);   // Sturz überall gleich hoch
+        wand(pk, r, (x, zz) => { if (PORTm.some(([a, b, c, d]) => { const dx = c - a, dz = d - b, t = ((x - a) * dx + (zz - b) * dz) / (dx * dx + dz * dz); return t > 0 && t < 1 && Math.hypot(x - a - dx * t, zz - b - dz * t) < 0.8; })) return null; const loch = LOCHm.find(([a, b, lr]) => Math.hypot(a - x, b - zz) < lr); return loch ? [(loch[4] ?? bodenBei(loch[0], loch[1])) - H + loch[3], HOCH] : [unten(x, zz) ? -H : 0, HOCH]; }, S.fels);   // Sturz überall gleich hoch
         for (let i = 3; i < pk.length - 3; i += 9) if (z() < 0.55) {   // Erz-Adern in der Wand
           const [x, zz] = pk[i], a = pk[i - 1], b = pk[i + 1], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, s = z() < 0.5 ? 1 : -1, y = 1 + z() * 4;
-          if (LOCHm.some(([c, d, lr]) => Math.hypot(c - x, d - zz) < lr + 0.5)) continue;
+          if (LOCHm.some(([c, d, lr]) => Math.hypot(c - x, d - zz) < lr + 0.5) || PORTm.some(([a, b, c, d]) => Math.hypot((a + c) / 2 - x, (b + d) / 2 - zz) < Math.hypot(c - a, d - b) / 2 + 0.3)) continue;
           kristalle(x - (b[1] - a[1]) / l * r * s, y, zz + (b[0] - a[0]) / l * r * s, Math.floor(z() * 5), 3, 0.28, z);
         }
       }
-      // 🌉 Ende der Brücke: unten eine normale Felswand, oben kommt man aus einem Loch in der Wand
-      {
-        const pk = kurve(QL([[466, 1114], [518, 1140], [570, 1166]]), 0.4), [mx, mz] = Q([518, 1140]), br = DECK - H, auf = 1.8, hoch = 2.6;
-        wand(pk, 0.5, () => [0, br], S.fels);
-        wand(pk, 0.5, (x, zz) => [Math.hypot(x - mx, zz - mz) < auf ? br + hoch : br, HOCH], S.fels);
-        const l = Math.hypot(52, 26), ux = 52 / l, uz = 26 / l;   // Richtung der Wand: Felsbrocken rund um die Öffnung
-        const brocken = (a, y) => { const o = deko(new THREE.DodecahedronGeometry(0.17 + z() * 0.1), S.fels, mx + ux * a, y, mz + uz * a, false); o.rotation.set(z() * 6, z() * 6, z() * 6); };
-        for (const s of [-1, 1]) for (let y = 0.1; y < hoch; y += 0.27) brocken(s * (auf - 0.4), br + y);
-        for (let a = -auf + 0.4; a <= auf - 0.4; a += 0.27) brocken(a, br + hoch + 0.07);
-      }
+      // 🕳️ Wand von P bis Q mit einem Loch in der Mitte; boden = Unterkante vom Loch (unter dem Loch ist Fels, wenn unterZu)
+      const portal = (P, Qu, boden, halb, hoch, unterZu) => {
+        const [ax, az] = Q(P), [bx, bz] = Q(Qu), l = Math.hypot(bx - ax, bz - az), ux = (bx - ax) / l, uz = (bz - az) / l, mx = (ax + bx) / 2, mz = (az + bz) / 2;
+        const teil = (s0, s1, y0, y1) => wand(kurve([[mx + ux * s0, mz + uz * s0], [mx + ux * s1, mz + uz * s1]], 0.4), 0.5, () => [y0, y1], S.fels);
+        const y = boden - H;
+        teil(-l / 2, -halb, 0, HOCH); teil(halb, l / 2, 0, HOCH); teil(-halb, halb, y + hoch, HOCH);
+        if (unterZu) teil(-halb, halb, 0, y);
+        const brocken = (a, h) => { const o = deko(new THREE.DodecahedronGeometry(0.17 + z() * 0.1), S.fels, mx + ux * a, h, mz + uz * a, false); o.rotation.set(z() * 6, z() * 6, z() * 6); };
+        for (const s of [-1, 1]) for (let h = 0.1; h < hoch; h += 0.27) brocken(s * (halb - 0.4), y + h);
+        for (let a = -halb + 0.4; a <= halb - 0.4; a += 0.27) brocken(a, y + hoch + 0.07);
+      };
+      for (const [a, b, boden] of PORTALE) portal(a, b, boden, 1.7, 2.6, false);
+      portal([466, 1114], [570, 1166], DECK, 1.8, 2.6, true);   // 🌉 Ende der Brücke: unten Fels, oben kommt man raus
+
       // 🪨 Raue Felsbrocken rund um die Löcher
       for (const [x, zz, r, hoch, grund] of LOCHm) {
         let beste = null, bd = 1e9;
