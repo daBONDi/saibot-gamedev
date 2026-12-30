@@ -461,7 +461,7 @@ function musikWunsch() {
   if (karte.lobby) return 'backrooms';   // in der Mine
   if (karte.id === 'speedrun') return 'seeker_daecher';   // ⚡ schnelle Musik
   if (karte.id === 'basis') return 'backrooms';
-  if (karte.id === 'minenschacht') return spiel.modus === 'seeker' ? 'seeker_backrooms' : ich && istMonster(ich) ? 'monster_metal_v' + MUSIK.metal : 'backrooms';   // ⛏️
+  if (karte.id === 'minenschacht') return spiel.modus === 'seeker' ? 'seeker_backrooms' : ich && istMonster(ich) ? 'monster_metal_v' + MUSIK.metal : 'minenschacht_v4';   // ⛏️ eigenes Lied, vom Kind ausgesucht
   if (spiel.modus === 'seeker') return 'seeker_' + karte.id;   // 🤘 Seeker: jede Karte als harte Metal-Version
   if (spiel.modus === 'parasit' || (ich && istMonster(ich))) return 'monster_metal_v' + MUSIK.metal;   // 👹 wer jagt, hört Metal
   return karte.id === 'spukschloss' ? 'spukschloss_v1' : karte.id;   // 👻 es gibt v1–v4, hier steht der Favorit
