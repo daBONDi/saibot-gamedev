@@ -6,7 +6,7 @@
 // =====================================================================
 import { Schach, denken, von, nach, wird, D } from '../schach/regeln.js?v=1';
 
-export function schachTisch(w, { x, z }) {
+export function schachTisch(w, { x, z, grund = 0 }) {   // grund = wie hoch der Boden ist (gebaut wird bei 0, die Karte hebt alles an)
   const { THREE, kiste, deko } = w;
   const GROSS = 1.4, F = GROSS / 8, OBEN = 0.46;   // Brett-Größe, ein Feld, Höhe vom Brett
   const SITZ = { 1: { x, z: z + 1.2 }, '-1': { x, z: z - 1.2 } };   // Weiß unten (Süden), Schwarz oben
@@ -124,7 +124,7 @@ export function schachTisch(w, { x, z }) {
   };
   const paket = () => ({ k: 'schach', z: zuege.slice(), s: stufe });
 
-  const beim = (pos, seite) => Math.hypot(pos.x - SITZ[seite].x, pos.z - SITZ[seite].z) < NAH && pos.y < 2;
+  const beim = (pos, seite) => Math.hypot(pos.x - SITZ[seite].x, pos.z - SITZ[seite].z) < NAH && pos.y > grund - 0.5 && pos.y < grund + 2;
   // Wunsch von einem Spieler (beim Gastgeber oder alleine). verteilen(ev) schickt den neuen Stand an alle.
   const wunsch = (a, wer, verteilen) => {
     if (!a || !wer || Math.hypot(wer.pos.x - x, wer.pos.z - z) > 4.5) return;
@@ -149,7 +149,7 @@ export function schachTisch(w, { x, z }) {
   let rechnetFuer = -1;
 
   // ---------- 🖱️ Bedienen ----------
-  const strahl = new THREE.Raycaster(), ebene = new THREE.Plane(new THREE.Vector3(0, 1, 0), -OBEN), punkt = new THREE.Vector3(), blick = new THREE.Vector3();
+  const strahl = new THREE.Raycaster(), ebene = new THREE.Plane(new THREE.Vector3(0, 1, 0), -(OBEN + grund)), punkt = new THREE.Vector3(), blick = new THREE.Vector3();
   const feldBei = p => { const s = Math.floor((p.x - x) / F + 4), r = Math.floor((z - p.z) / F + 4); return s >= 0 && s < 8 && r >= 0 && r < 8 ? r * 16 + s : -1; };
   const tisch = { bauen, setzen, paket, wunsch, zielt: false,
     // Läuft jedes Bild, auch im Menü: nur die Anzeige
@@ -170,7 +170,7 @@ export function schachTisch(w, { x, z }) {
         for (let i = 0; i < 2; i++) {
           const h = ich.haende[i];
           const k = knoepfe.find(k => Math.hypot(h.x - k.m.position.x, h.z - k.m.position.z) < 0.2 && Math.abs(h.y - k.m.position.y) < 0.14);
-          const f = Math.abs(h.y - OBEN - 0.08) < 0.14 ? feldBei(h) : -1;
+          const f = Math.abs(h.y - grund - OBEN - 0.08) < 0.14 ? feldBei(h) : -1;
           const t = k ? { knopf: k.id } : f >= 0 ? { feld: f } : null;
           if (t && !war[i]) treffer = t;
           war[i] = !!t;
@@ -194,7 +194,7 @@ export function schachTisch(w, { x, z }) {
       else { gewaehlt = -1; erlaubt = []; }
       zeichenMalen();
     },
-    test: { SITZ, wo, OBEN, get zuege() { return zuege; }, get partie() { return partie; }, get stufe() { return stufe; }, get sitzer() { return sitzer; } },
+    test: { SITZ, wo, OBEN: OBEN + grund, get zuege() { return zuege; }, get partie() { return partie; }, get stufe() { return stufe; }, get sitzer() { return sitzer; } },
   };
   return tisch;
 }

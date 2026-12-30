@@ -17,7 +17,7 @@ if (VR_TEST) {
     window.vrTestGeraet = geraet;
   } catch (e) { console.warn('VR-Emulator konnte nicht laden', e); }
 }
-import { weitereKarten } from './karten.js?v=54';
+import { weitereKarten } from './karten.js?v=55';
 import { fotosFuerKarte, fotoMerken, fotoStand } from './texturen.js?v=2';
 import { weiteBauen, WEIT, THEMEN as WEIT_THEMEN } from './weite.js?v=3';   // 🌍 riesige Welt um jede Karte
 import * as ANI from './animation.js?v=2';
@@ -386,7 +386,7 @@ function mitfahren(p, c) {
 }
 function aufloesen(p, v) {
   KONTAKT.boden = KONTAKT.wand = KONTAKT.huepf = KONTAKT.decke = false; KONTAKT.schuss = null;
-  if (p.y < rad && !(karte.loch && karte.loch(p))) { p.y = rad; if (v.y < 0) v.y = 0; KONTAKT.boden = true; }   // 🕳️ über dem Abgrund ist kein Boden
+  if (p.y < rad) { p.y = rad; if (v.y < 0) v.y = 0; KONTAKT.boden = true; }
   for (const l of WW.stand.an ? WW.nahe(p, rad) : nurKoll) for (const c of l) {
     let qx, qy, qz, innen = false, nx = 0, ny = 0, nz = 0, tief = 0;
     if (c.typ === 'box') {
@@ -3172,7 +3172,7 @@ function rundeEnde(text) {
   ereignis({ k: 'ende', text });
 }
 function inWand(p) {
-  if (p.y < 0.05 && !(karte.loch && karte.loch(p))) return true;
+  if (p.y < 0.05) return true;
   for (const l of WW.stand.an ? WW.nahe(p, 0.01) : nurKoll) for (const c of l) {
     if (c.typ === 'box') { if (p.x > c.x0 && p.x < c.x1 && p.y > c.y0 && p.y < c.y1 && p.z > c.z0 && p.z < c.z1) return true; }
     else if (p.y > c.y0 && p.y < c.y1 && Math.hypot(p.x - c.x, p.z - c.z) < c.r) return true;
