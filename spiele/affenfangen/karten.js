@@ -5,6 +5,7 @@
 import { fotoMerken } from './texturen.js?v=2';
 import { eisbergKarte } from './eisberg.js?v=7';
 import { parkKarte } from './freizeitpark.js?v=10';
+import { minenKarte } from './minenschacht.js?v=1';
 import { daecherKarte } from './daecher.js?v=6';
 import { urwaldKarte } from './urwald.js?v=3';
 import { schlossKarte } from './schloss.js?v=1';
@@ -397,6 +398,8 @@ export function weitereKarten(w) {
 
   // 🎡 Freizeitpark nach der Zeichnung vom Kind, steht in freizeitpark.js
   const freizeitpark = parkKarte(w, { MAT, M, streuen });
+  // ⛏️ Minenschacht nach der Zeichnung vom Kind, steht in minenschacht.js
+  const minenschacht = minenKarte(w, { MAT, M });
 
   // =====================================================================
   //  🏠 LOBBY: Baumhaus-Lichtung. Hier wartet man, sucht Karte + Spiel aus
@@ -419,7 +422,7 @@ export function weitereKarten(w) {
     const m = deko(new THREE.PlaneGeometry(breite, hoehe), M({ map: t, roughness: 0.8, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: 0.35 }), x, y, z, false);
     m.rotation.y = ry; return m;
   };
-  const LOBBY_KARTEN = [['urwald', '🌴 Urwald', '#5fd35f', 0x3fa83f], ['backrooms', '🟨 Backrooms', '#ffe14a', 0xd8c040], ['baustelle', '🏗️ Baustelle', '#ff9a3a', 0xe07a20], ['eisberg', '❄️ Eisberg', '#8fe0ff', 0x5ac8f0], ['daecher', '🏙️ Dächer', '#ff8ad8', 0xd85aa8], ['freizeitpark', '🎡 Freizeitpark', '#ff6a4a', 0xff5a3a], ['spukschloss', '👻 Spukschloss', '#b89aff', 0x8a5ad8], ['raumstation', '🚀 Raumstation', '#9fd8ff', 0x4a90e0]];
+  const LOBBY_KARTEN = [['urwald', '🌴 Urwald', '#5fd35f', 0x3fa83f], ['backrooms', '🟨 Backrooms', '#ffe14a', 0xd8c040], ['baustelle', '🏗️ Baustelle', '#ff9a3a', 0xe07a20], ['eisberg', '❄️ Eisberg', '#8fe0ff', 0x5ac8f0], ['daecher', '🏙️ Dächer', '#ff8ad8', 0xd85aa8], ['freizeitpark', '🎡 Freizeitpark', '#ff6a4a', 0xff5a3a], ['spukschloss', '👻 Spukschloss', '#b89aff', 0x8a5ad8], ['raumstation', '🚀 Raumstation', '#9fd8ff', 0x4a90e0], ['minenschacht', '⛏️ Minenschacht', '#ffc070', 0xb8763a]];
   const LOBBY_MODI = [['lava', '👹 Monster-Seuche', '#ff6a4a'], ['fangen', '🖐️ Fangen', '#7ab8ff'], ['raeuber', '👮 Räuber & Gendarm', '#ffd23f'], ['seeker', '🔎 Seeker', '#ff9ad5'], ['jagd', '🔁 Immer-Wieder-Fangen', '#ffb27a'], ['sandbox', '🧪 Sandbox', '#d8a8ff'], ['frei', '🌴 Freies Klettern', '#8aff9a']];
   let tafel = null;
   // 📱 Tablet: Bildschirm (Canvas) auf einem Ständer, schräg nach hinten gekippt. spiel.js malt die Knöpfe drauf
@@ -462,13 +465,13 @@ export function weitereKarten(w) {
       const schild = (t, x, y, z, ...r) => schildWelt(t, x + LX, y, z + LZ, ...r), ort = (x, y, z) => new THREE.Vector3(x + LX, y, z + LZ);
       // 🌀 Karten-Tore links und rechts vom Minen-Tor: reinlaufen = Karte aussuchen
       LOBBY_KARTEN.forEach(([id, name, farbe, hex], i) => {
-        const h = LOBBY_KARTEN.length / 2, k = i < h ? i - h : i - h + 1, x = Math.sign(k) * (4 + (Math.abs(k) - 1) * 3.1), z = -14.6;   // die Mitte bleibt frei für die Mine
-        kiste(x - 1.5, 0, z - 0.3, x - 1.2, 3.4, z + 0.3, stahl, 'metall'); kiste(x + 1.2, 0, z - 0.3, x + 1.5, 3.4, z + 0.3, stahl, 'metall');
-        kiste(x - 1.5, 3.4, z - 0.3, x + 1.5, 3.8, z + 0.3, stahl, 'metall');
-        const glas = deko(new THREE.PlaneGeometry(2.4, 3.4), M({ color: hex, emissive: hex, emissiveIntensity: 0.9, transparent: true, opacity: 0.75, side: THREE.DoubleSide }), x, 1.7, z + 0.05, false);
+        const h = Math.ceil(LOBBY_KARTEN.length / 2), k = i < h ? i - h : i - h + 1, x = Math.sign(k) * (3.1 + (Math.abs(k) - 1) * 2.5), z = -14.6;   // die Mitte bleibt frei für die Mine
+        kiste(x - 1.2, 0, z - 0.3, x - 0.95, 3.4, z + 0.3, stahl, 'metall'); kiste(x + 0.95, 0, z - 0.3, x + 1.2, 3.4, z + 0.3, stahl, 'metall');
+        kiste(x - 1.2, 3.4, z - 0.3, x + 1.2, 3.8, z + 0.3, stahl, 'metall');
+        const glas = deko(new THREE.PlaneGeometry(1.9, 3.4), M({ color: hex, emissive: hex, emissiveIntensity: 0.9, transparent: true, opacity: 0.75, side: THREE.DoubleSide }), x, 1.7, z + 0.05, false);
         glas.userData.portal = true;
-        schild([name], x, 4.9, z + 0.35, 0, 2.9, farbe, 0.92);
-        K.push({ art: 'karte', wert: id, pos: ort(x, 0.9, z + 0.6), r: 1.3, koerper: true, mesh: glas });
+        schild([name], x, 4.9, z + 0.35, 0, 2.4, farbe, 0.8);
+        K.push({ art: 'karte', wert: id, pos: ort(x, 0.9, z + 0.6), r: 1.15, koerper: true, mesh: glas });
       });
       // 📱 Zwei Tablets auf Ständern (statt der alten Wand-Knöpfe): links Anziehen + Monster, rechts Spielmodus + Einstellungen
       tablets.length = 0;
@@ -1301,5 +1304,5 @@ export function weitereKarten(w) {
     return karten;
   };
 
-  return { karten: mitDeko({ urwald, backrooms, baustelle, eisberg, daecher, freizeitpark, spukschloss, raumstation, lobby }) };
+  return { karten: mitDeko({ urwald, backrooms, baustelle, eisberg, daecher, freizeitpark, spukschloss, raumstation, minenschacht, lobby }) };
 }

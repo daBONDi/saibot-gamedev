@@ -97,7 +97,7 @@ export function zeichenKasten(w, { MAT }) {
 
   // ---------- 🧭 Wege für die Bots: 1-m-Kästchen mit allen Böden übereinander ----------
   // AUSK = Außenwand, start = [x, z] vom Affen-Start, box = [kleinstes x, kleinstes z, Breite, Länge]
-  const wegeNetz = ({ AUSK, start, hoehe = 0.4, box: [X0, Z0, NX, NZ] }) => {
+  const wegeNetz = ({ AUSK, start, hoehe = 0.4, box: [X0, Z0, NX, NZ], sperr }) => {   // sperr(x, z) = da laufen Bots nicht hin
     let W = null;
   const wegeBauen = () => {
     const zellen = Array.from({ length: NX * NZ }, () => []), rr = 0.42;
@@ -110,7 +110,7 @@ export function zeichenKasten(w, { MAT }) {
     }
     const kn = [], in_ = zellen.map(() => []);   // Knoten: { x, z, h, c }
     zellen.forEach((l, c) => {
-      const x = X0 + c % NX + 0.5, z = Z0 + Math.floor(c / NX) + 0.5; if (!inPoly(x, z, AUSK)) return;
+      const x = X0 + c % NX + 0.5, z = Z0 + Math.floor(c / NX) + 0.5; if (!inPoly(x, z, AUSK) || (sperr && sperr(x, z))) return;
       const hs = [0, ...new Set(l.filter(q => q[1]).map(q => q[0].y1))].sort((a, b) => a - b);
       for (const h of hs) if (h < 12 && !l.some(([k]) => k.y0 < h + 1 && k.y1 > h + 0.45)) { in_[c].push(kn.length); kn.push({ x, z, h, c }); }
     });

@@ -17,7 +17,7 @@ if (VR_TEST) {
     window.vrTestGeraet = geraet;
   } catch (e) { console.warn('VR-Emulator konnte nicht laden', e); }
 }
-import { weitereKarten } from './karten.js?v=53';
+import { weitereKarten } from './karten.js?v=54';
 import { fotosFuerKarte, fotoMerken, fotoStand } from './texturen.js?v=2';
 import { weiteBauen, WEIT, THEMEN as WEIT_THEMEN } from './weite.js?v=3';   // 🌍 riesige Welt um jede Karte
 import * as ANI from './animation.js?v=2';
@@ -386,7 +386,7 @@ function mitfahren(p, c) {
 }
 function aufloesen(p, v) {
   KONTAKT.boden = KONTAKT.wand = KONTAKT.huepf = KONTAKT.decke = false; KONTAKT.schuss = null;
-  if (p.y < rad) { p.y = rad; if (v.y < 0) v.y = 0; KONTAKT.boden = true; }
+  if (p.y < rad && !(karte.loch && karte.loch(p))) { p.y = rad; if (v.y < 0) v.y = 0; KONTAKT.boden = true; }   // 🕳️ über dem Abgrund ist kein Boden
   for (const l of WW.stand.an ? WW.nahe(p, rad) : nurKoll) for (const c of l) {
     let qx, qy, qz, innen = false, nx = 0, ny = 0, nz = 0, tief = 0;
     if (c.typ === 'box') {
@@ -421,6 +421,7 @@ function aufloesen(p, v) {
     if (vn < 0) { v.x -= nx * vn; v.y -= ny * vn; v.z -= nz * vn; }
     if (ny > 0.6) { KONTAKT.boden = true; if (c.huepf) { KONTAKT.huepf = true; if (c.schuss) KONTAKT.schuss = c.schuss; } if (c.bew || c.dreh) mitfahren(p, c); }
     else if (Math.abs(ny) < 0.5) {
+      if (c.glatt) continue;   // 🧊 glatte Wand: kein Hochklettern, kein Wall-Run
       KONTAKT.wand = true;
       const h = Math.hypot(nx, nz) || 1; KONTAKT.wnx = nx / h; KONTAKT.wnz = nz / h;   // Richtung weg von der Wand
     } else if (ny < -0.5) { KONTAKT.decke = true; KONTAKT.deckeY = c.y0; }
@@ -460,6 +461,7 @@ function musikWunsch() {
   if (karte.lobby) return 'backrooms';   // in der Mine
   if (karte.id === 'speedrun') return 'seeker_daecher';   // ⚡ schnelle Musik
   if (karte.id === 'basis') return 'backrooms';
+  if (karte.id === 'minenschacht') return spiel.modus === 'seeker' ? 'seeker_backrooms' : ich && istMonster(ich) ? 'monster_metal_v' + MUSIK.metal : 'backrooms';   // ⛏️
   if (spiel.modus === 'seeker') return 'seeker_' + karte.id;   // 🤘 Seeker: jede Karte als harte Metal-Version
   if (spiel.modus === 'parasit' || (ich && istMonster(ich))) return 'monster_metal_v' + MUSIK.metal;   // 👹 wer jagt, hört Metal
   return karte.id === 'spukschloss' ? 'spukschloss_v1' : karte.id;   // 👻 es gibt v1–v4, hier steht der Favorit
@@ -2417,7 +2419,8 @@ function vrKlettern(e, i, h, ziel) {
       strahl.set(alt, d.multiplyScalar(1 / l)); strahl.far = l + 0.06;   // + Handgröße
       treffer = strahl.intersectObjects(FASSBAR, false)[0];
     }
-    if (treffer) {
+    if (treffer && treffer.object.userData.glatt) {   // 🧊 abgerutscht
+    } else if (treffer) {
       h.fest = true; h.anker.copy(treffer.point); fahrtMerken(h, treffer);
       if (treffer.face) vr.normale[i].copy(treffer.face.normal).transformDirection(treffer.object.matrixWorld); else vr.normale[i].copy(d).negate();
       if (vr.normale[i].dot(d) > 0) vr.normale[i].negate();
@@ -2547,12 +2550,13 @@ function ichBewegen(dt) {
       }
     }
     if (monster && hi === 1 && waffenHand(e)) { h.fest = false; continue; }   // 🦾 Säge/Bohrer draußen: nur mit der linken Hand klettern
+    if (!h.fest && karte.schach && karte.schach.zielt) continue;   // ♟️ Klick aufs Schachbrett = Zug, nicht festhalten
     fahrtFolgen(h);
     if (vr.an) { if (vrKlettern(e, hi, h, ziel)) festAnzahl++; continue; }   // 🥽 mit echten Händen klettern
     if (!h.fest && h.pauseT <= 0) {
       strahl.set(kamera.position, dir); strahl.far = reich + (monster && h.seite > 0 && istSchlag(e.waffe) ? 0.6 : 0);
       const t = strahl.intersectObjects(FASSBAR, false)[0];
-      if (t) {
+      if (t && !t.object.userData.glatt) {
         h.fest = true; h.anker.copy(t.point); h.d = Math.max(0.45 * G, t.distance); fahrtMerken(h, t);
         h.art = t.object.userData.art || 'gras';
         SFX.tap(h.art, e.vel.length() / 3);
@@ -3138,7 +3142,7 @@ function rundeStarten() {
   // ⏱️ Rundenzeit + 👹 Monster am Anfang (aus dem Menü / der Lobby)
   const zw = $('zeit').value, hw = $('hunter').value;
   spiel.phase = 'laeuft'; spiel.zeit = zw === 'auto' ? RUNDEN_ZEIT[spiel.modus] : +zw > 0 ? +zw : ENDLOS; spiel.sonarT = SONAR_ZEIT; spiel.aufT = AUFDECK_ZEIT; spiel.aufZeigen = 0;
-  if (spiel.modus === 'jagd' && zw === 'auto' && ['daecher', 'freizeitpark', 'spukschloss', 'eisberg', 'urwald'].includes(karte.id)) spiel.zeit = 240;   // 🧸 große Karten: weitere Wege, eine Minute mehr
+  if (spiel.modus === 'jagd' && zw === 'auto' && ['daecher', 'freizeitpark', 'spukschloss', 'eisberg', 'urwald', 'minenschacht'].includes(karte.id)) spiel.zeit = 240;   // 🧸 große Karten: weitere Wege, eine Minute mehr
   const liste = [...affen.values()];
   if (spiel.modus === 'sandbox') spiel.zeit = ENDLOS;
   if (spiel.modus === 'speedrun') spiel.zeit = SR_ZEIT;   // ⚡ immer höchstens 5 Minuten
@@ -3167,7 +3171,7 @@ function rundeEnde(text) {
   ereignis({ k: 'ende', text });
 }
 function inWand(p) {
-  if (p.y < 0.05) return true;
+  if (p.y < 0.05 && !(karte.loch && karte.loch(p))) return true;
   for (const l of WW.stand.an ? WW.nahe(p, 0.01) : nurKoll) for (const c of l) {
     if (c.typ === 'box') { if (p.x > c.x0 && p.x < c.x1 && p.y > c.y0 && p.y < c.y1 && p.z > c.z0 && p.z < c.z1) return true; }
     else if (p.y > c.y0 && p.y < c.y1 && Math.hypot(p.x - c.x, p.z - c.z) < c.r) return true;
@@ -4758,6 +4762,7 @@ function ereignisZeigen(ev) {
   const ichId = ich && ich.id;
   AUFG.ereignis(ev);   // 📋 Tagesaufgaben (muss vor dem Anzeigen kommen)
   if (ev.k === 'ba') { BA.zeigen(ev); return; }   // ⛏️
+  if (ev.k === 'schach') { if (karte.schach) karte.schach.setzen(ev); return; }   // ♟️
   if (String(ev.k).startsWith('vw')) { VW.ereignisZeigen(ev); return; }   // 🎭
   if (ev.k === 'srziel') {   // ⚡ jemand ist im Ziel
     const e = affen.get(ev.wer), neu = e && (e.srZeit == null || ev.z < e.srZeit); if (neu) e.srZeit = ev.z;
@@ -5605,6 +5610,14 @@ function tabletUpdate(k) {
     T.war[i] = treffer;
   }
 }
+// ♟️ Schachtisch (Minenschacht): alleine und beim Gastgeber wird entschieden, Gäste schicken nur ihren Wunsch
+function schachVerteilen(ev) { ereignis(ev); }
+function schachUpdate(dt) {
+  const gast = netz.aktiv && !netz.host;
+  karte.schach.steuern(dt, { ich, hand, vr, kamera, gast, leute: [...affen.values()].filter(e => e.art !== 'bot'),
+    wuenschen: a => { if (gast) senden(netz.conn, { t: 'sch', a }); else karte.schach.wunsch(a, ich, schachVerteilen); },
+    verteilen: schachVerteilen });
+}
 function lobbyUpdate(dt) {
   if (!karte.lobby || !ich || !karte.knoepfe) return;
   if (karte.tablets) for (const T of karte.tablets) T.cool = (T.cool || 0) - dt;
@@ -5738,6 +5751,7 @@ function hostLobbyAktualisieren() {
 function hostEmpfangen(conn, d) {
   if (!d || typeof d !== 'object' || !netz.host) return;
   let g = netz.gaeste.get(conn.peer);
+  if (d.t === 'sch') { if (g && karte.schach) karte.schach.wunsch(d.a, affen.get(g.id), schachVerteilen); return; }
   if (d.t === 'hallo') {
     if (g) return;
     if (netz.gaeste.size + 1 >= MAX_SPIELER) { senden(conn, { t: 'voll' }); setTimeout(() => conn.close(), 500); return; }
@@ -5748,6 +5762,7 @@ function hostEmpfangen(conn, d) {
       const ne = neuerAffe(g.id, g.name, g.farbe, 'fremd'); ne.pid = g.conn.peer; zufallsSpawn(ne.pos); ne.monsterTyp = g.mt; kosmetikSetzen(ne, g.ko);
       senden(conn, { t: 'start', m: spiel.modus, k: karte.id, sr: [SR.L.saat, SR.L.stufe], ba: basisAn() ? BA.paket() : undefined, liste: spielerListe() });
       if (karte.lobby) senden(conn, { t: 'ev', ev: { k: 'tafel', z: lobbyZeilen() } });
+      if (karte.schach) senden(conn, { t: 'ev', ev: karte.schach.paket() });
       senden_alle({ t: 'liste', liste: spielerListe() });
       meldung(`👋 ${escapen(g.name)} ist da!`, '#b7f5c5', 2);
     } else hostLobbyAktualisieren();
@@ -5809,6 +5824,7 @@ function hostStarten(lobby = false) {
   botsAnlegen(lobby ? MINEN_ZAHL + 2 : botZahl(affen.size));
   netz.gestartet = true;
   senden_alle({ t: 'start', m: spiel.modus, k: karte.id, sr: [SR.L.saat, SR.L.stufe], liste: spielerListe() });
+  if (karte.schach) senden_alle({ t: 'ev', ev: karte.schach.paket() });
   spielAnzeigeOnline();
   rundeVorbereiten();
   if (lobby) { lobbyTafel(); if (!heimMeldung(heim)) meldung('🏠 Lobby! Such aus und drück den roten Knopf.', '#ffd23f', 3); }
@@ -6479,6 +6495,7 @@ function schleife(jetzt) {
     }
   }
   if (karte.update) karte.update(dt, jetzt / 1000, nachtAn);
+  if (karte.schach && ich && spiel.laeuft) schachUpdate(dt);
   musikUpdate(Math.min(dt, 0.1));
   if (spiel.laeuft) lobbyUpdate(Math.min(dt, 0.1));
   AUFG.update();
