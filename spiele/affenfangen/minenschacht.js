@@ -213,7 +213,7 @@ export function minenKarte(w, { MAT, M }) {
       for (const wd of WAENDE) {
         const r = wd.dick || 0.5, pk = kurve(QL(wd.l), 0.4);
         // unten geht die Wand bis ganz hinunter, über den Löchern bleibt ein Sturz
-        wand(pk, r, (x, zz) => LOCHm.some(([a, b, lr]) => Math.hypot(a - x, b - zz) < lr) ? [bodenBei(x, zz) - H + 2.9, HOCH] : [unten(x, zz) ? -H : 0, HOCH], S.fels);
+        wand(pk, r, (x, zz) => { const loch = LOCHm.find(([a, b, lr]) => Math.hypot(a - x, b - zz) < lr); return loch ? [bodenBei(loch[0], loch[1]) - H + 2.9, HOCH] : [unten(x, zz) ? -H : 0, HOCH]; }, S.fels);   // Sturz überall gleich hoch
         for (let i = 3; i < pk.length - 3; i += 9) if (z() < 0.55) {   // Erz-Adern in der Wand
           const [x, zz] = pk[i], a = pk[i - 1], b = pk[i + 1], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, s = z() < 0.5 ? 1 : -1, y = 1 + z() * 4;
           if (LOCHm.some(([c, d, lr]) => Math.hypot(c - x, d - zz) < lr + 0.5)) continue;
@@ -225,9 +225,10 @@ export function minenKarte(w, { MAT, M }) {
         let beste = null, bd = 1e9;
         for (const wd of WAENDE) { const pk = kurve(QL(wd.l), 0.4); pk.forEach((p, i) => { const d = Math.hypot(p[0] - x, p[1] - zz); if (d < bd) { bd = d; const a = pk[Math.max(0, i - 1)], b = pk[Math.min(pk.length - 1, i + 1)]; beste = [p[0], p[1], Math.atan2(b[1] - a[1], b[0] - a[0])]; } }); }
         const [mx, mz, wi] = beste, ux = Math.cos(wi), uz = Math.sin(wi), y0 = bodenBei(mx, mz) - H;
-        const brocken = (a, y) => { const o = deko(new THREE.DodecahedronGeometry(0.34 + z() * 0.24), S.erh, mx + ux * a, y, mz + uz * a, false); o.rotation.set(z() * 6, z() * 6, z() * 6); o.scale.set(1, 0.8 + z() * 0.5, 1.5); };
-        for (const s of [-1, 1]) for (let y = 0.1; y < 3; y += 0.45) brocken(s * (r + 0.1), y0 + y);
-        for (let a = -r; a <= r; a += 0.45) brocken(a, y0 + 3.05 + z() * 0.15);
+        // kleine Brocken, die halb in der Felskante stecken
+        const brocken = (a, y) => { const o = deko(new THREE.DodecahedronGeometry(0.17 + z() * 0.1), S.fels, mx + ux * a, y, mz + uz * a, false); o.rotation.set(z() * 6, z() * 6, z() * 6); };
+        for (const s of [-1, 1]) for (let y = 0.1; y < 2.9; y += 0.27) brocken(s * (r + 0.12), y0 + y);
+        for (let a = -r; a <= r; a += 0.27) brocken(a, y0 + 2.97);
       }
       // ===== ⬛ Massiver Fels (schraffiert) und die Säulen (schwarze Punkte) =====
       for (const f of FELSEN) block(QL(f), -H, HOCH, S.fels);
