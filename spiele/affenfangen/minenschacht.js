@@ -44,10 +44,10 @@ export function minenKarte(w, { MAT, M }) {
     { l: [[150, 705], [120, 718], [112, 750], [118, 775], [138, 786]], dick: 0.4 },   // runde Säule „( )“
     { l: [[185, 708], [208, 722], [215, 760], [205, 795], [182, 806]], dick: 0.4 },
   ];
-  // Die pinken Löcher [x, y, Radius] und die zwei Durchgänge unter der Brücke [x, y, Radius, Höhe, Boden]
-  const LOECHER = [[325, 258, 40], [335, 432, 40], [752, 396, 46], [432, 1184, 36, 2.3, H], [511, 1256, 36, 2.3, H]];
+  // Die zwei Durchgänge unter der Brücke [x, y, Radius, Höhe, Boden]
+  const LOECHER = [[432, 1184, 36, 2.3, H], [511, 1256, 36, 2.3, H]];
   // Pinke Löcher als saubere Wand mit Loch: [von, bis, Boden] (die Wand reicht von Ecke zu Ecke)
-  const PORTALE = [[[178, 330], [257, 338], H], [[888, 624], [960, 625], H + STUFE], [[857, 694], [896, 750], H + STUFE]];
+  const PORTALE = [[[326, 232], [362, 280], H], [[338, 395], [345, 470], H], [[742, 350], [772, 445], H], [[178, 330], [257, 338], H], [[888, 624], [960, 625], H + STUFE], [[857, 694], [896, 750], H + STUFE]];
   // Schraffiert = massiver Fels
   const FELSEN = [
     [[195, 542], [232, 546], [290, 545], [330, 522], [346, 470], [390, 455], [450, 450], [490, 485], [545, 515], [590, 525], [604, 600], [540, 622], [500, 665], [488, 745], [430, 655], [380, 628], [320, 632], [248, 690], [230, 662], [195, 652], [188, 575]],
