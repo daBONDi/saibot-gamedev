@@ -143,6 +143,7 @@ export function minenKarte(w, { MAT, M }) {
 
   return {
     id: 'minenschacht', name: '⛏️ Minenschacht', rand: 52, schach: tisch,
+    zimmer: true, hoehlenDecke: HOCH,   // Bots klettern nur, wenn das Ziel oben ist, und bleiben nicht an der Decke hängen
     stimmung: { himmel: 0x0c0806, nebel: 0x1c120c, near: 22, far: 75, hemi: 0xffe6c8, boden: 0x8a6a50, hemiI: 1.5, sonne: 0, sonneFarbe: 0xffffff },
     draussenText: '🕳️ Hui! In den Abgrund gefallen',
     draussen: p => p.y < -3,

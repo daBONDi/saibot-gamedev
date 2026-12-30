@@ -2970,7 +2970,8 @@ function kletterUpdate(e, dt) {
   if (Math.floor(g.phase) !== vorher) { g.hand ^= 1; griffSetzen(e, g.hand, g.art === 'wand' ? 0.8 : 0.7); laermMachen(e, 0.06); }
   if (g.art === 'wand') {
     e.ry = Math.atan2(g.nx, g.nz);
-    if (k.decke && g.t > 0.15) {
+    if (k.decke && karte.hoehlenDecke && k.deckeY >= karte.hoehlenDecke) kletterEnde(e, g.nx * 3, 0, g.nz * 3, 2.5);   // ⛰️ ganz oben an der Höhlendecke: wieder runter
+    else if (k.decke && g.t > 0.15) {
       // Kopf stößt an (z. B. Plattform am Stamm) → unter der Decke nach außen hangeln
       g.art = 'decke'; g.deckeY = k.deckeY; g.los = 0; griffSetzen(e, 0, 0.3); griffSetzen(e, 1, 0.65);
     } else if ((!k.wand || k.boden) && g.t > 0.25) {
