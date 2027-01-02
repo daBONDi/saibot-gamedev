@@ -2,14 +2,14 @@
 <html lang="de">
 <head>
   <meta charset="utf-8">
-  <script src="../../sprache.js?v=29" data-spiel="affenfangen"></script>
+  <script src="../../sprache.js?v=30" data-spiel="affenfangen"></script>
   <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
   <title>🐒 Affen-Fangen</title>
   <script>
-    // 🚧 Baustelle: ZU = true → im Internet steht nur das Schild. Am eigenen PC (localhost) ist das Spiel offen.
-    // 🎉 Neueröffnung: ZU auf false stellen.
-    const ZU = true;
-    window.SPIEL_ZU = ZU && !['localhost', '127.0.0.1'].includes(location.hostname);
+    // 🚧 Bis zur Neueröffnung ist das Spiel für alle zu (auch am eigenen PC) und zeigt einen Timer.
+    // 🎉 Anderer Termin: nur dieses Datum ändern. Bei 0 geht das Spiel von selbst auf.
+    const AUF = new Date('2027-01-05T19:00:00+01:00').getTime();
+    window.SPIEL_ZU = Date.now() < AUF;
     if (window.SPIEL_ZU) document.documentElement.classList.add('zu');
   </script>
   <style>
@@ -18,8 +18,12 @@
     .ueber { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(8, 30, 16, 0.82); z-index: 10; }
     .ueber[hidden] { display: none; }
     #baustelle { display: none; position: fixed; inset: 0; z-index: 100; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 1.5rem; background: repeating-linear-gradient(45deg, #ffb703 0 2.5rem, #1b1b1b 2.5rem 5rem); }
-    #baustelle div { background: #17452b; border: 4px solid #ffb703; border-radius: 1.4rem; padding: 1.6rem 2rem; max-width: 30rem; box-shadow: 0 0 40px #000c; font-size: 1.2rem; }
+    #baustelle > div { background: #17452b; border: 4px solid #ffb703; border-radius: 1.4rem; padding: 1.6rem 2rem; max-width: 30rem; box-shadow: 0 0 40px #000c; font-size: 1.2rem; }
     #baustelle h1 { margin: .4rem 0; font-size: 2.2rem; }
+    #timer { display: flex; justify-content: center; gap: .5rem; margin-top: .8rem; }
+    #timer span { background: #0d2a1a; border-radius: .8rem; padding: .5rem .2rem; width: 4.6rem; }
+    #timer b { display: block; font-size: 2rem; color: #ffb703; font-variant-numeric: tabular-nums; }
+    #timer small { font-size: .75rem; }
     html.zu #baustelle { display: flex; }
     html.zu body > :not(#baustelle) { display: none !important; }
     #titel { background: rgba(8, 30, 16, 0.3); }
@@ -62,7 +66,20 @@
   </style>
 </head>
 <body>
-  <div id="baustelle"><div><p style="font-size:4rem;margin:0">🚧🐒🚧</p><h1>Projekt in Arbeit</h1><p>Bald große Neueröffnung! 🎉</p></div></div>
+  <div id="baustelle"><div><p style="font-size:4rem;margin:0">🚧🐒🚧</p><h1>Projekt in Arbeit</h1><p>Bald große Neueröffnung! 🎉</p>
+    <div id="timer"><span><b id="tT">0</b><small>Tage</small></span><span><b id="tH">00</b><small>Stunden</small></span><span><b id="tM">00</b><small>Minuten</small></span><span><b id="tS">00</b><small>Sekunden</small></span></div></div></div>
+  <script>
+    if (window.SPIEL_ZU) (function ticken() {
+      const rest = Math.max(0, Math.ceil((AUF - Date.now()) / 1000));
+      if (!rest) return location.reload();
+      const zwei = n => String(n).padStart(2, '0');
+      document.getElementById('tT').textContent = Math.floor(rest / 86400);
+      document.getElementById('tH').textContent = zwei(Math.floor(rest / 3600) % 24);
+      document.getElementById('tM').textContent = zwei(Math.floor(rest / 60) % 60);
+      document.getElementById('tS').textContent = zwei(rest % 60);
+      setTimeout(ticken, 250);
+    })();
+  </script>
   <div id="hud" hidden><div id="hudModus"></div><div id="hudZeit"></div><div id="hudInfo"></div></div>
   <div id="liste" hidden></div>
   <div id="raumcode" hidden></div>
