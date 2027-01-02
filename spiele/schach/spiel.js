@@ -2,11 +2,12 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { Schach, denken, von, nach, wird, istRochade, istEnPassant, feldName, feldVon, K, D } from './regeln.js?v=1';
+import { MEMES } from './memes.js?v=1';
 
 const $ = id => document.getElementById(id);
 const merken = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* egal */ } };
 const holen = (k, sonst) => { try { return JSON.parse(localStorage.getItem(k)) ?? sonst; } catch (e) { return sonst; } };
-const opt = { gegner: 'ki', stufe: '1', farbe: '1', stil: 'holz', ...holen('schach-einstellungen', {}) };
+const opt = { gegner: 'ki', stufe: '1', farbe: '1', stil: 'holz', memes: 'an', ...holen('schach-einstellungen', {}) };
 const stat = { spiele: 0, siege: 0, remis: 0, matt: 0, besiegt: {}, ...holen('schach-statistik', {}) };
 const TIER = { 1: '🐣 Küken', 2: '🐰 Hase', 3: '🦊 Fuchs', 4: '🦉 Eule', 5: '🐉 Drache' };
 const ZEICHEN = ['', '', '♞', '♝', '♜', '♛', '♚'];
@@ -66,10 +67,10 @@ function figurBauen(p) {
 // ---------- Spiel ----------
 let spiel = new Schach(), aufFeld = new Map(), geschlagen = [], laeuft = false, ich = 1, gewaehlt = -1, erlaubt = [], letzter = null, denkt = false, fertig = null, runde = 0, tippZug = null, notation = [], gezaehlt = false, tippBenutzt = false;
 const bewegungen = [];
-const kiSpiel = () => opt.gegner === 'ki', binDran = () => laeuft && !fertig && !denkt && !bewegungen.length && $('umwandeln').hidden && (!kiSpiel() || spiel.dran === ich);
+const kiSpiel = () => opt.gegner === 'ki', binDran = () => laeuft && !fertig && !denkt && !meme.wartet && !bewegungen.length && $('umwandeln').hidden && (!kiSpiel() || spiel.dran === ich);
 function ablage(p, i) { const s = p > 0 ? 1 : -1; return new THREE.Vector3(-s * (5.35 + Math.floor(i / 8) * 0.75), -0.5, s * (3.4 - (i % 8) * 0.95)); }   // geschlagene Figuren neben dem Brett
 function figurenStellen() {
-  figuren.clear(); aufFeld.clear(); bewegungen.length = 0;
+  memeWeg(); figuren.clear(); aufFeld.clear(); bewegungen.length = 0;
   for (let f = 0; f < 120; f++) if (!(f & 0x88) && spiel.b[f]) { const g = figurBauen(spiel.b[f]); g.position.copy(wo(f)); aufFeld.set(f, g); }
   geschlagen = []; for (const s of spiel.stapel) if (s[1]) wegstellen(figurBauen(s[1]), true);
 }
@@ -81,6 +82,29 @@ function bewegen(g, ziel, hoch, dauer, gr = 1) { bewegungen.push({ g, a: g.posit
 function schreiben(z, weg) {   // Zug aufschreiben, z. B. ♞f3
   const p = Math.abs(spiel.b[von(z)]); if (istRochade(z)) return nach(z) > von(z) ? 'O-O' : 'O-O-O';
   return ZEICHEN[p] + (weg ? (p === 1 ? 'abcdefgh'[von(z) & 7] : '') + 'x' : '') + feldName(nach(z)) + (wird(z) ? ZEICHEN[wird(z)] : '');
+}
+// 😂 Erst das Meme über der Figur, dann der Zug
+const meme = { g: null, wartet: false, uhr: 0, letztes: '' };
+function memeWeg() { clearTimeout(meme.uhr); meme.g = null; meme.wartet = false; $('meme').hidden = true; }
+function memeArt(z) {
+  const figur = Math.abs(spiel.b[von(z)]), opfer = istEnPassant(z) ? 1 : Math.abs(spiel.b[nach(z)]);
+  spiel.spielen(z); const ende = spiel.ende(), schach = spiel.schach(); spiel.nehmen();   // kurz ausprobieren, was passiert
+  return ende ? (ende.art === 'matt' ? 'matt' : 'remis') : schach ? 'schach' : wird(z) ? 'umwandeln' : opfer === D ? 'dame' : opfer ? 'schlag' : istRochade(z) ? 'rochade' : figur === 2 ? 'springer' : 'zug';
+}
+function ankuendigen(z) {
+  if (opt.memes === 'aus') { ziehen(z); return; }
+  memeWeg(); const liste = MEMES[memeArt(z)].filter(m => m[1] !== meme.letztes), [gesicht, spruch] = liste[Math.random() * liste.length | 0];
+  meme.letztes = spruch; meme.g = aufFeld.get(von(z)); meme.wartet = true; gewaehlt = -1; erlaubt = []; tippZug = null; zeigen();
+  $('memeGesicht').textContent = gesicht; $('memeText').textContent = spruch;
+  const m = $('meme'); m.hidden = true; void m.offsetWidth; m.hidden = false; memeSetzen();   // neu aufpoppen lassen
+  const r = runde;
+  meme.uhr = setTimeout(() => { if (r !== runde) { memeWeg(); return; } meme.wartet = false; ziehen(z); meme.uhr = setTimeout(memeWeg, 800); }, 1200);
+}
+const kopf = new THREE.Vector3();
+function memeSetzen() {   // das Meme bleibt über seiner Figur, auch wenn sie losfliegt oder man die Kamera dreht
+  if (!meme.g) return; kopf.copy(meme.g.position); kopf.y += 1.75; kopf.project(kamera); const m = $('meme'), halb = m.offsetWidth / 2 + 6;
+  m.style.left = Math.min(innerWidth - halb, Math.max(halb, (kopf.x + 1) / 2 * innerWidth)) + 'px';
+  m.style.top = Math.max(m.offsetHeight + 6, (1 - kopf.y) / 2 * innerHeight) + 'px';
 }
 function ziehen(z) {
   const f = von(z), t = nach(z), w = spiel.dran, g = aufFeld.get(f), wegFeld = istEnPassant(z) ? t - 16 * w : t, opfer = aufFeld.get(wegFeld), springt = Math.abs(spiel.b[f]) === 2;
@@ -94,7 +118,7 @@ function ziehen(z) {
 }
 function weiter() {
   if (!laeuft || fertig) return;
-  if (kiSpiel() && spiel.dran !== ich) { denkt = true; const r = runde; zeigen(); const t0 = performance.now(); fragen(+opt.stufe).then(z => setTimeout(() => { if (r !== runde || !z) return; denkt = false; ziehen(z); }, Math.max(0, 750 - (performance.now() - t0)))); }
+  if (kiSpiel() && spiel.dran !== ich) { denkt = true; const r = runde; zeigen(); const t0 = performance.now(); fragen(+opt.stufe).then(z => setTimeout(() => { if (r !== runde || !z) return; denkt = false; ankuendigen(z); }, Math.max(0, 750 - (performance.now() - t0)))); }
   else if (!kiSpiel() && opt.mitdrehen) setTimeout(() => blickAuf(spiel.dran), 500);
 }
 // 🧠 Der Computer denkt in einem Helfer nach (falls das nicht geht: direkt hier)
@@ -145,14 +169,14 @@ function zeigen() {
 }
 function statZeigen() { $('statistik').textContent = stat.spiele ? `🏆 ${stat.siege} Siege · 🤝 ${stat.remis} Unentschieden · ♟️ ${stat.spiele} Spiele` : ''; }
 function wahlZeigen() { for (const r of document.querySelectorAll('[data-wahl]')) for (const b of r.children) b.classList.toggle('an', opt[r.dataset.wahl] === b.dataset.w); $('nurKi').hidden = !kiSpiel(); }
-function menue() { runde++; denkt = false; laeuft = false; for (const x of ['oben', 'zuege', 'knoepfe', 'schluss', 'umwandeln']) $(x).hidden = true; $('start').hidden = false; $('weiter').hidden = !holen('schach-partie', null); statZeigen(); }
+function menue() { memeWeg(); runde++; denkt = false; laeuft = false; for (const x of ['oben', 'zuege', 'knoepfe', 'schluss', 'umwandeln']) $(x).hidden = true; $('start').hidden = false; $('weiter').hidden = !holen('schach-partie', null); statZeigen(); }
 
 // ---------- Bedienung ----------
 function feldAntippen(f) {
   if (!binDran()) return; const treffer = erlaubt.filter(z => nach(z) === f);
   if (gewaehlt >= 0 && treffer.length) {
-    if (treffer.length === 1) { ziehen(treffer[0]); return; }
-    $('umwandeln').hidden = false; $('umwandeln').onclick = e => { const u = e.target.dataset.u; if (!u) return; $('umwandeln').hidden = true; ziehen(treffer.find(z => wird(z) === +u)); }; return;
+    if (treffer.length === 1) { ankuendigen(treffer[0]); return; }
+    $('umwandeln').hidden = false; $('umwandeln').onclick = e => { const u = e.target.dataset.u; if (!u) return; $('umwandeln').hidden = true; ankuendigen(treffer.find(z => wird(z) === +u)); }; return;
   }
   if (f >= 0 && f !== gewaehlt && spiel.b[f] * spiel.dran > 0) { gewaehlt = f; erlaubt = spiel.zuege().filter(z => von(z) === f); klang('wahl'); } else { gewaehlt = -1; erlaubt = []; }
   zeigen();
@@ -183,7 +207,7 @@ $('anschauen').onclick = () => { $('schluss').hidden = true; }; $('hilfeAuf').on
 $('ansicht').onclick = () => { oben = !oben; zHoehe = oben ? 1.3 : 0.95; zeigen(); };
 $('drehen').onclick = () => { if (kiSpiel()) { blickAuf(Math.cos(zAz) > 0 ? -1 : 1); return; } opt.mitdrehen = !opt.mitdrehen; merken('schach-einstellungen', opt); blickAuf(opt.mitdrehen ? spiel.dran : 1); zeigen(); };   // zu zweit: Brett dreht sich nach jedem Zug mit
 $('zurueck').onclick = () => {
-  if (denkt || !spiel.stapel.length || !$('umwandeln').hidden) return; runde++; $('schluss').hidden = true;
+  if (denkt || !spiel.stapel.length || !$('umwandeln').hidden) return; memeWeg(); runde++; $('schluss').hidden = true;
   let n = kiSpiel() && spiel.dran === ich ? 2 : 1; while (n-- && spiel.stapel.length) { spiel.nehmen(); notation.pop(); }
   fertig = null; gewaehlt = -1; erlaubt = []; tippZug = null; const l = spiel.stapel[spiel.stapel.length - 1]; letzter = l ? [von(l[0]), nach(l[0])] : null; figurenStellen(); sichern(); zeigen(); weiter();
 };
@@ -207,8 +231,8 @@ function schleife(jetzt) {
   if (!laeuft && !$('start').hidden) zAz = az += dt * 0.12;
   az += (zAz - az) * (1 - Math.exp(-dt * 6)); hoehe += (zHoehe - hoehe) * (1 - Math.exp(-dt * 6));
   weiter_ += ((oben ? 1.22 : 1) - weiter_) * (1 - Math.exp(-dt * 6)); const e = abst * Math.max(weiter_, 1.12 / kamera.aspect); kamera.position.set(Math.sin(az) * Math.cos(hoehe) * e, Math.sin(hoehe) * e, Math.cos(az) * Math.cos(hoehe) * e); kamera.lookAt(0, 0, 0);
-  szene.fog.near = e + 9; szene.fog.far = e + 32; renderer.render(szene, kamera); requestAnimationFrame(schleife);
+  szene.fog.near = e + 9; szene.fog.far = e + 32; kamera.updateMatrixWorld(); memeSetzen(); renderer.render(szene, kamera); requestAnimationFrame(schleife);
 }
 brettBauen(); figurenStellen(); wahlZeigen(); menue(); requestAnimationFrame(schleife);
-window.SCHACH = { get spiel() { return spiel; }, get denkt() { return denkt; }, get fertig() { return fertig; }, get aufFeld() { return aufFeld; }, get bewegt() { return bewegungen.length; }, get ich() { return ich; }, feldAntippen, feldVon, feldName, feldBei, wo, kamera, opt, stat, szene, geschlagen: () => geschlagen.length,
+window.SCHACH = { get spiel() { return spiel; }, get denkt() { return denkt; }, get fertig() { return fertig; }, get aufFeld() { return aufFeld; }, get bewegt() { return bewegungen.length + (meme.wartet ? 1 : 0); }, get ich() { return ich; }, feldAntippen, feldVon, feldName, feldBei, wo, kamera, opt, stat, szene, geschlagen: () => geschlagen.length,
   stellung(fen) { runde++; spiel = new Schach(fen); notation = []; letzter = null; fertig = null; denkt = false; gewaehlt = -1; erlaubt = []; figurenStellen(); zeigen(); } };
