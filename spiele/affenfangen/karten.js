@@ -482,8 +482,7 @@ export function weitereKarten(w) {
       w.saeule(x, z, 1.1, 0, 0.9, blech, 'metall').visible = false;
       const okta = (r1, r2, h, m, y, offen = false) => w.deko(new THREE.CylinderGeometry(r1, r2, h, 8, 1, offen, Math.PI / 8), m, x, y, z, false);
       okta(1.05, 1.18, 0.9, blech, 0.45);
-      const band = bildTex(1024, 64, g => { g.fillStyle = '#b8a890'; g.fillRect(0, 0, 1024, 64); g.fillStyle = '#1a1210'; g.font = 'bold 34px monospace'; g.textAlign = 'center'; g.textBaseline = 'middle'; for (let j = 0; j < 4; j++) g.fillText(name.toUpperCase(), 128 + j * 256, 34, 240); });
-      okta(1.14, 1.16, 0.24, M({ map: band, roughness: 0.8, emissive: 0xffffff, emissiveMap: band, emissiveIntensity: 0.25 }), 0.68, true);
+      okta(1.14, 1.16, 0.24, M({ color: 0xb8a890, roughness: 0.8 }), 0.68, true);
       const glutM = leucht({ map: glut, color: 0xff1408, transparent: true, side: THREE.DoubleSide, depthWrite: false });
       okta(0.98, 0.98, 0.85, glutM, 1.33, true);
       // Lampe an der Decke
@@ -491,9 +490,10 @@ export function weitereKarten(w) {
       okta(0.86, 0.86, 0.05, rot, 4.85);
       const rand = w.deko(new THREE.TorusGeometry(0.94, 0.02, 4, 8), leucht({ color: orange }), x, 4.86, z, false); rand.rotation.set(Math.PI / 2, 0, Math.PI / 8);
       const schein = w.deko(new THREE.CircleGeometry(1.9, 24), leucht({ color: 0xff1008, transparent: true, opacity: 0.16, depthWrite: false }), x, 0.04, z, false); schein.rotation.x = -Math.PI / 2;
-      // Name schwebt darüber
-      const schrift = bildTex(512, 160, g => { g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = 'bold 56px monospace'; g.fillStyle = '#ff3ac8'; g.fillText(name.toUpperCase(), 256, 50, 500); g.font = 'bold 40px monospace'; g.fillStyle = '#eee'; g.fillText(waffe.toUpperCase(), 256, 115, 500); });
-      flach(2.4, 0.75, leucht({ map: schrift, transparent: true, depthWrite: false }), x, 4.35, z - 0.4, 0, Math.PI);
+      if (waffe.startsWith('🔒')) {   // gesperrt: nur zeigen, wie viele Fänge noch fehlen (ohne Namen)
+        const schrift = bildTex(512, 96, g => { g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = 'bold 48px monospace'; g.fillStyle = '#eee'; g.fillText(waffe.toUpperCase(), 256, 48, 500); });
+        flach(2.2, 0.41, leucht({ map: schrift, transparent: true, depthWrite: false }), x, 4.35, z - 0.4, 0, Math.PI);
+      }
       // Knopf vorne: draufdrücken = dieses Monster nehmen
       const knopf = w.deko(new THREE.BoxGeometry(0.5, 0.22, 0.14), leucht({ color: 0xff3020 }), x, 0.34, z - 1.14, false);
       K.push({ art: 'monster', wert: typ, pos: new THREE.Vector3(x, 0.45, z - 1.25), r: 0.6, mesh: knopf });
