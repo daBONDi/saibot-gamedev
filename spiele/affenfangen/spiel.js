@@ -79,14 +79,14 @@ const AUFDECK_ZEIT = 30, AUFDECK_DAUER = 5;   // 📡 alle 30 s sieht jeder jede
 // 👹 Die Monster – jedes hat seine eigene, feste Waffe (Taste R), keine Spezialkräfte
 const MONSTER = {
   hunter: { level: 1, name: '🦍 Hunter', waffe: 'keine', kraft: '✊ Packen & Reißen', abk: 1, arm: 0xd4d7db, reich: 2.6 },   // keine Waffe: kann nur packen und reißen
-  moder: { level: 3, datum: null, name: '🪚 Sägezahn', waffe: 'saege', kraft: '💨 Stinkwolke', abk: 12, arm: 0x6b6763, reich: 2.0 },
-  faul: { level: 6, datum: null, name: '🧟 Faulzahn', waffe: 'gebiss', kraft: '🦷 Kopf abbeißen', abk: 1, arm: 0x5a5f42, reich: 2.5 },   // eigener Zombie-Plüschaffe (Idee: „Rot" aus GILLA): packen, ranziehen, Kopf abbeißen
-  cyborg: { level: 10, datum: null, name: '🦾 Cyborg', waffe: 'robohand', kraft: '🦾 Robo-Faust', abk: 1, arm: 0x5e3c30, reich: 2.2 },   // halb Affe, halb Roboter
-  hammertimer: { level: 15, datum: null, name: '🔨 Hammertimer', waffe: 'hammer', kraft: '🔨 Druckwelle + Platthauen', abk: 1, arm: 0x6a2a24, reich: 2.5 },   // Totenkopf-Affe mit Riesen-Gebiss
-  verschollen: { level: 20, datum: null, name: '🤍 Verschollener', waffe: 'dolch', kraft: '🗡️ Dolch + 🪽 Engels-Sprung', abk: 1, arm: 0xc9cccf, reich: 2.4 },   // Marmor-Statue mit Flügeln
-  grimm: { level: 25, datum: null, name: '🪨 Grubengrimm', waffe: 'hacke', kraft: '⛏️ Spitzhacke', abk: 7, arm: 0x4a3226, reich: 2.4 },   // dürrer Plüsch-Bergmann mit Knochen-Gesicht (Idee: „Pickaxe“ aus GILLA)
-  knochen: { level: 30, datum: null, name: '🦴 Knochenspießer', waffe: 'zinken', kraft: '🦴 Aufspießen', abk: 1, arm: 0x5a3320, reich: 2.3 },   // eigenes Monster (Idee: „The Skewer" aus GILLA): Knochen-Spieße fahren aus der Hand
-  robo: { level: 40, datum: null, name: '🤖 Schrotti', waffe: 'bohrer', kraft: '📡 Radar', abk: 18, arm: 0x9c2430, reich: 2.0 },
+  moder: { level: 3, datum: '2027-01-09', name: '🪚 Sägezahn', waffe: 'saege', kraft: '💨 Stinkwolke', abk: 12, arm: 0x6b6763, reich: 2.0 },
+  faul: { level: 6, datum: '2027-01-09', name: '🧟 Faulzahn', waffe: 'gebiss', kraft: '🦷 Kopf abbeißen', abk: 1, arm: 0x5a5f42, reich: 2.5 },   // eigener Zombie-Plüschaffe (Idee: „Rot" aus GILLA): packen, ranziehen, Kopf abbeißen
+  cyborg: { level: 10, datum: '2027-01-15', name: '🦾 Cyborg', waffe: 'robohand', kraft: '🦾 Robo-Faust', abk: 1, arm: 0x5e3c30, reich: 2.2 },   // halb Affe, halb Roboter
+  hammertimer: { level: 15, datum: '2027-01-16', name: '🔨 Hammertimer', waffe: 'hammer', kraft: '🔨 Druckwelle + Platthauen', abk: 1, arm: 0x6a2a24, reich: 2.5 },   // Totenkopf-Affe mit Riesen-Gebiss
+  verschollen: { level: 20, datum: '2027-01-15', name: '🤍 Verschollener', waffe: 'dolch', kraft: '🗡️ Dolch + 🪽 Engels-Sprung', abk: 1, arm: 0xc9cccf, reich: 2.4 },   // Marmor-Statue mit Flügeln
+  grimm: { level: 25, datum: '2027-02-09', name: '🪨 Grubengrimm', waffe: 'hacke', kraft: '⛏️ Spitzhacke', abk: 7, arm: 0x4a3226, reich: 2.4 },   // dürrer Plüsch-Bergmann mit Knochen-Gesicht (Idee: „Pickaxe“ aus GILLA)
+  knochen: { level: 30, datum: '2027-02-09', name: '🦴 Knochenspießer', waffe: 'zinken', kraft: '🦴 Aufspießen', abk: 1, arm: 0x5a3320, reich: 2.3 },   // eigenes Monster (Idee: „The Skewer" aus GILLA): Knochen-Spieße fahren aus der Hand
+  robo: { level: 40, datum: '2027-01-25', name: '🤖 Schrotti', waffe: 'bohrer', kraft: '📡 Radar', abk: 18, arm: 0x9c2430, reich: 2.0 },
 };
 const MONSTER_TYPEN = Object.keys(MONSTER);
 // 📅 Neueröffnung: Am Anfang gibt es nur den Hunter. Die anderen sind gespeichert und kommen an ihrem `datum` zurück
