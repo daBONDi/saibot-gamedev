@@ -54,7 +54,7 @@ export function eisbergKarte(w, { MAT, TEX, M, streuen }) {
   // ---------- 🧱 Bauteile ----------
   const wand = (pk, r, wie, mat = eisWand, zu = false) => Z.wand(pk, r, wie, mat, zu), stiege = (g, breit) => Z.stiege(g, breit, STUFEN, OBEN, stufe);
 
-  let flocken = null; const pinguine = []; let zeiger = null;
+  let flocken = null; const pinguine = []; let zeiger = null; const lichter = [];
 
   // ---------- 🧭 Wege für die Bots: 1-m-Kästchen mit allen Böden übereinander ----------
   const NX = 82, NZ = 106, X0 = -41, Z0 = -53, NETZ = wegeNetz({ AUSK, start: P(AFFEN[4]), box: [X0, Z0, NX, NZ] });
@@ -149,6 +149,44 @@ export function eisbergKarte(w, { MAT, TEX, M, streuen }) {
       for (const [a, b, f] of [[290, 800, 0x8fe0ff], [560, 1015, 0xb89aff], [900, 860, 0x7fd8ff]]) { const l = new THREE.PointLight(f, 14, 17, 1.4); l.position.set(P([a, b])[0], DACH - 1, P([a, b])[1]); w.gruppe.add(l); }
       // ❄️ kleine Schneehaufen
       streuen(160, new THREE.SphereGeometry(0.5, 8, 5, 0, Math.PI * 2, 0, Math.PI / 2), MAT.schnee, q => { const x = X0 + q() * NX, zz = Z0 + q() * NZ; return karte.frei(x, zz) ? [x, 0, zz, 0.5 + q() * 1.2, 0, 0.22] : null; });
+      // ---------- ✨ Neue Deko (nur zum Anschauen) ----------
+      const draussen = q => { const x = X0 + q() * NX, zz = Z0 + q() * NZ; return karte.frei(x, zz) && !karte.sperre(x, zz) ? [x, zz] : null; };
+      // 🧊 Eiszapfen oben an der Außenwand
+      streuen(420, zapfen, MAT.eis, q => { const i = Math.floor(q() * AUSK.length), a = AUSK[i], b = AUSK[(i + 1) % AUSK.length], u = q(), l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, x = a[0] + (b[0] - a[0]) * u, zz = a[1] + (b[1] - a[1]) * u, nx = -(b[1] - a[1]) / l * 1.08, nz = (b[0] - a[0]) / l * 1.08, sg = inPoly(x + nx, zz + nz, AUS) ? 1 : -1, px = x + nx * sg, pz = zz + nz * sg;
+        return inPoly(px, pz, HOE) || brNah(px, pz) < 2.5 || aufWeg(SW, px, pz)[1] < 3 || aufWeg(SO, px, pz)[1] < 3 ? null : [px, 5 + q() * 1.5, pz, 0.8 + q() * 1.4, q() * 6, 0.8 + q() * 1.6]; });
+      // 💎 Eisbrocken, die aus dem Schnee schauen
+      const splitter = new THREE.ConeGeometry(0.22, 0.8, 5); splitter.translate(0, 0.3, 0); splitter.rotateZ(0.25);
+      streuen(240, splitter, M({ color: 0x9fdcff, roughness: 0.15, metalness: 0.1, transparent: true, opacity: 0.85, flatShading: true }), q => { const p = draussen(q); return p && [p[0], 0, p[1], 0.4 + q() * 0.9, q() * 6]; });
+      // 🐾 Pfotenspuren im Schnee
+      const pfote = new THREE.CircleGeometry(0.1, 10); pfote.rotateX(-Math.PI / 2); pfote.scale(1, 1, 1.35);
+      let spur = null, n0 = 0; streuen(320, pfote, M({ color: 0x8aa4c4, roughness: 1 }), q => {
+        if (!spur || n0 >= 16) { const p = draussen(q); if (!p) return null; spur = [...p, q() * 6.28]; n0 = 0; }
+        spur[2] += (q() - 0.5) * 0.3; spur[0] += Math.sin(spur[2]) * 0.45; spur[1] += Math.cos(spur[2]) * 0.45; n0++;
+        const s = n0 % 2 ? 0.16 : -0.16, x = spur[0] + Math.cos(spur[2]) * s, zz = spur[1] - Math.sin(spur[2]) * s;
+        if (!karte.frei(x, zz)) { spur = null; return null; } return [x, 0.012, zz, 1, spur[2]];
+      });
+      // 🐟 Fische für die Pinguine am Ufer
+      const fisch = new THREE.SphereGeometry(0.16, 10, 6); fisch.scale(1.7, 0.35, 0.75); const flosse = new THREE.ConeGeometry(0.12, 0.2, 3); flosse.rotateZ(-Math.PI / 2); flosse.scale(1, 0.25, 1); flosse.translate(-0.33, 0, 0);
+      const amSee = q => { const x = X0 + q() * NX, zz = P([0, 1340])[1] + q() * 13; return inPoly(x, zz, AUS) && !imWasser(x, zz) && linie(x, zz, WASSER[2], true) < 2.5 ? [x, 0.05, zz, 0.8 + q() * 0.5, q() * 6] : null; };
+      for (const g of [fisch, flosse]) streuen(30, g, M({ color: 0xff8a50, roughness: 0.4, metalness: 0.3 }), amSee);
+      // ⛄ Schneemänner
+      const plaetze = []; for (let i = 0; i < 400 && plaetze.length < 9; i++) { const p = draussen(z); if (p && !plaetze.some(([a, b]) => Math.hypot(a - p[0], b - p[1]) < 9)) plaetze.push(p); }
+      const kugel = new THREE.SphereGeometry(1, 14, 10), knopf = M({ color: 0x1a1a22 }), nase = M({ color: 0xff7a1a }), hut = M({ color: 0x222a3a }), schal = M({ color: 0xd83a3a });
+      for (const [x, zz] of plaetze) {
+        const g = new THREE.Group(), teil = (geo, mat, px, py, pz, gr = 1) => { const m = new THREE.Mesh(geo, mat); m.position.set(px, py, pz); m.scale.setScalar(gr); m.castShadow = true; g.add(m); return m; };
+        teil(kugel, MAT.schnee, 0, 0.36, 0, 0.42); teil(kugel, MAT.schnee, 0, 0.94, 0, 0.3); teil(kugel, MAT.schnee, 0, 1.37, 0, 0.21);
+        for (const s of [-0.07, 0.07]) teil(kugel, knopf, s, 1.43, 0.19, 0.03); for (const y of [0.85, 1.02]) teil(kugel, knopf, 0, y, 0.3, 0.035);
+        teil(new THREE.ConeGeometry(0.04, 0.22, 8), nase, 0, 1.36, 0.3).rotation.x = Math.PI / 2;
+        teil(new THREE.CylinderGeometry(0.15, 0.15, 0.22, 12), hut, 0, 1.65, 0); teil(new THREE.CylinderGeometry(0.24, 0.24, 0.03, 12), hut, 0, 1.54, 0); teil(new THREE.TorusGeometry(0.2, 0.05, 8, 16), schal, 0, 1.18, 0).rotation.x = Math.PI / 2;
+        g.position.set(x, 0, zz); g.rotation.y = z() * 6.28; w.gruppe.add(g);
+      }
+      // 🌌 Nordlichter am Himmel
+      lichter.length = 0;
+      const verlauf = w.malTextur(128, (g, n) => { g.clearRect(0, 0, n, n); for (let x = 0; x < n; x += 2) { const h = 0.45 + 0.4 * Math.abs(Math.sin(x * 0.21) * Math.sin(x * 0.047 + 1)), v = g.createLinearGradient(0, n * (1 - h), 0, n); v.addColorStop(0, '#ffffff00'); v.addColorStop(0.75, '#ffffffcc'); v.addColorStop(1, '#ffffff00'); g.fillStyle = v; g.fillRect(x, 0, 2, n); } });
+      for (const [farbe, zz, y, wi] of [[0x30ff9a, -72, 30, 0.2], [0x40d0ff, -60, 38, -0.35], [0xb070ff, -80, 44, 0.05]]) {
+        const geo = new THREE.PlaneGeometry(130, 22, 60, 1), pos = geo.attributes.position; for (let i = 0; i < pos.count; i++) pos.setZ(i, Math.sin(pos.getX(i) * 0.09 + y) * 7);
+        const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: verlauf, color: farbe, transparent: true, opacity: 0.6, side: THREE.DoubleSide, depthWrite: false, fog: false })); m.position.set(0, y, zz); m.rotation.y = wi; w.gruppe.add(m); lichter.push(m);
+      }
       // 🐧 Pinguine am See
       pinguine.length = 0;
       const schwarz = M({ color: 0x1a1a22, roughness: 0.6 }), weiss = M({ color: 0xf8f8f8, roughness: 0.6 }), gelb = M({ color: 0xffa020, roughness: 0.5 });
@@ -187,6 +225,7 @@ export function eisbergKarte(w, { MAT, TEX, M, streuen }) {
       }
       if (flocken) { const p = flocken.geometry.attributes.position; for (let i = 0; i < p.count; i++) { let y = p.getY(i) - dt * 1.6; if (y < 0) y += 25; p.setY(i, y); } p.needsUpdate = true; }
       if (zeiger) zeiger.rotation.y = Math.sin(zeit * 3) * 0.3;
+      lichter.forEach((m, i) => { m.position.x = Math.sin(zeit * 0.08 + i * 2) * 12; m.material.opacity = 0.45 + 0.25 * Math.sin(zeit * 0.5 + i * 2.1); });
     },
     klang(s) { s.rauschen(2.5, 400, 0.5, 0.05, 'lowpass'); },   // 🌬️ Wind
   };

@@ -3,7 +3,7 @@
 //  w = Werkzeugkasten aus spiel.js (kiste, saeule, deko, boden, Texturen …)
 // =====================================================================
 import { fotoMerken } from './texturen.js?v=2';
-import { eisbergKarte } from './eisberg.js?v=7';
+import { eisbergKarte } from './eisberg.js?v=8';
 import { parkKarte } from './freizeitpark.js?v=10';
 import { minenKarte } from './minenschacht.js?v=16';
 import { daecherKarte } from './daecher.js?v=6';
@@ -388,7 +388,6 @@ export function weitereKarten(w) {
     spawn: ringSpawn(10.5),
     wander() { return new THREE.Vector3((Math.random() - 0.5) * 88, 0, (Math.random() - 0.5) * 88); },
     menuKamera: kreisen(32, 12, 6),
-    klang(s) { if (Math.random() < 0.6) { s.rauschen(0.05, 3000, 4, 0.08); s.ton(900, 0.06, 0.04, 'square', 600, 0.25); } else s.ton(80, 1.2, 0.03, 'sawtooth', 60); },   // 🔨 Hämmern, Motor
   };
 
   // 🦺 Alles hier ist nur zum Anschauen: man stößt nirgends an
