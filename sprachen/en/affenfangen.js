@@ -1315,5 +1315,6 @@ window.SPRACH_TEXTE = {
  "🤖 Der Computer denkt …": "🤖 The computer is thinking …",
  "⬜ Weiß ist dran": "⬜ White to move",
  "⬛ Schwarz ist dran": "⬛ Black to move",
- "👹 MONSTER-RAUM": "👹 MONSTER ROOM", "Such dir dein Monster aus!": "Pick your monster!"
+ "👹 MONSTER-RAUM": "👹 MONSTER ROOM", "Such dir dein Monster aus!": "Pick your monster!",
+ "👹 Monster: Tür hinter dir · 📱 Links am Tablet: Anziehen · Rechts am Tablet: Spielmodus + Einstellungen · ⛏️ Geradeaus = Mine · 🚪 Rechts hinten = Bunker · Tor = Karte · Roter Knopf = LOS!": "👹 Monsters: door behind you · 📱 Left tablet: outfits · Right tablet: game mode + settings · ⛏️ Straight ahead = mine · 🚪 Right at the back = bunker · Gate = map · Red button = GO!", "🎲 ZUFALL": "🎲 RANDOM", "jede Runde neu": "new every round"
 };

@@ -454,6 +454,7 @@ export function weitereKarten(w) {
   // 👹 Monster-Raum: dunkler Raum hinter der Lobby, jedes Monster schwebt auf einem Podest über rotem Leuchten (hier in Welt-Koordinaten)
   const bildTex = (b, h, malen) => { const c = document.createElement('canvas'); c.width = b; c.height = h; malen(c.getContext('2d'), b, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; };
   const leucht = o => new THREE.MeshBasicMaterial({ toneMapped: false, ...o });
+  let zufallM = null;
   function monsterRaum(K) {
     const wand = M({ color: 0x55443a, roughness: 0.95 }), bodenM = M({ color: 0x8a7260, roughness: 0.9 }), blech = M({ color: 0x6a5e52, metalness: 0.35, roughness: 0.6 }), dunkel = M({ color: 0x141010, roughness: 0.6 });
     const rot = leucht({ color: 0xd01008 }), orange = 0xffa020;
@@ -499,6 +500,12 @@ export function weitereKarten(w) {
       let m = null;
       if (w.monsterBauen) { m = w.monsterBauen(typ); m.position.set(x, 1.95 + (m.userData.sockel || 0), z); m.scale.multiplyScalar(1.08); m.traverse(o => { o.castShadow = true; }); w.gruppe.add(m); galerie.push({ typ, m, x, z, glut: glutM }); }
     });
+    // 🎲 Knopf neben der Tür: Zufall – jede Runde ein anderes Monster
+    w.saeule(-32.2, 29, 0.35, 0, 0.9, blech, 'metall');
+    zufallM = leucht({ color: 0xd01008 });
+    const zk = w.deko(new THREE.CylinderGeometry(0.26, 0.26, 0.16, 16), zufallM, -32.2, 0.98, 29, false);
+    K.push({ art: 'monster', wert: 'zufall', pos: new THREE.Vector3(-32.2, 1, 29), r: 0.6, mesh: zk });
+    schild(['🎲 ZUFALL', 'jede Runde neu'], -32.2, 1.9, 29, Math.PI, 1.6, '#ffd23f', 0.7);
     wahlRing = w.deko(new THREE.TorusGeometry(1.22, 0.07, 6, 8), leucht({ color: 0xffd23f }), 0, 0.93, 36, false);
     wahlRing.rotation.x = Math.PI / 2; wahlRing.visible = false;
   }
@@ -556,6 +563,7 @@ export function weitereKarten(w) {
       if (!wahlRing) return;
       wahlRing.visible = !!g;
       if (g) wahlRing.position.set(g.x, 0.93, g.z);
+      if (zufallM) zufallM.color.set(typ === 'zufall' ? 0xffb010 : 0xd01008);
       for (const o of galerie) o.glut.color.set(o === g ? 0xffb010 : 0xff1408);   // mein Podest leuchtet gold
       this.gewaehlt = typ;
     },

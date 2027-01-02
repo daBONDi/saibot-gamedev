@@ -2,7 +2,7 @@
 <html lang="de">
 <head>
   <meta charset="utf-8">
-  <script src="../../sprache.js?v=23" data-spiel="affenfangen"></script>
+  <script src="../../sprache.js?v=24" data-spiel="affenfangen"></script>
   <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
   <title>🐒 Affen-Fangen</title>
   <style>
@@ -66,8 +66,8 @@
       <p class="unter">Klettern, schwingen, fangen – nur mit deinen Händen!</p>
       <div class="zeile"><b>Name:</b><input id="name" maxlength="12" placeholder="Dein Affenname"></div>
       <div class="zeile"><b>Fellfarbe:</b><div class="farben" id="farben"></div></div>
-      <div class="zeile"><b>Dein Monster:</b><select id="monster"></select></div>
-      <div id="monsterInfo" style="font-size:.85rem;opacity:.85;margin:-.2rem 0 .5rem;text-align:right"></div>
+      <div class="zeile" style="display:none"><b>Dein Monster:</b><select id="monster"></select></div>
+      <div id="monsterInfo" style="display:none;font-size:.85rem;opacity:.85;margin:-.2rem 0 .5rem;text-align:right"></div>
       <div class="zeile" style="display:none"><b>Deine Waffe:</b><select id="waffe"></select></div>
       <div class="zeile"><b>Spiel:</b>
         <select id="modus">
@@ -198,7 +198,7 @@
   <script type="importmap">
   { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/", "iwer": "https://cdn.jsdelivr.net/npm/iwer@2.9.2/build/iwer.module.js", "@iwer/devui": "https://cdn.jsdelivr.net/npm/@iwer/devui@2.9.2/build/iwer-devui.module.js" } }
   </script>
-  <script type="module" src="spiel.js?v=210"></script>
+  <script type="module" src="spiel.js?v=211"></script>
   <script src="../../handy.js?v=2"></script>
   <script>
     Handy.start({

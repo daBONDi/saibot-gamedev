@@ -17,7 +17,7 @@ if (VR_TEST) {
     window.vrTestGeraet = geraet;
   } catch (e) { console.warn('VR-Emulator konnte nicht laden', e); }
 }
-import { weitereKarten } from './karten.js?v=70';
+import { weitereKarten } from './karten.js?v=71';
 import { fotosFuerKarte, fotoMerken, fotoStand } from './texturen.js?v=2';
 import { weiteBauen, WEIT, THEMEN as WEIT_THEMEN } from './weite.js?v=3';   // 🌍 riesige Welt um jede Karte
 import * as ANI from './animation.js?v=2';
@@ -5433,7 +5433,7 @@ function offlineStarten(lobby = false) {
   anzeigenImSpiel(true);
   $('raumcode').hidden = true;
   rundeVorbereiten();
-  if (lobby) { lobbyTafel(); if (!heimMeldung(heim)) meldung('🏠 Willkommen in der Lobby!<br><small>📱 Links am Tablet: Monster + Anziehen · Rechts am Tablet: Spielmodus + Einstellungen · ⛏️ Geradeaus = Mine · 🚪 Rechts hinten = Bunker · Tor = Karte · Roter Knopf = LOS!</small>', '#ffd23f', 4); }
+  if (lobby) { lobbyTafel(); if (!heimMeldung(heim)) meldung('🏠 Willkommen in der Lobby!<br><small>👹 Monster: Tür hinter dir · 📱 Links am Tablet: Anziehen · Rechts am Tablet: Spielmodus + Einstellungen · ⛏️ Geradeaus = Mine · 🚪 Rechts hinten = Bunker · Tor = Karte · Roter Knopf = LOS!</small>', '#ffd23f', 4); }
   else if (srAn()) meldung('⚡ SPEEDRUN!<br><small>Lauf durch den grünen Ring, dann läuft die Uhr. Fang Zischs Geist!<br>R = von vorne · T = zum letzten Tor · Enter = neue Strecke</small>', '#7ff5e8', 4.5);
   else if (spiel.modus === 'frei') meldung('🌴 Freies Klettern – probier alles aus!', '#b7f5c5', 3);
   if (!ladenOffen) sperren();
@@ -5502,23 +5502,18 @@ function koOptionen(slot) { return [null, ...KO_IDS.filter(i => KOSMETIK[i].slot
 function tabletsMalen() {
   if (!karte.lobby || !karte.tabletMalen) return;
   const gast = netz.aktiv && !netz.host;
-  // ---- Tablet 0: Monster (links) + Anziehen (rechts)
-  const k0 = [{ nurText: true, text: '👹 Dein Monster', x: 24, y: 76, b: 470, h: 40, farbe: '#ffb070', gr: 30 }];
-  MONSTER_TYPEN.forEach((t, i) => {
-    const frei = monsterFrei(t), x = 24 + (i % 2) * 238, y = 122 + Math.floor(i / 2) * 82;
-    k0.push({ id: 'monster:' + t, text: frei ? MONSTER[t].name : `🔒 ${MONSTER[t].name.split(' ').slice(1).join(' ')} (${monsterFehlt(t)})`, x, y, b: 226, h: 70, an: t === meineWahl(), aus: !frei, farbe: '#ffb070', gr: 26 });
-  });
-  k0.push({ id: 'monster:zufall', text: '🎲 Zufall – jede Runde neu', x: 24, y: 122 + Math.ceil(MONSTER_TYPEN.length / 2) * 82, b: 464, h: 70, an: monsterZufall, farbe: '#ffb070', gr: 26 });
-  k0.push({ nurText: true, text: `👕 Anziehen · ${laden.bananen} 🍌`, x: 520, y: 76, b: 480, h: 40, farbe: '#ffb070', gr: 30 });
+  // ---- Tablet 0: nur Anziehen (Monster sucht man im 👹 Monster-Raum aus)
+  const k0 = [];
+  k0.push({ nurText: true, text: `👕 Anziehen · ${laden.bananen} 🍌`, x: 24, y: 76, b: 976, h: 40, farbe: '#ffb070', gr: 30 });
   SLOTS.forEach(([slot, name], i) => {
     const y = 122 + i * 82, id = laden.ko[slot], opt = koOptionen(slot);
-    k0.push({ nurText: true, text: name, x: 524, y, b: 160, h: 70, links: true, farbe: '#cfe0f5', gr: 24 });
-    k0.push({ id: `ko:${slot}:-1`, text: '◀', x: 680, y, b: 64, h: 70, aus: opt.length < 2 });
-    k0.push({ nurText: true, text: id ? KOSMETIK[id].name : '– nichts –', x: 748, y, b: 180, h: 70, farbe: id ? '#fff' : '#7a8290', gr: 22 });
-    k0.push({ id: `ko:${slot}:1`, text: '▶', x: 932, y, b: 64, h: 70, aus: opt.length < 2 });
+    k0.push({ nurText: true, text: name, x: 190, y, b: 160, h: 70, links: true, farbe: '#cfe0f5', gr: 24 });
+    k0.push({ id: `ko:${slot}:-1`, text: '◀', x: 360, y, b: 64, h: 70, aus: opt.length < 2 });
+    k0.push({ nurText: true, text: id ? KOSMETIK[id].name : '– nichts –', x: 436, y, b: 320, h: 70, farbe: id ? '#fff' : '#7a8290', gr: 22 });
+    k0.push({ id: `ko:${slot}:1`, text: '▶', x: 770, y, b: 64, h: 70, aus: opt.length < 2 });
   });
-  k0.push({ id: 'laden', text: vr.an ? '🛍️ Laden: nur ohne VR-Brille' : '🛍️ Neue Sachen kaufen: Affen-Laden', x: 520, y: 538, b: 476, h: 70, farbe: '#5ac8f0', aus: vr.an });
-  karte.tabletMalen(0, '👕 Anziehen & 👹 Monster', k0);
+  k0.push({ id: 'laden', text: vr.an ? '🛍️ Laden: nur ohne VR-Brille' : '🛍️ Neue Sachen kaufen: Affen-Laden', x: 190, y: 538, b: 644, h: 70, farbe: '#5ac8f0', aus: vr.an });
+  karte.tabletMalen(0, '👕 Anziehen', k0);
   // ---- Tablet 1: Spielmodus + Einstellungen
   if (gast) {   // bei Gästen gelten die Einstellungen vom Gastgeber – die stehen auf der grünen Tafel
     karte.tabletMalen(1, '🎮 Spielmodus & ⚙️ Einstellungen', [{ nurText: true, text: '🙋 Du bist zu Gast', x: 24, y: 210, b: 976, h: 60, farbe: '#6fd3ff', gr: 52 },
