@@ -540,7 +540,10 @@ function probe(name, laut = 1, pause = 0.08) {
   return true;
 }
 // 🌴 Hintergrund-Geräusche einer Karte (aus der Werkbank). Die Aufnahmen wechseln sich ab und gehen weich ineinander über.
-const STIMMUNG = { urwald: { laut: 0.5, dateien: [1, 2, 3, 4].map(n => `urwald_stimmung_v${n}`) } };
+const STIMMUNG = {
+  urwald: { laut: 0.5, dateien: [1, 2, 3, 4].map(n => `urwald_stimmung_v${n}`) },
+  backrooms: { laut: 0.35, dateien: [1, 2].map(n => `backrooms_stimmung_v${n}`) },
+};
 const stimmung = { karte: null, puffer: [], quellen: [], bis: 0, zuletzt: -1 };
 function stimmungUpdate(id) {
   if (!ac || !hauptLaut) return;

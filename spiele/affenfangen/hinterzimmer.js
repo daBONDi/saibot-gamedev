@@ -163,7 +163,6 @@ export function hinterzimmerKarte(w, { MAT, M, streuen }) {
       const an = Math.sin(zeit * 23) > -0.6 && Math.sin(zeit * 3.7) > -0.9;
       MAT.lampeFlacker.emissiveIntensity = (an ? 1.6 : 0.1) * (nacht ? 0.12 : 1); MAT.lampe.emissiveIntensity = nacht ? 0.15 : 1.6;
     },
-    klang(s) { s.ton(120, 3, 0.025, 'sawtooth'); s.ton(240, 3, 0.012, 'square'); },   // 🔊 Summen der Neonlampen
   };
   return karte;
 }
