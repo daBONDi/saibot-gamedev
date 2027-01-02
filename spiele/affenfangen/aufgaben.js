@@ -2,7 +2,7 @@
 // Gezählt wird nur, was ICH selbst mache. Alle Ereignisse kommen durch ereignis() – beim Gastgeber UND beim Gast.
 const KEY = 'affenfangen-aufgaben';
 const ALLE_3 = 25, SERIE_PLUS = 5, SERIE_MAX = 5;   // Extra-Bananen: 25 + 5 pro Serien-Tag (höchstens +25)
-const UEBERLEBEN = ['lava', 'jagd', 'raeuber', 'seeker', 'parasit', 'verwandlung', 'ausscheidung'];   // in diesen Modi kann ein Affe „überleben“
+const UEBERLEBEN = ['lava', 'jagd', 'raeuber', 'ein', 'zwei', 'parasit', 'verwandlung', 'ausscheidung'];   // in diesen Modi kann ein Affe „überleben“
 
 // art = was zählt (siehe zaehlen()), ziel = wie viel, lohn = 🍌
 export const AUFGABEN = {
@@ -16,14 +16,14 @@ export const AUFGABEN = {
     { id: 'falle', art: 'falle', ziel: 1, lohn: 20, text: 'Stell 1 Bärenfalle auf', tipp: 'Im Laden für 60 🔩 kaufen, dann in der Mine F drücken' },
   ],
   affe: [
-    { id: 'leben1', art: 'ueberlebt', ziel: 1, lohn: 20, text: 'Überlebe 1 Runde als Affe', tipp: 'Zum Beispiel in Monster-Seuche oder Seeker' },
+    { id: 'leben1', art: 'ueberlebt', ziel: 1, lohn: 20, text: 'Überlebe 1 Runde als Affe', tipp: 'Zum Beispiel in Monster-Seuche oder „1 Monster“' },
     { id: 'runden', art: 'runde', ziel: 2, lohn: 15, text: 'Spiele 2 Runden bis zum Ende', tipp: 'Egal welcher Modus, nur nicht Sandbox' },
     { id: 'karten', art: 'karten', ziel: 2, lohn: 20, text: 'Spiele auf 2 verschiedenen Karten', tipp: 'Immer eine Runde bis zum Ende' },
     { id: 'wandlauf', art: 'wandlauf', ziel: 6, lohn: 15, text: 'Mach 6 Wall-Runs', tipp: 'Spring schnell und schräg an eine Wand' },
     { id: 'wandsprung', art: 'wandsprung', ziel: 3, lohn: 15, text: 'Mach 3 Wandsprünge', tipp: 'Drück beim Wall-Run die Leertaste' },
     { id: 'speedrun', art: 'srziel', ziel: 1, lohn: 20, text: 'Komm beim Speedrun ins Ziel', tipp: 'Abgestürzt? Mit T geht es zurück zum letzten Tor' },
     { id: 'befreien', art: 'befreit', ziel: 2, lohn: 20, text: 'Befreie 2 Räuber aus dem Gefängnis', tipp: 'Räuber und Gendarm: Berühr als Räuber den Käfig' },
-    { id: 'seeker', art: 'ueberlebt', modus: 'seeker', ziel: 1, lohn: 20, text: 'Überlebe 1 Runde Seeker', tipp: 'Halte als Affe 2 Minuten durch' },
+    { id: 'seeker', art: 'ueberlebt', modus: 'ein', ziel: 1, lohn: 20, text: 'Überlebe 1 Runde „1 Monster“', tipp: 'Halte als Affe 2 Minuten durch' },
     { id: 'raeuber', art: 'ueberlebt', modus: 'raeuber', ziel: 1, lohn: 20, text: 'Sei am Ende ein freier Räuber', tipp: 'Räuber und Gendarm: Lass dich nicht einsperren' },
   ],
   monster: [

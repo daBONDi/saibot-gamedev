@@ -2,7 +2,7 @@
 <html lang="de">
 <head>
   <meta charset="utf-8">
-  <script src="../../sprache.js?v=26" data-spiel="affenfangen"></script>
+  <script src="../../sprache.js?v=27" data-spiel="affenfangen"></script>
   <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
   <title>🐒 Affen-Fangen</title>
   <style>
@@ -75,7 +75,8 @@
           <option value="fangen">🖐️ Klassisch Fangen (einer ist dran)</option>
           <option value="ausscheidung">🚪 Ausscheidung (fang jemanden und gib ab – wer nach 2 Minuten Monster ist, ist raus)</option>
           <option value="raeuber">👮 Räuber und Gendarm (Gefangene kommen ins Gefängnis – Freunde befreien sie)</option>
-          <option value="seeker">🔎 Seeker (1 Seeker, 4 Affen, 2 Minuten – wer gefangen ist, ist raus)</option>
+          <option value="ein">👹 1 Monster (gegen 4 Affen, 2 Minuten – wer gefangen ist, ist raus)</option>
+          <option value="zwei">👹👹 2 Monster (zwei verschiedene gegen 4 Affen, 2 Minuten)</option>
           <option value="jagd">🔁 Immer-Wieder-Fangen (Monster brauchen 15 Fänge – erwischte Affen kommen weit weg wieder)</option>
           <option value="verwandlung">🎭 Verwandlung (einer ist heimlich das Monster – nur seine Augen verraten ihn)</option>
           <option value="speedrun">⚡ Speedrun (Zufalls-Strecke auf Zeit, höchstens 5 Minuten)</option>
@@ -198,7 +199,7 @@
   <script type="importmap">
   { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/", "iwer": "https://cdn.jsdelivr.net/npm/iwer@2.9.2/build/iwer.module.js", "@iwer/devui": "https://cdn.jsdelivr.net/npm/@iwer/devui@2.9.2/build/iwer-devui.module.js" } }
   </script>
-  <script type="module" src="spiel.js?v=219"></script>
+  <script type="module" src="spiel.js?v=220"></script>
   <script src="../../handy.js?v=2"></script>
   <script>
     Handy.start({

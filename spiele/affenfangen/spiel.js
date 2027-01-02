@@ -17,7 +17,7 @@ if (VR_TEST) {
     window.vrTestGeraet = geraet;
   } catch (e) { console.warn('VR-Emulator konnte nicht laden', e); }
 }
-import { weitereKarten } from './karten.js?v=72';
+import { weitereKarten } from './karten.js?v=73';
 import { warteraumBauen } from './warteraum.js?v=2';
 import { fotosFuerKarte, fotoMerken, fotoStand } from './texturen.js?v=2';
 import { weiteBauen, WEIT, THEMEN as WEIT_THEMEN } from './weite.js?v=3';   // 🌍 riesige Welt um jede Karte
@@ -28,7 +28,7 @@ import { speedrunBauen, SR_ZEIT } from './speedrun.js?v=12';
 import { basisBauen, basisTyp, MINEN_ZAHL } from './basis.js?v=19';
 import { verwandlungBauen, VW_ZEIT } from './verwandlung.js?v=5';
 import { kinoGrafik } from './grafik.js?v=4';
-import { aufgabenBauen } from './aufgaben.js?v=2';
+import { aufgabenBauen } from './aufgaben.js?v=3';
 import { kosmetikAnbauen, koOk, zufallsKo, laden, bananenDazu, ladenZeigen, KOSMETIK, SLOTS, koSichern } from './kosmetik.js?v=9';
 
 const VERSION = 57;
@@ -64,11 +64,12 @@ const r2 = x => Math.round(x * 100) / 100;
 
 const FARBEN = ['#8a5a32', '#d98a3d', '#f2d16b', '#8d8d8d', '#3b3b3b', '#e86f9a', '#6fb3ff', '#62c46b', '#a67cff', '#ffffff', '#ff5a5a', '#2fd1c4'];
 const BOT_NAMEN = ['Kokos', 'Mango', 'Flitzi', 'Wuschel', 'Bambus', 'Kiwi', 'Zappel', 'Pfirsich', 'Brummi', 'Lulu'];
-const MODUS_NAME = { lava: '👹 Monster-Seuche', fangen: '🖐️ Klassisch Fangen', ausscheidung: '🚪 Ausscheidung', raeuber: '👮 Räuber und Gendarm', seeker: '🔎 Seeker', jagd: '🔁 Immer-Wieder-Fangen', verwandlung: '🎭 Verwandlung', speedrun: '⚡ Speedrun', basis: '⛏️ Mine', sandbox: '🧪 Sandbox', frei: '🌴 Freies Klettern' };
+const MODUS_NAME = { lava: '👹 Monster-Seuche', fangen: '🖐️ Klassisch Fangen', ausscheidung: '🚪 Ausscheidung', raeuber: '👮 Räuber und Gendarm', ein: '👹 1 Monster', zwei: '👹👹 2 Monster', jagd: '🔁 Immer-Wieder-Fangen', verwandlung: '🎭 Verwandlung', speedrun: '⚡ Speedrun', basis: '⛏️ Mine', sandbox: '🧪 Sandbox', frei: '🌴 Freies Klettern' };
 const START_SCHUTZ = 3;   // so viele Sekunden kann am Rundenanfang keiner gefangen werden
 const JAGD_ZIEL = 15, JAGD_MONSTER = 2, JAGD_SCHUTZ = 3;   // 🔁 Immer-Wieder-Fangen: so oft müssen die Monster jemanden erwischen
-const SEEKER_SPIELER = 5, SEEKER_ZEIT = 120;   // 🔎 Seeker-Modus: fest, kann man nicht bearbeiten
-const RUNDEN_ZEIT = { verwandlung: VW_ZEIT, seeker: 120, jagd: 180, speedrun: 300, basis: 99999, sandbox: 99999, raeuber: 180, lava: 150, parasit: 150, fangen: 120, ausscheidung: 120, frei: 0 };
+const FEST_AFFEN = 4, FEST_ZEIT = 120;   // 👹 „1 Monster“ und „2 Monster“: immer 4 Affen und 2 Minuten, wer gefangen ist, ist raus
+const festeMonster = m => m === 'ein' ? 1 : m === 'zwei' ? 2 : 0;
+const RUNDEN_ZEIT = { verwandlung: VW_ZEIT, ein: 120, zwei: 120, jagd: 180, speedrun: 300, basis: 99999, sandbox: 99999, raeuber: 180, lava: 150, parasit: 150, fangen: 120, ausscheidung: 120, frei: 0 };
 const asAn = () => spiel.modus === 'ausscheidung';   // 🚪 wer am Ende der Zeit Monster ist, ist raus
 const ENDLOS = 99999;   // ♾️ Runde ohne Zeitlimit
 const SONAR_ZEIT = 45;
@@ -334,7 +335,7 @@ const VW = verwandlungBauen({ THREE, rnd, clamp, kamera, szene, get spiel() { re
   stufe: () => botStufe, inWand: p => inWand(p), festgehalten: e => festgehalten(e), beruehrt: (...a) => beruehrt(...a), erwischen: (...a) => erwischen(...a), lavaSetzen: (...a) => lavaSetzen(...a), knastSetzen: (...a) => knastSetzen(...a), rundeEnde: t => rundeEnde(t),
   ereignis: ev => ereignis(ev), senden: (...a) => senden(...a), meldung: (...a) => meldung(...a), escapen: t => escapen(t), probe: (...a) => probe(...a), flocke: (...a) => flocke(...a), waffeText: () => waffeText(), bananen: (...a) => bananenDazu(...a), statistik: f => statistik(f),
   schildSetzen(e) { if (e.schild.parent) e.schild.parent.remove(e.schild); e.schild = namensSchild(VW.schildText(e, e.lava), e.lava); e.modell.add(e.schild); } });
-const geistModus = () => spiel.modus === 'seeker' || asAn() || VW.an();   // 👻 wer gefangen ist, wird ein Geist
+const geistModus = () => festeMonster(spiel.modus) > 0 || asAn() || VW.an();   // 👻 wer gefangen ist, wird ein Geist
 const basisAn = () => spiel.modus === 'basis';   // auch in der Lobby: die Mine ist gleich nebenan
 const karteWahl = m => m === 'speedrun' ? srKarte() : m === 'basis' ? 'basis' : $('karte').value;   // diese Modi haben eine eigene Karte
 const srAn = () => spiel.modus === 'speedrun' && !karte.lobby;
@@ -462,8 +463,8 @@ function musikWunsch() {
   if (karte.lobby) return 'backrooms';   // in der Mine
   if (karte.id === 'speedrun') return 'seeker_daecher';   // ⚡ schnelle Musik
   if (karte.id === 'basis') return 'backrooms';
-  if (karte.id === 'minenschacht') return spiel.modus === 'seeker' ? 'seeker_backrooms' : ich && istMonster(ich) ? 'monster_metal_v' + MUSIK.metal : 'minenschacht_v4';   // ⛏️ eigenes Lied, vom Kind ausgesucht
-  if (spiel.modus === 'seeker') return 'seeker_' + karte.id;   // 🤘 Seeker: jede Karte als harte Metal-Version
+  if (karte.id === 'minenschacht') return festeMonster(spiel.modus) ? 'seeker_backrooms' : ich && istMonster(ich) ? 'monster_metal_v' + MUSIK.metal : 'minenschacht_v4';   // ⛏️ eigenes Lied, vom Kind ausgesucht
+  if (festeMonster(spiel.modus)) return 'seeker_' + karte.id;   // 🤘 Seeker: jede Karte als harte Metal-Version
   if (spiel.modus === 'parasit' || (ich && istMonster(ich))) return 'monster_metal_v' + MUSIK.metal;   // 👹 wer jagt, hört Metal
   return karte.id === 'spukschloss' ? 'spukschloss_v1' : karte.id;   // 👻 es gibt v1–v4, hier steht der Favorit
 }
@@ -1797,7 +1798,7 @@ function affeEntfernen(id) {
   affen.delete(id);
 }
 function alleEntfernen() { for (const id of [...affen.keys()]) affeEntfernen(id); ich = null; }
-// 👻 Seeker-Modus: wer gefangen ist, wird durchsichtig (das Modell wird manchmal neu gebaut → jedes Bild prüfen)
+// 👻 Wer gefangen ist, wird durchsichtig (das Modell wird manchmal neu gebaut → jedes Bild prüfen)
 function geistAussehen(e) {
   const m = e.modell; if (!m) return;
   const geist = !!(e.knast && geistModus());
@@ -2066,7 +2067,7 @@ const jagdMonster = () => +$('hunter').value || JAGD_MONSTER;
 function botZahl(menschen, modus = spiel.modus) {
   if (modus === 'speedrun') return 0;   // ⚡ hier läuft Zischs Geist mit
   if (modus === 'basis') return ($('hunter').value === 'auto' ? 2 : +$('hunter').value) + MINEN_ZAHL;   // ⛏️ alle Bots sind Monster (dazu kommen die, die immer in der Mine herumlaufen)
-  if (modus === 'seeker') return Math.max(0, SEEKER_SPIELER - menschen);
+  if (festeMonster(modus)) return Math.max(0, FEST_AFFEN + festeMonster(modus) - menschen);
   if (modus === 'ausscheidung' && menschen + (+$('bots').value || 0) < 3) return Math.max(0, 3 - menschen);   // 🚪 mindestens 3, sonst ist es gleich aus
   if (modus === 'verwandlung') return VW.botZahl(menschen, +$('bots').value);
   if (modus === 'jagd') return Math.max(0, +$('affenZahl').value + jagdMonster() - menschen);
@@ -3053,7 +3054,7 @@ function botUpdate(e, dt) {
     e.steckT = 0; e.letztePos.copy(e.pos);
     if (e.klettern) return;
   }
-  if (festgehalten(e) || (e.knast && !geistModus())) { e.vel.x = e.vel.z = 0; e.kiT = 0.5; }   // 👻 Seeker-Geister dürfen weiter herumlaufen
+  if (festgehalten(e) || (e.knast && !geistModus())) { e.vel.x = e.vel.z = 0; e.kiT = 0.5; }   // 👻 Geister dürfen weiter herumlaufen
   else if (e.boden) {
     const r = Math.exp(-dt * 8); e.vel.x *= r; e.vel.z *= r;
     e.kiT -= dt;
@@ -3149,11 +3150,12 @@ function rundeStarten() {
   if (spiel.modus === 'sandbox') spiel.zeit = ENDLOS;
   if (spiel.modus === 'speedrun') spiel.zeit = SR_ZEIT;   // ⚡ immer höchstens 5 Minuten
   if (asAn()) { spiel.zeit = asZeit(); spiel.asRunde = 1; }
-  if (spiel.modus === 'seeker') spiel.zeit = SEEKER_ZEIT;   // 🔎 fest: 2 Minuten, kann man nicht ändern
+  if (festeMonster(spiel.modus)) spiel.zeit = FEST_ZEIT;   // 👹 fest: 2 Minuten, kann man nicht ändern
   if (spiel.modus !== 'frei' && spiel.modus !== 'sandbox' && spiel.modus !== 'speedrun' && spiel.modus !== 'basis' && spiel.modus !== 'verwandlung') {
-    const anzahl = asAn() ? asMonsterZahl(liste.length) : spiel.modus === 'seeker' ? 1 : spiel.modus === 'jagd' ? Math.max(1, Math.min(jagdMonster(), liste.length - 1)) : hw === 'auto' ? (spiel.modus === 'raeuber' ? Math.max(1, Math.min(liste.length - 1, Math.round(liste.length / 4))) : spiel.modus !== 'fangen' && liste.length > 7 ? 2 : 1) : Math.max(1, Math.min(+hw, liste.length - 1));
+    const anzahl = asAn() ? asMonsterZahl(liste.length) : festeMonster(spiel.modus) ? festeMonster(spiel.modus) : spiel.modus === 'jagd' ? Math.max(1, Math.min(jagdMonster(), liste.length - 1)) : hw === 'auto' ? (spiel.modus === 'raeuber' ? Math.max(1, Math.min(liste.length - 1, Math.round(liste.length / 4))) : spiel.modus !== 'fangen' && liste.length > 7 ? 2 : 1) : Math.max(1, Math.min(+hw, liste.length - 1));
     const gemischt = liste.sort(() => Math.random() - 0.5);
     for (let i = 0; i < anzahl && i < gemischt.length; i++) lavaSetzen(gemischt[i], true);
+    if (spiel.modus === 'zwei') zweiVerschiedene(gemischt.slice(0, 2));
   }
   if (spiel.modus === 'basis') { spiel.zeit = ENDLOS; for (const e of liste) if (e.art === 'bot') lavaSetzen(e, true); BA.rundeNeu(liste); }
   let kp = null;
@@ -3505,7 +3507,7 @@ function erwischen(a, b, teil) {
   else if (spiel.modus === 'parasit') { b.netzT = 0; schleimSetzen(b, true); b.laerm = 0; ereignis({ k: 'schleim', wer: b.id, von: a.id, teil }); }
   else if (spiel.modus === 'sandbox') { b.schutzT = 7; b.sbHeilT = 4.5; ereignis({ k: 'sbfang', wer: b.id, von: a.id, teil }); }   // 🧪 nach kurzer Zeit wieder ganz
   else if (spiel.modus === 'raeuber') { a.rgFang = (a.rgFang || 0) + 1; knastSetzen(b, true); ereignis({ k: 'knast', wer: b.id, von: a.id, teil }); }
-  else if (spiel.modus === 'seeker') { knastSetzen(b, true); ereignis({ k: 'plattgemacht', wer: b.id, von: a.id, teil }); }   // 🔎 gefangen = raus
+  else if (festeMonster(spiel.modus)) { knastSetzen(b, true); ereignis({ k: 'plattgemacht', wer: b.id, von: a.id, teil }); }   // 👹 gefangen = raus
   else if (spiel.modus === 'verwandlung') VW.fang(a, b, teil);   // 🎭 gefangen = raus
   else if (spiel.modus === 'fangen' || asAn()) {
     lavaSetzen(a, false); lavaSetzen(b, true);
@@ -4043,8 +4045,8 @@ function regelnUpdate(dt) {
     const bester = top && top.rgFang ? ` · ⭐ ${top.name} (${top.rgFang}×)` : '';
     if (spiel.faenge >= JAGD_ZIEL) rundeEnde(`👹 Die Monster gewinnen! ${JAGD_ZIEL} Mal erwischt!${bester}`);
     else if (spiel.zeit <= 0) rundeEnde(`🐒 Die Affen gewinnen! Nur ${spiel.faenge} von ${JAGD_ZIEL} erwischt!${bester}`);
-  } else if (spiel.modus === 'seeker') {
-    // 🔎 Seeker: 1 Seeker gegen 4 Affen. Wer gefangen ist, ist raus (Geist) bis zum Ende.
+  } else if (festeMonster(spiel.modus)) {
+    // 👹 1 oder 2 Monster gegen 4 Affen. Wer gefangen ist, ist raus (Geist) bis zum Ende.
     for (const a of liste) {
       if (!a.lava) continue;
       for (const b of liste) {
@@ -4054,7 +4056,7 @@ function regelnUpdate(dt) {
     }
     const frei = liste.filter(e => !e.lava && !e.knast);
     if (spiel.zeit <= 30 && spiel.zeit + dt > 30) ereignis({ k: 'rgwarn' });
-    if (frei.length === 0) rundeEnde('🔎 Der Seeker hat ALLE Affen gefangen!');
+    if (frei.length === 0) rundeEnde('👹 ALLE Affen sind gefangen!');
     else if (spiel.zeit <= 0) rundeEnde(`🐒 Die Affen gewinnen! Nicht gefangen: ${frei.map(e => e.name).join(', ')}`);
   } else if (asAn()) {
     asRegeln(dt, liste);   // 🚪
@@ -4819,10 +4821,10 @@ function ereignisZeigen(ev) {
     else if (ich) {   // 👹🐒 groß und klar: Was bin ich?
       const m = spiel.modus, viele = [...affen.values()].filter(e => e.lava).length > 1;
       if (ich.lava) {
-        const tipp = { jagd: `Erwischt zusammen ${JAGD_ZIEL} Mal jemanden, bevor die Zeit um ist!`, seeker: 'Fang in 2 Minuten alle 4 Affen!', raeuber: '👮 Gendarm: Fang die Räuber und bewach das 🔒 Gefängnis!', fangen: 'Fang jemanden, dann ist der dran!', ausscheidung: 'Fang jemanden und gib ab, sonst bist du RAUS, wenn die Zeit um ist!' }[m] || 'Fang alle!';
+        const tipp = { jagd: `Erwischt zusammen ${JAGD_ZIEL} Mal jemanden, bevor die Zeit um ist!`, ein: 'Fang in 2 Minuten alle 4 Affen!', zwei: 'Fangt in 2 Minuten alle 4 Affen!', raeuber: '👮 Gendarm: Fang die Räuber und bewach das 🔒 Gefängnis!', fangen: 'Fang jemanden, dann ist der dran!', ausscheidung: 'Fang jemanden und gib ab, sonst bist du RAUS, wenn die Zeit um ist!' }[m] || 'Fang alle!';
         meldung(`${monsterEmoji(ich.monsterTyp)} DU BIST ${viele ? 'EIN' : 'DAS'} MONSTER!<br><small>${tipp} R = ${waffeText()}</small>`, '#ff7a3d', 3.5); SFX.knurren();
       } else {
-        const tipp = { jagd: `Die Monster brauchen ${JAGD_ZIEL} Fänge. Wer erwischt wird, kommt weit weg wieder!`, seeker: 'Der Seeker will dich fangen – halte 2 Minuten durch!', raeuber: '🦹 Räuber: Lauf weg! Käfig berühren = Freunde frei 🔓', ausscheidung: 'Lauf weg! Wer am Ende der Zeit ein Monster ist, ist raus!', parasit: 'Sei LEISE und versteck dich!', basis: '✋ Hand auf Beute = einsammeln · Bring sie hierher zum ♻️ Recycler · Sei leise, ein Monster HÖRT dich!' }[m] || 'Lauf weg!';
+        const tipp = { jagd: `Die Monster brauchen ${JAGD_ZIEL} Fänge. Wer erwischt wird, kommt weit weg wieder!`, ein: 'Das Monster will dich fangen – halte 2 Minuten durch!', zwei: 'Zwei Monster jagen dich – halte 2 Minuten durch!', raeuber: '🦹 Räuber: Lauf weg! Käfig berühren = Freunde frei 🔓', ausscheidung: 'Lauf weg! Wer am Ende der Zeit ein Monster ist, ist raus!', parasit: 'Sei LEISE und versteck dich!', basis: '✋ Hand auf Beute = einsammeln · Bring sie hierher zum ♻️ Recycler · Sei leise, ein Monster HÖRT dich!' }[m] || 'Lauf weg!';
         meldung(`🐒 DU BIST EIN AFFE!<br><small>${tipp}</small>`, '#b7f5c5', 3.5);
       }
     }
@@ -4904,7 +4906,7 @@ function ereignisZeigen(ev) {
     if (knastMesh) knastMesh.userData.aufT = 2.6;   // 🚪 Tür auf + roter Alarm
   }
   else if (ev.k === 'rgwarn') {
-    meldung(ich && ich.lava ? '⏰ Noch 30 Sekunden – schnapp sie dir!' : ich && ich.knast ? (spiel.modus === 'seeker' ? '⏰ Noch 30 Sekunden!' : '⏰ Noch 30 Sekunden – hoffentlich kommt jemand!') : '⏰ Noch 30 Sekunden – halt durch!', '#ffd166', 2); SFX.piep();
+    meldung(ich && ich.lava ? '⏰ Noch 30 Sekunden – schnapp sie dir!' : ich && ich.knast ? (festeMonster(spiel.modus) ? '⏰ Noch 30 Sekunden!' : '⏰ Noch 30 Sekunden – hoffentlich kommt jemand!') : '⏰ Noch 30 Sekunden – halt durch!', '#ffd166', 2); SFX.piep();
   }
   else if (ev.k === 'schleim') {
     erwischtBild(ev);
@@ -5148,7 +5150,7 @@ function ereignisZeigen(ev) {
     else if (asAn() && ich) {
       if (!ich.knast && !ich.lava) { bananenDazu(30, 'Gewonnen!'); statistik(s => s.ueberlebt++); } else bananenDazu(5, 'Runde geschafft');
     }
-    else if (spiel.modus === 'seeker' && ich) {
+    else if (festeMonster(spiel.modus) && ich) {
       const frei = [...affen.values()].some(e => !e.lava && !e.knast);
       if (ich.lava ? !frei : !ich.knast) { bananenDazu(20, ich.lava ? 'Alle gefangen!' : 'Überlebt!'); if (!ich.lava) statistik(s => s.ueberlebt++); }
       else bananenDazu(5, 'Runde geschafft');
@@ -5220,7 +5222,7 @@ function hudUpdate(dt) {
     }
   }
   if (spiel.modus === 'jagd') info = `👹 ${spiel.faenge || 0} / ${JAGD_ZIEL} erwischt · 🐒 ${liste.filter(e => !e.lava).length} Affen · 👹 ${liste.filter(e => e.lava).length} Monster`;
-  if (spiel.modus === 'seeker') info = `🐒 ${liste.filter(e => !e.lava && !e.knast).length} frei · 👻 ${liste.filter(e => e.knast).length} gefangen` + (ich && ich.knast ? ' · Du bist ein Geist – schau zu!' : '');
+  if (festeMonster(spiel.modus)) info = `🐒 ${liste.filter(e => !e.lava && !e.knast).length} frei · 👻 ${liste.filter(e => e.knast).length} gefangen` + (ich && ich.knast ? ' · Du bist ein Geist – schau zu!' : '');
   if (asAn()) info = `🚪 Runde ${spiel.asRunde || 1} · 🐒 ${liste.filter(e => !e.knast).length} dabei · 👻 ${liste.filter(e => e.knast).length} raus` + (ich && ich.knast ? ' · Du bist ein Geist – schau zu!' : ich && ich.lava ? ' · 👹 GIB AB!' : '');
   if (VW.an()) info = VW.hud();
   if (spiel.modus === 'fangen' && ich) info = `Du warst ${Math.round(ich.dranZeit)} s dran`;
@@ -5239,7 +5241,7 @@ function hudUpdate(dt) {
   else if (binMonster && istKnochen(ich)) info += ich.spiess && ich.spiess.length ? ' · 🦴 R = auseinanderreißen!' : ich.waffeAus ? ' · 🦴 Q / E = aufspießen · R = Spieße rein' : ' · 🦴 R = Spieße raus';
   else if (binMonster) info += ` · R = ${WAFFEN[waffeOk(ich.waffe)].name.split(' ')[0]} ${WAFFEN[waffeOk(ich.waffe)].kraft} ${ich.waffeT > 0 ? Math.ceil(ich.waffeT) + ' s' : '✅'}`;
   $('hudInfo').textContent = info;
-  $('liste').innerHTML = liste.map(e => `${VW.an() ? VW.zeichen(e) : e.lava && spiel.modus !== 'frei' ? (spiel.modus === 'raeuber' ? '👮' : spiel.modus === 'seeker' ? '🔎' : '') + monsterEmoji(e.monsterTyp) : e.knast ? (geistModus() ? '👻' : '🔒') : e.schleim ? '🟢' : e.netzT > 0 ? '🕸️' : '🐒'} <span style="color:${e.farbe}">●</span> ${escapen(e.name)}${e === ich ? ' (du)' : ''}${srAn() && e.srZeit != null ? ' ' + SR.medaille(e.srZeit) + ' ' + SR.zeitText(e.srZeit) : ''}`).join('<br>');
+  $('liste').innerHTML = liste.map(e => `${VW.an() ? VW.zeichen(e) : e.lava && spiel.modus !== 'frei' ? (spiel.modus === 'raeuber' ? '👮' : '') + monsterEmoji(e.monsterTyp) : e.knast ? (geistModus() ? '👻' : '🔒') : e.schleim ? '🟢' : e.netzT > 0 ? '🕸️' : '🐒'} <span style="color:${e.farbe}">●</span> ${escapen(e.name)}${e === ich ? ' (du)' : ''}${srAn() && e.srZeit != null ? ' ' + SR.medaille(e.srZeit) + ' ' + SR.zeitText(e.srZeit) : ''}`).join('<br>');
 }
 function escapen(t) { return String(t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
 
@@ -5407,8 +5409,16 @@ $('ladenAuf').onclick = ladenAuf;
 $('musikAn').onclick = musikUmschalten; musikKnopf();
 // 🗺️ Karte im Menü aussuchen (man sieht sie gleich im Hintergrund)
 try { $('karte').value = karteOk(localStorage.getItem('affenfangen-karte')); } catch (e) { /* egal */ }
-function seekerSperre() {   // 🔎 Seeker: Zeit, Monster-Zahl und Bots sind fest
-  const sk = $('modus').value === 'seeker';
+// 👹👹 Bei „2 Monster“ sind es immer zwei verschiedene (lieber bekommt ein Bot ein anderes)
+function zweiVerschiedene([a, b]) {
+  if (!a || !b || monsterOk(a.monsterTyp) !== monsterOk(b.monsterTyp)) return;
+  const e = b.art === 'bot' ? b : a.art === 'bot' ? a : b, andere = MONSTER_TYPEN.filter(m => m !== monsterOk(e.monsterTyp));
+  e.monsterTyp = andere[Math.floor(Math.random() * andere.length)];
+  if (e === ich) ichArmeFarbe();
+  if (netz.aktiv && netz.host) senden_alle({ t: 'liste', liste: spielerListe() });
+}
+function seekerSperre() {   // 👹 1 oder 2 Monster: Zeit, Monster-Zahl und Bots sind fest
+  const sk = festeMonster($('modus').value) > 0;
   for (const id of ['zeit', 'hunter', 'bots']) $(id).disabled = sk;
   const srm = $('modus').value === 'speedrun';   // ⚡ Karte wird ausgewürfelt, keine Bots, 5 Minuten
   if (srm) for (const id of ['zeit', 'hunter', 'bots']) $(id).disabled = true;
@@ -5478,10 +5488,10 @@ function heimMeldung(g) { if (g > 0) { meldung(`♻️ Beute verkauft: +${g} �
 const lobbyBetreten = () => { if (netz.aktiv && netz.host) hostStarten(true); else if (!netz.aktiv) offlineStarten(true); };
 function lobbyZeilen() {
   const opt = id => $(id).options[$(id).selectedIndex].textContent;
-  const sk = $('modus').value === 'seeker';
+  const sk = festeMonster($('modus').value) > 0;
   if ($('modus').value === 'speedrun') return ['Nächste Runde', 'Karte: 🎲 Zufalls-Strecke', 'Spiel: ⚡ Speedrun', `Schwierigkeit: ${opt('stufe')}`, 'Zeit: höchstens 5:00', '🔴 Roten Knopf drücken!'];
   if ($('modus').value === 'verwandlung') return ['Nächste Runde', `Karte: ${opt('karte').split(' (')[0]}`, 'Spiel: 🎭 Verwandlung', `Bots: ${botZahl(1, 'verwandlung')} · ${opt('stufe')}`, `Zeit: ${opt('zeit')} · 1 Verwandler`, '🔴 Roten Knopf drücken!'];
-  return ['Nächste Runde', `Karte: ${opt('karte').split(' (')[0]}`, `Spiel: ${opt('modus').split(' (')[0]}`, sk ? `1 Seeker + 4 Affen · ${opt('stufe')}` : $('modus').value === 'jagd' ? `${$('affenZahl').value} Affen + ${jagdMonster()} Monster · ${opt('stufe')}` : `Bots: ${$('bots').value} · ${opt('stufe')}`, sk ? 'Zeit: 2:00 (fest)' : `Zeit: ${opt('zeit')} · Start-Monster: ${opt('hunter')}`, '🔴 Roten Knopf drücken!'];
+  return ['Nächste Runde', `Karte: ${opt('karte').split(' (')[0]}`, `Spiel: ${opt('modus').split(' (')[0]}`, sk ? `${festeMonster($('modus').value)} Monster + 4 Affen · ${opt('stufe')}` : $('modus').value === 'jagd' ? `${$('affenZahl').value} Affen + ${jagdMonster()} Monster · ${opt('stufe')}` : `Bots: ${$('bots').value} · ${opt('stufe')}`, sk ? 'Zeit: 2:00 (fest)' : `Zeit: ${opt('zeit')} · Start-Monster: ${opt('hunter')}`, '🔴 Roten Knopf drücken!'];
 }
 function lobbyTafel() {
   if (!karte.lobby) return;
@@ -5513,7 +5523,7 @@ function lobbyKnopf(k) {
   if (k.art === 'laden') { if (document.pointerLockElement) document.exitPointerLock(); ladenAuf(); SFX.knopf(); return; }
   if (k.art === 'monster') { monsterWaehlen(k.wert); return; }   // 👹 jeder sucht sein eigenes Monster aus – auch Gäste
   if (gast) { meldung('🙋 Nur der Gastgeber kann das aussuchen.', '#ccc', 1.5); return; }
-  if ((k.art === 'zeit' || k.art === 'hunter' || k.art === 'bots') && $('modus').value === 'seeker') { SFX.knopf(); meldung('🔎 Im Seeker-Modus ist alles fest:<br><small>1 Seeker, 4 Affen, 2 Minuten</small>', '#ffd23f', 1.8); return; }
+  if ((k.art === 'zeit' || k.art === 'hunter' || k.art === 'bots') && festeMonster($('modus').value)) { SFX.knopf(); meldung('👹 In diesem Modus ist alles fest:<br><small>4 Affen, 2 Minuten</small>', '#ffd23f', 1.8); return; }
   if (k.art === 'hunter' && $('modus').value === 'verwandlung') { SFX.knopf(); meldung('🎭 Hier gibt es immer genau einen Verwandler', '#ffd23f', 1.8); return; }
   if (k.art === 'karte') { $('karte').value = k.wert; try { localStorage.setItem('affenfangen-karte', k.wert); } catch (e) { /* egal */ } probe('portal_weich', 0.8, 0.5) || SFX.sonar(); }
   else if (k.art === 'modus') { $('modus').value = k.wert; seekerSperre(); SFX.knopf(); }
@@ -5554,10 +5564,10 @@ function tabletsMalen() {
     spiegelBauen(); return;
   }
   const opt = id => $(id).options[$(id).selectedIndex].textContent.split(' (')[0];
-  const modus = $('modus').value, sk = modus === 'seeker';
+  const modus = $('modus').value, sk = festeMonster(modus) > 0;
   const k1 = [{ nurText: true, text: gast ? '🙋 Nur der Gastgeber kann hier etwas ändern' : '🎮 Spielmodus', x: 24, y: 76, b: 976, h: 40, farbe: '#6fd3ff', gr: 30 }];
-  const MODI = [['lava', '👹 Monster-Seuche'], ['fangen', '🖐️ Fangen'], ['ausscheidung', '🚪 Ausscheidung'], ['raeuber', '👮 Räuber & Gendarm'], ['seeker', '🔎 Seeker'], ['jagd', '🔁 Immer-Wieder-Fangen'], ['verwandlung', '🎭 Verwandlung'], ['speedrun', '⚡ Speedrun'], ['sandbox', '🧪 Sandbox'], ['frei', '🌴 Freies Klettern']];
-  MODI.forEach(([id, name], i) => k1.push({ id: 'modus:' + id, text: name, x: 24 + (i % 5) * 197, y: 122 + Math.floor(i / 5) * 80, b: 188, h: 68, gr: 19, an: modus === id, farbe: '#6fd3ff', aus: gast }));
+  const MODI = [['lava', '👹 Monster-Seuche'], ['fangen', '🖐️ Fangen'], ['ausscheidung', '🚪 Ausscheidung'], ['raeuber', '👮 Räuber & Gendarm'], ['ein', '👹 1 Monster'], ['zwei', '👹👹 2 Monster'], ['jagd', '🔁 Immer-Wieder-Fangen'], ['verwandlung', '🎭 Verwandlung'], ['speedrun', '⚡ Speedrun'], ['sandbox', '🧪 Sandbox'], ['frei', '🌴 Freies Klettern']];
+  MODI.forEach(([id, name], i) => k1.push({ id: 'modus:' + id, text: name, x: 24 + (i % 6) * 164, y: 122 + Math.floor(i / 6) * 80, b: 156, h: 68, gr: 19, an: modus === id, farbe: '#6fd3ff', aus: gast }));
   const zeile = (y, name, art, wert, fest) => {
     k1.push({ nurText: true, text: name, x: 30, y, b: 300, h: 60, links: true, farbe: '#cfe0f5', gr: 26 });
     k1.push({ id: `${art}:-1`, text: '◀', x: 330, y, b: 80, h: 60, aus: gast || fest });
@@ -5569,7 +5579,7 @@ function tabletsMalen() {
   else zeile(356, '🤖 Bots', 'bots', sk ? '4 (fest)' : $('bots').value, sk);
   zeile(422, '🧠 Bots sind', 'stufe', opt('stufe'));
   zeile(488, '⏱️ Rundenzeit', 'zeit', sk ? '2:00 (fest)' : opt('zeit'), sk);
-  zeile(554, '👹 Start-Monster', 'hunter', sk || modus === 'verwandlung' ? '1 (fest)' : modus === 'jagd' ? String(jagdMonster()) : opt('hunter'), sk || modus === 'verwandlung');
+  zeile(554, '👹 Start-Monster', 'hunter', sk ? `${festeMonster(modus)} (fest)` : modus === 'verwandlung' ? '1 (fest)' : modus === 'jagd' ? String(jagdMonster()) : opt('hunter'), sk || modus === 'verwandlung');
   k1.push({ id: 'los', text: '🔴 LOS!', x: 852, y: 290, b: 150, h: 324, farbe: '#ff5a5a', an: !gast, aus: gast, gr: 40 });
   karte.tabletMalen(1, '🎮 Spielmodus & ⚙️ Einstellungen', k1);
   spiegelBauen();
@@ -6465,7 +6475,7 @@ function schleife(jetzt) {
     statueUpdate(dt);
     if (rechner) { laermUpdate(dt); regelnUpdate(dt); effekteUpdate(dt); }
     for (const e of affen.values()) { if (e.art !== 'bot') { e.faehigT -= dt; e.waffeT -= dt; } e.netzT -= dt; e.langsamT -= dt; e.benommenT = (e.benommenT || 0) - dt;
-      geistAussehen(e);   // 👻 Seeker: gefangene Affen sind durchsichtige Geister
+      geistAussehen(e);   // 👻 gefangene Affen sind durchsichtige Geister
       if (e.plattT > 0) { e.plattT -= dt; if (e.plattT <= 0) { SFX.plopp(1.3); for (let k = 0; k < 8; k++) flocke(e.pos, k % 2 === 0); } }   // 🥞 plopp – wieder rund
       e.schwungT -= dt; e.turboT -= dt; e.beissT = (e.beissT || 0) - dt;
       if ((istMz(e) || istKnochen(e)) && istMonster(e)) mzUpdate(e, dt); }
