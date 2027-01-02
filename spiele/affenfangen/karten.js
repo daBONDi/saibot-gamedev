@@ -455,7 +455,7 @@ export function weitereKarten(w) {
   const bildTex = (b, h, malen) => { const c = document.createElement('canvas'); c.width = b; c.height = h; malen(c.getContext('2d'), b, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; };
   const leucht = o => new THREE.MeshBasicMaterial({ toneMapped: false, ...o });
   function monsterRaum(K) {
-    const wand = M({ color: 0x1b1512, roughness: 0.95 }), bodenM = M({ color: 0x4a3a30, roughness: 0.9 }), blech = M({ color: 0x6a5e52, metalness: 0.35, roughness: 0.6 }), dunkel = M({ color: 0x141010, roughness: 0.6 });
+    const wand = M({ color: 0x55443a, roughness: 0.95 }), bodenM = M({ color: 0x8a7260, roughness: 0.9 }), blech = M({ color: 0x6a5e52, metalness: 0.35, roughness: 0.6 }), dunkel = M({ color: 0x141010, roughness: 0.6 });
     const rot = leucht({ color: 0xd01008 }), orange = 0xffa020;
     w.kiste(-44, 0, 26, -43, 6, 41, wand, 'stein'); w.kiste(-13, 0, 26, -12.2, 6, 41, wand, 'stein'); w.kiste(-44, 0, 40, -12.2, 6, 41, wand, 'stein'); w.kiste(-44, 6, 26, -12.2, 6.4, 41, wand, 'stein');
     const flach = (b, h, m, x, y, z, rx, ry) => { const o = w.deko(new THREE.PlaneGeometry(b, h), m, x, y, z, false); o.rotation.set(rx, ry, 0); return o; };
@@ -492,12 +492,12 @@ export function weitereKarten(w) {
       const schein = w.deko(new THREE.CircleGeometry(1.9, 24), leucht({ color: 0xff1008, transparent: true, opacity: 0.16, depthWrite: false }), x, 0.04, z, false); schein.rotation.x = -Math.PI / 2;
       // Name schwebt darüber
       const schrift = bildTex(512, 160, g => { g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = 'bold 56px monospace'; g.fillStyle = '#ff3ac8'; g.fillText(name.toUpperCase(), 256, 50, 500); g.font = 'bold 40px monospace'; g.fillStyle = '#eee'; g.fillText(waffe.toUpperCase(), 256, 115, 500); });
-      flach(2.4, 0.75, leucht({ map: schrift, transparent: true, depthWrite: false }), x, 4.15, z - 0.4, 0, Math.PI);
+      flach(2.4, 0.75, leucht({ map: schrift, transparent: true, depthWrite: false }), x, 4.35, z - 0.4, 0, Math.PI);
       // Knopf vorne: draufdrücken = dieses Monster nehmen
       const knopf = w.deko(new THREE.BoxGeometry(0.5, 0.22, 0.14), leucht({ color: 0xff3020 }), x, 0.34, z - 1.14, false);
       K.push({ art: 'monster', wert: typ, pos: new THREE.Vector3(x, 0.45, z - 1.25), r: 0.6, mesh: knopf });
       let m = null;
-      if (w.monsterBauen) { m = w.monsterBauen(typ); m.position.set(x, 1.75 + (m.userData.sockel || 0), z); m.scale.multiplyScalar(0.85); m.traverse(o => { o.castShadow = true; }); w.gruppe.add(m); galerie.push({ typ, m, x, z, glut: glutM }); }
+      if (w.monsterBauen) { m = w.monsterBauen(typ); m.position.set(x, 1.95 + (m.userData.sockel || 0), z); m.scale.multiplyScalar(1.08); m.traverse(o => { o.castShadow = true; }); w.gruppe.add(m); galerie.push({ typ, m, x, z, glut: glutM }); }
     });
     wahlRing = w.deko(new THREE.TorusGeometry(1.22, 0.07, 6, 8), leucht({ color: 0xffd23f }), 0, 0.93, 36, false);
     wahlRing.rotation.x = Math.PI / 2; wahlRing.visible = false;
@@ -596,12 +596,12 @@ export function weitereKarten(w) {
     update(dt, zeit) {
       w.mine().karte.update(dt, zeit);
       const p = w.kamera.position, inMine = p.z < -14; for (const g of galerie) g.m.visible = !inMine;
-      if (w.licht) w.licht.intensity = p.z > 25.6 && p.x < -12.5 ? 0.75 : this.stimmung.hemiI;   // im Monster-Raum ist es dunkel
+      if (w.licht) w.licht.intensity = p.z > 25.6 && p.x < -12.5 ? 0.9 : this.stimmung.hemiI;   // im Monster-Raum ist es dunkel
       for (const k of this.knoepfe) if (k.mesh && k.mesh.userData.portal) k.mesh.material.emissiveIntensity = 0.7 + Math.sin(zeit * 3 + k.pos.x) * 0.25;
       for (const g of galerie) {
         const meins = g.typ === this.gewaehlt;
         g.m.rotation.y = Math.PI + Math.sin(zeit * (meins ? 1.5 : 0.5) + g.x) * (meins ? 0.4 : 0.2);   // alle schauen zum Eingang
-        g.m.position.y = 1.75 + (g.m.userData.sockel || 0) + Math.sin(zeit * 1.6 + g.x) * 0.06 + (meins ? Math.abs(Math.sin(zeit * 4)) * 0.12 : 0);
+        g.m.position.y = 1.95 + (g.m.userData.sockel || 0) + Math.sin(zeit * 1.6 + g.x) * 0.06 + (meins ? Math.abs(Math.sin(zeit * 4)) * 0.12 : 0);
         if (g.m.userData.wackel) g.m.userData.wackel(zeit + g.x);
         if (g.m.userData.pose) g.m.userData.pose(zeit + g.x);
       }
