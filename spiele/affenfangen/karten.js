@@ -504,7 +504,7 @@ export function weitereKarten(w) {
     w.saeule(-32.2, 29, 0.35, 0, 0.9, blech, 'metall');
     zufallM = leucht({ color: 0xd01008 });
     const zk = w.deko(new THREE.CylinderGeometry(0.26, 0.26, 0.16, 16), zufallM, -32.2, 0.98, 29, false);
-    K.push({ art: 'monster', wert: 'zufall', pos: new THREE.Vector3(-32.2, 1, 29), r: 0.6, mesh: zk });
+    K.push({ art: 'monster', wert: 'zufall', pos: new THREE.Vector3(-32.2, 0.9, 29), r: 1.15, mesh: zk });
     schild(['🎲 ZUFALL', 'jede Runde neu'], -32.2, 1.9, 29, Math.PI, 1.6, '#ffd23f', 0.7);
     wahlRing = w.deko(new THREE.TorusGeometry(1.22, 0.07, 6, 8), leucht({ color: 0xffd23f }), 0, 0.93, 36, false);
     wahlRing.rotation.x = Math.PI / 2; wahlRing.visible = false;
