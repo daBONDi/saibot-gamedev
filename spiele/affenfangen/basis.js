@@ -107,7 +107,7 @@ export function basisBauen(w) {
     for (const z of [z0, z1 - 0.1]) kiste(x0, 0, z, x1, 2.85, z + 0.1, MAT.metall, 'metall');
   };
   let levelTafel = null, levelOrt = [3.2, 2, 41.75, Math.PI];
-  const levelMalen = () => { if (levelTafel) { gruppe.remove(levelTafel); levelTafel.geometry.dispose(); levelTafel.material.map.dispose(); } levelTafel = schild(['⭐ Level ' + ich.l, 'Level ' + (ich.l + 1) + ' = ' + ich.l * LEVEL_PREIS + ' 🔩', '💚 ab 5 · 🔥 ab 10'], ...levelOrt, 2.8, 1.5, '#ffe07a', '#2c1a3c'); };
+  const levelMalen = () => { if (levelTafel) { gruppe.remove(levelTafel); levelTafel.geometry.dispose(); levelTafel.material.map.dispose(); } levelTafel = schild(['⛏️ Minen-Stufe ' + ich.l, 'Stufe ' + (ich.l + 1) + ' = ' + ich.l * LEVEL_PREIS + ' 🔩', '💚 ab 5 · 🔥 ab 10'], ...levelOrt, 2.8, 1.5, '#ffe07a', '#2c1a3c'); };
   const lampe = (x, z, flackert) => deko(new THREE.BoxGeometry(1.8, 0.08, 0.35), flackert ? MAT.flacker : MAT.lampe, x, H - 0.06, z, false);
 
   // ---------- Zustand ----------
@@ -178,7 +178,7 @@ export function basisBauen(w) {
     LAMPEN.length = 0; LAMPEN.push([-31, -17, 0xffb870], [-26, -30, 0xb080ff], [1, -33, 0xffc060], [32, -28, 0xb080ff], [15, -53, 0x60ffd0], [2, -60, 0x50c8ff], [28, -62, 0x60ff90], [-26, -68, 0x50c8ff], [14, -73, 0x60ff90], [-15, -90, 0xff7030], [4, -95, 0xff5020], [24, -92, 0xff7030], [-32, -98, 0xff5020], [36, -102, 0xff9040]);
     lichter4 = [0, 1, 2, 3].map(k => { const l = new THREE.PointLight(LAMPEN[k][2], 14, 17, 1.4); l.position.set(LAMPEN[k][0], 3.5, LAMPEN[k][1]); gruppe.add(l); return l; });   // nur 4 echte Lichter, sie wandern dorthin, wo du bist
     // 🔒 Türen in die Tiefe + 🛗 Aufzüge zurück nach oben
-    for (const [id, x, zz, t] of [['tief', 15, -47, '💚 TIEFE MINE'], ['glut', -15, -81, '🔥 GLUTMINE']]) { kiste(x - 1, TH, zz - 0.3, x + 1, H, zz + 0.3, MAT.metall, 'metall'); tuerBauen(id, id, x - 1, zz - 0.2, x + 1, zz + 0.2, MAT.warn); schild([t, 'ab Level ' + TIEF_LEVEL[id]], x, 3.4, zz + 0.32, 0, 1.9, 0.8, '#ffd23f', '#2a1c08'); }
+    for (const [id, x, zz, t] of [['tief', 15, -47, '💚 TIEFE MINE'], ['glut', -15, -81, '🔥 GLUTMINE']]) { kiste(x - 1, TH, zz - 0.3, x + 1, H, zz + 0.3, MAT.metall, 'metall'); tuerBauen(id, id, x - 1, zz - 0.2, x + 1, zz + 0.2, MAT.warn); schild([t, 'ab Stufe ' + TIEF_LEVEL[id]], x, 3.4, zz + 0.32, 0, 1.9, 0.8, '#ffd23f', '#2a1c08'); }
     // 🟢 Lager am Minen-Eingang: sicherer Platz, Recycler und der Ausgang zur Lobby
     kiste(-31.9, 0, -10.9, -30.7, 1.4, -9.1, MAT.gruen, 'metall'); deko(new THREE.BoxGeometry(0.06, 0.5, 1.2), MAT.sicher, -30.66, 0.9, -10, false); schild(['♻️ RECYCLER', 'Beute → 🔩 Schrauben'], -30.7, 2.2, -10, Math.PI / 2, 2.2, 0.8, '#8dffa8');
     if (!w.inLobby()) {   // Ausgang zur Lobby (in der Lobby selbst geht man einfach durchs Tor)
@@ -381,7 +381,7 @@ export function basisBauen(w) {
 
   // ---------- 👹 Monster: Nr. 1 hört, die anderen sehen ----------
   const sicher = p => (w.inLobby() && p.z > -6 && p.x < -12.2) || (!w.inLobby() && p.z > 29.9 && Math.abs(p.x) < 8.2) || imLager(p.x, p.z);
-  const hoert = e => e.monsterTyp === 'hunter';
+  const hoert = e => e.monsterTyp === 'hunter' && !e.sieht;
   function kennt(m, o) {
     if (o.baTot || o.schutzT > 0 || sicher(o.pos)) return false;
     const d = m.pos.distanceTo(o.pos);
@@ -576,10 +576,10 @@ export function basisBauen(w) {
     const l = [];
     for (const d of dinge.values()) if (!d.von) l.push({ p: d.p, r: 0.42, text: ART[d.art].name + (ART[d.art].wert ? ` (${ART[d.art].wert} 🔩)` : ''), tu() { const t = tasche(w.ich().id); if (ART[d.art].wert && voll(t) >= platz()) { w.meldung(`🎒 Voll! (${platz()} Sachen)<br><small>${ich.r ? 'Bring alles zum Recycler' : 'Verkauf alles – oder kauf dir einen Rucksack'}</small>`, '#ffd23f', 1.8); return; } bitte({ a: 'nimm', n: d.nr }); } });
     for (const m of warenMesh) { const a = m.ware, hab = a.stufe ? ich.h >= a.stufe : ich[a.id] >= (a.viele || 1); l.push({ p: m.p, r: 0.5, text: a.viele ? `${a.text}: ${a.preis} 🔩 (${ich[a.id]}/${a.viele})` : hab ? `${a.text} ✅` : `${a.text}: ${a.preis} 🔩`, tu() { kaufen(a, hab); } }); }
-    l.push({ p: LEVEL, r: 1.1, text: `⭐ Level ${ich.l + 1} kaufen: ${ich.l * LEVEL_PREIS} 🔩`, tu() { const p = ich.l * LEVEL_PREIS; if (ich.g < p) { w.meldung(`🔩 Dir fehlen noch ${p - ich.g} Schrauben`, '#ff9a7a', 1.8); return; } ich.g -= p; ich.l++; merken(); levelMalen(); w.SFX.sieg(); w.meldung(`⭐ LEVEL ${ich.l}!` + (ich.l === 5 ? '<br><small>Du darfst jetzt in die tiefe Mine!</small>' : ich.l === 10 ? '<br><small>Du darfst jetzt in die Glutmine!</small>' : ''), '#ffe07a', 2.5); } });
+    l.push({ p: LEVEL, r: 1.1, text: `⛏️ Minen-Stufe ${ich.l + 1} kaufen: ${ich.l * LEVEL_PREIS} 🔩`, tu() { const p = ich.l * LEVEL_PREIS; if (ich.g < p) { w.meldung(`🔩 Dir fehlen noch ${p - ich.g} Schrauben`, '#ff9a7a', 1.8); return; } ich.g -= p; ich.l++; merken(); levelMalen(); w.SFX.sieg(); w.meldung(`⭐ LEVEL ${ich.l}!` + (ich.l === 5 ? '<br><small>Du darfst jetzt in die tiefe Mine!</small>' : ich.l === 10 ? '<br><small>Du darfst jetzt in die Glutmine!</small>' : ''), '#ffe07a', 2.5); } });
     for (const t of tueren.values()) for (const k of t.knoepfe) l.push({ p: k.position, r: 0.45, text: t.zu ? '🟢 Tor AUF' : '🔴 Tor ZU', tu() { w.SFX.knopf(); bitte({ a: 'tor', t: t.id }); } });
     for (const p of RECYCLER) l.push({ p, r: 1.1, text: '♻️ Alles verkaufen', tu() { if (voll(tasche(w.ich().id))) bitte({ a: 'verkauf' }); else w.meldung('♻️ Du hast nichts zum Verkaufen dabei', '#8dffa8', 1.5); } });
-    for (const id in TIEF_LEVEL) { const t = tueren.get(id); if (t.zu) l.push({ p: V((t.k.x0 + t.k.x1) / 2, 1.3, t.k.z1), r: 0.9, text: `🔒 Tür öffnen (Level ${TIEF_LEVEL[id]})`, tu() { if (ich.l >= TIEF_LEVEL[id]) bitte({ a: 'tief', t: id, l: ich.l }); else w.meldung(`🔒 Dafür brauchst du Level ${TIEF_LEVEL[id]}!<br><small>Du bist Level ${ich.l}. Level kaufst du an der ⭐ Tafel in der Lobby oder im Startraum</small>`, '#ffd23f', 3); } }); }
+    for (const id in TIEF_LEVEL) { const t = tueren.get(id); if (t.zu) l.push({ p: V((t.k.x0 + t.k.x1) / 2, 1.3, t.k.z1), r: 0.9, text: `🔒 Tür öffnen (Minen-Stufe ${TIEF_LEVEL[id]})`, tu() { if (ich.l >= TIEF_LEVEL[id]) bitte({ a: 'tief', t: id, l: ich.l }); else w.meldung(`🔒 Dafür brauchst du Level ${TIEF_LEVEL[id]}!<br><small>Du bist Level ${ich.l}. Level kaufst du an der ⭐ Tafel in der Lobby oder im Startraum</small>`, '#ffd23f', 3); } }); }
     for (const p of LIFTE) l.push({ p, r: 0.7, text: '🛗 Nach oben fahren', tu() { const e = w.ich(); e.pos.set(-28, 0.5, -10); e.vel.set(0, 0, 0); w.SFX.piep(); w.meldung('🛗 Du bist wieder am Eingang der Mine', '#bff4ff', 1.8); } });
     if (sicherungen < 2) l.push({ p: KASTEN, r: 0.7, text: `🔋 Sicherung einsetzen (${sicherungen}/2)`, tu() { if (tasche(w.ich().id).some(d => d.art === 'sicherung')) bitte({ a: 'sich' }); else w.meldung('🔋 Hier fehlen Sicherungen!<br><small>Tipp: Schau auf den blauen Automaten und auf die Garagen-Dächer</small>', '#bff4ff', 3.5); } });
     if (tueren.has('tresor') && tueren.get('tresor').zu) l.push({ p: LESER, r: 0.6, text: '💳 Karte benutzen', tu() { if (tasche(w.ich().id).some(d => d.art === 'karte')) bitte({ a: 'karte' }); else w.meldung('💳 Du brauchst die Schlüsselkarte!<br><small>Tipp: Sie liegt auf einem Schreibtisch im Büro</small>', '#ffe07a', 3); } });

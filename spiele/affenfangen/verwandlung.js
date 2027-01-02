@@ -300,6 +300,7 @@ export function verwandlungBauen(w) {
     const gewonnen = V.rolle ? V.sieg : !V.sieg && lebt(ich);
     if (gewonnen) w.bananen(20, V.rolle ? 'Alle gefangen!' : 'Überlebt!'); else w.bananen(5, 'Runde geschafft');
     if (gewonnen && !V.rolle) w.statistik(s => s.ueberlebt++);
+    return gewonnen;
   }
   // Als Monster steht kein Name drauf – sonst wüsste jeder sofort, wer es ist
   const geheim = e => an() && !!e && e.lava && e !== w.ich && V.bekannt !== e.id;
