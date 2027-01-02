@@ -18,6 +18,7 @@ if (VR_TEST) {
   } catch (e) { console.warn('VR-Emulator konnte nicht laden', e); }
 }
 import { weitereKarten } from './karten.js?v=72';
+import { warteraumBauen } from './warteraum.js?v=1';
 import { fotosFuerKarte, fotoMerken, fotoStand } from './texturen.js?v=2';
 import { weiteBauen, WEIT, THEMEN as WEIT_THEMEN } from './weite.js?v=3';   // 🌍 riesige Welt um jede Karte
 import * as ANI from './animation.js?v=2';
@@ -3489,6 +3490,11 @@ function erwischen(a, b, teil) {
     for (const teil of ['armL', 'armR']) if (!b.fehlt.has(teil)) ereignis({ k: 'abgerissen', wer: b.id, von: a.id, teil });
     b.schutzT = 12; a.kiT = 0.8; return;   // eine Weile lassen die Monster die Bohne in Ruhe
   }
+  // 📺 Spieler, die erwischt werden, sind raus und warten im Warteraum (Bots spielen normal weiter)
+  if (b.art !== 'bot' && (spiel.modus === 'lava' || spiel.modus === 'fangen')) {
+    if (b.knast) return;
+    knastSetzen(b, true); a.schutzT = 1; ereignis({ k: 'plattgemacht', wer: b.id, von: a.id, teil }); return;
+  }
   if (spiel.modus === 'jagd') {   // 🧸 zählt – und gleich ploppt er ganz weit weg wieder auf
     if (b.jagdTot || spiel.phase !== 'laeuft') return;
     b.jagdTot = 0.01; b.schutzT = 9; a.rgFang = (a.rgFang || 0) + 1;
@@ -3512,6 +3518,7 @@ const ZUPF_TEILE = ['kopf', 'armL', 'armR', 'schwanz'];
 const BOHR_TEILE = [...ZUPF_TEILE, 'rumpf'];   // 🌀 Schrotti kann auch in den BAUCH bohren
 const FANG_TEILE = ['kopf', 'rumpf'];          // Kopf ab oder Bauch durchbohrt = gefangen
 const teilListe = j => j && (istBohrer(j) || istSaege(j) || istHammer(j)) ? BOHR_TEILE : ZUPF_TEILE;   // Bohrer, Säge, Hammer: auch der Bauch
+const WARTE_NACH = 2.8;   // 📺 so lange sieht man noch, wie man erwischt wurde, dann kommt der Warteraum
 const JELLY_CHANCE = 1 / 3;   // 🫘 so oft macht ein Bot-Monster eine Jelly Bean statt zu fangen
 const PACK_MAX = 5;   // (früher: dann strampelte er sich los – jetzt trägt das Monster ihn, so lange es will)
 function packHost(j, art, d = {}) {
@@ -3979,11 +3986,11 @@ function regelnUpdate(dt) {
     for (const a of liste) {
       if (!a.lava) continue;
       for (const b of liste) {
-        if (b.lava || b.schutzT > 0 || !beruehrt(a, b)) continue;
+        if (b.lava || b.knast || b.schutzT > 0 || !beruehrt(a, b)) continue;
         erwischen(a, b);
       }
     }
-    const frei = liste.filter(e => !e.lava);
+    const frei = liste.filter(e => !e.lava && !e.knast);
     if (frei.length === 0) rundeEnde('👹 Die Monster haben ALLE erwischt!');
     else if (spiel.zeit <= 0) rundeEnde(`🐒 Überlebt: ${frei.map(e => e.name).join(', ')}!`);
   } else if (spiel.modus === 'parasit') {
@@ -4084,14 +4091,14 @@ function regelnUpdate(dt) {
     if (faenger) {
       faenger.dranZeit += dt;
       for (const b of liste) {
-        if (b === faenger || b.schutzT > 0) continue;
+        if (b === faenger || b.knast || b.schutzT > 0) continue;
         if (!beruehrt(faenger, b)) continue;
         erwischen(faenger, b);
         break;
       }
     }
-    if (spiel.zeit <= 0) {
-      const sieger = [...liste].sort((a, b) => a.dranZeit - b.dranZeit)[0];
+    if (spiel.zeit <= 0 || liste.filter(e => !e.knast).length <= 1) {
+      const sieger = [...liste].filter(e => !e.knast).sort((a, b) => a.dranZeit - b.dranZeit)[0] || liste[0];
       rundeEnde(`🏆 ${sieger.name} war am kürzesten dran (${Math.round(sieger.dranZeit)} s)!`);
     }
   }
@@ -4425,6 +4432,19 @@ function manuellUpdate(e, z, j, dt) {
   }
 }
 const zQ = new THREE.Quaternion(), zV = new THREE.Vector3(), zW = new THREE.Vector3();
+// 📺 Erwischt? Dann ab in den Warteraum, bis die Runde vorbei ist
+let WARTE = null;
+function warteUpdate(dt) {
+  const raus = ich && ich.knast && spiel.laeuft && !karte.lobby && spiel.modus !== 'raeuber' && spiel.modus !== 'frei';
+  if (!raus) { if (WARTE) { WARTE.weg(); if (ich) ich.warteT = 0; } return; }
+  ich.warteT = (ich.warteT || 0) + dt;
+  if (ich.warteT < WARTE_NACH || ich.zerrupft || ich.plattT > 0) return;
+  WARTE ||= warteraumBauen({ THREE, szene, renderer, affen, istMonster, grVon, auge: AUGE_MONSTER });
+  WARTE.update(dt, vr.an);
+  ich.pos.copy(WARTE.ort); ich.vel.set(0, 0, 0); for (const h of hand) h.fest = false;
+  kamera.position.set(WARTE.ort.x, WARTE.ort.y + AUGE, WARTE.ort.z); kamera.rotation.set(nick, gier, 0, 'YXZ'); kamera.updateMatrixWorld();
+  for (const m of [...ichArme, ...ichHaende]) m.visible = false;
+}
 function zerrupfUpdate(dt) {
   for (const e of affen.values()) {
     const z = e.zerrupft; if (!z) continue;
@@ -4862,7 +4882,7 @@ function ereignisZeigen(ev) {
     erwischtBild(ev);   // ganz normal fangen (zerrupfen)
     if (o) knastSetzen(o, true);   // 👻 danach ist er raus (Geist)
     SFX.gefangen();
-    if (ev.wer === ichId) { meldung('👻 GEFANGEN! Du bist raus.<br><small>Als Geist kannst du zuschauen, ob die anderen es schaffen!</small>', '#ffd166', 3); statistik(s => s.erwischt++); }
+    if (ev.wer === ichId) { meldung('👻 GEFANGEN! Du bist raus.<br><small>Gleich kommst du in den Warteraum und siehst, was die Monster sehen 📺</small>', '#ffd166', 3); statistik(s => s.erwischt++); }
     else if (ev.von === ichId) { meldung(`🔎 ${name(ev.wer)} gefangen!`, '#ffb070', 1.5); statistik(s => s.gefangen++); bananenDazu(5, 'Gefangen!'); }
   }
   else if (ev.k === 'ausbruch' && Array.isArray(ev.wer)) {
@@ -6429,6 +6449,7 @@ function schleife(jetzt) {
     sbGroessen(dt);   // 📏
     if (basisAn()) BA.update(dt);   // ⛏️ zuerst nach Beute greifen, dann klettern
     ichBewegen(dt); if (srAn()) SR.update(dt);
+    warteUpdate(dt);
     const rechner = !netz.aktiv || netz.host;
     if (rechner) {
       // Bots auf Gast-Seite werden nur angezeigt; beim Gastgeber gesteuert
@@ -6529,5 +6550,5 @@ if ($('vrTest')) {   // 🧪 Seite mit Emulator neu laden (oder wieder ohne)
 }
 
 // Für Tests von außen
-window.AFFEN = { erwischen, SCHRITT_LOG, probenPuffer, schrittTon, WW, sbMaxStellen, sbAuf, grVon, sbMischen, sbStellen, sbObjektBauen, AUFG, platzen, fetzen, SR, BA, gastEmpfangen, hostEmpfangen, netz, GRAFIK, KOLL, tasten, ichBewegen, voice, voiceAbspielen, stimmeBauen, stimmeSetzen, stimmeArt, waffeAusloesen, faulBeissen, fotoStand, kopfKippen, zustandPaket, musikWunsch, neuerAffe, sicherePlaetze, weitWeg, karteLaden, erwischen, inWand, get KP() { return KP; }, mzSetzen, mzUmschalten, schneiden, erwischtBild, halbieren, tabletKnopf, tabletsMalen, get karte() { return karte; }, aufspiessen, vr, vrKlettern, vrKameraSetzen, vrTafelUpdate, leichen, ritzZiel, packWunsch, faulMund, haltePunkt, lochSchnitt, monsterFrei, faenge, monsterWaehlen, sb, sbRolle, sbBot, sbBauen, sbAuf, sbZu, KOLL_N: () => KOLL.length, hammerKopfOrt, baueMuetze, MUETZE_ORT, MONSTER_TYPEN, lochMesh, bauchLoch, WR, tasten, MUSIK, spiel, affen, hand, lavaSetzen, get ich() { return ich; }, offlineStarten, KOLL, setzeBlick(g, n) { gier = g; nick = n; }, THREE, baueMonster, baueAffe, zerrupfen, szene, kamera, get ichZupf() { return ichZupf; }, get ichPack() { return ichPack; }, teilImGriff, lochZiel, kosmetikSetzen, baueWaffe, armSetzen, waffeAnimieren };
+window.AFFEN = { erwischen, rundeEnde, SCHRITT_LOG, probenPuffer, schrittTon, WW, sbMaxStellen, sbAuf, grVon, sbMischen, sbStellen, sbObjektBauen, AUFG, platzen, fetzen, SR, BA, gastEmpfangen, hostEmpfangen, netz, GRAFIK, KOLL, tasten, ichBewegen, voice, voiceAbspielen, stimmeBauen, stimmeSetzen, stimmeArt, waffeAusloesen, faulBeissen, fotoStand, kopfKippen, zustandPaket, musikWunsch, neuerAffe, sicherePlaetze, weitWeg, karteLaden, erwischen, inWand, get KP() { return KP; }, mzSetzen, mzUmschalten, schneiden, erwischtBild, halbieren, tabletKnopf, tabletsMalen, get karte() { return karte; }, aufspiessen, vr, vrKlettern, vrKameraSetzen, vrTafelUpdate, leichen, ritzZiel, packWunsch, faulMund, haltePunkt, lochSchnitt, monsterFrei, faenge, monsterWaehlen, sb, sbRolle, sbBot, sbBauen, sbAuf, sbZu, KOLL_N: () => KOLL.length, hammerKopfOrt, baueMuetze, MUETZE_ORT, MONSTER_TYPEN, lochMesh, bauchLoch, WR, tasten, MUSIK, spiel, affen, hand, lavaSetzen, get ich() { return ich; }, offlineStarten, KOLL, setzeBlick(g, n) { gier = g; nick = n; }, THREE, baueMonster, baueAffe, zerrupfen, szene, kamera, get ichZupf() { return ichZupf; }, get ichPack() { return ichPack; }, teilImGriff, lochZiel, kosmetikSetzen, baueWaffe, armSetzen, waffeAnimieren };
 Object.assign(window.AFFEN, { MONSTER, monsterFrei, statistik, statueTaste, siehtStatue, monsterPlatz, WR, setGier: v => { gier = v; nick = 0; }, VW, schleife, hudUpdate, rundeEnde });   // 🎭
