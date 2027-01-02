@@ -9,7 +9,9 @@
     // 🚧 Bis zur Neueröffnung ist das Spiel für alle zu (auch am eigenen PC) und zeigt einen Timer.
     // 🎉 Anderer Termin: nur dieses Datum ändern. Bei 0 geht das Spiel von selbst auf.
     const AUF = new Date('2027-01-05T19:00:00+01:00').getTime();
-    window.SPIEL_ZU = Date.now() < AUF;
+    // 🔑 Test-Tür: nur am eigenen PC kommt man mit ?test hinein
+    const TEST = ['localhost', '127.0.0.1'].includes(location.hostname) && /[?&](vr)?test\b/.test(location.search);   // auch ?vrtest (VR-Testknopf im Menü)
+    window.SPIEL_ZU = Date.now() < AUF && !TEST;
     if (window.SPIEL_ZU) document.documentElement.classList.add('zu');
   </script>
   <style>
