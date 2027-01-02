@@ -1423,12 +1423,12 @@ function baueHunter() {
   const pfote = STD(0x35272b, { map: FELL_TEX, roughness: 1 });   // dunkle Pfoten
   const stoff = STD(0x3a3d46, { map: FELL_TEX, roughness: 1 }), lippe = STD(0x6a3a42, { roughness: 0.75 }), gaumen = STD(0x23090e, { roughness: 1 }), zunge = STD(0x7a3a48, { roughness: 0.7 });
   const zahn = STD(0xefe6cc, { roughness: 0.45 }), kralle = STD(0x0d0d10, { roughness: 0.4 }), faden = STD(0xb9bcc4, { roughness: 1 }), hell = STD(0x2a2c32, { roughness: 1 }), eisen = STD(0x5a5a60, { metalness: 0.7, roughness: 0.45 });
-  // Oberkörper: riesige Schultern, unten läuft er schmal zu
-  rt(drehTeil([[0.02, -0.56], [0.2, -0.5], [0.33, -0.32], [0.42, -0.08], [0.5, 0.16], [0.46, 0.36], [0.26, 0.52], [0.16, 0.58]]), fell, 0, 0, -0.04, 1.06, 1, 0.82);
-  for (const s of [-1, 1]) rt(KG(0.26), fell, s * 0.5, 0.31, 0, 1, 0.92, 1);
-  for (let k = 0; k < 6; k++) rt(KG(0.055, 10, 8), fell, 0, 0.42 - k * 0.14, -0.4 + Math.abs(k - 1.5) * 0.022, 0.8, 0.9, 1);   // Wirbel drücken durch
-  naehte(rt, hell, -0.05, 0.26, 0.375, -0.02, -0.34, 0.265, 10, 0.075);   // lange Naht am Bauch
-  for (let k = 0; k < 10; k++) { const w = k / 10 * Math.PI * 2; rt(new THREE.ConeGeometry(0.06, 0.17, 5), fell, Math.sin(w) * 0.17, -0.55, Math.cos(w) * 0.14 - 0.04).rotation.x = Math.PI; }
+  // Oberkörper: breite, knochige Schultern, dünner Bauch
+  rt(drehTeil([[0.02, -0.6], [0.1, -0.52], [0.16, -0.36], [0.19, -0.14], [0.31, 0.12], [0.33, 0.3], [0.22, 0.48], [0.13, 0.58]]), fell, 0, 0, -0.04, 1.02, 1, 0.7);
+  for (const s of [-1, 1]) rt(KG(0.14), fell, s * 0.37, 0.3, -0.01, 1.1, 0.9, 0.9);
+  for (let k = 0; k < 6; k++) rt(KG(0.05, 10, 8), fell, 0, 0.42 - k * 0.14, [-0.22, -0.26, -0.25, -0.2, -0.16, -0.15][k], 0.8, 0.9, 1);   // Wirbel drücken durch
+  naehte(rt, hell, -0.04, 0.26, 0.19, -0.02, -0.34, 0.078, 10, 0.065);   // lange Naht am Bauch
+  for (let k = 0; k < 10; k++) { const w = k / 10 * Math.PI * 2; rt(new THREE.ConeGeometry(0.035, 0.15, 5), fell, Math.sin(w) * 0.09, -0.57, Math.cos(w) * 0.065 - 0.04).rotation.x = Math.PI; }
   // Kopf: Stoff über den Augen, spitze Ohren
   kt(KG(0.3, 26, 20), fell, 0, 0.05, 0, 0.98, 1.1, 1);
   kt(new THREE.SphereGeometry(0.306, 28, 16, Math.PI * 0.5 - 1.05, 2.1, Math.PI * 0.27, Math.PI * 0.36), stoff, 0, 0.05, 0.006, 0.98, 1.1, 1);
@@ -1450,15 +1450,15 @@ function baueHunter() {
   for (let k = 0; k < 19; k++) { const w = (k / 18 - 0.5) * 2.7; ut(new THREE.ConeGeometry(0.012, 0.075 + (k * 7 % 5) * 0.011, 5), zahn, Math.sin(w) * 0.235, -0.015, 0.02 + Math.cos(w) * 0.21); }
   B.fertig();
   const ketten = [];
-  const { arme, haende } = B.armeBauen(fell, 0.125, (h, i) => {
-    const q = new THREE.Group(); q.scale.setScalar(1.55); h.add(q); affenPranke(teil, pfote, kralle, q); verschmelzen(q); if (!i) q.scale.x = 1.55;
-    const r = teil(new THREE.CylinderGeometry(0.135, 0.135, 0.08, 16), eisen, 0, 0, -0.16, 1, 1, 1, h); r.rotation.x = Math.PI / 2;
+  const { arme, haende } = B.armeBauen(fell, 0.078, (h, i) => {
+    const q = new THREE.Group(); q.scale.setScalar(1.35); h.add(q); affenPranke(teil, pfote, kralle, q); verschmelzen(q); if (!i) q.scale.x = 1.35;
+    const r = teil(new THREE.CylinderGeometry(0.095, 0.095, 0.07, 16), eisen, 0, 0, -0.16, 1, 1, 1, h); r.rotation.x = Math.PI / 2;
     const kg = new THREE.Group(); kg.position.set(0, -0.13, -0.16); h.add(kg); ketten.push(kg);
     for (let k = 0; k < 4; k++) teil(new THREE.TorusGeometry(0.03, 0.009, 6, 10), eisen, 0, -0.02 - k * 0.048, 0, 1, 1, 1, kg).rotation.set(0, k % 2 ? Math.PI / 2 : 0, Math.PI / 2);
     verschmelzen(kg);
   });
   g.scale.setScalar(1.4);
-  g.userData = { fell, arme, haende, maxArm: 1.9, monster: true, schulter: [new THREE.Vector3(-0.55, 0.35, 0.1), new THREE.Vector3(0.55, 0.35, 0.1)],
+  g.userData = { fell, arme, haende, maxArm: 1.9, monster: true, schulter: [new THREE.Vector3(-0.41, 0.32, 0.02), new THREE.Vector3(0.41, 0.32, 0.02)],
     wackel(t, rede = 0) {
       kopf.rotation.y = Math.sin(t * 0.8) * 0.3; kopf.rotation.z = Math.sin(t * 0.53) * 0.16;   // legt den Kopf schief und horcht
       const atem = Math.sin(t * 2.2); rumpf.scale.set(1 + atem * 0.02, 1 + atem * 0.025, 1 + atem * 0.025);
