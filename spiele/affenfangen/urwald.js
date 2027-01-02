@@ -174,7 +174,6 @@ export function urwaldKarte(w, { MAT, M, streuen }) {
       for (const f of falter) { const t = zeit * 0.5 + f.t, s = Math.sin(zeit * 14 + f.t) * 0.9; f.g.position.set(f.x + Math.cos(t) * 1.9, 1.6 + Math.sin(t * 2.3) * 0.6, f.z + Math.sin(t) * 1.9); f.g.rotation.y = -t; f.a.rotation.z = s; f.b.rotation.z = s; }
       if (gluehen) { gluehen.visible = !!nacht; if (nacht) { const p = gluehen.geometry.attributes.position; for (let i = 0; i < p.count; i++) { p.setY(i, p.getY(i) + Math.sin(zeit * 2 + i) * dt * 0.3); p.setX(i, p.getX(i) + Math.cos(zeit * 1.3 + i * 2) * dt * 0.3); } p.needsUpdate = true; } }
     },
-    klang(s) { const f = 1800 + Math.random() * 1400; s.ton(f, 0.12, 0.04, 'sine', f * 1.4); s.ton(f * 1.1, 0.1, 0.035, 'sine', f * 0.8, 0.16); },   // 🐦
   };
   return karte;
 }

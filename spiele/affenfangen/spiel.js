@@ -19,7 +19,7 @@ if (VR_TEST) {
     window.vrTestGeraet = geraet;
   } catch (e) { console.warn('VR-Emulator konnte nicht laden', e); }
 }
-import { weitereKarten } from './karten.js?v=75';
+import { weitereKarten } from './karten.js?v=76';
 import { warteraumBauen } from './warteraum.js?v=3';
 import { fotosFuerKarte, fotoMerken, fotoStand } from './texturen.js?v=2';
 import { weiteBauen, WEIT, THEMEN as WEIT_THEMEN } from './weite.js?v=3';   // 🌍 riesige Welt um jede Karte
@@ -538,6 +538,26 @@ function probe(name, laut = 1, pause = 0.08) {
   const g = a.createGain(); g.gain.value = Math.min(1.2, laut);
   s.connect(g); g.connect(hauptLaut); s.start(0, probenAb.get(s.buffer) || 0);
   return true;
+}
+// 🌴 Hintergrund-Geräusche einer Karte (aus der Werkbank). Die Aufnahmen wechseln sich ab und gehen weich ineinander über.
+const STIMMUNG = { urwald: { laut: 0.5, dateien: [1, 2, 3, 4].map(n => `urwald_stimmung_v${n}`) } };
+const stimmung = { karte: null, puffer: [], quellen: [], bis: 0, zuletzt: -1 };
+function stimmungUpdate(id) {
+  if (!ac || !hauptLaut) return;
+  const S = STIMMUNG[id], t = ac.currentTime;
+  if (stimmung.karte !== id) {   // andere Karte: die alte leise ausblenden
+    for (const q of stimmung.quellen) { q.g.gain.cancelScheduledValues(t); q.g.gain.setValueAtTime(q.g.gain.value, t); q.g.gain.linearRampToValueAtTime(0, t + 0.8); try { q.s.stop(t + 0.9); } catch (e) { /* schon aus */ } }
+    const puffer = []; Object.assign(stimmung, { karte: id, puffer, quellen: [], bis: 0, zuletzt: -1 });
+    for (const name of S ? S.dateien : []) fetch(`assets/sounds/${name}.ogg`).then(r => r.arrayBuffer()).then(b => ac.decodeAudioData(b)).then(p => puffer.push(p)).catch(() => { /* dann ohne */ });
+  }
+  const n = stimmung.puffer.length;
+  if (!S || !n || t < stimmung.bis - 0.5) return;
+  let i = Math.floor(Math.random() * n); if (i === stimmung.zuletzt) i = (i + 1) % n; stimmung.zuletzt = i;
+  const s = ac.createBufferSource(), g = ac.createGain(), ab = Math.max(t, stimmung.bis), weich = 1.5, ende = ab + stimmung.puffer[i].duration;
+  s.buffer = stimmung.puffer[i]; s.connect(g); g.connect(hauptLaut);
+  g.gain.setValueAtTime(0, ab); g.gain.linearRampToValueAtTime(S.laut, ab + weich); g.gain.setValueAtTime(S.laut, ende - weich); g.gain.linearRampToValueAtTime(0, ende);
+  s.start(ab); stimmung.bis = ende - weich;
+  stimmung.quellen = [...stimmung.quellen.slice(-1), { s, g }];
 }
 // 👣 Dumpfe Schritte und Aufpraller der Monster. ton: Datei · laut · weit: so viele Meter hört man es · tief: Höhe vom Bass-Wumms
 // dumpf: alles über dieser Frequenz wird leiser · schritt: so viele Meter bis zum nächsten Schritt
@@ -6582,6 +6602,7 @@ function schleife(jetzt) {
       let nf = 99; for (const e of affen.values()) if (e !== ich && istMonster(e) && istFaul(e)) nf = Math.min(nf, e.pos.distanceTo(ich.pos));   // 🧟 (er ist leise: man hört ihn erst ganz nah)
       if (nf < 11) probe('faul_stoehnen', clamp(1 - nf / 11, 0.1, 1) * 0.5);
     }
+    stimmungUpdate(karte.id);
     vogelT -= dt; if (vogelT <= 0) { vogelT = rnd(2, 7); if (ac && karte.klang) karte.klang({ ton, rauschen }); }
   } else {
     // Menü: Kamera kreist langsam um den großen Baum
