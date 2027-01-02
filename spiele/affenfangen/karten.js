@@ -377,6 +377,7 @@ export function weitereKarten(w) {
       streuen(90, new THREE.ConeGeometry(0.18, 0.55, 10), M({ color: 0xff6a1a, roughness: 0.6 }), z => { const x = (z() - 0.5) * 92, zz = (z() - 0.5) * 92; return belegt(x, zz, 0.4) ? null : [x, 0.27, zz, 1]; });
       streuen(40, new THREE.BoxGeometry(1.4, 0.8, 0.08), M({ map: TEX.bake, roughness: 0.6 }), z => { const x = (z() - 0.5) * 92, zz = (z() - 0.5) * 92; return belegt(x, zz, 0.6) ? null : [x, 0.4, zz, 1]; });
       streuen(220, new THREE.DodecahedronGeometry(0.25, 0), MAT.stein, z => { const x = (z() - 0.5) * 94, zz = (z() - 0.5) * 94; return belegt(x, zz, 0.2) ? null : [x, 0.05, zz, 0.5 + z() * 1.2, z() * 6, 0.4]; });
+      baustellenDeko();
       // 💡 Flutlichtmasten
       for (const [x, z] of [[-30, 30], [30, -30], [0, 44], [-44, 0], [44, 10]]) {
         saeule(x, z, 0.15, 0, 10, MAT.stahl, 'stein');
@@ -388,6 +389,46 @@ export function weitereKarten(w) {
     wander() { return new THREE.Vector3((Math.random() - 0.5) * 88, 0, (Math.random() - 0.5) * 88); },
     menuKamera: kreisen(32, 12, 6),
     klang(s) { if (Math.random() < 0.6) { s.rauschen(0.05, 3000, 4, 0.08); s.ton(900, 0.06, 0.04, 'square', 600, 0.25); } else s.ton(80, 1.2, 0.03, 'sawtooth', 60); },   // 🔨 Hämmern, Motor
+  };
+
+  // 🦺 Alles hier ist nur zum Anschauen: man stößt nirgends an
+  const baustellenDeko = () => {
+    const bild = (b, h, male) => { const c = document.createElement('canvas'); c.width = b; c.height = h; male(c.getContext('2d'), zufall(b + h)); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return M({ map: t, transparent: true, alphaTest: 0.05, roughness: 0.9, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2 }); };
+    const platz = (q, r) => { const x = (q() - 0.5) * 92, zz = (q() - 0.5) * 92; return belegt(x, zz, r) ? null : [x, zz]; };
+    const liegend = (b, t) => { const g = new THREE.PlaneGeometry(b, t); g.rotateX(-Math.PI / 2); return g; };
+    // 💧 Pfützen und 🛞 Reifenspuren
+    const pfuetze = new THREE.CircleGeometry(1, 20); pfuetze.rotateX(-Math.PI / 2);
+    streuen(22, pfuetze, M({ color: 0x5a6a70, roughness: 0.05, metalness: 0.6, transparent: true, opacity: 0.75 }), q => { const p = platz(q, 1.6); return p && [p[0], 0.012 + q() * 0.004, p[1], 0.5 + q() * 1.1, q() * 6, 1]; });
+    const spur = bild(128, 512, g => { g.fillStyle = '#4a341855'; for (const x of [14, 88]) for (let y = 0; y < 512; y += 22) { g.beginPath(); g.moveTo(x, y); g.lineTo(x + 13, y + 9); g.lineTo(x + 26, y); g.lineTo(x + 26, y + 10); g.lineTo(x + 13, y + 19); g.lineTo(x, y + 10); g.fill(); } });
+    streuen(40, liegend(1.7, 6.8), spur, q => { const p = platz(q, 2); return p && [p[0], 0.018 + q() * 0.004, p[1], 1, q() * 6]; });
+    // ⛰️ Sand- und Kieshaufen
+    for (const [farbe, n] of [[0xe0b860, 16], [0x8a8880, 12]]) { const g = new THREE.ConeGeometry(1.4, 0.75, 14, 3), pos = g.attributes.position, z = zufall(n); for (let i = 0; i < pos.count; i++) if (pos.getY(i) > -0.3 && pos.getY(i) < 0.3) pos.setXYZ(i, pos.getX(i) * (0.8 + z() * 0.45), pos.getY(i), pos.getZ(i) * (0.8 + z() * 0.45)); g.translate(0, 0.37, 0);
+      streuen(n, g, M({ color: farbe, roughness: 1, flatShading: true }), q => { const p = platz(q, 1.5); return p && [p[0], 0, p[1], 0.5 + q() * 0.7, q() * 6]; }, true); }
+    // 🧱 lose Ziegel, Bretter und Zementsäcke
+    const ziegel = new THREE.BoxGeometry(0.4, 0.14, 0.2), brett = new THREE.BoxGeometry(2.2, 0.06, 0.24), sack = new THREE.SphereGeometry(0.4, 10, 8); sack.scale(1, 0.42, 0.62);
+    streuen(240, ziegel, M({ color: 0xb0482c, roughness: 0.9 }), q => { const p = platz(q, 0.3); return p && [p[0], 0.07, p[1], 1, q() * 6]; }, true);
+    streuen(70, brett, M({ color: 0xa87a44, roughness: 0.9 }), q => { const p = platz(q, 1.2); return p && [p[0], 0.03 + q() * 0.02, p[1], 1, q() * 6]; });
+    const stapel = []; const zz0 = zufall(77); for (let i = 0; i < 400 && stapel.length < 16; i++) { const p = platz(zz0, 1); if (p) stapel.push([...p, zz0() * 6]); }
+    let n = 0; streuen(stapel.length * 3, sack, M({ color: 0xcfc6ae, roughness: 1 }), () => { const k = n % 3, [x, zz, a] = stapel[Math.floor(n++ / 3)]; return [x + (k === 1 ? Math.cos(a) * 0.25 : k ? 0 : -Math.cos(a) * 0.25), k === 2 ? 0.45 : 0.16, zz - (k === 1 ? Math.sin(a) * 0.25 : k ? 0 : -Math.sin(a) * 0.25), 1, a]; }, true);
+    // ⚠️ Mauer rundherum: gelb-schwarze Streifen und Warnschilder
+    const streifen = bild(256, 64, g => { g.fillStyle = '#f2c214'; g.fillRect(0, 0, 256, 64); g.fillStyle = '#1c1c1c'; for (let x = -64; x < 256; x += 64) { g.beginPath(); g.moveTo(x, 64); g.lineTo(x + 32, 64); g.lineTo(x + 96, 0); g.lineTo(x + 64, 0); g.fill(); } });
+    const dreieck = zeichen => bild(128, 128, g => { g.fillStyle = '#f2c214'; g.strokeStyle = '#1c1c1c'; g.lineWidth = 9; g.lineJoin = 'round'; g.beginPath(); g.moveTo(64, 10); g.lineTo(120, 112); g.lineTo(8, 112); g.closePath(); g.fill(); g.stroke(); g.fillStyle = '#1c1c1c'; zeichen(g); });
+    const schilder = [dreieck(g => { g.fillRect(57, 45, 14, 38); g.beginPath(); g.arc(64, 96, 8, 0, 7); g.fill(); }), dreieck(g => { g.beginPath(); g.arc(64, 80, 24, Math.PI, 0); g.fill(); g.fillRect(33, 80, 62, 9); }),
+      dreieck(g => { g.beginPath(); g.moveTo(72, 40); g.lineTo(46, 80); g.lineTo(62, 80); g.lineTo(54, 106); g.lineTo(84, 68); g.lineTo(66, 68); g.fill(); })];
+    const wand = (x, y, t, mat, b, h) => { for (const [px, pz, ry] of [[t, -47.98, 0], [t, 47.98, Math.PI], [-47.98, t, Math.PI / 2], [47.98, t, -Math.PI / 2]]) if (!belegt(px * 0.985, pz * 0.985, 0.05) || y > 2) { const m = deko(new THREE.PlaneGeometry(b, h), mat, px, y, pz, false); m.rotation.y = ry; } };
+    for (let t = -46; t <= 46; t += 4) wand(0, 0.5, t, streifen, 4, 0.8);
+    for (let t = -40, k = 0; t <= 40; t += 11, k++) wand(0, 3.2, t, schilder[k % 3], 1.5, 1.5);
+    // 🟧 Fangnetze an den Kanten der Rohbauten
+    const netz = bild(256, 64, g => { g.strokeStyle = '#ff6a14'; g.lineWidth = 3; for (let x = 0; x <= 256; x += 14) { g.beginPath(); g.moveTo(x, 4); g.lineTo(x, 60); g.stroke(); } for (let y = 8; y <= 60; y += 13) { g.beginPath(); g.moveTo(0, y); g.lineTo(256, y); g.stroke(); } g.lineWidth = 8; g.beginPath(); g.moveTo(0, 5); g.lineTo(256, 5); g.stroke(); });
+    for (const [x0, z0, x1, z1, stock] of [[-27, -27, -15, -15, 4], [15, 16, 25, 26, 3], [-46, -46, -36, -36, 6]]) for (let st = 1; st <= stock; st++) {
+      const y = st * 4 + 0.9, mx = (x0 + x1) / 2, mz = (z0 + z1) / 2, seite = [[mx, z0, 0, x1 - x0], [x1, mz, Math.PI / 2, z1 - z0], [mx, z1, 0, x1 - x0], [x0, mz, Math.PI / 2, z1 - z0]];
+      for (const [x, zz, ry, l] of [seite[st % 4], seite[(st + 1) % 4]]) { const m = deko(new THREE.PlaneGeometry(l, 1), netz, x, y, zz, false); m.rotation.y = ry; }
+    }
+    // 🏙️ Hinter der Mauer: die Stadt
+    const fenster = bild(64, 128, (g, z) => { g.fillStyle = '#9aa6b4'; g.fillRect(0, 0, 64, 128); for (let x = 6; x < 60; x += 15) for (let y = 6; y < 124; y += 16) { g.fillStyle = z() < 0.25 ? '#ffe9a0' : '#3f5a78'; g.fillRect(x, y, 9, 10); } });
+    fenster.transparent = false;
+    const haus = new THREE.BoxGeometry(9, 22, 9); haus.translate(0, 11, 0);
+    let h = 0; streuen(44, haus, fenster, q => { const k = h++ % 44, seite = k % 4, t = -55 + Math.floor(k / 4) * 11 + q() * 3, a = 60 + q() * 12; return [seite < 2 ? t : (seite === 2 ? -a : a), -q() * 6, seite < 2 ? (seite ? a : -a) : t, 0.8 + q() * 0.4, 0, 0.5 + q() * 0.9]; });
   };
 
   // ❄️ EISBERG: nach der Zeichnung vom Kind, steht in eisberg.js
