@@ -9,7 +9,7 @@ import { minenKarte } from './minenschacht.js?v=16';
 import { daecherKarte } from './daecher.js?v=6';
 import { urwaldKarte } from './urwald.js?v=5';
 import { schlossKarte } from './schloss.js?v=1';
-import { hinterzimmerKarte } from './hinterzimmer.js?v=1';
+import { hinterzimmerKarte } from './hinterzimmer.js?v=2';
 export function weitereKarten(w) {
   const { THREE, kiste, saeule, deko, boden, malTextur, flecken, zufall } = w;
 

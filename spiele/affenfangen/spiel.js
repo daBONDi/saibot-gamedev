@@ -19,7 +19,7 @@ if (VR_TEST) {
     window.vrTestGeraet = geraet;
   } catch (e) { console.warn('VR-Emulator konnte nicht laden', e); }
 }
-import { weitereKarten } from './karten.js?v=76';
+import { weitereKarten } from './karten.js?v=77';
 import { warteraumBauen } from './warteraum.js?v=3';
 import { fotosFuerKarte, fotoMerken, fotoStand } from './texturen.js?v=2';
 import { weiteBauen, WEIT, THEMEN as WEIT_THEMEN } from './weite.js?v=3';   // 🌍 riesige Welt um jede Karte
@@ -1816,7 +1816,7 @@ function alleEntfernen() { for (const id of [...affen.keys()]) affeEntfernen(id)
 // 👻 Wer gefangen ist, wird durchsichtig (das Modell wird manchmal neu gebaut → jedes Bild prüfen)
 function geistAussehen(e) {
   const m = e.modell; if (!m) return;
-  const geist = !!(e.knast && geistModus());
+  const geist = !!(e.knast && geistModus() && e.pos.y < KOPIE.y - 20);   // (in der Lobby ist man ganz normal)
   if (!!m.userData.geist === geist) return;
   m.userData.geist = geist;
   m.traverse(o => {
@@ -3073,7 +3073,7 @@ function botUpdate(e, dt) {
   else if (e.boden) {
     const r = Math.exp(-dt * 8); e.vel.x *= r; e.vel.z *= r;
     e.kiT -= dt;
-    if (e.kiT <= 0 && !armlos(e)) botDenken(e);   // ohne Arme bleibt er liegen
+    if (e.kiT <= 0 && !armlos(e)) { if (e.inKopie) botWarteHuepfen(e); else botDenken(e); }   // ohne Arme bleibt er liegen
   }
   e.vel.y -= SCHWERKRAFT * dt * (istSandbox() ? sb.schwerkraft : 1) * (karte.schwer ? karte.schwer(e.pos) : 1);
   kaminHops(e, dt); kaminFlug(e);
@@ -3082,7 +3082,7 @@ function botUpdate(e, dt) {
   if (k.boden && !e.boden && vy < -6) laermMachen(e, -vy / 18);
   if (k.schuss) kaminSchuss(e, k.schuss); else if (k.huepf) e.vel.y = 13;
   // 🧗 An Wänden und Stämmen festhalten und hochklettern
-  if (k.wand && e.kletterT <= 0 && !festgehalten(e) && !armlos(e) && -(vx * k.wnx + vz * k.wnz) > 0.8) {
+  if (k.wand && !e.inKopie && e.kletterT <= 0 && !festgehalten(e) && !armlos(e) && -(vx * k.wnx + vz * k.wnz) > 0.8) {
     if (Math.random() < (grVon(e) > 1.6 || grVon(e) < 0.5 ? 0 : e.kletterLust ?? 0.55)) kletterStart(e, k.wnx, k.wnz);
     else {
       // lieber außen herum: an der Wand entlang abdrehen
@@ -3096,7 +3096,7 @@ function botUpdate(e, dt) {
   // Steckt fest?
   if (e.pos.distanceTo(e.letztePos) < 1.2 * dt) e.steckT += dt; else e.steckT = Math.max(0, e.steckT - dt);
   e.letztePos.copy(e.pos);
-  if (karte.draussen && !karte.weit && karte.draussen(e.pos)) { if (e === ich) meldung(`${karte.draussenText || '🌊 Platsch! Das Meer ist eiskalt'}<br><small>Zurück zum Start …</small>`, '#9fd8ff', 1.8); if (!karte.draussenText) SFX.platsch(); zufallsSpawn(e.pos); e.vel.set(0, 0, 0); }
+  if (karte.draussen && !karte.weit && !e.inKopie && karte.draussen(e.pos)) { if (e === ich) meldung(`${karte.draussenText || '🌊 Platsch! Das Meer ist eiskalt'}<br><small>Zurück zum Start …</small>`, '#9fd8ff', 1.8); if (!karte.draussenText) SFX.platsch(); zufallsSpawn(e.pos); e.vel.set(0, 0, 0); }
   if (e.pos.y < (karte.absturz ?? -5) || Math.abs(e.pos.x) > karte.rand + 6 || Math.abs(e.pos.z) > karte.rand + 6) { if (e === ich && karte.absturz) meldung('🌌 Ins All getrieben!<br><small>Zurück zur Station …</small>', '#9fd8ff', 1.8); zufallsSpawn(e.pos); e.vel.set(0, 0, 0); }
   // 🐒 Hände: aufstützen, abstoßen, nach vorne schwingen (animation.js)
   if (e.aHop) e.aHop.g = SCHWERKRAFT * (karte.schwer ? karte.schwer(e.pos) : 1);
@@ -4461,9 +4461,32 @@ function lobbyKopieBauen() {
   }
   kiste(-16, KOPIE.y - 1, -16, 16, KOPIE.y, 32, MAT.fels, 'stein').visible = false;   // Boden zum Draufstehen
   kiste(15, KOPIE.y, 5, 16, KOPIE.y + 4, 9, MAT.fels, 'stein').visible = false;   // Bunker-Tür bleibt zu
+  lobbyKopie.traverse(o => { o.castShadow = false; });   // kein Schatten auf die Karte darunter
   fotosFuerKarte(lobbyKopie);
 }
+// 🤖 Gefangene Bots kommen auch in die Lobby und hoppeln dort vor dem Tablet herum (das rechnet der Gastgeber)
+function botsInDieLobby(dt) {
+  if ((netz.aktiv && !netz.host) || !spiel.laeuft || karte.lobby || spiel.modus === 'raeuber' || spiel.modus === 'frei') return;
+  for (const e of affen.values()) {
+    if (e.art !== 'bot') continue;
+    if (!e.knast) {   // wieder dabei: zurück auf die Karte
+      if (e.inKopie && e.pos.y > KOPIE.y - 20) { zufallsSpawn(e.pos); e.vel.set(0, 0, 0); }
+      e.inKopie = false; e.warteT = 0; continue;
+    }
+    e.warteT = (e.warteT || 0) + dt;
+    if (e.warteT < WARTE_NACH || e.zerrupft || e.gepacktVon || e.plattT > 0) continue;
+    if (!lobbyKopie || lobbyKopie.parent !== kartenGruppe) { lobbyKopieBauen(); e.inKopie = false; }
+    if (e.inKopie && e.pos.y > KOPIE.y - 5) continue;
+    e.inKopie = true; ganzMachen(e); e.klettern = null; e.vel.set(0, 0, 0); e.kiT = rnd(0.3, 1.2);
+    e.pos.set(KOPIE.x + rnd(-19, -15), KOPIE.y + 0.5, KOPIE.z + rnd(-4, 3)); e.letztePos.copy(e.pos);
+  }
+}
+function botWarteHuepfen(e) {   // gemütlich herumhüpfen, ohne die Tablet-Ecke zu verlassen
+  const dx = KOPIE.x + rnd(-19, -15) - e.pos.x, dz = KOPIE.z + rnd(-4, 3) - e.pos.z, d = Math.hypot(dx, dz) || 1, t = Math.min(3, d * 1.5);
+  e.vel.set(dx / d * t, 3, dz / d * t); e.ry = Math.atan2(-dx, -dz); e.kiT = rnd(0.8, 2.2); e.boden = false;
+}
 function warteUpdate(dt) {
+  botsInDieLobby(dt);
   const raus = ich && ich.knast && spiel.laeuft && !karte.lobby && spiel.modus !== 'raeuber' && spiel.modus !== 'frei';
   const cam = () => (WARTE ||= warteraumBauen({ THREE, szene, renderer, affen, grVon, auge: AUGE_MONSTER, meineKamera: kamera }));
   if (!raus) {

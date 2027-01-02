@@ -30,6 +30,24 @@ export function hinterzimmerKarte(w, { MAT, M, streuen }) {
   // ---------- 🎨 ----------
   const leiste = M({ color: 0x8a7238, roughness: 0.8 }), holz = M({ color: 0x7a5632, roughness: 0.8 });
 
+  // 🖍️ Gemalte Bilder für die Wände (durchsichtig, wo nichts ist)
+  const bild = (b, h, male, extra = {}) => { const c = document.createElement('canvas'); c.width = b; c.height = h; male(c.getContext('2d'), zufall(b + h)); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return M({ map: t, transparent: true, alphaTest: 0.05, roughness: 0.95, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, ...extra }); };
+  const strich = (g, l, farbe, w) => { g.strokeStyle = farbe; g.lineWidth = w; g.lineCap = g.lineJoin = 'round'; g.beginPath(); l.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y)); g.stroke(); };
+  const tuer = bild(128, 256, g => { g.fillStyle = '#5a4a24'; g.fillRect(0, 0, 128, 256); g.fillStyle = '#a8904e'; g.fillRect(9, 9, 110, 247); for (const [y, h] of [[24, 92], [134, 100]]) { g.strokeStyle = '#7a6530'; g.lineWidth = 4; g.strokeRect(24, y, 80, h); } g.fillStyle = '#d8d8c8'; g.beginPath(); g.arc(102, 132, 7, 0, 7); g.fill(); });
+  const rot = '#7a1c10', schwarz = '#241c10';
+  const kritzel = [
+    bild(128, 128, g => { strich(g, [[12, 70], [104, 62]], rot, 9); strich(g, [[76, 36], [112, 62], [82, 94]], rot, 9); }),                                   // Pfeil
+    bild(128, 128, g => { g.strokeStyle = schwarz; g.lineWidth = 6; g.beginPath(); g.arc(64, 64, 48, 0, 7); g.stroke(); strich(g, [[44, 40], [46, 56]], schwarz, 9); strich(g, [[82, 40], [80, 56]], schwarz, 9); strich(g, [[34, 80], [48, 96], [64, 100], [82, 94], [96, 78]], schwarz, 6); }),   // Grinsen
+    bild(128, 128, g => { for (let k = 0; k < 3; k++) { const x = 10 + k * 40; for (let i = 0; i < 4; i++) strich(g, [[x + i * 8, 40], [x + i * 8 - 2, 88]], schwarz, 4); if (k < 2) strich(g, [[x - 5, 78], [x + 30, 50]], schwarz, 4); } }),   // Strichliste
+    bild(128, 128, g => { for (const [x, y] of [[40, 36], [76, 70]]) { g.fillStyle = rot; g.beginPath(); g.ellipse(x, y + 22, 13, 17, 0, 0, 7); g.fill(); for (let i = 0; i < 4; i++) strich(g, [[x - 10 + i * 7, y + 6], [x - 16 + i * 11, y - 14]], rot, 6); } }),   // Handabdrücke
+    bild(128, 128, g => { g.fillStyle = schwarz; g.font = 'bold 110px serif'; g.textAlign = 'center'; g.fillText('?', 64, 104); }),
+  ];
+  const fetzen = bild(128, 256, (g, z) => { g.fillStyle = '#8f8a78'; g.beginPath(); g.moveTo(36, 0); g.lineTo(96, 0); for (let y = 20; y < 190; y += 24) g.lineTo(84 + z() * 24 - y * 0.15, y); g.lineTo(62, 206); for (let y = 180; y > 0; y -= 24) g.lineTo(34 + z() * 20 + y * 0.05, y); g.fill(); g.fillStyle = '#c8b060'; g.beginPath(); g.moveTo(48, 196); g.lineTo(100, 168); g.lineTo(82, 250); g.fill(); g.strokeStyle = '#00000055'; g.lineWidth = 3; g.stroke(); });
+  const dose = bild(64, 64, g => { g.fillStyle = '#e8e0c0'; g.fillRect(8, 8, 48, 48); g.fillStyle = '#2a2418'; for (const x of [24, 40]) { g.beginPath(); g.arc(x, 32, 5, 0, 7); g.fill(); } });
+  const zettel = bild(64, 90, (g, z) => { g.fillStyle = '#f2eedc'; g.fillRect(2, 2, 60, 86); g.fillStyle = '#6a6458'; for (let y = 14; y < 78; y += 9) g.fillRect(9, y, 24 + z() * 22, 2); });
+  const wasserfleck = bild(128, 128, (g, z) => { for (let k = 0; k < 9; k++) { const x = 40 + z() * 48, y = 40 + z() * 48, r = 16 + z() * 22, v = g.createRadialGradient(x, y, 0, x, y, r); v.addColorStop(0, '#5a3a1055'); v.addColorStop(0.85, '#5a3a1066'); v.addColorStop(1, '#5a3a1000'); g.fillStyle = v; g.fillRect(0, 0, 128, 128); } });
+  const loch = new THREE.MeshBasicMaterial({ color: 0x0c0a04 }), platte = M({ color: 0xc8bc8a, roughness: 1 }), kabel = M({ color: 0x1c1a14, roughness: 0.7 }), rohr = M({ color: 0x8a8270, roughness: 0.5, metalness: 0.5 });
+
   const karte = {
     id: 'backrooms', name: '🟨 Backrooms', rand: RAND, folgen: true, zimmer: true,
     stimmung: { himmel: 0x2a2410, nebel: 0xbfae6a, near: 8, far: 52, hemi: 0xfff3c0, boden: 0x8a7a40, hemiI: 1.7, sonne: 0, sonneFarbe: 0xffffff },
@@ -89,6 +107,47 @@ export function hinterzimmerKarte(w, { MAT, M, streuen }) {
         for (const s of [-1, 1]) { K(s < 0 ? -RAND - 1 : RAND, 0, -RAND - 1, s < 0 ? -RAND : RAND + 1, h, RAND + 1); K(-RAND, 0, s < 0 ? -RAND - 1 : RAND, RAND, h, s < 0 ? -RAND : RAND + 1); }
         for (let x = -36; x <= 36; x += 6) for (let zz = -36; zz <= 36; zz += 6) if (!inPoly(x, zz, ausD) && linie(x, zz, ausD, true) > 1.2) { deko(lampe, MAT.lampe, x, h - 0.03, zz, false); if (z() < 0.3 && linie(x, zz, ausD, true) > 4 && Math.abs(Math.abs(x) - 24) > 5 && Math.abs(Math.abs(zz) - 24) > 5) K(x + 2, 0, zz + 2, x + 3, h, zz + 3); }
       }
+      // ---------- 🕯️ Grusel-Deko (nur zum Anschauen, man stößt nirgends an) ----------
+      // Alle Wand-Seiten: Außenwände, dicke Blöcke und der Pfeiler
+      const seiten = AUS.map((a, i) => [a, AUS[(i + 1) % AUS.length]]);
+      for (const [a, b, c, d] of [...BLOECKE, PFEILER]) { const e = [P([a, b]), P([c, b]), P([c, d]), P([a, d])]; e.forEach((q, i) => seiten.push([q, e[(i + 1) % 4]])); }
+      const laengen = seiten.map(([a, b]) => Math.hypot(b[0] - a[0], b[1] - a[1])), summe = laengen.reduce((a, b) => a + b, 0);
+      // Zufälliger Platz an einer Wand, der so breit frei ist: [x, z, Boden, Drehung]
+      const wandPlatz = (q, breit) => {
+        let r = q() * summe, i = 0; while (r > laengen[i]) r -= laengen[i++];
+        const [a, b] = seiten[i], l = laengen[i]; if (l < breit + 0.6) return null;
+        const u = (breit / 2 + 0.3 + q() * (l - breit - 0.6)) / l, quer = Math.abs(a[1] - b[1]) < 0.01, x = a[0] + (b[0] - a[0]) * u, zz = a[1] + (b[1] - a[1]) * u, d = i < AUS.length ? D : 0;
+        for (const s of [1, -1]) {
+          const nx = quer ? 0 : s, nz = quer ? s : 0, vx = x + nx * (d + 0.4), vz = zz + nz * (d + 0.4);
+          if (!inPoly(vx, vz, AUS) || [-0.5, 0, 0.5].some(k => fest(vx + nz * k * breit, vz + nx * k * breit, 0.05))) continue;
+          if ([STIEGE_L, STIEGE_R, BALKON].some(k => rechteck(k, vx, vz, 0.3)) || (weit && Math.hypot(vx - X(TOR[0]), vz - Z(TOR[1])) < 3.5)) return null;
+          return [x + nx * (d + 0.012), zz + nz * (d + 0.012), inHalle(vx, vz) ? 0 : OG, Math.atan2(nx, nz)];
+        }
+        return null;
+      };
+      const anWand = (anzahl, geo, mat, breit, hoch, groesse = () => 1) => streuen(anzahl, geo, mat, q => { const p = wandPlatz(q, breit); return p && [p[0], p[2] + hoch(q), p[1], groesse(q), p[3]]; });
+      anWand(18, new THREE.PlaneGeometry(1.2, 2.4), tuer, 1.4, () => 1.2);                       // 🚪 Türen, die nirgends hinführen
+      kritzel.forEach((m, i) => anWand(16, new THREE.PlaneGeometry(0.8 + i % 2 * 0.1, 0.8), m, 0.9, q => 1.1 + q() * 1.1, q => 0.7 + q() * 0.7));
+      anWand(60, new THREE.PlaneGeometry(0.8, 1.6), fetzen, 0.9, q => 2.5 - q() * 0.5, q => 0.7 + q() * 0.7);
+      anWand(45, new THREE.PlaneGeometry(0.16, 0.16), dose, 0.3, () => 0.4);
+      // 📄 Zettel am Boden
+      const frei = (q, r) => { const x = -28 + q() * 56, zz = -37 + q() * 75; return inPoly(x, zz, AUS) && !fest(x, zz, r) && ![STIEGE_L, STIEGE_R, BALKON].some(k => rechteck(k, x, zz, r)) ? [x, zz] : null; };
+      const blattGeo = new THREE.PlaneGeometry(0.24, 0.34); blattGeo.rotateX(-Math.PI / 2);
+      streuen(260, blattGeo, zettel, q => { const p = frei(q, 0.3); return p && [p[0], (inHalle(p[0], p[1]) ? 0 : OG) + 0.02 + q() * 0.012, p[1], 0.8 + q() * 0.5]; });
+      // 🟤 Wasserflecken an der Decke
+      const fleckGeo = new THREE.PlaneGeometry(2.2, 2.2); fleckGeo.rotateX(Math.PI / 2);
+      streuen(60, fleckGeo, wasserfleck, q => { const p = frei(q, 0.6); return p && [p[0], H - 0.012, p[1], 0.5 + q()]; });
+      // 🕳️ Kaputte Decken-Platten: Loch, eine Platte hängt schief heraus, Kabel baumeln
+      const dunkel = new THREE.PlaneGeometry(1.1, 1.1); dunkel.rotateX(Math.PI / 2);
+      const haengt = new THREE.BoxGeometry(1.05, 0.04, 1.05); haengt.translate(0.52, 0, 0); haengt.rotateZ(-0.85); haengt.translate(-0.55, 0, 0);
+      const draht = new THREE.TubeGeometry(new THREE.CatmullRomCurve3([[0, 0, 0], [0.08, -0.45, 0.05], [-0.06, -0.85, 0.12], [0.1, -1.05, 0.02]].map(v => new THREE.Vector3(...v))), 12, 0.018, 5);
+      const decke = q => { const p = frei(q, 1.2); return p && [p[0], H - 0.02, p[1], 1]; };
+      streuen(22, dunkel, loch, decke); streuen(22, haengt, platte, decke); streuen(22, draht, kabel, decke);
+      streuen(50, draht, kabel, q => { const p = frei(q, 0.4); return p && [p[0], H, p[1], 0.5 + q() * 0.6, q() * 6]; });
+      // 🔧 Rohre in der Monster-Halle
+      AUS.forEach(([a, b], i) => { const [c, d] = AUS[(i + 1) % AUS.length], mx = (a + c) / 2, mz = (b + d) / 2, quer = Math.abs(b - d) < 0.01, l = Math.hypot(c - a, d - b), s = inHalle(mx + (quer ? 0 : 0.5), mz + (quer ? 0.5 : 0)) ? 1 : inHalle(mx - (quer ? 0 : 0.5), mz - (quer ? 0.5 : 0)) ? -1 : 0;
+        if (!s || l < 2 || (weit && Math.abs(b - Z(TOR[1])) < 0.1)) return;
+        for (const [y, r] of [[5.5, 0.11], [5.15, 0.06]]) { const m = deko(new THREE.CylinderGeometry(r, r, l - 0.5, 8), rohr, mx + (quer ? 0 : s * 0.38), y, mz + (quer ? s * 0.38 : 0), false); m.rotation[quer ? 'z' : 'x'] = Math.PI / 2; } });
       karte.fest = fest;
     },
     // 📦 freie Plätze für Kleinkram: [x, z, Bodenhöhe]
