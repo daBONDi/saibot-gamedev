@@ -11,7 +11,10 @@
     const AUF = new Date('2027-01-05T19:00:00+01:00').getTime();
     // 🔑 Test-Tür: nur am eigenen PC kommt man mit ?test hinein
     const TEST = ['localhost', '127.0.0.1'].includes(location.hostname) && /[?&](vr)?test\b/.test(location.search);   // auch ?vrtest (VR-Testknopf im Menü)
-    window.SPIEL_ZU = Date.now() < AUF && !TEST;
+    // 🤫 Geheimcode: auf dem Timer-Schild tippen. Gilt, bis man den Tab schließt.
+    const CODE = 'admin';
+    let admin = false; try { admin = sessionStorage.getItem('affenfangen-admin') === '1'; } catch (e) { /* egal */ }
+    window.SPIEL_ZU = Date.now() < AUF && !TEST && !admin;
     if (window.SPIEL_ZU) document.documentElement.classList.add('zu');
   </script>
   <style>
@@ -71,6 +74,15 @@
   <div id="baustelle"><div><p style="font-size:4rem;margin:0">🚧🐒🚧</p><h1>Projekt in Arbeit</h1><p>Bald große Neueröffnung! 🎉</p>
     <div id="timer"><span><b id="tT">0</b><small>Tage</small></span><span><b id="tH">00</b><small>Stunden</small></span><span><b id="tM">00</b><small>Minuten</small></span><span><b id="tS">00</b><small>Sekunden</small></span></div></div></div>
   <script>
+    if (window.SPIEL_ZU) {
+      let getippt = '';
+      addEventListener('keydown', e => {
+        if (e.key.length !== 1) return;
+        getippt = (getippt + e.key.toLowerCase()).slice(-CODE.length);
+        if (getippt !== CODE) return;
+        try { sessionStorage.setItem('affenfangen-admin', '1'); location.reload(); } catch (err) { /* ohne Speicher keine Tür */ }
+      });
+    }
     if (window.SPIEL_ZU) (function ticken() {
       const rest = Math.max(0, Math.ceil((AUF - Date.now()) / 1000));
       if (!rest) return location.reload();
