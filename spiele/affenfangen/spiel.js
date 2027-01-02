@@ -4447,7 +4447,7 @@ function jellyUpdate(dt) {
     if (!q.g) { q.g = new THREE.Sprite(jellyBlase ||= jellyBild()); szene.add(q.g); }
     const auf = Math.min(1, (2.4 - q.t) * 7);   // aufpoppen
     q.g.scale.set(1.5 * auf, 0.5 * auf, 1);
-    q.g.position.copy(b.pos); q.g.position.y += (istMonster(b) ? 2.1 : 1.35) * grVon(b) + Math.sin(q.t * 14) * 0.04;
+    q.g.position.copy(b.pos); q.g.position.y += (istMonster(b) ? 2.5 : 1.85) * grVon(b) + Math.sin(q.t * 14) * 0.04;
   }
 }
 function zerrupfUpdate(dt) {
