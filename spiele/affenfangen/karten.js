@@ -451,6 +451,57 @@ export function weitereKarten(w) {
   const LX = -28, LZ = 10, schildWelt = schild;   // Mittelpunkt vom Lobby-Bunker
   const galerie = [];   // 👹 Monster auf Sockeln
   let wahlRing = null;
+  // 👹 Monster-Raum: dunkler Raum hinter der Lobby, jedes Monster schwebt auf einem Podest über rotem Leuchten (hier in Welt-Koordinaten)
+  const bildTex = (b, h, malen) => { const c = document.createElement('canvas'); c.width = b; c.height = h; malen(c.getContext('2d'), b, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; };
+  const leucht = o => new THREE.MeshBasicMaterial({ toneMapped: false, ...o });
+  function monsterRaum(K) {
+    const wand = M({ color: 0x1b1512, roughness: 0.95 }), bodenM = M({ color: 0x4a3a30, roughness: 0.9 }), blech = M({ color: 0x6a5e52, metalness: 0.35, roughness: 0.6 }), dunkel = M({ color: 0x141010, roughness: 0.6 });
+    const rot = leucht({ color: 0xd01008 }), orange = 0xffa020;
+    w.kiste(-44, 0, 26, -43, 6, 41, wand, 'stein'); w.kiste(-13, 0, 26, -12.2, 6, 41, wand, 'stein'); w.kiste(-44, 0, 40, -12.2, 6, 41, wand, 'stein'); w.kiste(-44, 6, 26, -12.2, 6.4, 41, wand, 'stein');
+    const flach = (b, h, m, x, y, z, rx, ry) => { const o = w.deko(new THREE.PlaneGeometry(b, h), m, x, y, z, false); o.rotation.set(rx, ry, 0); return o; };
+    flach(30, 14, bodenM, -28, 0.02, 33, -Math.PI / 2, 0);
+    for (const [x, b] of [[-41, 4], [-23.25, 20.5]]) flach(b, 6, wand, x, 3, 26.02, 0, 0);
+    flach(5.5, 2.4, wand, -36.25, 4.8, 26.02, 0, 0);
+    // gestrichelte orange Linie rundherum
+    for (const [x, z, b, ry] of [[-28, 39.97, 30, Math.PI], [-42.97, 33, 14, Math.PI / 2], [-13.03, 33, 14, -Math.PI / 2]]) {
+      const t = bildTex(64, 8, g => { g.fillStyle = '#ffa020'; g.fillRect(0, 0, 40, 8); }); t.wrapS = THREE.RepeatWrapping; t.repeat.set(b / 0.55, 1);
+      flach(b, 0.06, leucht({ map: t, transparent: true }), x, 2.4, z, 0, ry);
+    }
+    // Eingang
+    for (const x of [-39.06, -33.44]) w.deko(new THREE.BoxGeometry(0.16, 3.6, 1.1), rot, x, 1.8, 25.5, false);
+    w.deko(new THREE.BoxGeometry(5.8, 0.16, 1.1), rot, -36.25, 3.65, 25.5, false);
+    schild(['👹 MONSTER-RAUM', 'Such dir dein Monster aus!'], -36.25, 4.6, 24.93, Math.PI, 5, '#ff5a4a', 1.5);
+    // Das rote Leuchten: nach oben blasser und gepixelt
+    const glut = bildTex(256, 32, (g, b, h) => { for (let y = 0; y < h; y += 2) for (let x = (y / 2 % 2) * 2; x < b; x += 4) { g.fillStyle = `rgba(255,255,255,${0.25 + 0.6 * y / h})`; g.fillRect(x, y, 2, 2); } g.fillStyle = '#fff'; g.fillRect(0, h - 7, b, 7); });
+    glut.magFilter = THREE.NearestFilter;
+    galerie.length = 0;
+    const liste = w.monsterListe ? w.monsterListe() : [], n = liste.length;
+    liste.forEach(([typ, name, waffe], i) => {
+      const q = n > 1 ? i / (n - 1) * 2 - 1 : 0, x = -28 - q * 12.4, z = 36.8 - q * q * 3;   // im Bogen, von links nach rechts
+      w.saeule(x, z, 1.1, 0, 0.9, blech, 'metall').visible = false;
+      const okta = (r1, r2, h, m, y, offen = false) => w.deko(new THREE.CylinderGeometry(r1, r2, h, 8, 1, offen, Math.PI / 8), m, x, y, z, false);
+      okta(1.05, 1.18, 0.9, blech, 0.45);
+      const band = bildTex(1024, 64, g => { g.fillStyle = '#b8a890'; g.fillRect(0, 0, 1024, 64); g.fillStyle = '#1a1210'; g.font = 'bold 34px monospace'; g.textAlign = 'center'; g.textBaseline = 'middle'; for (let j = 0; j < 4; j++) g.fillText(name.toUpperCase(), 128 + j * 256, 34, 240); });
+      okta(1.14, 1.16, 0.24, M({ map: band, roughness: 0.8, emissive: 0xffffff, emissiveMap: band, emissiveIntensity: 0.25 }), 0.68, true);
+      const glutM = leucht({ map: glut, color: 0xff1408, transparent: true, side: THREE.DoubleSide, depthWrite: false });
+      okta(0.98, 0.98, 0.85, glutM, 1.33, true);
+      // Lampe an der Decke
+      w.deko(new THREE.CylinderGeometry(0.16, 0.16, 0.8, 8), dunkel, x, 5.6, z, false); okta(1.05, 1.15, 0.35, dunkel, 5.05);
+      okta(0.86, 0.86, 0.05, rot, 4.85);
+      const rand = w.deko(new THREE.TorusGeometry(0.94, 0.02, 4, 8), leucht({ color: orange }), x, 4.86, z, false); rand.rotation.set(Math.PI / 2, 0, Math.PI / 8);
+      const schein = w.deko(new THREE.CircleGeometry(1.9, 24), leucht({ color: 0xff1008, transparent: true, opacity: 0.16, depthWrite: false }), x, 0.04, z, false); schein.rotation.x = -Math.PI / 2;
+      // Name schwebt darüber
+      const schrift = bildTex(512, 160, g => { g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = 'bold 56px monospace'; g.fillStyle = '#ff3ac8'; g.fillText(name.toUpperCase(), 256, 50, 500); g.font = 'bold 40px monospace'; g.fillStyle = '#eee'; g.fillText(waffe.toUpperCase(), 256, 115, 500); });
+      flach(2.4, 0.75, leucht({ map: schrift, transparent: true, depthWrite: false }), x, 4.15, z - 0.4, 0, Math.PI);
+      // Knopf vorne: draufdrücken = dieses Monster nehmen
+      const knopf = w.deko(new THREE.BoxGeometry(0.5, 0.22, 0.14), leucht({ color: 0xff3020 }), x, 0.34, z - 1.14, false);
+      K.push({ art: 'monster', wert: typ, pos: new THREE.Vector3(x, 0.45, z - 1.25), r: 0.6, mesh: knopf });
+      let m = null;
+      if (w.monsterBauen) { m = w.monsterBauen(typ); m.position.set(x, 1.75 + (m.userData.sockel || 0), z); m.scale.multiplyScalar(0.85); m.traverse(o => { o.castShadow = true; }); w.gruppe.add(m); galerie.push({ typ, m, x, z, glut: glutM }); }
+    });
+    wahlRing = w.deko(new THREE.TorusGeometry(1.22, 0.07, 6, 8), leucht({ color: 0xffd23f }), 0, 0.93, 36, false);
+    wahlRing.rotation.x = Math.PI / 2; wahlRing.visible = false;
+  }
   const lobby = {
     id: 'lobby', name: '🏠 Lobby', rand: 118, lobby: true, hopser: true, startRy: 0,
     get navi() { return w.mine().navi; }, get patrouille() { return w.mine().patrouille; },   // 👹 die Monster in der Mine nebenan
@@ -477,19 +528,7 @@ export function weitereKarten(w) {
       tablets.length = 0;
       tablets.push(tabletBauen(-9.6 + LX, 0.5 + LZ, Math.PI / 2, '#ffb070'), tabletBauen(9.6 + LX, 0.5 + LZ, -Math.PI / 2, '#6fd3ff'));
       K.push({ art: 'tablet', nr: 0, pos: tablets[0].mitte, r: 2.2 }, { art: 'tablet', nr: 1, pos: tablets[1].mitte, r: 2.2 });
-      // 👹 Monster-Galerie: jedes Monster dreht sich auf seinem Sockel, davor ein Knopf zum Aussuchen
-      galerie.length = 0;
-      const liste = w.monsterListe ? w.monsterListe() : [];
-      const MFARBEN = ['#9dff6a', '#c8ccd2', '#b8d070', '#ff5a5a', '#8a8aff', '#ffb070'];
-      liste.forEach(([typ, name, waffe], i) => {
-        const h = Math.ceil(liste.length / 2), k = i < h ? i : i - h, x = (i < h ? -1 : 1) * (4.1 + k * Math.min(3, 9.4 / Math.max(1, h - 1))), z = -9.2, farbe = MFARBEN[i % MFARBEN.length];
-        saeule(x, z, 1.0, 0, 0.6, MAT.fels, 'stein');
-        deko(new THREE.TorusGeometry(1.0, 0.06, 6, 28), M({ color: new THREE.Color(farbe), emissive: new THREE.Color(farbe), emissiveIntensity: 0.6 }), x, 0.62, z, false).rotation.x = Math.PI / 2;
-        if (w.monsterBauen) { const m = w.monsterBauen(typ); m.position.set(x + LX, 1.15 + (m.userData.sockel || 0), z + LZ); m.scale.multiplyScalar(0.85); m.traverse(o => { o.castShadow = true; }); w.gruppe.add(m); galerie.push({ typ, m, x: x + LX, z: z + LZ }); }
-        schild([name, waffe], x, 3.3, z, 0, Math.min(2.7, 9.4 / Math.max(1, h - 1) - 0.12), farbe, 0.85);   // (aussuchen jetzt am 📱 Tablet)
-      });
-      wahlRing = deko(new THREE.TorusGeometry(1.25, 0.1, 8, 32), M({ color: 0xffd23f, emissive: 0xffd23f, emissiveIntensity: 1.2 }), 0, 0.7, -9.2, false);
-      wahlRing.rotation.x = Math.PI / 2; wahlRing.visible = false;
+      monsterRaum(K);
       // 🔴 Der große rote LOS-Knopf auf dem Podest
       kiste(-1.6, 0, 9.4, 1.6, 0.3, 12.2, stahl, 'metall');
       saeule(0, 10.5, 0.9, 0.3, 0.55, M({ color: 0x444444, roughness: 0.6 }), 'stein');
@@ -516,7 +555,8 @@ export function weitereKarten(w) {
       const g = galerie.find(x => x.typ === typ);
       if (!wahlRing) return;
       wahlRing.visible = !!g;
-      if (g) wahlRing.position.set(g.x, 0.7, g.z);
+      if (g) wahlRing.position.set(g.x, 0.93, g.z);
+      for (const o of galerie) o.glut.color.set(o === g ? 0xffb010 : 0xff1408);   // mein Podest leuchtet gold
       this.gewaehlt = typ;
     },
     tablets,
@@ -555,16 +595,17 @@ export function weitereKarten(w) {
     menuKamera(t, k) { k.position.set(LX + Math.cos(t) * 10, 5, LZ + Math.sin(t) * 10); k.lookAt(LX, 2, LZ); },
     update(dt, zeit) {
       w.mine().karte.update(dt, zeit);
-      const inMine = w.kamera.position.z < -14; for (const g of galerie) g.m.visible = !inMine;
+      const p = w.kamera.position, inMine = p.z < -14; for (const g of galerie) g.m.visible = !inMine;
+      if (w.licht) w.licht.intensity = p.z > 25.6 && p.x < -12.5 ? 0.75 : this.stimmung.hemiI;   // im Monster-Raum ist es dunkel
       for (const k of this.knoepfe) if (k.mesh && k.mesh.userData.portal) k.mesh.material.emissiveIntensity = 0.7 + Math.sin(zeit * 3 + k.pos.x) * 0.25;
       for (const g of galerie) {
         const meins = g.typ === this.gewaehlt;
-        g.m.rotation.y = meins ? Math.sin(zeit * 1.5) * 0.4 : zeit * 0.6 + g.x;   // meins schaut nach vorne und wackelt
-        g.m.position.y = 1.15 + (g.m.userData.sockel || 0) + (meins ? Math.abs(Math.sin(zeit * 4)) * 0.15 : 0);
+        g.m.rotation.y = Math.PI + Math.sin(zeit * (meins ? 1.5 : 0.5) + g.x) * (meins ? 0.4 : 0.2);   // alle schauen zum Eingang
+        g.m.position.y = 1.75 + (g.m.userData.sockel || 0) + Math.sin(zeit * 1.6 + g.x) * 0.06 + (meins ? Math.abs(Math.sin(zeit * 4)) * 0.12 : 0);
         if (g.m.userData.wackel) g.m.userData.wackel(zeit + g.x);
         if (g.m.userData.pose) g.m.userData.pose(zeit + g.x);
       }
-      if (wahlRing) wahlRing.rotation.z = zeit;
+      if (wahlRing) wahlRing.rotation.z = zeit * 0.5;
     },
     klang(s) { w.mine().karte.klang(s); },
   };

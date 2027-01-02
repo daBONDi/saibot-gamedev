@@ -214,11 +214,11 @@ export function basisBauen(w) {
     tueren.clear(); dinge.clear(); erze = []; kastenLicht = []; leserLicht = null; netz = null; sicherungen = 2; FERN.length = 0; fallen.clear(); bomben.length = 0;
     const X0 = -43, X1 = -13, Z0 = -5, Z1 = 25, HL = 7, X = -28;
     boden(MAT.beton, 'stein', 240, 120);
-    kiste(X0 - 1, 0, Z0 - 1, X0, HL, Z1 + 1, MAT.weiss); for (const [a, b, y] of [[Z0 - 1, 15.5, 0], [18.5, Z1 + 1, 0], [15.5, 18.5, TH]]) kiste(X1, y, a, X1 + 1, HL, b, MAT.weiss); kiste(X0, 0, Z1, X1, HL, Z1 + 1, MAT.weiss);
+    kiste(X0 - 1, 0, Z0 - 1, X0, HL, Z1 + 1, MAT.weiss); for (const [a, b, y] of [[Z0 - 1, 15.5, 0], [18.5, Z1 + 1, 0], [15.5, 18.5, TH]]) kiste(X1, y, a, X1 + 1, HL, b, MAT.weiss); for (const [a, b, y] of [[X0, -39, 0], [-33.5, X1, 0], [-39, -33.5, 3.6]]) kiste(a, y, Z1, b, HL, Z1 + 1, MAT.weiss);   // Südwand mit Tür zum 👹 Monster-Raum
     kiste(X0, 0, Z0 - 1, X - 1.5, HL, Z0, MAT.weiss); kiste(X + 1.5, 0, Z0 - 1, X1, HL, Z0, MAT.weiss); kiste(X - 1.5, 3, Z0 - 1, X + 1.5, HL, Z0, MAT.weiss);
     kiste(X0 - 1, HL, Z0 - 1, X1 + 1, HL + 0.4, Z1 + 1, MAT.weiss);
     for (const x of [-38, -28, -18]) for (const z of [0, 7, 14, 21]) deko(new THREE.BoxGeometry(2.4, 0.1, 0.5), MAT.lampe, x, HL - 0.06, z, false);
-    for (const [w0, x, z, b, t] of [[0, X0 + 0.03, 10, 0.06, 30], [0, X1 - 0.03, 10, 0.06, 30], [0, X, Z1 - 0.03, 30, 0.06]]) deko(new THREE.BoxGeometry(b, 0.35, t), MAT.streif, x, 0.9, z, false);   // farbiger Streifen rundherum
+    for (const [w0, x, z, b, t] of [[0, X0 + 0.03, 10, 0.06, 30], [0, X1 - 0.03, 10, 0.06, 30], [0, -41, Z1 - 0.03, 4, 0.06], [0, -23.25, Z1 - 0.03, 20.5, 0.06]]) deko(new THREE.BoxGeometry(b, 0.35, t), MAT.streif, x, 0.9, z, false);   // farbiger Streifen rundherum
     // Säulen mit Laufstegen zum Klettern, Rohre an der Decke
     for (const x of [X - 6.4, X + 6.4]) { for (const z of [4.2, 20.6]) kiste(x - 0.4, 0, z - 0.4, x + 0.4, HL, z + 0.4, MAT.weiss); kiste(x - 0.9, 4.2, 3.2, x + 0.9, 4.4, 21.6, MAT.metall, 'metall'); for (const d of [-0.85, 0.85]) kiste(x + d - 0.04, 5, 3.2, x + d + 0.04, 5.1, 21.6, MAT.warn, 'metall'); }
     for (const x of [-41.8, -14.2]) { const m = deko(G.zyl, MAT.metall, x, 6.4, 10, false); m.scale.set(0.16, 30, 0.16); m.rotation.x = Math.PI / 2; }

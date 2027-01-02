@@ -1314,5 +1314,6 @@ window.SPRACH_TEXTE = {
  "🪑 Stell dich an einen Sessel": "🪑 Stand next to an armchair",
  "🤖 Der Computer denkt …": "🤖 The computer is thinking …",
  "⬜ Weiß ist dran": "⬜ White to move",
- "⬛ Schwarz ist dran": "⬛ Black to move"
+ "⬛ Schwarz ist dran": "⬛ Black to move",
+ "👹 MONSTER-RAUM": "👹 MONSTER ROOM", "Such dir dein Monster aus!": "Pick your monster!"
 };

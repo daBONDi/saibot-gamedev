@@ -17,14 +17,14 @@ if (VR_TEST) {
     window.vrTestGeraet = geraet;
   } catch (e) { console.warn('VR-Emulator konnte nicht laden', e); }
 }
-import { weitereKarten } from './karten.js?v=69';
+import { weitereKarten } from './karten.js?v=70';
 import { fotosFuerKarte, fotoMerken, fotoStand } from './texturen.js?v=2';
 import { weiteBauen, WEIT, THEMEN as WEIT_THEMEN } from './weite.js?v=3';   // 🌍 riesige Welt um jede Karte
 import * as ANI from './animation.js?v=2';
 import { koerperSpiel } from './koerper.js?v=5';
 import { meshSchnitt } from './schnitt.js?v=2';
 import { speedrunBauen, SR_ZEIT } from './speedrun.js?v=12';
-import { basisBauen, basisTyp, MINEN_ZAHL } from './basis.js?v=18';
+import { basisBauen, basisTyp, MINEN_ZAHL } from './basis.js?v=19';
 import { verwandlungBauen, VW_ZEIT } from './verwandlung.js?v=5';
 import { kinoGrafik } from './grafik.js?v=4';
 import { aufgabenBauen } from './aufgaben.js?v=2';
@@ -297,7 +297,7 @@ const GRAS_MAT = new THREE.MeshStandardMaterial({ map: TEX.gras, roughness: 1 })
 //  🗺️ Alle Karten
 // ---------------------------------------------------------------------
 const WK = weitereKarten({ THREE, kiste, saeule, deko, boden, malTextur, flecken, zufall, gruppe: kartenGruppe, koll: KOLL, fassbar: FASSBAR, spielMat: MAT, wiese: GRAS_MAT,
-  ich: () => ich, klang: () => (ac ? { ton, rauschen } : null), probe: (n, l) => probe(n, l, 0.5), meldung: (h, f, d) => meldung(h, f, d),
+  ich: () => ich, licht: himmel, klang: () => (ac ? { ton, rauschen } : null), probe: (n, l) => probe(n, l, 0.5), meldung: (h, f, d) => meldung(h, f, d),
   monsterListe: () => MONSTER_TYPEN.map(t => [t, MONSTER[t].name, monsterFrei(t) ? WAFFEN[MONSTER[t].waffe].name : `🔒 noch ${monsterFehlt(t)} Fänge`]), monsterBauen: t => lobbyMonster(t), kamera, mine: () => ({ bauen: BA.lobbyBauen, karte: BA.karte, navi: BA.karte.navi, patrouille: BA.karte.patrouille }) });
 // 👹 Monster für die Lobby-Galerie: mit Waffe und Armen in Pose
 function lobbyMonster(typ) {
