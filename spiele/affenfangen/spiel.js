@@ -18,7 +18,7 @@ if (VR_TEST) {
   } catch (e) { console.warn('VR-Emulator konnte nicht laden', e); }
 }
 import { weitereKarten } from './karten.js?v=72';
-import { warteraumBauen } from './warteraum.js?v=1';
+import { warteraumBauen } from './warteraum.js?v=2';
 import { fotosFuerKarte, fotoMerken, fotoStand } from './texturen.js?v=2';
 import { weiteBauen, WEIT, THEMEN as WEIT_THEMEN } from './weite.js?v=3';   // 🌍 riesige Welt um jede Karte
 import * as ANI from './animation.js?v=2';
@@ -4434,13 +4434,18 @@ function manuellUpdate(e, z, j, dt) {
 const zQ = new THREE.Quaternion(), zV = new THREE.Vector3(), zW = new THREE.Vector3();
 // 📺 Erwischt? Dann ab in den Warteraum, bis die Runde vorbei ist
 let WARTE = null;
+const CAM_WAND = [-13.1, 2.5, -0.5, -Math.PI / 2];   // rechte Lobby-Wand, neben den Tagesaufgaben: x, y, z, Drehung
 function warteUpdate(dt) {
   const raus = ich && ich.knast && spiel.laeuft && !karte.lobby && spiel.modus !== 'raeuber' && spiel.modus !== 'frei';
-  if (!raus) { if (WARTE) { WARTE.weg(); if (ich) ich.warteT = 0; } return; }
+  const cam = () => (WARTE ||= warteraumBauen({ THREE, szene, renderer, affen, grVon, auge: AUGE_MONSTER, meineKamera: kamera }));
+  if (!raus) {
+    if (ich) ich.warteT = 0;
+    if (spiel.laeuft && karte.lobby) cam().update(dt, vr.an, CAM_WAND); else if (WARTE) WARTE.weg();   // 📺 in der Lobby hängt das Tablet an der Wand
+    return;
+  }
   ich.warteT = (ich.warteT || 0) + dt;
   if (ich.warteT < WARTE_NACH || ich.zerrupft || ich.plattT > 0) return;
-  WARTE ||= warteraumBauen({ THREE, szene, renderer, affen, istMonster, grVon, auge: AUGE_MONSTER });
-  WARTE.update(dt, vr.an);
+  cam().update(dt, vr.an);
   ich.pos.copy(WARTE.ort); ich.vel.set(0, 0, 0); for (const h of hand) h.fest = false;
   kamera.position.set(WARTE.ort.x, WARTE.ort.y + AUGE, WARTE.ort.z); kamera.rotation.set(nick, gier, 0, 'YXZ'); kamera.updateMatrixWorld();
   for (const m of [...ichArme, ...ichHaende]) m.visible = false;
