@@ -292,3 +292,7 @@
 - `assets/sounds/jelly_bean_v1.ogg` – KI-Stimme (Chatterbox), Prompt: "Haha! Jelly Bean! Jelly Bean!", Seed 679124360, 2027-01-02
 - `assets/sounds/jelly_bean_v2.ogg` – KI-Stimme (Chatterbox), Prompt: "Haha! Jelly Bean! Jelly Bean!", Seed 2119584394, 2027-01-02
 - `assets/sounds/jelly_bean_v3.ogg` – KI-Stimme (Chatterbox), Prompt: "Haha! Jelly Bean! Jelly Bean!", Seed 1485279409, 2027-01-02
+- `assets/sounds/urwald_stimmung_v1.ogg` – KI-Soundeffekt (Stable Audio 3), Prompt: "dense tropical rainforest ambience, many exotic birds calling, insects chirping, distant frogs, leaves rustling, calm, continuous background, no music", Seed 2033342489, 2027-01-02
+- `assets/sounds/urwald_stimmung_v2.ogg` – KI-Soundeffekt (Stable Audio 3), Prompt: "dense tropical rainforest ambience, many exotic birds calling, insects chirping, distant frogs, leaves rustling, calm, continuous background, no music", Seed 685607923, 2027-01-02
+- `assets/sounds/urwald_stimmung_v3.ogg` – KI-Soundeffekt (Stable Audio 3), Prompt: "dense tropical rainforest ambience, many exotic birds calling, insects chirping, distant frogs, leaves rustling, calm, continuous background, no music", Seed 707450066, 2027-01-02
+- `assets/sounds/urwald_stimmung_v4.ogg` – KI-Soundeffekt (Stable Audio 3), Prompt: "dense tropical rainforest ambience, many exotic birds calling, insects chirping, distant frogs, leaves rustling, calm, continuous background, no music", Seed 1569793362, 2027-01-02
