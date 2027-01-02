@@ -17,8 +17,8 @@ if (VR_TEST) {
     window.vrTestGeraet = geraet;
   } catch (e) { console.warn('VR-Emulator konnte nicht laden', e); }
 }
-import { weitereKarten } from './karten.js?v=73';
-import { warteraumBauen } from './warteraum.js?v=2';
+import { weitereKarten } from './karten.js?v=74';
+import { warteraumBauen } from './warteraum.js?v=3';
 import { fotosFuerKarte, fotoMerken, fotoStand } from './texturen.js?v=2';
 import { weiteBauen, WEIT, THEMEN as WEIT_THEMEN } from './weite.js?v=3';   // 🌍 riesige Welt um jede Karte
 import * as ANI from './animation.js?v=2';
@@ -67,7 +67,7 @@ const BOT_NAMEN = ['Kokos', 'Mango', 'Flitzi', 'Wuschel', 'Bambus', 'Kiwi', 'Zap
 const MODUS_NAME = { lava: '👹 Monster-Seuche', fangen: '🖐️ Klassisch Fangen', ausscheidung: '🚪 Ausscheidung', raeuber: '👮 Räuber und Gendarm', ein: '👹 1 Monster', zwei: '👹👹 2 Monster', jagd: '🔁 Immer-Wieder-Fangen', verwandlung: '🎭 Verwandlung', speedrun: '⚡ Speedrun', basis: '⛏️ Mine', sandbox: '🧪 Sandbox', frei: '🌴 Freies Klettern' };
 const START_SCHUTZ = 3;   // so viele Sekunden kann am Rundenanfang keiner gefangen werden
 const JAGD_ZIEL = 15, JAGD_MONSTER = 2, JAGD_SCHUTZ = 3;   // 🔁 Immer-Wieder-Fangen: so oft müssen die Monster jemanden erwischen
-const FEST_AFFEN = 4, FEST_ZEIT = 120;   // 👹 „1 Monster“ und „2 Monster“: immer 4 Affen und 2 Minuten, wer gefangen ist, ist raus
+const FEST_ZEIT = 120;   // 👹 „1 Monster“ und „2 Monster“: immer 2 Minuten, die Zahl der Affen stellt man ein, wer gefangen ist, ist raus
 const festeMonster = m => m === 'ein' ? 1 : m === 'zwei' ? 2 : 0;
 const RUNDEN_ZEIT = { verwandlung: VW_ZEIT, ein: 120, zwei: 120, jagd: 180, speedrun: 300, basis: 99999, sandbox: 99999, raeuber: 180, lava: 150, parasit: 150, fangen: 120, ausscheidung: 120, frei: 0 };
 const asAn = () => spiel.modus === 'ausscheidung';   // 🚪 wer am Ende der Zeit Monster ist, ist raus
@@ -2067,7 +2067,7 @@ const jagdMonster = () => +$('hunter').value || JAGD_MONSTER;
 function botZahl(menschen, modus = spiel.modus) {
   if (modus === 'speedrun') return 0;   // ⚡ hier läuft Zischs Geist mit
   if (modus === 'basis') return ($('hunter').value === 'auto' ? 2 : +$('hunter').value) + MINEN_ZAHL;   // ⛏️ alle Bots sind Monster (dazu kommen die, die immer in der Mine herumlaufen)
-  if (festeMonster(modus)) return Math.max(0, FEST_AFFEN + festeMonster(modus) - menschen);
+  if (festeMonster(modus)) return Math.max(0, +$('affenZahl').value + festeMonster(modus) - menschen);
   if (modus === 'ausscheidung' && menschen + (+$('bots').value || 0) < 3) return Math.max(0, 3 - menschen);   // 🚪 mindestens 3, sonst ist es gleich aus
   if (modus === 'verwandlung') return VW.botZahl(menschen, +$('bots').value);
   if (modus === 'jagd') return Math.max(0, +$('affenZahl').value + jagdMonster() - menschen);
@@ -3492,11 +3492,6 @@ function erwischen(a, b, teil) {
     for (const teil of ['armL', 'armR']) if (!b.fehlt.has(teil)) ereignis({ k: 'abgerissen', wer: b.id, von: a.id, teil });
     b.schutzT = 12; a.kiT = 0.8; return;   // eine Weile lassen die Monster die Bohne in Ruhe
   }
-  // 📺 Spieler, die erwischt werden, sind raus und warten im Warteraum (Bots spielen normal weiter)
-  if (b.art !== 'bot' && (spiel.modus === 'lava' || spiel.modus === 'fangen')) {
-    if (b.knast) return;
-    knastSetzen(b, true); a.schutzT = 1; ereignis({ k: 'plattgemacht', wer: b.id, von: a.id, teil }); return;
-  }
   if (spiel.modus === 'jagd') {   // 🧸 zählt – und gleich ploppt er ganz weit weg wieder auf
     if (b.jagdTot || spiel.phase !== 'laeuft') return;
     b.jagdTot = 0.01; b.schutzT = 9; a.rgFang = (a.rgFang || 0) + 1;
@@ -4434,23 +4429,43 @@ function manuellUpdate(e, z, j, dt) {
   }
 }
 const zQ = new THREE.Quaternion(), zV = new THREE.Vector3(), zW = new THREE.Vector3();
-// 📺 Erwischt? Dann ab in den Warteraum, bis die Runde vorbei ist
-let WARTE = null;
+// 📺 Raus? Dann bist du in der Lobby. Die Runde braucht ihre Karte weiter, darum hängt eine Kopie der Lobby weit darüber
+let WARTE = null, lobbyKopie = null;
 const CAM_WAND = [-13.1, 2.5, -0.5, -Math.PI / 2];   // rechte Lobby-Wand, neben den Tagesaufgaben: x, y, z, Drehung
+const KOPIE = { x: 28, y: 200, z: -10 };   // so weit ist die Kopie verschoben (mitten über der Karte)
+function lobbyKopieBauen() {
+  const k0 = KOLL.length, c0 = kartenGruppe.children.length, L = KARTEN.lobby;
+  L.bauen(); L.galerieRuhig(); L.tafelMalen(lobbyZeilen());
+  L.tabletMalen(0, '👕 Anziehen', []); L.tabletMalen(1, '🎮 Spielmodus', []);
+  lobbyKopie = new THREE.Group(); for (const o of kartenGruppe.children.slice(c0)) lobbyKopie.add(o);
+  lobbyKopie.position.set(KOPIE.x, KOPIE.y, KOPIE.z); kartenGruppe.add(lobbyKopie);
+  for (const c of KOLL.slice(k0)) {
+    for (const k of ['x', 'x0', 'x1']) if (c[k] !== undefined) c[k] += KOPIE.x;
+    for (const k of ['z', 'z0', 'z1']) if (c[k] !== undefined) c[k] += KOPIE.z;
+    c.y0 += KOPIE.y; c.y1 += KOPIE.y;
+  }
+  kiste(-16, KOPIE.y - 1, -16, 16, KOPIE.y, 32, MAT.fels, 'stein').visible = false;   // Boden zum Draufstehen
+  kiste(15, KOPIE.y, 5, 16, KOPIE.y + 4, 9, MAT.fels, 'stein').visible = false;   // Bunker-Tür bleibt zu
+  fotosFuerKarte(lobbyKopie);
+}
 function warteUpdate(dt) {
   const raus = ich && ich.knast && spiel.laeuft && !karte.lobby && spiel.modus !== 'raeuber' && spiel.modus !== 'frei';
   const cam = () => (WARTE ||= warteraumBauen({ THREE, szene, renderer, affen, grVon, auge: AUGE_MONSTER, meineKamera: kamera }));
   if (!raus) {
-    if (ich) ich.warteT = 0;
+    if (ich) { ich.warteT = 0; ich.inKopie = false; }
     if (spiel.laeuft && karte.lobby) cam().update(dt, vr.an, CAM_WAND); else if (WARTE) WARTE.weg();   // 📺 in der Lobby hängt das Tablet an der Wand
     return;
   }
   ich.warteT = (ich.warteT || 0) + dt;
   if (ich.warteT < WARTE_NACH || ich.zerrupft || ich.plattT > 0) return;
-  cam().update(dt, vr.an);
-  ich.pos.copy(WARTE.ort); ich.vel.set(0, 0, 0); for (const h of hand) h.fest = false;
-  kamera.position.set(WARTE.ort.x, WARTE.ort.y + AUGE, WARTE.ort.z); kamera.rotation.set(nick, gier, 0, 'YXZ'); kamera.updateMatrixWorld();
-  for (const m of [...ichArme, ...ichHaende]) m.visible = false;
+  if (!lobbyKopie || lobbyKopie.parent !== kartenGruppe) lobbyKopieBauen();
+  if (!ich.inKopie) {   // einmal hinsetzen, danach kann man ganz normal herumlaufen
+    ich.inKopie = true; ich.pos.set(-18 + KOPIE.x, KOPIE.y + 0.5, -0.5 + KOPIE.z); ich.vel.set(0, 0, 0);
+    gier = -Math.PI / 2; nick = 0.15; ich.ry = gier; verlauf.length = 0; for (const h of hand) h.fest = false;
+    meldung('📺 Du bist in der Lobby!<br><small>Am Tablet siehst du, was die Monster sehen</small>', '#ffd23f', 3);
+  }
+  himmel.intensity = 2;
+  cam().update(dt, vr.an, [CAM_WAND[0] + KOPIE.x, CAM_WAND[1] + KOPIE.y, CAM_WAND[2] + KOPIE.z, CAM_WAND[3]]);
 }
 function zerrupfUpdate(dt) {
   for (const e of affen.values()) {
@@ -4805,7 +4820,7 @@ function ereignisZeigen(ev) {
     if (ev.wer !== ichId && neu) meldung(`🏁 ${name(ev.wer)}: ${SR.zeitText(ev.z)} ${SR.medaille(ev.z)}`, '#9fe8ff', 2);
     return;
   }
-  if (ev.k === 'zahl') { meldung(String(ev.n), '#fff', 0.9); SFX.piep(); }
+  if (ev.k === 'zahl') { meldung(netz.offen ? String(zahl(ev.n, 0, 99)) : String(ev.n), '#fff', 0.9); SFX.piep(); }
   else if (ev.k === 'los') {
     spiel.faenge = 0;
     packAllesWeg(); spiessAllesWeg();
@@ -4821,7 +4836,7 @@ function ereignisZeigen(ev) {
     else if (ich) {   // 👹🐒 groß und klar: Was bin ich?
       const m = spiel.modus, viele = [...affen.values()].filter(e => e.lava).length > 1;
       if (ich.lava) {
-        const tipp = { jagd: `Erwischt zusammen ${JAGD_ZIEL} Mal jemanden, bevor die Zeit um ist!`, ein: 'Fang in 2 Minuten alle 4 Affen!', zwei: 'Fangt in 2 Minuten alle 4 Affen!', raeuber: '👮 Gendarm: Fang die Räuber und bewach das 🔒 Gefängnis!', fangen: 'Fang jemanden, dann ist der dran!', ausscheidung: 'Fang jemanden und gib ab, sonst bist du RAUS, wenn die Zeit um ist!' }[m] || 'Fang alle!';
+        const tipp = { jagd: `Erwischt zusammen ${JAGD_ZIEL} Mal jemanden, bevor die Zeit um ist!`, ein: 'Fang in 2 Minuten alle Affen!', zwei: 'Fangt in 2 Minuten alle Affen!', raeuber: '👮 Gendarm: Fang die Räuber und bewach das 🔒 Gefängnis!', fangen: 'Fang jemanden, dann ist der dran!', ausscheidung: 'Fang jemanden und gib ab, sonst bist du RAUS, wenn die Zeit um ist!' }[m] || 'Fang alle!';
         meldung(`${monsterEmoji(ich.monsterTyp)} DU BIST ${viele ? 'EIN' : 'DAS'} MONSTER!<br><small>${tipp} R = ${waffeText()}</small>`, '#ff7a3d', 3.5); SFX.knurren();
       } else {
         const tipp = { jagd: `Die Monster brauchen ${JAGD_ZIEL} Fänge. Wer erwischt wird, kommt weit weg wieder!`, ein: 'Das Monster will dich fangen – halte 2 Minuten durch!', zwei: 'Zwei Monster jagen dich – halte 2 Minuten durch!', raeuber: '🦹 Räuber: Lauf weg! Käfig berühren = Freunde frei 🔓', ausscheidung: 'Lauf weg! Wer am Ende der Zeit ein Monster ist, ist raus!', parasit: 'Sei LEISE und versteck dich!', basis: '✋ Hand auf Beute = einsammeln · Bring sie hierher zum ♻️ Recycler · Sei leise, ein Monster HÖRT dich!' }[m] || 'Lauf weg!';
@@ -4889,7 +4904,7 @@ function ereignisZeigen(ev) {
     erwischtBild(ev);   // ganz normal fangen (zerrupfen)
     if (o) knastSetzen(o, true);   // 👻 danach ist er raus (Geist)
     SFX.gefangen();
-    if (ev.wer === ichId) { meldung('👻 GEFANGEN! Du bist raus.<br><small>Gleich kommst du in den Warteraum und siehst, was die Monster sehen 📺</small>', '#ffd166', 3); statistik(s => s.erwischt++); }
+    if (ev.wer === ichId) { meldung('👻 GEFANGEN! Du bist raus.<br><small>Gleich bist du in der Lobby und siehst am Tablet, was die Monster sehen 📺</small>', '#ffd166', 3); statistik(s => s.erwischt++); }
     else if (ev.von === ichId) { meldung(`🔎 ${name(ev.wer)} gefangen!`, '#ffb070', 1.5); statistik(s => s.gefangen++); bananenDazu(5, 'Gefangen!'); }
   }
   else if (ev.k === 'ausbruch' && Array.isArray(ev.wer)) {
@@ -4961,7 +4976,7 @@ function ereignisZeigen(ev) {
     if (j === ich) { ichPack = { opfer: o.id, h: j.packHand }; ichZupf = null; haltGier = gier; meldung(istFaul(j) ? '✊ GEPACKT!<br><small><b>Taste loslassen</b> = zu dir ranziehen (er bleibt in der Hand)</small>' : istHunter(j) ? '✊ GEPACKT!<br><small>Taste loslassen = absetzen · Ruck mit der Maus = Teil abreißen · <b>R = WERFEN</b> – am besten gegen eine Wand!</small>' : istHammer(j) ? '✊ GEPACKT!<br><small>Ziel mit dem Fadenkreuz und hau mit E oder R drauf – Kopf oder Bauch = gefangen!</small>' : istSaege(j) ? '✊ GEPACKT!<br><small>Halte E und säg an einer Stelle hin und her – da geht er DURCH! Überall am Körper. Kopf ab oder Bauch durch = gefangen</small>' : istCyborg(j) ? '✊ GEPACKT!<br><small>Ziel mit dem Fadenkreuz und hau mit E oder R zu – KOPF AB = gefangen!</small>' : istBohrer(j) ? '✊ GEPACKT!<br><small>Halte E und fahr mit der Maus über den Affen: überall ritzen! Still halten = durchbohren!</small>' : '✊ GEPACKT!<br><small>Ziel mit dem Fadenkreuz (für einen Arm zur Seite drehen), andere Hand halten – und RUCK mit der Maus!</small>', '#ffb070', 3); }
     else if (o === ich) meldung('😱 GEPACKT!<br><small>' + 'Jetzt trägt er dich herum …' + '</small>', '#ff7a3d', 3);
   }
-  else if (ev.k === 'tafel' && Array.isArray(ev.z)) { if (karte.lobby) karte.tafelMalen(ev.z.slice(0, 6).map(x => String(x).slice(0, 40))); }
+  else if (ev.k === 'tafel' && Array.isArray(ev.z)) { if (karte.lobby && !(netz.offen && !netz.host)) karte.tafelMalen(ev.z.slice(0, 6).map(x => String(x).slice(0, 40))); }
   else if (ev.k === 'biss') {   // 🧟 HAPPS
     const o = affen.get(ev.wer), j = affen.get(ev.von); if (!o || !j || !ZUPF_TEILE.includes(ev.teil)) return;
     o.gebissen = ev.teil; j.zupfTeil = ev.teil; j.beissT = BISS_ZEIT;
@@ -5145,7 +5160,7 @@ function ereignisZeigen(ev) {
   }
   else if (ev.k === 'ende') {
     packAllesWeg();
-    meldung(escapen(ev.text) + '<br><small>🏠 Gleich geht\'s zurück in die Lobby …</small>', '#ffd166', 5); SFX.sieg();
+    meldung(escapen(netz.offen && !netz.host ? '🏁 Runde vorbei!' : ev.text) + '<br><small>🏠 Gleich geht\'s zurück in die Lobby …</small>', '#ffd166', 5); SFX.sieg();
     if (VW.an()) VW.belohnung();
     else if (asAn() && ich) {
       if (!ich.knast && !ich.lava) { bananenDazu(30, 'Gewonnen!'); statistik(s => s.ueberlebt++); } else bananenDazu(5, 'Runde geschafft');
@@ -5420,6 +5435,8 @@ function zweiVerschiedene([a, b]) {
 function seekerSperre() {   // 👹 1 oder 2 Monster: Zeit, Monster-Zahl und Bots sind fest
   const sk = festeMonster($('modus').value) > 0;
   for (const id of ['zeit', 'hunter', 'bots']) $(id).disabled = sk;
+  let gemerkt = null; try { gemerkt = localStorage.getItem('affenfangen-affenZahl'); } catch (e) { /* egal */ }
+  if (!gemerkt) $('affenZahl').value = sk ? '4' : '6';
   const srm = $('modus').value === 'speedrun';   // ⚡ Karte wird ausgewürfelt, keine Bots, 5 Minuten
   if (srm) for (const id of ['zeit', 'hunter', 'bots']) $(id).disabled = true;
   if ($('modus').value === 'verwandlung') $('hunter').disabled = true;   // 🎭 immer genau einer
@@ -5427,7 +5444,7 @@ function seekerSperre() {   // 👹 1 oder 2 Monster: Zeit, Monster-Zahl und Bot
   $('karte').disabled = srm; $('srInfo').hidden = !srm;
   const jg = $('modus').value === 'jagd';   // 🔁 Immer-Wieder-Fangen: man stellt die Affen ein, die Bots füllen auf
   if (jg) $('bots').disabled = true;
-  $('affenZeile').hidden = !jg;
+  $('affenZeile').hidden = !jg && !sk;
 }
 $('modus').addEventListener('change', seekerSperre); seekerSperre();
 function menuKarte() { if (spiel.laeuft) return; kamera.userData.sr = false; karteLaden(karteWahl($('modus').value)); vorschauZeigen(); }   // im Menü sieht man die Strecke schon
@@ -5439,6 +5456,26 @@ for (const id of ['zeit', 'hunter', 'affenZahl']) {   // Einstellungen merken
 $('karte').onchange = () => { karteLaden($('karte').value); try { localStorage.setItem('affenfangen-karte', karte.id); } catch (e) { /* egal */ } };
 karteLaden($('karte').value);
 ladenKnopf();
+// 🌍 Offene Räume: jeder kann mitspielen. Darum nur gewürfelte Namen (übertragen wird nur die Nummer) und KEIN Sprachchat
+const OFFEN_PLAETZE = 6;
+const NAME_WIE = ['Flinke', 'Wilde', 'Freche', 'Mutige', 'Lustige', 'Schlaue', 'Leise', 'Bunte'], NAME_WAS = ['Banane', 'Kokosnuss', 'Mango', 'Ananas', 'Liane', 'Pfote', 'Nuss', 'Melone'];
+const nrOk = n => Math.abs(Math.floor(+n || 0)) % 6400;
+const offenName = n => { n = nrOk(n); return `${NAME_WIE[n % 8]} ${NAME_WAS[Math.floor(n / 8) % 8]} ${Math.floor(n / 64) + 1}`; };
+const wuerfelNr = () => Math.floor(Math.random() * 6400);
+const botName = n => BOT_NAMEN[nrOk(n) % BOT_NAMEN.length] + ' 🤖';
+function voiceAnmelden(peer) { if (netz.offen) peer.on('call', c => { try { c.close(); } catch (e) { /* egal */ } }); else voicePeer(peer); }
+async function offenSpielen() {
+  if (netz.peer || netz.suche) return;
+  netz.suche = true; let frei = 0;
+  for (let nr = 1; nr <= OFFEN_PLAETZE; nr++) {
+    $('status').textContent = '🔎 Suche einen offenen Raum …';
+    const was = await raumBeitreten('OFFEN' + nr);
+    if (was === 'drin') { netz.suche = false; return; }
+    if (was === 'leer' && !frei) frei = nr;
+  }
+  netz.suche = false;
+  if (frei) raumErstellen(0, 'OFFEN' + frei); else $('status').textContent = '😕 Alle offenen Räume sind gerade voll.';
+}
 function meinName() {
   const n = ($('name').value || '').trim().slice(0, 12) || 'Affe' + Math.floor(rnd(10, 99));
   try { localStorage.setItem('affenfangen-name', n); } catch (e) { /* egal */ }
@@ -5491,7 +5528,7 @@ function lobbyZeilen() {
   const sk = festeMonster($('modus').value) > 0;
   if ($('modus').value === 'speedrun') return ['Nächste Runde', 'Karte: 🎲 Zufalls-Strecke', 'Spiel: ⚡ Speedrun', `Schwierigkeit: ${opt('stufe')}`, 'Zeit: höchstens 5:00', '🔴 Roten Knopf drücken!'];
   if ($('modus').value === 'verwandlung') return ['Nächste Runde', `Karte: ${opt('karte').split(' (')[0]}`, 'Spiel: 🎭 Verwandlung', `Bots: ${botZahl(1, 'verwandlung')} · ${opt('stufe')}`, `Zeit: ${opt('zeit')} · 1 Verwandler`, '🔴 Roten Knopf drücken!'];
-  return ['Nächste Runde', `Karte: ${opt('karte').split(' (')[0]}`, `Spiel: ${opt('modus').split(' (')[0]}`, sk ? `${festeMonster($('modus').value)} Monster + 4 Affen · ${opt('stufe')}` : $('modus').value === 'jagd' ? `${$('affenZahl').value} Affen + ${jagdMonster()} Monster · ${opt('stufe')}` : `Bots: ${$('bots').value} · ${opt('stufe')}`, sk ? 'Zeit: 2:00 (fest)' : `Zeit: ${opt('zeit')} · Start-Monster: ${opt('hunter')}`, '🔴 Roten Knopf drücken!'];
+  return ['Nächste Runde', `Karte: ${opt('karte').split(' (')[0]}`, `Spiel: ${opt('modus').split(' (')[0]}`, sk ? `${$('affenZahl').value} Affen + ${festeMonster($('modus').value)} Monster · ${opt('stufe')}` : $('modus').value === 'jagd' ? `${$('affenZahl').value} Affen + ${jagdMonster()} Monster · ${opt('stufe')}` : `Bots: ${$('bots').value} · ${opt('stufe')}`, sk ? 'Zeit: 2:00 (fest)' : `Zeit: ${opt('zeit')} · Start-Monster: ${opt('hunter')}`, '🔴 Roten Knopf drücken!'];
 }
 function lobbyTafel() {
   if (!karte.lobby) return;
@@ -5523,7 +5560,7 @@ function lobbyKnopf(k) {
   if (k.art === 'laden') { if (document.pointerLockElement) document.exitPointerLock(); ladenAuf(); SFX.knopf(); return; }
   if (k.art === 'monster') { monsterWaehlen(k.wert); return; }   // 👹 jeder sucht sein eigenes Monster aus – auch Gäste
   if (gast) { meldung('🙋 Nur der Gastgeber kann das aussuchen.', '#ccc', 1.5); return; }
-  if ((k.art === 'zeit' || k.art === 'hunter' || k.art === 'bots') && festeMonster($('modus').value)) { SFX.knopf(); meldung('👹 In diesem Modus ist alles fest:<br><small>4 Affen, 2 Minuten</small>', '#ffd23f', 1.8); return; }
+  if ((k.art === 'zeit' || k.art === 'hunter' || k.art === 'bots') && festeMonster($('modus').value)) { SFX.knopf(); meldung('👹 Das ist in diesem Modus fest:<br><small>2 Minuten und die Zahl der Monster</small>', '#ffd23f', 1.8); return; }
   if (k.art === 'hunter' && $('modus').value === 'verwandlung') { SFX.knopf(); meldung('🎭 Hier gibt es immer genau einen Verwandler', '#ffd23f', 1.8); return; }
   if (k.art === 'karte') { $('karte').value = k.wert; try { localStorage.setItem('affenfangen-karte', k.wert); } catch (e) { /* egal */ } probe('portal_weich', 0.8, 0.5) || SFX.sonar(); }
   else if (k.art === 'modus') { $('modus').value = k.wert; seekerSperre(); SFX.knopf(); }
@@ -5575,8 +5612,8 @@ function tabletsMalen() {
     k1.push({ id: `${art}:1`, text: '▶', x: 758, y, b: 80, h: 60, aus: gast || fest });
   };
   zeile(290, '🗺️ Karte', 'karte', opt('karte'));
-  if (modus === 'jagd') zeile(356, '🐒 Affen', 'affenZahl', $('affenZahl').value);
-  else zeile(356, '🤖 Bots', 'bots', sk ? '4 (fest)' : $('bots').value, sk);
+  if (modus === 'jagd' || sk) zeile(356, '🐒 Affen', 'affenZahl', $('affenZahl').value);
+  else zeile(356, '🤖 Bots', 'bots', $('bots').value, false);
   zeile(422, '🧠 Bots sind', 'stufe', opt('stufe'));
   zeile(488, '⏱️ Rundenzeit', 'zeit', sk ? '2:00 (fest)' : opt('zeit'), sk);
   zeile(554, '👹 Start-Monster', 'hunter', sk ? `${festeMonster(modus)} (fest)` : modus === 'verwandlung' ? '1 (fest)' : modus === 'jagd' ? String(jagdMonster()) : opt('hunter'), sk || modus === 'verwandlung');
@@ -5743,30 +5780,32 @@ const farbeOk = f => FARBEN.includes(f) ? f : FARBEN[0];
 
 function lobbyZeigen() {
   $('titel').hidden = true; $('lobby').hidden = false;
-  $('lobCode').textContent = netz.code;
+  $('lobCode').textContent = netz.offen ? '🌍 OFFEN' : netz.code;
+  $('lobSag').textContent = netz.offen ? 'Offener Raum: Jeder kann mitspielen. Kein Sprachchat, Namen werden gewürfelt.' : 'Sag deinen Freunden diesen Code:';
   $('lobHost').hidden = !netz.host; $('lobWarten').hidden = netz.host;
 }
 function lobbyListe(spieler) {
-  $('lobListe').innerHTML = '<b>Im Raum:</b><br>' + spieler.map(s => `🐒 <span style="color:${farbeOk(s.f)}">●</span> ${escapen(s.n)}`).join('<br>') +
+  $('lobListe').innerHTML = '<b>Im Raum:</b><br>' + spieler.map(s => `🐒 <span style="color:${farbeOk(s.f)}">●</span> ${escapen(netz.offen ? offenName(s.nn) : s.n)}`).join('<br>') +
     (netz.host ? `<br><small>Dazu kommen ${botZahl(spieler.length, $('modus').value)} Bots · ${MODUS_NAME[$('modus').value]}</small>` : '');
 }
 function spielerListe() {
   // Liste aller Affen für die Gäste
-  return [...affen.values()].map(e => ({ id: e.id, n: e.name, f: e.farbe, b: e.art === 'bot' ? 1 : 0, mt: e.monsterTyp, wf: e.waffe, ko: e.ko, pid: e.pid || '' }));
+  return [...affen.values()].map(e => ({ id: e.id, nn: e.id === 'h' ? netz.nn : e.art === 'bot' ? BOT_NAMEN.indexOf(e.name.split(' ')[0]) : [...netz.gaeste.values()].find(g => g.id === e.id)?.nn, n: e.name, f: e.farbe, b: e.art === 'bot' ? 1 : 0, mt: e.monsterTyp, wf: e.waffe, ko: e.ko, pid: e.pid || '' }));
 }
 
 // ---------- Gastgeber ----------
-async function raumErstellen(versuch = 0) {
+async function raumErstellen(versuch = 0, offen = null) {
   if (netz.peer && versuch === 0) return;
   $('status').textContent = '⏳ Raum wird erstellt …';
   if (!window.Peer) { try { await ladePeerJS(); } catch (e) { $('status').textContent = '❌ Online konnte nicht geladen werden (Internet?)'; return; } }
-  const code = neuerCode();
+  const code = offen || neuerCode();
+  netz.offen = !!offen; netz.nn = wuerfelNr();
   const peer = new window.Peer(VORSILBE + code);
-  netz.peer = peer; voicePeer(peer);
+  netz.peer = peer; voiceAnmelden(peer);
   peer.on('open', () => {
     Object.assign(netz, { aktiv: true, host: true, code, gestartet: false });
     alleEntfernen();
-    ich = neuerAffe('h', meinName(), meineFarbe, 'ich'); ich.pid = peer.id;
+    ich = neuerAffe('h', netz.offen ? offenName(netz.nn) : meinName(), meineFarbe, 'ich'); ich.pid = peer.id;
     ich.monsterTyp = monsterZiehen(); ich.waffe = meineWaffe; ich.ko = koOk(laden.ko);
     lobbyZeigen(); hostLobbyAktualisieren();
   });
@@ -5777,12 +5816,13 @@ async function raumErstellen(versuch = 0) {
   });
   peer.on('disconnected', () => { try { if (netz.peer === peer) peer.reconnect(); } catch (e) { /* egal */ } });
   peer.on('error', e => {
+    if (e.type === 'unavailable-id' && offen) { peer.destroy(); netz.peer = null; offenSpielen(); return; }   // jemand war schneller: dort mitspielen
     if (e.type === 'unavailable-id' && versuch < 3) { peer.destroy(); netz.peer = null; raumErstellen(versuch + 1); return; }
     if (!netz.aktiv) { peer.destroy(); netz.peer = null; $('status').textContent = '❌ ' + fehlerText(e); }
   });
 }
 function hostLobbyAktualisieren() {
-  const s = [{ n: ich.name, f: ich.farbe }, ...[...netz.gaeste.values()].map(g => ({ n: g.name, f: g.farbe }))];
+  const s = [{ n: ich.name, f: ich.farbe, nn: netz.nn }, ...[...netz.gaeste.values()].map(g => ({ n: g.name, f: g.farbe, nn: g.nn }))];
   lobbyListe(s);
   senden_alle({ t: 'lobby', s });
 }
@@ -5793,7 +5833,8 @@ function hostEmpfangen(conn, d) {
   if (d.t === 'hallo') {
     if (g) return;
     if (netz.gaeste.size + 1 >= MAX_SPIELER) { senden(conn, { t: 'voll' }); setTimeout(() => conn.close(), 500); return; }
-    g = { conn, id: 'g' + (++netz.nr), name: String(d.n || 'Gast').slice(0, 12), farbe: farbeOk(d.f), mt: monsterOk(d.mt), wf: waffeOk(d.wf), ko: koOk(d.ko) };
+    const nn = wuerfelNr();
+    g = { conn, id: 'g' + (++netz.nr), nn, name: netz.offen ? offenName(nn) : String(d.n || 'Gast').slice(0, 12), farbe: farbeOk(d.f), mt: monsterOk(d.mt), wf: waffeOk(d.wf), ko: koOk(d.ko) };
     netz.gaeste.set(conn.peer, g);
     senden(conn, { t: 'willkommen', id: g.id, code: netz.code, v: VERSION });
     if (netz.gestartet) {
@@ -5870,7 +5911,7 @@ function hostStarten(lobby = false) {
 function spielAnzeigeOnline() {
   spiel.laeuft = true; ichArmeFarbe();
   anzeigenImSpiel(true);
-  $('raumcode').hidden = false; $('raumcode').textContent = '🌐 Raum: ' + netz.code;
+  $('raumcode').hidden = false; $('raumcode').textContent = netz.offen ? '🌍 Offener Raum' : '🌐 Raum: ' + netz.code;
   sperren(); audio();
 }
 function zustandPaket() {
@@ -5882,24 +5923,27 @@ function zustandPaket() {
 }
 
 // ---------- Gast ----------
-async function raumBeitreten() {
-  const code = ($('codeEin').value || '').trim().toUpperCase();
-  if (code.length !== 4) { $('status').textContent = 'Der Code hat 4 Zeichen.'; return; }
+// offen = Name eines offenen Raums (sonst zählt der getippte Code). Antwort: 'drin' · 'leer' (gibt es nicht) · 'voll'
+async function raumBeitreten(offen = null) {
+  const code = offen || ($('codeEin').value || '').trim().toUpperCase();
+  if (!offen && code.length !== 4) { $('status').textContent = 'Der Code hat 4 Zeichen.'; return; }
   if (netz.peer) return;
   $('status').textContent = '⏳ Verbinde …';
   if (!window.Peer) { try { await ladePeerJS(); } catch (e) { $('status').textContent = '❌ Online konnte nicht geladen werden (Internet?)'; return; } }
-  const peer = new window.Peer();
-  netz.peer = peer; voicePeer(peer);
-  peer.on('open', () => {
-    const conn = peer.connect(VORSILBE + code, { reliable: true });
-    netz.conn = conn;
-    conn.on('open', () => senden(conn, { t: 'hallo', n: meinName(), f: meineFarbe, mt: meinMonster, wf: meineWaffe, ko: laden.ko, v: VERSION }));
-    conn.on('data', d => { if (d && d.t === 'teil') teilEmpfangen(d, 'host', gastEmpfangen); else gastEmpfangen(d); });
-    conn.on('close', () => { if (netz.aktiv) { zumMenue(); $('status').textContent = '😢 Verbindung zum Raum verloren.'; } });
-  });
-  peer.on('error', e => {
-    $('status').textContent = '❌ ' + fehlerText(e);
-    if (!netz.aktiv) { peer.destroy(); netz.peer = null; }
+  return new Promise(fertig => {
+    const peer = new window.Peer();
+    netz.peer = peer; netz.offen = !!offen; voiceAnmelden(peer);
+    let uhr = 0;
+    const ende = was => { clearTimeout(uhr); if (was !== 'drin' && netz.peer === peer && !netz.aktiv) { netz.peer = null; netz.conn = null; netz.offen = false; peer.destroy(); } fertig(was); };
+    if (offen) uhr = setTimeout(() => ende('voll'), 9000);   // antwortet keiner: nächsten Raum probieren
+    peer.on('open', () => {
+      const conn = peer.connect(VORSILBE + code, { reliable: true });
+      netz.conn = conn;
+      conn.on('open', () => senden(conn, { t: 'hallo', n: offen ? '' : meinName(), f: meineFarbe, mt: meinMonster, wf: meineWaffe, ko: laden.ko, v: VERSION }));
+      conn.on('data', d => { if (d && d.t === 'voll') ende('voll'); if (d && d.t === 'willkommen') { netz.offen = !!offen; ende('drin'); } if (d && d.t === 'teil') teilEmpfangen(d, 'host', gastEmpfangen); else gastEmpfangen(d); });
+      conn.on('close', () => { if (netz.aktiv) { zumMenue(); $('status').textContent = '😢 Verbindung zum Raum verloren.'; } });
+    });
+    peer.on('error', e => { if (!offen) $('status').textContent = '❌ ' + fehlerText(e); if (!netz.aktiv) ende(e.type === 'peer-unavailable' ? 'leer' : 'voll'); });
   });
 }
 function gastEmpfangen(d) {
@@ -5951,7 +5995,7 @@ function listeAnwenden(liste) {
   for (const s of liste) {
     const id = String(s.id); ids.add(id);
     if (affen.has(id)) { const a = affen.get(id); a.pid = String(s.pid || ''); a.monsterTyp = monsterOk(s.mt); if (WAFFEN[s.wf]) a.waffe = s.wf; if (a !== ich && JSON.stringify(koOk(s.ko)) !== JSON.stringify(a.ko)) kosmetikSetzen(a, koOk(s.ko)); continue; }
-    const e = neuerAffe(id, String(s.n).slice(0, 16), farbeOk(s.f), id === netz.meineId ? 'ich' : 'fremd');
+    const e = neuerAffe(id, netz.offen ? (s.b ? botName(s.nn) : offenName(s.nn)) : String(s.n).slice(0, 16), farbeOk(s.f), id === netz.meineId ? 'ich' : 'fremd');
     e.monsterTyp = monsterOk(s.mt); kosmetikSetzen(e, s.ko); e.pid = String(s.pid || '');
     if (id === netz.meineId) { ich = e; zufallsSpawn(e.pos); }
   }
@@ -5965,7 +6009,7 @@ function netzBeenden() {
   try { if (!netz.host && netz.conn) senden(netz.conn, { t: 'tschuess' }); } catch (e) { /* egal */ }
   const p = netz.peer;
   Object.assign(netz, { aktiv: false, host: false, peer: null, conn: null, gestartet: false });
-  netz.gaeste.clear();
+  netz.gaeste.clear(); netz.offen = false;
   setTimeout(() => { try { p.destroy(); } catch (e) { /* egal */ } }, 200);
 }
 function fremdeGlaetten(dt) {
@@ -6072,7 +6116,7 @@ function voiceAuflegen(pid) {
 const setzePos = (p, x, y, z) => { if (p.positionX) { p.positionX.value = x; p.positionY.value = y; p.positionZ.value = z; } else p.setPosition(x, y, z); };
 function voiceUpdate() {
   const hud = $('voiceHud');
-  if (!netz.aktiv || !netz.peer || !ac) { voice.spricht = false; if (hud && !hud.hidden) hud.hidden = true; return; }
+  if (!netz.aktiv || !netz.peer || !ac || netz.offen) { voice.spricht = false; if (hud && !hud.hidden) hud.hidden = true; return; }
   const jetzt = performance.now() / 1000;
   voice.spricht = !!(voice.mikro && !voice.aus && tasten.has('KeyV') && spiel.laeuft && !ladenOffen);
   if (voice.mikroLaut) voice.mikroLaut.gain.setTargetAtTime(voice.spricht ? 1 : 0, ac.currentTime, 0.03);
@@ -6119,6 +6163,7 @@ function voiceUpdate() {
 }
 $('erstellen').onclick = () => raumErstellen();
 $('beitreten').onclick = () => raumBeitreten();
+$('offen').onclick = () => offenSpielen();
 $('lobStart').onclick = () => hostStarten(true);
 $('lobRaus').onclick = () => { zumMenue(); $('titel').hidden = false; };
 addEventListener('beforeunload', () => netzBeenden());
