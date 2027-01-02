@@ -568,6 +568,8 @@ export function weitereKarten(w) {
       this.gewaehlt = typ;
     },
     tablets,
+    // Für die Kopie beim Zuschauen: die Monster auf den Podesten schauen nach vorne
+    galerieRuhig() { for (const g of galerie) { g.m.rotation.y = Math.PI; if (g.m.userData.pose) g.m.userData.pose(g.x); } },
     // 📱 Tablet bemalen: knoepfe = [{ id, text, x, y, b, h, farbe, an, aus, klein }] in Pixeln (1024×640)
     tabletMalen(nr, titel, knoepfe) {
       const T = tablets[nr]; if (!T) return;

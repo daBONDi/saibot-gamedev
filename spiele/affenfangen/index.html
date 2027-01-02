@@ -2,7 +2,7 @@
 <html lang="de">
 <head>
   <meta charset="utf-8">
-  <script src="../../sprache.js?v=27" data-spiel="affenfangen"></script>
+  <script src="../../sprache.js?v=28" data-spiel="affenfangen"></script>
   <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
   <title>🐒 Affen-Fangen</title>
   <style>
@@ -75,8 +75,8 @@
           <option value="fangen">🖐️ Klassisch Fangen (einer ist dran)</option>
           <option value="ausscheidung">🚪 Ausscheidung (fang jemanden und gib ab – wer nach 2 Minuten Monster ist, ist raus)</option>
           <option value="raeuber">👮 Räuber und Gendarm (Gefangene kommen ins Gefängnis – Freunde befreien sie)</option>
-          <option value="ein">👹 1 Monster (gegen 4 Affen, 2 Minuten – wer gefangen ist, ist raus)</option>
-          <option value="zwei">👹👹 2 Monster (zwei verschiedene gegen 4 Affen, 2 Minuten)</option>
+          <option value="ein">👹 1 Monster (gegen die Affen, 2 Minuten – wer gefangen ist, ist raus)</option>
+          <option value="zwei">👹👹 2 Monster (zwei verschiedene gegen die Affen, 2 Minuten)</option>
           <option value="jagd">🔁 Immer-Wieder-Fangen (Monster brauchen 15 Fänge – erwischte Affen kommen weit weg wieder)</option>
           <option value="verwandlung">🎭 Verwandlung (einer ist heimlich das Monster – nur seine Augen verraten ihn)</option>
           <option value="speedrun">⚡ Speedrun (Zufalls-Strecke auf Zeit, höchstens 5 Minuten)</option>
@@ -121,7 +121,10 @@
       <div class="zeile"><b>Speedrun-Grafik:</b><select id="grafik"><option value="auto">🤖 automatisch</option><option value="schoen">✨ schön</option><option value="schnell">🚀 schnell</option></select></div>
       <button class="blau" id="musikAn" style="margin-top:6px">🎵 Musik: an</button>
       <div class="zeile" style="margin-top:.8rem">
-        <button class="blau" id="erstellen">🌐 Raum erstellen</button>
+        <button class="blau" id="offen">🌍 Offen spielen (jeder kann mitmachen)</button>
+      </div>
+      <div class="zeile">
+        <button class="blau" id="erstellen">🔒 Privaten Raum erstellen</button>
         <input id="codeEin" maxlength="4" placeholder="CODE" style="width:5rem;text-transform:uppercase">
         <button class="blau" id="beitreten">Beitreten</button>
       </div>
@@ -167,7 +170,7 @@
   <div class="ueber" id="lobby" hidden>
     <div class="karte">
       <h1>🌐 Affen-Raum</h1>
-      <p class="unter">Sag deinen Freunden diesen Code:</p>
+      <p class="unter" id="lobSag">Sag deinen Freunden diesen Code:</p>
       <p style="text-align:center" class="code" id="lobCode"></p>
       <div id="lobListe" class="hilfe"></div>
       <div id="lobHost">
@@ -199,7 +202,7 @@
   <script type="importmap">
   { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/", "iwer": "https://cdn.jsdelivr.net/npm/iwer@2.9.2/build/iwer.module.js", "@iwer/devui": "https://cdn.jsdelivr.net/npm/@iwer/devui@2.9.2/build/iwer-devui.module.js" } }
   </script>
-  <script type="module" src="spiel.js?v=220"></script>
+  <script type="module" src="spiel.js?v=221"></script>
   <script src="../../handy.js?v=2"></script>
   <script>
     Handy.start({
