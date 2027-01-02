@@ -50,6 +50,21 @@ export function urwaldKarte(w, { MAT, M, streuen }) {
       for (let i = 0; i <= 4; i++) { const t = i / 4, d = t * 0.95 * lg, y = Math.sin(t * 2.3) * 0.62 * lg, b = 0.15 * Math.sin(Math.min(1, t * 1.15 + 0.12) * 2.9), L = [c * d - s * b, y, s * d + c * b], R = [c * d + s * b, y, s * d - c * b]; if (vor) v.push(...vor[0], ...vor[1], ...R, ...vor[0], ...R, ...L); vor = [L, R]; } }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(v.map(q => q * gr), 3)); g.computeVertexNormals(); return g;
   };
+  // 🌱 Bausteine aus Dreiecken: jeder gibt eine fertige Form zurück
+  const form = bau => { const v = [], g = new THREE.BufferGeometry(); bau((a, b, c) => v.push(...a, ...b, ...c)); g.setAttribute('position', new THREE.Float32BufferAttribute(v, 3)); g.computeVertexNormals(); return g; };
+  // Blatt: von a nach a + r (Richtung), b = halbe Breite quer dazu
+  const blatt = (d, a, r, b) => { const m = [a[0] + r[0] * 0.5, a[1] + r[1] * 0.5, a[2] + r[2] * 0.5], L = [m[0] + b[0], m[1] + b[1], m[2] + b[2]], R = [m[0] - b[0], m[1] - b[1], m[2] - b[2]], e = [a[0] + r[0], a[1] + r[1], a[2] + r[2]]; d(a, L, e); d(a, e, R); };
+  const halme = form(d => { for (let k = 0; k < 9; k++) { const a = k * 2.4, c = Math.cos(a), t = Math.sin(a), w = 0.03 + (k % 3) * 0.05, h = 0.2 + (k % 4) * 0.07, A = [c * w, 0, t * w], M1 = [c * (w + 0.05), h * 0.7, t * (w + 0.05)], S = [c * (w + 0.17), h, t * (w + 0.17)], q = [-t * 0.022, 0, c * 0.022];
+    d([A[0] - q[0], 0, A[2] - q[2]], [A[0] + q[0], 0, A[2] + q[2]], M1); d([A[0] - q[0], 0, A[2] - q[2]], M1, S); } });
+  const bluete = form(d => { for (let k = 0; k < 6; k++) { const a = k / 6 * 6.283, c = Math.cos(a), t = Math.sin(a); blatt(d, [0, 0.27, 0], [c * 0.13, 0.04, t * 0.13], [-t * 0.045, 0, c * 0.045]); } });
+  const bluetenStiel = form(d => { d([-0.012, 0, 0], [0.012, 0, 0], [0, 0.27, 0]); d([0, 0, -0.012], [0, 0, 0.012], [0, 0.27, 0]); blatt(d, [0, 0.08, 0], [0.11, 0.06, 0.03], [-0.01, 0, 0.035]); });
+  // Efeu: viele Blätter flach an der Wand (Wand = x/y-Ebene, +z zeigt von ihr weg)
+  const efeu = form(d => { const z = zufall(99); for (let k = 0; k < 42; k++) { const x = (z() - 0.5) * 1.7 * (1 - k / 90), y = (z() - 0.5) * 2.2, a = -1.57 + (z() - 0.5) * 2.2, c = Math.cos(a) * 0.3, t = Math.sin(a) * 0.3; blatt(d, [x, y, 0.02 + z() * 0.12], [c, t, 0.06], [-t * 0.35, c * 0.35, 0]); } });
+  const grossBlatt = form(d => { for (let k = 0; k < 6; k++) { const a = k / 6 * 6.283 + (k % 2) * 0.35, c = Math.cos(a), t = Math.sin(a), h = 0.75 + (k % 3) * 0.25, A = [c * 0.35, h, t * 0.35]; d([-t * 0.025, 0, c * 0.025], [t * 0.025, 0, -c * 0.025], A); blatt(d, A, [c * 0.85, -0.15, t * 0.85], [-t * 0.28, 0.05, c * 0.28]); } });
+  const laubBlatt = form(d => { blatt(d, [-0.11, 0, 0], [0.22, 0, 0], [0, 0.008, 0.06]); });
+  const seerose = form(d => { for (let k = 0; k < 10; k++) { const a = 0.45 + k * 0.54, b = a + 0.54; d([0, 0, 0], [Math.cos(b) * 0.38, 0, Math.sin(b) * 0.38], [Math.cos(a) * 0.38, 0, Math.sin(a) * 0.38]); } });
+  const wurzeln = form(d => { for (let k = 0; k < 6; k++) { const a = k / 6 * 6.283 + (k % 2) * 0.3, c = Math.cos(a), t = Math.sin(a), l = 1.1 + (k % 3) * 0.25, L = [c * 0.5 - t * 0.11, 0, t * 0.5 + c * 0.11], R = [c * 0.5 + t * 0.11, 0, t * 0.5 - c * 0.11], H = [c * 0.45, 0.4, t * 0.45], E = [c * l, 0.01, t * l]; d(L, E, H); d(H, E, R); } });
+  const matte = farbe => M({ color: farbe, roughness: 1, side: THREE.DoubleSide, flatShading: true });
   const falter = []; let gluehen = null;
 
   const karte = {
@@ -105,10 +120,31 @@ export function urwaldKarte(w, { MAT, M, streuen }) {
       streuen(340, liane, U.liane, q => { const [k, r, h] = rankeLinien[Math.floor(q() * 4)], i = Math.floor(q() * k.length), a = k[i], b = k[(i + 1) % k.length], l = Math.hypot(b[0] - a[0], b[1] - a[1]), s = q() < 0.5 ? r : -r, x = a[0] - (b[1] - a[1]) / l * s, zz = a[1] + (b[0] - a[0]) / l * s; return inPoly(x, zz, AUS) && !beimGang(x, zz) && !FELS.some(f => inPoly(x, zz, PL(f))) ? [x, h, zz, 1, 0, 2 + q() * 5] : null; });
       // 🌿 Gras, Farne, Blumen, Steine
       const frei = q => { const x = X0 + q() * NX, zz = Z0 + q() * NZ; return karte.frei(x, zz, 0.5) ? [x, zz] : null; };
-      streuen(1700, new THREE.ConeGeometry(0.07, 0.5, 3), MAT.gras, q => { const p = frei(q); return p && [p[0], 0.2, p[1], 0.8 + q() * 0.8]; }); streuen(900, new THREE.ConeGeometry(0.08, 0.4, 3), MAT.gras2, q => { const p = frei(q); return p && [p[0], 0.15, p[1], 0.8 + q() * 0.8]; });
+      for (const [n, farbe, g] of [[1300, 0x4f9a35, 1], [800, 0x7cc24a, 0.75]]) streuen(n, halme, matte(farbe), q => { const p = frei(q); return p && [p[0], 0, p[1], g * (0.8 + q() * 0.8), q() * 6]; });
       for (const [n, m] of [[130, farnGruen], [100, blattF]]) streuen(n, farnGeo(1), m, q => { const p = frei(q); return p && [p[0], 0, p[1], 0.7 + q() * 0.7, q() * 6]; }, true);
-      for (const [n, farbe] of [[90, 0xff5a8a], [91, 0xffd23f], [92, 0xb07aff], [93, 0xffffff]]) streuen(n, new THREE.SphereGeometry(0.09, 6, 4), M({ color: farbe, emissive: farbe, emissiveIntensity: 0.15 }), q => { const p = frei(q); return p && [p[0], 0.25 + q() * 0.15, p[1], 1]; });
+      const kern = new THREE.SphereGeometry(0.035, 6, 4); kern.translate(0, 0.29, 0); const stielM = matte(0x3d7a2a), kernM = matte(0xffb020);
+      for (const [n, farbe] of [[110, 0xff5a8a], [111, 0xffd23f], [112, 0xb07aff], [113, 0xffffff]]) for (const [g, m] of [[bluete, M({ color: farbe, emissive: farbe, emissiveIntensity: 0.2, side: THREE.DoubleSide })], [bluetenStiel, stielM], [kern, kernM]]) streuen(n, g, m, q => { const p = frei(q); return p && [p[0], 0, p[1], 0.8 + q() * 0.6, q() * 6]; });
       streuen(110, new THREE.DodecahedronGeometry(0.35, 0), MAT.stein, q => { const p = frei(q); return p && [p[0], 0.08, p[1], 0.4 + q() * 0.9, q() * 6, 0.3 + q() * 0.5]; }, true);
+      // 🍃 Efeu an den Felswänden
+      const anWand = q => { const [k, r, h] = rankeLinien[Math.floor(q() * 4)], i = Math.floor(q() * k.length), a = k[i], b = k[(i + 1) % k.length], l = Math.hypot(b[0] - a[0], b[1] - a[1]), u = q(), px = a[0] + (b[0] - a[0]) * u, pz = a[1] + (b[1] - a[1]) * u, nx = -(b[1] - a[1]) / l, nz = (b[0] - a[0]) / l, sg = q() < 0.5 ? 1 : -1, x = px + nx * sg * (r - 0.05), zz = pz + nz * sg * (r - 0.05);
+        return inPoly(x, zz, AUS) && !beimGang(x, zz) && !FELS.some(f => inPoly(x, zz, PL(f))) && !(weit && Math.hypot(torP[0] - x, torP[1] - zz) < 4) ? [x, 1 + q() * (h - 3), zz, 0.6 + q() * 0.9, Math.atan2(nx * sg, nz * sg)] : null; };
+      for (const [n, farbe] of [[170, 0x2f7a28], [130, 0x5aa83a], [60, 0x8cbc44]]) streuen(n, efeu, matte(farbe), anWand);
+      // 🌴 Riesenblätter
+      for (const [n, farbe] of [[45, 0x2f8a34], [35, 0x66b83c]]) streuen(n, grossBlatt, matte(farbe), q => { const x = X0 + q() * NX, zz = Z0 + q() * NZ; return karte.dekoFrei(x, zz) ? [x, 0, zz, 0.7 + q() * 0.6, q() * 6] : null; });
+      // 🍂 Laub am Boden
+      for (const [n, farbe] of [[450, 0x9a7a2a], [350, 0x7a4a22], [250, 0xc0a030]]) streuen(n, laubBlatt, matte(farbe), q => { const p = frei(q); return p && [p[0], 0.015 + q() * 0.03, p[1], 0.7 + q() * 0.8, q() * 6]; });
+      // 🌳 Wurzeln um die Bäume
+      const wurzelM = M({ color: 0x7a5432, roughness: 1, side: THREE.DoubleSide, flatShading: true });
+      for (const p of BAEUME) { const [x, zz] = P(p), m = deko(wurzeln, wurzelM, x, 0, zz, false); m.rotation.y = z() * 6.28; m.scale.setScalar(0.75 + z() * 0.25); }
+      // 🍄 Rote Pilze mit weißen Punkten, immer nah bei einem Baum
+      const rHut = new THREE.SphereGeometry(0.17, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2); rHut.translate(0, 0.2, 0);
+      const rStiel = new THREE.CylinderGeometry(0.045, 0.065, 0.22, 7); rStiel.translate(0, 0.11, 0);
+      const punkte = form(d => { for (let k = 0; k < 6; k++) { const a = k * 1.05, r = k ? 0.11 : 0, x = Math.cos(a) * r, zz = Math.sin(a) * r, y = 0.205 + Math.sqrt(0.17 * 0.17 - r * r); d([x - 0.025, y, zz], [x, y, zz + 0.025], [x + 0.025, y, zz]); d([x - 0.025, y, zz], [x + 0.025, y, zz], [x, y, zz - 0.025]); } });
+      const beimBaum = q => { const [bx, bz] = P(BAEUME[Math.floor(q() * BAEUME.length)]), u = q() * 6.28, r = 1 + q() * 1.3, x = bx + Math.cos(u) * r, zz = bz + Math.sin(u) * r; return karte.frei(x, zz, 0.2) ? [x, 0, zz, 0.6 + q(), q() * 6] : null; };
+      for (const [g, m] of [[rHut, M({ color: 0xd8302a, roughness: 0.7 })], [rStiel, MAT.pilzStiel], [punkte, matte(0xffffff)]]) streuen(120, g, m, beimBaum);
+      // 🪷 Seerosen auf den Flüssen
+      const aufWasser = q => { const x = X0 + q() * NX, zz = Z0 + q() * NZ; return WASSER.some(p => inPoly(x, zz, p) && linie(x, zz, p, true) > 0.45) && inPoly(x, zz, AUS) ? [x, 0.075, zz, 0.6 + q() * 0.7, q() * 6] : null; };
+      streuen(70, seerose, matte(0x3f9a3c), aufWasser);
       // 🌳 Draußen herum: undurchdringlicher Dschungel
       if (!weit) {
         const ring = (d0, d1) => q => { const x = (q() - 0.5) * 140, zz = (q() - 0.5) * 140; return ausserhalb(x, zz, d0) && !ausserhalb(x, zz, d1) ? [x, zz] : null; }, r1 = ring(6, 22), stamm = new THREE.CylinderGeometry(0.6, 0.9, 14, 7); stamm.translate(0, 7, 0);

@@ -7,7 +7,7 @@ import { eisbergKarte } from './eisberg.js?v=7';
 import { parkKarte } from './freizeitpark.js?v=10';
 import { minenKarte } from './minenschacht.js?v=16';
 import { daecherKarte } from './daecher.js?v=6';
-import { urwaldKarte } from './urwald.js?v=3';
+import { urwaldKarte } from './urwald.js?v=4';
 import { schlossKarte } from './schloss.js?v=1';
 import { hinterzimmerKarte } from './hinterzimmer.js?v=1';
 export function weitereKarten(w) {
