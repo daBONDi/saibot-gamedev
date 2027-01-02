@@ -4419,6 +4419,37 @@ function manuellUpdate(e, z, j, dt) {
   }
 }
 const zQ = new THREE.Quaternion(), zV = new THREE.Vector3(), zW = new THREE.Vector3();
+// 🫘 „JELLY BEAN!“ – sagt man, wenn ein Affe beide Arme verloren hat. Die Bots in der Nähe rufen es
+const jellyRufe = [];   // { wer, g (Sprechblase), warte, t }
+let jellyBlase = null;
+function jellyBild() {
+  const c = document.createElement('canvas'); c.width = 384; c.height = 128; const g = c.getContext('2d');
+  g.fillStyle = '#fff'; g.strokeStyle = '#111'; g.lineWidth = 8; g.beginPath(); g.roundRect(6, 6, 372, 96, 30); g.fill(); g.stroke();
+  g.beginPath(); g.moveTo(170, 100); g.lineTo(192, 124); g.lineTo(214, 100); g.fill(); g.stroke(); g.fillRect(174, 92, 36, 10);
+  g.fillStyle = '#d01a7a'; g.font = '900 50px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('JELLY BEAN! 🫘', 192, 56, 350);
+  const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; return new THREE.SpriteMaterial({ map: tex, depthWrite: false });
+}
+function jellyUpdate(dt) {
+  for (const o of affen.values()) {
+    const ohne = armlos(o);
+    if (ohne && !o.jelly && spiel.laeuft && !karte.lobby) {   // gerade eben den zweiten Arm verloren
+      const ort = o.zerrupft ? o.zerrupft.mitte : o.pos;
+      [...affen.values()].filter(b => b !== o && b.art === 'bot' && !armlos(b) && b.pos.distanceTo(ort) < 20).sort((a, b) => a.pos.distanceTo(ort) - b.pos.distanceTo(ort)).slice(0, 3)
+        .forEach((b, i) => jellyRufe.push({ wer: b.id, g: null, warte: 0.25 + i * 0.45, t: 2.4 }));
+    }
+    o.jelly = ohne;
+  }
+  for (let i = jellyRufe.length - 1; i >= 0; i--) {
+    const q = jellyRufe[i], b = affen.get(q.wer);
+    if (q.warte > 0) { q.warte -= dt; continue; }
+    q.t -= dt;
+    if (!b || q.t <= 0 || !spiel.laeuft || karte.lobby) { if (q.g) szene.remove(q.g); jellyRufe.splice(i, 1); continue; }
+    if (!q.g) { q.g = new THREE.Sprite(jellyBlase ||= jellyBild()); szene.add(q.g); }
+    const auf = Math.min(1, (2.4 - q.t) * 7);   // aufpoppen
+    q.g.scale.set(1.5 * auf, 0.5 * auf, 1);
+    q.g.position.copy(b.pos); q.g.position.y += (istMonster(b) ? 2.1 : 1.35) * grVon(b) + Math.sin(q.t * 14) * 0.04;
+  }
+}
 function zerrupfUpdate(dt) {
   for (const e of affen.values()) {
     const z = e.zerrupft; if (!z) continue;
@@ -6446,6 +6477,7 @@ function schleife(jetzt) {
     const randZustand = `${ich.lava}${ich.knast}${ich.schleim}${ich.netzT > 0}${ich.langsamT > 0}`;
     if (randZustand !== letzterRand) { letzterRand = randZustand; lavaRand(); }
     zerrupfUpdate(dt);
+    jellyUpdate(dt);
     spiessUpdate(dt);
     knastUpdate();
     loseTeileUpdate(dt);
@@ -6523,5 +6555,5 @@ if ($('vrTest')) {   // 🧪 Seite mit Emulator neu laden (oder wieder ohne)
 }
 
 // Für Tests von außen
-window.AFFEN = { SCHRITT_LOG, probenPuffer, schrittTon, WW, sbMaxStellen, sbAuf, grVon, sbMischen, sbStellen, sbObjektBauen, AUFG, platzen, fetzen, SR, BA, gastEmpfangen, hostEmpfangen, netz, GRAFIK, KOLL, tasten, ichBewegen, voice, voiceAbspielen, stimmeBauen, stimmeSetzen, stimmeArt, waffeAusloesen, faulBeissen, fotoStand, kopfKippen, zustandPaket, musikWunsch, neuerAffe, sicherePlaetze, weitWeg, karteLaden, erwischen, inWand, get KP() { return KP; }, mzSetzen, mzUmschalten, schneiden, erwischtBild, halbieren, tabletKnopf, tabletsMalen, get karte() { return karte; }, aufspiessen, vr, vrKlettern, vrKameraSetzen, vrTafelUpdate, leichen, ritzZiel, packWunsch, faulMund, haltePunkt, lochSchnitt, monsterFrei, faenge, monsterWaehlen, sb, sbRolle, sbBot, sbBauen, sbAuf, sbZu, KOLL_N: () => KOLL.length, hammerKopfOrt, baueMuetze, MUETZE_ORT, MONSTER_TYPEN, lochMesh, bauchLoch, WR, tasten, MUSIK, spiel, affen, hand, lavaSetzen, get ich() { return ich; }, offlineStarten, KOLL, setzeBlick(g, n) { gier = g; nick = n; }, THREE, baueMonster, baueAffe, zerrupfen, szene, kamera, get ichZupf() { return ichZupf; }, get ichPack() { return ichPack; }, teilImGriff, lochZiel, kosmetikSetzen, baueWaffe, armSetzen, waffeAnimieren };
+window.AFFEN = { jellyRufe, SCHRITT_LOG, probenPuffer, schrittTon, WW, sbMaxStellen, sbAuf, grVon, sbMischen, sbStellen, sbObjektBauen, AUFG, platzen, fetzen, SR, BA, gastEmpfangen, hostEmpfangen, netz, GRAFIK, KOLL, tasten, ichBewegen, voice, voiceAbspielen, stimmeBauen, stimmeSetzen, stimmeArt, waffeAusloesen, faulBeissen, fotoStand, kopfKippen, zustandPaket, musikWunsch, neuerAffe, sicherePlaetze, weitWeg, karteLaden, erwischen, inWand, get KP() { return KP; }, mzSetzen, mzUmschalten, schneiden, erwischtBild, halbieren, tabletKnopf, tabletsMalen, get karte() { return karte; }, aufspiessen, vr, vrKlettern, vrKameraSetzen, vrTafelUpdate, leichen, ritzZiel, packWunsch, faulMund, haltePunkt, lochSchnitt, monsterFrei, faenge, monsterWaehlen, sb, sbRolle, sbBot, sbBauen, sbAuf, sbZu, KOLL_N: () => KOLL.length, hammerKopfOrt, baueMuetze, MUETZE_ORT, MONSTER_TYPEN, lochMesh, bauchLoch, WR, tasten, MUSIK, spiel, affen, hand, lavaSetzen, get ich() { return ich; }, offlineStarten, KOLL, setzeBlick(g, n) { gier = g; nick = n; }, THREE, baueMonster, baueAffe, zerrupfen, szene, kamera, get ichZupf() { return ichZupf; }, get ichPack() { return ichPack; }, teilImGriff, lochZiel, kosmetikSetzen, baueWaffe, armSetzen, waffeAnimieren };
 Object.assign(window.AFFEN, { MONSTER, monsterFrei, statistik, statueTaste, siehtStatue, monsterPlatz, WR, setGier: v => { gier = v; nick = 0; }, VW, schleife, hudUpdate, rundeEnde });   // 🎭
