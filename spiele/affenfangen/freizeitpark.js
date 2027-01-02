@@ -526,6 +526,7 @@ export function parkKarte(w, { MAT, M, streuen }) {
       streuen(900, new THREE.ConeGeometry(0.07, 0.35, 3), MAT.gras2, ort(0.14, 1));
       for (const k of [2, 4, 5]) streuen(90, new THREE.SphereGeometry(0.08, 6, 4), S.bunt[k], ort(0.2, 1));
 
+      this.mehrDeko(S, frei);
       this.update(0, 0, false);   // alles Bewegliche an den Start
     },
     // Darf hier Deko stehen?
@@ -537,7 +538,58 @@ export function parkKarte(w, { MAT, M, streuen }) {
     wander: NETZ.wander, navi: NETZ.navi, fluchtZiel: NETZ.fluchtZiel,
     test: { P, X, Z, wege: NETZ.wege, inPoly, MONSTER, AFFEN, F, NR, GR },
     menuKamera: (t, k) => { k.position.set(Math.cos(t) * 52, 42, Math.sin(t) * 56); k.lookAt(0, 2, 0); },
+    // 🎉 Noch mehr Deko (nur zum Anschauen, man stößt nirgends an)
+    mehrDeko(S, frei) {
+      const z = zufall(616), kugelG = new THREE.SphereGeometry(1, 12, 10);
+      F.ballons = []; F.feuer = [];
+      // 🎈 Luftballon-Sträuße an Schnüren
+      const plaetze = []; for (let i = 0; i < 600 && plaetze.length < 22; i++) { const x = (z() - 0.5) * 112, zz = (z() - 0.5) * 115; if (frei(x, zz) && !plaetze.some(([a, b]) => Math.hypot(a - x, b - zz) < 7)) plaetze.push([x, zz]); }
+      for (const [x, zz] of plaetze) {
+        const g = new THREE.Group(); g.position.set(x, 0, zz); w.gruppe.add(g);
+        for (let k = 0; k < 5; k++) {
+          const a = k * 1.26, r = k ? 0.32 : 0, y = k ? 2.4 + (k % 2) * 0.2 : 2.85, o = new THREE.Mesh(kugelG, S.bunt[(k + Math.floor(z() * 7)) % 7]); o.position.set(Math.cos(a) * r, y, Math.sin(a) * r); o.scale.set(0.24, 0.3, 0.24); g.add(o);
+          g.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints([V(0, 0.9, 0), V(Math.cos(a) * r, y - 0.3, Math.sin(a) * r)]), new THREE.LineBasicMaterial({ color: 0x555560 })));
+        }
+        const gewicht = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.9, 6), S.stahl); gewicht.position.y = 0.45; g.add(gewicht);
+        F.ballons.push({ g, t: z() * 6 });
+      }
+      // 🎊 Konfetti und Popcorn am Boden
+      const ecke = q => { const x = (q() - 0.5) * 112, zz = (q() - 0.5) * 115; return frei(x, zz) ? [x, 0.02 + q() * 0.02, zz, 0.6 + q() * 0.8, q() * 6] : null; };
+      for (let k = 0; k < 7; k++) streuen(220 + k, new THREE.BoxGeometry(0.13, 0.008, 0.08), S.bunt[k], ecke);
+      streuen(350, new THREE.DodecahedronGeometry(0.05, 0), S.weiss, ecke);
+      // 🚩 Wimpelketten zwischen Masten
+      const wimpel = new THREE.BufferGeometry(); wimpel.setAttribute('position', new THREE.Float32BufferAttribute([-0.18, 0, 0, 0.18, 0, 0, 0, -0.42, 0], 3)); wimpel.computeVertexNormals();
+      const fahnen = S.bunt.map(m => M({ color: m.color, side: THREE.DoubleSide, roughness: 0.8 }));
+      let ketten = 0;
+      for (let i = 0; i < plaetze.length && ketten < 12; i++) for (let j = i + 1; j < plaetze.length; j++) {
+        const [x0, z0] = plaetze[i], [x1, z1] = plaetze[j], l = Math.hypot(x1 - x0, z1 - z0); if (l < 7 || l > 15) continue;
+        const A = V(x0 + 0.5, 4.2, z0), B = V(x1 + 0.5, 4.2, z1), mi = A.clone().lerp(B, 0.5); mi.y -= 0.8;
+        const k = new THREE.QuadraticBezierCurve3(A, mi, B), n = Math.round(l / 0.55);
+        w.gruppe.add(new THREE.Mesh(new THREE.TubeGeometry(k, 16, 0.02, 4), S.dunkel));
+        for (let q = 1; q < n; q++) { const m = deko(wimpel, fahnen[q % 7], 0, 0, 0, false); m.position.copy(k.getPoint(q / n)); m.rotation.y = -Math.atan2(z1 - z0, x1 - x0); }
+        for (const e of [A, B]) deko(new THREE.CylinderGeometry(0.05, 0.05, 4.2, 6), S.stahl, e.x, 2.1, e.z);
+        ketten++; break;
+      }
+      // 🎪 Zirkuszelte hinter der Parkmauer
+      const dach = new THREE.ConeGeometry(1, 1, 16), rumpf = new THREE.CylinderGeometry(1, 1, 1, 16, 1, true);
+      let zelte = 0;
+      for (let i = 0; i < 900 && zelte < 22; i++) {
+        const x = (z() - 0.5) * 170, zz = (z() - 0.5) * 170; if (inPoly(x, zz, AUS) || linie(x, zz, AUS, true) < 9 || Math.max(Math.abs(x), Math.abs(zz)) < 62) continue;
+        const r = 3 + z() * 3, h = 4 + z() * 3, stoff = z() < 0.5 ? S.markise : S.karuDach;
+        deko(rumpf, stoff, x, h / 2, zz, false).scale.set(r, h, r); deko(dach, stoff, x, h + r * 0.4, zz, false).scale.set(r * 1.15, r * 0.8, r * 1.15); deko(kugelG, S.gold, x, h + r * 0.85, zz, false).scale.setScalar(0.35);
+        zelte++;
+      }
+      // 🎆 Feuerwerk am Himmel
+      for (let k = 0; k < 5; k++) {
+        const n = 90, richtung = new Float32Array(n * 3); for (let i = 0; i < n; i++) { const a = z() * 6.28, y = z() * 2 - 1, r = Math.sqrt(1 - y * y); richtung.set([Math.cos(a) * r, y, Math.sin(a) * r], i * 3); }
+        const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(richtung, 3));
+        const p = new THREE.Points(geo, new THREE.PointsMaterial({ color: [0xff3a6a, 0xffd000, 0x30c0ff, 0x60e040, 0xc060ff][k], size: 0.9, transparent: true, depthWrite: false, fog: false })); p.frustumCulled = false; w.gruppe.add(p);
+        const a = k / 5 * 6.28; p.position.set(Math.cos(a) * 62, 30 + (k % 3) * 7, Math.sin(a) * 62); F.feuer.push({ p, t: k / 5 });
+      }
+    },
     update(dt, zeit, nacht) {
+      for (const b of F.ballons || []) { b.g.rotation.z = Math.sin(zeit * 1.1 + b.t) * 0.04; b.g.rotation.x = Math.cos(zeit * 0.9 + b.t) * 0.04; }
+      for (const f of F.feuer || []) { const t = (zeit * 0.22 + f.t) % 1; f.p.scale.setScalar(0.5 + (1 - (1 - t) ** 3) * 8); f.p.material.opacity = Math.min(1, (1 - t) * 1.6); }
       const T = parkZeit(), S = stoffe();
       // 🎠 Karussell
       const ka = T * 0.5, D = F.karuDreh;

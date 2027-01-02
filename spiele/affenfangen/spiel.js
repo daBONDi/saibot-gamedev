@@ -19,7 +19,7 @@ if (VR_TEST) {
     window.vrTestGeraet = geraet;
   } catch (e) { console.warn('VR-Emulator konnte nicht laden', e); }
 }
-import { weitereKarten } from './karten.js?v=80';
+import { weitereKarten } from './karten.js?v=81';
 import { warteraumBauen } from './warteraum.js?v=3';
 import { fotosFuerKarte, fotoMerken, fotoStand } from './texturen.js?v=2';
 import { weiteBauen, WEIT, THEMEN as WEIT_THEMEN } from './weite.js?v=3';   // 🌍 riesige Welt um jede Karte
@@ -461,6 +461,7 @@ function musikWunsch() {
   if (karte.id === 'minenschacht') return festeMonster(spiel.modus) ? 'seeker_backrooms' : ich && istMonster(ich) ? 'monster_metal_v' + MUSIK.metal : 'minenschacht_v4';   // ⛏️ eigenes Lied, vom Kind ausgesucht
   if (festeMonster(spiel.modus)) return 'seeker_' + karte.id;   // 🤘 Seeker: jede Karte als harte Metal-Version
   if (spiel.modus === 'parasit' || (ich && istMonster(ich))) return 'monster_metal_v' + MUSIK.metal;   // 👹 wer jagt, hört Metal
+  if (STIMMUNG[karte.id]) return null;   // 🌴 hier gibt es Hintergrund-Geräusche statt der alten Musik
   return karte.id === 'spukschloss' ? 'spukschloss_v1' : karte.id;   // 👻 es gibt v1–v4, hier steht der Favorit
 }
 function musikUpdate(dt) {
@@ -545,6 +546,7 @@ const STIMMUNG = {
   backrooms: { laut: 0.35, dateien: [1, 2].map(n => `backrooms_stimmung_v${n}`) },
   baustelle: { laut: 0.4, dateien: [1, 3, 4].map(n => `baustelle_stimmung_v${n}`) },
   eisberg: { laut: 0.4, dateien: [1, 2, 3, 4].map(n => `eisberg_stimmung_v${n}`) },
+  daecher: { laut: 0.4, dateien: [1, 2, 3, 4].map(n => `daecher_stimmung_v${n}`) },
 };
 const stimmung = { karte: null, puffer: [], quellen: [], bis: 0, zuletzt: -1 };
 function stimmungUpdate(id) {
@@ -6630,7 +6632,7 @@ function schleife(jetzt) {
       let nf = 99; for (const e of affen.values()) if (e !== ich && istMonster(e) && istFaul(e)) nf = Math.min(nf, e.pos.distanceTo(ich.pos));   // 🧟 (er ist leise: man hört ihn erst ganz nah)
       if (nf < 11) probe('faul_stoehnen', clamp(1 - nf / 11, 0.1, 1) * 0.5);
     }
-    stimmungUpdate(karte.id);
+    stimmungUpdate(MUSIK.an ? karte.id : null);   // M / „Musik: aus“ macht auch die Geräusche aus
     vogelT -= dt; if (vogelT <= 0) { vogelT = rnd(2, 7); if (ac && karte.klang) karte.klang({ ton, rauschen }); }
   } else {
     // Menü: Kamera kreist langsam um den großen Baum

@@ -402,9 +402,5 @@ export function daecherKarte(w, { MAT, M, streuen }) {
         e.g.position.set(a[0] + dx * k - dz / l * e.ab, 0.04 + Math.sin(zeit * 3 + e.t * 20) * 0.03, a[1] + dz * k + dx / l * e.ab); e.g.rotation.y = Math.atan2(dx, dz); }
       for (const q of lampen) { const an = Math.sin(zeit * 13 + q.k * 7) > -0.93; q.m.emissiveIntensity = an ? 1.3 : 0.15; if (q.l) q.l.intensity = an ? 9 : 1; }
     },
-    klang(s) {
-      if (Math.random() < 0.5) { s.ton(330, 0.3, 0.03, 'square'); s.ton(415, 0.3, 0.025, 'square'); }   // 🚗 Hupe
-      else { s.ton(380, 0.25, 0.04, 'sine', 300); s.ton(360, 0.3, 0.035, 'sine', 280, 0.3); }          // 🐦 Gurr-gurr
-    },
   };
 }

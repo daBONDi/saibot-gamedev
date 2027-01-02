@@ -4,9 +4,9 @@
 // =====================================================================
 import { fotoMerken } from './texturen.js?v=2';
 import { eisbergKarte } from './eisberg.js?v=9';
-import { parkKarte } from './freizeitpark.js?v=10';
+import { parkKarte } from './freizeitpark.js?v=11';
 import { minenKarte } from './minenschacht.js?v=16';
-import { daecherKarte } from './daecher.js?v=7';
+import { daecherKarte } from './daecher.js?v=8';
 import { urwaldKarte } from './urwald.js?v=5';
 import { schlossKarte } from './schloss.js?v=1';
 import { hinterzimmerKarte } from './hinterzimmer.js?v=3';
