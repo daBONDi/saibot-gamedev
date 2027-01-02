@@ -227,7 +227,6 @@ export function eisbergKarte(w, { MAT, TEX, M, streuen }) {
       if (zeiger) zeiger.rotation.y = Math.sin(zeit * 3) * 0.3;
       lichter.forEach((m, i) => { m.position.x = Math.sin(zeit * 0.08 + i * 2) * 12; m.material.opacity = 0.45 + 0.25 * Math.sin(zeit * 0.5 + i * 2.1); });
     },
-    klang(s) { s.rauschen(2.5, 400, 0.5, 0.05, 'lowpass'); },   // 🌬️ Wind
   };
   return karte;
 }

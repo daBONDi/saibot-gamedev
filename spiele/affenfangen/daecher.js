@@ -35,7 +35,7 @@ export function daecherKarte(w, { MAT, M, streuen }) {
   const nahKoll = (x, z) => Math.min(9, ...w.koll.map(c => c.y0 > 1.5 || c.y1 < 0.2 ? 9 : c.typ === 'box' ? Math.hypot(Math.max(c.x0 - x, 0, x - c.x1), Math.max(c.z0 - z, 0, z - c.z1)) : Math.hypot(x - c.x, z - c.z) - c.r));
 
   // ---------- 🎨 Materialien ----------
-  const fensterMats = [], lampen = [], enten = [];
+  const fensterMats = [], lampen = [], enten = [], tauben = [], rauch = [], ballons = [];
   // Hausfassade mit Fenstern: eine Textur = 12 × 12 m
   const fassade = (wand, glas, rahmen, band, opt = {}) => {
     const fenster = [];
@@ -234,10 +234,62 @@ export function daecherKarte(w, { MAT, M, streuen }) {
       for (const x of [380, 560, 700]) kiste(X(x) - 0.08, 6, Z(962), X(x) + 0.08, 6.16, 48, S.metall, 'metall');
       schild('DUNKLE GASSEN', X(786), 5, Z(602), Math.PI, 7, '#ff6a5a');
       this.extras(S, zufall(77));
+      this.mehrDeko(S, zufall(88));
       // 💡 Straßenlaternen
       for (const [x, y] of [[180, 380], [180, 620], [180, 800], [380, 650], [500, 560], [560, 700], [380, 920], [180, 920], [600, 800], [480, 230 + 190]]) {
         const [a, b] = P([x, y]); if (imWasser(a, b)) continue;
         saeule(a, b, 0.1, 0, 4.2, S.metall, 'metall'); deko(new THREE.SphereGeometry(0.28, 10, 8), S.laterne, a, 4.35, b, false);
+      }
+    },
+    // 🎈 Noch mehr Deko (nur zum Anschauen, man stößt nirgends an)
+    mehrDeko(S, z) {
+      tauben.length = 0; rauch.length = 0; ballons.length = 0;
+      const leucht = M({ color: 0xffe9a0, emissive: 0xffc850, emissiveIntensity: 1.6 }), birne = new THREE.SphereGeometry(0.09, 8, 6);
+      // 💡 Lichterketten, hoch über den Wegen
+      const ketten = [[[160, 360], [160, 520]], [[160, 520], [160, 700]], [[320, 640], [440, 640]], [[150, 930], [215, 930]], [[300, 930], [470, 930]], [[300, 360], [405, 360]], [[505, 620], [600, 620]], [[630, 520], [700, 520]]];
+      const birnen = [];
+      for (const [a, b] of ketten) {
+        const [x0, z0] = P(a), [x1, z1] = P(b), A = new THREE.Vector3(x0, 4.8, z0), B = new THREE.Vector3(x1, 4.8, z1), mi = A.clone().lerp(B, 0.5); mi.y -= 0.9;
+        const k = new THREE.QuadraticBezierCurve3(A, mi, B), n = Math.max(6, Math.round(A.distanceTo(B) / 0.7));
+        w.gruppe.add(new THREE.Mesh(new THREE.TubeGeometry(k, 20, 0.02, 4), S.metall));
+        for (let i = 1; i < n; i++) birnen.push(k.getPoint(i / n));
+        for (const e of [A, B]) deko(new THREE.CylinderGeometry(0.05, 0.05, 4.8, 6), S.metall, e.x, 2.4, e.z);
+      }
+      let b = 0; streuen(birnen.length, birne, leucht, () => { const p = birnen[b++ % birnen.length]; return [p.x, p.y - 0.1, p.z, 1]; });
+      // 🚸 Zebrastreifen, Kanaldeckel und Zeitungen am Boden
+      const weiss = M({ color: 0xf2efe6, roughness: 0.9 });
+      for (const [px, py, quer] of [[180, 550, 1], [180, 870, 1], [420, 650, 0], [640, 560, 1]]) { const [x, zz] = P([px, py]); if (imWasser(x, zz)) continue; for (let k = -3; k <= 3; k++) deko(new THREE.BoxGeometry(quer ? 2.6 : 0.4, 0.02, quer ? 0.4 : 2.6), weiss, x + (quer ? 0 : k * 0.75), 0.025, zz + (quer ? k * 0.75 : 0), false); }
+      const boden = q => { const x = (q() - 0.5) * 94, zz = (q() - 0.5) * 94; return inPoly(x, zz, AUS) && !imWasser(x, zz) && linie(x, zz, FL) > BREIT + 1 && nahKoll(x, zz) > 0.5 ? [x, zz] : null; };
+      streuen(45, new THREE.CylinderGeometry(0.45, 0.45, 0.02, 16), S.metall, q => { const p = boden(q); return p && [p[0], 0.018, p[1], 1]; });
+      const zeitung = new THREE.BoxGeometry(0.4, 0.01, 0.3);
+      streuen(180, zeitung, weiss, q => { const p = boden(q); return p && [p[0], 0.03 + q() * 0.02, p[1], 0.6 + q() * 0.7, q() * 6]; });
+      // 🌀 Lüftungen auf den Dächern, mit Dampf
+      const wolke = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.28, depthWrite: false }), kugel = new THREE.SphereGeometry(1, 10, 8);
+      H.forEach(([px0, py0, px1, py1, h], i) => {
+        const x = X(px0) + (X(px1) - X(px0)) * 0.7, zz = Z(py0) + (Z(py1) - Z(py0)) * 0.3;
+        deko(new THREE.CylinderGeometry(0.28, 0.28, 0.7, 12), S.blech, x, h + 0.35, zz); deko(new THREE.ConeGeometry(0.42, 0.25, 12), S.metall, x, h + 0.85, zz);
+        if (i % 2 === 0) for (let k = 0; k < 4; k++) { const m = deko(kugel, wolke, x, h + 1, zz, false); m.receiveShadow = false; rauch.push({ m, x, y: h + 1, z: zz, t: k / 4 + i * 0.13 }); }
+      });
+      // 🕊️ Tauben: manche sitzen auf den Dächern, manche fliegen im Kreis
+      const grau = M({ color: 0x9a9caa, roughness: 0.8 }), dunkel = M({ color: 0x5e6070, roughness: 0.8 }), schnabel = M({ color: 0xe8a040 });
+      const taube = fliegt => {
+        const g = new THREE.Group(), teil = (geo, m, x, y, zz, a, b2, c) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, zz); o.scale.set(a, b2, c); g.add(o); return o; };
+        teil(kugel, grau, 0, 0.18, 0, 0.13, 0.13, 0.22); teil(kugel, dunkel, 0, 0.32, 0.17, 0.08, 0.08, 0.08); teil(new THREE.ConeGeometry(0.03, 0.09, 6), schnabel, 0, 0.31, 0.28, 1, 1, 1).rotation.x = Math.PI / 2;
+        teil(kugel, dunkel, 0, 0.2, -0.24, 0.09, 0.03, 0.14);
+        const fl = fliegt ? [-1, 1].map(s2 => { const a = new THREE.Group(); a.position.set(s2 * 0.08, 0.22, 0); const o = new THREE.Mesh(kugel, dunkel); o.position.x = s2 * 0.22; o.scale.set(0.24, 0.02, 0.11); a.add(o); g.add(a); return a; }) : null;
+        w.gruppe.add(g); return { g, fl };
+      };
+      for (const [px0, py0, px1, py1, h] of H) for (let k = 0; k < 3; k++) { const t = taube(false); t.g.position.set(X(px0) + 0.5 + z() * (X(px1) - X(px0) - 1), h, Z(py1) - 0.2); t.g.rotation.y = z() * 1.6 - 0.8; }
+      for (let k = 0; k < 14; k++) { const t = taube(true), [x, zz] = P(k < 7 ? [190, 560] : [600, 760]); tauben.push({ ...t, x, z: zz, r: 4 + z() * 7, y: 9 + z() * 5, t: z() * 6, v: 0.35 + z() * 0.3 }); t.g.scale.setScalar(1.3); }
+      // ☁️ Wolken und 🎈 Heißluftballons
+      const watte = new THREE.MeshBasicMaterial({ color: 0xfff0e4, transparent: true, opacity: 0.85, fog: false });
+      for (let k = 0; k < 14; k++) { const a = k / 14 * 6.28 + z(), r = 70 + z() * 30, y = 40 + z() * 22; for (let j = 0; j < 4; j++) { const m = deko(kugel, watte, Math.cos(a) * r + j * 4 - 6, y + (j % 2) * 1.5, Math.sin(a) * r, false); m.scale.set(4 + z() * 3, 2 + z(), 3 + z() * 2); m.receiveShadow = false; } }
+      for (const [x, y, zz, f] of [[-60, 30, -45, 0], [55, 36, 30, 5], [10, 44, 68, 2]]) {
+        const g = new THREE.Group(); const o = new THREE.Mesh(kugel, S.bunt[f]); o.scale.set(4, 4.8, 4); g.add(o);
+        const band = new THREE.Mesh(new THREE.TorusGeometry(3.95, 0.35, 8, 24), S.bunt[2]); band.rotation.x = Math.PI / 2; g.add(band);
+        const korb = new THREE.Mesh(new THREE.BoxGeometry(1.6, 1.2, 1.6), S.holz); korb.position.y = -6.6; g.add(korb);
+        for (const a of [-0.7, 0.7]) for (const c of [-0.7, 0.7]) { const seil = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 2.2, 4), S.metall); seil.position.set(a, -4.9, c); g.add(seil); }
+        g.position.set(x, y, zz); w.gruppe.add(g); ballons.push({ g, y, t: f });
       }
     },
     // ✨ Alles, was die Map lebendiger macht
@@ -342,6 +394,9 @@ export function daecherKarte(w, { MAT, M, streuen }) {
     test: { P, X, Z, wege: NETZ.wege, inPoly, MONSTER, AFFEN, daecher: daecherListe },
     menuKamera: (t, k) => { k.position.set(Math.cos(t) * 40, 40, Math.sin(t) * 44); k.lookAt(0, 2, 0); },
     update(dt, zeit, nacht) {
+      for (const t of tauben) { const a = zeit * t.v + t.t; t.g.position.set(t.x + Math.cos(a) * t.r, t.y + Math.sin(a * 2.3) * 0.8, t.z + Math.sin(a) * t.r); t.g.rotation.y = -a; const f = Math.sin(zeit * 13 + t.t) * 0.9; t.fl[0].rotation.z = f; t.fl[1].rotation.z = -f; }
+      for (const r of rauch) { const t = (r.t + zeit * 0.25) % 1; r.m.position.set(r.x + t * 0.8, r.y + t * 2.6, r.z); r.m.scale.setScalar(0.15 + t * 0.5 - Math.max(0, t - 0.8) * 2.4); }
+      for (const b of ballons) b.g.position.y = b.y + Math.sin(zeit * 0.3 + b.t) * 1.5;
       for (const m of fensterMats) m.emissiveIntensity = nacht ? 1 : 0.3;
       for (const e of enten) { const n = FL.length - 3, f = 1 + ((e.t + zeit * 0.008) % 1) * n, i = Math.floor(f), k = f - i, a = FL[i], b = FL[i + 1], dx = b[0] - a[0], dz = b[1] - a[1], l = Math.hypot(dx, dz) || 1;
         e.g.position.set(a[0] + dx * k - dz / l * e.ab, 0.04 + Math.sin(zeit * 3 + e.t * 20) * 0.03, a[1] + dz * k + dx / l * e.ab); e.g.rotation.y = Math.atan2(dx, dz); }

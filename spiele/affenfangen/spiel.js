@@ -19,7 +19,7 @@ if (VR_TEST) {
     window.vrTestGeraet = geraet;
   } catch (e) { console.warn('VR-Emulator konnte nicht laden', e); }
 }
-import { weitereKarten } from './karten.js?v=79';
+import { weitereKarten } from './karten.js?v=80';
 import { warteraumBauen } from './warteraum.js?v=3';
 import { fotosFuerKarte, fotoMerken, fotoStand } from './texturen.js?v=2';
 import { weiteBauen, WEIT, THEMEN as WEIT_THEMEN } from './weite.js?v=3';   // 🌍 riesige Welt um jede Karte
@@ -544,6 +544,7 @@ const STIMMUNG = {
   urwald: { laut: 0.5, dateien: [1, 2, 3, 4].map(n => `urwald_stimmung_v${n}`) },
   backrooms: { laut: 0.35, dateien: [1, 2].map(n => `backrooms_stimmung_v${n}`) },
   baustelle: { laut: 0.4, dateien: [1, 3, 4].map(n => `baustelle_stimmung_v${n}`) },
+  eisberg: { laut: 0.4, dateien: [1, 2, 3, 4].map(n => `eisberg_stimmung_v${n}`) },
 };
 const stimmung = { karte: null, puffer: [], quellen: [], bis: 0, zuletzt: -1 };
 function stimmungUpdate(id) {
